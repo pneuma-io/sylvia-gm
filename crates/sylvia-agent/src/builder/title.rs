@@ -14,7 +14,7 @@ pub fn title_instruction() -> &'static str {
 }
 
 /// `" ".join(text.split())`.
-fn normalized(text: &str) -> String {
+pub(crate) fn normalized(text: &str) -> String {
     text.split(is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
 }
 

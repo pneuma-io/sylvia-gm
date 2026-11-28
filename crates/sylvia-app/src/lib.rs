@@ -29,6 +29,7 @@ pub mod builder_prompts;
 pub mod builder_references;
 pub mod builder_session_migration;
 pub mod builder_source_selection;
+pub mod builder_store;
 pub mod builder_tools;
 pub mod bundled_campaign_plans;
 pub mod bundled_packages;

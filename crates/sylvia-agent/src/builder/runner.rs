@@ -656,14 +656,17 @@ impl AgentRunner {
             failure.insert("error".into(), Json::from(format!("Tool execution error: {error}")));
             return failure;
         };
-        if matches!(name, "test_ruleset_draft" | "publish_ruleset_candidate") {
-            let registry = self.registry.clone();
-            let (name, params) = (name.to_owned(), params.clone());
-            if let Ok(result) = tokio::task::spawn_blocking(move || registry.execute(&name, &params)).await {
-                return result;
-            }
+        // Every tool runs as Python's do, synchronously on the turn, so no event batch is taken
+        // while one runs (Python's tools block the runner's loop). The owner's callbacks (the
+        // store's operations, the Ruleset test worker) wait for their results; on a
+        // multi-threaded runtime the wait leaves this worker (`block_in_place`) so other work
+        // goes on. A callback must not make an owner write that needs the session work the turn
+        // holds (an `append_agent_message`); such writes go back to the turn, as checkpoints do.
+        let execute = || self.registry.execute(name, params);
+        match tokio::runtime::Handle::try_current().map(|handle| handle.runtime_flavor()) {
+            Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(execute),
+            _ => execute(),
         }
-        self.registry.execute(name, params)
     }
 
     /// `_convert_widget_answer(user_message)`: a `WIDGET_ANSWER|id|value` answer recorded as the

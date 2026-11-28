@@ -73,17 +73,7 @@ impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
                 );
             }
         };
-        if !self.setting_paths.contains(path) {
-            return Err(DomainError::value("Campaign Setting source path is unavailable").into());
-        }
-        let setting = &self.setting;
-        owner.package_text_file(
-            &setting.package_id,
-            &setting.version,
-            &setting.content_sha256,
-            path,
-            TEXT_LIMIT,
-        )
+        read_installed_setting(*owner, &self.setting, &self.setting_paths, path)
     }
 
     /// `character_declarations`: the exact contained declarations for required-character draft
@@ -139,6 +129,33 @@ impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
 }
 
 impl<'a, O: LibraryOwner> CampaignPlanToolAuthority<'a, O> {
+    /// An authority whose Setting is read through `owner`, from fields already read (the agent's
+    /// copy of one `campaign_plan_sources` result).
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_owner(
+        owner: &'a O,
+        ruleset: PackageBinding,
+        setting: PackageBinding,
+        closure_sha256: String,
+        setting_paths: BTreeSet<String>,
+        setting_knowledge_ids: BTreeSet<String>,
+        participant_schemas: Vec<Json>,
+        setting_character_schema: Option<JsonMap>,
+        state_schemas: Vec<Json>,
+    ) -> Self {
+        CampaignPlanToolAuthority {
+            ruleset,
+            setting,
+            closure_sha256,
+            setting_paths,
+            setting_knowledge_ids,
+            participant_schemas,
+            setting_character_schema,
+            state_schemas,
+            reader: SettingReader::Owner(owner),
+        }
+    }
+
     /// `check_plan_draft`'s `CampaignPlanToolAuthority(ruleset=..., setting=..., closure_sha256=...,
     /// setting_paths=frozenset(setting_files), read_setting=read_setting,
     /// setting_character_schema=...)`: the Setting files of one admitted archive, with no
@@ -174,6 +191,19 @@ impl<'a, O: LibraryOwner> CampaignPlanToolAuthority<'a, O> {
         }
         Ok(sources)
     }
+}
+
+/// The owner's `read_setting(path)`: one installed Setting source file, refused outside its paths.
+pub fn read_installed_setting<O: LibraryOwner>(
+    owner: &O,
+    setting: &PackageBinding,
+    setting_paths: &BTreeSet<String>,
+    path: &str,
+) -> Result<String, O::Error> {
+    if !setting_paths.contains(path) {
+        return Err(DomainError::value("Campaign Setting source path is unavailable").into());
+    }
+    owner.package_text_file(&setting.package_id, &setting.version, &setting.content_sha256, path, TEXT_LIMIT)
 }
 
 fn rejected(message: &str) -> DomainError {
