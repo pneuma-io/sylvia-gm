@@ -1,6 +1,6 @@
 {
   "name": "action-queue",
-  "description": "The SRD Lite campaign from the bundled A Debt in Iron plan, opened by the GM, then one player turn in which the GM, through the stand-in's call markers, reads the action queue (none yet), composes an empty queue, executes it with its confirmation, reads it back, and executes it again without one (refused, then recovered by reading): the three agent queue operations inside the turn's own campaign work. Read the result back, shut down.",
+  "description": "The SRD Lite campaign from the bundled A Debt in Iron plan, opened by the GM, then one player turn in which the GM, through the stand-in's call markers, reads the action-queue controls (the campaign's panels), reads the queue (none yet), composes an empty queue, executes it with its confirmation, reads it back, and executes it again without one (refused, then recovered by reading): the three agent queue operations inside the turn's own campaign work. Read the result back, shut down.",
   "standin": true,
   "summarise_tables": [
     "^package_",
@@ -226,7 +226,7 @@
         "turn_id": "${turn_id}",
         "attempt_id": "attempt-queue-1",
         "message_id": "message-queue-1",
-        "user_text": "Before anything else, line up our plan. [call:read_action_sequence {}] [call:compose_action_sequence {\"sequence_id\":\"queue-1\",\"expected_revision\":4,\"steps\":[]}] [call:execute_action_sequence {\"sequence_id\":\"queue-1\",\"expected_version\":1,\"confirmation\":\"72b523af439b03423aeb5acd42345ba9565fc3d400c788e4db7845ef47d3b172\"}] [call:read_action_sequence {\"sequence_id\":\"queue-1\"}] [call:execute_action_sequence {\"sequence_id\":\"queue-1\",\"expected_version\":1}]",
+        "user_text": "Before anything else, line up our plan. [call:read_action_sequence_controls {}] [call:read_action_sequence {}] [call:compose_action_sequence {\"sequence_id\":\"queue-1\",\"expected_revision\":4,\"steps\":[]}] [call:execute_action_sequence {\"sequence_id\":\"queue-1\",\"expected_version\":1,\"confirmation\":\"72b523af439b03423aeb5acd42345ba9565fc3d400c788e4db7845ef47d3b172\"}] [call:read_action_sequence {\"sequence_id\":\"queue-1\"}] [call:execute_action_sequence {\"sequence_id\":\"queue-1\",\"expected_version\":1}]",
         "ooc_text": null,
         "allow_public_web": false,
         "builder_start": false,

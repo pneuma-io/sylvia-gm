@@ -106,14 +106,6 @@ impl OwnerReads {
     }
 }
 
-/// An `AuthorityOwner` method lane 3 has not ported yet.
-fn pending(method: &str) -> CodedError {
-    CodedError::new(
-        crate::dispatch::PORT_PENDING,
-        format!("The Rust owner does not answer AuthorityOwner.{method} yet."),
-    )
-}
-
 impl TurnOwner for OwnerReads {
     fn model_decision_boundary<'a>(
         &'a self,
@@ -146,8 +138,13 @@ impl TurnOwner for OwnerReads {
         OwnerReads::record_admin_full_audit(self, Json::Object(payload))
     }
 
-    fn campaign_panels<'a>(&'a self, _campaign_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
-        Box::pin(async { Err(pending("campaign_panels")) })
+    fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
+        // `owner.campaign_panels(campaign_id)`: lane 3's (#521), with its default `after_revision`.
+        Box::pin(async move {
+            sylvia_app::authority::campaign_panels::campaign_panels(self.store(), campaign_id, None)
+                .await
+                .map_err(|error| authority_failure(error).into_coded())
+        })
     }
 
     // Lane 2's `action_sequences` over lane 3's `AuthoritySequences` (#514), one per call.
