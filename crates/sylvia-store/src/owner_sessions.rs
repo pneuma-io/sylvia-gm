@@ -120,12 +120,14 @@ impl StoreHandle {
     }
 
     /// `AuthorityOwner._session_campaign_work`: a campaign-less Builder chat's owner lane, or the
-    /// session campaign's work, each re-checked against the session after it is held.
+    /// session campaign's work, each re-checked against the session after it is held. The chat's
+    /// lane is re-entered when this task already holds it (`builder_session_work` around a
+    /// Builder turn), as Python's `RLock` is ([`crate::lanes`], case 4).
     pub async fn session_campaign_work(&self, session_id: &str) -> StoreResult<SessionWork> {
         let initial = self.raw_context(session_id).await?;
         match initial.session.campaign_id() {
             None => {
-                let guard = self.lanes().owner.acquire(&builder_chat_lane(session_id)).await;
+                let guard = self.lanes().owner.acquire_reentrant(&builder_chat_lane(session_id)).await;
                 let current = self.raw_context(session_id).await?;
                 if current.session.campaign_id().is_some() {
                     return Err(rejected("Builder chat campaign association changed"));
@@ -218,7 +220,8 @@ impl StoreHandle {
     }
 
     /// `AuthorityOwner.builder_session_work(session_id)`: one active Builder session's operation,
-    /// under a standalone chat's owner lane or its campaign's work.
+    /// under a standalone chat's owner lane (re-entrant on the holding task, as Python's `RLock`)
+    /// or its campaign's work.
     pub async fn builder_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
         let initial = self.raw_context(session_id).await?;
@@ -233,7 +236,7 @@ impl StoreHandle {
         };
         match initial.session.campaign_id().map(str::to_owned) {
             None => {
-                let guard = self.lanes().owner.acquire(&builder_chat_lane(session_id)).await;
+                let guard = self.lanes().owner.acquire_reentrant(&builder_chat_lane(session_id)).await;
                 let context = self.raw_context(session_id).await?;
                 if context.session.campaign_id().is_some() {
                     return Err(rejected("Builder chat campaign association changed"));
