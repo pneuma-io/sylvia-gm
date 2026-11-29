@@ -251,6 +251,42 @@ test('Home navigation keeps session selection and drafts, and dialogs cancel cle
   } finally { await browser.close(); }
 });
 
+test('Ready campaign start offers the default saved in Settings, not the open chat model (#280)', { timeout: 60000 }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await openHome(browser, { width: 1280, height: 800 });
+    await page.evaluate(() => {
+      const { state } = window.homeTest;
+      const choice = (provider_id, provider_name, model_id, model_name) => ({ provider_id, provider_name, model_id,
+        model_name, supported_reasoning_efforts: [], reasoning_mode_defaults: {} });
+      // The open chat still uses the earlier model; Settings now names another as the default.
+      state.modelChoices = [choice('chatgpt', 'ChatGPT subscription', 'chatgpt/gpt-6.2-sol', 'GPT-6.2-Sol'),
+        choice('claude', 'Claude (local runtime)', 'claude/opus', 'opus')];
+      state.providerSettings = { ...(state.providerSettings || {}),
+        default_model: { provider_id: 'claude', model_id: 'claude/opus' } };
+      const chatPicker = document.getElementById('chat-model-choice');
+      chatPicker.replaceChildren(...state.modelChoices.map((item, index) =>
+        Object.assign(document.createElement('option'), { value: String(index), textContent: item.model_name })));
+      chatPicker.value = '0';
+      state.bridge.ready_campaign_catalog = async () => [{ id: 'last-cart-through', content_sha256: 'a'.repeat(64),
+        title: 'Last Cart Through', summary: 'A synthetic ready campaign.', party: [
+          { name: 'Bram Alder', role: 'player_character', level: 2, classes: [{ id: 'fighter', level: 2 }],
+            summary: 'Prepared Fighter' }] }];
+    });
+    await page.locator('#home-ready-campaign-btn').click();
+    await page.locator('#ready-campaign-start').click();
+    assert.equal(await page.locator('#chat-start-dialog').isVisible(), true);
+    const offered = await page.evaluate(() => {
+      const select = document.getElementById('chat-start-model');
+      return select.options[select.selectedIndex]?.textContent || '';
+    });
+    assert.match(offered, /opus/, `the start dialog offered "${offered}"`);
+    await page.locator('#chat-start-cancel').click();
+    assert.equal(await page.evaluate(() => window.calls.includes('start_ready_campaign')), false);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('Home and Play return to a stopped Game Master before the campaign Builder', { timeout: 60000 }, async () => {
   const browser = await launch();
   try {

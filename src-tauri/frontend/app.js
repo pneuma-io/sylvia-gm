@@ -1745,9 +1745,10 @@ const SylviaGMFrontend = (() => {
       catalog: () => state.bridge.ready_campaign_catalog(),
       start: command => state.bridge.start_ready_campaign(command),
       customize: command => state.bridge.customize_ready_campaign(command),
-      // The Game Master's opening follows the start, so its settings are chosen first.
+      // The Game Master's opening follows the start, so its settings are chosen first. The dialog
+      // starts from the defaults saved in Settings, not from whichever chat happens to be open.
       model: async () => {
-        const model = selectedModelChoice() || defaultModelChoice();
+        const model = defaultModelChoice() || selectedModelChoice();
         if (!model) return null;
         return await chooseChatStart({
           role: 'dm', title: 'Start Game Master', action: 'Start campaign', model,
