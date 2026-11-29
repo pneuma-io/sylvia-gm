@@ -733,13 +733,16 @@ impl ProviderSessionAdapter {
         options.progress = Arc::new(move |text: Option<&str>| {
             let _ = hint.set_status_hint(text);
         });
-        let adapter = Arc::clone(self);
+        let adapter = Arc::downgrade(self);
         let continuation_input = input.clone();
         let failed = Arc::clone(&rejection);
         options.prepare_continuation = Some(Arc::new(move |selected: Vec<JsonMap>, has_tools: bool| {
             let (adapter, input, failed) =
-                (Arc::clone(&adapter), continuation_input.clone(), Arc::clone(&failed));
+                (adapter.upgrade(), continuation_input.clone(), Arc::clone(&failed));
             Box::pin(async move {
+                let Some(adapter) = adapter else {
+                    return Err(ProviderError::new(ErrorKind::Internal, "provider session adapter closed"));
+                };
                 let prepared = match adapter.request_messages(selected) {
                     Ok(requested) => adapter.attach_native_continuation(requested, &input, has_tools).await,
                     Err(error) => Err(error),

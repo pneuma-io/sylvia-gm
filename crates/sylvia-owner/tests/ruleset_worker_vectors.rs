@@ -61,7 +61,7 @@ fn worker_writes_what_python_writes() {
         assert_eq!(status.code(), Some(0), "{name}");
         let written = std::fs::read_to_string(&result).unwrap();
         // The exact bytes: key order, separators and ASCII escapes, as `json.dumps` writes them.
-        assert_eq!(written, case["port"].as_str().unwrap(), "{name}");
+        assert_eq!(written, case["python"].as_str().unwrap(), "{name}");
         // Its scenario folders under the result's parent are gone again.
         let mut left: Vec<String> = std::fs::read_dir(&scratch.0)
             .unwrap()
@@ -84,7 +84,7 @@ fn lane_one_parent_admits_the_owner_worker() {
         let Some(archive) = archive_of(case) else { continue };
         let name = case["name"].as_str().unwrap();
         let found = run_ruleset_tests_with(&worker, &archive, 120.0, None).unwrap();
-        let expected: Json = serde_json::from_str(case["port"].as_str().unwrap()).unwrap();
+        let expected: Json = serde_json::from_str(case["python"].as_str().unwrap()).unwrap();
         assert_same_json(&Json::Object(found), &expected, name);
     }
 }
