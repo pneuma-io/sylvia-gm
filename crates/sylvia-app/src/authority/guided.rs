@@ -1341,3 +1341,274 @@ pub async fn start_interview_builder_chat(
         })
         .await
 }
+
+/// `_GUIDED_SUBFLOW_SKILLS[purpose]`: the Builder skill a Creation Subflow session opens with.
+fn guided_subflow_skill(purpose: &str) -> &'static str {
+    match purpose {
+        "ruleset" => "BUILD RULESET",
+        "setting" => "BUILD CAMPAIGN SETTING",
+        _ => "BUILD CAMPAIGN PLAN",
+    }
+}
+
+/// `AuthorityOwner.start_guided_creation_subflow(...)`'s keywords.
+#[derive(Debug, Clone, Copy)]
+pub struct CreationSubflowStart<'a> {
+    pub operation_id: &'a str,
+    pub campaign_id: &'a str,
+    pub parent_session_id: &'a str,
+    pub expected_construction_revision: i64,
+    pub purpose: &'a str,
+    pub visible_answer: &'a str,
+    pub child_session_id: &'a str,
+    pub trigger_message_id: Option<&'a str>,
+}
+
+/// Python's `except (TypeError, ValueError)` around a Creation Subflow's checks: those classes
+/// become `refusal`; anything else stays as it is.
+fn subflow_check(error: StoreError, refusal: impl Fn() -> StoreError) -> StoreError {
+    let class = match &error {
+        StoreError::Coded(coded) => coded.error_type.unwrap_or("CommandRejected"),
+        StoreError::Other(_) => "ValueError",
+        _ => return error,
+    };
+    if matches!(class, "ValueError" | "TypeError" | "JSONDecodeError" | "UnicodeDecodeError") {
+        refusal()
+    } else {
+        error
+    }
+}
+
+/// The latest Interview State's `current_step`, or `None`.
+fn interview_current_step(messages: &[sylvia_domain::session::SessionMessage]) -> Option<Json> {
+    messages
+        .iter()
+        .rev()
+        .find(|message| {
+            message.kind() == SessionMessageKind::Evidence
+                && message.content().get("kind") == Some(&Json::from("campaign_interview_state"))
+        })
+        .map(|message| message.content().get("current_step").cloned().unwrap_or(Json::Null))
+}
+
+/// `AuthorityOwner.start_guided_creation_subflow`: suspend one Interview question and open its
+/// linked Builder session, under the campaign's work.
+pub async fn start_guided_creation_subflow(
+    store: &StoreHandle,
+    bundled: &Arc<BundledPackages>,
+    start: &CreationSubflowStart<'_>,
+) -> StoreResult<sylvia_domain::authority::GuidedCreationSubflow> {
+    let _operation = store.operation()?;
+    let _work = campaign_work(store, start.campaign_id).await?;
+    let invalid = || rejected("Creation Subflow authority is invalid", "invalid_creation_subflow");
+    let value = |message: &str| -> StoreError { DomainError::value(message).into() };
+    // Python's `try:` block, in order; its `ValueError` and `TypeError` become `invalid`.
+    let checked = async {
+        for (identity, label) in [
+            (start.operation_id, "Campaign operation identity"),
+            (start.campaign_id, "Campaign identity"),
+            (start.parent_session_id, "Parent Builder session identity"),
+            (start.child_session_id, "Creation Subflow session identity"),
+        ] {
+            validate_authority_identity(identity, label, false)?;
+        }
+        let Some(mut expected_step) = guided_subflow_step(start.purpose).map(str::to_owned) else {
+            return Err(value("Creation Subflow purpose is unsupported"));
+        };
+        if start.expected_construction_revision < 0 {
+            return Err(value("Construction revision is invalid"));
+        }
+        if sylvia_base::pystr::strip(start.visible_answer).is_empty()
+            || start.visible_answer.chars().count() > MAX_GUIDED_VISIBLE_ANSWER_CHARS
+        {
+            return Err(value("Creation Subflow trigger is invalid"));
+        }
+        let parent_id = start.parent_session_id.to_owned();
+        let context = store.call(move |store| store.session_context(&parent_id)).await?;
+        let parent = context.session.clone();
+        if parent.campaign_id() != Some(start.campaign_id)
+            || parent.role() != WriterRole::Builder
+            || parent.fields().status != SessionStatus::Active
+        {
+            return Err(value("Parent Campaign Interview session is unavailable"));
+        }
+        if let Some(trigger) = start.trigger_message_id {
+            validate_authority_identity(trigger, "Creation Subflow trigger message identity", false)?;
+        }
+        if start.purpose == "adaptive_interpretation" {
+            let current_step = interview_current_step(&context.messages);
+            let known = current_step
+                .as_ref()
+                .and_then(Json::as_str)
+                .is_some_and(|step| GUIDED_CAMPAIGN_STEPS.contains(&step));
+            let Some(trigger_id) = start.trigger_message_id.filter(|_| known) else {
+                return Err(value("Adaptive interpretation trigger is unavailable"));
+            };
+            let trigger = context.messages.iter().find(|message| {
+                message.message_id() == trigger_id
+                    && message.kind() == SessionMessageKind::User
+                    && message
+                        .content()
+                        .get("interview_step")
+                        .map(sylvia_domain::pyops::py_str)
+                        .unwrap_or_default()
+                        .ends_with("_contribution")
+            });
+            let Some(trigger) = trigger else {
+                return Err(value("Adaptive interpretation requires the exact raw answer"));
+            };
+            let trigger_step = sylvia_domain::pyops::py_str(&trigger.content()["interview_step"]);
+            let contribution =
+                guided_contribution_object(store, bundled, start.parent_session_id, &trigger_step, None)
+                    .await?;
+            let answer_value = trigger.content().get("interview_value").filter(|value| value.is_object());
+            let (Some(contribution), Some(answer_value)) = (contribution, answer_value) else {
+                return Err(value("Adaptive Interview Contribution is unavailable"));
+            };
+            let validated = validate_interview_contribution_answers(&contribution, answer_value)?;
+            let Some(Json::Object(accepted)) = validated.get("answers") else {
+                return Err(value("Interview Contribution answers are invalid"));
+            };
+            let mut adaptive = false;
+            for question in &contribution.questions {
+                let flag = question.get("adaptive").ok_or_else(|| -> StoreError {
+                    DomainError::uncaught("KeyError", "'adaptive'").into()
+                })?;
+                let id = question
+                    .get("id")
+                    .ok_or_else(|| -> StoreError { DomainError::uncaught("KeyError", "'id'").into() })?;
+                if sylvia_domain::pyops::py_truthy(flag)
+                    && accepted.contains_key(&sylvia_domain::pyops::py_str(id))
+                {
+                    adaptive = true;
+                    break;
+                }
+            }
+            if !adaptive {
+                return Err(value("Interview Contribution does not require interpretation"));
+            }
+            expected_step = current_step.as_ref().map(sylvia_domain::pyops::py_str).unwrap_or_default();
+        }
+        if start.purpose == "campaign_customization" {
+            let current_step = interview_current_step(&context.messages);
+            let allowed = current_step
+                .as_ref()
+                .and_then(Json::as_str)
+                .filter(|step| matches!(*step, "specific_requests" | "review"));
+            let Some(step) = allowed else {
+                return Err(value("Campaign customization is unavailable at this interview step"));
+            };
+            expected_step = step.to_owned();
+        }
+        Ok((parent, expected_step))
+    }
+    .await;
+    let (parent, expected_step) = checked.map_err(|error| subflow_check(error, invalid))?;
+    let child = SessionRecord::new(SessionRecordFields {
+        session_id: start.child_session_id.to_owned(),
+        campaign_id: Some(start.campaign_id.to_owned()),
+        role: WriterRole::Builder,
+        provider_id: parent.fields().provider_id.clone(),
+        model_id: parent.fields().model_id.clone(),
+        status: SessionStatus::Active,
+        selected_skill: Some(guided_subflow_skill(start.purpose).to_owned()),
+        ..SessionRecordFields::default()
+    })?;
+    let visible = sylvia_base::pystr::strip(start.visible_answer).to_owned();
+    let (operation, campaign, parent_session, purpose, trigger) = (
+        start.operation_id.to_owned(),
+        start.campaign_id.to_owned(),
+        start.parent_session_id.to_owned(),
+        start.purpose.to_owned(),
+        start.trigger_message_id.map(str::to_owned),
+    );
+    let revision = start.expected_construction_revision;
+    store
+        .call(move |store| {
+            store.start_guided_creation_subflow(&sylvia_store::creation_subflow::SubflowStart {
+                operation_id: &operation,
+                campaign_id: &campaign,
+                parent_session_id: &parent_session,
+                expected_construction_revision: revision,
+                purpose: &purpose,
+                expected_step: &expected_step,
+                visible_answer: &visible,
+                child_session: &child,
+                trigger_message_id: trigger.as_deref(),
+            })
+        })
+        .await
+}
+
+/// `AuthorityOwner.return_guided_creation_subflow(...)`'s keywords.
+#[derive(Debug, Clone, Copy)]
+pub struct CreationSubflowReturn<'a> {
+    pub operation_id: &'a str,
+    pub campaign_id: &'a str,
+    pub parent_session_id: &'a str,
+    pub child_session_id: &'a str,
+    pub expected_construction_revision: i64,
+    pub use_result: bool,
+}
+
+/// The Interview steps a used Builder result moves on to (`next_steps_after_created_result`).
+const NEXT_STEPS_AFTER_CREATED_RESULT: [(&str, &str); 5] = [
+    ("ruleset", "setting"),
+    ("setting", "plan"),
+    ("plan", "name"),
+    ("player_character", "participants"),
+    ("companion", "participants"),
+];
+
+/// `AuthorityOwner.return_guided_creation_subflow`: back from a linked Builder session, using its
+/// validated result or not, under the campaign's work.
+pub async fn return_guided_creation_subflow(
+    store: &StoreHandle,
+    request: &CreationSubflowReturn<'_>,
+) -> StoreResult<sylvia_domain::authority::GuidedCreationSubflow> {
+    let _operation = store.operation()?;
+    let _work = campaign_work(store, request.campaign_id).await?;
+    for (identity, label) in [
+        (request.operation_id, "Campaign operation identity"),
+        (request.campaign_id, "Campaign identity"),
+        (request.parent_session_id, "Parent Builder session identity"),
+        (request.child_session_id, "Creation Subflow session identity"),
+    ] {
+        if validate_authority_identity(identity, label, false).is_err() {
+            return Err(rejected(
+                "Creation Subflow return authority is invalid",
+                "invalid_creation_subflow_return",
+            ));
+        }
+    }
+    if request.expected_construction_revision < 0 {
+        return Err(rejected(
+            "Creation Subflow return authority is invalid",
+            "invalid_creation_subflow_return",
+        ));
+    }
+    let questions: Vec<(&'static str, &'static str)> =
+        GUIDED_CAMPAIGN_STEPS.iter().map(|step| (*step, guided_question(step))).collect();
+    let (operation, campaign, parent, child) = (
+        request.operation_id.to_owned(),
+        request.campaign_id.to_owned(),
+        request.parent_session_id.to_owned(),
+        request.child_session_id.to_owned(),
+    );
+    let (revision, use_result) = (request.expected_construction_revision, request.use_result);
+    store
+        .call(move |store| {
+            store.return_guided_creation_subflow(&sylvia_store::creation_subflow::SubflowReturn {
+                operation_id: &operation,
+                campaign_id: &campaign,
+                parent_session_id: &parent,
+                child_session_id: &child,
+                expected_construction_revision: revision,
+                use_result,
+                guided_steps: &GUIDED_CAMPAIGN_STEPS,
+                guided_questions: &questions,
+                next_steps: &NEXT_STEPS_AFTER_CREATED_RESULT,
+            })
+        })
+        .await
+}
