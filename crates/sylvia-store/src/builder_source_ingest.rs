@@ -141,6 +141,11 @@ fn read_regular_source(path: &Path, remaining: u64) -> StoreResult<Vec<u8>> {
     let unavailable = || rejected("Selected Builder source is unavailable");
     let mut file = std::fs::File::open(path).map_err(|_| unavailable())?;
     let details = file.metadata().map_err(|_| unavailable())?;
+    // Python's `path.open("rb")` fails on a directory everywhere (`IsADirectoryError` on Linux,
+    // `PermissionError` on Windows), so it is unavailable; `File::open` opens one on Linux.
+    if details.is_dir() {
+        return Err(unavailable());
+    }
     if !details.is_file() {
         return Err(rejected("Selected Builder source is not a regular file"));
     }
@@ -716,6 +721,19 @@ mod tests {
         let mut dict = lopdf::Dictionary::new();
         dict.set("Filter", lopdf::Object::Name(b"FlateDecode".to_vec()));
         lopdf::Object::Stream(lopdf::Stream::new(dict, encoder.finish().unwrap()))
+    }
+
+    /// A selected folder is unavailable, as Python's `path.open("rb")` refuses it on every
+    /// platform; on Linux `File::open` opens a directory, so this is where the check matters.
+    #[test]
+    fn a_directory_is_unavailable() {
+        let folder =
+            std::env::temp_dir().join(format!("sylvia-builder-source-folder-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let answer = read_regular_source(&folder, MAX_SOURCE_BYTES);
+        let _ = std::fs::remove_dir(&folder);
+        let message = answer.err().and_then(|error| error.rejection()).map(|coded| coded.message);
+        assert_eq!(message.as_deref(), Some("Selected Builder source is unavailable"));
     }
 
     /// The paired run cannot see it (an emptied stream and an inflated one of spaces give the same
