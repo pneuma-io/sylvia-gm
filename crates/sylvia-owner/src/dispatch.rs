@@ -185,8 +185,11 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
         "compose_action_sequence" | "execute_action_sequence" => {
             commands::actions::handle_compose_action_sequence(context, params).await
         }
-        "execute_panel_action" | "preview_panel_action" => {
+        "execute_panel_action" | "preview_panel_action" | "panel_action_receipt" => {
             commands::actions::handle_execute_panel_action(context, params).await
+        }
+        "player_action_availability" => {
+            commands::actions::handle_player_action_availability(context, params).await
         }
         "open_turn" => commands::actions::handle_open_turn(context, params).await,
         "complete_turn" => commands::actions::handle_complete_turn(context, params).await,
