@@ -23,7 +23,7 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
         "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
         .replace('  // ---- Public API ----', `window.shellTest = { state, wireControls, initSidebarResize,
           renderSessionModelState, renderSidebarState, refreshSessionInputAdmission, ensureSessionActivity,
-          showModelGuidanceWarning, renderBuilderChatRail, renderBuilderHistory, attachBuilderSources };
+          renderBuilderChatRail, renderBuilderHistory, attachBuilderSources };
           // ---- Public API ----`);
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
         name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
@@ -134,15 +134,8 @@ test('composer and sidebar controls remain usable in the shipped shell', { timeo
     assert.equal((await box('.chronology-col')).width, 1280 - (await box('#app-rail')).width,
       'collapsed sidebars leave only the navigation rail');
     assert.equal(await page.locator('#home-btn').isVisible(), true);
-    await page.evaluate(() => window.shellTest.showModelGuidanceWarning(
-      { status: 'unrated', minimum_tier_id: 'synthetic-minimum' },
-      { provider_id: 'test', model_id: 'sol' }));
-    assert.equal(await page.locator('#model-guidance-warning').isVisible(), true,
-      'model guidance must remain visible independently of hidden lifecycle controls and collapsed sidebars');
-    assert.equal(await page.locator('#continue-model-guidance-btn').isEnabled(), true);
-    await page.locator('#dismiss-model-guidance-btn').click();
-    assert.equal(await page.locator('#model-guidance-warning').isVisible(), false);
-    assert.equal(await page.evaluate(() => window.shellTest.state.pendingModelGuidance), null);
+    // #258: the shell has no model capability notice or badge.
+    assert.equal(await page.locator('#model-guidance-warning, #model-guidance-badge').count(), 0);
     await page.setViewportSize({ width: 720, height: 750 });
     assert.equal(await page.locator('#right-sidebar #new-campaign-btn, #right-sidebar #new-no-rules-btn').count(), 0);
     await page.evaluate(() => {

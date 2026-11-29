@@ -327,7 +327,7 @@ test('adapted companion source labels are escaped and never fabricated for legac
   assert.equal(h.node('rift-companions').querySelectorAll('input:checked').length, 0);
 });
 
-test('Ready summary preserves saved package labels through materialized selection aliases and model warnings', async () => {
+test('Ready summary preserves saved package labels through materialized selection aliases and the model go-ahead (#258)', async () => {
   const ruleset = { id: 'dnd-srd-5.2.1', version: '1', content_sha256: 'r'.repeat(64) };
   const setting = { id: 'severed-lands', version: '1', content_sha256: 's'.repeat(64) };
   const answers = {
@@ -355,8 +355,10 @@ test('Ready summary preserves saved package labels through materialized selectio
     ],
     campaign_party_options: async () => partyOptions('the-rift-awakening', ['pc'], ['chloe', 'daniel']),
     model_guidance: async () => ({ warning_required: true, status: 'unrated' }),
-    finalize_campaign_construction: async () => { assert.fail('Warning inspection must not start a campaign'); },
+    // Stop at the handoff request: this test only inspects what it asked for and the labels.
+    finalize_campaign_construction: async (...args) => { handoffs.push(args); throw new Error('stop here'); },
   };
+  const handoffs = [];
   const assertLabels = (h) => {
     const html = h.node('construction-review').innerHTML;
     assert.match(html, /Ruleset: D&amp;D SRD 5.2.1/);
@@ -371,14 +373,13 @@ test('Ready summary preserves saved package labels through materialized selectio
     h.state.activeSessionRole = 'builder';
     h.state.modelChoices = [{ provider_id: 'test', model_id: 'unrated' }];
     h.node('model-choice').value = '0';
+    h.node('chat-model-choice').value = '0';
     await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
     assertLabels(h);
-    await h.finalizeSelectedConstruction();
-    assert.equal(h.node('model-guidance-warning').hidden, false, phase);
-    assertLabels(h);
-    h.wireControls();
-    h.node('dismiss-model-guidance-btn').dispatchEvent({ type: 'click' });
-    assert.equal(h.node('model-guidance-warning').hidden, true);
+    await h.finalizeSelectedConstruction({ provider_id: 'test', model_id: 'unrated' });
+    // No capability notice: an unrated model's handoff carries the owner's go-ahead itself.
+    assert.equal(handoffs.length, phase === 'materialized' ? 1 : 2, phase);
+    assert.equal(handoffs.at(-1)[3], true, phase);
     assertLabels(h);
   }
 });

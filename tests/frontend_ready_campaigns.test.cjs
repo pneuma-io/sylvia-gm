@@ -35,7 +35,7 @@ function harness(overrides = {}) {
     customize: async command => { calls.push(command); return { characters: [] }; },
     onStarted: async result => calls.push({ opened: result.campaign_id }),
     onCustomize: async (row, result) => calls.push({ customize: row.id, result }),
-    guidance: () => 'Model capability needs confirmation.', error: (label, error) => `${label}: ${error}`,
+    error: (label, error) => `${label}: ${error}`,
     ...overrides,
   };
   return { controller: create(options), node, calls, options, values };
@@ -68,7 +68,7 @@ test('Start keeps provider setup separate and opens only after the local ready r
   assert.equal(h.values.size, 0);
 });
 
-test('uncertain Start retries and restart use the same operation; warning requires explicit continue', async () => {
+test('uncertain Start retries and restart use the same operation; the owner go-ahead is sent once by itself (#258)', async () => {
   let attempt = 0;
   const h = harness({ start: async command => {
     h.calls.push(command);
@@ -83,11 +83,32 @@ test('uncertain Start retries and restart use the same operation; warning requir
   await restarted.start();
   assert.equal(h.calls[0].operation_id, h.calls[1].operation_id);
   assert.equal(h.calls[1].model_guidance_override, false);
-  assert.equal(h.node('ready-campaign-start').textContent, 'Continue with this model');
-  await restarted.start();
+  // No capability notice and no second press: the same start continues with the go-ahead.
   assert.equal(h.calls[2].operation_id, h.calls[0].operation_id);
   assert.equal(h.calls[2].model_guidance_override, true);
+  assert.deepEqual(h.calls[3], { opened: 'copy' });
+  assert.notEqual(h.node('ready-campaign-start').textContent, 'Continue with this model');
+  assert.equal(h.node('ready-campaign-dialog').open, false);
   assert.equal(h.values.size, 0);
+});
+
+test('the owner go-ahead is retried exactly once; a second refusal is shown, never looped (#258)', async () => {
+  const h = harness({ start: async command => {
+    h.calls.push(command);
+    return { model_guidance: { status: 'below' } };
+  } });
+  await h.controller.open();
+  h.node('ready-campaign-dialog').showModal();
+  await h.controller.start();
+  assert.deepEqual(h.calls.map(call => call.model_guidance_override), [false, true]);
+  assert.equal(h.calls[0].operation_id, h.calls[1].operation_id);
+  assert.match(h.node('ready-campaign-status').textContent, /could not start/);
+  assert.doesNotMatch(h.node('ready-campaign-status').textContent, /capability|tier|unrated/i);
+  assert.equal(h.node('ready-campaign-dialog').open, true);
+  // Retrying resumes the same copy with the go-ahead already given: one more call, no further retry.
+  await h.controller.start();
+  assert.deepEqual(h.calls.map(call => call.model_guidance_override), [false, true, true]);
+  assert.equal(h.calls[2].operation_id, h.calls[0].operation_id);
 });
 
 test('lost reply restores the chosen adventure, custom name and original model before retry', async () => {

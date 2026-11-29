@@ -1731,15 +1731,14 @@ class TestUI001Frame:
         assert 'data-campaign-plan-id="${escapeHtml(presentation.campaignPlanId || \'\')}"' in js
         assert "wireBuilderResultActions" in js
         assert "JSON.stringify(content.result || content" not in js
-        assert (
-            "async function finalizeSelectedConstruction(modelGuidanceOverride = false, "
-            "chosenStart = null)"
-        ) in js
+        assert "async function finalizeSelectedConstruction(chosenStart = null)" in js
         assert "model_guidance: (campaignId, modelId, overrideAccepted)" in js
         assert "'model_guidance'" in js
-        assert 'id="model-guidance-warning"' in html
-        assert 'id="continue-model-guidance-btn"' in html
-        assert "Continue anyway" in html
+        # #258: players are not shown model capability notices; the handoff asks the owner and
+        # gives the override itself.
+        assert 'id="model-guidance-warning"' not in html
+        assert 'id="continue-model-guidance-btn"' not in html
+        assert "Continue anyway" not in html
 
     def test_admin_full_audit_is_required_for_testing_and_memory_only(self) -> None:
         html = (FRONTEND_DIR / "app.html").read_text(encoding="utf-8")
@@ -1793,7 +1792,8 @@ class TestUI001Frame:
         assert '"export_admin_full_audit"' in export
         assert 'state.request("admin_full_audit"' not in export
         assert "guidance.warning_required" in js
-        assert "renderPersistedModelGuidance" in js
+        assert "renderPersistedModelGuidance" not in js
+        assert 'id="model-guidance-badge"' not in html
         assert "result.plan.plan_revision" in js
         assert "result.handoff.resulting_campaign_revision" in js
         assert "Admit Plan &amp; Start DM" in html
@@ -1977,9 +1977,8 @@ class TestUI001Frame:
         assert "Campaign Drafts" in js
         assert "Under construction" in js
         assert ".construction-actions .btn[hidden] { display: none; }" in css
-        assert ".model-guidance-warning[hidden] { display: none; }" in css
-        warning = css.split(".model-guidance-warning {", maxsplit=1)[1].split("}", maxsplit=1)[0]
-        assert "position: fixed" in warning
+        # #258: the model capability warning and badge are gone, with their styles.
+        assert ".model-guidance-" not in css
 
     def test_session_chrome_preserves_errors_titles_warnings_and_per_chat_drafts(self) -> None:
         js = _renderer_runtime_text(FRONTEND_DIR / "app.js")
@@ -1997,13 +1996,12 @@ class TestUI001Frame:
         handoff = js.split("async function finalizeSelectedConstruction", maxsplit=1)[1].split(
             "function selectedIndexEntry", maxsplit=1
         )[0]
-        override = handoff.split("if (modelGuidanceOverride)", maxsplit=1)[1].split(
-            "} else {", maxsplit=1
-        )[0]
-        assert override.count("clearModelGuidanceWarning();") == 2
-        assert override.rindex("clearModelGuidanceWarning();") < handoff.index(
-            "state.bridge.finalize_campaign_construction("
-        )
+        # #258: the override comes from the owner's own answer, before the handoff, with no
+        # warning shown to the player.
+        override = "modelGuidanceOverride = guidance.warning_required === true;"
+        assert handoff.count(override) == 1
+        assert handoff.index(override) < handoff.index("state.bridge.finalize_campaign_construction(")
+        assert "clearModelGuidanceWarning" not in handoff
 
         title = css.split(".session-topbar .session-title {", maxsplit=1)[1].split("}", maxsplit=1)[
             0
