@@ -1,7 +1,8 @@
 //! Campaign adventures: the accepted Campaign Plan lineage of one campaign.
 //!
-//! Python: `sqlite_sequel.adventure_rows` and `verify_sequel`, on lane 1's `campaign_sequel`.
-//! `commit_sequel` comes with the plan-admission family.
+//! Python: `sqlite_sequel.adventure_rows`, `verify_sequel` and `commit_sequel` (the store's
+//! `commit_campaign_sequel`), on lane 1's `campaign_sequel`, and the store's
+//! `pending_player_response`, which only the sequel preview reads.
 
 use crate::campaigns::{named_rows, Named};
 use crate::error::{value_error, StoreError, StoreResult};
@@ -138,7 +139,7 @@ fn plus_one(value: &Json) -> StoreResult<Json> {
 
 /// `list(dict.fromkeys(items))`: first occurrences in order, by Python equality; an unhashable
 /// item is a `TypeError`.
-fn unique(items: Vec<Json>) -> StoreResult<Vec<Json>> {
+pub fn unique(items: Vec<Json>) -> StoreResult<Vec<Json>> {
     let mut kept: Vec<Json> = Vec::new();
     for value in items {
         sylvia_domain::pyops::py_require_hashable(&value)?;
@@ -277,4 +278,207 @@ fn python_dict(value: &Json) -> StoreResult<Option<JsonMap>> {
         }
     }
     Ok(comparable.then_some(map))
+}
+
+fn coded(kind: &'static str, message: &str) -> StoreError {
+    StoreError::Coded(crate::error::authority_coded(kind, message))
+}
+
+fn command_rejected(message: &str) -> StoreError {
+    crate::actions::rejected(message, "command_rejected")
+}
+
+/// `pending_player_response`'s query: the latest player action with a consequence after the last
+/// saved narration (`talk`) that no `player_action_response` message answers yet.
+const PENDING_PLAYER_RESPONSE: &str = "SELECT a.action_id, a.turn_id, c.payload_json FROM actions a \
+     JOIN consequences c ON c.campaign_id = a.campaign_id \
+     AND c.action_id = a.action_id \
+     WHERE a.campaign_id = ? \
+     AND json_extract(c.payload_json, '$.kind') = 'sylvia_player_action' \
+     AND json_type(c.payload_json, '$.origin') = 'object' \
+     AND EXISTS (SELECT 1 FROM canonical_events e \
+     WHERE e.campaign_id = a.campaign_id AND e.action_id = a.action_id \
+     AND e.sequence > (SELECT COALESCE(MAX(sequence), 0) FROM canonical_events \
+     WHERE campaign_id = a.campaign_id AND event_type = 'talk')) \
+     AND NOT EXISTS (SELECT 1 FROM agent_session_messages m \
+     JOIN agent_sessions s ON s.session_id = m.session_id \
+     WHERE s.campaign_id = a.campaign_id \
+     AND json_extract(m.content_json, '$.kind') = 'player_action_response' \
+     AND json_extract(m.content_json, '$.player_action_id') = a.action_id) \
+     ORDER BY a.resulting_revision DESC, c.ordinal DESC LIMIT 1";
+
+impl crate::store::AuthorityStore {
+    /// `pending_player_response(campaign_id)`: the latest unanswered player action since the last
+    /// saved GM narration (`action_id`, `turn_id` and its `origin`), if any.
+    pub fn pending_player_response(&self, campaign_id: &str) -> StoreResult<Option<JsonMap>> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        let (columns, rows) = named_rows(&connection, PENDING_PLAYER_RESPONSE, &[&campaign_id])?;
+        let Some(values) = rows.into_iter().next() else { return Ok(None) };
+        let row = Named { columns: &columns, values };
+        let payload = Json::Object(crate::actions::load_payload(&row.text("payload_json")?)?);
+        let mut response = JsonMap::new();
+        response.insert("action_id".into(), Json::from(row.text("action_id")?));
+        response.insert("turn_id".into(), Json::from(row.text("turn_id")?));
+        response.insert("origin".into(), item(&payload, "origin")?.clone());
+        Ok(Some(sylvia_domain::authority::owned_payload(&Json::Object(response))?))
+    }
+
+    /// `commit_campaign_sequel(plan)` (`sqlite_sequel.commit_sequel`): the reviewed preparation
+    /// and its adoption evidence committed together, in one transaction, never live game state.
+    /// An exact retry returns the committed Plan; the campaign, its writer, revision and package
+    /// lock, the adventure lineage, the GM session that owns it, its narration, and any pending
+    /// action or interrupted reply are all checked again inside the transaction.
+    pub fn commit_campaign_sequel(
+        &self,
+        plan: &sylvia_domain::session::CampaignPlan,
+    ) -> StoreResult<sylvia_domain::session::CampaignPlan> {
+        use sylvia_domain::authority::WriterRole;
+        use sylvia_domain::campaign_sequel::{digest, json_object};
+        use sylvia_domain::pyops::py_eq;
+        use sylvia_domain::session::{SessionMessageKind, SessionStatus};
+        let fields = plan.fields();
+        let content = Json::Object(plan.content().clone());
+        let metadata = Json::Object(json_object(item(&content, "sequel")?)?.clone());
+        let (basis, request) = (item(&metadata, "preview")?, item(&metadata, "request")?);
+        self.in_immediate(|connection| {
+            if let Some(existing) = crate::sessions::read_plan(connection, &fields.plan_id)? {
+                if existing.fields().payload_sha256 != fields.payload_sha256 {
+                    return Err(coded(
+                        "IdempotencyConflict",
+                        "Campaign sequel request identity has different content",
+                    ));
+                }
+                return Ok(existing);
+            }
+            let (columns, rows) = named_rows(
+                connection,
+                "SELECT lifecycle, writer, revision, current_lock_id FROM campaigns WHERE campaign_id = ?",
+                &[&fields.campaign_id],
+            )?;
+            let campaign = rows.into_iter().next().map(|values| Named { columns: &columns, values });
+            let Some(campaign) =
+                campaign.filter(|row| row.text("lifecycle").is_ok_and(|value| value == "active"))
+            else {
+                return Err(command_rejected("Campaign lifecycle blocks appending an adventure"));
+            };
+            if campaign.text("writer")? != WriterRole::Dm.as_str() {
+                return Err(coded("WrongWriter", "Only a campaign in play can receive an adventure"));
+            }
+            if !py_eq(&Json::from(campaign.int("revision")?), item(basis, "expected_revision")?) {
+                return Err(coded("StaleRevision", "Campaign changed; review the adventure again"));
+            }
+            if campaign.optional_text("current_lock_id")?.as_deref() != Some(fields.package_lock_id.as_str())
+            {
+                return Err(coded("StaleRevision", "Campaign content binding changed; review again"));
+            }
+            let rows = adventure_rows(connection, &fields.campaign_id)?;
+            let last = match rows.last() {
+                Some(last) if py_eq(&Json::from(last.plan_id()?), item(&metadata, "previous_plan_id")?) => {
+                    last
+                }
+                _ => return Err(coded("StaleRevision", "The accepted adventure changed; review again")),
+            };
+            if !py_eq(&Json::from(rows.len() as i64 + 1), item(basis, "number")?) {
+                return Err(coded("StaleRevision", "The adventure sequence changed; review again"));
+            }
+            let previous = crate::sessions::plan_from_row(&last.named())?;
+            verify_sequel(plan, &previous)?;
+            let session = crate::sessions::read_session(connection, &fields.source_session_id)?;
+            let (handoff_columns, handoff_rows) = named_rows(
+                connection,
+                "SELECT dm_session_id FROM builder_dm_handoffs WHERE campaign_id = ?",
+                &[&fields.campaign_id],
+            )?;
+            let handoff = match handoff_rows.into_iter().next() {
+                Some(values) => Some(Named { columns: &handoff_columns, values }.text("dm_session_id")?),
+                None => None,
+            };
+            if session.campaign_id() != Some(fields.campaign_id.as_str())
+                || session.role() != WriterRole::Dm
+                || session.fields().status != SessionStatus::Active
+                || handoff.as_deref() != Some(session.session_id())
+            {
+                return Err(coded("WrongWriter", "The active GM session must own the adventure append"));
+            }
+            let sequence: i64 = connection.query_row(
+                "SELECT COALESCE(MAX(sequence), 0) FROM agent_session_messages WHERE session_id = ?",
+                [session.session_id()],
+                |row| row.get(0),
+            )?;
+            if !py_eq(&Json::from(sequence), item(basis, "latest_message_sequence")?) {
+                return Err(coded(
+                    "StaleRevision",
+                    "Campaign narration changed; review its ending and future again",
+                ));
+            }
+            let exists = |query: &str| -> StoreResult<bool> {
+                Ok(!named_rows(connection, query, &[&fields.campaign_id])?.1.is_empty())
+            };
+            if exists("SELECT 1 FROM pending_mechanics_actions WHERE campaign_id = ?")? {
+                return Err(command_rejected(
+                    "Resolve the pending game action before appending an adventure",
+                ));
+            }
+            if exists("SELECT 1 FROM narration_interruptions WHERE campaign_id = ? AND status = 'retryable'")?
+            {
+                return Err(command_rejected(
+                    "Resolve the interrupted GM reply before appending an adventure",
+                ));
+            }
+            let evidence_id = &fields.provenance_evidence_ids[0];
+            let mut evidence = JsonMap::new();
+            evidence.insert("kind".into(), Json::from("campaign_sequel_adoption"));
+            evidence.insert("plan_id".into(), Json::from(fields.plan_id.as_str()));
+            evidence.insert("request_sha256".into(), Json::from(digest(request)));
+            crate::sessions::append_message(
+                connection,
+                session.session_id(),
+                evidence_id,
+                SessionMessageKind::Evidence,
+                &evidence,
+                None,
+            )?;
+            let provenance = Json::Array(
+                fields.provenance_evidence_ids.iter().map(|id| Json::from(id.as_str())).collect(),
+            );
+            connection.execute(
+                "INSERT INTO campaign_plans VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rusqlite::params![
+                    fields.plan_id,
+                    fields.campaign_id,
+                    fields.package_lock_id,
+                    fields.source_session_id,
+                    fields.content_sha256,
+                    crate::actions::dump(&content),
+                    crate::actions::dump(&provenance),
+                    fields.validation_outcome.as_str(),
+                    fields.acceptance_status.as_str(),
+                    fields.plan_revision,
+                    fields.resulting_campaign_revision,
+                    fields.payload_sha256
+                ],
+            )?;
+            let expected_revision = bind_json(item(basis, "expected_revision")?)?;
+            let updated = connection.execute(
+                "UPDATE campaigns SET revision = ? WHERE campaign_id = ? AND revision = ? \
+                 AND lifecycle = 'active' AND writer = 'dm' AND current_lock_id = ?",
+                rusqlite::params![
+                    fields.resulting_campaign_revision,
+                    fields.campaign_id,
+                    expected_revision,
+                    fields.package_lock_id
+                ],
+            )?;
+            if updated != 1 {
+                return Err(coded("StaleRevision", "Campaign sequel revision fence rejected admission"));
+            }
+            connection.execute(
+                "INSERT INTO campaign_revisions (campaign_id, revision, action_id, activation_id, plan_id) \
+                 VALUES (?, ?, NULL, NULL, ?)",
+                rusqlite::params![fields.campaign_id, fields.resulting_campaign_revision, fields.plan_id],
+            )?;
+            Ok(plan.clone())
+        })
+    }
 }

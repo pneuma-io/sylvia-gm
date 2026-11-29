@@ -1,0 +1,2 @@
+# Repeated Fact
+Another investigation.
