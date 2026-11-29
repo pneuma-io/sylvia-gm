@@ -274,3 +274,118 @@ test('adding queue to a saved workspace preserves its existing tree, windows and
  const after=createStore(storage).select({campaignId:'saved',rulesetId:'r',surfaces:[...surfaces,{id:'sylvia.action-queue',renderer:'action_queue'}]});
  assert.deepEqual(after.sidebar.first,before.sidebar);assert.deepEqual(after.windows,before.windows);assert.deepEqual(after.panel_sizes,before.panel_sizes);assert.equal(locations(after).filter(id=>id==='sylvia.action-queue').length,1);
 });
+
+// #269: a Ruleset with map, party and character surfaces (SRD Lite declares these plus encounter and inventory).
+const suite = [
+  { id: 'party', title: 'Party', renderer: 'party', order: 10 },
+  { id: 'character', title: 'Character', renderer: 'unit_list', order: 20 },
+  { id: 'encounter', title: 'Encounter', renderer: 'encounter', order: 30 },
+  { id: 'inventory', title: 'Inventory', renderer: 'inventory', order: 40 },
+  { id: 'sylvia.action-queue', title: 'Queued actions', renderer: 'action_queue', order: 50 },
+  { id: 'map', title: 'Combat map', renderer: 'tactical_grid', order: 60 },
+];
+const withoutMap = suite.filter((item) => item.id !== 'map');
+const designed = (layout) => ['game-columns', 'game-rows'].includes(layout.sidebar.id);
+const once = (layout) => assert.deepEqual([...locations(layout)].sort(), suite.map((item) => item.id).sort());
+
+test('a fallback layout saved before the map arrived is replaced by the designed one when it does (#269)', () => {
+  const storage = memoryStorage();
+  let layout = createStore(storage).select({ campaignId: 'c', rulesetId: 'srd', surfaces: withoutMap });
+  assert.equal(designed(layout), false, 'without a map the fallback stacks the surfaces');
+  // Width, map views and inspection are presentation the player chose; tab choices are not arrangement.
+  const store = createStore(storage);
+  store.select({ campaignId: 'c', rulesetId: 'srd', surfaces: withoutMap });
+  store.change({ type: 'sidebar-width', width: 640 });
+  store.change({ type: 'tab', groupId: layout.sidebar.second.id, panelId: 'sylvia.action-queue' });
+  store.saveView('map', { zoom: 1.5 });
+  layout = store.select({ campaignId: 'c', rulesetId: 'srd', surfaces: suite });
+  assert.equal(designed(layout), true, 'the designed arrangement replaces the untouched fallback');
+  assert.equal(layout.sidebar.id, 'game-columns');
+  once(layout);
+  assert.equal(layout.sidebar_width, 640);
+  assert.deepEqual(layout.views, { map: { zoom: 1.5 } });
+  const reopened = createStore(storage).select({ campaignId: 'c', rulesetId: 'srd', surfaces: suite });
+  assert.deepEqual(reopened, layout, 'the replacement is saved and stays put');
+});
+
+test('a stored 0.4.1 fallback layout from an older surface set opens in the designed arrangement (#269)', () => {
+  // As 0.4.1 saved it: four surfaces stacked by the fallback, then the queue and the map appended below.
+  const tabs = (id, panel) => ({ kind: 'tabs', id, panels: [panel], active: panel });
+  const split = (id, first, second) => ({ kind: 'split', id, axis: 'column', ratio: 0.5, first, second });
+  const fallback = (panel) => tabs(`tabs-docked%3Apanel%3A${panel}`, panel);
+  const appended = (chain, panel) => split(`split-new-${encodeURIComponent(panel)}`, chain,
+    tabs(`tabs-${encodeURIComponent(panel)}`, panel));
+  let sidebar = fallback('party');
+  ['character', 'encounter', 'inventory'].forEach((panel, index) =>
+    { sidebar = split(`split-default-${index + 1}`, sidebar, fallback(panel)); });
+  sidebar = appended(appended(sidebar, 'sylvia.action-queue'), 'map');
+  const stored = { version: 1, sidebar, windows: [], hidden: [], known: suite.map((item) => item.id),
+    panel_sizes: {}, sidebar_width: 520, views: {} };
+  const storage = memoryStorage({ 'sylvia-gm-panel-workspace-v1:campaign:old': JSON.stringify(stored) });
+  const layout = createStore(storage).select({ campaignId: 'old', rulesetId: 'srd', surfaces: suite });
+  assert.equal(layout.sidebar.id, 'game-columns');
+  once(layout);
+  assert.equal(layout.sidebar_width, 520);
+  // A player's layout from the same older set is kept: here, the divider above the map was moved.
+  const dragged = JSON.parse(JSON.stringify(stored));
+  dragged.sidebar.ratio = 0.7;
+  const kept = createStore(memoryStorage({ 'sylvia-gm-panel-workspace-v1:campaign:old': JSON.stringify(dragged) }))
+    .select({ campaignId: 'old', rulesetId: 'srd', surfaces: suite });
+  assert.deepEqual(kept.sidebar, dragged.sidebar);
+});
+
+test('a layout the player changed is never replaced by the designed one (#269)', () => {
+  const changes = {
+    'moved to a window': { type: 'move', panelId: 'inventory', destination: { windowId: 'new' } },
+    'moved into a tab group': { type: 'move', panelId: 'inventory',
+      destination: { windowId: 'sidebar', targetPanelId: 'party', position: 'tab' } },
+    'moved beside a panel': { type: 'move', panelId: 'encounter',
+      destination: { windowId: 'sidebar', targetPanelId: 'party', position: 'right' } },
+    'resized with a divider': (layout) => ({ type: 'ratio', nodeId: layout.sidebar.id, ratio: 0.3 }),
+    'resized a panel': { type: 'size', panelId: 'character', height: 340 },
+    'closed a panel': { type: 'hide', panelId: 'inventory' },
+    'closed and showed a panel again': [{ type: 'hide', panelId: 'inventory' }, { type: 'show', panelId: 'inventory' }],
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const storage = memoryStorage();
+    const store = createStore(storage, { randomUUID: () => 'player' });
+    let layout = store.select({ campaignId: 'p', rulesetId: 'srd', surfaces: withoutMap });
+    for (const command of [].concat(change)) layout = store.change(typeof command === 'function' ? command(layout) : command);
+    const before = store.snapshot();
+    for (const reopened of [store, createStore(storage)]) {
+      const after = reopened.select({ campaignId: 'p', rulesetId: 'srd', surfaces: suite });
+      assert.equal(designed(after), false, `${name}: kept`);
+      assert.deepEqual(after.sidebar.first, before.sidebar, `${name}: the arrangement is untouched; the map joins below`);
+      assert.deepEqual(after.windows, before.windows, name);
+      assert.deepEqual(after.hidden, before.hidden, name);
+      assert.deepEqual(after.panel_sizes, before.panel_sizes, name);
+    }
+  }
+});
+
+test('surfaces that come and go never rearrange the panels (#269)', () => {
+  // The fallback placed a journal that is absent now: wait until every panel it placed is back.
+  const journal = { id: 'journal', title: 'Journal', renderer: 'markdown', order: 70 };
+  const storage = memoryStorage();
+  const store = createStore(storage);
+  store.select({ campaignId: 'j', rulesetId: 'srd', surfaces: [...withoutMap, journal] });
+  let layout = store.select({ campaignId: 'j', rulesetId: 'srd', surfaces: suite });
+  assert.equal(designed(layout), false, 'not while the journal is away');
+  layout = store.select({ campaignId: 'j', rulesetId: 'srd', surfaces: [...suite, journal] });
+  assert.equal(designed(layout), true, 'once every placed panel is present');
+  // A designed layout stays as it is when a surface leaves and comes back.
+  const settled = store.snapshot();
+  layout = store.select({ campaignId: 'j', rulesetId: 'srd', surfaces: [...suite, journal].filter((item) => item.id !== 'encounter') });
+  assert.deepEqual(layout.sidebar, settled.sidebar);
+  layout = store.select({ campaignId: 'j', rulesetId: 'srd', surfaces: [...suite, journal] });
+  assert.deepEqual(layout, settled);
+  // A saved Ruleset preference is the player's own and is never replaced.
+  const preferred = memoryStorage();
+  const mine = createStore(preferred);
+  mine.select({ campaignId: 'k', rulesetId: 'srd', surfaces: withoutMap });
+  mine.preference('save');
+  for (let opened = 0; opened < 2; opened += 1) {
+    const other = createStore(preferred).select({ campaignId: 'k2', rulesetId: 'srd', surfaces: suite });
+    assert.equal(designed(other), false, 'a campaign that copied the preference keeps it on every open');
+  }
+});
