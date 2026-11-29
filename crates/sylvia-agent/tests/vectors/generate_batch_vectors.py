@@ -45,16 +45,16 @@ def slim(case: dict) -> dict:
     return case
 
 
-def interned(value: object, shared: dict[str, object]) -> object:
-    """`value` with each subtree larger than `SHARED_BYTES` stored once in `shared`."""
+def interned(value: object, shared: dict[str, object], limit: int = SHARED_BYTES) -> object:
+    """`value` with each subtree larger than `limit` bytes stored once in `shared`."""
     if isinstance(value, dict):
-        value = {key: interned(item, shared) for key, item in value.items()}
+        value = {key: interned(item, shared, limit) for key, item in value.items()}
     elif isinstance(value, list):
-        value = [interned(item, shared) for item in value]
+        value = [interned(item, shared, limit) for item in value]
     else:
         return value
     text = json.dumps(value, ensure_ascii=False)
-    if len(text) <= SHARED_BYTES:
+    if len(text) <= limit:
         return value
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
     shared.setdefault(key, value)

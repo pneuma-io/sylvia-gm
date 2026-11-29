@@ -17,6 +17,7 @@
 //! `ledger_texts.json`, exported from the Python values by `generate_ledger_texts.py`.
 
 pub mod journal;
+pub mod ledger;
 pub mod state;
 pub mod tools;
 pub mod wire;
