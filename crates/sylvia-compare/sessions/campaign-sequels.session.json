@@ -1,0 +1,853 @@
+{
+  "name": "campaign-sequels",
+  "description": "Appending an authored adventure to a Severed Lands campaign started from the bundled \"A Debt in Iron\" (stand-in model): campaign_sequel_context, preview_campaign_sequel and append_campaign_sequel's arguments in Python's order and their refusals before an ending; one GM turn resolving both acts, their objectives and the open-world ending; then an unknown source, a different snapshot, a saved copy with a different fixed Player Character and one with a required companion (made, with a third, by Python's own library, fixtures/campaign-sequels), the bundled Plan itself (its secrets repeat retained private facts), a third saved copy without secrets previewed, the append's review checks, the append, its replay, a conflicting replay, then another append and a preview, both refused because the appended adventure is now the current one; then shut down.",
+  "standin": true,
+  "seed_files": [
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.json"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.md",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/plan.md"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/record.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/record.json"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d/setting.sylvia-gm-package",
+      "copy_from": "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.json"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.md",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/plan.md"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/record.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/record.json"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85/setting.sylvia-gm-package",
+      "copy_from": "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.json"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.md",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/plan.md"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/record.json",
+      "copy_from": "crates/sylvia-compare/fixtures/campaign-sequels/library/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/record.json"
+    },
+    {
+      "path": "data/campaign-plans/campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f/setting.sylvia-gm-package",
+      "copy_from": "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package"
+    }
+  ],
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "elapsed_ms",
+      "quiet_ms",
+      "rows/payload_hash",
+      "_d20_test/results",
+      "_d20_test/total",
+      "d20_test/results",
+      "d20_test/total",
+      "context/_adjusted_total",
+      "narration_facts/adjusted_total",
+      "equation/roll",
+      "equation/total",
+      "details/value"
+    ],
+    "alias": [
+      {
+        "name": "inference",
+        "pattern": "inference-[0-9a-f]{32}",
+        "keys": [
+          "message_id",
+          "inference_id",
+          "response_id"
+        ]
+      },
+      {
+        "name": "journal",
+        "pattern": "[0-9a-f]{32}",
+        "keys": [
+          "journal_record_id"
+        ]
+      },
+      {
+        "name": "journal-message",
+        "pattern": "wire-journal-[0-9a-f]{32}",
+        "keys": [
+          "message_id"
+        ]
+      },
+      {
+        "name": "action",
+        "pattern": "action-[0-9a-f]{32}",
+        "keys": [
+          "action_id",
+          "message_id",
+          "content"
+        ]
+      },
+      {
+        "name": "provider-call",
+        "pattern": "provider-[0-9a-f]{32}",
+        "keys": [
+          "idempotency_key"
+        ]
+      }
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      },
+      {
+        "pattern": "\"(_?adjusted_total)\":[0-9]+",
+        "with": "\"$1\":<roll>"
+      },
+      {
+        "pattern": "\"results\":\\[[0-9]+\\],\"sides\":20,\"total\":[0-9]+",
+        "with": "\"results\":[<roll>],\"sides\":20,\"total\":<roll>"
+      },
+      {
+        "pattern": "\"label\":\"D20 results\",\"value\":\\[[0-9]+\\]",
+        "with": "\"label\":\"D20 results\",\"value\":[<roll>]"
+      },
+      {
+        "pattern": "\"roll\":[0-9]+,\"total\":[0-9]+",
+        "with": "\"roll\":<roll>,\"total\":<roll>"
+      }
+    ],
+    "ignore_pointers": [
+      "/model_requests/6/headers/4/1",
+      "/database/tables/agent_session_messages/rows/34/content_json/$json/head",
+      "/database/tables/agent_session_messages/rows/37/content_json/$json/head",
+      "/database/tables/agent_session_messages/rows/37/content_json/$json/previous_head",
+      "/database/tables/agent_session_messages/rows/40/content_json/$json/head",
+      "/database/tables/agent_session_messages/rows/40/content_json/$json/previous_head",
+      "/database/tables/agent_session_messages/rows/43/content_json/$json/head",
+      "/database/tables/agent_session_messages/rows/43/content_json/$json/previous_head",
+      "/database/tables/agent_session_messages/rows/46/content_json/$json/head",
+      "/database/tables/agent_session_messages/rows/46/content_json/$json/previous_head",
+      "/database/tables/agent_session_messages/rows/51/content_json/$json/entries/2/h",
+      "/database/tables/agent_session_messages/rows/51/content_json/$json/head",
+      "/database/tables/agent_session_messages/rows/51/content_json/$json/previous_head"
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "configured_context_window": 1000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "campaign_party_options",
+      "expect_ok": true,
+      "params": {
+        "ruleset_selection": "sylvia.srd-lite.bg3",
+        "setting_id": "pneuma.severed-lands",
+        "plan_id": "a-debt-in-iron"
+      },
+      "save": {
+        "player_character_id": "/result/player_archetypes/0/id"
+      }
+    },
+    {
+      "method": "create_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-draft",
+        "display_name": "Debt in Iron",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "campaign_id": "/result/campaign_id",
+        "builder_session_id": "/result/builder_session_id"
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-ruleset",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 0,
+        "current_step": "ruleset",
+        "visible_answer": "SRD Lite",
+        "answer": {
+          "candidate_id": "sylvia.srd-lite.bg3"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-setting",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 1,
+        "current_step": "setting",
+        "visible_answer": "The Severed Lands",
+        "answer": {
+          "setting_id": "pneuma.severed-lands"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-plan",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 2,
+        "current_step": "plan",
+        "visible_answer": "A Debt in Iron",
+        "answer": {
+          "plan_id": "a-debt-in-iron"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-name",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 3,
+        "current_step": "name",
+        "visible_answer": "Debt in Iron",
+        "answer": {
+          "display_name": "Debt in Iron"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-participants",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 4,
+        "current_step": "participants",
+        "visible_answer": "Tavin Bell",
+        "answer": {
+          "archetype_id": "${player_character_id}",
+          "companion_ids": []
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-boundaries",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 5,
+        "current_step": "boundaries_preferences",
+        "visible_answer": "None; Mystery",
+        "answer": {
+          "boundaries": "None",
+          "preferences": "Mystery"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-requests",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 6,
+        "current_step": "specific_requests",
+        "visible_answer": "No additional requests",
+        "answer": {
+          "no_additional_requests": true,
+          "requests": ""
+        }
+      }
+    },
+    {
+      "method": "start_guided_campaign",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "operation_id": "iron-start",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "display_name": "Debt in Iron",
+        "candidate_id": "sylvia.srd-lite.bg3",
+        "setting_id": "pneuma.severed-lands",
+        "plan_id": "a-debt-in-iron",
+        "player_character_id": "${player_character_id}",
+        "companion_ids": [],
+        "premise": ""
+      }
+    },
+    {
+      "method": "finalize_campaign_construction",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "dm_provider_id": "${provider_id}",
+        "dm_model_id": "${model_id}",
+        "model_guidance_override": true
+      },
+      "save": {
+        "session_id": "/result/handoff/dm_session_id",
+        "turn_id": "/result/dm_turn_id"
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true
+    },
+    {
+      "method": "start_dm_session",
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "turn_id": "${turn_id}"
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true,
+      "save": {
+        "turn_id": "/result/0/turn_id"
+      }
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {}
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {
+        "campaign_id": "${campaign_id}"
+      }
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "session-missing"
+      }
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {
+        "campaign_id": "campaign-missing",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": 7
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "session-missing",
+        "source_id": "a-debt-in-iron"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "campaign-missing",
+        "session_id": "${session_id}",
+        "source_id": "a-debt-in-iron"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${builder_session_id}",
+        "source_id": "a-debt-in-iron"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "a-debt-in-iron"
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "a-debt-in-iron"
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": -1,
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": true,
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": 4,
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": 4,
+        "preview_sha256": "not-a-hash",
+        "review": null
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": 4,
+        "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "review": null
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": 4,
+        "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "review": {
+          "timeline": "after"
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": 4,
+        "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${session_id}",
+        "turn_id": "${turn_id}",
+        "attempt_id": "attempt-ending",
+        "message_id": "message-ending",
+        "user_text": "We carry the relic home and I face the debt. [call:update_campaign_file {\"state_change\": \"changed\", \"state_change_summary\": \"The relic is home and the debt is faced.\", \"plan_progress\": [{\"plan_item_id\": \"objective-1\", \"progress_status\": \"resolved\", \"progress_summary\": \"Tavin retrieved the pledged relic.\"}, {\"plan_item_id\": \"objective-2\", \"progress_status\": \"resolved\", \"progress_summary\": \"The crew carried it out and Tavin faced the debt.\"}, {\"plan_item_id\": \"act-1\", \"progress_status\": \"resolved\", \"progress_summary\": \"The vault is behind the crew.\"}, {\"plan_item_id\": \"act-2\", \"progress_status\": \"resolved\", \"progress_summary\": \"The relic reached the Lodge.\"}, {\"plan_item_id\": \"ending:adventure-settled\", \"progress_status\": \"resolved\", \"progress_summary\": \"The adventure is settled.\"}], \"revised_player_facing_response\": [{\"kind\": \"narration\", \"text\": \"The Lodge takes the relic, and the debt is settled.\"}]}]"
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${session_id}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "campaign-plan-reusable-000000000000000000000000-0000000000000000"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "no-such-adventure"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "last-cart-through"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "campaign-plan-reusable-4ed74dcfa9ae1eddb0889811-b0e31d7c1736774d"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "campaign-plan-reusable-91dbb258cdfe1335a5957afe-f13fb8dce5638c85"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "a-debt-in-iron"
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f"
+      },
+      "save": {
+        "sequel_revision": "/result/basis/expected_revision",
+        "preview_sha256": "/result/preview_sha256"
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": 999,
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": null
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Later.",
+          "timeline": "sometime",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Later.",
+          "timeline": "after",
+          "reviewed": false
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Another connection.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "append_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "operation_id": "append-iron-again",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f",
+        "expected_revision": "${sequel_revision}",
+        "preview_sha256": "${preview_sha256}",
+        "review": {
+          "connection": "Tavin takes on the Lodge's next debt after the relic is home.",
+          "timeline": "after",
+          "reviewed": true
+        }
+      }
+    },
+    {
+      "method": "preview_campaign_sequel",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "source_id": "campaign-plan-reusable-7d39fe3c2dcfd41861f50ee0-2cbfefb7c1aa7e5f"
+      }
+    },
+    {
+      "method": "campaign_sequel_context",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${session_id}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "campaign_index",
+      "params": {}
+    },
+    {
+      "method": "shutdown"
+    }
+  ],
+  "env": {
+    "SYLVIA_GM_CONTEXT_MODE": "ledger",
+    "SYLVIA_GM_TOOL_LIST": "deferred"
+  }
+}
