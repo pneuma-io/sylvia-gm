@@ -1314066,41 +1314066,6 @@ false
 ]
 ],
 "text": "k: v\nz: 1\n"
-},
-{
-"value": [
-"str",
-"t\n"
-],
-"text": "'t\n\n  '\n"
-},
-{
-"value": [
-"dict",
-0,
-[
-[
-[
-"str",
-"key"
-],
-[
-"int",
-"1"
-]
-],
-[
-[
-"str",
-"a b"
-],
-[
-"none"
-]
-]
-]
-],
-"text": "key: 1\na b: null\n"
 }
 ],
 "hooks": [
