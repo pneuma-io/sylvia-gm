@@ -31,6 +31,7 @@ pub mod guided_finalize;
 pub mod guided_start;
 pub mod handle;
 pub mod interruptions;
+pub mod interview_navigation;
 pub mod lanes;
 pub mod launch;
 pub mod lifecycle;
