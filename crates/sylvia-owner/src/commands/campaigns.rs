@@ -65,6 +65,267 @@ pub async fn handle_create_guided_campaign_draft(
     Ok(guided_draft_value(&draft))
 }
 
+/// `handle_navigate_guided_campaign_draft`: revisit an Interview question through lane 3's
+/// `navigate_guided_campaign_draft`; the draft without its answer message.
+pub async fn handle_navigate_guided_campaign_draft(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    let operation_id = required(params, "operation_id")?;
+    let campaign_id = required(params, "campaign_id")?;
+    let builder_session_id = required(params, "builder_session_id")?;
+    let expected_construction_revision = required_nonnegative_int(params, "expected_construction_revision")?;
+    let target_step = required(params, "target_step")?;
+    let draft = sylvia_app::authority::guided::navigate_guided_campaign_draft(
+        &ctx.store,
+        &sylvia_app::authority::guided::NavigateRequest {
+            operation_id: &operation_id,
+            campaign_id: &campaign_id,
+            builder_session_id: &builder_session_id,
+            expected_construction_revision,
+            target_step: &target_step,
+        },
+    )
+    .await
+    .map_err(store_error)?;
+    let mut value = JsonMap::new();
+    value.insert("campaign_id".into(), draft.campaign_id.as_str().into());
+    value.insert("builder_session_id".into(), draft.builder_session_id.as_str().into());
+    value.insert("current_step".into(), draft.current_step.as_str().into());
+    value.insert("construction_revision".into(), draft.construction_revision.into());
+    value.insert("resulting_revision".into(), draft.resulting_revision.into());
+    Ok(Json::Object(value))
+}
+
+/// `handle_guided_campaign_contribution`: the selected artifact's optional restricted question
+/// group (`application_owner.guided_campaign_contribution`, no selection overrides), or `null`.
+pub async fn handle_guided_campaign_contribution(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    let builder_session_id = required(params, "builder_session_id")?;
+    let contribution_step = required(params, "contribution_step")?;
+    let contribution = sylvia_app::authority::guided::guided_campaign_contribution(
+        &ctx.store,
+        &ctx.bundled,
+        &builder_session_id,
+        &contribution_step,
+        None,
+    )
+    .await
+    .map_err(store_error)?;
+    crate::owner_json::json_value(&contribution.unwrap_or(Json::Null))
+}
+
+/// `except (OSError, UnicodeError, ValueError, json.JSONDecodeError)` around the reusable Plan's
+/// generalization and snapshot.
+fn plan_generalization_caught(class: Option<&str>) -> bool {
+    matches!(
+        class,
+        Some(
+            "ValueError"
+                | "OwnerProtocolError"
+                | "OSError"
+                | "FileNotFoundError"
+                | "FileExistsError"
+                | "PermissionError"
+                | "IsADirectoryError"
+                | "NotADirectoryError"
+                | "JSONDecodeError"
+                | "UnicodeError"
+                | "UnicodeDecodeError"
+                | "UnicodeEncodeError"
+        )
+    )
+}
+
+fn plan_generalization_failed() -> sylvia_base::CodedError {
+    sylvia_base::CodedError::new(
+        "reusable_campaign_plan_invalid",
+        "Derived Campaign Plan could not be generalized safely",
+    )
+    .with_error_type("CommandRejected")
+}
+
+/// `handle_save_reusable_campaign_plan`: a current reviewed campaign-local Derived Plan saved as a
+/// generalized reusable sibling (lane 1's `save_reusable_rift_plan`, with its retained package
+/// snapshot), as the Plan's catalog payload.
+///
+/// As in Python, `title` is read inside the `try` that turns a `ValueError` into
+/// `reusable_campaign_plan_invalid`, so a missing title is answered that way (`OwnerProtocolError`
+/// is a `ValueError`), not as a protocol error.
+pub async fn handle_save_reusable_campaign_plan(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    use sylvia_domain::session::SessionMessageKind;
+    let operation_id = required(params, "operation_id")?;
+    let campaign_id = required(params, "campaign_id")?;
+    let builder_session_id = required(params, "builder_session_id")?;
+    let expected_revision = required_nonnegative_int(params, "expected_construction_revision")?;
+    let context = ctx.store.session_context(&builder_session_id).await.map_err(store_error)?;
+    if context.session.campaign_id() != Some(campaign_id.as_str()) {
+        return Err(rejected("Reusable Campaign Plan source session is unavailable"));
+    }
+    let state = context
+        .messages
+        .iter()
+        .rev()
+        .find(|message| {
+            message.kind() == SessionMessageKind::Evidence
+                && message.content().get("kind") == Some(&Json::String("campaign_interview_state".into()))
+        })
+        .map(|message| message.content().clone());
+    let derived =
+        state.as_ref().and_then(|state| state.get("subflows")).is_some_and(|subflows| match subflows {
+            Json::Array(items) => items.iter().any(|subflow| {
+                subflow.get("used") == Some(&Json::Bool(true))
+                    && matches!(
+                        subflow.get("purpose").and_then(Json::as_str),
+                        Some("plan" | "campaign_customization")
+                    )
+            }),
+            _ => false,
+        });
+    let reviewable = state.as_ref().is_some_and(|state| {
+        state.get("current_step") == Some(&Json::String("review".into()))
+            && state
+                .get("construction_revision")
+                .is_some_and(|revision| sylvia_domain::pyops::py_eq(revision, &Json::from(expected_revision)))
+            && state.get("active_subflow").is_none_or(Json::is_null)
+    });
+    if !reviewable || !derived {
+        return Err(sylvia_base::CodedError::new(
+            "reusable_campaign_plan_source_unavailable",
+            "Only a current reviewed campaign-local Derived Plan can be saved for reuse",
+        )
+        .with_error_type("CommandRejected"));
+    }
+    let Some(payload) = campaign_plan_payload(&ctx.storage_root, &campaign_id)? else {
+        return Err(rejected("Derived structured Campaign Plan is unavailable"));
+    };
+    let markdown = campaign_plan_text(&ctx.storage_root, &campaign_id)?;
+    // `try:` from here: the title, the retained snapshot and the generalization.
+    let title = match required(params, "title") {
+        Ok(title) => title,
+        Err(_) => return Err(plan_generalization_failed()),
+    };
+    let snapshot = {
+        let _operation = ctx.store.operation().map_err(store_error)?;
+        let (bundled, payload) = (std::sync::Arc::clone(&ctx.bundled), Json::Object(payload.clone()));
+        ctx.store
+            .call(move |store| sylvia_app::plan_snapshot::retained_plan_snapshot(store, &bundled, &payload))
+            .await
+    };
+    let snapshot = match snapshot {
+        Ok(snapshot) => snapshot,
+        Err(sylvia_store::StoreError::Coded(error)) if plan_generalization_caught(error.error_type) => {
+            return Err(plan_generalization_failed())
+        }
+        // `OSError` and the other exceptions the store reports by text.
+        Err(sylvia_store::StoreError::Other(_)) => return Err(plan_generalization_failed()),
+        Err(error) => return Err(store_error(error)),
+    };
+    let saved = sylvia_app::reusable_plans::save_reusable_rift_plan(
+        &ctx.storage_root,
+        &ctx.bundled,
+        &operation_id,
+        &title,
+        &payload,
+        &markdown,
+        Some(&snapshot),
+    );
+    match saved {
+        Ok(plan) => crate::owner_json::json_value(&Json::Object(plan.catalog_payload())),
+        Err(error) if error.is_value_error() || plan_generalization_caught(Some(error.python_class())) => {
+            Err(plan_generalization_failed())
+        }
+        Err(error) => Err(error.rejection().unwrap_or_else(|| {
+            sylvia_base::CodedError::new("internal_error", error.message())
+                .with_error_type(error.python_class())
+        })),
+    }
+}
+
+/// `handle_player_projection`: the whole campaign's player projection (`bus.player_projection`).
+pub async fn handle_player_projection(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = required(params, "campaign_id")?;
+    let projections = sylvia_app::authority::player_projection::player_projection(&ctx.store, &campaign_id)
+        .await
+        .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
+    crate::owner_json::json_value(&Json::Array(
+        projections.iter().map(crate::owner_json::player_projection_value).collect(),
+    ))
+}
+
+/// `except (OSError, ValueError, json.JSONDecodeError)` around a library deletion: Python's
+/// `reusable_library_delete_rejected`, with the error's text or a fixed one.
+fn library_delete_failure(error: &sylvia_domain::DomainError) -> sylvia_base::CodedError {
+    let caught = error.is_value_error()
+        || matches!(
+            error.python_class(),
+            "ValueError"
+                | "OSError"
+                | "FileNotFoundError"
+                | "FileExistsError"
+                | "PermissionError"
+                | "IsADirectoryError"
+                | "NotADirectoryError"
+                | "JSONDecodeError"
+                | "UnicodeError"
+                | "UnicodeDecodeError"
+                | "UnicodeEncodeError"
+        );
+    if !caught {
+        return error.rejection().unwrap_or_else(|| {
+            sylvia_base::CodedError::new("internal_error", error.message())
+                .with_error_type(error.python_class())
+        });
+    }
+    let message =
+        if error.message().is_empty() { "Saved library entry could not be deleted" } else { error.message() };
+    sylvia_base::CodedError::new("reusable_library_delete_rejected", message)
+        .with_error_type("CommandRejected")
+}
+
+/// `handle_delete_reusable_library_entry`: one saved local Character, Companion or Campaign Plan
+/// deleted after its fences, through lane 1's `reusable_participants` and `reusable_plans`.
+pub async fn handle_delete_reusable_library_entry(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    let kind = required(params, "kind")?;
+    let artifact_id = required(params, "artifact_id")?;
+    let expected_content_sha256 = required(params, "expected_content_sha256")?;
+    let confirmation = required(params, "confirmation")?;
+    let deleted = match kind.as_str() {
+        "player_character" | "companion" => sylvia_app::reusable_participants::delete_reusable_participant(
+            &ctx.storage_root,
+            &artifact_id,
+            &expected_content_sha256,
+            &confirmation,
+        ),
+        "campaign_plan" => sylvia_app::reusable_plans::delete_reusable_campaign_plan(
+            &ctx.storage_root,
+            &artifact_id,
+            &expected_content_sha256,
+            &confirmation,
+        ),
+        _ => {
+            return Err(sylvia_base::CodedError::new(
+                "reusable_library_kind_unsupported",
+                "Only saved local Characters, Companions, and Campaign Plans can be deleted here",
+            )
+            .with_error_type("CommandRejected"))
+        }
+    }
+    .map_err(|error| library_delete_failure(&error))?;
+    let mut value = JsonMap::new();
+    value.insert("artifact_id".into(), artifact_id.into());
+    value.insert("deleted".into(), deleted.into());
+    Ok(Json::Object(value))
+}
+
 /// `handle_advance_guided_campaign_draft`: one Campaign Interview answer, which must be an
 /// object, then the application's advance.
 pub async fn handle_advance_guided_campaign_draft(
@@ -1341,7 +1602,9 @@ fn protocol(message: &str) -> sylvia_base::CodedError {
 }
 
 /// `_json_value(ModelGuidanceDecision)`: the dataclass fields in declaration order.
-fn model_guidance_value(decision: &sylvia_domain::model_capability::ModelGuidanceDecision) -> Json {
+pub(crate) fn model_guidance_value(
+    decision: &sylvia_domain::model_capability::ModelGuidanceDecision,
+) -> Json {
     let fields = decision.fields();
     let mut value = JsonMap::new();
     value.insert("registry_version".into(), fields.registry_version.clone().into());

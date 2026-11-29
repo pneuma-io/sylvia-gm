@@ -343,6 +343,21 @@ impl AuthorityStore {
         result
     }
 
+    /// `inspect_provider_thinking(session_id, attempt_id, response_id)`: one deliberately
+    /// selected response's readable thinking, never native bytes; nothing before schema 11.
+    pub fn inspect_provider_thinking(
+        &self,
+        session_id: &str,
+        attempt_id: &str,
+        response_id: &str,
+    ) -> StoreResult<Option<String>> {
+        let connection = self.connect_read_only()?;
+        if !has_private_records(&connection)? {
+            return Ok(None);
+        }
+        read_thinking(&connection, session_id, attempt_id, response_id)
+    }
+
     /// `provider_continuation(session_id, response_id, provider_id=..., model_id=...)`.
     pub fn provider_continuation(
         &self,

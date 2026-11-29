@@ -745,6 +745,47 @@ pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &Js
     Ok(Json::Object(reply))
 }
 
+/// `handle_inspect_provider_thinking`: `{"text": owner.inspect_provider_thinking(...)}`, the
+/// selected response's readable thinking or `null`.
+pub async fn handle_inspect_provider_thinking(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let session_id = super::campaigns::required(params, "session_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let response_id = super::campaigns::required(params, "response_id")?;
+    let text = sylvia_app::authority::turn_reads::inspect_provider_thinking(
+        &ctx.store,
+        &session_id,
+        &attempt_id,
+        &response_id,
+    )
+    .await
+    .map_err(super::campaigns::store_error)?;
+    let mut reply = JsonMap::new();
+    reply.insert("text".into(), text.map_or(Json::Null, Json::String));
+    Ok(Json::Object(reply))
+}
+
+/// `handle_model_guidance`: the selected model against the campaign's primary Ruleset, as
+/// `_json_value(ModelGuidanceDecision)` plus its `warning_required` and `may_continue`.
+pub async fn handle_model_guidance(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let model_id = super::campaigns::required(params, "model_id")?;
+    let override_accepted = super::campaigns::optional_bool(params, "override_accepted")?;
+    let guidance = sylvia_app::authority::construction_handoff::model_guidance(
+        &ctx.store,
+        &campaign_id,
+        &model_id,
+        override_accepted,
+    )
+    .await
+    .map_err(super::campaigns::store_error)?;
+    let Json::Object(mut value) = super::campaigns::model_guidance_value(&guidance) else {
+        unreachable!("a guidance value is an object")
+    };
+    value.insert("warning_required".into(), guidance.warning_required().into());
+    value.insert("may_continue".into(), guidance.may_continue().into());
+    Ok(Json::Object(value))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

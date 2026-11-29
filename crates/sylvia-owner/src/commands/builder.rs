@@ -168,6 +168,28 @@ pub async fn handle_delete_builder_chat(ctx: &DispatchContext, params: &JsonMap)
     Ok(builder_chat_value(&chat))
 }
 
+/// `handle_archive_builder_chat`, for `archive_builder_chat` and `restore_builder_chat`:
+/// `session_loop.set_builder_chat_archived(session_id, archived=...)`. The loop refuses while the
+/// chat has admitted or queued work and holds its state across lane 3's write, as Python holds
+/// `_active_lock`; the write runs on a blocking thread so no runtime worker waits under the lock.
+pub async fn handle_archive_builder_chat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let session_id = required(params, "session_id")?;
+    let archived = ctx.method == "archive_builder_chat";
+    let session_loop = std::sync::Arc::clone(super::sessions::campaign_loop(ctx)?);
+    let store = ctx.store.clone();
+    let runtime = tokio::runtime::Handle::current();
+    let chat = tokio::task::spawn_blocking(move || {
+        session_loop.excluding_admitted_work(&session_id, || {
+            runtime
+                .block_on(store.set_builder_chat_archived(&session_id, archived))
+                .map_err(super::campaigns::store_error)
+        })
+    })
+    .await
+    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))??;
+    Ok(builder_chat_value(&chat))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
