@@ -154,6 +154,46 @@ pub fn interruption_value(interruption: &sylvia_domain::authority::NarrationInte
     Json::Object(value)
 }
 
+/// A Python `float` in a reply; a monotonic deadline is always finite.
+pub fn float_value(value: f64) -> CodedResult<Json> {
+    serde_json::Number::from_f64(value).map(Json::Number).ok_or_else(|| {
+        sylvia_base::CodedError::new("internal_error", "Out of range float values are not JSON compliant")
+    })
+}
+
+/// `_json_value(PlayerProjection)`.
+pub fn player_projection_value(item: &sylvia_domain::authority::PlayerProjection) -> Json {
+    let mut value = JsonMap::new();
+    value.insert("kind".into(), item.kind.as_str().into());
+    value.insert("sequence".into(), item.sequence.map_or(Json::Null, Json::from));
+    value.insert("text".into(), item.text.clone().map_or(Json::Null, Json::from));
+    value.insert("safe_payload".into(), Json::Object(item.safe_payload.clone()));
+    value.insert("collapsed_by_default".into(), item.collapsed_by_default.into());
+    value.insert("provisional".into(), item.provisional.into());
+    value.insert("action_id".into(), item.action_id.clone().map_or(Json::Null, Json::from));
+    value.insert("attempt_id".into(), item.attempt_id.clone().map_or(Json::Null, Json::from));
+    Json::Object(value)
+}
+
+/// `_json_value(ReconnectedStream(canonical, provisional, high_water, attachment_generation))`.
+pub fn reconnected_stream_value(
+    replay: &sylvia_domain::authority::CanonicalReplay,
+    attachment_generation: i64,
+) -> CodedResult<Json> {
+    let mut value = JsonMap::new();
+    value.insert(
+        "canonical".into(),
+        Json::Array(replay.canonical.iter().map(canonical_event_value).collect::<CodedResult<_>>()?),
+    );
+    value.insert(
+        "provisional".into(),
+        Json::Array(replay.provisional.iter().map(player_projection_value).collect()),
+    );
+    value.insert("high_water".into(), replay.high_water.into());
+    value.insert("attachment_generation".into(), attachment_generation.into());
+    json_value(&Json::Object(value))
+}
+
 /// `_json_value(CanonicalEvent)`.
 pub fn canonical_event_value(event: &sylvia_domain::authority::CanonicalEvent) -> CodedResult<Json> {
     let text = |value: &Option<String>| value.clone().map_or(Json::Null, Json::String);

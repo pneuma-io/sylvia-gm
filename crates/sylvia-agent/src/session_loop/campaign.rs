@@ -38,8 +38,11 @@ use sylvia_domain::pyops::py_str;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
 use sylvia_provider::BoxFuture;
 
-/// `NarrationStarted` / `ProviderWorkStarted`: `(campaign_id, attempt_id, cancel)`.
-pub type LifecycleStarted = Arc<dyn Fn(&str, &str, Arc<dyn Fn() + Send + Sync>) + Send + Sync>;
+/// `NarrationStarted` / `ProviderWorkStarted`: `(campaign_id, attempt_id, cancel)`. The
+/// supervisor refuses new work while it shuts down or an update reserves it, and the refusal
+/// leaves the run as Python's `CommandRejected` does.
+pub type LifecycleStarted =
+    Arc<dyn Fn(&str, &str, Arc<dyn Fn() + Send + Sync>) -> CodedResult<()> + Send + Sync>;
 /// `NarrationFinished` / `ProviderWorkFinished`: `(campaign_id, attempt_id)`.
 pub type LifecycleFinished = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
@@ -1566,7 +1569,7 @@ impl CampaignSessionLoop {
             .map_err(owner_failure)?;
         *narration_started = true;
         if let Some(started) = &self.hooks.on_narration_started {
-            started(&active.campaign_id, &active.attempt_id, Arc::clone(&cancel));
+            started(&active.campaign_id, &active.attempt_id, Arc::clone(&cancel)).map_err(failure)?;
         }
         let stopped_before_provider = self.state().stop_requested.contains(&request.session_id);
         if stopped_before_provider || active.control.cancelled() {
@@ -1935,7 +1938,7 @@ impl CampaignSessionLoop {
                 let _ = control.cancel();
             });
             if let Some(started) = &self.hooks.on_provider_work_started {
-                started(&active.campaign_id, &active.attempt_id, cancel);
+                started(&active.campaign_id, &active.attempt_id, cancel).map_err(provider_failure)?;
             }
             work_started = true;
             active.control.admit(|| ()).map_err(provider_failure)?;
@@ -2073,7 +2076,7 @@ impl CampaignSessionLoop {
                     let _ = cancel_control.cancel();
                 });
                 if let Some(started_hook) = &self.hooks.on_provider_work_started {
-                    started_hook(session_id, attempt_id, cancel);
+                    started_hook(session_id, attempt_id, cancel).map_err(failure)?;
                 }
                 started = true;
                 let input = SessionProviderInput::new(
@@ -2225,7 +2228,7 @@ impl CampaignSessionLoop {
                             state.active.insert(session.clone(), Arc::clone(&active));
                             state.pending.remove(&session);
                             if let Some(started) = &self.hooks.on_narration_started {
-                                started(&campaign, &retry, Arc::clone(&cancel));
+                                started(&campaign, &retry, Arc::clone(&cancel)).map_err(failure)?;
                             }
                             *narration_started.lock().unwrap_or_else(PoisonError::into_inner) = true;
                             false

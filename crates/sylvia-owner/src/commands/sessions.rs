@@ -357,56 +357,40 @@ pub(crate) fn optional_nonnegative_int(params: &JsonMap, key: &str) -> CodedResu
     }
 }
 
-/// A supervisor branch that needs a tracked narration lease. Only a running turn tracks one
-/// (the loop's `on_narration_started` hook), so none exists before lane 4's T5 runs turns; the
-/// lease lifecycle (tracking, the attachment and grace timers) comes with that wiring.
-fn lease_pending(method: &str) -> CodedError {
-    CodedError::new(
-        crate::dispatch::PORT_PENDING,
-        format!(
-            "not yet ported: interfaces/local_owner.py LocalOwnerSupervisor.{method} with a tracked lease"
-        ),
-    )
-}
-
 /// `handle_interrupt_stream`: `ctx.bus.interrupt_stream(campaign_id, attempt_id)`, which is the
 /// supervisor's `interrupt_narration` (the owner interrupts the attempt, then the lease is
-/// released) and drops the attempt's stream sinks.
+/// released). The owner process registers no stream sinks, so none is dropped.
 pub async fn handle_interrupt_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = super::campaigns::required(params, "campaign_id")?;
     let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let interruption =
-        sylvia_app::authority::narration_attempts::interrupt_narration(&ctx.store, &campaign_id, &attempt_id)
-            .await
-            .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
-    // No lease or sink is ever tracked before the loop runs turns, so there is nothing to release.
+    let interruption = ctx.leases.interrupt_narration(&campaign_id, &attempt_id).await?;
     Ok(crate::owner_json::interruption_value(&interruption))
 }
 
-/// `handle_disconnect_stream`: the supervisor's `signal_disconnect(..., expected_generation=...)`.
-/// The generation is required, so without a tracked lease it is stale.
+/// `handle_disconnect_stream`: `{"disconnect_deadline": supervisor.signal_disconnect(...,
+/// expected_generation=...)}`, the generation required.
 pub async fn handle_disconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let _campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let _attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let _generation = super::campaigns::required_nonnegative_int(params, "attachment_generation")?;
-    let _ = ctx;
-    if !narration_leases_tracked() {
-        return Err(CodedError::rejected("Narration attachment generation is stale"));
-    }
-    Err(lease_pending("signal_disconnect"))
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let generation = super::campaigns::required_nonnegative_int(params, "attachment_generation")?;
+    let deadline = ctx.leases.signal_disconnect(&campaign_id, &attempt_id, Some(generation)).await?;
+    let mut reply = JsonMap::new();
+    reply.insert("disconnect_deadline".into(), crate::owner_json::float_value(deadline)?);
+    Ok(Json::Object(reply))
 }
 
 /// `handle_stream_heartbeat`: the supervisor's `heartbeat_narration`, which renews a tracked
 /// renderer attachment lease.
 pub async fn handle_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let _campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let _attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let _generation = optional_nonnegative_int(params, "attachment_generation")?;
-    let _ = ctx;
-    if !narration_leases_tracked() {
-        return Err(CodedError::rejected("Narration attachment is unavailable"));
-    }
-    Err(lease_pending("heartbeat_narration"))
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let generation = optional_nonnegative_int(params, "attachment_generation")?;
+    let (deadline, generation) =
+        ctx.leases.heartbeat_narration(&campaign_id, &attempt_id, generation).await?;
+    let mut reply = JsonMap::new();
+    reply.insert("attachment_deadline".into(), crate::owner_json::float_value(deadline)?);
+    reply.insert("attachment_generation".into(), generation.into());
+    Ok(Json::Object(reply))
 }
 
 /// `handle_narration_attempt_status`: `{"status": owner.narration_attempt_status(...)}`.
@@ -425,24 +409,17 @@ pub async fn handle_narration_attempt_status(ctx: &DispatchContext, params: &Jso
     Ok(Json::Object(reply))
 }
 
-/// `handle_reconnect_stream`: the supervisor's `reconnect_narration`, which needs the
-/// attempt's tracked lease before it asks the owner to replay.
+/// `handle_reconnect_stream`: `bus.reconnect_stream(...)`, the supervisor's
+/// `reconnect_narration` as a `ReconnectedStream` (the canonical replay and the next attachment
+/// generation). Its listener ignores the replayed provisional tokens.
 pub async fn handle_reconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let _campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let _attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let _acknowledged = super::campaigns::required_nonnegative_int(params, "acknowledged_sequence")?;
-    let _generation = super::campaigns::required_nonnegative_int(params, "attachment_generation")?;
-    let _ = ctx;
-    if !narration_leases_tracked() {
-        return Err(CodedError::rejected("Narration attachment lease is unavailable"));
-    }
-    Err(lease_pending("reconnect_narration"))
-}
-
-/// Whether the supervisor tracks any narration lease. It never does before lane 4's T5 runs
-/// turns (the loop's lifecycle hooks are empty), so every lookup finds none.
-fn narration_leases_tracked() -> bool {
-    false
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let acknowledged = super::campaigns::required_nonnegative_int(params, "acknowledged_sequence")?;
+    let generation = super::campaigns::required_nonnegative_int(params, "attachment_generation")?;
+    let (replay, generation) =
+        ctx.leases.reconnect_narration(&campaign_id, &attempt_id, acknowledged, Some(generation)).await?;
+    crate::owner_json::reconnected_stream_value(&replay, generation)
 }
 
 /// `_MAX_CAMPAIGN_PLAN_BYTES`: the admitted Plan's usability limit.

@@ -36,6 +36,9 @@ pub struct DispatchContext {
     /// The application owner's store (lane 3): Python's `application_owner` and the bus reads
     /// that go through it.
     pub store: StoreHandle,
+    /// The supervisor's narration and provider-work leases (`LocalOwnerSupervisor`'s lease
+    /// tracking), shared with the loop's lifecycle hooks.
+    pub leases: crate::leases::Leases,
     /// `provider_resolver`, `model_choices` and `reload_provider_resolver` (lane 4).
     pub providers: Option<Arc<dyn ProviderResolver>>,
     /// `session_loop` (lane 4).
@@ -259,6 +262,19 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
             commands::sessions::handle_narration_attempt_status(context, params).await
         }
         "reconnect_stream" => commands::sessions::handle_reconnect_stream(context, params).await,
+        "interrupt_provider_stream" => {
+            commands::providers::handle_interrupt_provider_stream(context, params).await
+        }
+        "disconnect_provider_stream" => {
+            commands::providers::handle_disconnect_provider_stream(context, params).await
+        }
+        "provider_stream_heartbeat" => {
+            commands::providers::handle_provider_stream_heartbeat(context, params).await
+        }
+        "provider_stream_status" => commands::providers::handle_provider_stream_status(context, params).await,
+        "reconnect_provider_stream" => {
+            commands::providers::handle_reconnect_provider_stream(context, params).await
+        }
         "session_context" | "session_history_page" => {
             commands::sessions::handle_session_context(context, params).await
         }

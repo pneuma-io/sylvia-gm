@@ -211,7 +211,7 @@ fn all_rows_with(
 }
 
 /// `sqlite_state_ownership.package_uses_content_declarations`.
-fn package_uses_content_declarations(
+pub(crate) fn package_uses_content_declarations(
     connection: &Connection,
     id: &str,
     version: &str,
