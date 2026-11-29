@@ -341,16 +341,27 @@ pub fn model(value: &J) -> ModelInfo {
 pub struct Recorded {
     pub reads: Mutex<Vec<J>>,
     pub failures: Mutex<Vec<String>>,
+    /// The recording ran on a fixed activity clock: Rust's `activity_timing` durations are read
+    /// as 0 ms before the arguments are compared.
+    pub fixed_timing: bool,
 }
 
 impl Recorded {
     /// The `call` events of a recording.
     pub fn new(events: &[J]) -> Self {
         let reads = events.iter().filter(|event| event["event"] == "call").cloned().collect();
-        Self { reads: Mutex::new(reads), failures: Mutex::default() }
+        Self { reads: Mutex::new(reads), failures: Mutex::default(), fixed_timing: false }
     }
 
-    pub fn next(&self, name: &str, args: J) -> J {
+    /// The `call` events of a recording made on a fixed activity clock.
+    pub fn with_fixed_timing(events: &[J]) -> Self {
+        Self { fixed_timing: true, ..Self::new(events) }
+    }
+
+    pub fn next(&self, name: &str, mut args: J) -> J {
+        if self.fixed_timing {
+            zero_activity_durations(&mut args);
+        }
         let mut reads = self.reads.lock().unwrap();
         assert!(!reads.is_empty(), "Rust made an extra call: {name} {args}");
         let read = reads.remove(0);
@@ -396,9 +407,66 @@ impl Recorded {
     }
 }
 
+/// `elapsed_ms` and `quiet_ms` set to 0 in every `activity_timing` inside `value`.
+fn zero_activity_durations(value: &mut J) {
+    match value {
+        J::Object(object) => {
+            for (key, item) in object.iter_mut() {
+                if key == "activity_timing" {
+                    if let J::Object(timing) = item {
+                        for duration in ["elapsed_ms", "quiet_ms"] {
+                            if let Some(slot) = timing.get_mut(duration) {
+                                *slot = J::from(0);
+                            }
+                        }
+                    }
+                } else {
+                    zero_activity_durations(item);
+                }
+            }
+        }
+        J::Array(items) => items.iter_mut().for_each(zero_activity_durations),
+        _ => {}
+    }
+}
+
 /// A session-loop owner call no recorded phase makes.
 fn loop_call<'a, T: Send + 'a>(name: &'static str) -> BoxFuture<'a, Result<T, AuthorityFailure>> {
     Box::pin(async move { panic!("no recorded phase reaches the session loop's {name}") })
+}
+
+/// A recorded `NarrationInterruption`.
+pub fn interruption(value: &J) -> NarrationInterruption {
+    NarrationInterruption {
+        campaign_id: value["campaign_id"].as_str().unwrap().to_owned(),
+        interruption_id: value["interruption_id"].as_str().unwrap().to_owned(),
+        turn_id: value["turn_id"].as_str().unwrap().to_owned(),
+        last_action_id: opt(&value["last_action_id"]),
+        failed_attempt_id: value["failed_attempt_id"].as_str().unwrap().to_owned(),
+        retryable: value["retryable"].as_bool().unwrap(),
+        resolving_retry_id: opt(&value["resolving_retry_id"]),
+        resolved_sequence: value["resolved_sequence"].as_i64(),
+    }
+}
+
+/// `plain(event)` for a `CanonicalEvent`.
+pub fn canonical_event_json(event: &CanonicalEvent) -> J {
+    serde_json::json!({
+        "sequence": event.sequence,
+        "event_type": event.event_type.as_str(),
+        "turn_id": event.turn_id,
+        "action_id": event.action_id,
+        "safe_payload": event.safe_payload,
+        "visibility": event.visibility.as_str(),
+        "attempt_id": event.attempt_id,
+        "attempt_ordinal": event.attempt_ordinal,
+    })
+}
+
+/// A recorded `with owner.agent_session_work(...) as context` (or the Builder's): the context
+/// it yielded, holding nothing.
+fn held_work(value: &J) -> HeldWork {
+    HeldWork { context: session_context(value), work: Box::new(()) }
 }
 
 pub fn ready<'a, T: Send + 'a>(value: T) -> BoxFuture<'a, CodedResult<T>> {
@@ -720,19 +788,21 @@ impl TurnOwner for Recorded {
         };
         Box::pin(async move { outcome })
     }
-    // The session loop's DM run (T5a-2) is proven by the comparison tool's sessions; no phase
-    // vector reaches these calls, so a test that does fails here.
+    // The session loop's runs are proven by the comparison tool's sessions. The loop refusal
+    // vectors (#537) answer the calls a refused start reaches; the rest fail here.
     fn agent_session_work<'a>(
         &'a self,
-        _session_id: &'a str,
+        session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
-        loop_call("agent_session_work")
+        let result = self.next("agent_session_work", serde_json::json!([session_id]));
+        Box::pin(async move { Ok(held_work(&result)) })
     }
     fn builder_session_work<'a>(
         &'a self,
-        _session_id: &'a str,
+        session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
-        loop_call("builder_session_work")
+        let result = self.next("builder_session_work", serde_json::json!([session_id]));
+        Box::pin(async move { Ok(held_work(&result)) })
     }
     fn campaign_ending_choice_text<'a>(
         &'a self,
@@ -752,16 +822,23 @@ impl TurnOwner for Recorded {
     }
     fn unresolved_session_interruption<'a>(
         &'a self,
-        _context: &'a SessionContext,
+        context: &'a SessionContext,
     ) -> BoxFuture<'a, Result<Option<(NarrationInterruption, bool)>, AuthorityFailure>> {
-        loop_call("unresolved_session_interruption")
+        // Recorded by the context's session and message count: the context was just answered.
+        let result = self.next(
+            "unresolved_session_interruption",
+            serde_json::json!([context.session.session_id(), context.messages.len()]),
+        );
+        let found = (!result.is_null()).then(|| (interruption(&result[0]), result[1].as_bool().unwrap()));
+        Box::pin(async move { Ok(found) })
     }
     fn narration_interruption<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _interruption_id: &'a str,
+        campaign_id: &'a str,
+        interruption_id: &'a str,
     ) -> BoxFuture<'a, Result<NarrationInterruption, AuthorityFailure>> {
-        loop_call("narration_interruption")
+        let result = self.next("narration_interruption", serde_json::json!([campaign_id, interruption_id]));
+        Box::pin(async move { Ok(interruption(&result)) })
     }
     fn redirect_narration<'a>(
         &'a self,
@@ -790,9 +867,21 @@ impl TurnOwner for Recorded {
     }
     fn start_narration_attempt(
         &self,
-        _start: NarrationAttemptStart,
+        start: NarrationAttemptStart,
     ) -> BoxFuture<'_, Result<(), AuthorityFailure>> {
-        loop_call("start_narration_attempt")
+        // `cancel` is a callable: Python records the other keywords.
+        let result = self.next(
+            "start_narration_attempt",
+            serde_json::json!([
+                start.campaign_id,
+                start.attempt_id,
+                start.turn_id,
+                start.last_action_id,
+                start.interruption_id
+            ]),
+        );
+        assert!(result.is_null(), "start_narration_attempt returns None");
+        Box::pin(async { Ok(()) })
     }
     fn emit_narration_token<'a>(
         &'a self,
@@ -828,10 +917,11 @@ impl TurnOwner for Recorded {
     }
     fn interrupt_narration<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<NarrationInterruption, AuthorityFailure>> {
-        loop_call("interrupt_narration")
+        let result = self.next("interrupt_narration", serde_json::json!([campaign_id, attempt_id]));
+        Box::pin(async move { Ok(interruption(&result)) })
     }
     fn disconnect_narration<'a>(
         &'a self,
@@ -882,10 +972,14 @@ impl TurnOwner for Recorded {
     }
     fn append_session_canonical_references<'a>(
         &'a self,
-        _session_id: &'a str,
-        _events: &'a [CanonicalEvent],
+        session_id: &'a str,
+        events: &'a [CanonicalEvent],
     ) -> BoxFuture<'a, Result<Vec<SessionMessage>, AuthorityFailure>> {
-        loop_call("append_session_canonical_references")
+        let events: Vec<J> = events.iter().map(canonical_event_json).collect();
+        let result =
+            self.next("append_session_canonical_references", serde_json::json!([session_id, events]));
+        let messages = result.as_array().unwrap().iter().map(session_message).collect();
+        Box::pin(async move { Ok(messages) })
     }
     fn append_live_steering_message<'a>(
         &'a self,
@@ -898,8 +992,8 @@ impl TurnOwner for Recorded {
     }
     fn manual_retry<'a>(
         &'a self,
-        _call: sylvia_agent::provider_session::reads::ManualRetryCall,
-        _on_attempt_started: sylvia_agent::provider_session::reads::AttemptStarted<'a>,
+        call: sylvia_agent::provider_session::reads::ManualRetryCall,
+        on_attempt_started: sylvia_agent::provider_session::reads::AttemptStarted<'a>,
         _narrator: Box<dyn sylvia_agent::provider_session::reads::LoopRetryNarration + 'a>,
     ) -> BoxFuture<
         'a,
@@ -908,14 +1002,26 @@ impl TurnOwner for Recorded {
             sylvia_agent::provider_session::reads::RetryRefusal,
         >,
     > {
-        Box::pin(async { panic!("no recorded phase reaches the session loop's manual_retry") })
+        // A recorded Retry ends at the loop's admission: the real owner starts the attempt, then
+        // calls `on_attempt_started`, and its refusal is the narrator's failure.
+        let result = self
+            .next("manual_retry", serde_json::json!([call.campaign_id, call.interruption_id, call.retry_id]));
+        assert!(result.is_null(), "a recorded Retry raises at its admission");
+        Box::pin(async move {
+            match on_attempt_started().await {
+                Err(error) => Err(sylvia_agent::provider_session::reads::RetryRefusal::Narrator(error)),
+                Ok(()) => panic!("no recorded Retry is admitted past its started hook"),
+            }
+        })
     }
     fn retryable_interruption<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _failed_attempt_id: &'a str,
+        campaign_id: &'a str,
+        failed_attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<Option<NarrationInterruption>, AuthorityFailure>> {
-        loop_call("retryable_interruption")
+        let result = self.next("retryable_interruption", serde_json::json!([campaign_id, failed_attempt_id]));
+        let found = (!result.is_null()).then(|| interruption(&result));
+        Box::pin(async move { Ok(found) })
     }
     fn stop_agent_session<'a>(
         &'a self,
