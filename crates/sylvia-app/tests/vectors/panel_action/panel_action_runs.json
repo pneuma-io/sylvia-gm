@@ -6,6 +6,4083 @@
    "name": "plain",
    "runs": [
     {
+     "name": "a receipt before the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "name": "the checks before the move",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          99,
+          99
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": "north",
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": null
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "nowhere",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "fly"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "result_card",
+         "action_id": "nothing",
+         "button_index": 0
+        },
+        "selection": null
+       },
+       {
+        "source": "not a source",
+        "selection": null
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        },
+        {
+         "available": false,
+         "reason": "Panel action is unavailable"
+        },
+        {
+         "available": false,
+         "reason": "Panel action is unavailable"
+        },
+        {
+         "available": false,
+         "reason": "The saved card action is unavailable"
+        },
+        {
+         "available": false,
+         "reason": "Player control source is invalid"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "checks that are not a list",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": {
+       "source": null,
+       "selection": null
+      }
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Player control check requests are invalid"
+     }
+    },
+    {
+     "name": "a check with another key",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": null,
+        "selection": null,
+        "extra": 1
+       }
+      ]
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Player control check requests are invalid"
+     }
+    },
+    {
+     "name": "too many checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Player control check requests are invalid"
+     }
+    },
+    {
      "name": "a preview",
      "request": {
       "campaign_id": "campaign",
@@ -128,6 +4205,222 @@
         "tool": "move_unit"
        },
        "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "its receipt",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "context": {},
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "move_unit"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "its receipt for another selection",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        5,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Player action identity payload does not match"
+     }
+    },
+    {
+     "name": "its receipt from another session",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "nobody",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "session_unavailable",
+      "message": "Agent session is unavailable"
+     }
+    },
+    {
+     "name": "a receipt for an operation never run",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "never",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "name": "the checks at a stale revision",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Player control checks expected an obsolete campaign revision"
+     }
+    },
+    {
+     "name": "the checks after the move",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 1,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "nobody",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 1,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        }
+       ]
       }
      }
     },
@@ -684,6 +4977,125 @@
      }
     },
     {
+     "name": "its awaiting receipt",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "basis_revision": 0,
+       "turn_id": "turn",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "route",
+        "prompt": "Choose a route",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "north",
+          "label": "North"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "south",
+          "label": "South"
+         }
+        ]
+       },
+       "choice_sequence": 0
+      }
+     }
+    },
+    {
+     "name": "its awaiting receipt for another selection",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        5,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Player action identity payload does not match"
+     }
+    },
+    {
+     "name": "the checks while the choice waits",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "Resolve the pending mechanics choice first"
+        }
+       ]
+      }
+     }
+    },
+    {
      "name": "a preview while it waits",
      "request": {
       "campaign_id": "campaign",
@@ -717,6 +5129,64 @@
   {
    "name": "coordinate",
    "runs": [
+    {
+     "name": "the coordinate checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "aim_point": [
+          2.125,
+          1.375,
+          0.75
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "aim_point": [
+          99.0,
+          99.0,
+          0.0
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        }
+       ]
+      }
+     }
+    },
     {
      "name": "the coordinate move",
      "request": {
@@ -989,6 +5459,97 @@
   {
    "name": "party",
    "runs": [
+    {
+     "name": "the party checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "party",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator"
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "party",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "bravo"
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "party",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "hidden"
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "bravo",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "party",
+         "action_id": "move-bravo"
+        },
+        "selection": null
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "This actor is not currently controlled by the player"
+        },
+        {
+         "available": false,
+         "reason": "The selected party member is unavailable"
+        },
+        {
+         "available": false,
+         "reason": "This actor is not currently controlled by the player"
+        },
+        {
+         "available": false,
+         "reason": "This actor is not currently controlled by the player"
+        }
+       ]
+      }
+     }
+    },
     {
      "name": "an uncontrolled companion",
      "request": {

@@ -1,7 +1,8 @@
 //! A player's direct action from a declared control: `AuthorityOwner.player_action` with
 //! `_player_action_in_owned_work`, `_resolve_card_control`, `_check_player_action`,
 //! `_resolve_panel_control`, `_player_control_scope`, `_player_action_preview` and
-//! `_append_player_action_references`.
+//! `_append_player_action_references`; and the two reads over the same controls,
+//! `panel_action_receipt` and `player_action_availability`.
 //!
 //! The action runs under the direct-action work (refused while GM work runs), is identified by
 //! its control (`player_control_origin`), previews or confirms the same visible intent, and
@@ -789,4 +790,285 @@ pub(super) async fn append_references(
         })
         .await?;
     Ok(())
+}
+
+/// `panel_action_receipt(...)`'s arguments: a panel control's identity, as `execute_panel_action`
+/// takes it.
+#[derive(Debug, Clone)]
+pub struct PanelActionReceipt {
+    pub campaign_id: String,
+    pub surface_id: String,
+    pub panel_action_id: String,
+    pub operation_id: String,
+    pub expected_revision: i64,
+    /// `selection=None` is `Json::Null`.
+    pub selection: Json,
+    pub session_id: Option<String>,
+}
+
+/// `AuthorityOwner.panel_action_receipt(...)`: a matching direct receipt recovered without
+/// preview, execution, dice or narration. The committed action's receipt, the awaiting choice's
+/// receipt, or `None`; the same operation with another control or selection is an
+/// `IdempotencyConflict`.
+pub async fn panel_action_receipt(
+    store: &StoreHandle,
+    request: &PanelActionReceipt,
+) -> Result<Option<PlayerActionAnswer>, ActionError> {
+    let mut source = JsonMap::new();
+    source.insert("kind".into(), "panel".into());
+    source.insert("surface_id".into(), request.surface_id.as_str().into());
+    source.insert("action_id".into(), request.panel_action_id.as_str().into());
+    let origin = sylvia_domain::player_actions::player_control_origin(
+        &Json::Object(source),
+        request.expected_revision,
+        &request.selection,
+        request.session_id.as_deref(),
+    )?;
+    let _operation = store.operation()?;
+    let request = request.clone();
+    store.call(move |store| Ok(receipt_on(store, &request, &origin))).await?.map_err(ActionError::from)
+}
+
+fn receipt_on(
+    store: &AuthorityStore,
+    request: &PanelActionReceipt,
+    origin: &JsonMap,
+) -> Result<Option<PlayerActionAnswer>, Failure> {
+    let campaign_id = request.campaign_id.as_str();
+    let snapshot = store.snapshot(campaign_id)?;
+    if let Some(session_id) = &request.session_id {
+        if super::content_reads::active_dm_context(store, session_id)?.session.campaign_id()
+            != Some(campaign_id)
+        {
+            return Err(rejected("Player action belongs to another campaign").into());
+        }
+    }
+    let conflict =
+        || DomainError::authority("IdempotencyConflict", "Player action identity payload does not match");
+    if let Some(existing) = store.action_hit(campaign_id, &request.operation_id)? {
+        let origins = crate::player_actions::player_action_origins(&snapshot);
+        let stored = origins.iter().find(|(id, _)| *id == request.operation_id).map(|(_, origin)| origin);
+        if !crate::player_actions::player_action_request_matches(stored, origin) {
+            return Err(conflict().into());
+        }
+        return Ok(Some(PlayerActionAnswer::Receipt(existing.receipt)));
+    }
+    if let Some(pending) = store.pending_mechanics_action(campaign_id)? {
+        if pending.action_id == request.operation_id {
+            if !crate::player_actions::player_action_request_matches(
+                pending.player_action_origin.as_ref(),
+                origin,
+            ) {
+                return Err(conflict().into());
+            }
+            return Ok(Some(PlayerActionAnswer::AwaitingChoice(awaiting_receipt(&pending))));
+        }
+    }
+    Ok(None)
+}
+
+/// `except CommandRejected as error: reason = str(error)` and `except (TypeError, ValueError,
+/// KeyError): reason = "Choose the required action selections"`; anything else propagates.
+fn availability_reason(failure: Failure) -> Result<String, Failure> {
+    const SELECTIONS: &str = "Choose the required action selections";
+    match failure {
+        Failure::Domain(error) => match &error {
+            DomainError::Rejected { error_type, message, .. }
+                if matches!(*error_type, "CommandRejected" | "MechanicsRejected") =>
+            {
+                Ok(message.clone())
+            }
+            DomainError::Value(_)
+            | DomainError::Type(_)
+            | DomainError::Diagnosed { .. }
+            | DomainError::Issues { .. } => Ok(SELECTIONS.to_owned()),
+            DomainError::Uncaught { error_type, .. }
+                if matches!(*error_type, "KeyError" | "JSONDecodeError" | "UnicodeDecodeError") =>
+            {
+                Ok(SELECTIONS.to_owned())
+            }
+            _ => Err(Failure::Domain(error)),
+        },
+        Failure::Store(StoreError::Coded(coded))
+            if coded
+                .error_type
+                .is_none_or(|kind| matches!(kind, "CommandRejected" | "MechanicsRejected")) =>
+        {
+            Ok(coded.message)
+        }
+        Failure::Store(StoreError::Coded(coded))
+            if matches!(coded.error_type, Some("ValueError" | "TypeError" | "KeyError")) =>
+        {
+            Ok(SELECTIONS.to_owned())
+        }
+        other => Err(other),
+    }
+}
+
+/// One request's control checks, as `player_action_availability` runs them: the presentation it
+/// shows, or the failure that becomes its reason.
+fn check_one(
+    store: &AuthorityStore,
+    snapshot: &CampaignSnapshot,
+    scope: Option<&JsonMap>,
+    expected_revision: i64,
+    request: &JsonMap,
+) -> Result<JsonMap, Failure> {
+    let (source, selection) = (&request["source"], &request["selection"]);
+    sylvia_domain::player_actions::player_control_origin(source, expected_revision, selection, None)?;
+    let kind = sylvia_domain::pyops::py_item(source, "kind")?;
+    let control = if kind == &Json::from("panel") {
+        resolve_panel_control(store, snapshot, source, selection, true)?
+    } else {
+        resolve_card_control(store, snapshot, source, selection)?
+    };
+    let controls = &control.tool.player_controls;
+    if !controls.available {
+        return Err(rejected("This Ruleset's player controls are unavailable").into());
+    }
+    sylvia_domain::schema_admission::validate_parameters(&control.parameters, &control.tool.input_schema)?;
+    let participant_ids: Vec<&str> =
+        snapshot.state.participants.iter().map(|item| item.participant_id()).collect();
+    sylvia_domain::schema_admission::validate_references(
+        &control.parameters,
+        &control.tool.input_schema,
+        &participant_ids,
+    )?;
+    crate::player_actions::validate_player_control(
+        scope,
+        &control.parameters,
+        control.actor_parameter.as_deref(),
+    )?;
+    let mut presentation = JsonMap::new();
+    if controls.map_preview.is_some() {
+        presentation =
+            player_action_preview(store, &control.tool, &control.parameters, snapshot, source, selection)?
+                .unwrap_or_default();
+    }
+    check_player_action(&control.tool, &control.parameters, &snapshot.state, true)?;
+    if controls.map_preview.is_none() {
+        presentation =
+            player_action_preview(store, &control.tool, &control.parameters, snapshot, source, selection)?
+                .unwrap_or_default();
+    }
+    Ok(presentation)
+}
+
+/// `AuthorityOwner.player_action_availability(campaign_id=..., expected_revision=..., requests=...)`:
+/// each control's checks, without reserving actions, rolling dice or changing state. `requests` is
+/// the value given; anything but a list of at most 256 `{"source", "selection"}` objects is
+/// refused. A busy campaign, a campaign not in play, no open TURN or a pending choice answers
+/// every request with that reason.
+pub async fn player_action_availability(
+    store: &StoreHandle,
+    campaign_id: &str,
+    expected_revision: i64,
+    requests: &Json,
+) -> Result<JsonMap, ActionError> {
+    let valid = match requests {
+        Json::Array(items) => {
+            items.len() <= 256
+                && items.iter().all(|item| {
+                    item.as_object().is_some_and(|map| {
+                        map.len() == 2 && map.contains_key("source") && map.contains_key("selection")
+                    })
+                })
+        }
+        _ => false,
+    };
+    if !valid {
+        return Err(rejected("Player control check requests are invalid").into());
+    }
+    let _operation = store.operation()?;
+    let busy = store.lanes().work.count(campaign_id) != 0;
+    let (campaign_id, requests) = (campaign_id.to_owned(), requests.as_array().cloned().unwrap_or_default());
+    store
+        .call(move |store| Ok(availability_on(store, &campaign_id, expected_revision, &requests, busy)))
+        .await?
+        .map_err(ActionError::from)
+}
+
+fn availability_on(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    expected_revision: i64,
+    requests: &[Json],
+    busy: bool,
+) -> Result<JsonMap, Failure> {
+    let action_ids: Vec<String> = requests
+        .iter()
+        .filter_map(|request| {
+            let source = request["source"].as_object()?;
+            let kind = source.get("kind");
+            if kind == Some(&Json::from("panel")) {
+                return None;
+            }
+            source.get("action_id")?.as_str().map(str::to_owned)
+        })
+        .collect();
+    let query = sylvia_store::snapshots::DisplayQuery {
+        action_ids,
+        ..sylvia_store::snapshots::DisplayQuery::default()
+    };
+    let display = store.display_snapshot(campaign_id, &query)?;
+    if display.state.revision != expected_revision {
+        return Err(DomainError::authority(
+            "StaleRevision",
+            "Player control checks expected an obsolete campaign revision",
+        )
+        .into());
+    }
+    // The resolvers read the state and the requested actions, which the display snapshot holds.
+    let snapshot = CampaignSnapshot {
+        state: display.state,
+        actions: display.actions,
+        events: display.events,
+        mutations: Vec::new(),
+        consequences: Vec::new(),
+        turns: display.turns,
+        continuity: display.continuity,
+    };
+    let scope = player_control_scope(store, &snapshot.state)?;
+    let base_reason = if busy {
+        Some("Sylvia is responding")
+    } else if snapshot.state.writer != WriterRole::Dm
+        || snapshot.state.lifecycle != sylvia_domain::authority::LifecycleState::Active
+        || store.current_open_turn(campaign_id)?.is_none()
+    {
+        Some("Gameplay is unavailable in this session")
+    } else if store.pending_mechanics_action(campaign_id)?.is_some() {
+        Some("Resolve the pending mechanics choice first")
+    } else {
+        None
+    };
+    let mut results = Vec::new();
+    for request in requests {
+        let mut reason = base_reason.map(str::to_owned);
+        let mut presentation = JsonMap::new();
+        if reason.is_none() {
+            match check_one(
+                store,
+                &snapshot,
+                scope.as_ref(),
+                expected_revision,
+                request.as_object().expect("validated"),
+            ) {
+                Ok(shown) => presentation = shown,
+                Err(failure) => reason = Some(availability_reason(failure)?),
+            }
+        }
+        let mut result = JsonMap::new();
+        result.insert("available".into(), reason.is_none().into());
+        result.insert("reason".into(), reason.map_or(Json::Null, Json::from));
+        // `**presentation`: a key already present takes the presentation's value in place.
+        for (key, value) in presentation {
+            result.insert(key, value);
+        }
+        results.push(Json::Object(result));
+    }
+    let mut payload = JsonMap::new();
+    payload.insert("campaign_id".into(), campaign_id.into());
+    payload.insert("revision".into(), snapshot.state.revision.into());
+    payload.insert("results".into(), Json::Array(results));
+    Ok(owned_payload(&Json::Object(payload))?)
 }

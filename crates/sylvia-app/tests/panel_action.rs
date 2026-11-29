@@ -3,7 +3,8 @@
 //! control plain, confirmed and with a choice, an exact coordinate map, one with a declared actor
 //! reference, and a party control with a player control scope), each on its own base, with every
 //! step of Python's `player_action` replayed through
-//! `sylvia_app::authority::direct_actions::player_action` and the final database compared row for
+//! `sylvia_app::authority::direct_actions::player_action` (and its read-only `panel_action_receipt`
+//! and `player_action_availability` steps through theirs) and the final database compared row for
 //! row.
 
 use flate2::read::GzDecoder;
@@ -12,7 +13,10 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
 use sylvia_app::authority::actions::ActionError;
-use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
+use sylvia_app::authority::direct_actions::{
+    panel_action_receipt, player_action, player_action_availability, PanelActionReceipt, PlayerActionAnswer,
+    PlayerActionRequest,
+};
 use sylvia_base::Json;
 use sylvia_domain::authority::MechanicsChoiceRequest;
 use sylvia_domain::DomainError;
@@ -83,6 +87,48 @@ fn answer(answer: PlayerActionAnswer) -> Json {
     }
 }
 
+/// The step's owner call: `player_action`, or (`op`) `panel_action_receipt` or
+/// `player_action_availability`, which only read.
+async fn step(handle: &StoreHandle, owner_id: &str, request_json: &Json) -> Json {
+    let text = |key: &str| request_json[key].as_str().unwrap().to_owned();
+    match request_json.get("op").and_then(Json::as_str) {
+        Some("receipt") => {
+            let receipt = PanelActionReceipt {
+                campaign_id: text("campaign_id"),
+                surface_id: request_json["source"]["surface_id"].as_str().unwrap().to_owned(),
+                panel_action_id: request_json["source"]["action_id"].as_str().unwrap().to_owned(),
+                operation_id: text("operation_id"),
+                expected_revision: request_json["expected_revision"].as_i64().unwrap(),
+                selection: request_json["selection"].clone(),
+                session_id: request_json["session_id"].as_str().map(str::to_owned),
+            };
+            match panel_action_receipt(handle, &receipt).await {
+                Ok(Some(result)) => answer(result),
+                Ok(None) => json!({"ok": null}),
+                Err(error) => failure(error),
+            }
+        }
+        Some("availability") => {
+            let revision = request_json["expected_revision"].as_i64().unwrap();
+            match player_action_availability(
+                handle,
+                &text("campaign_id"),
+                revision,
+                &request_json["requests"],
+            )
+            .await
+            {
+                Ok(result) => json!({"ok": Json::Object(result)}),
+                Err(error) => failure(error),
+            }
+        }
+        _ => match player_action(handle, owner_id, &request(request_json)).await {
+            Ok(result) => answer(result),
+            Err(error) => failure(error),
+        },
+    }
+}
+
 /// Every table's rows, sorted, for comparing a database with Python's.
 fn table_rows(path: &Path) -> BTreeMap<String, Vec<String>> {
     let connection = rusqlite::Connection::open(path).unwrap();
@@ -142,10 +188,7 @@ async fn panel_controls_answer_and_store_as_pythons_owner() {
         let (handle, thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
         for (index, run) in scenario["runs"].as_array().unwrap().iter().enumerate() {
-            let got = match player_action(&handle, &owner_id, &request(&run["request"])).await {
-                Ok(result) => answer(result),
-                Err(error) => failure(error),
-            };
+            let got = step(&handle, &owner_id, &run["request"]).await;
             let (got, want) = (got.to_string(), run["outcome"].to_string());
             if got != want {
                 failures.push(format!("{name} #{index} {}\n  Rust   {got}\n  Python {want}", run["name"]));

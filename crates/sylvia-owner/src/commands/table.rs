@@ -29,10 +29,6 @@ pub struct Command {
     pub status: Status,
 }
 
-const fn pending(name: &'static str, topic: &'static str, webui: bool, diagnostics: bool) -> Command {
-    Command { name, topic, webui, diagnostics, status: Status::Pending }
-}
-
 const fn ported(name: &'static str, topic: &'static str, webui: bool, diagnostics: bool) -> Command {
     Command { name, topic, webui, diagnostics, status: Status::Ported }
 }
@@ -63,11 +59,11 @@ pub const REGISTRY: &[Command] = &[
     ported("action_sequence", "actions", true, true),
     ported("compose_action_sequence", "actions", true, true),
     ported("execute_action_sequence", "actions", true, true),
-    pending("player_action_availability", "actions", true, true),
+    ported("player_action_availability", "actions", true, true),
     ported("execute_player_action", "actions", true, true),
     ported("preview_player_action", "actions", true, true),
     ported("execute_panel_action", "actions", true, true),
-    pending("panel_action_receipt", "actions", true, true),
+    ported("panel_action_receipt", "actions", true, true),
     ported("preview_panel_action", "actions", true, true),
     ported("append_campaign_sequel", "campaigns", true, true),
     ported("campaign_sequel_context", "campaigns", true, true),
@@ -200,5 +196,14 @@ mod tests {
         assert_eq!(names.len(), 125, "command names are unique");
         assert_eq!(REGISTRY.iter().filter(|c| c.webui).count(), 100);
         assert_eq!(REGISTRY.iter().filter(|c| c.diagnostics).count(), 116);
+    }
+
+    /// Every command is ported, so dispatch's `rust_port_pending` answer (kept for a command
+    /// Python adds before the Rust owner does) is unreachable from this table.
+    #[test]
+    fn no_command_is_pending() {
+        let pending: Vec<&str> =
+            REGISTRY.iter().filter(|c| c.status == Status::Pending).map(|c| c.name).collect();
+        assert!(pending.is_empty(), "still pending: {pending:?}");
     }
 }

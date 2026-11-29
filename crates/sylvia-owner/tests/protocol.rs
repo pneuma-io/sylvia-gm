@@ -96,7 +96,7 @@ fn launch_validation_and_shutdown() {
         r#"{"id":"c","ok":false,"error":{"code":"invalid_owner_request","message":"Display load identity must be a bounded string"}}"#
     );
 
-    // An unknown method is rejected with Python's words; a known one is still pending.
+    // An unknown method is rejected with Python's words.
     // Every command error carries its local diagnostics record's identity.
     owner.send(r#"{"id":"d","method":"no_such_method","params":{}}"#);
     let reply = owner.read();
@@ -104,8 +104,6 @@ fn launch_validation_and_shutdown() {
     assert!(reply.starts_with(prefix), "{reply}");
     let identity = &reply[prefix.len()..reply.len() - 3];
     assert!(identity.len() == 32 && identity.bytes().all(|byte| byte.is_ascii_hexdigit()), "{reply}");
-    owner.send(r#"{"id":"e","method":"panel_action_receipt"}"#);
-    assert!(owner.read().contains(r#""code":"rust_port_pending""#));
     // A ported command answers from the store: a fresh database has no campaigns.
     owner.send(r#"{"id":"g","method":"campaign_index"}"#);
     assert_eq!(owner.read(), r#"{"id":"g","ok":true,"result":[]}"#);

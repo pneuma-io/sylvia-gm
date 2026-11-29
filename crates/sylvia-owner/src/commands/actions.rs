@@ -261,12 +261,13 @@ pub async fn handle_compose_action_sequence(ctx: &DispatchContext, params: &Json
     crate::owner_json::json_value(&Json::Object(result))
 }
 
-/// `handle_execute_panel_action`, for `execute_panel_action` and `preview_panel_action`: the
-/// arguments in Python's order, then `AuthorityOwner.execute_panel_action` /
-/// `preview_panel_action`, which are `player_action` with a panel source (lane 3's
-/// `direct_actions::player_action`). `panel_action_receipt` waits on lane 3's owner half.
+/// `handle_execute_panel_action`, for `execute_panel_action`, `preview_panel_action` and
+/// `panel_action_receipt`: the arguments in Python's order, then `AuthorityOwner.panel_action_receipt`
+/// (lane 3's `direct_actions::panel_action_receipt`: the matching receipt or `null`), or
+/// `execute_panel_action` / `preview_panel_action`, which are `player_action` with a panel source
+/// (lane 3's `direct_actions::player_action`). Only execute reads `confirmation`.
 pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
+    use sylvia_app::authority::direct_actions::{player_action, PlayerActionRequest};
     let campaign_id = required(params, "campaign_id")?;
     let surface_id = required(params, "surface_id")?;
     let panel_action_id = required(params, "panel_action_id")?;
@@ -274,6 +275,22 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
     let expected_revision = required_nonnegative_int(params, "expected_revision")?;
     let selection = optional_payload(params, "selection")?;
     let session_id = super::campaigns::optional_text(params, "session_id")?;
+    if ctx.method == "panel_action_receipt" {
+        use sylvia_app::authority::direct_actions::{panel_action_receipt, PanelActionReceipt};
+        let request = PanelActionReceipt {
+            campaign_id,
+            surface_id,
+            panel_action_id,
+            operation_id,
+            expected_revision,
+            selection: selection.map_or(Json::Null, Json::Object),
+            session_id,
+        };
+        return match panel_action_receipt(&ctx.store, &request).await.map_err(action_error)? {
+            None => Ok(Json::Null),
+            Some(answer) => answer_value(answer),
+        };
+    }
     let preview_only = ctx.method == "preview_panel_action";
     let confirmation =
         if preview_only { None } else { super::campaigns::optional_text(params, "confirmation")? };
@@ -291,7 +308,14 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
         confirmation,
         preview_only,
     };
-    match player_action(&ctx.store, &ctx.owner_id, &request).await.map_err(action_error)? {
+    answer_value(player_action(&ctx.store, &ctx.owner_id, &request).await.map_err(action_error)?)
+}
+
+/// A panel action's answer as Python's handler returns it: the committed or awaiting receipt, or
+/// the preview.
+fn answer_value(answer: sylvia_app::authority::direct_actions::PlayerActionAnswer) -> CodedResult<Json> {
+    use sylvia_app::authority::direct_actions::PlayerActionAnswer;
+    match answer {
         PlayerActionAnswer::Receipt(receipt) => {
             crate::owner_json::receipt_value(&MechanicsExecutionReceipt::Action(receipt))
         }
@@ -300,4 +324,17 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
         }
         PlayerActionAnswer::Preview(preview) => crate::owner_json::json_value(&Json::Object(preview)),
     }
+}
+
+/// `handle_player_action_availability`: `campaign_id`, `expected_revision`, then the raw
+/// `requests`, on lane 3's `direct_actions::player_action_availability`.
+pub async fn handle_player_action_availability(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use sylvia_app::authority::direct_actions::player_action_availability;
+    let campaign_id = required(params, "campaign_id")?;
+    let expected_revision = required_nonnegative_int(params, "expected_revision")?;
+    let requests = params.get("requests").cloned().unwrap_or(Json::Null);
+    let answer = player_action_availability(&ctx.store, &campaign_id, expected_revision, &requests)
+        .await
+        .map_err(action_error)?;
+    crate::owner_json::json_value(&Json::Object(answer))
 }
