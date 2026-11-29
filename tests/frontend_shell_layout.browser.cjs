@@ -22,7 +22,8 @@ async function open(browser, viewport, { previewAvailable = false } = {}) {
       .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
       .replace('  // ---- Public API ----', `window.layoutTest = { state, wireControls, initSidebarResize,
         renderRulesetPanelProjection, renderSidebarState, showSessionView, gamePanels, renderBuilderChatRail,
-        updateTacticalSelection, tacticalTargetSelection, setSidebarCollapsed, ensureSessionActivity };
+        updateTacticalSelection, tacticalTargetSelection, setSidebarCollapsed, ensureSessionActivity,
+        updateChronology };
         // ---- Public API ----`);
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css')
       ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
@@ -147,6 +148,84 @@ test('shell navigation, Story width presets, Board fold, divider keys and panel 
 
     await page.locator('#queue-badge').click();
     await page.waitForFunction(() => document.activeElement?.closest?.('.action-sequence'));
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});
+
+// Story replies as the projection renders them; long enough to rewrap when Story narrows.
+async function showReplies(page, count) {
+  await page.evaluate((count) => {
+    const text = 'The bolt strikes the plating and the corridor lights flicker as the crew scatters for cover. ';
+    const cards = Array.from({ length: count }, (_, index) =>
+      `<div class="story-card talk" data-chronology-key="reply-${index + 1}"><div class="story-text">` +
+      `<p>Reply ${index + 1}. ${text.repeat(3)}</p></div></div>`).join('');
+    window.layoutTest.updateChronology(document.getElementById('chronology'), cards, () => {});
+  }, count);
+}
+
+async function settled(page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+const storyScroll = (page) => page.evaluate(() => {
+  const story = document.getElementById('chronology');
+  const view = story.getBoundingClientRect();
+  const last = story.lastElementChild.getBoundingClientRect();
+  return { top: story.scrollTop, distance: story.scrollHeight - story.scrollTop - story.clientHeight,
+    latestInView: last.bottom <= view.bottom + 1 && last.top >= view.top - 1 };
+});
+
+test('Story keeps following the newest reply through layout changes; a player reading back stays put (#283)', { timeout: 60000 }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    await page.locator('[data-view-mode="story"]').click();
+    await showReplies(page, 30);
+    await settled(page);
+    assert.ok((await storyScroll(page)).latestInView, 'a player at the bottom sees the newest reply');
+
+    // Combat start: the board takes more room, Story narrows and its replies rewrap taller.
+    await page.locator('[data-view-mode="balanced"]').click();
+    await settled(page);
+    assert.ok((await storyScroll(page)).latestInView, 'the newest reply stays in view when Story narrows');
+    await showReplies(page, 31);
+    await settled(page);
+    let scroll = await storyScroll(page);
+    assert.ok(scroll.latestInView && scroll.distance <= 1, `the next reply is followed: ${JSON.stringify(scroll)}`);
+
+    // Board folds Story away; replies arrive while it is hidden and are in view when it returns.
+    await page.locator('[data-view-mode="board"]').click();
+    await showReplies(page, 33);
+    await page.locator('#story-rail-btn').click();
+    await settled(page);
+    scroll = await storyScroll(page);
+    assert.ok(scroll.latestInView, `unfolded Story shows the newest reply: ${JSON.stringify(scroll)}`);
+
+    // A player who scrolled back to read is never moved: not by a layout change, a new reply or a fold.
+    await page.locator('#chronology').evaluate((story) => { story.scrollTop = 200; });
+    await settled(page);
+    await page.locator('[data-view-mode="story"]').click();
+    await settled(page);
+    await showReplies(page, 34);
+    await settled(page);
+    scroll = await storyScroll(page);
+    assert.equal(scroll.top, 200, 'reading position kept through a wider Story and a new reply');
+    assert.equal(scroll.latestInView, false);
+    await page.locator('[data-view-mode="board"]').click();
+    await showReplies(page, 35);
+    await page.locator('#story-rail-btn').click();
+    await settled(page);
+    assert.equal((await storyScroll(page)).top, 200, 'reading position kept through a fold');
+
+    // Scrolling back to the bottom resumes following.
+    await page.locator('#chronology').evaluate((story) => { story.scrollTop = story.scrollHeight; });
+    await settled(page);
+    await page.locator('[data-view-mode="balanced"]').click();
+    await showReplies(page, 36);
+    await settled(page);
+    assert.ok((await storyScroll(page)).latestInView, 'following resumes at the bottom');
     assert.deepEqual(errors, []);
     await page.close();
   } finally { await browser.close(); }
