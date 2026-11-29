@@ -1022,7 +1022,12 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             )?;
         }
     }
-    for (package_id, _) in new.iter().filter(|(id, _)| find(&old, id).is_none()) {
+    // `for package_id in new.keys() - old.keys()`: a set of strings, whose order follows the
+    // hash seed; sorted here (differences row NEXT).
+    let mut added: Vec<&String> =
+        new.iter().map(|(id, _)| id).filter(|id| find(&old, id).is_none()).collect();
+    added.sort();
+    for package_id in added {
         report.report(package_id, "Adding a package requires an explicit ownership migration.");
     }
     for participant in &state.participants {
