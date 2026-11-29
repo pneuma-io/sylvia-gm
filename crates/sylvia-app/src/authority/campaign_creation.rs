@@ -1,5 +1,5 @@
-//! Confirming a NEW CAMPAIGN and completing its construction: `AuthorityOwner`'s
-//! `confirm_new_campaign` and `complete_campaign_construction`.
+//! Creating, confirming a NEW CAMPAIGN and completing its construction: `AuthorityOwner`'s
+//! `create_campaign`, `confirm_new_campaign` and `complete_campaign_construction`.
 //!
 //! Each makes Python's checks and semantic payload, looks the operation up for a replay, then
 //! commits through `sylvia_store::campaign_confirmation`. Beginning construction between the two
@@ -253,4 +253,126 @@ pub async fn complete_campaign_construction(
             })
         })
         .await
+}
+
+/// `CampaignCreate`: Python's dataclass, with its defaults from [`CampaignCreate::new`].
+#[derive(Debug, Clone)]
+pub struct CampaignCreate {
+    pub display_name: String,
+    pub writer: WriterRole,
+    pub package_lock: PackageLock,
+    pub turn_id: String,
+    /// Python's default is `()`.
+    pub participants: Vec<Participant>,
+    /// Python's default is `()`.
+    pub initial_state: Vec<StateValue>,
+    /// Python's default is `LifecycleState.ACTIVE`.
+    pub lifecycle: LifecycleState,
+    /// `None` names the campaign with a `uuid4`, as Python does.
+    pub campaign_id: Option<String>,
+    pub source_handoff_id: Option<String>,
+    pub session_id: Option<String>,
+}
+
+impl CampaignCreate {
+    /// `CampaignCreate(display_name=..., writer=..., package_lock=..., turn_id=...)` with every
+    /// other field at Python's default.
+    pub fn new(
+        display_name: impl Into<String>,
+        writer: WriterRole,
+        package_lock: PackageLock,
+        turn_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            display_name: display_name.into(),
+            writer,
+            package_lock,
+            turn_id: turn_id.into(),
+            participants: Vec::new(),
+            initial_state: Vec::new(),
+            lifecycle: LifecycleState::Active,
+            campaign_id: None,
+            source_handoff_id: None,
+            session_id: None,
+        }
+    }
+}
+
+/// `AuthorityOwner.create_campaign(command)`: `_operation()`, then `_create_campaign`.
+pub async fn create_campaign(store: &StoreHandle, command: &CampaignCreate) -> StoreResult<CampaignRecord> {
+    let _operation = store.operation()?;
+    create_campaign_in_operation(store, command).await
+}
+
+/// `AuthorityOwner._create_campaign(command)`: the identity, handoff and lifecycle checks, the
+/// campaign inputs, then the store's `create_campaign`. The caller holds the operation.
+pub(crate) async fn create_campaign_in_operation(
+    store: &StoreHandle,
+    command: &CampaignCreate,
+) -> StoreResult<CampaignRecord> {
+    let identities_valid = (|| -> sylvia_domain::DomainResult<()> {
+        validate_authority_identity(&command.display_name, "Campaign display name", false)?;
+        validate_authority_identity(&command.turn_id, "TURN identity", false)?;
+        if let Some(campaign_id) = &command.campaign_id {
+            validate_authority_identity(campaign_id, "Campaign identity", false)?;
+        }
+        if let Some(handoff) = &command.source_handoff_id {
+            validate_authority_identity(handoff, "Campaign handoff identity", false)?;
+        }
+        if let Some(session) = &command.session_id {
+            validate_authority_identity(session, "Campaign session identity", false)?;
+        }
+        if command.source_handoff_id.is_none() != command.session_id.is_none() {
+            return Err(sylvia_domain::DomainError::value(
+                "Campaign session and handoff identities must be paired",
+            ));
+        }
+        Ok(())
+    })();
+    if identities_valid.is_err() {
+        return Err(rejected("Campaign authority identity is invalid", "invalid_authority_identity"));
+    }
+    if command.source_handoff_id.is_some() || command.session_id.is_some() {
+        return Err(rejected(
+            "Campaign handoff requires an existing campaign.",
+            "existing_campaign_handoff_only",
+        ));
+    }
+    if !sylvia_domain::authority::lifecycle_writer_is_legal(command.lifecycle, command.writer) {
+        return Err(rejected("Campaign lifecycle and writer are incompatible", "invalid_lifecycle_writer"));
+    }
+    let campaign = CampaignRecord {
+        campaign_id: match &command.campaign_id {
+            Some(campaign_id) => campaign_id.clone(),
+            None => sylvia_store::interruptions::uuid4()?,
+        },
+        display_name: command.display_name.clone(),
+        lifecycle: command.lifecycle,
+        writer: command.writer,
+        revision: 0,
+    };
+    let (package_lock, participants, initial_state) =
+        (command.package_lock.clone(), command.participants.clone(), command.initial_state.clone());
+    store
+        .call(move |store| validate_campaign_inputs(store, &package_lock, &participants, &initial_state))
+        .await?;
+    let (record, package_lock, turn_id, participants, initial_state) = (
+        campaign.clone(),
+        command.package_lock.clone(),
+        command.turn_id.clone(),
+        command.participants.clone(),
+        command.initial_state.clone(),
+    );
+    store
+        .call(move |store| {
+            store.create_campaign(&sylvia_store::campaign_create::CreateCampaign {
+                campaign: &record,
+                package_lock: &package_lock,
+                turn_id: &turn_id,
+                participants: &participants,
+                initial_state: &initial_state,
+            })
+        })
+        .await?;
+    Ok(campaign)
 }
