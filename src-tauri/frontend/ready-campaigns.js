@@ -8,7 +8,6 @@
     let entries = [];
     let request = null;
     let busy = false;
-    let warning = false;
     let choosing = false;
     let customRequest = null;
     const storageKey = 'sylvia-ready-campaign-pending';
@@ -62,7 +61,6 @@
       const row = selected();
       request = null;
       customRequest = null;
-      warning = false;
       node('ready-campaign-start').textContent = 'Start this campaign';
       node('ready-campaign-customize').textContent = 'Customize';
       node('ready-campaign-summary').textContent = row?.summary || '';
@@ -160,22 +158,24 @@
         for (const field of ['reasoning_effort', 'speed']) {
           if (typeof model[field] === 'string' && model[field]) request[field] = model[field];
         }
-        warning = false;
       }
-      request.model_guidance_override = warning || request.model_guidance_override === true;
+      request.model_guidance_override = request.model_guidance_override === true;
       const command = pendingCommand(request);
       if (!command) { status('The previous start command is invalid.'); return; }
       persist(request);
       lock(true);
       status('Loading the prepared campaign locally.');
       try {
-        const result = await options.start(command);
-        if (result.model_guidance) {
-          warning = true;
-          status(options.guidance(result.model_guidance));
-          node('ready-campaign-start').textContent = 'Continue with this model';
-          return;
+        let result = await options.start(command);
+        // The owner asks for an explicit go-ahead for a model it has not rated for these rules,
+        // or rates lower. Players are not asked about model ratings (#258): the same start
+        // continues once with it. A second refusal is an ordinary error, never another attempt.
+        if (result.model_guidance && !request.model_guidance_override) {
+          request.model_guidance_override = true;
+          persist(request);
+          result = await options.start(pendingCommand(request));
         }
+        if (result.model_guidance) throw new Error('The campaign could not start with this model');
         if (!result.local_ready) throw new Error('Local campaign readiness was not confirmed');
         // Keep the committed receipt separate: an interrupted opening must never create a new copy.
         dialog.close();

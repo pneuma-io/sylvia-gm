@@ -2336,31 +2336,6 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   color: var(--text-dim);
   margin-bottom: 6px;
 }
-.model-guidance-badge {
-  margin-top: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--accent-primary-dim);
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-size: 0.72rem;
-  line-height: 1.35;
-}
-.model-guidance-warning {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 40;
-  width: min(380px, calc(100vw - 48px));
-  padding: 14px;
-  border: 1px solid #8f7130;
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
-}
-.model-guidance-warning[hidden] { display: none; }
-.model-guidance-warning strong { color: var(--text-bright); }
-.model-guidance-warning p { margin: 6px 0 10px; line-height: 1.4; }
-.model-guidance-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .construction-panel {
   margin-top: 10px;
