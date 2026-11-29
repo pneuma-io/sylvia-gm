@@ -9190,6 +9190,47 @@ const SylviaGMFrontend = (() => {
     return true;
   }
 
+  // Whether the player is following the newest Story reply (#283). Geometry alone can't tell after a
+  // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
+  // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
+  // same box, carried through box changes, and the newest reply is pinned again when the box changes.
+  const chronologyFollowState = new WeakMap();
+
+  function chronologyAtLatest(container) {
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= 48;
+  }
+
+  function chronologyFollow(container) {
+    let follow = chronologyFollowState.get(container);
+    if (follow) return follow;
+    follow = { latest: chronologyAtLatest(container), top: container.scrollTop,
+      width: container.clientWidth, height: container.clientHeight };
+    chronologyFollowState.set(container, follow);
+    // Measured in the box the player scrolled in. A scroll caused by the box changing is the layout's.
+    // Without a resize observer the box can't be tracked, so geometry decides as it always did.
+    const observed = typeof ResizeObserver === 'function';
+    const sameBox = () => container.clientHeight > 0 && (!observed ||
+      (follow.width === container.clientWidth && follow.height === container.clientHeight));
+    follow.sameBox = sameBox;
+    container.addEventListener?.('scroll', () => {
+      if (!sameBox()) return;
+      follow.latest = chronologyAtLatest(container);
+      follow.top = container.scrollTop;
+    }, { passive: true });
+    if (observed) {
+      new ResizeObserver(() => {
+        const wasHidden = !follow.height;
+        const changed = follow.width !== container.clientWidth || follow.height !== container.clientHeight;
+        follow.width = container.clientWidth;
+        follow.height = container.clientHeight;
+        if (!changed || !container.clientHeight) return;
+        if (follow.latest) container.scrollTop = container.scrollHeight;
+        else if (wasHidden) container.scrollTop = follow.top;
+      }).observe(container);
+    }
+    return follow;
+  }
+
   // Update only chronology cards whose authoritative projection changed.
   // Keeping stable card elements prevents streaming polls from replaying every
   // entrance animation or resetting the player's expanded cards and scroll.
@@ -9197,9 +9238,12 @@ const SylviaGMFrontend = (() => {
     if (container.dataset.chronologyHtml === html || container.innerHTML === html) return false;
 
     const previousScrollTop = container.scrollTop;
+    const follow = chronologyFollow(container);
     const distanceFromBottom =
       container.scrollHeight - container.scrollTop - container.clientHeight;
-    const followLatest = distanceFromBottom <= 48;
+    // In the box the player last scrolled in, where they are now is what they chose. After a
+    // layout change, or while Story is hidden, keep what they chose before it.
+    const followLatest = follow.sameBox() ? distanceFromBottom <= 48 : follow.latest;
     const expandedKeys = new Set(
       Array.from(container.querySelectorAll('.story-card.expanded[data-chronology-key]'))
         .map((card) => card.dataset.chronologyKey)
@@ -9245,6 +9289,10 @@ const SylviaGMFrontend = (() => {
     wireThinkingInspection(container);
     if (followLatest) container.scrollTop = container.scrollHeight;
     else container.scrollTop = previousScrollTop;
+    if (container.clientHeight > 0) {
+      follow.latest = followLatest;
+      follow.top = container.scrollTop;
+    }
     return true;
   }
 
