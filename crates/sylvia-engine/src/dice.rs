@@ -4,7 +4,9 @@
 //! (`use_roll_source`), the isolated stream of the seeded tool invocation in progress
 //! (`seeded_rolls`) and a module-wide default seeded from `os.urandom(16)`. Every roll asks
 //! `_roll_rng()` for the innermost one. Rust keeps the same three in a [`Dice`] value that the
-//! caller owns and passes down, so the engine stays free of globals and threads.
+//! caller owns and passes down. The one exception is a scripted source for a whole process,
+//! [`install_roll_source`], which the Ruleset test worker needs because its mechanics run on
+//! threads the caller's `Dice` does not reach.
 //!
 //! Every draw is `randint`, as in Python, so a scripted [`RollSource`] sees exactly the calls
 //! Python's `ScenarioDice` sees. Results serialise with [`RollResult::to_dict`] and friends in
@@ -37,6 +39,115 @@ impl RollSource for PyRandom {
     fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
         PyRandom::randint(self, a, b)
     }
+}
+
+// ── The process-wide scripted source ───────────────────────────────────────────────────────
+
+/// A [`RollSource`] that can be installed process-wide.
+/// `None` once [`RollSourceGuard::into_source`] has taken it back.
+type SharedSource = std::sync::Arc<std::sync::Mutex<Option<Box<dyn RollSource + Send>>>>;
+
+/// Whether a source is installed: one load on every roll when none is.
+static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The installed source, if any.
+static SLOT: std::sync::Mutex<Option<SharedSource>> = std::sync::Mutex::new(None);
+
+fn slot() -> std::sync::MutexGuard<'static, Option<SharedSource>> {
+    SLOT.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn installed() -> Option<SharedSource> {
+    if !INSTALLED.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
+    slot().clone()
+}
+
+/// The installed source's `randint(a, b)`, or `None` when no source is installed.
+fn installed_randint(a: i128, b: i128) -> Option<PyResult<i128>> {
+    let shared = installed()?;
+    let mut source = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    source.as_mut().map(|source| source.randint(a, b))
+}
+
+/// A second [`install_roll_source`] while one is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RollSourceAlreadyInstalled;
+
+impl std::fmt::Display for RollSourceAlreadyInstalled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a scripted roll source is already installed")
+    }
+}
+
+impl std::error::Error for RollSourceAlreadyInstalled {}
+
+/// Holds an [`install_roll_source`] source in force. Dropping it uninstalls the source;
+/// [`RollSourceGuard::into_source`] uninstalls it and hands it back.
+#[must_use = "the source is uninstalled when the guard is dropped"]
+pub struct RollSourceGuard {
+    source: Option<SharedSource>,
+}
+
+impl std::fmt::Debug for RollSourceGuard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RollSourceGuard").finish_non_exhaustive()
+    }
+}
+
+impl RollSourceGuard {
+    /// Uninstall the source and return it, so the caller can inspect it afterwards (Python's
+    /// `ScenarioDice.assert_finished` after its `with dice.use_roll_source(rolls):` block).
+    pub fn into_source(mut self) -> Box<dyn RollSource + Send> {
+        let shared = self.uninstall().expect("a guard holds its source until it is taken");
+        // A roll in progress on another thread finishes first: it holds the lock.
+        let mut source = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        source.take().expect("the source is taken back only once")
+    }
+
+    fn uninstall(&mut self) -> Option<SharedSource> {
+        let source = self.source.take()?;
+        let mut slot = slot();
+        INSTALLED.store(false, std::sync::atomic::Ordering::Release);
+        *slot = None;
+        Some(source)
+    }
+}
+
+impl Drop for RollSourceGuard {
+    fn drop(&mut self) {
+        self.uninstall();
+    }
+}
+
+/// `with dice.use_roll_source(source):` for the whole process, while the returned guard lives.
+///
+/// Python's `use_roll_source` sets a context variable that every roll in that context reads,
+/// nested seeded tools and the owner's own mechanics included: the Ruleset test worker
+/// (`agent/_ruleset_test_runner.py`, `run_scenario`) supplies a scenario's scripted faces this way,
+/// and an unscripted roll fails the scenario. Mechanics run on `spawn_blocking` threads and the
+/// store thread here, where a task-local would not reach, so the source is installed for the
+/// process instead: every [`Dice`] reads it on each roll, whenever and wherever it was made, as
+/// the outermost `use_roll_source`. A [`Dice::use_roll_source`] inside it still wins, and
+/// [`Dice::seeded_rolls`] leaves the streams alone while it is installed, as in Python.
+///
+/// **Only for a process that runs one scenario at a time**, the `--ruleset-test-worker`
+/// process. Installed anywhere else, it would script every roll the process makes. A second
+/// install while one is held is refused with [`RollSourceAlreadyInstalled`].
+///
+/// What happens when the script runs out is the source's own answer: an error it returns from
+/// `randint` (Python's `ScenarioScriptError`) is the roll's error.
+pub fn install_roll_source(
+    source: Box<dyn RollSource + Send>,
+) -> Result<RollSourceGuard, RollSourceAlreadyInstalled> {
+    let mut slot = slot();
+    if slot.is_some() {
+        return Err(RollSourceAlreadyInstalled);
+    }
+    let shared: SharedSource = std::sync::Arc::new(std::sync::Mutex::new(Some(source)));
+    *slot = Some(shared.clone());
+    INSTALLED.store(true, std::sync::atomic::Ordering::Release);
+    Ok(RollSourceGuard { source: Some(shared) })
 }
 
 /// The dice streams of one thread of execution (Python's context variables plus `_rng`).
@@ -94,7 +205,7 @@ impl Dice {
     /// No seed, or a scripted source in force, leaves the streams as they are.
     pub fn seeded_rolls<R>(&mut self, seed: Option<i128>, body: impl FnOnce(&mut Self) -> R) -> R {
         let Some(seed) = seed else { return body(self) };
-        if !self.sources.is_empty() {
+        if !self.sources.is_empty() || installed().is_some() {
             return body(self);
         }
         self.tool_frames.push(None);
@@ -136,6 +247,9 @@ impl Dice {
     pub fn randint_wide(&mut self, a: i128, b: i128) -> PyResult<i128> {
         let source: &mut dyn RollSource = if let Some(source) = self.sources.last_mut() {
             source.as_mut()
+        } else if let Some(answer) = installed_randint(a, b) {
+            // The process-wide source ([`install_roll_source`]), the outermost `_roll_source`.
+            return answer;
         } else if let Some(Some(tool)) = self.tool_frames.last_mut() {
             tool
         } else {
