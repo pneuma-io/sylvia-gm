@@ -1,0 +1,793 @@
+{
+  "name": "sequences-panels",
+  "description": "The player's action queue and panel actions on an SRD Lite campaign after one d20_test check (stand-in model): action_sequence's refusals and none saved; compose_action_sequence's arguments in Python's order and the queue's own checks, then an empty queue read back; execute_action_sequence without and with its confirmation; execute_panel_action's arguments in order, a selection that is not an object, an unknown surface, action, revision and session, a preview, then wearing a shield and its replay; then shut down.",
+  "standin": true,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "elapsed_ms",
+      "quiet_ms",
+      "rows/payload_hash",
+      "_d20_test/results",
+      "_d20_test/total",
+      "d20_test/results",
+      "d20_test/total",
+      "context/_adjusted_total",
+      "narration_facts/adjusted_total",
+      "equation/roll",
+      "equation/total",
+      "details/value",
+      "diagnostic_id"
+    ],
+    "alias": [
+      {
+        "name": "inference",
+        "pattern": "inference-[0-9a-f]{32}",
+        "keys": [
+          "message_id",
+          "inference_id"
+        ]
+      },
+      {
+        "name": "action",
+        "pattern": "action-[0-9a-f]{32}",
+        "keys": [
+          "action_id",
+          "message_id",
+          "content"
+        ]
+      },
+      {
+        "name": "provider-call",
+        "pattern": "provider-[0-9a-f]{32}",
+        "keys": [
+          "idempotency_key"
+        ]
+      }
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      },
+      {
+        "pattern": "\"(_?adjusted_total)\":[0-9]+",
+        "with": "\"$1\":<roll>"
+      },
+      {
+        "pattern": "\"results\":\\[[0-9]+\\],\"sides\":20,\"total\":[0-9]+",
+        "with": "\"results\":[<roll>],\"sides\":20,\"total\":<roll>"
+      },
+      {
+        "pattern": "\"label\":\"D20 results\",\"value\":\\[[0-9]+\\]",
+        "with": "\"label\":\"D20 results\",\"value\":[<roll>]"
+      },
+      {
+        "pattern": "\"roll\":[0-9]+,\"total\":[0-9]+",
+        "with": "\"roll\":<roll>,\"total\":<roll>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "configured_context_window": 1000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "campaign_party_options",
+      "expect_ok": true,
+      "params": {
+        "ruleset_selection": "sylvia.srd-lite.bg3",
+        "setting_id": "pneuma.severed-lands",
+        "plan_id": "a-debt-in-iron"
+      },
+      "save": {
+        "player_character_id": "/result/player_archetypes/0/id"
+      }
+    },
+    {
+      "method": "create_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-draft",
+        "display_name": "Debt in Iron",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "campaign_id": "/result/campaign_id",
+        "builder_session_id": "/result/builder_session_id"
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-ruleset",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 0,
+        "current_step": "ruleset",
+        "visible_answer": "SRD Lite",
+        "answer": {
+          "candidate_id": "sylvia.srd-lite.bg3"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-setting",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 1,
+        "current_step": "setting",
+        "visible_answer": "The Severed Lands",
+        "answer": {
+          "setting_id": "pneuma.severed-lands"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-plan",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 2,
+        "current_step": "plan",
+        "visible_answer": "A Debt in Iron",
+        "answer": {
+          "plan_id": "a-debt-in-iron"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-name",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 3,
+        "current_step": "name",
+        "visible_answer": "Debt in Iron",
+        "answer": {
+          "display_name": "Debt in Iron"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-participants",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 4,
+        "current_step": "participants",
+        "visible_answer": "Tavin Bell",
+        "answer": {
+          "archetype_id": "${player_character_id}",
+          "companion_ids": []
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-boundaries",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 5,
+        "current_step": "boundaries_preferences",
+        "visible_answer": "None; Mystery",
+        "answer": {
+          "boundaries": "None",
+          "preferences": "Mystery"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-requests",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 6,
+        "current_step": "specific_requests",
+        "visible_answer": "No additional requests",
+        "answer": {
+          "no_additional_requests": true,
+          "requests": ""
+        }
+      }
+    },
+    {
+      "method": "start_guided_campaign",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "operation_id": "iron-start",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "display_name": "Debt in Iron",
+        "candidate_id": "sylvia.srd-lite.bg3",
+        "setting_id": "pneuma.severed-lands",
+        "plan_id": "a-debt-in-iron",
+        "player_character_id": "${player_character_id}",
+        "companion_ids": [],
+        "premise": ""
+      }
+    },
+    {
+      "method": "finalize_campaign_construction",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "dm_provider_id": "${provider_id}",
+        "dm_model_id": "${model_id}",
+        "model_guidance_override": true
+      },
+      "save": {
+        "session_id": "/result/handoff/dm_session_id",
+        "turn_id": "/result/dm_turn_id"
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true,
+      "save": {
+        "revision": "/result/0/revision"
+      }
+    },
+    {
+      "method": "execute_action",
+      "expect_ok": true,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "action_id": "action-check-1",
+        "idempotency_key": "key-check-1",
+        "writer": "dm",
+        "expected_revision": "${revision}",
+        "turn_id": "${turn_id}",
+        "package_id": "sylvia.srd-lite.bg3",
+        "tool_name": "d20_test",
+        "parameters": {
+          "kind": "ability_check",
+          "actor": "participant-ea75078be7d24b5219d86dea",
+          "actor_state": "participant-ea75078be7d24b5219d86dea",
+          "ability": "intelligence",
+          "skill": "investigation",
+          "proficiency_factor": "none",
+          "forego_save": false,
+          "target_number": 1,
+          "circumstantial_modifier": 0
+        }
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true,
+      "save": {
+        "revision": "/result/0/revision"
+      }
+    },
+    {
+      "method": "start_dm_session",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "turn_id": "${turn_id}"
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true,
+      "save": {
+        "revision": "/result/0/revision"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {}
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "session-missing"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "${session_id}",
+        "sequence_id": 7
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {}
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}"
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one"
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": true,
+        "expected_revision": "${revision}",
+        "steps": []
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": null,
+        "steps": []
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": -1,
+        "steps": []
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "Bad Queue!",
+        "expected_version": 0,
+        "expected_revision": "${revision}",
+        "steps": []
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": "${revision}",
+        "steps": "all"
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": "${revision}",
+        "steps": [
+          {
+            "kind": "nothing"
+          }
+        ]
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "campaign-missing",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": "${revision}",
+        "steps": []
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": 999,
+        "steps": []
+      }
+    },
+    {
+      "method": "compose_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 0,
+        "expected_revision": "${revision}",
+        "steps": []
+      },
+      "save": {
+        "queue_version": "/result/version"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one"
+      }
+    },
+    {
+      "method": "execute_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one"
+      }
+    },
+    {
+      "method": "execute_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": 99
+      }
+    },
+    {
+      "method": "execute_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": "${queue_version}"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "${session_id}"
+      },
+      "save": {
+        "confirmation": "/result/confirmation"
+      }
+    },
+    {
+      "method": "execute_action_sequence",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "sequence_id": "queue-one",
+        "expected_version": "${queue_version}",
+        "confirmation": "${confirmation}"
+      }
+    },
+    {
+      "method": "action_sequence",
+      "params": {
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {}
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": [
+          1
+        ]
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "value": 1
+        }
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "srd.nothing",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "nothing",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": 999,
+        "session_id": "${session_id}"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "session-missing"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-missing"
+        }
+      }
+    },
+    {
+      "method": "preview_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-preview",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-ea75078be7d24b5219d86dea"
+        }
+      }
+    },
+    {
+      "method": "preview_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-preview",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-ea75078be7d24b5219d86dea"
+        },
+        "confirmation": "ignored"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-ea75078be7d24b5219d86dea"
+        }
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-ea75078be7d24b5219d86dea"
+        }
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "wear-shield",
+        "operation_id": "panel-rest-1",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-missing"
+        }
+      }
+    },
+    {
+      "method": "campaign_index",
+      "params": {},
+      "save": {
+        "revision": "/result/0/revision"
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "prepare-melee",
+        "operation_id": "panel-melee",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-ea75078be7d24b5219d86dea"
+        }
+      }
+    },
+    {
+      "method": "execute_panel_action",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "surface_id": "dnd-inventory",
+        "panel_action_id": "prepare-melee",
+        "operation_id": "panel-melee",
+        "expected_revision": "${revision}",
+        "session_id": "${session_id}",
+        "selection": {
+          "actor": "participant-ea75078be7d24b5219d86dea"
+        }
+      }
+    },
+    {
+      "method": "player_projection_page",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "after_sequence": 0,
+        "load_id": null
+      }
+    },
+    {
+      "method": "campaign_index",
+      "params": {}
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

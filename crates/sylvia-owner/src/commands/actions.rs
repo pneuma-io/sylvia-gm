@@ -197,3 +197,107 @@ pub async fn handle_campaign_panels(ctx: &DispatchContext, params: &JsonMap) -> 
         .map(Json::Object)
         .map_err(action_error)
 }
+
+/// `_optional_payload(params, key)`: absent or `null` is `None`; anything else must be an object
+/// that is owned canonical JSON.
+fn optional_payload(params: &JsonMap, key: &str) -> CodedResult<Option<JsonMap>> {
+    match params.get(key) {
+        None | Some(Json::Null) => Ok(None),
+        Some(value @ Json::Object(_)) => sylvia_domain::authority::owned_payload(value)
+            .map(Some)
+            .map_err(|_| protocol(&format!("{key} must be canonical JSON"))),
+        Some(_) => Err(protocol(&format!("{key} must be an object"))),
+    }
+}
+
+/// `handle_action_sequence`: one session's saved action queue (`AuthorityOwner.action_sequence`),
+/// or `null`. The player's own read, through lane 3's `AuthoritySequences`.
+pub async fn handle_action_sequence(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use sylvia_app::action_sequences::action_sequence;
+    use sylvia_app::authority::sequence_owner::AuthoritySequences;
+    let session_id = required(params, "session_id")?;
+    let sequence_id = super::campaigns::optional_text(params, "sequence_id")?;
+    let owner = AuthoritySequences::new(&ctx.store, &ctx.owner_id);
+    let queue = action_sequence(&owner, &session_id, sequence_id.as_deref()).await.map_err(action_error)?;
+    crate::owner_json::json_value(&queue.map_or(Json::Null, Json::Object))
+}
+
+/// `handle_compose_action_sequence`, for `compose_action_sequence` and `execute_action_sequence`:
+/// the shared arguments in Python's order, then the player's compose (`expected_revision`,
+/// `steps`) or execute (`confirmation`), never as the GM's agent.
+pub async fn handle_compose_action_sequence(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use sylvia_app::action_sequences::{
+        compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
+    };
+    use sylvia_app::authority::sequence_owner::AuthoritySequences;
+    let campaign_id = required(params, "campaign_id")?;
+    let session_id = required(params, "session_id")?;
+    let sequence_id = required(params, "sequence_id")?;
+    let expected_version = required_nonnegative_int(params, "expected_version")?;
+    let owner = AuthoritySequences::new(&ctx.store, &ctx.owner_id);
+    let result = if ctx.method == "compose_action_sequence" {
+        let expected_revision = required_nonnegative_int(params, "expected_revision")?;
+        let request = ComposeRequest {
+            campaign_id,
+            session_id,
+            sequence_id,
+            expected_revision: Json::from(expected_revision),
+            steps: params.get("steps").cloned().unwrap_or(Json::Null),
+            expected_version: Json::from(expected_version),
+        };
+        compose_action_sequence(&owner, &request, false).await
+    } else {
+        let confirmation = super::campaigns::optional_text(params, "confirmation")?;
+        let request = ExecuteRequest {
+            campaign_id,
+            session_id,
+            sequence_id,
+            expected_version: Json::from(expected_version),
+            confirmation,
+        };
+        execute_action_sequence(&owner, &request, false).await
+    }
+    .map_err(action_error)?;
+    crate::owner_json::json_value(&Json::Object(result))
+}
+
+/// `handle_execute_panel_action`, for `execute_panel_action` and `preview_panel_action`: the
+/// arguments in Python's order, then `AuthorityOwner.execute_panel_action` /
+/// `preview_panel_action`, which are `player_action` with a panel source (lane 3's
+/// `direct_actions::player_action`). `panel_action_receipt` waits on lane 3's owner half.
+pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use sylvia_app::authority::direct_actions::{player_action, PlayerActionAnswer, PlayerActionRequest};
+    let campaign_id = required(params, "campaign_id")?;
+    let surface_id = required(params, "surface_id")?;
+    let panel_action_id = required(params, "panel_action_id")?;
+    let operation_id = required(params, "operation_id")?;
+    let expected_revision = required_nonnegative_int(params, "expected_revision")?;
+    let selection = optional_payload(params, "selection")?;
+    let session_id = super::campaigns::optional_text(params, "session_id")?;
+    let preview_only = ctx.method == "preview_panel_action";
+    let confirmation =
+        if preview_only { None } else { super::campaigns::optional_text(params, "confirmation")? };
+    let mut source = JsonMap::new();
+    source.insert("kind".into(), "panel".into());
+    source.insert("surface_id".into(), surface_id.into());
+    source.insert("action_id".into(), panel_action_id.into());
+    let request = PlayerActionRequest {
+        campaign_id,
+        source: Json::Object(source),
+        operation_id,
+        expected_revision,
+        selection: selection.map_or(Json::Null, Json::Object),
+        session_id,
+        confirmation,
+        preview_only,
+    };
+    match player_action(&ctx.store, &ctx.owner_id, &request).await.map_err(action_error)? {
+        PlayerActionAnswer::Receipt(receipt) => {
+            crate::owner_json::receipt_value(&MechanicsExecutionReceipt::Action(receipt))
+        }
+        PlayerActionAnswer::AwaitingChoice(receipt) => {
+            crate::owner_json::receipt_value(&MechanicsExecutionReceipt::AwaitingChoice(receipt))
+        }
+        PlayerActionAnswer::Preview(preview) => crate::owner_json::json_value(&Json::Object(preview)),
+    }
+}
