@@ -8,7 +8,7 @@ flips its status in the owner's command table. Handlers live in
 `crates/sylvia-owner/src/commands/<topic>.rs` and call service operations exported by the
 lane that owns the service; see "Command handlers" in `README.md`.
 
-Ported: 106 of 137 (`shutdown`, `handshake_status`, `campaign_index`, `campaign_creation_catalog`, `campaign_party_options`, `create_guided_campaign_draft`, `advance_guided_campaign_draft`, `start_guided_campaign`, `finalize_campaign_construction`, `rename_campaign`, `archive_campaign`, `restore_archived_campaign`, `trash_campaign`, `restore_trashed_campaign`, `purge_campaign`, `export_campaign`, `export_campaign_file`, `recover_campaign`, `recover_campaign_file`, `export_package_candidate`, `export_package_candidate_file`, `install_package`, `install_package_file`, `catalog`, `backup_database`, `open_provider_setup`, `admin_full_audit_status`, `admin_full_audit_record`, `export_admin_full_audit`, `set_admin_full_audit`, `builder_chat_index`, `rename_builder_chat`, `delete_builder_chat`, `create_builder_chat`, `resume_agent_session`, `switch_session_reasoning`, `switch_session_speed`, `steer_session`, `session_context`, `session_history_page`, `interrupt_stream`, `disconnect_stream`, `stream_heartbeat`, `narration_attempt_status`, `reconnect_stream`, `interrupt_provider_stream`, `disconnect_provider_stream`, `provider_stream_heartbeat`, `provider_stream_status`, `reconnect_provider_stream`, `submit_session_input`, `switch_session_model`, `start_dm_session`, `manual_retry_session`, `stop_agent_session`, `package_candidates`, `inspect_package_candidate`, `package_candidate_text`, `compare_package_candidates`, `snapshot`, `display_snapshot`, `execute_action`, `resolve_mechanics_choice`, `open_turn`, `complete_turn`, `retryable_interruption`, `begin_campaign_construction`, `execute_player_action`, `preview_player_action`, `confirm_new_campaign`, `complete_campaign_construction`, `export_campaign_plan_file`, `campaign_panels`, `campaign_rules_update_options`, `preview_campaign_rules_update`, `adopt_campaign_rules_update`, `provider_settings`, `claude_connection`, `model_choices`, `save_provider_settings`, `remove_provider_settings`, `set_default_model`, `set_chat_defaults`, `detect_local_providers`, `discover_provider_models`, `validate_provider_model`, `chatgpt_connection`, the eight run-loop commands for display-load cancellation, desktop drafts, local reports and faults and `renderer`, and the eleven `desktop_update_*` methods).
+Ported: 115 of 137 (`shutdown`, `handshake_status`, `campaign_index`, `campaign_creation_catalog`, `campaign_party_options`, `create_guided_campaign_draft`, `advance_guided_campaign_draft`, `start_guided_campaign`, `finalize_campaign_construction`, `rename_campaign`, `archive_campaign`, `restore_archived_campaign`, `trash_campaign`, `restore_trashed_campaign`, `purge_campaign`, `export_campaign`, `export_campaign_file`, `recover_campaign`, `recover_campaign_file`, `export_package_candidate`, `export_package_candidate_file`, `install_package`, `install_package_file`, `catalog`, `backup_database`, `open_provider_setup`, `admin_full_audit_status`, `admin_full_audit_record`, `export_admin_full_audit`, `set_admin_full_audit`, `builder_chat_index`, `rename_builder_chat`, `delete_builder_chat`, `create_builder_chat`, `resume_agent_session`, `switch_session_reasoning`, `switch_session_speed`, `steer_session`, `session_context`, `session_history_page`, `interrupt_stream`, `disconnect_stream`, `stream_heartbeat`, `narration_attempt_status`, `reconnect_stream`, `interrupt_provider_stream`, `disconnect_provider_stream`, `provider_stream_heartbeat`, `provider_stream_status`, `reconnect_provider_stream`, `navigate_guided_campaign_draft`, `guided_campaign_contribution`, `save_reusable_campaign_plan`, `archive_builder_chat`, `restore_builder_chat`, `player_projection`, `model_guidance`, `delete_reusable_library_entry`, `inspect_provider_thinking`, `submit_session_input`, `switch_session_model`, `start_dm_session`, `manual_retry_session`, `stop_agent_session`, `package_candidates`, `inspect_package_candidate`, `package_candidate_text`, `compare_package_candidates`, `snapshot`, `display_snapshot`, `execute_action`, `resolve_mechanics_choice`, `open_turn`, `complete_turn`, `retryable_interruption`, `begin_campaign_construction`, `execute_player_action`, `preview_player_action`, `confirm_new_campaign`, `complete_campaign_construction`, `export_campaign_plan_file`, `campaign_panels`, `campaign_rules_update_options`, `preview_campaign_rules_update`, `adopt_campaign_rules_update`, `provider_settings`, `claude_connection`, `model_choices`, `save_provider_settings`, `remove_provider_settings`, `set_default_model`, `set_chat_defaults`, `detect_local_providers`, `discover_provider_models`, `validate_provider_model`, `chatgpt_connection`, the eight run-loop commands for display-load cancellation, desktop drafts, local reports and faults and `renderer`, and the eleven `desktop_update_*` methods).
 
 ## Run-loop methods
 
@@ -37,7 +37,7 @@ Ported: 106 of 137 (`shutdown`, `handshake_status`, `campaign_index`, `campaign_
 | `ready_campaign_catalog` | `campaigns.handle_ready_campaign_catalog` | yes | yes | `ready-campaigns` |
 | `customize_ready_campaign` | `campaigns.handle_customize_ready_campaign` | yes | yes | `ready-campaigns` |
 | `start_ready_campaign` | `campaigns.handle_customize_ready_campaign` | yes | yes | `ready-campaigns` |
-| `delete_reusable_library_entry` | `campaigns.handle_delete_reusable_library_entry` | yes | no | |
+| `delete_reusable_library_entry` | `campaigns.handle_delete_reusable_library_entry` | yes | yes | `library-commands` |
 | `character_chat` | `character_chat.handle_character_chat` | yes | no | |
 | `send_character_chat_message` | `character_chat.handle_send_character_chat_message` | yes | no | |
 | `builder_chat_index` | `builder.handle_builder_chat_index` | yes | yes | `startup` |
@@ -45,11 +45,11 @@ Ported: 106 of 137 (`shutdown`, `handshake_status`, `campaign_index`, `campaign_
 | `create_builder_chat` | `builder.handle_create_builder_chat` | yes | yes | `builder-chat-create` |
 | `rename_builder_chat` | `builder.handle_rename_builder_chat` | yes | yes | `builder-chat-edit` (refusals); reply encoding against lane 3's Python run |
 | `delete_builder_chat` | `builder.handle_delete_builder_chat` | yes | yes | `builder-chat-edit` (refusals); reply encoding against lane 3's Python run |
-| `archive_builder_chat` | `builder.handle_archive_builder_chat` | yes | no | |
-| `restore_builder_chat` | `builder.handle_archive_builder_chat` | yes | no | |
+| `archive_builder_chat` | `builder.handle_archive_builder_chat` | yes | yes | `library-commands` |
+| `restore_builder_chat` | `builder.handle_archive_builder_chat` | yes | yes | `library-commands` |
 | `snapshot` | `campaigns.handle_snapshot` | no | yes | `campaign-snapshots` |
 | `display_snapshot` | `campaigns.handle_display_snapshot` | yes | yes | `campaign-snapshots`, `startup` |
-| `player_projection` | `campaigns.handle_player_projection` | yes | no | |
+| `player_projection` | `campaigns.handle_player_projection` | yes | yes | `library-commands` |
 | `player_projection_page` | `campaigns.handle_player_projection_page` | yes | no | |
 | `campaign_panels` | `actions.handle_campaign_panels` | yes | yes | `campaign-panels` |
 | `action_sequence` | `actions.handle_action_sequence` | yes | no | |
@@ -91,7 +91,7 @@ Ported: 106 of 137 (`shutdown`, `handshake_status`, `campaign_index`, `campaign_
 | `switch_session_model` | `providers.handle_switch_session_model` | yes | yes | `submit-refusals` |
 | `switch_session_reasoning` | `sessions.handle_switch_session_reasoning` | yes | yes | `session-switches` |
 | `switch_session_speed` | `sessions.handle_switch_session_speed` | yes | yes | `session-switches` |
-| `inspect_provider_thinking` | `providers.handle_inspect_provider_thinking` | yes | no | |
+| `inspect_provider_thinking` | `providers.handle_inspect_provider_thinking` | yes | yes | `library-commands` |
 | `session_context` | `sessions.handle_session_context` | yes | yes | `session-reads` |
 | `session_history_page` | `sessions.handle_session_context` | yes | yes | `session-reads` |
 | `ingest_builder_sources` | `builder.handle_ingest_builder_sources` | no | no | |
@@ -115,16 +115,16 @@ Ported: 106 of 137 (`shutdown`, `handshake_status`, `campaign_index`, `campaign_
 | `install_package_file` | `packages.handle_install_package_file` | no | yes | `package-install`, `webui-package-upload` |
 | `start_guided_campaign` | `campaigns.handle_start_guided_campaign` | yes | yes | `ruleless-turn`, `stop-redirect`, `fail-retry`, `reopen` (No Ruleset; an installed Ruleset is proven by `sylvia-app/tests/guided.rs`), `srd-mechanics-turn` (a saved Plan) |
 | `create_guided_campaign_draft` | `campaigns.handle_create_guided_campaign_draft` | yes | yes | `ruleless-turn`, `stop-redirect`, `fail-retry`, `reopen` (step 2 or 3) |
-| `navigate_guided_campaign_draft` | `campaigns.handle_navigate_guided_campaign_draft` | yes | no | |
+| `navigate_guided_campaign_draft` | `campaigns.handle_navigate_guided_campaign_draft` | yes | yes | `library-commands` |
 | `advance_guided_campaign_draft` | `campaigns.handle_advance_guided_campaign_draft` | yes | yes | `ruleless-turn`, `stop-redirect`, `fail-retry`, `reopen` (No Ruleset answers; Contribution steps not yet) |
-| `guided_campaign_contribution` | `campaigns.handle_guided_campaign_contribution` | yes | no | |
-| `save_reusable_campaign_plan` | `campaigns.handle_save_reusable_campaign_plan` | yes | no | |
+| `guided_campaign_contribution` | `campaigns.handle_guided_campaign_contribution` | yes | yes | `library-commands` |
+| `save_reusable_campaign_plan` | `campaigns.handle_save_reusable_campaign_plan` | yes | yes | `library-commands` |
 | `start_guided_creation_subflow` | `campaigns.handle_start_guided_creation_subflow` | yes | no | |
 | `return_guided_creation_subflow` | `campaigns.handle_return_guided_creation_subflow` | yes | no | |
 | `confirm_new_campaign` | `campaigns.handle_confirm_new_campaign` | yes | yes | `campaign-construction` |
 | `begin_campaign_construction` | `campaigns.handle_begin_campaign_construction` | yes | yes | `action-commands` (refusals), `campaign-construction` (beginning, replay and conflict) |
 | `complete_campaign_construction` | `campaigns.handle_complete_campaign_construction` | no | yes | `campaign-construction` |
-| `model_guidance` | `providers.handle_model_guidance` | yes | no | |
+| `model_guidance` | `providers.handle_model_guidance` | yes | yes | `library-commands` |
 | `finalize_campaign_construction` | `campaigns.handle_finalize_campaign_construction` | yes | yes | `fail-retry`, `reopen`, `stop-redirect` and `ruleless-turn` (step 8 matches; each session stops later, at `start_dm_session`); the application operation by the guided `finalize_runs` |
 | `start_dm_session` | `sessions.handle_start_dm_session` | yes | yes | `turn-refusals` (before the loop; the opening turn waits for lane 4's T5a) |
 | `catalog` | `campaigns.handle_catalog` | yes | yes | `admin-commands`, `admin-srd` |

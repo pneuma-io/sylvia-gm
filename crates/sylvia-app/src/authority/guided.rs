@@ -547,7 +547,7 @@ async fn package_interview_contribution(
 
 /// `AuthorityOwner.guided_campaign_contribution`: the exact selected artifact's optional
 /// restricted question group, resolved by lane 1's `resolve_interview_content`.
-async fn guided_campaign_contribution(
+pub async fn guided_campaign_contribution(
     store: &StoreHandle,
     bundled: &Arc<BundledPackages>,
     session_id: &str,

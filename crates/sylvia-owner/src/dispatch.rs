@@ -278,6 +278,26 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
         "session_context" | "session_history_page" => {
             commands::sessions::handle_session_context(context, params).await
         }
+        "archive_builder_chat" | "restore_builder_chat" => {
+            commands::builder::handle_archive_builder_chat(context, params).await
+        }
+        "navigate_guided_campaign_draft" => {
+            commands::campaigns::handle_navigate_guided_campaign_draft(context, params).await
+        }
+        "player_projection" => commands::campaigns::handle_player_projection(context, params).await,
+        "delete_reusable_library_entry" => {
+            commands::campaigns::handle_delete_reusable_library_entry(context, params).await
+        }
+        "model_guidance" => commands::providers::handle_model_guidance(context, params).await,
+        "inspect_provider_thinking" => {
+            commands::providers::handle_inspect_provider_thinking(context, params).await
+        }
+        "guided_campaign_contribution" => {
+            commands::campaigns::handle_guided_campaign_contribution(context, params).await
+        }
+        "save_reusable_campaign_plan" => {
+            commands::campaigns::handle_save_reusable_campaign_plan(context, params).await
+        }
         "rename_builder_chat" => commands::builder::handle_rename_builder_chat(context, params).await,
         "delete_builder_chat" => commands::builder::handle_delete_builder_chat(context, params).await,
         "model_choices" => commands::providers::handle_model_choices(context, params).await,

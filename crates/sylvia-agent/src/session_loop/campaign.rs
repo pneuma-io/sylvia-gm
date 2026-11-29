@@ -2392,6 +2392,19 @@ impl CampaignSessionLoop {
             .await
     }
 
+    /// `set_builder_chat_archived(session_id, archived=...)`'s exclusion, Python's `_active_lock`
+    /// region: refuse while the session has admitted or queued provider work (`_active`,
+    /// `_pending`; not `_preparing`), else run `write` with the loop's state held, so no work is
+    /// admitted in between. `write` runs under a std mutex, so it must not await: the owner calls
+    /// it on a blocking thread.
+    pub fn excluding_admitted_work<T>(
+        &self,
+        session_id: &str,
+        write: impl FnOnce() -> CodedResult<T>,
+    ) -> CodedResult<T> {
+        excluding_admitted_work(&self.state(), session_id, write)
+    }
+
     /// `assert_idle(session_id)`: no run is pending, preparing or active.
     pub fn assert_idle(&self, session_id: &str) -> CodedResult<()> {
         let state = self.state();
@@ -2570,5 +2583,77 @@ fn coded(error: SessionFailure) -> CodedError {
             CodedError::new("internal_error", error.to_string())
         }
         SessionFailure::AgentLoop { reason, message } => CodedError::new(reason, message),
+    }
+}
+
+/// [`CampaignSessionLoop::excluding_admitted_work`] over the held state.
+fn excluding_admitted_work<T>(
+    state: &LoopState,
+    session_id: &str,
+    write: impl FnOnce() -> CodedResult<T>,
+) -> CodedResult<T> {
+    if state.active.contains_key(session_id) || state.pending.contains(session_id) {
+        return Err(CodedError::new(
+            "builder_chat_work_in_progress",
+            "Finish or stop this Builder's work before archiving it",
+        )
+        .with_error_type("CommandRejected"));
+    }
+    write()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refusal(state: &LoopState) -> CodedError {
+        excluding_admitted_work(state, "session-1", || -> CodedResult<()> {
+            panic!("refused work must not write")
+        })
+        .unwrap_err()
+    }
+
+    fn assert_refused(error: &CodedError) {
+        assert_eq!(error.code, "builder_chat_work_in_progress");
+        assert_eq!(error.message, "Finish or stop this Builder's work before archiving it");
+        assert_eq!(error.error_type, Some("CommandRejected"));
+    }
+
+    #[test]
+    fn admitted_work_refuses_the_archive() {
+        let mut state = LoopState::default();
+        state.active.insert(
+            "session-1".into(),
+            Arc::new(ActiveRun {
+                campaign_id: "session-1".into(),
+                attempt_id: "attempt-1".into(),
+                control: Arc::new(ProviderControl::new()),
+                basis_message_id: None,
+                provisional: Mutex::default(),
+            }),
+        );
+        assert_refused(&refusal(&state));
+    }
+
+    #[test]
+    fn queued_work_refuses_the_archive() {
+        let mut state = LoopState::default();
+        state.pending.insert("session-1".into());
+        assert_refused(&refusal(&state));
+    }
+
+    #[test]
+    fn an_idle_session_writes_and_preparing_work_does_not_refuse() {
+        let mut state = LoopState::default();
+        assert_eq!(excluding_admitted_work(&state, "session-1", || Ok(1)).unwrap(), 1);
+        // Python checks `_active` and `_pending` only.
+        state.preparing.insert("session-1".into());
+        assert_eq!(excluding_admitted_work(&state, "session-1", || Ok(2)).unwrap(), 2);
+        // Another session's work does not matter, and the write's own refusal passes through.
+        state.pending.insert("session-2".into());
+        let written = excluding_admitted_work(&state, "session-1", || -> CodedResult<()> {
+            Err(CodedError::rejected("own refusal"))
+        });
+        assert_eq!(written.unwrap_err().message, "own refusal");
     }
 }

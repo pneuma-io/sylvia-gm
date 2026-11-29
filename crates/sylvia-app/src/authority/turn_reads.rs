@@ -29,6 +29,20 @@ pub async fn current_package_lock(store: &StoreHandle, campaign_id: &str) -> Sto
     store.call(move |store| store.current_package_lock(&campaign_id)).await
 }
 
+/// `AuthorityOwner.inspect_provider_thinking(session_id, attempt_id, response_id)`: an explicit
+/// inspection request for actual provider-supplied text.
+pub async fn inspect_provider_thinking(
+    store: &StoreHandle,
+    session_id: &str,
+    attempt_id: &str,
+    response_id: &str,
+) -> StoreResult<Option<String>> {
+    let _operation = store.operation()?;
+    let (session_id, attempt_id, response_id) =
+        (session_id.to_owned(), attempt_id.to_owned(), response_id.to_owned());
+    store.call(move |store| store.inspect_provider_thinking(&session_id, &attempt_id, &response_id)).await
+}
+
 /// `AuthorityOwner.provider_continuation(session_id, response_id, provider_id=..., model_id=...)`:
 /// one selected provider exchange, never shown to ordinary display reads.
 pub async fn provider_continuation(
