@@ -307,3 +307,141 @@ impl HttpTransport for NetworkTransport {
         })
     }
 }
+
+/// An `httpx.HTTPError` from [`httpx_get`]: its class name (`type(error).__name__`) and the
+/// client's own text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpxError {
+    pub class: &'static str,
+    pub message: String,
+}
+
+/// Why [`httpx_get`] failed: an `httpx.HTTPError`, or an exception of another class raised while
+/// the client is built from the environment (a proxy setting or certificate file it cannot use),
+/// which a caller catching `httpx.HTTPError` lets through.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HttpxFailure {
+    Http(HttpxError),
+    Client(String),
+}
+
+/// A response [`httpx_get`] read whole, as `httpx.get` returns it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpxResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl HttpxResponse {
+    /// `response.text`: the body decoded by the `Content-Type` charset, else UTF-8, with
+    /// replacement.
+    pub fn text(&self) -> String {
+        let content_type = self
+            .headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+            .map(|(_, value)| value.as_str());
+        crate::httpx_text::TextDecoder::for_content_type(content_type).decode(&self.body, true)
+    }
+
+    /// `response.raise_for_status()`: any final status outside 2xx raises `HTTPStatusError`.
+    pub fn raise_for_status(&self) -> Result<(), HttpxError> {
+        if (200..300).contains(&self.status) {
+            return Ok(());
+        }
+        Err(HttpxError { class: "HTTPStatusError", message: format!("status {}", self.status) })
+    }
+}
+
+/// `urllib.parse.quote_plus(text, safe="")`: httpx's encoding of a query value.
+fn quote_plus(text: &str) -> String {
+    text.split(' ').map(crate::httpx_text::quote).collect::<Vec<_>>().join("+")
+}
+
+/// httpx's exception class for a request or body failure.
+fn httpx_class(error: &reqwest::Error) -> &'static str {
+    let mut texts = Vec::new();
+    let mut incomplete = false;
+    let mut source: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+    while let Some(cause) = source {
+        // The peer closed before the response, or before its declared body length (h11's
+        // incomplete-message protocol errors).
+        if cause.downcast_ref::<hyper::Error>().is_some_and(hyper::Error::is_incomplete_message)
+            || cause
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|io| io.kind() == std::io::ErrorKind::UnexpectedEof)
+        {
+            incomplete = true;
+        }
+        texts.push(cause.to_string());
+        source = cause.source();
+    }
+    if error.is_redirect() {
+        "TooManyRedirects"
+    } else if texts.iter().any(|text| text.contains("unsuccessful tunnel")) {
+        // The configured proxy refused the tunnel (httpx's CONNECT with a non-2xx answer). The text
+        // is hyper-util 0.1.21's tunnel error under reqwest 0.12.28: recheck it when either moves.
+        "ProxyError"
+    } else if error.is_timeout() {
+        if error.is_connect() {
+            "ConnectTimeout"
+        } else {
+            "ReadTimeout"
+        }
+    } else if error.is_connect() {
+        "ConnectError"
+    } else if incomplete {
+        // A connection closed before or during the response (h11's protocol errors).
+        "RemoteProtocolError"
+    } else {
+        "ReadError"
+    }
+}
+
+/// `httpx.get(url, params=query, headers=headers, timeout=..., follow_redirects=...)` on a new
+/// client from `settings` (the module function builds one per call), the body read whole. A
+/// status outside 2xx is not an error here; the caller raises it (`raise_for_status`).
+pub async fn httpx_get(
+    settings: &ClientSettings,
+    url: &str,
+    query: &[(&str, &str)],
+    headers: &[(String, String)],
+) -> Result<HttpxResponse, HttpxFailure> {
+    let client = build_client(settings).map_err(|error| HttpxFailure::Client(format!("{error:?}")))?;
+    let mut target = url.to_owned();
+    if !query.is_empty() {
+        let encoded: Vec<String> =
+            query.iter().map(|(name, value)| format!("{}={}", quote_plus(name), quote_plus(value))).collect();
+        target.push(if target.contains('?') { '&' } else { '?' });
+        target.push_str(&encoded.join("&"));
+    }
+    let request = HttpRequest {
+        method: "GET".into(),
+        url: target.clone(),
+        headers: headers.to_vec(),
+        body: Vec::new(),
+    };
+    let mut wire = reqwest::header::HeaderMap::new();
+    for (name, value) in wire_headers(&request) {
+        let invalid =
+            |text: String| HttpxFailure::Http(HttpxError { class: "LocalProtocolError", message: text });
+        let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+            .map_err(|error| invalid(error.to_string()))?;
+        let value = reqwest::header::HeaderValue::from_bytes(value.as_bytes())
+            .map_err(|error| invalid(error.to_string()))?;
+        wire.append(name, value);
+    }
+    let failed = |error: reqwest::Error| {
+        HttpxFailure::Http(HttpxError { class: httpx_class(&error), message: error.to_string() })
+    };
+    let response = client.get(&target).headers(wire).send().await.map_err(failed)?;
+    let status = response.status().as_u16();
+    let raw: Vec<(Vec<u8>, Vec<u8>)> = response
+        .headers()
+        .iter()
+        .map(|(name, value)| (name.as_str().as_bytes().to_vec(), value.as_bytes().to_vec()))
+        .collect();
+    let body = response.bytes().await.map_err(failed)?.to_vec();
+    Ok(HttpxResponse { status, headers: decode_headers(&raw), body })
+}

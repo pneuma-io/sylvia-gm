@@ -19,6 +19,8 @@ getrandom.workspace = true
 sha2.workspace = true
 hex.workspace = true
 reqwest.workspace = true
+# The same hyper reqwest uses, only to tell httpx's protocol errors apart (`net::httpx_get`). Added by lane 1.
+hyper.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

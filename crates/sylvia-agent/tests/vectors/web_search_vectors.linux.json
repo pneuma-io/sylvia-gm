@@ -1,0 +1,8045 @@
+{
+ "python": "3.12",
+ "platform": "linux",
+ "httpx": "0.28.1",
+ "unescape": [
+  [
+   "",
+   ""
+  ],
+  [
+   "plain",
+   "plain"
+  ],
+  [
+   "&",
+   "&"
+  ],
+  [
+   "&&",
+   "&&"
+  ],
+  [
+   "&;",
+   "&;"
+  ],
+  [
+   "&#;",
+   "&#;"
+  ],
+  [
+   "&#x;",
+   "&#x;"
+  ],
+  [
+   "&#X41;",
+   "A"
+  ],
+  [
+   "&#65",
+   "A"
+  ],
+  [
+   "&#65;",
+   "A"
+  ],
+  [
+   "&#065;x",
+   "Ax"
+  ],
+  [
+   "&#x41g",
+   "Ag"
+  ],
+  [
+   "&amp;",
+   "&"
+  ],
+  [
+   "&amp",
+   "&"
+  ],
+  [
+   "&ampx",
+   "&x"
+  ],
+  [
+   "&AMP;",
+   "&"
+  ],
+  [
+   "&notin;",
+   "\u2209"
+  ],
+  [
+   "&notit;",
+   "\u00acit;"
+  ],
+  [
+   "&noti",
+   "\u00aci"
+  ],
+  [
+   "&not",
+   "\u00ac"
+  ],
+  [
+   "&Aacute",
+   "\u00c1"
+  ],
+  [
+   "&aacute;",
+   "\u00e1"
+  ],
+  [
+   "&#0;",
+   "\ufffd"
+  ],
+  [
+   "&#13;",
+   "\r"
+  ],
+  [
+   "&#x80;",
+   "\u20ac"
+  ],
+  [
+   "&#x9F;",
+   "\u0178"
+  ],
+  [
+   "&#x81;",
+   "\u0081"
+  ],
+  [
+   "&#xD800;",
+   "\ufffd"
+  ],
+  [
+   "&#xDFFF;",
+   "\ufffd"
+  ],
+  [
+   "&#x10FFFF;",
+   ""
+  ],
+  [
+   "&#x110000;",
+   "\ufffd"
+  ],
+  [
+   "&#1114112;",
+   "\ufffd"
+  ],
+  [
+   "&#99999999999999999999999;",
+   "\ufffd"
+  ],
+  [
+   "&#x1;",
+   ""
+  ],
+  [
+   "&#xB;",
+   ""
+  ],
+  [
+   "&#xFDD0;",
+   ""
+  ],
+  [
+   "&#xFFFE;",
+   ""
+  ],
+  [
+   "&#x1FFFF;",
+   ""
+  ],
+  [
+   "&abcdefghijklmnopqrstuvwxyzabcdef;",
+   "&abcdefghijklmnopqrstuvwxyzabcdef;"
+  ],
+  [
+   "&abcdefghijklmnopqrstuvwxyzabcdefg;",
+   "&abcdefghijklmnopqrstuvwxyzabcdefg;"
+  ],
+  [
+   "&lt&gt",
+   "<>"
+  ],
+  [
+   "&lt;&gt;",
+   "<>"
+  ],
+  [
+   "a &amp b",
+   "a & b"
+  ],
+  [
+   "&\u001cx;",
+   "&\u001cx;"
+  ],
+  [
+   "&\rlt;",
+   "&\rlt;"
+  ],
+  [
+   "&lt\r",
+   "<\r"
+  ],
+  [
+   "&#x26;amp;",
+   "&amp;"
+  ],
+  [
+   "&amp;lt;",
+   "&lt;"
+  ],
+  [
+   "caf&eacute; &copy 2026",
+   "caf\u00e9 \u00a9 2026"
+  ],
+  [
+   "&thinsp;&ThinSpace;",
+   "\u2009\u2009"
+  ],
+  [
+   "&nbsp",
+   "\u00a0"
+  ],
+  [
+   "&nbspx",
+   "\u00a0x"
+  ],
+  [
+   "&NotEqualTilde;",
+   "\u2242\u0338"
+  ],
+  [
+   "&nGt;",
+   "\u226b\u20d2"
+  ],
+  [
+   "&\u00e9;",
+   "&\u00e9;"
+  ],
+  [
+   "&#x1F600;",
+   "\ud83d\ude00"
+  ],
+  [
+   "4nxX1gx<8;",
+   "4nxX1gx<8;"
+  ],
+  [
+   "io",
+   "io"
+  ],
+  [
+   "a0",
+   "a0"
+  ],
+  [
+   "x29xnx9;3fo42",
+   "x29xnx9;3fo42"
+  ],
+  [
+   "617g1Xx8\u001c",
+   "617g1Xx8\u001c"
+  ],
+  [
+   "m\t\tgAa6a0A\u001cp ",
+   "m\t\tgAa6a0A\u001cp "
+  ],
+  [
+   "X2<o5p4\u001co",
+   "X2<o5p4\u001co"
+  ],
+  [
+   "X",
+   "X"
+  ],
+  [
+   "pl\u001c\tX0c\nXx",
+   "pl\u001c\tX0c\nXx"
+  ],
+  [
+   " ftl#\tl52",
+   " ftl#\tl52"
+  ],
+  [
+   "x8f3ann\u001c05 nc3i",
+   "x8f3ann\u001c05 nc3i"
+  ],
+  [
+   "olt94064",
+   "olt94064"
+  ],
+  [
+   "9&\u001c6bf&",
+   "9&\u001c6bf&"
+  ],
+  [
+   "ogm3",
+   "ogm3"
+  ],
+  [
+   "x\tnnnn1\nnx7X8 52",
+   "x\tnnnn1\nnx7X8 52"
+  ],
+  [
+   "x1&41g#X8t",
+   "x1&41g#X8t"
+  ],
+  [
+   "blg\n",
+   "blg\n"
+  ],
+  [
+   "2\u001c\t",
+   "2\u001c\t"
+  ],
+  [
+   "\nA041pb\n5#8g4#A",
+   "\nA041pb\n5#8g4#A"
+  ],
+  [
+   "bg",
+   "bg"
+  ],
+  [
+   "l9<p9",
+   "l9<p9"
+  ],
+  [
+   "an97\u001cl",
+   "an97\u001cl"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "\nb7l lg0",
+   "\nb7l lg0"
+  ],
+  [
+   "19\n7p8\n",
+   "19\n7p8\n"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "l02t7\n6ip0n\tn05",
+   "l02t7\n6ip0n\tn05"
+  ],
+  [
+   "3#4\t4",
+   "3#4\t4"
+  ],
+  [
+   "l43#&13i78#b8f<",
+   "l43#&13i78#b8f<"
+  ],
+  [
+   "mbo3xl\t",
+   "mbo3xl\t"
+  ],
+  [
+   "o<34<# 6&464\n2xm",
+   "o<34<# 6&464\n2xm"
+  ],
+  [
+   "\n1xa7c;1< #X m<<",
+   "\n1xa7c;1< #X m<<"
+  ],
+  [
+   "c <\n<a",
+   "c <\n<a"
+  ],
+  [
+   "b7 3o2n mXaiX8A2",
+   "b7 3o2n mXaiX8A2"
+  ],
+  [
+   "g4b3",
+   "g4b3"
+  ],
+  [
+   "91n\u001c595i<npo7l",
+   "91n\u001c595i<npo7l"
+  ],
+  [
+   "0g#p\t #tpf",
+   "0g#p\t #tpf"
+  ],
+  [
+   "X2910bc;6c3ibn4<",
+   "X2910bc;6c3ibn4<"
+  ],
+  [
+   "m0cx6iXc#0b09Xb",
+   "m0cx6iXc#0b09Xb"
+  ],
+  [
+   "\t&p",
+   "\t&p"
+  ],
+  [
+   "c3;a25bx67AA8",
+   "c3;a25bx67AA8"
+  ],
+  [
+   " <6cl#b;&",
+   " <6cl#b;&"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "7<\na 1i\u001cn<A89p73",
+   "7<\na 1i\u001cn<A89p73"
+  ],
+  [
+   "lx3&Xbi5x0t<",
+   "lx3&Xbi5x0t<"
+  ],
+  [
+   "af;\t65c &",
+   "af;\t65c &"
+  ],
+  [
+   "gpma;A8l",
+   "gpma;A8l"
+  ],
+  [
+   "&pt0\n",
+   "&pt0\n"
+  ],
+  [
+   "<7a<&0b0",
+   "<7a<&0b0"
+  ],
+  [
+   "n;n#",
+   "n;n#"
+  ],
+  [
+   "A904tm\u001c4f",
+   "A904tm\u001c4f"
+  ],
+  [
+   ";<i<",
+   ";<i<"
+  ],
+  [
+   "<#90",
+   "<#90"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "3",
+   "3"
+  ],
+  [
+   "1t x#a\u001cb&\tX",
+   "1t x#a\u001cb&\tX"
+  ],
+  [
+   "0X\nbXba89\t\u001ctX\nf;",
+   "0X\nbXba89\t\u001ctX\nf;"
+  ],
+  [
+   "X4pbA3",
+   "X4pbA3"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "x\u001cc18\u001cff\t\t\t27A0",
+   "x\u001cc18\u001cff\t\t\t27A0"
+  ],
+  [
+   "#f\tX< ct88X04bg",
+   "#f\tX< ct88X04bg"
+  ],
+  [
+   "<c2g",
+   "<c2g"
+  ],
+  [
+   "\u001c\u001cn#5&\u001c",
+   "\u001c\u001cn#5&\u001c"
+  ],
+  [
+   "nA4oltm2p&mpn2",
+   "nA4oltm2p&mpn2"
+  ],
+  [
+   "&fbgXn",
+   "&fbgXn"
+  ],
+  [
+   "Xgicxc1xf4ac",
+   "Xgicxc1xf4ac"
+  ],
+  [
+   "<m7gi#n80xo 3",
+   "<m7gi#n80xo 3"
+  ],
+  [
+   "\u001cx35\nopfA",
+   "\u001cx35\nopfA"
+  ],
+  [
+   "bnaA\nn25",
+   "bnaA\nn25"
+  ],
+  [
+   "X8<\u001c9",
+   "X8<\u001c9"
+  ],
+  [
+   "p i37a06p0magb",
+   "p i37a06p0magb"
+  ],
+  [
+   "#oto8t",
+   "#oto8t"
+  ],
+  [
+   "px\u001ccg3<8",
+   "px\u001ccg3<8"
+  ],
+  [
+   "ca",
+   "ca"
+  ],
+  [
+   "n iA#3;i\n\u001c&X",
+   "n iA#3;i\n\u001c&X"
+  ],
+  [
+   "\t a19441\t0;&",
+   "\t a19441\t0;&"
+  ],
+  [
+   "9;A3",
+   "9;A3"
+  ],
+  [
+   "i21XA7tb",
+   "i21XA7tb"
+  ],
+  [
+   "&&A\tcma",
+   "&&A\tcma"
+  ],
+  [
+   "aa#oAx#7\u001co0b9ig",
+   "aa#oAx#7\u001co0b9ig"
+  ],
+  [
+   "\u001c;pogn7",
+   "\u001c;pogn7"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "<X8\u001c7A79\t",
+   "<X8\u001c7A79\t"
+  ],
+  [
+   "bf1\u001c69\u001c",
+   "bf1\u001c69\u001c"
+  ],
+  [
+   "x4nx8#4oxx6n ",
+   "x4nx8#4oxx6n "
+  ],
+  [
+   "205p76\t;At",
+   "205p76\t;At"
+  ],
+  [
+   "p 51&0c0lo2",
+   "p 51&0c0lo2"
+  ],
+  [
+   "tlAi0x",
+   "tlAi0x"
+  ],
+  [
+   "7g 7mg\n#oan;t;\t",
+   "7g 7mg\n#oan;t;\t"
+  ],
+  [
+   "xb",
+   "xb"
+  ],
+  [
+   "Xpgcp;",
+   "Xpgcp;"
+  ],
+  [
+   "mcA&X#91",
+   "mcA&X#91"
+  ],
+  [
+   "\ttbi\u001c3\u001c6&A4amm\t",
+   "\ttbi\u001c3\u001c6&A4amm\t"
+  ],
+  [
+   "0<7n5aoX;\nm",
+   "0<7n5aoX;\nm"
+  ],
+  [
+   "i1Xb0",
+   "i1Xb0"
+  ],
+  [
+   "1o\u001c 69",
+   "1o\u001c 69"
+  ],
+  [
+   "o\ta2",
+   "o\ta2"
+  ],
+  [
+   "fccgbb7 a",
+   "fccgbb7 a"
+  ],
+  [
+   "aa4f7",
+   "aa4f7"
+  ],
+  [
+   "Xnba<91\t;1",
+   "Xnba<91\t;1"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "9 g;f92x77Xg<6 ",
+   "9 g;f92x77Xg<6 "
+  ],
+  [
+   "&1l8;gp4",
+   "&1l8;gp4"
+  ],
+  [
+   "8",
+   "8"
+  ],
+  [
+   ";8&mog6A",
+   ";8&mog6A"
+  ],
+  [
+   "8;",
+   "8;"
+  ],
+  [
+   "\nXo1n405ncofAox",
+   "\nXo1n405ncofAox"
+  ],
+  [
+   "loo#g7nn8",
+   "loo#g7nn8"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "5i20ng\t53&x4n",
+   "5i20ng\t53&x4n"
+  ],
+  [
+   "g<",
+   "g<"
+  ],
+  [
+   "4lf55",
+   "4lf55"
+  ],
+  [
+   "1t",
+   "1t"
+  ],
+  [
+   "7A3;\nmxt059n7\n6",
+   "7A3;\nmxt059n7\n6"
+  ],
+  [
+   ";n5tl2",
+   ";n5tl2"
+  ],
+  [
+   "a7;;",
+   "a7;;"
+  ],
+  [
+   "2t\tAoAaitg",
+   "2t\tAoAaitg"
+  ],
+  [
+   "< 6#&\u001c\ta \t6\nn1",
+   "< 6#&\u001c\ta \t6\nn1"
+  ],
+  [
+   "3l",
+   "3l"
+  ],
+  [
+   "g0 <<;;30m<0x",
+   "g0 <<;;30m<0x"
+  ],
+  [
+   "t3#X273\u001cf59Xlb5m",
+   "t3#X273\u001cf59Xlb5m"
+  ],
+  [
+   "\t4b<\n8b<",
+   "\t4b<\n8b<"
+  ],
+  [
+   "mg;76n5",
+   "mg;76n5"
+  ],
+  [
+   "mt5b2xg ",
+   "mt5b2xg "
+  ],
+  [
+   "1bngbtg4gp0 96xf",
+   "1bngbtg4gp0 96xf"
+  ],
+  [
+   "bAm&;94fio<gx3\u001c9",
+   "bAm&;94fio<gx3\u001c9"
+  ],
+  [
+   "#",
+   "#"
+  ],
+  [
+   "&",
+   "&"
+  ],
+  [
+   "A1l9oA38g\n5",
+   "A1l9oA38g\n5"
+  ],
+  [
+   "&a4 ",
+   "&a4 "
+  ],
+  [
+   "X4c",
+   "X4c"
+  ],
+  [
+   "b&xl \u001ca5&;x#",
+   "b&xl \u001ca5&;x#"
+  ],
+  [
+   "6a5x1&74o7<o",
+   "6a5x1&74o7<o"
+  ],
+  [
+   "<AXAx",
+   "<AXAx"
+  ],
+  [
+   "&ti\t0 691b9;2pb",
+   "&ti\t0 691b9;2pb"
+  ],
+  [
+   "c",
+   "c"
+  ],
+  [
+   "bf80<&5ba75m7",
+   "bf80<&5ba75m7"
+  ],
+  [
+   "pat\n\n&#i9A8n",
+   "pat\n\n&#i9A8n"
+  ],
+  [
+   "54",
+   "54"
+  ],
+  [
+   "#",
+   "#"
+  ],
+  [
+   "15l",
+   "15l"
+  ],
+  [
+   "##;3",
+   "##;3"
+  ],
+  [
+   "X",
+   "X"
+  ],
+  [
+   "X",
+   "X"
+  ],
+  [
+   "7Xt1a882;;0",
+   "7Xt1a882;;0"
+  ],
+  [
+   "\n1318fmpi",
+   "\n1318fmpi"
+  ],
+  [
+   "#lbfxgm<",
+   "#lbfxgm<"
+  ],
+  [
+   "f#o#i1l\nx80f5i&",
+   "f#o#i1l\nx80f5i&"
+  ],
+  [
+   "7fx&l\u001c1\u001c6\u001cl<b5f8",
+   "7fx&l\u001c1\u001c6\u001cl<b5f8"
+  ],
+  [
+   "\u001c520\u001c1m",
+   "\u001c520\u001c1m"
+  ],
+  [
+   "1nn0i#g8Abi",
+   "1nn0i#g8Abi"
+  ],
+  [
+   "5t9\t3;lm4 m5\t b9",
+   "5t9\t3;lm4 m5\t b9"
+  ],
+  [
+   "p\ta<",
+   "p\ta<"
+  ],
+  [
+   "cA44am",
+   "cA44am"
+  ],
+  [
+   "l5am7b1517t44AAi",
+   "l5am7b1517t44AAi"
+  ],
+  [
+   "711c8t\t;",
+   "711c8t\t;"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "i9<f\t#4bn&ai",
+   "i9<f\t#4bn&ai"
+  ],
+  [
+   "9962\timb1oan5",
+   "9962\timb1oan5"
+  ],
+  [
+   "i\n\t#o6m&",
+   "i\n\t#o6m&"
+  ],
+  [
+   "\u001c1;b857l1\t8\n",
+   "\u001c1;b857l1\t8\n"
+  ],
+  [
+   "#gpo\t86n<2lxbctn",
+   "#gpo\t86n<2lxbctn"
+  ],
+  [
+   "&",
+   "&"
+  ],
+  [
+   "oo",
+   "oo"
+  ],
+  [
+   "b19An9n\t853",
+   "b19An9n\t853"
+  ],
+  [
+   "7\n",
+   "7\n"
+  ],
+  [
+   "4lo\tf3\n",
+   "4lo\tf3\n"
+  ],
+  [
+   "9ctbi6\n&cla",
+   "9ctbi6\n&cla"
+  ],
+  [
+   "m\n\u001ci0g4At",
+   "m\n\u001ci0g4At"
+  ],
+  [
+   "0",
+   "0"
+  ],
+  [
+   "3l&&8Xfb14",
+   "3l&&8Xfb14"
+  ],
+  [
+   "6 l48n5",
+   "6 l48n5"
+  ],
+  [
+   "A7",
+   "A7"
+  ],
+  [
+   "80 22bo93\n\u001cx\n\t4",
+   "80 22bo93\n\u001cx\n\t4"
+  ],
+  [
+   "a\u001c5&5m\t\u001cf\tgioX6",
+   "a\u001c5&5m\t\u001cf\tgioX6"
+  ],
+  [
+   "##;p1<\n\u001c4;8",
+   "##;p1<\n\u001c4;8"
+  ],
+  [
+   "3p1gp\n8fipibx",
+   "3p1gp\n8fipibx"
+  ],
+  [
+   "fl\u001cnp<c<l",
+   "fl\u001cnp<c<l"
+  ],
+  [
+   "\u001c2p7mA",
+   "\u001c2p7mA"
+  ],
+  [
+   "0;nn",
+   "0;nn"
+  ],
+  [
+   "n",
+   "n"
+  ],
+  [
+   "1&;7\nx<t4",
+   "1&;7\nx<t4"
+  ],
+  [
+   "8;",
+   "8;"
+  ],
+  [
+   "616;o1&g3AbA6o",
+   "616;o1&g3AbA6o"
+  ],
+  [
+   "m",
+   "m"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "x\u001c;2on X&t4\no",
+   "x\u001c;2on X&t4\no"
+  ],
+  [
+   "0\n8",
+   "0\n8"
+  ],
+  [
+   "&i&&",
+   "&i&&"
+  ],
+  [
+   "082",
+   "082"
+  ],
+  [
+   "\n#ca",
+   "\n#ca"
+  ],
+  [
+   "6xg40f\u001c\tbx;&x&",
+   "6xg40f\u001c\tbx;&x&"
+  ],
+  [
+   "tA",
+   "tA"
+  ],
+  [
+   "5\u001cxmg \n54",
+   "5\u001cxmg \n54"
+  ],
+  [
+   "g5o",
+   "g5o"
+  ],
+  [
+   "t cpfcxp&4Aiatt",
+   "t cpfcxp&4Aiatt"
+  ],
+  [
+   "9 f&mbci5;f4",
+   "9 f&mbci5;f4"
+  ],
+  [
+   "c\u001cl0",
+   "c\u001cl0"
+  ],
+  [
+   "t79Axn\t8b&t\t0lX",
+   "t79Axn\t8b&t\t0lX"
+  ],
+  [
+   "nbm\n<77",
+   "nbm\n<77"
+  ],
+  [
+   "706fgl",
+   "706fgl"
+  ],
+  [
+   "4a;\u001cg1g\t04m#",
+   "4a;\u001cg1g\t04m#"
+  ],
+  [
+   "c#1;8\u001c8bci1",
+   "c#1;8\u001c8bci1"
+  ],
+  [
+   "3b;p76t0#x;g\t\u001c",
+   "3b;p76t0#x;g\t\u001c"
+  ],
+  [
+   "n2",
+   "n2"
+  ],
+  [
+   "bm",
+   "bm"
+  ],
+  [
+   "0<n6 5g",
+   "0<n6 5g"
+  ],
+  [
+   "96;blx#",
+   "96;blx#"
+  ],
+  [
+   "b",
+   "b"
+  ],
+  [
+   "\nx14m&7A 1\nmgbt2",
+   "\nx14m&7A 1\nmgbt2"
+  ],
+  [
+   "\nt5 a4&\t7;5",
+   "\nt5 a4&\t7;5"
+  ],
+  [
+   "Xg3 1t#",
+   "Xg3 1t#"
+  ],
+  [
+   " p",
+   " p"
+  ],
+  [
+   "9\n2g4p9x6 ",
+   "9\n2g4p9x6 "
+  ],
+  [
+   " 4co",
+   " 4co"
+  ],
+  [
+   "a4#cfp5b\u001c1m\t\n",
+   "a4#cfp5b\u001c1m\t\n"
+  ],
+  [
+   "4<x",
+   "4<x"
+  ],
+  [
+   "\nf2b7g",
+   "\nf2b7g"
+  ],
+  [
+   "baa1tfo5xf4# ",
+   "baa1tfo5xf4# "
+  ],
+  [
+   "p<3 &f6gi;o8c636",
+   "p<3 &f6gi;o8c636"
+  ],
+  [
+   "96700\u001cc6837A7&Xo",
+   "96700\u001cc6837A7&Xo"
+  ],
+  [
+   "l",
+   "l"
+  ],
+  [
+   "f\u001c0&o\n3ca6",
+   "f\u001c0&o\n3ca6"
+  ],
+  [
+   ";5g&l X2lam",
+   ";5g&l X2lam"
+  ],
+  [
+   "xf1\u001c <#3#a09",
+   "xf1\u001c <#3#a09"
+  ],
+  [
+   "51Ab#",
+   "51Ab#"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "7b#",
+   "7b#"
+  ],
+  [
+   "a 1l16;c2\t\u001c<c2",
+   "a 1l16;c2\t\u001c<c2"
+  ],
+  [
+   "2n3",
+   "2n3"
+  ],
+  [
+   "94\tn5#t",
+   "94\tn5#t"
+  ],
+  [
+   ";nxgpnapimnxm",
+   ";nxgpnapimnxm"
+  ],
+  [
+   "4lai&g16Xmi7<#93",
+   "4lai&g16Xmi7<#93"
+  ],
+  [
+   "n\t;;;cc;1b2&i",
+   "n\t;;;cc;1b2&i"
+  ],
+  [
+   ";f2Al52",
+   ";f2Al52"
+  ],
+  [
+   "<",
+   "<"
+  ],
+  [
+   "0\t4 2<3f",
+   "0\t4 2<3f"
+  ],
+  [
+   "fca0f\t9t7g\tA\n",
+   "fca0f\t9t7g\tA\n"
+  ],
+  [
+   "A#ap97<tn&l5amm",
+   "A#ap97<tn&l5amm"
+  ],
+  [
+   "cf8fx#5Xl xt l1",
+   "cf8fx#5Xl xt l1"
+  ],
+  [
+   "94opl37c1\nc3o1&o",
+   "94opl37c1\nc3o1&o"
+  ],
+  [
+   "\u001cn4",
+   "\u001cn4"
+  ],
+  [
+   "c2t \tflflntm&",
+   "c2t \tflflntm&"
+  ],
+  [
+   "t A6A4it90pmam8",
+   "t A6A4it90pmam8"
+  ],
+  [
+   "&#xb\u001cAAiit\tl;",
+   "\u001cAAiit\tl;"
+  ],
+  [
+   " &X91og<n47",
+   " &X91og<n47"
+  ],
+  [
+   "\u001cn p05gmgXA<6",
+   "\u001cn p05gmgXA<6"
+  ],
+  [
+   "fp<",
+   "fp<"
+  ],
+  [
+   "5f<8<7o6x1l;o",
+   "5f<8<7o6x1l;o"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "&An1&#76\u001c",
+   "&An1L\u001c"
+  ],
+  [
+   "<47o245<",
+   "<47o245<"
+  ],
+  [
+   "#1X",
+   "#1X"
+  ],
+  [
+   "\u001c\tix&",
+   "\u001c\tix&"
+  ],
+  [
+   "4alc5;c1Xl",
+   "4alc5;c1Xl"
+  ],
+  [
+   " t#x9n",
+   " t#x9n"
+  ],
+  [
+   " ",
+   " "
+  ],
+  [
+   "a",
+   "a"
+  ],
+  [
+   "9;56m&\t",
+   "9;56m&\t"
+  ],
+  [
+   "ob\u001cXat9oA",
+   "ob\u001cXat9oA"
+  ],
+  [
+   "\u001c#a065lt6&fn",
+   "\u001c#a065lt6&fn"
+  ],
+  [
+   "2ptpnX2ilat",
+   "2ptpnX2ilat"
+  ],
+  [
+   "\tflai;",
+   "\tflai;"
+  ],
+  [
+   "#p4a307c",
+   "#p4a307c"
+  ],
+  [
+   " \ta5",
+   " \ta5"
+  ],
+  [
+   "l8nt8A\n<89 ",
+   "l8nt8A\n<89 "
+  ],
+  [
+   "b ga",
+   "b ga"
+  ],
+  [
+   "<832<0ct#4A&",
+   "<832<0ct#4A&"
+  ],
+  [
+   "069m71Xg<A7X",
+   "069m71Xg<A7X"
+  ],
+  [
+   "09f3nfln\t",
+   "09f3nfln\t"
+  ],
+  [
+   "c6#g",
+   "c6#g"
+  ],
+  [
+   "o#\tanl16f2c",
+   "o#\tanl16f2c"
+  ],
+  [
+   ";n;5i7A",
+   ";n;5i7A"
+  ],
+  [
+   "t;A6",
+   "t;A6"
+  ],
+  [
+   "\u001cbil&2f",
+   "\u001cbil&2f"
+  ],
+  [
+   "x",
+   "x"
+  ],
+  [
+   "2;m8l0o",
+   "2;m8l0o"
+  ],
+  [
+   "9c0li p< <x8",
+   "9c0li p< <x8"
+  ],
+  [
+   "<3\u001c7;b65abax5",
+   "<3\u001c7;b65abax5"
+  ],
+  [
+   "lo07A33\u001c\naa",
+   "lo07A33\u001c\naa"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   " 3lA34ap2i54\tn82",
+   " 3lA34ap2i54\tn82"
+  ],
+  [
+   "&g\u001c8;xcA7",
+   "&g\u001c8;xcA7"
+  ],
+  [
+   "A 2",
+   "A 2"
+  ],
+  [
+   "m \tgf",
+   "m \tgf"
+  ],
+  [
+   "X;&\t\u001c",
+   "X;&\t\u001c"
+  ],
+  [
+   "pb",
+   "pb"
+  ],
+  [
+   "\u001ci\u001c",
+   "\u001ci\u001c"
+  ],
+  [
+   "m&l0fb",
+   "m&l0fb"
+  ],
+  [
+   "03##n4f",
+   "03##n4f"
+  ],
+  [
+   "651Amt6lm9g",
+   "651Amt6lm9g"
+  ],
+  [
+   "gbax",
+   "gbax"
+  ],
+  [
+   "1",
+   "1"
+  ],
+  [
+   "x8\u001ci\u001c5A04953",
+   "x8\u001ci\u001c5A04953"
+  ],
+  [
+   "n0; \n78g&;<i4f",
+   "n0; \n78g&;<i4f"
+  ],
+  [
+   "x<",
+   "x<"
+  ],
+  [
+   "pX &65tf& l7\n",
+   "pX &65tf& l7\n"
+  ],
+  [
+   "m\t",
+   "m\t"
+  ],
+  [
+   "4n0xpAog\n3Ap#",
+   "4n0xpAog\n3Ap#"
+  ],
+  [
+   "9 04go",
+   "9 04go"
+  ],
+  [
+   "a nb296729b",
+   "a nb296729b"
+  ],
+  [
+   "7b\u001c",
+   "7b\u001c"
+  ],
+  [
+   "\t92<0oX",
+   "\t92<0oX"
+  ],
+  [
+   "3<<2<1\tn57\n03g",
+   "3<<2<1\tn57\n03g"
+  ],
+  [
+   "n",
+   "n"
+  ],
+  [
+   "xg;&8\tA",
+   "xg;&8\tA"
+  ],
+  [
+   "3i0",
+   "3i0"
+  ],
+  [
+   "2l5gp&",
+   "2l5gp&"
+  ],
+  [
+   "2ag<l\u001c;l",
+   "2ag<l\u001c;l"
+  ],
+  [
+   "lm2",
+   "lm2"
+  ],
+  [
+   "a",
+   "a"
+  ],
+  [
+   "l7 # 2#\u001c",
+   "l7 # 2#\u001c"
+  ],
+  [
+   "Xb6",
+   "Xb6"
+  ],
+  [
+   "ft4b",
+   "ft4b"
+  ],
+  [
+   " &#p4\u001c<\n",
+   " &#p4\u001c<\n"
+  ],
+  [
+   ";",
+   ";"
+  ],
+  [
+   "6n",
+   "6n"
+  ],
+  [
+   "5 n9Xgp8A3;85g\t",
+   "5 n9Xgp8A3;85g\t"
+  ],
+  [
+   "\ttlm&p\np9#",
+   "\ttlm&p\np9#"
+  ],
+  [
+   "\t;44ctc",
+   "\t;44ctc"
+  ],
+  [
+   "<b",
+   "<b"
+  ],
+  [
+   "3;17i1gfa4X",
+   "3;17i1gfa4X"
+  ],
+  [
+   "pg<alnpxp",
+   "pg<alnpxp"
+  ],
+  [
+   "\n<gaal438&",
+   "\n<gaal438&"
+  ],
+  [
+   "n nA5X4AAbpX70",
+   "n nA5X4AAbpX70"
+  ],
+  [
+   "Al\tli",
+   "Al\tli"
+  ],
+  [
+   "\u001cm",
+   "\u001cm"
+  ],
+  [
+   "cb#5c",
+   "cb#5c"
+  ],
+  [
+   "#8xn 7f",
+   "#8xn 7f"
+  ],
+  [
+   "17ax3x0Xp3&7c&m#",
+   "17ax3x0Xp3&7c&m#"
+  ],
+  [
+   "mm#\u001cnp",
+   "mm#\u001cnp"
+  ],
+  [
+   "xo;0p",
+   "xo;0p"
+  ],
+  [
+   "nb\t&#mmxop50#48",
+   "nb\t&#mmxop50#48"
+  ],
+  [
+   "0lgi",
+   "0lgi"
+  ],
+  [
+   "4p9b\n;A\tcgc",
+   "4p9b\n;A\tcgc"
+  ],
+  [
+   "b&\n1",
+   "b&\n1"
+  ],
+  [
+   "49n0#32x<86",
+   "49n0#32x<86"
+  ],
+  [
+   "g465#la ",
+   "g465#la "
+  ],
+  [
+   "8lt\t8m#1&Xnlx9t",
+   "8lt\t8m#1&Xnlx9t"
+  ],
+  [
+   "t9#b#bia9l8mi",
+   "t9#b#bia9l8mi"
+  ],
+  [
+   "A\u001c85\nc3A",
+   "A\u001c85\nc3A"
+  ],
+  [
+   "0p&\u001ca5m 8",
+   "0p&\u001ca5m 8"
+  ],
+  [
+   "8",
+   "8"
+  ],
+  [
+   "; 6i3A#24&3",
+   "; 6i3A#24&3"
+  ],
+  [
+   "4<l15\tn0o",
+   "4<l15\tn0o"
+  ],
+  [
+   "np;a7&;3<9",
+   "np;a7&;3<9"
+  ],
+  [
+   "1#xmX22\u001c3i&69",
+   "1#xmX22\u001c3i&69"
+  ],
+  [
+   "<2l\u001c",
+   "<2l\u001c"
+  ],
+  [
+   "l8",
+   "l8"
+  ],
+  [
+   "Xc6&bcX",
+   "Xc6&bcX"
+  ],
+  [
+   "7",
+   "7"
+  ],
+  [
+   "xogc&m;\tfpocnimo",
+   "xogc&m;\tfpocnimo"
+  ],
+  [
+   "4tto4&a<bta7",
+   "4tto4&a<bta7"
+  ],
+  [
+   "0;x",
+   "0;x"
+  ],
+  [
+   "m m\t&\n\n<ptat",
+   "m m\t&\n\n<ptat"
+  ],
+  [
+   "XncmX9bb\nl\n",
+   "XncmX9bb\nl\n"
+  ],
+  [
+   "4Xg85ga",
+   "4Xg85ga"
+  ],
+  [
+   "4\t6;m",
+   "4\t6;m"
+  ],
+  [
+   "gi2o4bt1glA ",
+   "gi2o4bt1glA "
+  ],
+  [
+   "cn",
+   "cn"
+  ],
+  [
+   " 2 \n64&3g",
+   " 2 \n64&3g"
+  ],
+  [
+   "agptb#7&bx6Acmb",
+   "agptb#7&bx6Acmb"
+  ],
+  [
+   "b 0\u001c073",
+   "b 0\u001c073"
+  ],
+  [
+   "fg; tg;foibla",
+   "fg; tg;foibla"
+  ],
+  [
+   "37gX8pX0 tno",
+   "37gX8pX0 tno"
+  ],
+  [
+   "#1\t\tio\n6X n\u001c3<&",
+   "#1\t\tio\n6X n\u001c3<&"
+  ],
+  [
+   "7n;fpt\t",
+   "7n;fpt\t"
+  ],
+  [
+   "09X",
+   "09X"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "\u001c08",
+   "\u001c08"
+  ],
+  [
+   "x7p\nxo3ox4mp7&",
+   "x7p\nxo3ox4mp7&"
+  ],
+  [
+   "cb0mt",
+   "cb0mt"
+  ],
+  [
+   "An<oxAAa",
+   "An<oxAAa"
+  ],
+  [
+   "ibA73x8g\t\u001c4g",
+   "ibA73x8g\t\u001c4g"
+  ],
+  [
+   "7\txm&Xom;c",
+   "7\txm&Xom;c"
+  ],
+  [
+   " f78\tn ",
+   " f78\tn "
+  ],
+  [
+   "8x6i2x",
+   "8x6i2x"
+  ],
+  [
+   "X\u001c6&",
+   "X\u001c6&"
+  ],
+  [
+   "\u001c9f85",
+   "\u001c9f85"
+  ],
+  [
+   "81\t1",
+   "81\t1"
+  ],
+  [
+   "0xo9b ",
+   "0xo9b "
+  ],
+  [
+   "4x3;5 f9m4Abm",
+   "4x3;5 f9m4Abm"
+  ],
+  [
+   "49n;mt",
+   "49n;mt"
+  ],
+  [
+   "f907",
+   "f907"
+  ],
+  [
+   "46ipn2;l28Xf\u001cl",
+   "46ipn2;l28Xf\u001cl"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "07\u001ccA073\nc9A;1&",
+   "07\u001ccA073\nc9A;1&"
+  ],
+  [
+   "74Ax6pl \nap",
+   "74Ax6pl \nap"
+  ],
+  [
+   "62AX\t125n\t;",
+   "62AX\t125n\t;"
+  ],
+  [
+   ";",
+   ";"
+  ],
+  [
+   "1o3olXg5g50p&\nA4",
+   "1o3olXg5g50p&\nA4"
+  ],
+  [
+   "11a24\u001cc2",
+   "11a24\u001cc2"
+  ],
+  [
+   "\ta5;<bg7fn",
+   "\ta5;<bg7fn"
+  ],
+  [
+   "3a<a1&",
+   "3a<a1&"
+  ],
+  [
+   "x\u001c8",
+   "x\u001c8"
+  ],
+  [
+   "054b#in",
+   "054b#in"
+  ],
+  [
+   "2f2089a<xaXp1;86",
+   "2f2089a<xaXp1;86"
+  ],
+  [
+   "p0\t6&moo;",
+   "p0\t6&moo;"
+  ]
+ ],
+ "pages": [
+  {
+   "page": "<a class=\"result__a\" href=\"https://example.com/a\">Title A</a><a class=\"result__snippet\" href=\"#\">Snippet A</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Title A",
+      "url": "https://example.com/a",
+      "description": "Snippet A"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<div class=\"result\"><h2><a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fpage%3Fq%3D1&amp;rut=abc\">Example <b>Org</b> &amp; Co</a></h2><a class=\"result__snippet\" href=\"//duckduckgo.com/l/?uddg=x\">An <b>example</b>\n  snippet&nbsp;here</a></div>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Example Org & Co",
+      "url": "https://example.org/page?q=1",
+      "description": "An example snippet here"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<A CLASS='result__a extra' HREF='https://x.test/'>Upper</A><A class=result__snippet>S</A>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Upper",
+      "url": "https://x.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=\"x result__a\" href=https://bare.test/path>Bare</a><a class=\" result__snippet \">D</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Bare",
+      "url": "https://bare.test/path",
+      "description": "D"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://t.test/\">No snippet</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">Orphan snippet</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__a\">No href</a><a class=\"result__snippet\">S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://e.test/\"></a><a class=\"result__snippet\">Empty title</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>var x = '<a class=\"result__a\" href=\"https://no.test/\">x</a>';</script><a class=\"result__a\" href=\"https://yes.test/\">Yes</a><a class=\"result__snippet\">S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Yes",
+      "url": "https://yes.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<style>a.result__a { }</style><a class=result__a href=https://s.test/>T</a><a class=result__snippet>D</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "T",
+      "url": "https://s.test/",
+      "description": "D"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!-- <a class=result__a href=https://c.test/>c</a> --><a class=result__a href=https://d.test/>D</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "D",
+      "url": "https://d.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><?xml version='1.0'?><!bogus><a class=result__a href=https://e.test/>E</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "E",
+      "url": "https://e.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![CDATA[ <a class=result__a href=https://f.test/>f</a> ]]><a class=result__a href=https://g.test/>G</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "G",
+      "url": "https://g.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![if !IE]><a class=result__a href=https://h.test/>H</a><a class=result__snippet>S</a><![endif]>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "H",
+      "url": "https://h.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![unknown[ x ]]><a class=result__a href=https://i.test/>I</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![1bad]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://j.test/\"/><a class=\"result__snippet\">Self closing</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://k.test/\">K</ a ><a class=\"result__snippet\">S</a >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://l.test/>L</a junk='>'><a class=result__snippet>S</></a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "L",
+      "url": "https://l.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://m.test/>M<a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://n.test/\" >N</a><a class=\"result__snippet\" >S",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://o.test/\">O</a><a class=\"result__snippet\">S</a> trailing &amp",
+   "outcome": {
+    "ok": [
+     {
+      "title": "O",
+      "url": "https://o.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://p.test/\">P &amp</a><a class=\"result__snippet\">S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "P &",
+      "url": "https://p.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=\"result__a\" href=\"https://q.test/\" / >Q</a><a class=\"result__snippet\">S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Q",
+      "url": "https://q.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://r.test/ x=1 y='2' z=\"3\" w>R</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "R",
+      "url": "https://r.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://s.test/ class=other>Dup</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=https://t.test/ class=result__a\u001c>Odd space</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Odd space",
+      "url": "https://t.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a\nclass=result__a\thref=https://u.test/>Tabs</a><a\rclass=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Tabs",
+      "url": "https://u.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://v.test/>V</a><a class=result__snippet>S</a><p>&lt;b&gt;</p>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "V",
+      "url": "https://v.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "< a class=result__a>not a tag</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=\"https://w.test/?a=1&amp;b=2\">W</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "W",
+      "url": "https://w.test/?a=1&b=2",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fz.test%2F%E2%82%AC&rut=1'>Z</a><a class=result__snippet>Euro</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Z",
+      "url": "https://z.test/\u20ac",
+      "description": "Euro"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href='//[::1]/l/?uddg=https%3A%2F%2Fv6.test%2F'>V6</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "V6",
+      "url": "https://v6.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href='//[1.2.3.4]/'>V4</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "An IPv4 address cannot be in brackets"
+   }
+  },
+  {
+   "page": "<a class=result__a href='//[bad/'>Bad</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL"
+   }
+  },
+  {
+   "page": "<SCRIPT>x</script ><a class=result__a href=https://y.test/>Y</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Y",
+      "url": "https://y.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<script>x</scr\u0130pt><a class=result__a href=https://n.test/>No</a></script><a class=result__a href=https://after.test/>After</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "After",
+      "url": "https://after.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<script>x</\u017fcript><a class=result__a href=https://long-s.test/>L</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://\u00e9.test/>Accent</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Accent",
+      "url": "https://\u00e9.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href='http://ex\u2100ample.com/?uddg=x'>NFKC</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "netloc 'ex\u2100ample.com' contains invalid characters under NFKC normalization"
+   }
+  },
+  {
+   "page": "<p>text before & after</p><a class=result__a href=https://amp.test/>A</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "A",
+      "url": "https://amp.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=\"result&#95;_a\" href=\"https://attr.test/?x=&amp;lt;\">Attr</a><a class=\"result__snippet\">S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Attr",
+      "url": "https://attr.test/?x=<",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://raw.test/>T <b&amp;\u0000>x</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "T x",
+      "url": "https://raw.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a\u001chref=https://ws.test/>T</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title>&amp; <a class=result__a href=https://t.test/>in title</a></title><a class=result__a href=https://after-title.test/>T &amp; U</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "T & U",
+      "url": "https://after-title.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<textarea><a class=result__a href=https://in.test/>x</a></TEXTAREA ><a class=result__a href=https://out.test/>Out</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Out",
+      "url": "https://out.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<xmp><a class=result__a href=https://xmp.test/>x</a></xmp><a class=result__a href=https://y.test/>Y</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "Y",
+      "url": "https://y.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<iframe>&amp;</iframe><noembed>x</noembed><noframes>y</noframes><noscript>z</noscript><a class=result__a href=https://frames.test/>F</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "F",
+      "url": "https://frames.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://plain.test/>P</a><a class=result__snippet>S</a><plaintext></a>rest",
+   "outcome": {
+    "ok": [
+     {
+      "title": "P",
+      "url": "https://plain.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://plain2.test/>P<plaintext>&amp;</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>x</script/><a class=result__a href=https://slash.test/>S</a><a class=result__snippet>D</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "S",
+      "url": "https://slash.test/",
+      "description": "D"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<script>x</scriptx></script\t><a class=result__a href=https://tab.test/>T</a><a class=result__snippet>D</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "T",
+      "url": "https://tab.test/",
+      "description": "D"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!-- x --!><a class=result__a href=https://bang.test/>B</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "B",
+      "url": "https://bang.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!--><a class=result__a href=https://abrupt.test/>A</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "A",
+      "url": "https://abrupt.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!---><a class=result__a href=https://abrupt2.test/>A</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "A",
+      "url": "https://abrupt2.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!-- open <a class=result__a href=https://open.test/>O</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://e1.test/>E</a></ x><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "E",
+      "url": "https://e1.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://e2.test/>E</a></1><a class=result__snippet>S</a></>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "E",
+      "url": "https://e2.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://e3.test/>E</a extra=\"x\" / ><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "E",
+      "url": "https://e3.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![ x ]><a class=result__a href=https://ms.test/>M</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "M",
+      "url": "https://ms.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![x><a class=result__a href=https://ms2.test/>M</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "M",
+      "url": "https://ms2.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![cdata[ x ]]><a class=result__a href=https://lower.test/>L</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "L",
+      "url": "https://lower.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<!DOCTYPE><a class=result__a href=https://dt.test/>D</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "D",
+      "url": "https://dt.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://u.test/\u001c x=1>U</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "U",
+      "url": "https://u.test/\u001c",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a/class=result__a/href=https://sl.test/>Slashes</a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://open-tag.test/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://tt.test/>A<title>&amp;</title></a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "A&",
+      "url": "https://tt.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://xm.test/>A<xmp>&amp;<b></xmp></a><a class=result__snippet>S</a>",
+   "outcome": {
+    "ok": [
+     {
+      "title": "A&amp;<b>",
+      "url": "https://xm.test/",
+      "description": "S"
+     }
+    ]
+   }
+  },
+  {
+   "page": "<![CDATA[ > <a class=result__a href=https://cd.test/>C</a><a class=result__snippet>S</a> ]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a><a/text<A CLASS=RESULT__A>&lt;<![CDATA[<!x><A CLASS=RESULT__A></\u00e9<!x></script>text<<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/></a>&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text\u00e9-->\u00e9<a class=result__a href=https://f.test/><!DOCTYPE html></b><b></a><![CDATA[&amp;&nbsp<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": ">text&lt;<![CDATA[<!DOCTYPE html><?p>&#x4<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=result__a href=https://f.test/><script><a/&#\n</ a><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&><?p><A CLASS=RESULT__A>&#x4<a class=\"result__snippet\"></b><a href=x class=result__snippet/></script> </script>&#x4=</b><a class=\"result__snippet\"><a class=result__a href=https://f.test/>]]>]]><b></= \n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/><![CDATA[&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script></<a class=result__a href=https://f.test/>\n<style></style>&amp;</script><a class=result__a href=https://f.test/><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!x></ a><![CDATA[text<A CLASS=RESULT__A><![CDATA[</style>\n=<style> \n]]><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;<<a class=\"result__snippet\">]]><!x> &nbsp<a href=x class=result__snippet/></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<a class=result__a href=https://f.test/>\u00e9/&#x4=</b></b><script>]]>&lt;&amp;<a class=result__a href=https://f.test/>&nbsp\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9<a/</style>&lt;</<a href=x class=result__snippet/></style>=<!x><!--<<?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;<![CDATA[--></ a><![CDATA[=</&nbsp<script>\n<b></script></script></a><A CLASS=RESULT__A>&&amp; &\n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&#x4<!DOCTYPE html><!x></b></style><?p></</ a>\u00e9\u00e9</b>&#]]>]]><a class=\"result__snippet\"></b>&#\ntext",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b></a><!x>&#x4\"<!DOCTYPE html><a href=x class=result__snippet/></style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"</style>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html>&lt;</style>&lt;</a><a class=\"result__snippet\"></'<</a><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b></</b><></style></b></b>text<br/>\"</a></style>/'<script></</b>\n<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/><a class=result__a href=https://f.test/>\u00e9==&lt;<a class=result__a href=https://f.test/>&nbsp</b><script><script><style>&\n/=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;<a/text<a/<br/><script><!DOCTYPE html><A CLASS=RESULT__A><a class=\"result__snippet\"><&nbsp<script></<a class=\"result__snippet\"><?p><style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\u00e9<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&<a class=result__a href=https://f.test/>\"<<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9<![CDATA[<!DOCTYPE html>-->/text<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&amp;> &<![CDATA[\u001c<![CDATA[]]>=<?p>&lt;>]]></style></style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'</a></b>&#--><style>text</&#]]>\n=<!DOCTYPE html><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>>\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "></b></a>&#&nbsp</a>&#<a href=x class=result__snippet/>'<<a href=x class=result__snippet/><a class=\"result__snippet\"></style> <a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">&#&amp;<!--<b><style>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/>\"</b><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</&<!x><a class=result__a href=https://f.test/></<br/></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>&#'<br/><!DOCTYPE html><A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--> <?p><script>\n=</style>text<a/<![CDATA[<a class=result__a href=https://f.test/>=</ a><a href=x class=result__snippet/><A CLASS=RESULT__A>/<a/>]]></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style>]]>&amp;=<script><<br/>>&<a class=\"result__snippet\">'<A CLASS=RESULT__A><script></a>text/</ a>\n&#<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=\"result__snippet\">]]></b>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x><br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style></<!--<!DOCTYPE html><!DOCTYPE html>text<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;<script><?p>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a>&#x4</ a>--><!DOCTYPE html><A CLASS=RESULT__A></ a>&<=\u00e9]]><<!--<br/><!DOCTYPE html>&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><![CDATA[\n<br/><style><A CLASS=RESULT__A><a class=result__a href=https://f.test/>&nbsp=<a class=\"result__snippet\"><br/></a><!DOCTYPE html> <br/><a href=x class=result__snippet/><style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--></b><br/><a/\n &#&amp;</<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></style>/\u001c</<!DOCTYPE html>></script><![CDATA[\n\u00e9<a class=\"result__snippet\">&</style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"></a><![CDATA[<!--<?p><a class=result__a href=https://f.test/>&#x4>'&amp;\u00e9<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></script><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;<style><A CLASS=RESULT__A>\u00e9&<![CDATA[<!DOCTYPE html>\u001c<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\n<!DOCTYPE html>\u00e9--><br/>]]><br/>]]><!DOCTYPE html>]]><br/>\u00e9&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>'<!x>>&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[]]><![CDATA[</script></style>&amp;</style><script>&=</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\n<br/></style><![CDATA[ <a class=\"result__snippet\"></script><![CDATA[<a href=x class=result__snippet/>'\"<style><A CLASS=RESULT__A>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[</b></</script><a class=\"result__snippet\"></a></ a>\u00e9<A CLASS=RESULT__A><a href=x class=result__snippet/></<!--<![CDATA[<!x><style>]]><!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4</script>&lt;<b></style><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script>> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c<A CLASS=RESULT__A>'\u001c]]>&nbsp\"<a class=result__a href=https://f.test/></a><![CDATA[<!x>\n<a/\"\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[&nbsp--></script><A CLASS=RESULT__A><a class=result__a href=https://f.test/>><script> <a href=x class=result__snippet/>&nbsp<![CDATA[<A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/&&#<style>--> </style>/<br/>\"\u001c<!x> ]]><!x></b>/<</",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/>'\u00e9<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#</]]> <a href=x class=result__snippet/><!x><br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<A CLASS=RESULT__A><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><style> <a href=x class=result__snippet/><a class=\"result__snippet\"><style>\u00e9</script>&amp;&text <A CLASS=RESULT__A><b><![CDATA[=<a class=result__a href=https://f.test/></script>&&&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a><br/><A CLASS=RESULT__A>\n<!DOCTYPE html><a href=x class=result__snippet/></script>text</b></ a>&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>=-->=</--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><br/>\u00e9&nbsp<b>\u001c<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\n&#x4<!DOCTYPE html> &nbsp<\"<!DOCTYPE html>&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#</ a>&#x4&#x4<a class=\"result__snippet\"><a class=result__a href=https://f.test/>&amp;&lt;</a>-->\n=<b>> <b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "></b><?p>\u001c</&&amp;</a><!DOCTYPE html></script><a/<!--&amp;&nbsp<style><b>\u00e9\n<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><b>'<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style>\"text</style>\n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&nbsp&&lt;\n\"<!DOCTYPE html></style>&#x4</style>&amp;</<style><A CLASS=RESULT__A><<A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'&#&#\u00e9<a href=x class=result__snippet/>&lt;<![CDATA[&#&amp;<![CDATA[&amp;<A CLASS=RESULT__A><![CDATA[</a><b><a class=result__a href=https://f.test/>&#&\u001c<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a></script><?p><br/>&#</b><script>--></ a>&amp;\"</</']]>//<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></style></b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text\u00e9]]>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&=<!--\"<!--&nbsp>&#x4</ a><!x>\u001c\"&lt;</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "><script><br/><script>\u001c<a href=x class=result__snippet/><a href=x class=result__snippet/><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a/<<a class=result__a href=https://f.test/></b><]]>&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<?p>'>\"<style>>text<a href=x class=result__snippet/>&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#text<!DOCTYPE html><<a/><?p> <!DOCTYPE html>&amp;<script>\"\"<a class=\"result__snippet\">\" &lt;=<![CDATA[<a href=x class=result__snippet/>\"=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--&lt;<a href=x class=result__snippet/><!x><!x><script><a/&#x4<a class=\"result__snippet\"><?p><!DOCTYPE html><b><br/>--><a href=x class=result__snippet/>&#x4<a class=\"result__snippet\">\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;<br/><",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>/<script>&#</script>><script><a class=\"result__snippet\"><!--</script>\u001c&amp;<?p><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!DOCTYPE html>/<a/ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "//</style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><br/></b>\u00e9</a>\n'<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><a/<br/><a class=\"result__snippet\"><!DOCTYPE html>\"<a class=result__a href=https://f.test/><style>\n\n<!--&amp;-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=-->>]]>=\u001c<!DOCTYPE html>&#x4&#<b></<<style><<!--<!x><b><a/<a class=\"result__snippet\">&lt;</",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>']]>&lt;&amp;&nbsp</",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<A CLASS=RESULT__A><?p>text<!x>&# <!x><</ a></ a></&<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'> /</ a><script></<?p> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]></style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><!DOCTYPE html>&#<b>&amp;<a class=result__a href=https://f.test/></\"text&amp;\n&nbsp-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "-->><!--&<!DOCTYPE html></style>\u00e9&#<!DOCTYPE html><br/><b><!--<a href=x class=result__snippet/><!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style><script>'&#\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html></script></<a/<script>&lt;<br/><A CLASS=RESULT__A><<a class=\"result__snippet\"><![CDATA[\n<![CDATA[<script>text]]></a><br/>\n<!DOCTYPE html><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>--><",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "< </b></ a><<a/</b>\"</b></style></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " <a/<style>text<a class=result__a href=https://f.test/>=</&amp;&#x4<a href=x class=result__snippet/><style><a/<a class=result__a href=https://f.test/>]]>\u00e9<!--&#x4=<br/></ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>&<![CDATA[<![CDATA[=<style>/<&#<a href=x class=result__snippet/><//text=<script></script><!--\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style><!x><!x><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><a/&lt;<script></script><?p></a>--><style>\u001c\n</b>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<A CLASS=RESULT__A></style>]]><!--=<//\n\u00e9<a class=result__a href=https://f.test/> \u00e9>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&nbsp<!DOCTYPE html><a class=\"result__snippet\">&/<![CDATA[/<text</script></ a>=]]><A CLASS=RESULT__A>/&#x4</script>\u00e9-->&<br/><",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>'\u00e9<A CLASS=RESULT__A><A CLASS=RESULT__A><!--<a href=x class=result__snippet/><![CDATA[<!DOCTYPE html><![CDATA[<a href=x class=result__snippet/><a class=\"result__snippet\"><![CDATA[<script></style>&amp;</<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "//<script>\"&#<a/<style>text</style>&amp;<a href=x class=result__snippet/><br/><br/></ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a>&-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/&nbsp<!--<style><a class=result__a href=https://f.test/>&#x4\"&amp;<a href=x class=result__snippet/>\"--><!x>&nbsp</ a></b><a/</a> <!x></style><=\u00e9&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">--><![CDATA[\n<a/</a><!--<!DOCTYPE html>=<style><a href=x class=result__snippet/> <!x>/<!DOCTYPE html></style>&&amp;<a href=x class=result__snippet/>/<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><!-- <a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&nbsp</script></'\n\u00e9<a href=x class=result__snippet/>\n&#x4<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a/\n\u001c<style><a href=x class=result__snippet/><style><!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><!DOCTYPE html>\u001c\n<a class=\"result__snippet\">><b>&#x4\u00e9\u001c=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "><&lt;</b>&amp;<style>text&amp;<A CLASS=RESULT__A> <b></</script><!DOCTYPE html>&amp;<br/>< &amp;</b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"<br/>\n<a href=x class=result__snippet/>--><?p>\n<a href=x class=result__snippet/><style></b></script><!DOCTYPE html></style><style><br/><a href=x class=result__snippet/><a/<a class=result__a href=https://f.test/>&#x4&amp;<<a class=\"result__snippet\">><!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "texttext<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--'&lt;<?p></a><<a class=\"result__snippet\"><a/><><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><![CDATA[&#x4<b><![CDATA[>'</<a class=\"result__snippet\"><!x></ a><![CDATA[<br/>&amp;<![CDATA[<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script><>&#\n</style>/text\n<script>--><?p><<style><![CDATA[&#<!x>&amp;<A CLASS=RESULT__A>&#x4&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><style>&lt;<!DOCTYPE html><?p><<!x><?p>&#</style><script><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<!DOCTYPE html></b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><a class=result__a href=https://f.test/>&nbsp&lt;&#x4<br/>&\u001c<a href=x class=result__snippet/><script>-->&#x4<![CDATA[&amp;<!x>&#</ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>\u00e9<a/&lt;=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x></b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"></</a><!DOCTYPE html>&#x4<A CLASS=RESULT__A><!DOCTYPE html><br/><!x>&nbsp--><style>&nbsp\u001c&amp;text</ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;&<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><br/><?p>&lt;&nbsp<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b><a href=x class=result__snippet/>text<!x>><!--&nbsp<a class=\"result__snippet\">&nbsp<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\u001c<A CLASS=RESULT__A>text&<a class=\"result__snippet\"></b><style><!x><a href=x class=result__snippet/><br/>&lt;&amp;\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b><\u001c</a>>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html>&&lt;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><script><A CLASS=RESULT__A>-->=&&amp;--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&nbsp<a/<b>>\n<a/\"]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a></style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&nbsp</style><!--<a/<!DOCTYPE html></a><a class=result__a href=https://f.test/>&amp;\n<!DOCTYPE html><!--<script> </ a><</\u001c</b></a>\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4&<style></ a>&amp;\n<a/<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"</\u00e9]]></a>--> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>/<a href=x class=result__snippet/>&lt;<!x><a/ ]]>==<b>]]>\n'&amp;<!x></ a>--></",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " ]]>&nbsp<a/<</text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>]]><br/>=\n</b><b>&#\"&#\u00e9<a class=\"result__snippet\"><!DOCTYPE html><!x>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " <a href=x class=result__snippet/>]]>&#</script>\"<b><!--\"</style>&amp;<style><a class=\"result__snippet\">>=text<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": ">&<!DOCTYPE html><b>< &nbsp&amp;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></a><![CDATA[<!--<A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style></a>]]><\n\u001c</<br/></style><!DOCTYPE html></ a>&>text=<!--]]>&#<br/>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style>=<!DOCTYPE html>'<?p></script>&#x4\"'\u00e9]]></style></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/><</b>]]></ a>'<style>\"&amp;&<script>\u001c<style> <a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>=/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&#<?p>--> <![CDATA[</-->'&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>/\u001c<!--</&lt;&</ a><<a class=\"result__snippet\"> <style>\"</b> &#<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;<</>&</b><a class=\"result__snippet\"></a>'>\"<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<!x></=\u00e9/\"<a class=\"result__snippet\"><a href=x class=result__snippet/>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>\u00e9<br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9\n</b>&#</b><a/text==</a></style><A CLASS=RESULT__A>&#<",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"</<a class=\"result__snippet\"><!--&nbsp<![CDATA[&#<?p>&<?p>&amp;<!DOCTYPE html><a class=result__a href=https://f.test/><br/> <a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></ a><script>\u00e9</ a>/&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script><a class=\"result__snippet\">>]]> --><![CDATA[-->-->/\u00e9<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4\"\n&#x4\"<br/><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&amp;&amp;\"><!x><A CLASS=RESULT__A></style></b></b></script><<style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<A CLASS=RESULT__A></</a>-->\u00e9\n</<b>'& <A CLASS=RESULT__A> &&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "><!x>/]]><a href=x class=result__snippet/></style><a href=x class=result__snippet/>\n</style>\u00e9&#-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[=\u00e9&#x4<?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x><a class=result__a href=https://f.test/></&lt;</style>&#&#\n& =</style><b>--><style></a><![CDATA[&#x4'<br/><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/<a class=\"result__snippet\"><br/></-->\"</b><text&#x4<?p> \u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<a href=x class=result__snippet/>=]]><br/>&#x4<!--text<!x></script></ a>&<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--><a class=\"result__snippet\">&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/><!--&# &#><?p><script></<![CDATA[\"</ a>&</ a><b><!--</b><a class=result__a href=https://f.test/><",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><a class=result__a href=https://f.test/><!x>/</</style><![CDATA[\n</</a>\n'</ a> </ a><b>]]></ a>\u00e9\u00e9&&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4&amp;text<a href=x class=result__snippet/><b><!x><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/><style></b>&#'<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<</b><A CLASS=RESULT__A><a/<a class=result__a href=https://f.test/>]]></b>\"<a class=result__a href=https://f.test/><!DOCTYPE html>&&amp;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'> <<br/></script></",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\n&\u00e9<a class=\"result__snippet\"><a class=result__a href=https://f.test/><a href=x class=result__snippet/><!--<?p>>=\"<A CLASS=RESULT__A>&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text'<&#</b>>&nbsp</script>&/]]><!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b></style><br/><]]><!x>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<!--\"'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c<a class=\"result__snippet\"><a class=result__a href=https://f.test/> <A CLASS=RESULT__A><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script>><br/>]]><a class=\"result__snippet\"><!x>></b>&lt;</script>&lt;>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\n<!x>&#</b>=><!x>'<!DOCTYPE html><a class=result__a href=https://f.test/><!--=<b>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9'text\u001c<A CLASS=RESULT__A><a href=x class=result__snippet/><style><style><a/\u001c<a/\n=<A CLASS=RESULT__A><?p>=&nbsp<br/><a href=x class=result__snippet/></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><!DOCTYPE html>texttext&#x4&lt;</a>&nbsp<b>><!--<br/><a//&\u00e9>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</</ a> <b></style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x><!--<style></script><A CLASS=RESULT__A>&&</b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>/&<!DOCTYPE html>'<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/><a class=result__a href=https://f.test/>\u001c<![CDATA[<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&#&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script></ a>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;</b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><b></ a></b><!--\"<!x></script>/</a>'<?p>&#x4<style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>\u00e9=<a class=\"result__snippet\">\u00e9<a/<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></b><script>]]><br/>><![CDATA[</ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c=<a class=result__a href=https://f.test/>/>&#&nbsp]]>]]><!x></style>-->&lt;<a/</a></style>&#<style>&'\u00e9\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<<![CDATA[<a class=result__a href=https://f.test/></b>]]>\"<\n<![CDATA[<!--</b>&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"\u00e9\n&#<a/</style><A CLASS=RESULT__A><style></script>'<A CLASS=RESULT__A>\n&amp;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style>&#x4<style>&#x4<script><a/<?p></=<![CDATA[\n&nbsp<?p>text</b>\"\n/&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text&#&#x4<a class=result__a href=https://f.test/>\u00e9&amp;<a class=result__a href=https://f.test/>\n\"</style>&lt;&=\n&#/</script>&lt;</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script><a/]]><script>\"<a class=\"result__snippet\">\"<a class=\"result__snippet\">&lt;'<a class=\"result__snippet\"><!--</</b>\"--><a/<A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</&nbsp<b><?p><a class=\"result__snippet\"> \u001c<?p><br/><style><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/ ]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;]]><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\"<!--<A CLASS=RESULT__A> </script><script><a class=result__a href=https://f.test/>-->\u00e9&</<style>\u001c<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">\"\"<a class=\"result__snippet\"></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\n<br/></ a><br/><style></script><<A CLASS=RESULT__A><a href=x class=result__snippet/><style></b><a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style><script><A CLASS=RESULT__A><A CLASS=RESULT__A><&#x4'&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;\n<a/<b>]]>&lt;text-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script><a/</style></script><A CLASS=RESULT__A><!--<!--<a href=x class=result__snippet/><!DOCTYPE html><!x>\n\u00e9\u00e9<style>\n<a class=result__a href=https://f.test/><?p><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=-->&#x4<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"> <style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><<br/></a>=\n<<script>]]>&<br/><style>\n/<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>]]></ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/><A CLASS=RESULT__A></script> <",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&nbsp&<?p>\"<script>\u001c</='",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c/text<style><b><<!DOCTYPE html><b>--><!DOCTYPE html>=</ a>> <?p></script>\"</a>>\"</",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><!DOCTYPE html><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=result__a href=https://f.test/>\"\n&lt;</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;\"&nbsp\"<]]>&nbsp&lt;<b>><!x><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html>'<b><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&&lt;&#\u001c\" <script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/></script><script> <?p>&/</a>><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4&#x4<b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9<script></ a></style>/<a class=\"result__snippet\">\u00e9]]>&lt;<br/><a class=result__a href=https://f.test/></\n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b><!x><script>text</style>=text\u001c<style>text>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b><style>'</ a><style><style> <</ a><style>]]></script>\n><br/></style><style><!--&#</\n</a>\u001c=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\u001c=<A CLASS=RESULT__A></</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "-->&lt;><![CDATA[<a class=result__a href=https://f.test/>'-->'=&lt;<!DOCTYPE html>=text<a href=x class=result__snippet/>&lt;<a/'&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ ><script><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&'\n<a href=x class=result__snippet/></a>&</b>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;]]>\u001c\u00e9</b></ a><!x>\n<!DOCTYPE html><a/=<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>\u00e9</script><<A CLASS=RESULT__A><!--</a>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--></ a><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>/<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!--text'<</script>&amp;<!--]]><![CDATA[<br/>\u00e9'<style>-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;-->\">\"</script>&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<style>&amp;'<a class=\"result__snippet\"><!x><br/>&&#x4&#x4&</ a></style>&<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></b>&#<a class=\"result__snippet\">&#x4&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--=--><br/></style>\u00e9<script><br/>--><br/>&lt;&<<b>\u001c\"<br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</text\"']]><A CLASS=RESULT__A>&#<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'<?p></b></ a><style><a href=x class=result__snippet/></b><<a class=result__a href=https://f.test/></script><a href=x class=result__snippet/><style><![CDATA[\"<'<!--<b></b><!--<a class=\"result__snippet\">\n<a href=x class=result__snippet/><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><br/></b>\u001c<!DOCTYPE html><!x><script><!DOCTYPE html>'\u00e9<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><![CDATA[</script>\n</style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><![CDATA[<script><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=\"result__snippet\"></ a></ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style><&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>&#<!--<br/><!--\u001c<a class=\"result__snippet\">&nbsp<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9>--><script><!DOCTYPE html>--></a></script><style><<<a class=\"result__snippet\">\n</a><!--<!x>&nbsp<!DOCTYPE html>&lt;<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]> <?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'/<?p>' <a class=result__a href=https://f.test/>&amp;&<b>&lt;\"<!DOCTYPE html>/<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'<a/&amp;\n<!x><![CDATA[<!--]]>&text</<?p>/<!x>&amp;\u00e9&&nbsp<!DOCTYPE html><a href=x class=result__snippet/>&<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p></b><<A CLASS=RESULT__A>/]]></a>&amp;<br/><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<A CLASS=RESULT__A>&amp;text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>\n</ a></style>\"'</b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=</style>\n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>/]]>=&#x4</ a>&lt;</b></<a class=result__a href=https://f.test/><b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></a>=</b>\u001c--><!--</b>]]>--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": ">/</style></style><!--></a><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style>&amp;<a/\"\"<style>&#<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>'<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<><!x>&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#<!DOCTYPE html><!DOCTYPE html><br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<!DOCTYPE html>&<script><script><?p><a class=\"result__snippet\"></b><<A CLASS=RESULT__A><!x>-->/<a href=x class=result__snippet/></script>&#x4</&nbsp<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&nbsp<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a/</a><![CDATA[<!--</<a class=\"result__snippet\">text&lt; <br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><a class=\"result__snippet\"><a class=\"result__snippet\"><?p>\u001c<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\u00e9</b><a/<a class=\"result__snippet\"><!x>/<a class=result__a href=https://f.test/>--><</a>/&\u00e9</ a>\"</&\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": ">-->'<!--&lt;&lt;\u00e9\n\u001c<br/>&lt;<a/&/<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><?p>\u00e9--><a/<A CLASS=RESULT__A></ a>&#x4-->>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a>&lt; -->/&#x4</script><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</</ a><style><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><A CLASS=RESULT__A>=<a class=result__a href=https://f.test/><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'> &#<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/><a/<b><script>><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></<b><!--<a class=\"result__snippet\">&#<br/>text<b><script>&#<b>&amp;&lt; </a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[<A CLASS=RESULT__A></script>\u001c'</ a><b></b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--&#x4><A CLASS=RESULT__A><A CLASS=RESULT__A>/<![CDATA[]]>text<</style>&amp;&#<<!x><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<&amp;</a><a class=\"result__snippet\"><A CLASS=RESULT__A>/</\u00e9 </b>--><style>&&#x4=<",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>\u00e9&\u00e9</style><b>\u001c\n ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><?p>='</a><a class=\"result__snippet\">--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>\u00e9<style><!--<!DOCTYPE html>\u001c><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x><a class=\"result__snippet\">&#</script>//<b><a class=\"result__snippet\">&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;\u00e9<<a/<b>/</script>&#]]><!DOCTYPE html><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></b></a></script><br/><b></<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4<![CDATA[&lt;\"&amp;\u001c> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/<b>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><br/>\n]]>\n&amp;</<script><style>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</\n</ a><A CLASS=RESULT__A>&&lt;<br/>\n<a class=result__a href=https://f.test/><!DOCTYPE html><script><![CDATA[<!x><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<!x></ a>&#&lt;>&#</a><b><a/<b>\u001c</script></<![CDATA[&<b></ a></b><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/\u00e9text</style>\u001c<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a href=x class=result__snippet/>&amp; ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;\u00e9\n</a><script><a href=x class=result__snippet/></style>&amp;<b><a href=x class=result__snippet/></ <a class=\"result__snippet\">=</b> <a/\u00e9</script>]]>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;><style>/<<a class=\"result__snippet\"><?p><A CLASS=RESULT__A><a href=x class=result__snippet/>\n <![CDATA[&</a><script>&#text]]>\"\u001c]]>text\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]>\u00e9<a class=\"result__snippet\">\n<\u00e9<script><a/</</ a><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<A CLASS=RESULT__A> </b><?p>&#x4<?p>&nbsp&nbsp<a/\u001c]]><<?p>&nbsp<script><br/>&lt;/<a href=x class=result__snippet/> <a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'\u001c&<script>\u00e9=<?p> <<![CDATA[\u001c<b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;/\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</&&</ a>\n<br/>--><a class=\"result__snippet\"></style>&lt;><A CLASS=RESULT__A><a class=\"result__snippet\">&#<a href=x class=result__snippet/>/<!DOCTYPE html><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&#x4\n<!--</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b><a/<a/<!DOCTYPE html></ a>text<a href=x class=result__snippet/><a class=\"result__snippet\">&#x4'\u001c<b></b><a class=result__a href=https://f.test/><<br/>-->\"]]>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#<!--'&lt;<br/><A CLASS=RESULT__A><a class=\"result__snippet\"><br/>\"  <!--<\u00e9&amp;]]><!x><a class=\"result__snippet\"><style><script><a class=\"result__snippet\"><![CDATA[&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4/]]>\u00e9\">/]]></><a class=\"result__snippet\">text<a href=x class=result__snippet/>&#x4&nbsp<A CLASS=RESULT__A>'<?p></ a><?p>&nbsp\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--/text\u001c<!x><!x>&lt;--></'&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "']]>><?p></\"<b><?p><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><b></b><br/>&lt;<a class=\"result__snippet\"></script>></a>&lt;'<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&nbsp<br/>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script>\n<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9<!x></ a>&#</a><!--><b><a/&#x4<?p></ a><a class=\"result__snippet\">'&amp;\"<a class=result__a href=https://f.test/>&amp;&#x4<&<a class=result__a href=https://f.test/><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<\n&lt;<!x>&#<!x><style>--></script></<A CLASS=RESULT__A><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/>\u00e9text<A CLASS=RESULT__A>&amp;\n=\"<A CLASS=RESULT__A>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<!DOCTYPE html><a href=x class=result__snippet/><br/><?p>&#x4<a class=\"result__snippet\">&#x4< </a></a>\u00e9<a/&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[\"</ a><a/\"<a/<script> <A CLASS=RESULT__A></ a><?p>&lt;<![CDATA[</b><style>&amp;<br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/>\u001c<A CLASS=RESULT__A></ a><</a>&#x4<!DOCTYPE html>'</b><br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/><!--=<style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a>\u001c&lt;<br/>&lt;<b>&lt;<!x></b><a/&amp;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>]]>text<br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/>\u00e9<a class=\"result__snippet\"><a class=result__a href=https://f.test/><?p>]]>&nbsp</b>&amp;</",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a><!DOCTYPE html></script><!x>&<![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>--><b>'</a></style><![CDATA[<a class=\"result__snippet\">--></>&<!x>><style>\u00e9<a class=result__a href=https://f.test/></a><a href=x class=result__snippet/><=&=<!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></a>&amp;&lt;&#&#<![CDATA[<script></b>&<!x>&amp;=&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style>=><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=result__a href=https://f.test/><b>\n<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;=<style><!DOCTYPE html>&<b><style><a class=\"result__snippet\">\"&nbsp\"</ a>/=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;&nbsp<!x>]]><A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/>&amp;text<![CDATA[<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></a></b><br/></a></style><![CDATA[=<a/<?p>\u001c\u00e9=-->\"<b>'</b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#-->\u00e9</a><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<!--<script></a></style>/&nbsp</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style><?p>&#x4<!x><![CDATA[text<style>\u001c<![CDATA[</b><!DOCTYPE html>--></b>--><br/>=\n<!--=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<A CLASS=RESULT__A></script>=<a class=result__a href=https://f.test/></<</a>\u00e9<a class=\"result__snippet\"><![CDATA[/<a class=result__a href=https://f.test/>\u001c&lt; &#x4<br/>&#x4</style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=\"</script></a>&&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4&amp;</script><!x> /&<style></ a><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\n\"&lt;&nbsp<a href=x class=result__snippet/><a href=x class=result__snippet/>&#<?p></&#<a href=x class=result__snippet/><!--& <a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a href=x class=result__snippet/><script></style><b>\u001c&lt;&#]]>>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<![CDATA[&#text<a class=\"result__snippet\">&<!x>\"<A CLASS=RESULT__A>&nbsp<![CDATA[<br/>&<![CDATA[=</ a>&nbsp/<a class=result__a href=https://f.test/><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/&#</<A CLASS=RESULT__A><a class=\"result__snippet\"></b>\u001c<?p></<!x><a/</\n&#></ a> &amp;><a/<br/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9<!--<![CDATA[</style>\u00e9&nbsp--></a>\n\n<!x><br/><![CDATA[<a href=x class=result__snippet/>'<b>\"</script></a></style><a/&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&</ a><a/\"<style><b><a class=\"result__snippet\"></<?p></script><a class=\"result__snippet\">&lt;--></b>--><br/>'</style><script>&nbsp'<style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"\u001c</ a>&lt;&amp;<b><br/>>&#x4text&#x4\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><a class=result__a href=https://f.test/>text</&</&nbsp<A CLASS=RESULT__A>--><A CLASS=RESULT__A>&#<b><br/></style>\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\"</script>&#x4</b><a/&nbsp<A CLASS=RESULT__A>\n&# </ </'<script><style></a> <br/><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--text<!--<a href=x class=result__snippet/>\u001c</script>&nbsp<?p><!--text&#x4<\"=]]><a class=result__a href=https://f.test/><a class=result__a href=https://f.test/>--></<!--</style>-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style></b><a href=x class=result__snippet/><!--]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<!x>&nbsp<b>&#x4<b>/<!--\u001c</b></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>/</ ]]></a>&nbsp<!x></<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><<\n]]></b>\n--><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>><b>\n</a><A CLASS=RESULT__A>&amp;</style><br/><A CLASS=RESULT__A><br/>&#x4&amp;--></ a><!DOCTYPE html>>-->&nbsp&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/\n<?p><a/</b><style><A CLASS=RESULT__A></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "-->&amp;\n<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\"<![CDATA[\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x><?p>&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;</style><script><A CLASS=RESULT__A>&nbsp<!DOCTYPE html>\u00e9&nbsp\u001c\n&amp;\"\n\"<style>&'<a/'</ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--&#x4=</a>&=><a href=x class=result__snippet/></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<&lt;=<style><!--<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><br/>&<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><?p></script></b>'</<![CDATA[&#x4\u001c&#<</<a class=\"result__snippet\">]]><a href=x class=result__snippet/>><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b><script>&nbsp</ a><a class=result__a href=https://f.test/>&amp;<a/<a/&nbsp<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>>></a><!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text'&</style>\"\u00e9<a href=x class=result__snippet/><style></style>/<script><!x></ a></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><!x>\n\u00e9--><><a href=x class=result__snippet/>&#x4&#x4<script><a/</a></</style>><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html><!DOCTYPE html>\n<A CLASS=RESULT__A>&nbsp<a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><!--<b>--><<style>text</style><a/--><a href=x class=result__snippet/><a href=x class=result__snippet/>&#\u00e9/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/\n<a class=result__a href=https://f.test/><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<script>]]></b>'&#&lt;<!x>\n/<!DOCTYPE html>]]>\u001c<a/</a>&<b><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a></style>&nbsp<![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/><br/>&lt;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=result__a href=https://f.test/>]]>=--></text<!x><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&lt;]]><style>\"-->\u001c<?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/></</style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>&amp;&#x4<br/>'\u001c<a/<a class=\"result__snippet\"><a/\"<a/<A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "><a href=x class=result__snippet/><!--<!--</a><!DOCTYPE html>=<a href=x class=result__snippet/>'</a></ a><script>\u001c<?p>'<a class=\"result__snippet\"><script>><?p>\"<style><",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>&lt;\u00e9=/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x></script>/<a class=result__a href=https://f.test/>text<?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><![CDATA[<![CDATA[=></",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<</a>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'<script></</script>&</b><&nbsp/<!DOCTYPE html></script>-->/<![CDATA[<?p><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<text</b>&lt;>]]><script>\n<A CLASS=RESULT__A></a><b>&#x4&#x4&#x4\n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b>&nbsp\n</b>\n&amp; &nbsp/text<?p><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<\n",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/>&#x4 <a href=x class=result__snippet/><br/>&#x4\"<a class=\"result__snippet\"><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>/&lt;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>=<script>&#\u00e9<b><a class=result__a href=https://f.test/>&#x4<--><style>&amp;<a class=\"result__snippet\"></&nbsp<a class=\"result__snippet\"><a class=\"result__snippet\">\"<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/><!DOCTYPE html>--><a class=\"result__snippet\">\n</script> </ a><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></script>'=&#<A CLASS=RESULT__A>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<<a/<br/>&lt;<!DOCTYPE html><!DOCTYPE html><b>\u00e9<br/>&nbsp</ a><b>&nbsp</</style>=<a class=result__a href=https://f.test/>&lt;--><a href=x class=result__snippet/>&#<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style><\u001c<a class=result__a href=https://f.test/>/<?p>=&#<script>\n<a/<b>&lt;<!DOCTYPE html></b></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</&amp;/--></script>&lt;=<a/<style>text</style>&#</ a><A CLASS=RESULT__A><style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/=\n<A CLASS=RESULT__A></<!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</style>&nbsp<<a class=\"result__snippet\"><!DOCTYPE html><?p>&amp;<![CDATA[<a/</&nbsp'&#x4<",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"></style><script>]]></a>&amp;</script>&amp;<style><script>&</ a></script>text&#&lt;</</style>'<A CLASS=RESULT__A>&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&nbsp></style><!--&]]><!x><?p><style></a>\n/<a href=x class=result__snippet/></b><b></a> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<A CLASS=RESULT__A><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[>\u001c\"<b></b>= <a/]]><!--texttext</ a></script>--><a class=result__a href=https://f.test/> &amp;<?p></style><?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&lt;</style><a class=\"result__snippet\">&nbsp<!x><\u00e9<!x>'<script>/</b>'<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a><b><a/&nbsp<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></b><a/<a/<a class=result__a href=https://f.test/>&nbsp\u00e9&nbsp-->\u00e9\"\"<b><a class=result__a href=https://f.test/>>\u00e9<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[</a>&nbsp]]><a/ <a class=result__a href=https://f.test/></ a>>'<b><a href=x class=result__snippet/> >&#</b></script><a href=x class=result__snippet/><",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " <style><script>&nbsp<A CLASS=RESULT__A>\u001c'</a>/\u00e9<![CDATA[<a href=x class=result__snippet/><!DOCTYPE html><<?p>><a class=result__a href=https://f.test/><!DOCTYPE html><\n&#x4/<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#<br/>'</b>\n'&#x4&nbsp</style><=<b>'</style>&amp;</script><br/>\u00e9--><a href=x class=result__snippet/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9text&nbsp<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=><A CLASS=RESULT__A>&#<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=</b><a class=\"result__snippet\">&</script>]]>--><<a/&nbsp\u001c></ a>]]>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>&nbsp&lt;</b></</script><A CLASS=RESULT__A></style><?p><!DOCTYPE html>&lt;<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>text<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#</a><!DOCTYPE html><a class=result__a href=https://f.test/><a/<style>/<!x>\n/&lt;</style>\n<A CLASS=RESULT__A><!DOCTYPE html>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#x4&#x4'<script> \"]]><![CDATA[<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>&lt;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--><b>\u00e9/\u00e9=&#x4&#<?p><script><?p><a class=\"result__snippet\"><!--<a class=\"result__snippet\">--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\n\n\"</ a>><<![CDATA[<br/>\u001c</script><a/<a class=\"result__snippet\">'&nbsp\u00e9<A CLASS=RESULT__A><b>&amp;</style>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "><![CDATA[&amp;&#x4<!--<A CLASS=RESULT__A><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><b>\"]]></b>-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><a class=result__a href=https://f.test/>'<script>'</a>]]>\u001c&amp;\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p></script>'<br/><<b></style>text</script>&text<style>&amp;<a href=x class=result__snippet/> &<a class=result__a href=https://f.test/><br/></ a>=<br/>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<!--<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><?p><![CDATA[<style></&#x4<?p></ a><script><A CLASS=RESULT__A>'\n<b><!DOCTYPE html><style><b><a/=&amp;--></b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text</ a>]]><a class=result__a href=https://f.test/>&amp;</style></<script>'&nbsp</\n<style><a class=result__a href=https://f.test/></style>&#x4</style><a class=\"result__snippet\">&nbsp&&nbsp</style>&lt;<",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!-- <a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!DOCTYPE html><a class=\"result__snippet\">--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!x><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>]]>>'<![CDATA[<b>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</text</style>&#x4&#\u001c&#x4<![CDATA[&#<\u00e9</ a></b><a href=x class=result__snippet/><A CLASS=RESULT__A>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--</ a><a href=x class=result__snippet/><br/></b>\"<a/<script>\n</]]><script>=<a/<A CLASS=RESULT__A>text<b><style><a href=x class=result__snippet/>\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<a/</b></style><style><A CLASS=RESULT__A><script>\u001c</script></style></script></b>\u00e9</b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a>-->&#\u00e9&lt;<a href=x class=result__snippet/><br/><b><a class=\"result__snippet\"><![CDATA['\u001c</script></style>&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&--></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ a>'\n<A CLASS=RESULT__A>]]></]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">\n<a class=\"result__snippet\"><script> <!--<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/>/&amp;<!x>\u00e9<![CDATA[<!DOCTYPE html>&#&nbsp</ a>&#x4&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&]]></ a>'--></ a>&lt;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><<style></a>&lt;\u00e9&amp;&amp;</b></script><![CDATA[<!--<a/&#<![CDATA[\"<a class=result__a href=https://f.test/><!x>&nbsp&lt;&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>&lt;\u00e9></script>=&nbsp<a href=x class=result__snippet/>&#x4&amp; --><?p><a class=\"result__snippet\">&amp;\"<style>\u001c</style></ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE html>&nbsp</ a></a>--></ a></ a>&nbsp&amp;&#x4",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a href=x class=result__snippet/>text<</script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"><a href=x class=result__snippet/> <!DOCTYPE html><a/</<!x>\u00e9<script><?p>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&#<![CDATA[<a class=result__a href=https://f.test/><![CDATA[<script><!x><!DOCTYPE html><!x>&lt;&nbsp\u00e9</</\u00e9<!--&#x4<A CLASS=RESULT__A><a/<!DOCTYPE html><!DOCTYPE html>]]>&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script>&lt;<\u00e9&#</ a>]]>&#x4<\"\u001c<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'></ a><!x>'<!--<A CLASS=RESULT__A><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><!DOCTYPE html>/\u00e9-->=text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style><a class=\"result__snippet\">>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u00e9<?p>\u001c<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&nbsp</ a>\"</ a>&#<script></ a><b>\u001c</</--> <A CLASS=RESULT__A>\u00e9",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<--><a class=\"result__snippet\"><!--<!x><!x>--><a href=x class=result__snippet/><!DOCTYPE html><?p>&#x4<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<a class=result__a href=https://f.test/></ a><![CDATA[text</b><a/-->'\"text&#x4<style>\u00e9<br/></</ a><a class=result__a href=https://f.test/><a href=x class=result__snippet/>&nbsp\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[&nbsp&#/</ a><A CLASS=RESULT__A>&lt;</a>&amp;<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>-->text<?p>]]>text<?p>\u001c'&nbsp",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/\u00e9</<!x>&amp;\u00e9<br/>/\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c\u001c<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&&nbsp\u00e9&=text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " \u001c<a href=x class=result__snippet/><!--<!DOCTYPE html></ a>\u001c</ a><?p><!--<![CDATA[<script>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/><!DOCTYPE html><b>&#",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script><a/<a class=\"result__snippet\">-->><a class=result__a href=https://f.test/><b> ></<a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>\u00e9&amp;&lt;</script></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&nbsp&amp;</\"\"</<style>\n\u001c</<?p><![CDATA[--><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'>&#<?p>&lt;<b><script>\u00e9&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!x>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " </script><?p><a class=result__a href=https://f.test/>&lt;&</a>/&amp;</<a/<![CDATA[<A CLASS=RESULT__A><!x>&<script></script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<style><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<br/><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&&lt;text><!--<a/</ a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>text<br/><![CDATA[\u001c<!DOCTYPE html>&amp;<a class=\"result__snippet\"></script></style><script><A CLASS=RESULT__A><?p><!x>\u00e9</ a>&&#x4<a class=result__a href=https://f.test/>\"",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text&<a class=result__a href=https://f.test/><a class='result__a' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fq.test%2F&rut=1'> &<style> >\n></b><!DOCTYPE html>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<?p>'<a class=result__a href=https://f.test/></<<A CLASS=RESULT__A><!--<a/&lt;& <a class=\"result__snippet\">&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]></script/>--><plaintext>--></script/></xmp></title></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><a class=\"result__snippet\">\t</xmp><a class=result__a href=https://f.test/><![<plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--> \t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--></ -->'<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\t</1>\t]]><xmp></ <!--> <a/</xmp>  </b ></script/>]></SCRIPT\t></script/><b></ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1>/<!--><![&</xmp>x=1'<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "x=1--!></SCRIPT\t></1></xmp></title>\t/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/>\t</a>--><plaintext>' <!--><script>\u001c<!--></ </SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b></xmp>--!>'<!--</a><!DOCTYPE><!DOCTYPE></a></ <!DOCTYPE>x=1",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/>]></SCRIPT\t><script><a/<xmp>--><script></title>\t<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a> </><textarea><b><a class=result__a href=https://f.test/></xmp><![CDATA[<xmp>\u001c<![CDATA[<![x=1</title>=<b></1></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext>'<a/</b ><b>=--><!--]></a>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><plaintext><!-->\t<!--<!-->\t<!DOCTYPE>--!></ --!><!DOCTYPE>]>\t<!--</ \t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<textarea></title></a><a class=result__a href=https://f.test/><![CDATA[</SCRIPT\t> =<a/&amp;</><title>]><b>\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><title><xmp></1><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[<![CDATA[&amp;]></a></ </xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1>' <!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\t</a></ </b >]></xmp><title>]]><script></b ></xmp><a class=result__a href=https://f.test/>--!><plaintext><textarea>=</1></title></ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<title>--!>--!><b> </SCRIPT\t>x=1&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title><a/<title><xmp></xmp></b ></1></b >&<![CDATA[<plaintext></b ><![CDATA[<!--><textarea></1><title><a class=\"result__snippet\"><script><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b><![<textarea></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>]></a><xmp></textarea><![CDATA[&&amp;=&amp;<![<plaintext><plaintext> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/><b><a class=\"result__snippet\"></b ><!--><![</>-->--!></1>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>=\u001c<!--><plaintext>/<!DOCTYPE></b >/</SCRIPT\t>&amp;=</SCRIPT\t><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>=text</script/></xmp></textarea><a class=result__a href=https://f.test/><!DOCTYPE></xmp><![CDATA[<textarea>'x=1<b><title><!--\t<a class=\"result__snippet\"></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><title>text\t<!-->-->'<a class=\"result__snippet\"></textarea>--!>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>text<a class=result__a href=https://f.test/>x=1 </>--><title><b>\t--!>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/></textarea></1><plaintext>/</ </xmp></ -->]><!DOCTYPE><textarea><!--></xmp></xmp></script/></textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<a class=\"result__snippet\">/</ &amp;x=1x=1'x=1text\u001c</title> <b><![</>&amp;<xmp><!--]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE></title>=\u001c<![CDATA[<a class=\"result__snippet\"> &amp;\u001c=x=1<title><textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<a class=result__a href=https://f.test/><plaintext></b >]]><![CDATA[<b><!--\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><a class=result__a href=https://f.test/><!--<textarea><xmp></xmp></title><a/&amp;<!--]]><script><a class=\"result__snippet\"><script></script/><title><title>-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "x=1</script/>\u001c<textarea>'text<plaintext><xmp><title></ <title><b><b></script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\t<![CDATA[\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!><!-->]><!DOCTYPE><a/\u001c]><![<!--</textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><title><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext>--><![CDATA[</textarea></textarea>' </textarea></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b >\u001c</xmp>=-->=</></1><xmp><a class=result__a href=https://f.test/>'<textarea></textarea><![ <a class=result__a href=https://f.test/>\u001c</xmp><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp>--!></ <plaintext>\t\t<a class=\"result__snippet\"></ </1></></ </SCRIPT\t></textarea><plaintext><script>x=1<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title>\t<xmp>'\u001c<a/<!--<plaintext>&amp;<a class=\"result__snippet\">&&</>\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><textarea><a/--!>&<script><a/<title>/ </textarea></b >text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><a/</a><a/</SCRIPT\t><a class=\"result__snippet\">--!>\t</a>'<![\t</a></ </SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<script> <!--\tx=1&<title>&&--></SCRIPT\t>x=1\t<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>&&text</xmp>/<textarea>''<!DOCTYPE> <textarea></b >texttext",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/>--!><xmp><a class=\"result__snippet\">\u001c<a/<!--/=</a>\u001c</a></SCRIPT\t><!['<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><plaintext><a class=\"result__snippet\"></script/>x=1",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><script>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'<a class=result__a href=https://f.test/>--!></title>/<xmp></title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title>&amp;<b></script/></SCRIPT\t>x=1<title><a class=\"result__snippet\">&amp;<!-- </><plaintext> </script/></xmp>--!><!DOCTYPE><b>x=1",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text\ttext",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&\u001c--!><![CDATA[]> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/--!></script/><!--><a class=\"result__snippet\">/<!--<a/<![</b ><a class=result__a href=https://f.test/><!DOCTYPE></xmp>\t</>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " <a class=\"result__snippet\">&<![</textarea></xmp></a></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"></title></title><xmp></1><textarea></script/>x=1'x=1/x=1<a class=result__a href=https://f.test/>/text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ <textarea>\u001c\u001c<textarea><!--</><plaintext><xmp>x=1<plaintext></title>&amp;<!DOCTYPE>]>']>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'</SCRIPT\t></textarea>x=1</b >&amp;<![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t>=<a class=result__a href=https://f.test/><title>\t<b></title>=<![CDATA[<!--<xmp>]]><a class=result__a href=https://f.test/><![CDATA[=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</></a>]>\t<a class=result__a href=https://f.test/>\t</xmp>\t<title></1><plaintext><script></1>&amp;--!><![CDATA[text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<a class=\"result__snippet\"></textarea>]]><script><title>--!>-->]></ &<b>]><a class=result__a href=https://f.test/><a class=result__a href=https://f.test/></SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title><a/--!></xmp></textarea>\u001c& ]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/<!--></title>\t]>-->\t<xmp>=--!></textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<xmp></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><textarea></ &--!></SCRIPT\t><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><xmp><textarea>]]>\u001c/\u001c&amp;&</title></1>x=1\u001ctext</script/><!-->]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=</b ></title></b ><plaintext></title></ <a class=result__a href=https://f.test/></></ \u001c<!DOCTYPE>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;<script></textarea><!--&text</textarea><!--<xmp>&\u001c'<b><!--&x=1</title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "  <a class=result__a href=https://f.test/></1></SCRIPT\t>]>'<![</script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]></><!--></script/></a>]]><textarea><plaintext>--><!-->]><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">=<textarea></script/>x=1&amp;/\t</ \u001c</textarea><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/>--!></title><a class=result__a href=https://f.test/><a class=\"result__snippet\"></textarea>\u001c--!></script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/</script/></></textarea></b >\t<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp>\t<!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<title> ]></title>x=1<![CDATA[<!--><!--<xmp>=</title>/</a>]> <script></1>'</SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!-->/<b>\u001c]]><![&amp;<plaintext>]]><a/</a><textarea>'<!--\t</b >]></ \t<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "x=1<title>=\u001ctextx=1<a class=result__a href=https://f.test/></><![<![CDATA[</title>\t<textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title><![CDATA[--!><!--</title><a/ <a class=\"result__snippet\"></xmp>/'<!--<a class=result__a href=https://f.test/><a class=result__a href=https://f.test/></textarea></script/></a>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><![CDATA[</a><!DOCTYPE> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea>]>&amp;--></a><a class=result__a href=https://f.test/>'<![=<b></script/><plaintext></script/></textarea><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ><b><a class=\"result__snippet\"></a><![<script><![]]>&amp;</ -->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><a/-->]]>]]></title>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a></xmp></b ></SCRIPT\t>/=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><textarea><title></title><![=</textarea>=</ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<!DOCTYPE><a class=\"result__snippet\"><!DOCTYPE></xmp>]]><b>]></script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;<!--></ \u001c/</b >&<script><!--</title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/--!><b>\t<plaintext><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea><a/<!DOCTYPE>text </>textx=1</1><a class=result__a href=https://f.test/><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001ctext<![CDATA[&amp;<plaintext><!-->text</a><title><!DOCTYPE>\u001c-->]]><script><xmp><title><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=</script/></xmp>\u001c<script>\tx=1<!--><!--<b>text<a class=result__a href=https://f.test/></a>\u001c-->/--!> <![<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--'<title>\u001c<![text<xmp></ ]]> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!>]]></xmp></>--><!--></SCRIPT\t>]]>&amp;</script/></></b ></>/</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&</1>&x=1<xmp>'</a><xmp></textarea><b><a/'</textarea>--></a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/<textarea>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ><![<xmp><a class=\"result__snippet\"><a/<!--</>'</a></b ><![CDATA[</><xmp><![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE></xmp></b ><a/&<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/>x=1</script/><!-->text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/<b>'</SCRIPT\t>]]><!--> <xmp></ </textarea></1><title>--!></>--!><a class=\"result__snippet\"><!DOCTYPE><xmp></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"><b></b ><a class=result__a href=https://f.test/>]><title><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/></a> <plaintext></></title></b ><textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</>x=1<!--<a/</>\u001c<script></b ><title><![CDATA[</ -->'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<textarea></title><!--><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "==<![CDATA[<plaintext></>text</xmp></ </b ></textarea> </textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp></1></b ><title>/<!DOCTYPE>'<![x=1<a class=\"result__snippet\">--!><!--><title>==",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[--><![text</a>]>/<plaintext>]]></ <!DOCTYPE>--><a class=\"result__snippet\"></1>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp><!--text<xmp><xmp><![</b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<textarea></b >'<![<!DOCTYPE><![CDATA[<plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;&amp;<![CDATA[</xmp><xmp></></title><!--><a class=result__a href=https://f.test/><script><a/=</b ><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--text<!--&amp;<plaintext></1>--!><script><xmp>=<a class=result__a href=https://f.test/>&amp;</1>'<![--!>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!><title><!-->text</script/></a>--><plaintext>&amp;x=1</>=/<b><b>--> <!-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><plaintext><![CDATA[]>x=1</b ><textarea></title></script/>text<plaintext><![]><!--><![CDATA[<b>=text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><title></1><textarea>/<a/</ \u001c</xmp>]><!DOCTYPE>]]>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "texttext&amp;</textarea>/]> x=1 --!><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/></script/></title><![<script><plaintext></xmp><script><textarea><title><!--<title>&x=1 </></1>&amp;<a class=\"result__snippet\"></SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<script>&amp;</ <xmp><script><textarea></1> \t&<b><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--><!--\t</><textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[</a>-->text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a></title><!--<!--><a class=\"result__snippet\"></script/><!DOCTYPE>&amp;</b ><script>text&amp;=</1></> </a> </textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp></title></a><![CDATA[<!DOCTYPE><!DOCTYPE>&amp;</textarea><title></>&\t<!DOCTYPE></textarea>]>/</>texttext",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c<!DOCTYPE></1><b><title>]>--!><!DOCTYPE>]]></>text</script/>'\u001c<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</><!----><plaintext></ =<a class=\"result__snippet\">/<plaintext><![]]>&text</xmp><b><!--<![</textarea><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text<b><title>&amp;</xmp><!['x=1==<![<textarea>]><title></title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>--> <b></1> <a/</textarea><!---->x=1</textarea>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!></1><plaintext>text<a class=result__a href=https://f.test/></1>]><a/<xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\t\t&<!--</SCRIPT\t>text</script/><xmp>--><a/<textarea></ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![</1><a class=\"result__snippet\"><script>/<a/<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<![CDATA[<script></xmp><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--><![&--><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ \u001c</1><![<a class=\"result__snippet\">\u001c'</SCRIPT\t><!--</1><textarea><!DOCTYPE><plaintext><script>/</ </1></xmp><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![]]><![<![--!><title><a class=result__a href=https://f.test/></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp></></title>text<script><a/<plaintext><a class=\"result__snippet\"><![CDATA[</textarea></textarea><!--<plaintext><a class=result__a href=https://f.test/><xmp><script><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]>&<![</a>=</1><a class=\"result__snippet\">&=</1>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!-->\t</script/><a class=\"result__snippet\"><title><a/</1>\t</>]]>]>&</xmp>\u001c<textarea><a class=result__a href=https://f.test/><![CDATA[<title> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp></><a class=result__a href=https://f.test/>]]>]>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "==<a/</SCRIPT\t>--><a class=result__a href=https://f.test/><title> <!DOCTYPE><title><a class=result__a href=https://f.test/>\u001c=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea>text--!></xmp></title></script/><plaintext></></script/></b ></ </>-->&\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea>/x=1]>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " </xmp><a/</a></ text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/</><script>texttext<textarea></ --!>]>]><![CDATA[<![CDATA[<xmp><!DOCTYPE>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE>--!></SCRIPT\t>\u001cx=1 <textarea><![x=1</b >\u001c&amp;</xmp>text</1>'<!--<xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE>'<plaintext></title></SCRIPT\t>'<plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![]]><!--=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/]><a class=result__a href=https://f.test/><!--\t<![CDATA[</textarea><!--><a class=result__a href=https://f.test/>&<!--<!DOCTYPE><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[<title>\u001c</  ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp></ ]><xmp>text<script></SCRIPT\t><a class=result__a href=https://f.test/><plaintext>\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title><!----></a></xmp>-->--!><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><a/ <a/<a/</ </b ></script/><title><title> -->]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c<script></b >\u001c <!--></title></SCRIPT\t></textarea></script/>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b></title></title></script/></ <xmp>\ttext</ </textarea>--!>]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!></1><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp></title></ </textarea></1><a class=\"result__snippet\"><!--</ </title>\u001c<xmp><!--/ </ <!-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--><script>=\t\u001c</ ]]><!--<script><script><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<textarea></b >\u001c</></1>]]></a>--!>&amp;</SCRIPT\t>'<!DOCTYPE>\t<a class=result__a href=https://f.test/></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c</xmp></textarea></b ><![<b></></ x=1</xmp>]]>]></script/><b><title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ><a/</SCRIPT\t>&amp;<script>text<xmp></> <script>]><![CDATA[<plaintext>&<b><title><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/>\u001cx=1&<textarea>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]></script/></><plaintext>\t<textarea><textarea><![CDATA[<textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</></><script>&]]><b><plaintext></SCRIPT\t>\t</SCRIPT\t><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text]]><!DOCTYPE><![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><![CDATA[='<a/<!--><a class=\"result__snippet\"></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![<plaintext>'<!----></xmp>/</b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=<b></a></ \t&</b ></script/></b ><!DOCTYPE>\u001c ' <![CDATA[<a/<!DOCTYPE>x=1&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/><textarea> x=1<!--/<plaintext><!DOCTYPE>=x=1</script/><plaintext><![CDATA[--></textarea><b><a class=result__a href=https://f.test/>-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--'\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea></xmp><a/</b ><plaintext>\u001c</ &/&</></textarea>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t><a class=result__a href=https://f.test/></b ><![<title>/<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><a class=result__a href=https://f.test/>=&'/<![CDATA[</xmp>'=<script><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>\t<!DOCTYPE>]>]></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext><a/</a></>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'</xmp>x=1]></ </script/><a class=\"result__snippet\"><script><![<a class=result__a href=https://f.test/></a>]]>'<script>--!> <a class=result__a href=https://f.test/></>-->-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp></b >\t<a/ --><a class=\"result__snippet\">&amp;<textarea><textarea></textarea><!--text<!--</script/>x=1=]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ text&<xmp>/</>text</1><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp></xmp><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]></><![<b>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp></SCRIPT\t>\t<!['</xmp><a/<!--</textarea><title><textarea><!--></ </ &amp;<b><a/<a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/</a></xmp>=\t--!><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[/</SCRIPT\t>--><textarea>\t]><![]]>text=</b >--!></1></SCRIPT\t>'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title><title>--!></a>x=1<title>&amp;&amp; <a/text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1>\u001c<a class=result__a href=https://f.test/><a/<![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title> text<title><a/<textarea>=<![\t\t--!><script>]>--!></script/>/<b></script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--&x=1</>--><a/<title></textarea></title><!DOCTYPE>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b>/<xmp><![CDATA['",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--</a>text--!>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<a class=result__a href=https://f.test/></b ></ /<!DOCTYPE></><!DOCTYPE>\u001c <script>\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&--!> text x=1]]>--!><b><title></xmp>\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/'x=1</textarea><!-->]]>&amp;<!--<xmp><title></b ></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1><a class=\"result__snippet\">]]>=<!--x=1<!-->/<title>]>]]><b><script></>=<xmp></script/></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text\u001c&amp;<a class=\"result__snippet\"><xmp>--><![CDATA[/</b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1>x=1x=1</a></a><a class=\"result__snippet\"><a class=result__a href=https://f.test/><a class=\"result__snippet\"><a class=result__a href=https://f.test/></textarea>&amp;</b >--><xmp><script>x=1<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c=&amp;<![CDATA[--><xmp> <!DOCTYPE></1><title>&amp;<xmp><a class=\"result__snippet\">text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!----!></script/> --></b ><title><plaintext><textarea></title><plaintext><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script>text--></a>]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\">--!><!--<![<xmp><!DOCTYPE><title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'</xmp>--><script><a class=result__a href=https://f.test/>--!></textarea>x=1</><a class=result__a href=https://f.test/><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " ]><![CDATA[</xmp>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![<b><script><a class=\"result__snippet\"><xmp></script/>&amp;</ <script>&amp;</textarea>\u001c--></script/><xmp><a class=result__a href=https://f.test/></title><script>\u001c<textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE><xmp><b>\u001c<a class=\"result__snippet\"><plaintext><xmp></a>]><![=]]>&amp;]>]]></script/><xmp></title>--!></xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]>=&/<script></title><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " </a><![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/</textarea></SCRIPT\t><!--<xmp></xmp><plaintext>&amp;]><!--<!--><b></a>]></script/></b ></script/>'&/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "text</textarea>&amp;</title><!----!>x=1</textarea><a class=\"result__snippet\"></ <textarea><plaintext><script></SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'<!--&amp;<title><title></1>text\t= <!DOCTYPE>']>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title><textarea><b>=<!--<!--><b>'/<![<a class=result__a href=https://f.test/><![CDATA[-->\u001c</script/><a class=\"result__snippet\">=\u001c'</textarea>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ <!--><a/</>--!><title><a class=result__a href=https://f.test/></b >\t<script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001cx=1<![text<textarea><plaintext><![</1><script>text</SCRIPT\t>]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<plaintext></SCRIPT\t><a/<xmp><a/'</1><textarea>&]><xmp>  <![CDATA[<script><!-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " <title></xmp><b><plaintext></SCRIPT\t><title>\t<script><a/<!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--> <textarea><![<![CDATA[--!><script>=]><!DOCTYPE><textarea><![<plaintext></1>=<a class=\"result__snippet\">]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</xmp></a><!----><![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--></SCRIPT\t><!--]><!-->--!>x=1<a/<a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/>]]>&--></></title><a class=result__a href=https://f.test/></1><![CDATA[/<title>/<plaintext>]]><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t></b ><a/ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/</textarea>\u001c<textarea>\u001c<title><plaintext>--></><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!-->text&amp; <a/<xmp>'</ <b>text<textarea></ <plaintext>&amp;<![CDATA[text--></a>x=1",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]></b >&<title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<b> --!></></SCRIPT\t></xmp><textarea>text<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!>x=1</1><a class=\"result__snippet\">]]><title></textarea><a class=\"result__snippet\"><!--</ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title>x=1\u001c</title>']><a class=\"result__snippet\"><a/<![CDATA[]]>&'']]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!><!--\u001c<plaintext><textarea><!-->\t</b ></SCRIPT\t><xmp><a class=\"result__snippet\">&amp;&amp;</a>\t&amp;<a class=\"result__snippet\"><a class=result__a href=https://f.test/> ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " <title><a class=\"result__snippet\">\t'</xmp><![</ --!>'</xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\u001c</title>\t--><a class=\"result__snippet\">]]>\t </title>--!></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/</xmp></script/><b></textarea></textarea></1>text'</b >\tx=1<a class=\"result__snippet\">=</1>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!-->\t&<title>]]>\u001c&</xmp></xmp><!--text\u001c</ --!><b><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ><a class=result__a href=https://f.test/><script></a>]]></></xmp></xmp>--> </title>\ttext</xmp></textarea>//",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=result__a href=https://f.test/>]]><![CDATA[</1><plaintext><a class=\"result__snippet\">text&amp;<a/ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp>]></a><b></>/</>\u001ctext</script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/<plaintext>x=1--><script></a><textarea>]]>/<plaintext></1>-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1></textarea><a class=\"result__snippet\">]]>\t<script>--!></script/>&<script>/<a class=\"result__snippet\"></xmp></>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp><xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ><title></a>='</xmp>'\u001c</xmp>&amp;</b ><a class=result__a href=https://f.test/></script/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t></>text'</></>&</textarea><b><a class=\"result__snippet\">=--!></a><plaintext>=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;-->\u001c\u001c=<textarea>\t</a></title>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "x=1<xmp></><!--><textarea><script><plaintext> /<!--</title><a class=result__a href=https://f.test/>/\t",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE></ </a>&</script/></SCRIPT\t>-->=text]><a/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "&amp;\u001c<a/<a class=\"result__snippet\">&</ <a class=\"result__snippet\"></1><a class=result__a href=https://f.test/></title><plaintext></ x=1</ <a class=result__a href=https://f.test/>\t</1></></SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE><![text<a class=result__a href=https://f.test/></a>&<title></1><a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a></ <a class=\"result__snippet\">'</1><textarea></SCRIPT\t>=</SCRIPT\t>text</script/></title><!--></xmp><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "x=1<!--\t<textarea></a><![CDATA[&/=</script/>&amp;<plaintext></ \u001c<textarea><![CDATA[<a/=<a class=result__a href=https://f.test/>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ --!></1><![CDATA[</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/>texttext<![CDATA[\t</SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "=\u001c<!-- ]]></SCRIPT\t></><b><a class=result__a href=https://f.test/>text&text </title><!--<a class=\"result__snippet\">'",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]]>]><!--</textarea>=</SCRIPT\t><plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--</>&<xmp><a class=\"result__snippet\"><plaintext>]]>&<b><title></xmp></>/&amp;</></SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/'</SCRIPT\t>/&amp;</></a><![CDATA[</xmp> <script><![CDATA[</ text</a><title>&</title>--!>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "x=1<title><title>=/&amp;<textarea>&amp;'<!DOCTYPE><!--><title>x=1=<!--</textarea><script></xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title><script><![CDATA[--!>\u001c</a><a/<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--<textarea><!-->",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/</xmp>/&<a class=result__a href=https://f.test/></><!--></b ><script><a class=result__a href=https://f.test/></ \u001c<b><plaintext>x=1<![CDATA[<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title></textarea>]><textarea></ </b ></><a/<![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</title><![CDATA[ </SCRIPT\t><script>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\t<a class=result__a href=https://f.test/></textarea></ <!-->=</1></SCRIPT\t><title><!--><a/</1>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"> =<!-->=</1></SCRIPT\t></title></SCRIPT\t><plaintext></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<xmp>/=<b>=<a/<script><plaintext>-->=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a><plaintext></script/></ ",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "'<title></textarea><![<xmp><script></1><script>&/\u001c--></ ]><b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--><a class=\"result__snippet\">",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": " </xmp></textarea><plaintext><title></b >",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<title></b ><!-->//<b></script/><plaintext></xmp></title><![CDATA[x=1</a>/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</a>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "/<plaintext>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "]><![CDATA[<![&amp;<a class=result__a href=https://f.test/></><xmp><b>--!><plaintext>/<![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<script><!--></a><a class=\"result__snippet\"><a class=result__a href=https://f.test/> </xmp>text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!DOCTYPE><a/ <![CDATA[\u001c<title>text</a><![CDATA[<!-- \t<b>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a/</b >text</script/></1><script>]>/<a class=\"result__snippet\">'-->]>--><!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t><![CDATA[<title>'<!DOCTYPE></SCRIPT\t></SCRIPT\t></1><title>]>text&amp;</SCRIPT\t>=<!--<!--><![CDATA[text=",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</1><title>&</a>]]>x=1=<textarea><b></b >]]>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</SCRIPT\t></xmp></xmp>x=1<b>= </b >]]>]]>x=1/",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "--!>text<b>--!><textarea></ text]>--!><title><title><![CDATA[<!DOCTYPE></a><![CDATA[</script/>]]></xmp>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</script/>--></SCRIPT\t></textarea><xmp><textarea>x=1<a/</b ></1>]]>x=1<![]]></script/>&amp;",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</textarea>&</><![",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!-->--!><a class=\"result__snippet\"></xmp><![CDATA[]></textarea><script>=</textarea>&",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<a class=\"result__snippet\"><!--></b >-->text",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<![CDATA[",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</ </script/><!DOCTYPE>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "<!--",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "</b ></><a class=\"result__snippet\"></1></title></title></1><title></script/></a>x=1\t<xmp><script></SCRIPT\t><!--></a></>--!>",
+   "outcome": {
+    "ok": []
+   }
+  },
+  {
+   "page": "\t'<title><!--<![CDATA[-->]><plaintext><plaintext><plaintext>--></SCRIPT\t>",
+   "outcome": {
+    "ok": []
+   }
+  }
+ ],
+ "urls": [
+  {
+   "raw": "",
+   "outcome": {
+    "ok": ""
+   }
+  },
+  {
+   "raw": "https://example.com/plain",
+   "outcome": {
+    "ok": "https://example.com/plain"
+   }
+  },
+  {
+   "raw": "//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&rut=x",
+   "outcome": {
+    "ok": "https://example.com/a?b=1"
+   }
+  },
+  {
+   "raw": "/l/?uddg=&uddg=second",
+   "outcome": {
+    "ok": "second"
+   }
+  },
+  {
+   "raw": "/l/?uddg",
+   "outcome": {
+    "ok": "/l/?uddg"
+   }
+  },
+  {
+   "raw": "/l/?rut=1&uddg=a+b%20c",
+   "outcome": {
+    "ok": "a b c"
+   }
+  },
+  {
+   "raw": "/l/?uddg=%E2%82%AC",
+   "outcome": {
+    "ok": "\u20ac"
+   }
+  },
+  {
+   "raw": "/l/?uddg=%E2%82",
+   "outcome": {
+    "ok": "\ufffd"
+   }
+  },
+  {
+   "raw": "/l/?uddg=%zz",
+   "outcome": {
+    "ok": "%zz"
+   }
+  },
+  {
+   "raw": "/l/?uddg=x#frag?uddg=y",
+   "outcome": {
+    "ok": "x"
+   }
+  },
+  {
+   "raw": "/l/#?uddg=y",
+   "outcome": {
+    "ok": "/l/#?uddg=y"
+   }
+  },
+  {
+   "raw": "?uddg=1;uddg=2",
+   "outcome": {
+    "ok": "1;uddg=2"
+   }
+  },
+  {
+   "raw": "  \u0000\t//d.test/?uddg=%41",
+   "outcome": {
+    "ok": "A"
+   }
+  },
+  {
+   "raw": "&amp;uddg=1",
+   "outcome": {
+    "ok": "&uddg=1"
+   }
+  },
+  {
+   "raw": "/l/?uddg=1&amp;x=2",
+   "outcome": {
+    "ok": "1"
+   }
+  },
+  {
+   "raw": "//[::1]/l/?uddg=v6",
+   "outcome": {
+    "ok": "v6"
+   }
+  },
+  {
+   "raw": "//[::1%25eth0]/?uddg=scope",
+   "outcome": {
+    "ok": "scope"
+   }
+  },
+  {
+   "raw": "//[::1%]/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "'::1%' does not appear to be an IPv4 or IPv6 address"
+   }
+  },
+  {
+   "raw": "//[1.2.3.4]/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "An IPv4 address cannot be in brackets"
+   }
+  },
+  {
+   "raw": "//[v1.x]/",
+   "outcome": {
+    "ok": "//[v1.x]/"
+   }
+  },
+  {
+   "raw": "//[v1.]/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "IPvFuture address is invalid"
+   }
+  },
+  {
+   "raw": "//[vz.x]/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "IPvFuture address is invalid"
+   }
+  },
+  {
+   "raw": "//[bad/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL"
+   }
+  },
+  {
+   "raw": "//a]b/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL"
+   }
+  },
+  {
+   "raw": "//x[::1]/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL"
+   }
+  },
+  {
+   "raw": "//[::1]x/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL"
+   }
+  },
+  {
+   "raw": "//[::1]:80/?uddg=port",
+   "outcome": {
+    "ok": "port"
+   }
+  },
+  {
+   "raw": "//u@[::1]/?uddg=user",
+   "outcome": {
+    "ok": "user"
+   }
+  },
+  {
+   "raw": "//[::ffff:1.2.3.4]/?uddg=mapped",
+   "outcome": {
+    "ok": "mapped"
+   }
+  },
+  {
+   "raw": "//[]/",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "'' does not appear to be an IPv4 or IPv6 address"
+   }
+  },
+  {
+   "raw": "http://ex\u2100ample.com/?uddg=x",
+   "outcome": {
+    "raises": "ValueError",
+    "message": "netloc 'ex\u2100ample.com' contains invalid characters under NFKC normalization"
+   }
+  },
+  {
+   "raw": "http://ex\u00e9mple.com/?uddg=accent",
+   "outcome": {
+    "ok": "accent"
+   }
+  },
+  {
+   "raw": "http://\uff21.test/?uddg=wide",
+   "outcome": {
+    "ok": "wide"
+   }
+  },
+  {
+   "raw": "javascript:alert(1)?uddg=js",
+   "outcome": {
+    "ok": "js"
+   }
+  },
+  {
+   "raw": "1http://x/?uddg=digit",
+   "outcome": {
+    "ok": "digit"
+   }
+  },
+  {
+   "raw": "http://x/?UDDG=upper",
+   "outcome": {
+    "ok": "http://x/?UDDG=upper"
+   }
+  },
+  {
+   "raw": "http://x/?%75ddg=quoted",
+   "outcome": {
+    "ok": "quoted"
+   }
+  }
+ ],
+ "tool": [
+  {
+   "name": "results",
+   "params": {
+    "query": "rift guide"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e54776f3c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "rift guide",
+     "results": [
+      {
+       "title": "One & Only",
+       "url": "https://one.test/a",
+       "description": "The first result."
+      },
+      {
+       "title": "Two",
+       "url": "https://two.test/",
+       "description": "Second result"
+      },
+      {
+       "title": "Three",
+       "url": "https://three.test/",
+       "description": "Third"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=rift+guide",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a limit",
+   "params": {
+    "query": "rift",
+    "limit": 2
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e54776f3c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "rift",
+     "results": [
+      {
+       "title": "One & Only",
+       "url": "https://one.test/a",
+       "description": "The first result."
+      },
+      {
+       "title": "Two",
+       "url": "https://two.test/",
+       "description": "Second result"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=rift",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "an encoded query",
+   "params": {
+    "query": "  glass & harbour *~ caf\u00e9 +1  ",
+    "limit": 1
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e54776f3c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "glass & harbour *~ caf\u00e9 +1",
+     "results": [
+      {
+       "title": "One & Only",
+       "url": "https://one.test/a",
+       "description": "The first result."
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=glass+%26+harbour+%2A~+caf%C3%A9+%2B1",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a Latin-1 page",
+   "params": {
+    "query": "latin"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=ISO-8859-1",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e5477e93c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "latin",
+     "results": [
+      {
+       "title": "One & Only",
+       "url": "https://one.test/a",
+       "description": "The first result."
+      },
+      {
+       "title": "Tw\u00e9",
+       "url": "https://two.test/",
+       "description": "Second result"
+      },
+      {
+       "title": "Three",
+       "url": "https://three.test/",
+       "description": "Third"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=latin",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "no charset, not UTF-8",
+   "params": {
+    "query": "bytes"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e5477e93c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "bytes",
+     "results": [
+      {
+       "title": "One & Only",
+       "url": "https://one.test/a",
+       "description": "The first result."
+      },
+      {
+       "title": "Tw\ufffd",
+       "url": "https://two.test/",
+       "description": "Second result"
+      },
+      {
+       "title": "Three",
+       "url": "https://three.test/",
+       "description": "Third"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=bytes",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "not found",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 404,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "6d697373696e67"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: HTTPStatusError"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "unavailable",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 503,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "62757379"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: HTTPStatusError"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a final 304",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 304,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": ""
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: HTTPStatusError"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "twenty redirects",
+   "params": {
+    "query": "hops"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/1"
+    },
+    "/r/0": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/1"
+    },
+    "/r/1": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/2"
+    },
+    "/r/2": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/3"
+    },
+    "/r/3": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/4"
+    },
+    "/r/4": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/5"
+    },
+    "/r/5": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/6"
+    },
+    "/r/6": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/7"
+    },
+    "/r/7": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/8"
+    },
+    "/r/8": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/9"
+    },
+    "/r/9": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/10"
+    },
+    "/r/10": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/11"
+    },
+    "/r/11": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/12"
+    },
+    "/r/12": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/13"
+    },
+    "/r/13": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/14"
+    },
+    "/r/14": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/15"
+    },
+    "/r/15": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/16"
+    },
+    "/r/16": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/17"
+    },
+    "/r/17": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/18"
+    },
+    "/r/18": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/19"
+    },
+    "/r/19": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/page"
+    },
+    "/page": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e54776f3c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "hops",
+     "results": [
+      {
+       "title": "One & Only",
+       "url": "https://one.test/a",
+       "description": "The first result."
+      },
+      {
+       "title": "Two",
+       "url": "https://two.test/",
+       "description": "Second result"
+      },
+      {
+       "title": "Three",
+       "url": "https://three.test/",
+       "description": "Third"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=hops",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/1",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/2",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/3",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/4",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/5",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/6",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/7",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/8",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/9",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/10",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/11",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/12",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/13",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/14",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/15",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/16",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/17",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/18",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/19",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/page",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "twenty-one redirects",
+   "params": {
+    "query": "hops"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/1"
+    },
+    "/r/0": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/1"
+    },
+    "/r/1": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/2"
+    },
+    "/r/2": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/3"
+    },
+    "/r/3": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/4"
+    },
+    "/r/4": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/5"
+    },
+    "/r/5": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/6"
+    },
+    "/r/6": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/7"
+    },
+    "/r/7": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/8"
+    },
+    "/r/8": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/9"
+    },
+    "/r/9": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/10"
+    },
+    "/r/10": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/11"
+    },
+    "/r/11": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/12"
+    },
+    "/r/12": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/13"
+    },
+    "/r/13": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/14"
+    },
+    "/r/14": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/15"
+    },
+    "/r/15": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/16"
+    },
+    "/r/16": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/17"
+    },
+    "/r/17": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/18"
+    },
+    "/r/18": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/19"
+    },
+    "/r/19": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/r/20"
+    },
+    "/r/20": {
+     "kind": "redirect",
+     "status": 302,
+     "location": "/page"
+    },
+    "/page": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c68746d6c3e3c686561643e3c6d65746120636861727365743d227574662d38223e3c7363726970743e7661722072203d20223c6120636c6173733d726573756c745f5f613e6e6f3c2f613e223b3c2f7363726970743e3c2f686561643e3c626f64793e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d68747470732533412532462532466f6e652e746573742532466126616d703b7275743d31223e4f6e652026616d703b204f6e6c793c2f613e3c6120636c6173733d22726573756c745f5f736e69707065742220687265663d222f2f6475636b6475636b676f2e636f6d2f6c2f3f756464673d78223e546865203c623e66697273743c2f623e20726573756c742e3c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c612072656c3d226e6f666f6c6c6f772220636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74776f2e746573742f223e54776f3c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e5365636f6e6420266e6273703b20726573756c743c2f613e3c2f6469763e3c64697620636c6173733d22726573756c74223e3c6120636c6173733d22726573756c745f5f612220687265663d2268747470733a2f2f74687265652e746573742f223e54687265653c2f613e3c6120636c6173733d22726573756c745f5f736e6970706574223e54686972643c2f613e3c2f6469763e3c2f626f64793e3c2f68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: TooManyRedirects"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=hops",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/1",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/2",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/3",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/4",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/5",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/6",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/7",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/8",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/9",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/10",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/11",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/12",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/13",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/14",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/15",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/16",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/17",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/18",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/19",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    },
+    {
+     "method": "GET",
+     "target": "/r/20",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a refused connection",
+   "params": {
+    "query": "x"
+   },
+   "routes": null,
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: ConnectError"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "no response",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "drop"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: RemoteProtocolError"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a truncated body",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "truncate",
+     "length": 100,
+     "body_hex": "3c68746d6c3e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: RemoteProtocolError"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a read timeout",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "stall"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search failed: ReadTimeout"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a parser exception",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c215b756e6b6e6f776e5b2078205d5d3e3c6120636c6173733d726573756c745f5f6120687265663d68747470733a2f2f692e746573742f3e493c2f613e"
+    }
+   },
+   "outcome": {
+    "ok": {
+     "success": true,
+     "query": "x",
+     "results": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "a link exception",
+   "params": {
+    "query": "x"
+   },
+   "routes": {
+    "/html/": {
+     "kind": "page",
+     "status": 200,
+     "content_type": "text/html; charset=utf-8",
+     "body_hex": "3c6120636c6173733d726573756c745f5f6120687265663d272f2f5b6261642f273e4261643c2f613e3c6120636c6173733d726573756c745f5f736e69707065743e533c2f613e"
+    }
+   },
+   "outcome": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL"
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "target": "/html/?q=x",
+     "user_agent": "Sylvia GM-Builder/0.1 (+local desktop agent)",
+     "accept": "*/*"
+    }
+   ]
+  },
+  {
+   "name": "an empty query",
+   "params": {
+    "query": "   "
+   },
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search query must be nonempty text"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "no query",
+   "params": {},
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search query must be nonempty text"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "a zero limit",
+   "params": {
+    "query": "x",
+    "limit": 0
+   },
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search limit must be an integer from 1 to 10"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "a large limit",
+   "params": {
+    "query": "x",
+    "limit": 11
+   },
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search limit must be an integer from 1 to 10"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "a text limit",
+   "params": {
+    "query": "x",
+    "limit": "5"
+   },
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search limit must be an integer from 1 to 10"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "a float limit",
+   "params": {
+    "query": "x",
+    "limit": 5.0
+   },
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search limit must be an integer from 1 to 10"
+    }
+   },
+   "requests": []
+  },
+  {
+   "name": "a boolean limit",
+   "params": {
+    "query": "x",
+    "limit": true
+   },
+   "routes": {},
+   "outcome": {
+    "ok": {
+     "success": false,
+     "error": "Web search limit must be an integer from 1 to 10"
+    }
+   },
+   "requests": []
+  }
+ ]
+}

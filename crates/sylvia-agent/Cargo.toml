@@ -26,6 +26,8 @@ regex.workspace = true
 # Python `re` lookaround and back references in the Builder's search_files patterns
 # (docs/rust-port/sites/regex-sites.md). Added by lane 1.
 fancy-regex.workspace = true
+# NFKC for `urlsplit`'s netloc check in the Builder's `web_search` result links. Added by lane 1.
+unicode-normalization.workspace = true
 futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -50,7 +50,7 @@ pub mod gemini;
 pub(crate) mod generator;
 pub mod hooks;
 pub mod http;
-mod httpx_text;
+pub mod httpx_text;
 pub mod httpx_url;
 pub mod lifecycle;
 pub mod log;

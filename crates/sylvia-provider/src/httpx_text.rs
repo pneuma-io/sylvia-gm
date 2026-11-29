@@ -103,7 +103,7 @@ impl LineDecoder {
 
 /// The incremental decoder for a response's text (`codecs.getincrementaldecoder(...)(errors=
 /// "replace")`): UTF-8 by default and for `utf-8`/`utf8`, byte by byte for `ascii` and Latin-1.
-pub(crate) enum TextDecoder {
+pub enum TextDecoder {
     Utf8(Vec<u8>),
     Ascii,
     Latin1,
@@ -111,7 +111,7 @@ pub(crate) enum TextDecoder {
 
 impl TextDecoder {
     /// `Response.encoding`: the `charset` of `Content-Type`, else UTF-8.
-    pub(crate) fn for_content_type(content_type: Option<&str>) -> Self {
+    pub fn for_content_type(content_type: Option<&str>) -> Self {
         let charset = content_type.and_then(|value| {
             value.split(';').skip(1).find_map(|parameter| {
                 let (name, value) = parameter.split_once('=')?;
@@ -126,7 +126,7 @@ impl TextDecoder {
         }
     }
 
-    pub(crate) fn decode(&mut self, data: &[u8], last: bool) -> String {
+    pub fn decode(&mut self, data: &[u8], last: bool) -> String {
         match self {
             Self::Ascii => {
                 data.iter().map(|byte| if byte.is_ascii() { char::from(*byte) } else { '\u{FFFD}' }).collect()
