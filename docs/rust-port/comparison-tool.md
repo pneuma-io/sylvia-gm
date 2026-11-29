@@ -206,6 +206,28 @@ session can send what a browser never would:
 - `${origin}` and `${authority}` are what the browser sends as Origin and Host; `${address}` is
   where the host listens. `"save_cookie": true` keeps the cookies a response sets as `${cookie}`.
 
+**Frontend files.** Both hosts serve the checkout's `src-tauri/frontend`, so a frontend file's
+content is not port behaviour, and recording it would make every WebUI recording stale on any
+frontend change. With `"frontend_files": true` (set on every WebUI session), a `200` GET or HEAD
+whose path names a frontend file (dot segments removed as the host resolves them, `/` naming
+`app.html`; no encoded characters, backslashes or symbolic links) is recorded against the file
+on disk, read from the checkout the tool runs from:
+
+- a body that is the file byte for byte is recorded as `"frontend_file": "app.js"`, with
+  `content-length` as `<frontend file>`; a HEAD's `content-length` likewise;
+- a body that is the file with text inserted (`app.html`, where the host adds the WebUI bridge
+  scripts, the mobile stylesheet and, in private HTTPS mode, the remote attribute) also records
+  each insertion as `inserted`: its `line` in the file, that line's `occurrence` among identical
+  lines, the `column` and the `text`. Removing the insertions must give the file back exactly,
+  and `content-length` is `<frontend file + N>`. So the host's own edits, and where they go,
+  are still compared exactly;
+- any other body, even one byte off the file, is recorded whole as before and shows as a
+  difference. A frontend file served with an `ETag` or `Last-Modified` stops the recording,
+  since those would hide content.
+
+Status and every other header are compared as before. The owner's `webui_files` vectors record
+their bootstrap page the same way.
+
 A response is recorded as status, reason, headers (lowercased names, sorted; the hop-by-hop
 `Connection` and `Keep-Alive` are left out) and body: JSON parsed with the encoding that
 reproduces it, small text whole, anything else by size and SHA-256. The data folder and database

@@ -30,6 +30,13 @@ pub struct Session {
     /// Start the WebUI host in private HTTPS mode with this origin and access key.
     #[serde(default)]
     pub webui_remote: Option<crate::webui::Remote>,
+    /// Record a WebUI response that serves a checkout frontend file against that file instead
+    /// of by its bytes (see `webui::frontend_response`): both hosts serve the checkout's
+    /// `src-tauri/frontend`, so its content is not port behaviour, and a frontend change must
+    /// not make every WebUI recording stale. The host's own edits to `app.html` are still
+    /// recorded exactly.
+    #[serde(default)]
+    pub frontend_files: bool,
     /// What the stand-in narrates: `fixed` (default) or `journey`, which answers "The Game
     /// Master answers: " and the player's message, as the Stop and resume fixtures do.
     #[serde(default)]
@@ -582,7 +589,17 @@ fn run_webui_steps(
             }
         }
         entry.insert("http".into(), Json::Object(http));
-        let recorded_response = crate::webui::record_response(&response);
+        let mut recorded_response = crate::webui::record_response(&response);
+        if session.frontend_files {
+            crate::webui::frontend_response(
+                &mut recorded_response,
+                &request.method,
+                &request.path,
+                &response.body,
+                Path::new(crate::webui::FRONTEND),
+            )
+            .map_err(|error| format!("step {index}: {error}"))?;
+        }
         bodies.insert(id.clone(), response.body.clone());
         if step.save_cookie {
             variables.insert("cookie".into(), crate::webui::cookies(&response).into());

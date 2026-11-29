@@ -312,6 +312,67 @@ def describe(status, reason, headers, body, values, aliases):
     return {"status": status, "reason": reason, "headers": shown, "body": shown_body}
 
 
+INSERTION_MATCH = 64
+
+
+def inserted_text(file: str, served: str):
+    """`sylvia_base::testing::frontend_insertions`: the runs `served` inserts into `file`, each
+    with its line, the line's occurrence, the column and the text, or None unless `served` is
+    `file` with text inserted."""
+    i = j = 0
+    runs = []
+    while j < len(file):
+        if i < len(served) and served[i] == file[j]:
+            i += 1
+            j += 1
+            continue
+        want = file[j:j + INSERTION_MATCH]
+        length = next((n for n in range(1, len(served) - i + 1) if served.startswith(want, i + n)), None)
+        if length is None:
+            return None
+        line_start = file.rfind("\n", 0, j) + 1
+        at, start, end = j, i, i + length
+        while at > line_start and served[start - 1] == served[end - 1]:
+            at, start, end = at - 1, start - 1, end - 1
+        runs.append((at, start, end))
+        i += length
+    if i < len(served):
+        runs.append((j, i, len(served)))
+    kept, next_start = [], 0
+    for _, start, end in runs:
+        kept.append(served[next_start:start])
+        next_start = end
+    kept.append(served[next_start:])
+    if "".join(kept) != file:
+        return None
+    lines = file.split("\n")
+    starts = [0]
+    for line in lines[:-1]:
+        starts.append(starts[-1] + len(line) + 1)
+    found = []
+    for at, start, end in runs:
+        index = max(number for number, line_start in enumerate(starts) if line_start <= at)
+        line = lines[index]
+        found.append({"line": line, "occurrence": 1 + lines[:index].count(line),
+                      "column": at - starts[index], "text": served[start:end]})
+    return found
+
+
+def frontend_page(response, step, body: bytes) -> None:
+    """The bootstrap page against the checkout's `app.html`, not by its bytes, so a frontend
+    change leaves these vectors as they are; the host's own insertions are still compared."""
+    if step["method"] != "GET" or step["path"] not in ("/", "/app.html") or response["status"] != 200:
+        return
+    file = (ROOT / "src-tauri/frontend/app.html").read_bytes()
+    inserted = inserted_text(file.decode("utf-8"), body.decode("utf-8"))
+    if inserted is None:
+        return
+    response["body"] = {"frontend_file": "app.html", "inserted": inserted}
+    for header in response["headers"]:
+        if header[0] == "content-length":
+            header[1] = f"<frontend file + {len(body) - len(file)}>"
+
+
 def listing(data_root: Path, aliases) -> list:
     rows = []
     for path in sorted(data_root.rglob("*")):
@@ -364,8 +425,9 @@ async def record():
                 etag = next((value for name, value in headers if name == "etag"), None)
                 if etag:
                     values["etag"] = etag
-                results.append({"name": step["name"], "response": describe(status, reason, headers, body, values, aliases),
-                                "owner": owner.calls[calls_before:]})
+                response = describe(status, reason, headers, body, values, aliases)
+                frontend_page(response, step, body)
+                results.append({"name": step["name"], "response": response, "owner": owner.calls[calls_before:]})
             before_cleanup = listing(data_root, aliases)
         after_cleanup = listing(data_root, aliases)
         return {"steps": results, "files_before_cleanup": before_cleanup, "files_after_cleanup": after_cleanup}

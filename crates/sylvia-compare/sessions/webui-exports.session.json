@@ -2,6 +2,7 @@
   "name": "webui-exports",
   "description": "The WebUI host's campaign export and recovery end to end: a stand-in model connected, a No Ruleset campaign made through the interview, exported through the host and downloaded twice; the refused export identities and an unknown campaign; the same identity exported and downloaded again; the first download uploaded back as a recovery while the campaign exists (refused), the campaign trashed and purged, the download recovered, the same archive under the wrong suffix, and the campaign index after; an unknown download; then Stop.",
   "webui": true,
+  "frontend_files": true,
   "standin": true,
   "summarise_tables": [
     "^package_",

@@ -2,6 +2,7 @@
  "name": "webui-remote",
  "description": "The WebUI host in private HTTPS mode: the sign-in page for unauthenticated navigation, the remote Host only, access-key sign-in and its refusals, the remote session cookie, sign-out, the five-attempts-a-minute budget, and Stop.",
  "webui": true,
+ "frontend_files": true,
  "webui_remote": {
   "origin": "https://node.tail1.ts.net",
   "key": "remote-access-key-for-the-comparison-session-0123456789"
