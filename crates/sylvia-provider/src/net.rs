@@ -380,7 +380,8 @@ fn httpx_class(error: &reqwest::Error) -> &'static str {
     if error.is_redirect() {
         "TooManyRedirects"
     } else if texts.iter().any(|text| text.contains("unsuccessful tunnel")) {
-        // The configured proxy refused the tunnel (httpx's CONNECT with a non-2xx answer).
+        // The configured proxy refused the tunnel (httpx's CONNECT with a non-2xx answer). The text
+        // is hyper-util 0.1.21's tunnel error under reqwest 0.12.28: recheck it when either moves.
         "ProxyError"
     } else if error.is_timeout() {
         if error.is_connect() {
