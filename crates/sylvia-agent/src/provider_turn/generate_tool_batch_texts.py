@@ -100,6 +100,7 @@ def instructions() -> dict[str, str]:
     updated = keyed("record_updated_campaign_file", "instruction")
     assert isinstance(unchanged, ast.IfExp) and isinstance(updated, ast.IfExp)
     correction = keyed("retry_rejected_tool_call", "content")
+    loader = keyed("_reject_loader_call", "instruction")
     assert isinstance(correction, ast.BinOp) and isinstance(correction.left, ast.BinOp)
     return {
         "unavailable_tool_one_list": const(unavailable.body),
@@ -118,6 +119,8 @@ def instructions() -> dict[str, str]:
         "tool_correction": const(correction.left.left),
         "tool_correction_held": held_suffix(correction.left.right),
         "tool_correction_count": template(correction.right),
+        "loader_call_invalid": template(loader.body),
+        "loader_call_unavailable": template(loader.orelse),
     }
 
 
