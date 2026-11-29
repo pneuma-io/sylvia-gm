@@ -18,9 +18,9 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | --- | --- | --- | --- | --- |
 | `application/builder_references.py:176` | `capture_content_references` | hashlib.sha256 | `suffix = hashlib.sha256(archive).hexdigest()[:24]` |  `sylvia-app` builder_reference_vectors |
 | `application/builder_references.py:241` | `capture_content_references` | hashlib.sha256 | `suffix = hashlib.sha256(archive).hexdigest()[:24]` |  `sylvia-app` builder_reference_vectors |
-| `application/builder_references.py:353` | `with_character_examples` | hashlib.sha256 | `"content_sha256": hashlib.sha256(canonical_json_bytes(draft)).hexdigest(),` | |
+| `application/builder_references.py:353` | `with_character_examples` | hashlib.sha256 | `"content_sha256": hashlib.sha256(canonical_json_bytes(draft)).hexdigest(),` | `sylvia-app` reference_reader_vectors |
 | `application/bundled_packages.py:210` | `_srd_drafts` | hashlib.sha256 | `if item.byte_count != len(value) or item.sha256 != hashlib.sha256(value).hexdigest():` |  `sylvia-app` bundled_vectors |
-| `application/bundled_starter_characters.py:89` | `bundled_starter_participants` | hashlib.sha256 | `hashlib.sha256(source.encode()).hexdigest(),` | |
+| `application/bundled_starter_characters.py:89` | `bundled_starter_participants` | hashlib.sha256 | `hashlib.sha256(source.encode()).hexdigest(),` | reproduced, not observable: the hash is only part of the `_ROSTERS` cache key (`BundledPackages`), so results are the same without it |
 | `application/bundled_starter_characters.py:90` | `bundled_starter_participants` | hashlib.sha256 | `hashlib.sha256(canonical_json_bytes(setting_character_schema or {})).hexdigest(),` |  `sylvia-app` starter_vectors |
 | `application/campaign_library_selection.py:319` | `resolve_campaign_plan_selection` | hashlib.sha256 | `install_id=f"plan-snapshot-{hashlib.sha256(snapshot).hexdigest()[:24]}",` |  `sylvia-app` selection_vectors |
 | `application/campaign_library_selection.py:422` | `materialize_template_party` | hashlib.sha256 | `participant_namespace=hashlib.sha256(operation_id.encode("utf-8")).hexdigest()[:24],` |  `sylvia-app` party_vectors |
@@ -43,16 +43,16 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `application/import_repair.py:549` | `_plan_result` | hashlib.sha256 | `record["content_sha256"] = hashlib.sha256( canonical_plan + markdown.encode("utf-8") + canonical_contribution + snapshot ).hexdigest()` | yes |
 | `application/import_repair_sessions.py:44` | `offer_import_repair` | hashlib.sha256 | `repair_id = hashlib.sha256( canonical_json_bytes([install_id, inspection.source_sha256, str(source)]) ).hexdigest()` | yes |
 | `application/import_repair_sessions.py:107` | `start_import_repair_chat` | hashlib.sha256 | `+ hashlib.sha256(canonical_json_bytes([operation_id, repair_id])).hexdigest()[:24]` | yes |
-| `application/interview_content.py:100` | `resolve_interview_content` | hashlib.sha256 | `install_id=f"interview-snapshot-{hashlib.sha256(snapshot).hexdigest()[:24]}",` | |
-| `application/interview_content.py:129` | `resolve_interview_content` | hashlib.sha256 | `f"{hashlib.sha256(snapshot).hexdigest()[:24]}"` | |
-| `application/interview_content.py:141` | `resolve_interview_content` | hashlib.sha256 | `install_id=f"interview-snapshot-{hashlib.sha256(snapshot).hexdigest()[:24]}")` | |
+| `application/interview_content.py:100` | `resolve_interview_content` | hashlib.sha256 | `install_id=f"interview-snapshot-{hashlib.sha256(snapshot).hexdigest()[:24]}",` | `sylvia-app` interview_content_vectors, guided |
+| `application/interview_content.py:129` | `resolve_interview_content` | hashlib.sha256 | `f"{hashlib.sha256(snapshot).hexdigest()[:24]}"` | `sylvia-app` interview_content_vectors, guided |
+| `application/interview_content.py:141` | `resolve_interview_content` | hashlib.sha256 | `install_id=f"interview-snapshot-{hashlib.sha256(snapshot).hexdigest()[:24]}")` | `sylvia-app` interview_content_vectors, guided |
 | `application/package_materialization.py:173` | `materialize_package_archive` | hashlib.sha256 | `"sha256": hashlib.sha256(value).hexdigest(),` |  `sylvia-app` bundled_vectors |
 | `application/plan_bundle.py:77` | `export_plan_bundle` | hashlib.sha256 | `"archive_sha256": hashlib.sha256(data).hexdigest(),` | yes |
-| `application/ready_campaigns.py:83` | `_entries` | hashlib.sha256 | `"content_sha256": hashlib.sha256( canonical_json_bytes( { "campaign": row, "provenance": payload["provenance"], } ) ).hexdigest(),` | |
-| `application/ready_campaigns.py:196` | `resolve_ready_campaign` | hashlib.sha256 | `if hashlib.sha256(source).hexdigest() != member["content_sha256"]:` | |
-| `application/ready_campaigns.py:331` | `start_ready_campaign` | hashlib.sha256 | `suffix = hashlib.sha256(operation_id.encode()).hexdigest()[:24]` | |
-| `application/ready_campaigns.py:380` | `_start_ready_campaign` | hashlib.sha256 | `suffix = hashlib.sha256(operation_id.encode()).hexdigest()[:24]` | |
-| `application/ready_campaigns.py:395` | `_start_ready_campaign` | hashlib.sha256 | `campaign_suffix = hashlib.sha256(campaign_id.encode()).hexdigest()[:24]` | |
+| `application/ready_campaigns.py:83` | `_entries` | hashlib.sha256 | `"content_sha256": hashlib.sha256( canonical_json_bytes( { "campaign": row, "provenance": payload["provenance"], } ) ).hexdigest(),` | `sylvia-app` ready_campaign_vectors |
+| `application/ready_campaigns.py:196` | `resolve_ready_campaign` | hashlib.sha256 | `if hashlib.sha256(source).hexdigest() != member["content_sha256"]:` | `sylvia-compare` ready-campaigns session |
+| `application/ready_campaigns.py:331` | `start_ready_campaign` | hashlib.sha256 | `suffix = hashlib.sha256(operation_id.encode()).hexdigest()[:24]` | `sylvia-compare` ready-campaigns session |
+| `application/ready_campaigns.py:380` | `_start_ready_campaign` | hashlib.sha256 | `suffix = hashlib.sha256(operation_id.encode()).hexdigest()[:24]` | `sylvia-compare` ready-campaigns session |
+| `application/ready_campaigns.py:395` | `_start_ready_campaign` | hashlib.sha256 | `campaign_suffix = hashlib.sha256(campaign_id.encode()).hexdigest()[:24]` | `sylvia-compare` ready-campaigns session |
 | `application/reusable_participants.py:365` | `parse_setting_character` | hashlib.sha256 | `"source_content_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),` |  `sylvia-app` reusable_participant_vectors |
 | `application/reusable_participants.py:405` | `parse_setting_character` | hashlib.sha256 | `content_sha256=hashlib.sha256(encoded).hexdigest(),` |  `sylvia-app` reusable_participant_vectors |
 | `application/reusable_participants.py:516` | `save_reusable_participant` | hashlib.sha256 | `content_sha256 = hashlib.sha256(canonical_json_bytes(identity)).hexdigest()` |  `sylvia-app` reusable_participant_vectors |
@@ -69,7 +69,7 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `builder/_ruleset_source.py:613` | `compile_ruleset_source` | hashlib.sha256 | `source_sha = hashlib.sha256(source_bytes).hexdigest()` |  `sylvia-app` ruleset_source_vectors |
 | `builder/_setting_materializer.py:36` | `_world_draft` | hashlib.sha256 | `source_sha = hashlib.sha256( canonical_json_bytes( {path: hashlib.sha256(value).hexdigest() for path, value in sorted(files.items())} ) ).hexdigest()` | yes |
 | `builder/_setting_materializer.py:38` | `_world_draft` | hashlib.sha256 | `{path: hashlib.sha256(value).hexdigest() for path, value in sorted(files.items())}` | yes |
-| `builder/_workspace_files.py:38` | `content_version` | hashlib.sha256 | `return hashlib.sha256(content).hexdigest()` | |
+| `builder/_workspace_files.py:38` | `content_version` | hashlib.sha256 | `return hashlib.sha256(content).hexdigest()` | `sylvia-agent` builder_tool_vectors |
 | `domain/campaign_plan.py:751` | `validate_campaign_plan` | hashlib.sha256 | `content_sha256 = hashlib.sha256(encoded).hexdigest()` | `sylvia-domain` campaign_plan_vectors |
 | `domain/campaign_sequel.py:24` | `digest` | hashlib.sha256 | `return hashlib.sha256(canonical_json_bytes(value)).hexdigest()` | `sylvia-domain` domain_records_vectors |
 | `domain/model_capability.py:108` | `ModelCapabilityPlacement.evidence_sha256` | hashlib.sha256 | `return hashlib.sha256(_canonical_bytes(payload)).hexdigest()` | `sylvia-domain` session_vectors |

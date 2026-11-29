@@ -17,14 +17,14 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | Where | Function | Kind | Code | Done |
 | --- | --- | --- | --- | --- |
 | `application/bundled_campaign_plans.py:116` | `read_plan_catalogue` | len() against a limit | `if not isinstance(rows, list) or not 1 <= len(rows) <= 256:` |  `sylvia-app` plan_catalogue_vectors |
-| `application/bundled_starter_characters.py:117` | `bundled_starter_participants` | len() against a limit | `if len(_ROSTERS) >= 32:` | |
+| `application/bundled_starter_characters.py:117` | `bundled_starter_participants` | len() against a limit | `if len(_ROSTERS) >= 32:` | reproduced, not observable: the 32-key limit only bounds the `_ROSTERS` cache |
 | `application/campaign_library_selection.py:640` | `plan_with_interview_intent` | len() against a limit | `if not isinstance(value, str) or len(value) > 131_072:` |  `sylvia-app` selection_vectors |
 | `application/character_card_import.py:128` | `_png_json` | len() against a limit | `if len(encoded) > 350000:` | yes |
 | `application/character_card_import.py:154` | `_asset_uri` | len() against a limit | `if len(uri) > 4096 or "\x00" in uri or any(c.isspace() for c in uri):` | yes |
 | `application/character_card_import.py:193` | `preview_character_card` | len() against a limit | `if not isinstance(source, bytes) or not source or len(source) > MAX_CARD_BYTES:` | yes |
 | `application/character_card_import.py:223` | `preview_character_card` | len() against a limit | `if not data["name"].strip() or len(data["name"].strip()) > 160:` | yes |
-| `application/character_card_import.py:461` | `load_import_original` | len() against a limit | `or len(source) > MAX_CARD_BYTES` | |
-| `application/character_card_import.py:524` | `_read_pending_preview` | len() against a limit | `if len(source) > MAX_CARD_BYTES or hashlib.sha256(source).hexdigest() != digest:` | |
+| `application/character_card_import.py:461` | `load_import_original` | len() against a limit | `or len(source) > MAX_CARD_BYTES` | `sylvia-compare` card-import session |
+| `application/character_card_import.py:524` | `_read_pending_preview` | len() against a limit | `if len(source) > MAX_CARD_BYTES or hashlib.sha256(source).hexdigest() != digest:` | `sylvia-compare` card-import session |
 | `application/character_card_import.py:590` | `stage_card_preview` | len() against a limit | `if len(tuple(root.iterdir())) >= MAX_PENDING_PREVIEWS:` | yes |
 | `application/character_profiles.py:70` | `_parse` | len() against a limit | `if not data or len(data) > MAX_PROFILE_BYTES:` |  `sylvia-app` character_profile_vectors |
 | `application/character_profiles.py:170` | `validate_character_profile` | len() against a limit | `if len(canonical_json_bytes(value)) > MAX_PROFILE_BYTES:` |  `sylvia-app` character_profile_vectors |
@@ -32,16 +32,16 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `application/character_profiles.py:344` | `save_character_profile` | len() against a limit | `if len(tuple(root.iterdir())) >= 256:` |  `sylvia-app` character_profile_vectors |
 | `application/character_profiles.py:383` | `character_profile_catalog` | len() against a limit | `if len(paths) > 256:` |  `sylvia-app` character_profile_vectors |
 | `application/character_rules.py:42` | `validate_character_rules` | len() against a limit | `if (not isinstance(value["description"], str) or not 1 <= len(value["description"]) <= 2000` |  `sylvia-app` character_rules_vectors |
-| `application/import_repair.py:119` | `_read_selected_source` | len() against a limit | `if len(value) > _SOURCE_BYTE_LIMIT:` | |
-| `application/import_repair.py:148` | `_read_safe_zip` | len() against a limit | `if not infos or len(infos) > _MEMBER_COUNT_LIMIT:` | |
-| `application/import_repair.py:380` | `_read_draft_files` | len() against a limit | `if len(value) > _MEMBER_BYTE_LIMIT:` | |
-| `application/import_repair.py:383` | `_read_draft_files` | len() against a limit | `if total > _EXPANDED_BYTE_LIMIT or len(files) >= _MEMBER_COUNT_LIMIT:` | |
-| `application/import_repair.py:391` | `_package_drafts` | len() against a limit | `if manifest_bytes is None or len(manifest_bytes) > _MANIFEST_LIMIT:` | |
+| `application/import_repair.py:119` | `_read_selected_source` | len() against a limit | `if len(value) > _SOURCE_BYTE_LIMIT:` | `sylvia-compare` import-repair session |
+| `application/import_repair.py:148` | `_read_safe_zip` | len() against a limit | `if not infos or len(infos) > _MEMBER_COUNT_LIMIT:` | `sylvia-compare` import-repair session |
+| `application/import_repair.py:380` | `_read_draft_files` | len() against a limit | `if len(value) > _MEMBER_BYTE_LIMIT:` | `sylvia-compare` import-repair session |
+| `application/import_repair.py:383` | `_read_draft_files` | len() against a limit | `if total > _EXPANDED_BYTE_LIMIT or len(files) >= _MEMBER_COUNT_LIMIT:` | `sylvia-compare` import-repair session |
+| `application/import_repair.py:391` | `_package_drafts` | len() against a limit | `if manifest_bytes is None or len(manifest_bytes) > _MANIFEST_LIMIT:` | `sylvia-compare` import-repair session |
 | `application/initial_character_state.py:106` | `_calculation_contract` | len() against a limit | `or len(calculations) > _MAX_CALCULATIONS` |  `sylvia-app` package_library_vectors |
 | `application/library_sources.py:60` | `LibrarySourceReader.candidates` | len() against a limit | `if len(results) > _MAX_CANDIDATES:` |  `sylvia-app` library_source_vectors |
 | `application/library_sources.py:77` | `LibrarySourceReader.files` | len() against a limit | `if len(paths) > _MAX_TOTAL_PATHS:` |  `sylvia-app` library_source_vectors |
 | `application/library_sources.py:160` | `LibrarySourceReader._package_index` | len() against a limit | `if len(candidate.package_lock.entries) > _MAX_PACKAGES:` |  `sylvia-app` library_source_vectors |
-| `application/plan_bundle.py:84` | `_read_bundle` | len() against a limit | `if len(data) > PLAN_BUNDLE_BYTE_LIMIT:` | |
+| `application/plan_bundle.py:84` | `_read_bundle` | len() against a limit | `if len(data) > PLAN_BUNDLE_BYTE_LIMIT:` | `sylvia-compare` plan-export and import-repair sessions |
 | `application/plan_network_admission.py:32` | `_reveal_records` | len() against a limit | `or len(identity.encode("utf-8")) > 128):` |  `sylvia-app` plan_admission_vectors |
 | `application/plan_snapshot.py:61` | `validate_plan_snapshot` | len() against a limit | `if not isinstance(package_snapshot, bytes) or not 0 < len(package_snapshot) <= ( PLAN_SNAPSHOT_BYTE_LIMIT ):` |  `sylvia-app` plan_snapshot_vectors |
 | `application/plan_state_admission.py:66` | `_matches` | len() against a limit | `if len(matches) >= 8192:` |  `sylvia-app` plan_state_vectors |

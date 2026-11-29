@@ -16,13 +16,13 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 
 | Where | Function | Kind | Code | Done |
 | --- | --- | --- | --- | --- |
-| `application/builder_references.py:404` | `reader_for_references` | Dump::INDENT2.ascii(false) | `plan_files[example["path"]] = json.dumps( json.loads(canonical_json_bytes(example["draft"])), indent=2, ensure_ascii=False, ) + "\n"` | |
-| `application/builder_references.py:410` | `reader_for_references` | Dump::INDENT2.ascii(false) | `plan_files["character-profile/profile.json"] = json.dumps( dict(profile.profile), ensure_ascii=False, indent=2, )` | |
-| `application/builder_references.py:415` | `reader_for_references` | Dump::INDENT2.ascii(false) | `"campaign-plan/plan.json": json.dumps( json.loads(canonical_json_bytes(plan["payload"])), indent=2, ensure_ascii=False ),` | |
+| `application/builder_references.py:404` | `reader_for_references` | Dump::INDENT2.ascii(false) | `plan_files[example["path"]] = json.dumps( json.loads(canonical_json_bytes(example["draft"])), indent=2, ensure_ascii=False, ) + "\n"` | `sylvia-app` reference_reader_vectors |
+| `application/builder_references.py:410` | `reader_for_references` | Dump::INDENT2.ascii(false) | `plan_files["character-profile/profile.json"] = json.dumps( dict(profile.profile), ensure_ascii=False, indent=2, )` | `sylvia-app` reference_reader_vectors |
+| `application/builder_references.py:415` | `reader_for_references` | Dump::INDENT2.ascii(false) | `"campaign-plan/plan.json": json.dumps( json.loads(canonical_json_bytes(plan["payload"])), indent=2, ensure_ascii=False ),` | `sylvia-app` reference_reader_vectors |
 | `application/bundled_packages.py:488` | `read_bundled_rift_source` | Dump::CANONICAL | `return json.dumps( { "binding": authority.ruleset.as_payload(), "campaign_setting": authority.setting.as_payload(), "package_closure_sha256": autho...` |  `sylvia-app` bundled_vectors |
-| `builder/_interview_extractor.py:197` | `InterviewExtractor._build_extraction_prompt` | Dump::INDENT2 | `lines.append(json.dumps(raw_answers, indent=2))` | |
-| `campaign/_folder.py:466` | `_write_status_atomic` | Dump::INDENT2 | `tmp_path.write_text(json.dumps(data, indent=2), encoding="utf-8")` | |
-| `campaign/_folder.py:502` | `_update_status` | Dump::INDENT2 | `tmp_path.write_text(json.dumps(data, indent=2), encoding="utf-8")` | |
+| `builder/_interview_extractor.py:197` | `InterviewExtractor._build_extraction_prompt` | Dump::INDENT2 | `lines.append(json.dumps(raw_answers, indent=2))` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `campaign/_folder.py:466` | `_write_status_atomic` | Dump::INDENT2 | `tmp_path.write_text(json.dumps(data, indent=2), encoding="utf-8")` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `campaign/_folder.py:502` | `_update_status` | Dump::INDENT2 | `tmp_path.write_text(json.dumps(data, indent=2), encoding="utf-8")` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
 | `domain/model_capability.py:327` | `_canonical_bytes` | Dump::CANONICAL + allow_nan= | `return json.dumps( value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False, ).encode("utf-8")` | `sylvia-domain` session_vectors |
 | `domain/package_library.py:573` | `canonical_json_bytes` | Dump::CANONICAL + allow_nan= | `return json.dumps( thaw_json_value(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False, ).encode("utf-8")` | `sylvia-domain` identity_vectors |
 | `domain/package_library.py:1480` | `validate_content_declaration_links` | Dump::DEFAULT | `detail = json.dumps(sorted(linked - local)[:8])` | `sylvia-domain` manifest_vectors |
@@ -31,11 +31,11 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `domain/session.py:222` | `campaign_plan_payload_sha256` | Dump::CANONICAL + allow_nan= | `encoded = json.dumps( payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False, ).encode("utf-8")` | `sylvia-domain` session_vectors |
 | `domain/session.py:290` | `agent_session_payload_sha256` | Dump::CANONICAL + allow_nan= | `encoded = json.dumps( { "session_id": record.session_id, "campaign_id": record.campaign_id, "role": record.role.value, "provider_id": record.provid...` | `sylvia-domain` session_vectors |
 | `domain/session.py:488` | `builder_chat_payload_sha256` | Dump::CANONICAL + allow_nan= | `encoded = json.dumps( { "session": agent_session_payload_sha256(record.session), "display_name": record.display_name, "created_ordinal": record.cre...` | `sylvia-domain` session_vectors |
-| `state/_changelog.py:111` | `Changelog.append` | Dump::DEFAULT.ascii(false) | `f.write(json.dumps(entry, ensure_ascii=False) + "\n")` | |
-| `state/_changelog.py:146` | `Changelog.append_batch` | Dump::DEFAULT.ascii(false) | `f.write(json.dumps(full_entry, ensure_ascii=False) + "\n")` | |
-| `state/_store.py:179` | `StateStore.create` | Dump::INDENT2.ascii(false) | `json.dump(state, f, indent=2, ensure_ascii=False)` | |
-| `state/_store.py:259` | `StateStore.save` | Dump::INDENT2.ascii(false) | `json.dump(self._data, f, indent=2, ensure_ascii=False)` | |
-| `state/state_api.py:226` | `StateAPI.export_snapshot` | Dump::INDENT2.ascii(false) | `json.dump(snap, f, indent=2, ensure_ascii=False)` | |
+| `state/_changelog.py:111` | `Changelog.append` | Dump::DEFAULT.ascii(false) | `f.write(json.dumps(entry, ensure_ascii=False) + "\n")` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `state/_changelog.py:146` | `Changelog.append_batch` | Dump::DEFAULT.ascii(false) | `f.write(json.dumps(full_entry, ensure_ascii=False) + "\n")` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `state/_store.py:179` | `StateStore.create` | Dump::INDENT2.ascii(false) | `json.dump(state, f, indent=2, ensure_ascii=False)` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `state/_store.py:259` | `StateStore.save` | Dump::INDENT2.ascii(false) | `json.dump(self._data, f, indent=2, ensure_ascii=False)` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `state/state_api.py:226` | `StateAPI.export_snapshot` | Dump::INDENT2.ascii(false) | `json.dump(snap, f, indent=2, ensure_ascii=False)` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
 
 ## Lane 2: Game engine
 
