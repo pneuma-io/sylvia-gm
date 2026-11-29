@@ -679,6 +679,72 @@ fn record_view_bytes(record: &Json) -> usize {
     sylvia_base::pyjson::dump_bytes(record, options).len()
 }
 
+/// `handle_interrupt_provider_stream`: cancel only the live Builder or provider attempt.
+pub async fn handle_interrupt_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    ctx.leases.interrupt_provider_work(&campaign_id, &attempt_id)?;
+    let mut reply = JsonMap::new();
+    reply.insert("status".into(), "interrupted".into());
+    Ok(Json::Object(reply))
+}
+
+/// `handle_disconnect_provider_stream`: `{"disconnect_deadline": ...}`.
+pub async fn handle_disconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let generation = super::sessions::optional_nonnegative_int(params, "attachment_generation")?;
+    let deadline = ctx.leases.disconnect_provider_work(&campaign_id, &attempt_id, generation)?;
+    let mut reply = JsonMap::new();
+    reply.insert("disconnect_deadline".into(), crate::owner_json::float_value(deadline)?);
+    Ok(Json::Object(reply))
+}
+
+/// `handle_provider_stream_heartbeat`: `{"attachment_deadline", "attachment_generation"}`.
+pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let generation = super::sessions::optional_nonnegative_int(params, "attachment_generation")?;
+    let (deadline, generation) = ctx.leases.heartbeat_provider_work(&campaign_id, &attempt_id, generation)?;
+    let mut reply = JsonMap::new();
+    reply.insert("attachment_deadline".into(), crate::owner_json::float_value(deadline)?);
+    reply.insert("attachment_generation".into(), generation.into());
+    Ok(Json::Object(reply))
+}
+
+/// `handle_provider_stream_status`: the loop's saved Builder activity when it is not active,
+/// else the lease's status. A live admitted run can precede its lease or outlive its release, so
+/// only saved terminal evidence completes it.
+pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let session_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let activity =
+        super::sessions::campaign_loop(ctx)?.builder_activity(&session_id, Some(&attempt_id)).await?;
+    if let Some(activity) = &activity {
+        if activity.get("status").and_then(Json::as_str) != Some("active") {
+            return crate::owner_json::json_value(&Json::Object(activity.clone()));
+        }
+    }
+    let mut status = ctx.leases.provider_work_status(&session_id, &attempt_id);
+    if activity.is_some() && status == "completed" {
+        status = "active";
+    }
+    let mut reply = JsonMap::new();
+    reply.insert("status".into(), status.into());
+    Ok(Json::Object(reply))
+}
+
+/// `handle_reconnect_provider_stream`: `{"attachment_generation": ...}`.
+pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = super::campaigns::required(params, "campaign_id")?;
+    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let generation = super::sessions::optional_nonnegative_int(params, "attachment_generation")?;
+    let generation = ctx.leases.reconnect_provider_work(&campaign_id, &attempt_id, generation)?;
+    let mut reply = JsonMap::new();
+    reply.insert("attachment_generation".into(), generation.into());
+    Ok(Json::Object(reply))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

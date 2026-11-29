@@ -286,8 +286,6 @@ struct Owner {
     update_startup: Mutex<Option<AuthorizedStartup>>,
     /// `update_start_confirmed`.
     update_start_confirmed: AtomicBool,
-    /// `supervisor._desktop_update_operation`: the update that has reserved this owner.
-    update_operation: Arc<Mutex<Option<String>>>,
     /// Python's `closing` event, for the updater's `reserved` check.
     closing: Arc<AtomicBool>,
 }
@@ -298,7 +296,7 @@ impl Owner {
         UpdateGates {
             startup_unconfirmed: self.update_startup.lock().expect("update startup lock").is_some()
                 && !self.update_start_confirmed.load(Ordering::SeqCst),
-            reserved_operation: self.update_operation.lock().expect("update reservation lock").clone(),
+            reserved_operation: self.context.leases.desktop_update_operation(),
         }
     }
 
@@ -308,14 +306,13 @@ impl Owner {
         if let Some(service) = &*slot {
             return Arc::clone(service);
         }
-        let (operation, closing) = (Arc::clone(&self.update_operation), Arc::clone(&self.closing));
+        let (leases, closing) = (self.context.leases.clone(), Arc::clone(&self.closing));
         let reserved: crate::desktop_update::service::Reserved = Arc::new(move |identity: &str| {
-            !closing.load(Ordering::SeqCst)
-                && operation.lock().expect("update reservation lock").as_deref() == Some(identity)
+            !closing.load(Ordering::SeqCst) && leases.desktop_update_operation().as_deref() == Some(identity)
         });
-        let operation = Arc::clone(&self.update_operation);
+        let leases = self.context.leases.clone();
         let release: crate::desktop_update::service::Release =
-            Arc::new(move |identity: &str| abort_desktop_update(&operation, identity));
+            Arc::new(move |identity: &str| leases.abort_desktop_update(identity));
         // `bus.backup_database`: the store's coherent online backup, called from the update
         // controller's blocking worker.
         let store = self.context.store.clone();
@@ -335,40 +332,6 @@ impl Owner {
         *slot = Some(Arc::clone(&service));
         service
     }
-}
-
-/// `supervisor.begin_desktop_update(identity)`: reserve an idle owner without stopping work or
-/// changing committed game state. Lane 4's session loop is not in the owner yet, so no
-/// narration lease or provider work can be active here.
-fn begin_desktop_update(
-    operation: &Mutex<Option<String>>,
-    identity: &str,
-) -> Result<(), sylvia_base::CodedError> {
-    let mut operation = operation.lock().expect("update reservation lock");
-    match operation.as_deref() {
-        Some(existing) if existing == identity => Ok(()),
-        Some(_) => Err(sylvia_base::CodedError::new("update_in_progress", "Another update is preparing")),
-        None => {
-            *operation = Some(identity.to_owned());
-            Ok(())
-        }
-    }
-}
-
-/// `supervisor.abort_desktop_update(identity)`: release only the selected reservation.
-fn abort_desktop_update(
-    operation: &Mutex<Option<String>>,
-    identity: &str,
-) -> Result<(), sylvia_base::CodedError> {
-    let mut operation = operation.lock().expect("update reservation lock");
-    if operation.as_deref() != Some(identity) {
-        return Err(sylvia_base::CodedError::new(
-            "stale_update_operation",
-            "This update reservation is stale",
-        ));
-    }
-    *operation = None;
-    Ok(())
 }
 
 /// `run_recovery(launch, ...)`: an interrupted update met a native update context, so this
@@ -462,7 +425,6 @@ async fn serve(
         update_installation: installation,
         update_startup: Mutex::new(startup),
         update_start_confirmed: AtomicBool::new(false),
-        update_operation: Arc::new(Mutex::new(None)),
         closing: Arc::clone(&replies.closing),
     });
     // Python's `application_owner.prepare_new_campaign_storage()`, after diagnostics opened, then
@@ -665,10 +627,12 @@ async fn serve(
         updates.close().await;
     }
     display_reads.close().await;
-    // `supervisor.shutdown()`: `owner.close()` (lane 3's `close_owner`) drains the running
+    // `supervisor.shutdown()`: refuse new work, cancel each provider stream and interrupt each
+    // tracked narration, then `owner.close()` (lane 3's `close_owner`) drains the running
     // operations, interrupts every live narration attempt, clears the owner's memory and closes
     // the store. It runs here, outside any held operation, before the workers are joined, as in
-    // Python. Narration leases and provider-work cancellation come with lease tracking (T5).
+    // Python.
+    owner.context.leases.shutdown().await;
     if let Err(error) = sylvia_app::authority::owner_close::close_owner(&owner.context.store).await {
         // `except Exception: logger.warning("Owner close raised during shutdown")`.
         let _ = error;
@@ -719,7 +683,7 @@ fn update_lifecycle(
             if let Some(updates) = &updates {
                 updates.abort_preparation(&identity)?;
             }
-            abort_desktop_update(&owner.update_operation, &identity)?;
+            owner.context.leases.abort_desktop_update(&identity)?;
             return Ok("aborted");
         }
         if busy || updates.as_ref().is_some_and(|updates| updates.preparing()) {
@@ -729,10 +693,10 @@ fn update_lifecycle(
             ));
         }
         if method == "desktop_update_reserve" {
-            begin_desktop_update(&owner.update_operation, &identity)?;
+            owner.context.leases.begin_desktop_update(&identity)?;
             return Ok("reserved");
         }
-        let reserved = owner.update_operation.lock().expect("update reservation lock").clone();
+        let reserved = owner.context.leases.desktop_update_operation();
         if reserved.as_deref() == Some(identity.as_str()) {
             if let Some(updates) = &updates {
                 updates.arm_shutdown(&identity)?;
@@ -1028,11 +992,13 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
     if store.narration().set_disconnect_grace(crate::run::DEFAULT_DISCONNECT_GRACE_SECONDS).is_err() {
         return Err(LaunchFailure::Other);
     }
-    // `CampaignSessionLoop(owner, ...)`: the GM turn's owner reads, which also execute its
-    // mechanics. The lifecycle hooks are the supervisor's, ported with the narration stream.
+    // `CampaignSessionLoop(owner, on_narration_started=supervisor.track_narration_attempt, ...)`:
+    // the GM turn's owner reads, which also execute its mechanics, with the supervisor's leases
+    // as its lifecycle hooks.
+    let leases = crate::leases::Leases::with_defaults(store.clone());
     let campaign_loop = Arc::new(sylvia_agent::session_loop::campaign::CampaignSessionLoop::new(
         Arc::new(crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone())),
-        sylvia_agent::session_loop::campaign::LoopHooks::default(),
+        leases.loop_hooks(),
     ));
     let context = DispatchContext {
         owner_id,
@@ -1040,6 +1006,7 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
         handshake_verified: true,
         method: String::new(),
         gm_system_prompt: None,
+        leases,
         store,
         providers: Some(providers),
         session_loop: None,

@@ -1598,21 +1598,7 @@ pub async fn handle_player_projection_page(ctx: &DispatchContext, params: &JsonM
     )
     .await
     .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
-    let items = projections
-        .iter()
-        .map(|item| {
-            let mut value = JsonMap::new();
-            value.insert("kind".into(), item.kind.as_str().into());
-            value.insert("sequence".into(), item.sequence.map_or(Json::Null, Json::from));
-            value.insert("text".into(), item.text.clone().map_or(Json::Null, Json::from));
-            value.insert("safe_payload".into(), Json::Object(item.safe_payload.clone()));
-            value.insert("collapsed_by_default".into(), item.collapsed_by_default.into());
-            value.insert("provisional".into(), item.provisional.into());
-            value.insert("action_id".into(), item.action_id.clone().map_or(Json::Null, Json::from));
-            value.insert("attempt_id".into(), item.attempt_id.clone().map_or(Json::Null, Json::from));
-            Json::Object(value)
-        })
-        .collect();
+    let items = projections.iter().map(crate::owner_json::player_projection_value).collect();
     crate::owner_json::json_value(&Json::Array(items))
 }
 
@@ -1863,6 +1849,7 @@ mod tests {
             handshake_verified: true,
             method: String::new(),
             gm_system_prompt: None,
+            leases: crate::leases::Leases::with_defaults(store.clone()),
             store,
             providers: None,
             session_loop: None,
@@ -2041,6 +2028,7 @@ mod tests {
             handshake_verified: true,
             method: String::new(),
             gm_system_prompt: None,
+            leases: crate::leases::Leases::with_defaults(store.clone()),
             store,
             providers: None,
             session_loop: None,
@@ -2155,6 +2143,7 @@ mod tests {
             handshake_verified: true,
             method: String::new(),
             gm_system_prompt: None,
+            leases: crate::leases::Leases::with_defaults(store.clone()),
             store,
             providers: None,
             session_loop: None,
@@ -2292,6 +2281,7 @@ mod tests {
                 handshake_verified: true,
                 method: String::new(),
                 gm_system_prompt: None,
+                leases: crate::leases::Leases::with_defaults(store.clone()),
                 store,
                 providers: None,
                 session_loop: None,

@@ -112,6 +112,8 @@ rustix.workspace = true
 [dev-dependencies]
 flate2.workspace = true
 rcgen.workspace = true
+# Paused time for the lease timers.
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

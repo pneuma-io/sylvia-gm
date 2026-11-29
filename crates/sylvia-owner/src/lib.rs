@@ -23,6 +23,7 @@ pub mod diagnostics;
 pub mod dictation;
 pub mod dispatch;
 pub mod display_reads;
+pub mod leases;
 pub mod owner_json;
 pub mod owner_reads;
 pub mod preflight;
