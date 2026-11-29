@@ -440,6 +440,7 @@
      "description": "Move existing quantities after holding updates. Omit owner_id for loans/storage/returns; supply it only for an explicit ownership change. Partial moves need a different destination_id."
     }
    }
-  }
+  },
+  "fixed_plan_item_description": "Exact private Campaign Plan item identity from the current choices record."
  }
 }

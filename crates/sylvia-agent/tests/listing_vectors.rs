@@ -4,7 +4,8 @@
 //! `StatelessMcpMechanics._list_tools` call of the `ruleless-turn` and `srd-mechanics-turn`
 //! turns, and the first listing with a session repeated with variants (probe catalog tools for
 //! the schema projection and exposure, castable spells, no session, readable and structured
-//! Plans, every Campaign File note type, refusals). Rust is answered every owner call Python's
+//! Plans, every Campaign File note type, refusals, and the fixed list over the probe catalog,
+//! the exposure probe, every note type and no session). Rust is answered every owner call Python's
 //! listing made, in order, the Full Audit record among them; its tools must be Python's, byte
 //! for byte, and a refusal Python's.
 
@@ -65,12 +66,6 @@ async fn tool_listings_match_python() {
             case["fixed"].as_bool().unwrap(),
         )
         .await;
-        if case["fixed"] == true {
-            // The fixed list is the context ledger's (L4): not ported yet.
-            let error = result.expect_err(&name);
-            assert_eq!(error.code, "rust_port_pending", "{name}");
-            continue;
-        }
         if let Some(raised) = case.get("raised") {
             let error = result.expect_err(&format!("{name}: Python raised {raised}"));
             assert_eq!(error.message, raised["message"].as_str().unwrap(), "{name}");
@@ -123,6 +118,11 @@ async fn tool_listings_match_python() {
         "invalid_property",
         "invalid_derivation",
         "fixed",
+        "fixed_probe_tools",
+        "fixed_probe_exposure",
+        "fixed_every_note",
+        "fixed_no_session",
+        "fixed_unsorted",
     ] {
         assert!(seen.contains(expected), "no {expected} case");
     }

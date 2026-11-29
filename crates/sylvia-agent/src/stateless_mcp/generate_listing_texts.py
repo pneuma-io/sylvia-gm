@@ -17,7 +17,8 @@ Read back from `agent/_stateless_mcp.py`, never retyped:
   `"__ITEMS__"`), the operations
   and their collections (`_CAMPAIGN_FILE_COLLECTIONS`), and `_narrative_input_schema` for each
   note type with no campaign-specific choices (`items`), plus the `act_id` property a scene gets
-  when the Plan has acts, and `inventory_update_schema()`.
+  when the Plan has acts, `inventory_update_schema()`, and the plan item description
+  `_fixed_campaign_file_schema` gives the fixed list.
 
 Reference tooling for the port; retired with the Python source.
 """
@@ -119,6 +120,8 @@ def campaign_file() -> dict[str, object]:
                   for operation in narrative_operations},
         "scene_act": act,
         "inventory": mcp.inventory_update_schema(),
+        "fixed_plan_item_description": mcp._fixed_campaign_file_schema({"operations": []})[
+            "properties"]["plan_progress"]["items"]["properties"]["plan_item_id"]["description"],
     }
 
 
