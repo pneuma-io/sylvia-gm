@@ -65,6 +65,25 @@ def checkpoint(database: Path) -> None:
     connection.close()
 
 
+def owner_call(owner: AuthorityOwner, request: dict[str, object]) -> object:
+    """The step's owner call: `player_action`, or (`op`) `panel_action_receipt` or
+    `player_action_availability`, which only read."""
+    op = request.get("op", "player_action")
+    fields = {key: value for key, value in request.items() if key != "op"}
+    if op == "receipt":
+        source = fields["source"]
+        return owner.panel_action_receipt(
+            campaign_id=fields["campaign_id"], surface_id=source["surface_id"],  # type: ignore[index]
+            panel_action_id=source["action_id"], operation_id=fields["operation_id"],  # type: ignore[index]
+            expected_revision=fields["expected_revision"], selection=fields["selection"],
+            session_id=fields["session_id"])
+    if op == "availability":
+        return owner.player_action_availability(
+            campaign_id=fields["campaign_id"], expected_revision=fields["expected_revision"],
+            requests=fields["requests"])
+    return owner.player_action(**fields)
+
+
 def card_request(**changes: object) -> dict[str, object]:
     request: dict[str, object] = {
         "campaign_id": "campaign", "session_id": "gm", "operation_id": "card-move", "expected_revision": 1,
@@ -90,9 +109,9 @@ def main() -> None:
             def click(name: str, request: dict[str, object], holding: str | None = None) -> object:
                 def call() -> object:
                     if holding is None:
-                        return owner.player_action(**request)
+                        return owner_call(owner, request)
                     with owner.agent_session_work(holding):
-                        return owner.player_action(**request)
+                        return owner_call(owner, request)
 
                 answer = None
                 try:
@@ -104,6 +123,14 @@ def main() -> None:
                 runs.append({"name": name, "request": request, "holding_session": holding, "outcome": outcome})
                 return answer
 
+            card = {"kind": "result_card", "action_id": "move", "button_index": 0}
+            checks = {"op": "availability", "campaign_id": "campaign", "expected_revision": 1, "requests": [
+                {"source": card, "selection": None},
+                {"source": {**card, "button_index": 3}, "selection": None},
+                {"source": card, "selection": {"actor": "other"}},
+                {"source": {"kind": "result_card", "action_id": "elsewhere", "button_index": 0}, "selection": None}]}
+            click("the card's checks", checks)
+            click("the card's checks while the GM session holds campaign work", checks, holding="gm")
             preview = click("the card's preview", card_request(preview_only=True))
             token = preview["confirmation"]  # type: ignore[index]
             click("a click without confirming", card_request())
