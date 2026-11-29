@@ -13,6 +13,7 @@
 
 pub mod actor;
 pub mod decisions;
+pub mod loader;
 pub mod narration;
 pub mod round;
 pub mod state;

@@ -313,13 +313,16 @@ impl ProviderSessionAdapter {
             })
         };
 
+        // The hooks live in the working context the adapter keeps, so they hold the adapter
+        // weakly: a strong reference would keep the adapter, and with it the owner's store, alive
+        // forever. A round's stream holds the adapter while the request runs.
         let finalize = {
-            let (adapter, input, ledger) = (Arc::clone(self), input.clone(), Arc::clone(&ledger));
+            let (adapter, input, ledger) = (Arc::downgrade(self), input.clone(), Arc::clone(&ledger));
             let (canonical, plan, measured, rejection) =
                 (Arc::clone(&canonical), Arc::clone(&plan), Arc::clone(&measured), Arc::clone(&rejection));
             let (bridge, owner, transport) = (Arc::clone(&bridge), owner.clone(), transport.clone());
             Arc::new(move |projected: Vec<JsonMap>, tools: Option<Vec<Json>>| {
-                let (adapter, input, ledger) = (Arc::clone(&adapter), input.clone(), Arc::clone(&ledger));
+                let (adapter, input, ledger) = (Weak::clone(&adapter), input.clone(), Arc::clone(&ledger));
                 let (canonical, plan, measured, rejection) = (
                     Arc::clone(&canonical),
                     Arc::clone(&plan),
@@ -328,6 +331,9 @@ impl ProviderSessionAdapter {
                 );
                 let (bridge, owner, transport) = (Arc::clone(&bridge), owner.clone(), transport.clone());
                 Box::pin(async move {
+                    let adapter = adapter.upgrade().ok_or_else(|| {
+                        ProviderError::new(ErrorKind::Internal, "provider session adapter closed")
+                    })?;
                     let held = lock(&measured).take();
                     let commits = lock(&ledger).commits;
                     let frame = match held {
@@ -357,9 +363,15 @@ impl ProviderSessionAdapter {
                             set_ledger_request(Some(format!("audit-{}", adapter.uuid_hex())))
                         }
                         Some("claude_code") => {
-                            let route =
-                                claude_native_route(&ledger, &frame, &bridge, committed, &owner, &adapter)
-                                    .map_err(|error| domain_failure(&rejection, &error))?;
+                            let route = claude_native_route(
+                                &ledger,
+                                &frame,
+                                &bridge,
+                                committed,
+                                &owner,
+                                &adapter.ids,
+                            )
+                            .map_err(|error| domain_failure(&rejection, &error))?;
                             set_native_route(Some(route));
                         }
                         _ => {}
@@ -422,7 +434,7 @@ fn claude_native_route(
     bridge: &Arc<CheckpointBridge>,
     committed: u64,
     owner: &JsonMap,
-    adapter: &Arc<ProviderSessionAdapter>,
+    ids: &Arc<dyn Fn() -> String + Send + Sync>,
 ) -> Result<NativeRoute, DomainError> {
     let state = frame.state.clone();
     let inputs = native_inputs(&state)?;
@@ -436,22 +448,17 @@ fn claude_native_route(
         .into_iter()
         .filter_map(|(key, answer)| usize::try_from(key).ok().map(|key| (key, Json::Object(answer))))
         .collect();
-    let (ledger, bridge, owner, adapter) =
-        (Arc::clone(ledger), Arc::clone(bridge), owner.clone(), Arc::clone(adapter));
+    let (ledger, bridge, owner, ids) =
+        (Arc::clone(ledger), Arc::clone(bridge), owner.clone(), Arc::clone(ids));
     let state = Arc::new(state);
     let on_collected = Arc::new(move |result: NativeCollection| {
-        let (ledger, bridge, owner, adapter, state) = (
-            Arc::clone(&ledger),
-            Arc::clone(&bridge),
-            owner.clone(),
-            Arc::clone(&adapter),
-            Arc::clone(&state),
-        );
+        let (ledger, bridge, owner, ids, state) =
+            (Arc::clone(&ledger), Arc::clone(&bridge), owner.clone(), Arc::clone(&ids), Arc::clone(&state));
         Box::pin(async move {
             let owner = Json::Object(owner);
             let payload = native_record(
                 &state,
-                &adapter.uuid_hex(),
+                &ids(),
                 Some(&owner),
                 boundary,
                 result.status,

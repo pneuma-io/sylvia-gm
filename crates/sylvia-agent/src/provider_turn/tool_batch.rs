@@ -8,14 +8,16 @@
 //! Legacy routes only, as [`super::tool_checks`]: the fixed tool list and the tool loader act
 //! only in context-ledger mode.
 
+use super::loader::{
+    loader_mechanic_names, read_loader_mechanic, refuse_unread_mechanic, unwrap_loader_call,
+};
 use super::state::{ProviderTurnState, ToolCallAssembly};
 use super::tool_checks::{
-    load_arguments, loader_route_pending, prepare_campaign_file_revision, read_selected_arguments,
-    record_campaign_file_rejection, record_fixed_tool_refusal, record_missing_tool_fields,
-    record_unchanged_campaign_file, record_updated_campaign_file, refuse_unread_mechanic,
-    reject_invalid_revision, reject_invalid_tool_json, reject_ruleless_mechanics, reject_unavailable_tool,
-    restore_unchanged_narration, settle_campaign_file_narration, unwrap_loader_calls,
-    unwrap_selected_arguments, validate_revision_speakers,
+    load_arguments, prepare_campaign_file_revision, read_selected_arguments, record_campaign_file_rejection,
+    record_fixed_tool_refusal, record_missing_tool_fields, record_unchanged_campaign_file,
+    record_updated_campaign_file, reject_invalid_revision, reject_invalid_tool_json,
+    reject_ruleless_mechanics, reject_unavailable_tool, restore_unchanged_narration,
+    settle_campaign_file_narration, unwrap_selected_arguments, validate_revision_speakers,
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
@@ -118,7 +120,14 @@ pub async fn prepare_tool_batch(
         }
         set_assembly(state, keys[position], position, assembly)?;
     }
-    unwrap_loader_calls(adapter, input)?;
+    // `unwrap_loader_calls(...)`: on the loader, a `call_mechanic` call as the mechanic it names.
+    if let Some(names) = loader_mechanic_names(adapter, input) {
+        for (position, key) in keys.iter().enumerate() {
+            let assembly = state.locals.ordered.get()?[position].clone();
+            let unwrapped = unwrap_loader_call(&names, state, &assembly)?;
+            set_assembly(state, *key, position, unwrapped)?;
+        }
+    }
     for (position, key) in keys.iter().enumerate() {
         let mut assembly = state.locals.ordered.get()?[position].clone();
         if let Some((name, _)) = resolve_provider_tool_alias(&assembly.name, state.locals.aliases.get()?) {
@@ -436,8 +445,12 @@ pub async fn execute_tool_batch(
             read_session_history(adapter, state, input, turn_id)?;
             continue;
         }
-        // The loader's own reader serves only the loader's route (L4b-2).
-        loader_route_pending(adapter, input)?;
+        if assembly.name == crate::tool_loader::READER_NAME
+            && loader_mechanic_names(adapter, input).is_some()
+            && read_loader_mechanic(adapter, state, input)?
+        {
+            continue;
+        }
         // A spell-value read the loader leaves to a contract tool's own reader (#65).
         if assembly.name == ARGUMENTS_TOOL_NAME {
             read_selected_arguments(adapter, state, input, turn_id)?;
@@ -450,7 +463,7 @@ pub async fn execute_tool_batch(
         };
         let (alias, tool): (String, _) = (alias.to_string(), tool.clone());
         state.locals.catalog_tool.set(tool.clone());
-        if refuse_unread_mechanic(adapter, input)? {
+        if refuse_unread_mechanic(adapter, state, input, &alias, turn_id)? {
             continue;
         }
         if tool_call_needs_fresh_catalog(state, position as i64)? {

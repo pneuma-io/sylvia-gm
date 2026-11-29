@@ -6,10 +6,8 @@
 //! `execute_action_sequence_call`) are T3b.
 //!
 //! In context-ledger mode the fixed and one-list settings change the refusals: the one-list
-//! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]). Sylvia's tool
-//! loader (`call_mechanic`, `read_tool_arguments` for a listed mechanic) is L4b-2: until it is
-//! ported the loader helpers take their answer for a route without the loader, and
-//! [`loader_route_pending`] refuses a request on the loader's route.
+//! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]), and on Sylvia's
+//! tool loader its own refusal ([`super::loader::reject_loader_call`]).
 
 use super::state::ProviderTurnState;
 use crate::argument_contracts::{
@@ -38,29 +36,12 @@ fn texts() -> &'static Json {
 }
 
 /// One exported instruction (`generate_tool_batch_texts.py`).
-fn instruction(key: &str) -> &'static str {
+pub(crate) fn instruction(key: &str) -> &'static str {
     texts()["instructions"][key].as_str().unwrap_or_else(|| panic!("no exported instruction {key}"))
 }
 
 fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
-}
-
-/// Whether Sylvia's tool loader serves this request (`loader_mechanic_names(...) is not None`
-/// on a ledger with mechanic names): it is L4b-2, so such a request is refused until then.
-pub fn loader_route_pending(
-    adapter: &ProviderSessionAdapter,
-    input: &SessionProviderInput,
-) -> CodedResult<()> {
-    if adapter.deferred_tool_list() == Some(crate::context_ledger::LOADER_DEFERRAL)
-        && adapter.ledger_active(input)
-    {
-        return Err(CodedError::new(
-            "rust_port_pending",
-            "The Rust owner does not run Sylvia's tool loader yet (agent/_tool_loader.py).",
-        ));
-    }
-    Ok(())
 }
 
 /// `record_fixed_tool_refusal(...)`: count each refused call once; the same category also stays
@@ -101,30 +82,6 @@ pub fn tool_name_of(tool: &JsonMap) -> String {
     }
 }
 
-/// `unwrap_loader_calls(...)`: on a legacy route the loader's names are `None`, so nothing.
-pub fn unwrap_loader_calls(
-    adapter: &ProviderSessionAdapter,
-    input: &SessionProviderInput,
-) -> CodedResult<()> {
-    loader_route_pending(adapter, input)
-}
-
-/// `refuse_unread_mechanic(...)`: on a legacy route there is no loader, so `False`.
-pub fn refuse_unread_mechanic(
-    adapter: &ProviderSessionAdapter,
-    input: &SessionProviderInput,
-) -> CodedResult<bool> {
-    loader_route_pending(adapter, input).map(|()| false)
-}
-
-/// `read_loader_mechanic(...)`: on a legacy route there is no loader, so `False`.
-pub fn read_loader_mechanic(
-    adapter: &ProviderSessionAdapter,
-    input: &SessionProviderInput,
-) -> CodedResult<bool> {
-    loader_route_pending(adapter, input).map(|()| false)
-}
-
 /// Record the current call's result and, for a refusal, its failure.
 fn leave_result(state: &mut ProviderTurnState, result: JsonMap, failed: bool) -> CodedResult<()> {
     let call_id = state.locals.assembly.get()?.call_id.clone();
@@ -143,7 +100,14 @@ pub fn reject_unavailable_tool(
     input: &SessionProviderInput,
     turn_id: &str,
 ) -> CodedResult<()> {
-    loader_route_pending(adapter, input)?;
+    if let Some(names) = super::loader::loader_mechanic_names(adapter, input) {
+        super::loader::reject_loader_call(&names, state)?;
+        let call_id = state.locals.assembly.get()?.call_id.clone();
+        state.locals.local_tool_failures.get_mut()?.insert(call_id);
+        let invalid = state.locals.assembly.get()?.name == crate::tool_loader::MECHANIC_TOOL_NAME;
+        let reason = if invalid { "mechanic_call_invalid" } else { "not_callable" };
+        return record_fixed_tool_refusal(adapter, state, input, turn_id, reason);
+    }
     let requested = state.locals.assembly.get()?.name.clone();
     let available: Vec<Json> = state
         .locals

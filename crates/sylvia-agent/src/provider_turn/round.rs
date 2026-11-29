@@ -543,10 +543,11 @@ pub async fn stream_provider_round(
     }
     if state.locals.assemblies.get()?.is_empty() && *state.locals.provider_tool_call_required.get()? {
         let encoded = state.locals.assistant_text.get()?.concat();
-        let normalized =
+        let mut normalized =
             forced_single_tool_call_from_json(&encoded, state.locals.aliases.get()?, || adapter.uuid_hex());
-        // `loader_text_call` answers only for Sylvia's tool loader, which serves ledger mode
-        // alone, so a legacy round never has one.
+        if normalized.is_none() && state.locals.native_assistant_content.get()?.is_none() {
+            normalized = super::loader::loader_text_call(adapter, state, input, &encoded)?;
+        }
         if let Some(normalized) = normalized {
             let native_content = state.locals.native_assistant_content.value()?;
             let normalized_native =
