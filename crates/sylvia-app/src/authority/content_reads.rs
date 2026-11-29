@@ -413,7 +413,7 @@ pub(super) fn retained_preparation(
 
 /// `_exact_setting_knowledge(identity)`: one exact bounded Setting artifact's facts and private
 /// references.
-fn exact_setting_knowledge(
+pub(super) fn exact_setting_knowledge(
     store: &AuthorityStore,
     identity: (&str, &str, &str),
 ) -> StoreResult<(Vec<JsonMap>, Vec<String>)> {
@@ -521,8 +521,23 @@ pub(super) fn campaign_secret_catalog(
     campaign_id: &str,
     plan: &JsonMap,
 ) -> StoreResult<Vec<JsonMap>> {
+    campaign_secret_catalog_with(store, campaign_id, plan, None)
+}
+
+/// `_campaign_secret_catalog(campaign_id, plan, setting_facts=...)`: with `setting_facts` given,
+/// those facts stand in for the campaign's own Setting knowledge (the rules update checks a
+/// candidate's).
+pub(super) fn campaign_secret_catalog_with(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    plan: &JsonMap,
+    setting_facts: Option<Vec<JsonMap>>,
+) -> StoreResult<Vec<JsonMap>> {
     let plan = retained_preparation(store, campaign_id, plan)?;
-    let (setting_facts, _) = campaign_setting_knowledge(store, campaign_id, &plan)?;
+    let setting_facts = match setting_facts {
+        Some(facts) => facts,
+        None => campaign_setting_knowledge(store, campaign_id, &plan)?.0,
+    };
     // `{str(item["id"]): item ...}`, sorted for the remainder.
     let mut remaining: BTreeMap<String, JsonMap> = BTreeMap::new();
     for fact in setting_facts {
