@@ -1,0 +1,510 @@
+{
+ "python": "3.12",
+ "owner_id": "builder-publication-vectors",
+ "setup": {
+  "agent_sessions": [
+   [
+    "session-campaign-ruleset",
+    "campaign-builder",
+    "builder",
+    "standin",
+    "standin/model",
+    "active",
+    null,
+    "BUILD RULESET",
+    "[]",
+    "60ff0c3a225729457609c03bcb68fc15b3c6da91ab3f23163b0ba5d3dfbac040",
+    null,
+    null
+   ],
+   [
+    "session-child",
+    "campaign-builder",
+    "builder",
+    "standin",
+    "standin/model",
+    "active",
+    "session-campaign-ruleset",
+    "BUILD RULESET",
+    "[\"mechanics\"]",
+    "7ba760167250ce2adf391587ebca13969db9fa84dd78eb3e0ef8cf95aca855c4",
+    null,
+    null
+   ],
+   [
+    "session-dm",
+    "campaign-dm",
+    "dm",
+    "standin",
+    "standin/model",
+    "active",
+    null,
+    null,
+    "[]",
+    "31adef9c1c4262402abb103357ef8bcbc239eeb8342a81490fbde2b61d4d9ada",
+    null,
+    null
+   ]
+  ],
+  "campaign_lifecycle_state": [
+   [
+    "campaign-builder",
+    "builder",
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "campaign-dm",
+    "dm",
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "campaign_locks": [
+   [
+    "lock-74bb450b7d7f7f8e3da83baadd950438dab3818e",
+    "campaign-builder",
+    "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "available",
+    null,
+    0
+   ],
+   [
+    "lock-6a0b64be5d1d2ff3793137794d1a6544ea8d3219",
+    "campaign-dm",
+    "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "available",
+    null,
+    0
+   ]
+  ],
+  "campaign_revisions": [
+   [
+    "campaign-builder",
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "campaign-dm",
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "campaigns": [
+   [
+    "campaign-builder",
+    "Publication campaign-builder",
+    "active",
+    "builder",
+    0,
+    "[]",
+    "lock-74bb450b7d7f7f8e3da83baadd950438dab3818e"
+   ],
+   [
+    "campaign-dm",
+    "Publication campaign-dm",
+    "active",
+    "dm",
+    0,
+    "[]",
+    "lock-6a0b64be5d1d2ff3793137794d1a6544ea8d3219"
+   ]
+  ],
+  "standalone_builder_chats": [
+   [
+    "session-standalone",
+    "standin",
+    "standin/model",
+    "active",
+    "Standalone",
+    1,
+    "1fc646a40f63dbd7dd18dc0289c0bc9724e298cb205902d6e28db918ef17fd9d",
+    null,
+    null
+   ],
+   [
+    "session-stopped",
+    "standin",
+    "standin/model",
+    "stopped",
+    "Stopped",
+    2,
+    "26c1a0cc7309f61fa044cae5105ab6ef5e84f256809c790a132e9e7fa472a13f",
+    null,
+    null
+   ]
+  ],
+  "turns": [
+   [
+    "campaign-builder",
+    "turn-campaign-builder",
+    "open",
+    0
+   ],
+   [
+    "campaign-dm",
+    "turn-campaign-dm",
+    "open",
+    0
+   ]
+  ]
+ },
+ "cases": [
+  {
+   "name": "unknown session",
+   "session_id": "session-missing",
+   "install_id": "install-unknown",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Agent session is unavailable",
+    "code": "session_unavailable",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "DM session",
+   "session_id": "session-dm",
+   "install_id": "install-dm",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Builder package publication source is not authoritative",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "child Builder session",
+   "session_id": "session-child",
+   "install_id": "install-child",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Builder package publication source is not authoritative",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "stopped Builder chat",
+   "session_id": "session-stopped",
+   "install_id": "install-stopped",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Builder package publication source is not authoritative",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "standalone chat",
+   "session_id": "session-standalone",
+   "install_id": "install-standalone",
+   "outcome": {
+    "ok": [
+     "candidate-install-standalone",
+     "install-standalone",
+     "validated",
+     "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82"
+    ]
+   }
+  },
+  {
+   "name": "campaign Builder",
+   "session_id": "session-campaign-ruleset",
+   "install_id": "install-campaign",
+   "outcome": {
+    "ok": [
+     "candidate-install-campaign",
+     "install-campaign",
+     "validated",
+     "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82"
+    ]
+   }
+  },
+  {
+   "name": "standalone chat again",
+   "session_id": "session-standalone",
+   "install_id": "install-standalone",
+   "outcome": {
+    "error": "IdempotencyConflict",
+    "message": "Install identity is already terminal",
+    "code": "idempotency_conflict",
+    "diagnostics": []
+   }
+  }
+ ],
+ "run": {
+  "package_blob_chunks": [
+   [
+    "725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba",
+    0,
+    1010,
+    "725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba",
+    {
+     "blob": "7b226578636c7573696f6e73223a5b5d2c22666f726d61745f6964223a2273796c7669612d676d2d7061636b6167652d636f6e74656e742d6465636c61726174696f6e73222c22666f726d61745f76657273696f6e223a312c22696e636c7573696f6e73223a5b7b22636c617373696669636174696f6e73223a5b2273796c7669615f676d5f696d706c656d656e746174696f6e225d2c22646973706f736974696f6e223a22696e636c756465645f6d656368616e6963616c222c2265766964656e6365223a7b227465737473223a5b5d7d2c2266616d696c79223a2272756c657365742d72756e74696d65222c226964223a226578616d706c652e636f696e2d72756c65732e67616d65706c61792d72756e74696d65222c226b696e64223a2272756c657365745f72756e74696d65222c226c696e6b73223a7b22617274696661637473223a5b2272756e74696d652f72756c657365742e79616d6c222c22737570706f72742f67616d65706c61792d7265736f6c7574696f6e2e6a736f6e225d2c226361706162696c6974696573223a5b226578616d706c652e636f696e2d72756c65732e666c6970225d2c226d656368616e696373223a5b5d2c2270726f63656475726573223a5b5d2c2270726f6d70745f667261676d656e7473223a5b5d2c22736368656d6173223a5b226578616d706c652e636f696e2d72756c65732e636861726163746572225d2c2273746174655f6e616d65737061636573223a5b5d2c22746f6f6c73223a5b22666c69705f636f696e225d2c2275695f7375726661636573223a5b5d7d2c22736f7572636573223a5b5d7d5d2c2273636f7065223a7b22636c61696d5f737461747573223a224e4f545f434f4d504c455445222c2273636f70655f6964223a226578616d706c652e636f696e2d72756c65732e67616d65706c6179222c2273636f70655f6b696e64223a22626f756e6465645f7061636b616765222c22736f757263655f626f756e646172795f72656673223a5b5d7d2c22736f757263655f617574686f726974696573223a5b7b22636f6e74656e745f736861323536223a2235623766356138646163373139366135346465623763353934373463303837353634373734626166396339343562663834313536643562633962336436323036222c22646f63756d656e745f6964223a226578616d706c652e636f696e2d72756c65732e72756c657365742d736f75726365222c226964223a226578616d706c652e636f696e2d72756c65732e736f75726365222c226c6963656e73655f6964223a224e4f415353455254494f4e222c226d656469615f74797065223a226170706c69636174696f6e2d79616d6c222c2276657273696f6e223a22312e302e30227d5d7d"
+    }
+   ],
+   [
+    "ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa",
+    0,
+    324,
+    "ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa",
+    {
+     "blob": "73796c7669615f676d5f72756e74696d653a0a2020666f726d61743a20310a202073746174655f6e616d6573706163653a206578616d706c652e636f696e2d72756c65730a66656174757265733a207b7d0a6162696c69746965733a207b7d0a746f6f6c733a0a2020666c69705f636f696e3a0a202020206465736372697074696f6e3a20466c6970206120636f696e2e0a20202020706172616d65746572733a205b5d0a202020207072655f636f6e646974696f6e733a205b5d0a20202020656666656374733a0a202020202d20646963653a0a202020202020202065787072657373696f6e3a203164320a20202020202073746f72655f61733a205f726573756c740a202020206e61727261746976653a207b7d0a70726f636564757265733a207b7d0a646566696e6974696f6e733a207b7d0a6e61727261746976653a207b7d0a"
+    }
+   ],
+   [
+    "38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0",
+    0,
+    239,
+    "38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0",
+    {
+     "blob": "7b22666f726d61745f6964223a2273796c7669612d676d2d67616d65706c61792d737570706f7274222c22666f726d61745f76657273696f6e223a312c227265636f726473223a5b7b2264657465726d696e69737469635f70617274223a6e756c6c2c2267616d65706c61795f7265736f6c7574696f6e223a22656e67696e655f66616d696c79222c22676d5f70617274223a6e756c6c2c226964223a22616374696f6e2e666c69705f636f696e222c226d656368616e69635f66616d696c79223a22666c6970222c227265666572656e63655f617661696c6162696c697479223a22696e636c75646564227d5d7d"
+    }
+   ]
+  ],
+  "package_blobs": [
+   [
+    "725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba",
+    1010,
+    1
+   ],
+   [
+    "ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa",
+    324,
+    1
+   ],
+   [
+    "38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0",
+    239,
+    1
+   ]
+  ],
+  "package_candidate_memberships": [
+   [
+    "candidate-install-standalone",
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80"
+   ],
+   [
+    "candidate-install-campaign",
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80"
+   ]
+  ],
+  "package_candidates": [
+   [
+    "candidate-install-standalone",
+    "install-standalone",
+    "validated",
+    "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82",
+    "{\"code\":\"validated\",\"label\":\"Package candidate validated\"}"
+   ],
+   [
+    "candidate-install-campaign",
+    "install-campaign",
+    "validated",
+    "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82",
+    "{\"code\":\"validated\",\"label\":\"Package candidate validated\"}"
+   ]
+  ],
+  "package_capabilities": [
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    0,
+    "example.coin-rules.flip"
+   ]
+  ],
+  "package_manifest_files": [
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    0,
+    "content/content-declarations.json",
+    1010,
+    "725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba"
+   ],
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    1,
+    "runtime/ruleset.yaml",
+    324,
+    "ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa"
+   ],
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    2,
+    "support/gameplay-resolution.json",
+    239,
+    "38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0"
+   ]
+  ],
+  "package_manifests": [
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "primary",
+    "{\"capabilities\":[\"example.coin-rules.flip\"],\"compatibility\":{\"host_contract\":1,\"requires\":[],\"runtime_format\":1},\"content_declarations\":\"content/content-declarations.json\",\"content_kind\":\"ruleset\",\"content_sha256\":\"00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80\",\"dependencies\":[],\"files\":[{\"bytes\":1010,\"path\":\"content/content-declarations.json\",\"sha256\":\"725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba\"},{\"bytes\":324,\"path\":\"runtime/ruleset.yaml\",\"sha256\":\"ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa\"},{\"bytes\":239,\"path\":\"support/gameplay-resolution.json\",\"sha256\":\"38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0\"}],\"id\":\"example.coin-rules\",\"metadata\":{\"label\":\"Coin Rules\"},\"minimum_model_capability_tier\":\"sylvia.capability.t00\",\"participant_artifacts\":[{\"entity_state_schema\":{\"additionalProperties\":false,\"properties\":{\"charge\":{\"type\":\"integer\"}},\"required\":[\"charge\"],\"type\":\"object\"},\"initial_state_calculations\":[{\"set\":{\"field\":\"charge\",\"value\":\"participant.rank * 2\"}}],\"kind\":\"player_character\",\"schema\":{\"$id\":\"example.coin-rules.character\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"rank\":{\"description\":\"Final rank after creation choices.\",\"type\":\"integer\"}},\"required\":[\"name\",\"rank\"],\"type\":\"object\"},\"schema_id\":\"example.coin-rules.character\",\"schema_sha256\":\"3649a3baa1dc104b4316b2d51cb4e256ef855ac6ca8def9b7c524cd6ed2b9a33\"}],\"prompt_fragments\":[],\"provenance\":{\"publisher\":\"Example author\",\"source_sha256\":\"5b7f5a8dac7196a54deb7c59474c087564774baf9c945bf84156d5bc9b3d6206\"},\"role\":\"primary\",\"tools\":[{\"capability\":\"example.coin-rules.flip\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{},\"required\":[],\"type\":\"object\"},\"name\":\"flip_coin\",\"state_predicates\":[],\"turn_statuses\":[\"open\"],\"writers\":[\"dm\"]}],\"ui_surfaces\":[],\"version\":\"1.0.0\"}",
+    "{\"label\":\"Coin Rules\"}",
+    "{\"publisher\":\"Example author\",\"source_sha256\":\"5b7f5a8dac7196a54deb7c59474c087564774baf9c945bf84156d5bc9b3d6206\"}",
+    "{\"host_contract\":1,\"requires\":[],\"runtime_format\":1}",
+    "published"
+   ]
+  ],
+  "package_participant_artifacts": [
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    0,
+    "player_character",
+    "example.coin-rules.character",
+    "3649a3baa1dc104b4316b2d51cb4e256ef855ac6ca8def9b7c524cd6ed2b9a33",
+    "{\"$id\":\"example.coin-rules.character\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"rank\":{\"description\":\"Final rank after creation choices.\",\"type\":\"integer\"}},\"required\":[\"name\",\"rank\"],\"type\":\"object\"}"
+   ]
+  ],
+  "package_staging": [
+   [
+    "install-standalone",
+    "published",
+    "{\"format\":4,\"packages\":[{\"capabilities\":[\"example.coin-rules.flip\"],\"compatibility\":{\"host_contract\":1,\"requires\":[],\"runtime_format\":1},\"content_declarations\":\"content/content-declarations.json\",\"content_kind\":\"ruleset\",\"content_sha256\":\"00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80\",\"dependencies\":[],\"files\":[{\"bytes\":1010,\"path\":\"content/content-declarations.json\",\"sha256\":\"725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba\"},{\"bytes\":324,\"path\":\"runtime/ruleset.yaml\",\"sha256\":\"ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa\"},{\"bytes\":239,\"path\":\"support/gameplay-resolution.json\",\"sha256\":\"38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0\"}],\"id\":\"example.coin-rules\",\"metadata\":{\"label\":\"Coin Rules\"},\"minimum_model_capability_tier\":\"sylvia.capability.t00\",\"participant_artifacts\":[{\"entity_state_schema\":{\"additionalProperties\":false,\"properties\":{\"charge\":{\"type\":\"integer\"}},\"required\":[\"charge\"],\"type\":\"object\"},\"initial_state_calculations\":[{\"set\":{\"field\":\"charge\",\"value\":\"participant.rank * 2\"}}],\"kind\":\"player_character\",\"schema\":{\"$id\":\"example.coin-rules.character\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"rank\":{\"description\":\"Final rank after creation choices.\",\"type\":\"integer\"}},\"required\":[\"name\",\"rank\"],\"type\":\"object\"},\"schema_id\":\"example.coin-rules.character\",\"schema_sha256\":\"3649a3baa1dc104b4316b2d51cb4e256ef855ac6ca8def9b7c524cd6ed2b9a33\"}],\"prompt_fragments\":[],\"provenance\":{\"publisher\":\"Example author\",\"source_sha256\":\"5b7f5a8dac7196a54deb7c59474c087564774baf9c945bf84156d5bc9b3d6206\"},\"role\":\"primary\",\"tools\":[{\"capability\":\"example.coin-rules.flip\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{},\"required\":[],\"type\":\"object\"},\"name\":\"flip_coin\",\"state_predicates\":[],\"turn_statuses\":[\"open\"],\"writers\":[\"dm\"]}],\"ui_surfaces\":[],\"version\":\"1.0.0\"}]}",
+    "{\"code\":\"validated\",\"label\":\"Package candidate validated\"}"
+   ],
+   [
+    "install-campaign",
+    "published",
+    "{\"format\":4,\"packages\":[{\"capabilities\":[\"example.coin-rules.flip\"],\"compatibility\":{\"host_contract\":1,\"requires\":[],\"runtime_format\":1},\"content_declarations\":\"content/content-declarations.json\",\"content_kind\":\"ruleset\",\"content_sha256\":\"00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80\",\"dependencies\":[],\"files\":[{\"bytes\":1010,\"path\":\"content/content-declarations.json\",\"sha256\":\"725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba\"},{\"bytes\":324,\"path\":\"runtime/ruleset.yaml\",\"sha256\":\"ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa\"},{\"bytes\":239,\"path\":\"support/gameplay-resolution.json\",\"sha256\":\"38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0\"}],\"id\":\"example.coin-rules\",\"metadata\":{\"label\":\"Coin Rules\"},\"minimum_model_capability_tier\":\"sylvia.capability.t00\",\"participant_artifacts\":[{\"entity_state_schema\":{\"additionalProperties\":false,\"properties\":{\"charge\":{\"type\":\"integer\"}},\"required\":[\"charge\"],\"type\":\"object\"},\"initial_state_calculations\":[{\"set\":{\"field\":\"charge\",\"value\":\"participant.rank * 2\"}}],\"kind\":\"player_character\",\"schema\":{\"$id\":\"example.coin-rules.character\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"rank\":{\"description\":\"Final rank after creation choices.\",\"type\":\"integer\"}},\"required\":[\"name\",\"rank\"],\"type\":\"object\"},\"schema_id\":\"example.coin-rules.character\",\"schema_sha256\":\"3649a3baa1dc104b4316b2d51cb4e256ef855ac6ca8def9b7c524cd6ed2b9a33\"}],\"prompt_fragments\":[],\"provenance\":{\"publisher\":\"Example author\",\"source_sha256\":\"5b7f5a8dac7196a54deb7c59474c087564774baf9c945bf84156d5bc9b3d6206\"},\"role\":\"primary\",\"tools\":[{\"capability\":\"example.coin-rules.flip\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{},\"required\":[],\"type\":\"object\"},\"name\":\"flip_coin\",\"state_predicates\":[],\"turn_statuses\":[\"open\"],\"writers\":[\"dm\"]}],\"ui_surfaces\":[],\"version\":\"1.0.0\"}]}",
+    "{\"code\":\"validated\",\"label\":\"Package candidate validated\"}"
+   ]
+  ],
+  "package_staging_chunks": [
+   [
+    "install-standalone",
+    0,
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "content/content-declarations.json",
+    "725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba",
+    {
+     "blob": "7b226578636c7573696f6e73223a5b5d2c22666f726d61745f6964223a2273796c7669612d676d2d7061636b6167652d636f6e74656e742d6465636c61726174696f6e73222c22666f726d61745f76657273696f6e223a312c22696e636c7573696f6e73223a5b7b22636c617373696669636174696f6e73223a5b2273796c7669615f676d5f696d706c656d656e746174696f6e225d2c22646973706f736974696f6e223a22696e636c756465645f6d656368616e6963616c222c2265766964656e6365223a7b227465737473223a5b5d7d2c2266616d696c79223a2272756c657365742d72756e74696d65222c226964223a226578616d706c652e636f696e2d72756c65732e67616d65706c61792d72756e74696d65222c226b696e64223a2272756c657365745f72756e74696d65222c226c696e6b73223a7b22617274696661637473223a5b2272756e74696d652f72756c657365742e79616d6c222c22737570706f72742f67616d65706c61792d7265736f6c7574696f6e2e6a736f6e225d2c226361706162696c6974696573223a5b226578616d706c652e636f696e2d72756c65732e666c6970225d2c226d656368616e696373223a5b5d2c2270726f63656475726573223a5b5d2c2270726f6d70745f667261676d656e7473223a5b5d2c22736368656d6173223a5b226578616d706c652e636f696e2d72756c65732e636861726163746572225d2c2273746174655f6e616d65737061636573223a5b5d2c22746f6f6c73223a5b22666c69705f636f696e225d2c2275695f7375726661636573223a5b5d7d2c22736f7572636573223a5b5d7d5d2c2273636f7065223a7b22636c61696d5f737461747573223a224e4f545f434f4d504c455445222c2273636f70655f6964223a226578616d706c652e636f696e2d72756c65732e67616d65706c6179222c2273636f70655f6b696e64223a22626f756e6465645f7061636b616765222c22736f757263655f626f756e646172795f72656673223a5b5d7d2c22736f757263655f617574686f726974696573223a5b7b22636f6e74656e745f736861323536223a2235623766356138646163373139366135346465623763353934373463303837353634373734626166396339343562663834313536643562633962336436323036222c22646f63756d656e745f6964223a226578616d706c652e636f696e2d72756c65732e72756c657365742d736f75726365222c226964223a226578616d706c652e636f696e2d72756c65732e736f75726365222c226c6963656e73655f6964223a224e4f415353455254494f4e222c226d656469615f74797065223a226170706c69636174696f6e2d79616d6c222c2276657273696f6e223a22312e302e30227d5d7d"
+    }
+   ],
+   [
+    "install-standalone",
+    1,
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "runtime/ruleset.yaml",
+    "ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa",
+    {
+     "blob": "73796c7669615f676d5f72756e74696d653a0a2020666f726d61743a20310a202073746174655f6e616d6573706163653a206578616d706c652e636f696e2d72756c65730a66656174757265733a207b7d0a6162696c69746965733a207b7d0a746f6f6c733a0a2020666c69705f636f696e3a0a202020206465736372697074696f6e3a20466c6970206120636f696e2e0a20202020706172616d65746572733a205b5d0a202020207072655f636f6e646974696f6e733a205b5d0a20202020656666656374733a0a202020202d20646963653a0a202020202020202065787072657373696f6e3a203164320a20202020202073746f72655f61733a205f726573756c740a202020206e61727261746976653a207b7d0a70726f636564757265733a207b7d0a646566696e6974696f6e733a207b7d0a6e61727261746976653a207b7d0a"
+    }
+   ],
+   [
+    "install-standalone",
+    2,
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "support/gameplay-resolution.json",
+    "38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0",
+    {
+     "blob": "7b22666f726d61745f6964223a2273796c7669612d676d2d67616d65706c61792d737570706f7274222c22666f726d61745f76657273696f6e223a312c227265636f726473223a5b7b2264657465726d696e69737469635f70617274223a6e756c6c2c2267616d65706c61795f7265736f6c7574696f6e223a22656e67696e655f66616d696c79222c22676d5f70617274223a6e756c6c2c226964223a22616374696f6e2e666c69705f636f696e222c226d656368616e69635f66616d696c79223a22666c6970222c227265666572656e63655f617661696c6162696c697479223a22696e636c75646564227d5d7d"
+    }
+   ],
+   [
+    "install-campaign",
+    0,
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "content/content-declarations.json",
+    "725e07b68f07c8224a027018f751ea6046255637cd455341e094baf2765427ba",
+    {
+     "blob": "7b226578636c7573696f6e73223a5b5d2c22666f726d61745f6964223a2273796c7669612d676d2d7061636b6167652d636f6e74656e742d6465636c61726174696f6e73222c22666f726d61745f76657273696f6e223a312c22696e636c7573696f6e73223a5b7b22636c617373696669636174696f6e73223a5b2273796c7669615f676d5f696d706c656d656e746174696f6e225d2c22646973706f736974696f6e223a22696e636c756465645f6d656368616e6963616c222c2265766964656e6365223a7b227465737473223a5b5d7d2c2266616d696c79223a2272756c657365742d72756e74696d65222c226964223a226578616d706c652e636f696e2d72756c65732e67616d65706c61792d72756e74696d65222c226b696e64223a2272756c657365745f72756e74696d65222c226c696e6b73223a7b22617274696661637473223a5b2272756e74696d652f72756c657365742e79616d6c222c22737570706f72742f67616d65706c61792d7265736f6c7574696f6e2e6a736f6e225d2c226361706162696c6974696573223a5b226578616d706c652e636f696e2d72756c65732e666c6970225d2c226d656368616e696373223a5b5d2c2270726f63656475726573223a5b5d2c2270726f6d70745f667261676d656e7473223a5b5d2c22736368656d6173223a5b226578616d706c652e636f696e2d72756c65732e636861726163746572225d2c2273746174655f6e616d65737061636573223a5b5d2c22746f6f6c73223a5b22666c69705f636f696e225d2c2275695f7375726661636573223a5b5d7d2c22736f7572636573223a5b5d7d5d2c2273636f7065223a7b22636c61696d5f737461747573223a224e4f545f434f4d504c455445222c2273636f70655f6964223a226578616d706c652e636f696e2d72756c65732e67616d65706c6179222c2273636f70655f6b696e64223a22626f756e6465645f7061636b616765222c22736f757263655f626f756e646172795f72656673223a5b5d7d2c22736f757263655f617574686f726974696573223a5b7b22636f6e74656e745f736861323536223a2235623766356138646163373139366135346465623763353934373463303837353634373734626166396339343562663834313536643562633962336436323036222c22646f63756d656e745f6964223a226578616d706c652e636f696e2d72756c65732e72756c657365742d736f75726365222c226964223a226578616d706c652e636f696e2d72756c65732e736f75726365222c226c6963656e73655f6964223a224e4f415353455254494f4e222c226d656469615f74797065223a226170706c69636174696f6e2d79616d6c222c2276657273696f6e223a22312e302e30227d5d7d"
+    }
+   ],
+   [
+    "install-campaign",
+    1,
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "runtime/ruleset.yaml",
+    "ac0da87063ac39ada84f248beaf5e3bdaf9c5e57b233cd2e08c7817893fe12aa",
+    {
+     "blob": "73796c7669615f676d5f72756e74696d653a0a2020666f726d61743a20310a202073746174655f6e616d6573706163653a206578616d706c652e636f696e2d72756c65730a66656174757265733a207b7d0a6162696c69746965733a207b7d0a746f6f6c733a0a2020666c69705f636f696e3a0a202020206465736372697074696f6e3a20466c6970206120636f696e2e0a20202020706172616d65746572733a205b5d0a202020207072655f636f6e646974696f6e733a205b5d0a20202020656666656374733a0a202020202d20646963653a0a202020202020202065787072657373696f6e3a203164320a20202020202073746f72655f61733a205f726573756c740a202020206e61727261746976653a207b7d0a70726f636564757265733a207b7d0a646566696e6974696f6e733a207b7d0a6e61727261746976653a207b7d0a"
+    }
+   ],
+   [
+    "install-campaign",
+    2,
+    0,
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "support/gameplay-resolution.json",
+    "38c8e69f5142e2898fb06a8ecc4387bbad15b3a8c0d729391ac85f1c76b96af0",
+    {
+     "blob": "7b22666f726d61745f6964223a2273796c7669612d676d2d67616d65706c61792d737570706f7274222c22666f726d61745f76657273696f6e223a312c227265636f726473223a5b7b2264657465726d696e69737469635f70617274223a6e756c6c2c2267616d65706c61795f7265736f6c7574696f6e223a22656e67696e655f66616d696c79222c22676d5f70617274223a6e756c6c2c226964223a22616374696f6e2e666c69705f636f696e222c226d656368616e69635f66616d696c79223a22666c6970222c227265666572656e63655f617661696c6162696c697479223a22696e636c75646564227d5d7d"
+    }
+   ]
+  ],
+  "package_tools": [
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    0,
+    "flip_coin",
+    "example.coin-rules.flip",
+    "{\"additionalProperties\":false,\"properties\":{},\"required\":[],\"type\":\"object\"}",
+    "[]",
+    "[\"open\"]",
+    "[\"dm\"]"
+   ]
+  ],
+  "packages": [
+   [
+    "example.coin-rules",
+    "1.0.0",
+    "00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80",
+    "[\"example.coin-rules.flip\"]"
+   ]
+  ]
+ }
+}

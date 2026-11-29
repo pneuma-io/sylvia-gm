@@ -403,3 +403,37 @@ pub async fn compare_package_candidates(
     };
     Ok(payload)
 }
+
+/// `AuthorityOwner.publish_builder_package_candidate(builder_session_id=..., archive=...,
+/// install_id=...)`: cross the package publication seam from an active Builder session (B3b,
+/// lane 1). Synchronous, on the store thread: the caller holds the owner's operation, as the
+/// Builder turn does around its tool callbacks (Python's `_operation()` nests).
+pub fn publish_builder_package_candidate(
+    store: &AuthorityStore,
+    builder_session_id: &str,
+    archive: &[u8],
+    install_id: &str,
+) -> StoreResult<sylvia_domain::package_library::PackageCandidate> {
+    use sylvia_domain::authority::{LifecycleState, WriterRole};
+    use sylvia_domain::session::SessionStatus;
+    let session = store.session_context(builder_session_id)?.session;
+    let fields = session.fields();
+    let campaign_skill = matches!(
+        fields.selected_skill.as_deref(),
+        Some("BUILD RULESET" | "BUILD CAMPAIGN SETTING" | "BUILD CAMPAIGN PLAN")
+    );
+    if fields.role != WriterRole::Builder
+        || fields.status != SessionStatus::Active
+        || fields.parent_session_id.is_some()
+        || (fields.campaign_id.is_some() && !campaign_skill)
+    {
+        return Err(rejected("Builder package publication source is not authoritative"));
+    }
+    if let Some(campaign_id) = &fields.campaign_id {
+        let campaign = store.snapshot(campaign_id)?.state;
+        if campaign.lifecycle != LifecycleState::Active || campaign.writer != WriterRole::Builder {
+            return Err(rejected("Builder package publication campaign is unavailable"));
+        }
+    }
+    crate::package_library::install_package_archive(store, archive, install_id)
+}

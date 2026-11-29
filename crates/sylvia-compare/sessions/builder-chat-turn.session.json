@@ -1,0 +1,235 @@
+{
+  "name": "builder-chat-turn",
+  "description": "Standalone Builder chat turns through submit_session_input's Builder branch: a long first message that names the chat and asks for a model title while discovering content; selecting the bundled Ruleset and its Setting and listing the chat's references; writing, checking and publishing a Setting draft (the package published from the Builder session and the chat renamed after it); the Ruleset and Plan tools with no draft; a second chat renamed by its first message before a missing attempt_id, a bad allow_public_web and a missing message_id are refused, then a Builder start; the history pages and the chat index; then shut down. Two values depend on Python's clock and threads, so they are not compared: activity_timing's revision (the runner and the stream's consumer race over a provider phase's first observed output) and a refusal's diagnostic_id (identical refusals share one only within the same wall-clock minute). The batch counts (activity.source_order) are compared: the stand-in's reply delay makes each model round one batch.",
+  "standin": true,
+  "standin_delay_ms": 200,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "elapsed_ms",
+      "quiet_ms",
+      "activity_timing/revision",
+      "error/diagnostic_id"
+    ],
+    "alias": [
+      {
+        "name": "inference",
+        "pattern": "inference-[0-9a-f]{32}",
+        "keys": [
+          "message_id",
+          "inference_id"
+        ]
+      },
+      {
+        "name": "provider-response",
+        "pattern": "provider-response-[0-9a-f]{32}",
+        "keys": [
+          "provider_response_id"
+        ]
+      }
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "set_default_model",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "create_builder_chat",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "chat-a"
+      },
+      "save": {
+        "chat_a": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_a}",
+        "attempt_id": "attempt-a-1",
+        "message_id": "message-a-1",
+        "user_text": "Help me design a small coastal campaign about a lighthouse keeper and a missing ship. [call:discover_campaign_content {}]",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_a}",
+        "attempt_id": "attempt-chat_a-2",
+        "message_id": "message-chat_a-2",
+        "user_text": "Use the bundled rules and their world. [call:select_builder_ruleset {\"ruleset_id\": \"sylvia.srd-lite.bg3\"}] [call:select_builder_setting {\"candidate_id\": null, \"setting_id\": \"pneuma.severed-lands\"}] [call:inspect_builder_references {\"action\": \"list\"}]",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_a}",
+        "attempt_id": "attempt-chat_a-3",
+        "message_id": "message-chat_a-3",
+        "user_text": "Write a small world and publish it. [call:write_file {\"path\": \"setting-draft/files/world.md\", \"content\": \"# Lighthouse Coast\\nA keeper watches the reef.\"}] [call:check_campaign_setting_draft {\"package_id\": \"local.lighthouse-coast\", \"version\": \"1.0.0\", \"title\": \"Lighthouse Coast\"}] [call:publish_campaign_setting {\"package_id\": \"local.lighthouse-coast\", \"version\": \"1.0.0\", \"title\": \"Lighthouse Coast\"}]",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "builder_chat_index"
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_a}",
+        "attempt_id": "attempt-chat_a-4",
+        "message_id": "message-chat_a-4",
+        "user_text": "Check the rules and the plan. [call:check_ruleset_draft {}] [call:publish_ruleset_candidate {}] [call:check_campaign_plan_draft {}]",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${chat_a}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "create_builder_chat",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "chat-b"
+      },
+      "save": {
+        "chat_b": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_b}",
+        "message_id": "message-chat_b-1",
+        "user_text": "Sketch a harbour town",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "builder_chat_index"
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_b}",
+        "attempt_id": "attempt-chat_b-2",
+        "message_id": "message-chat_b-2",
+        "user_text": "Sketch a harbour town",
+        "ooc_text": null,
+        "allow_public_web": "yes",
+        "builder_start": false
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_b}",
+        "attempt_id": "attempt-chat_b-3",
+        "user_text": "Sketch a harbour town",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_b}",
+        "attempt_id": "attempt-chat_b-4",
+        "message_id": "message-chat_b-4",
+        "user_text": "",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": true
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${chat_b}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "builder_chat_index"
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

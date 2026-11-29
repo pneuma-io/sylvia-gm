@@ -34,6 +34,9 @@ pub struct Session {
     /// Master answers: " and the player's message, as the Stop and resume fixtures do.
     #[serde(default)]
     pub standin_narration: standin::Narration,
+    /// Milliseconds the stand-in waits before each answer (0, the default, answers at once).
+    #[serde(default)]
+    pub standin_delay_ms: u64,
     /// Seconds to wait for the owner to report ready. A first start installs the bundled
     /// packages, which takes the Python owner well over a minute.
     #[serde(default = "default_ready_timeout")]
@@ -266,7 +269,11 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
     apply_session_env(&session.env, &mut command)?;
     let command = &command;
 
-    let standin = if session.standin { Some(Standin::start(session.standin_narration)?) } else { None };
+    let standin = if session.standin {
+        Some(Standin::start(session.standin_narration, Duration::from_millis(session.standin_delay_ms))?)
+    } else {
+        None
+    };
     let mut variables: HashMap<String, Json> = HashMap::new();
     let plain_work = plain_path(&work);
     variables.insert("data_root".into(), plain_path(&data_root).into());

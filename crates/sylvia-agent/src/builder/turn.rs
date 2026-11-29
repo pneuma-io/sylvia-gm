@@ -153,7 +153,8 @@ pub struct BuilderTurnTools {
     pub participant_schemas: IndexMap<String, JsonMap>,
     /// `resolve_source_profile`: verifies a draft check's named general profile.
     pub resolve_source_profile: Option<SourceProfileResolver>,
-    pub publish_ruleset_candidate: bool,
+    /// `publish_ruleset_candidate`: the owner's Ruleset candidate publication.
+    pub publish_ruleset_candidate: Option<super::ruleset_tools::RulesetPublisher>,
     /// The worker `test_ruleset_draft` runs; this executable in its worker mode when `None`.
     pub ruleset_test_worker: Option<sylvia_app::ruleset_testing::WorkerCommand>,
     pub publish_participant: Option<ParticipantPublisher>,
@@ -246,7 +247,7 @@ pub fn application_tools(
     }
     if matches!(skill.as_deref(), None | Some("BUILD RULESET")) && !character {
         specs.push(ruleset_draft_check_tool(workspace)?);
-        specs.push(ruleset_test_tool(workspace, cancelled, tools.ruleset_test_worker.clone())?);
+        specs.push(ruleset_test_tool(workspace, Arc::clone(&cancelled), tools.ruleset_test_worker.clone())?);
     }
     let schema_ids: Vec<String> =
         tools.participant_declarations.iter().map(|declaration| declaration.schema_id.clone()).collect();
@@ -298,8 +299,16 @@ pub fn application_tools(
         specs.push(campaign_setting_tool(Arc::clone(checker), true)?);
     }
     let selected = context.session.fields().selected_skill.as_deref();
-    if matches!(selected, None | Some("BUILD RULESET")) && tools.publish_ruleset_candidate {
-        specs.push(pending("publish_ruleset_candidate")?);
+    if let (true, Some(publisher)) =
+        (matches!(selected, None | Some("BUILD RULESET")), &tools.publish_ruleset_candidate)
+    {
+        specs.push(super::ruleset_tools::ruleset_candidate_tool(
+            workspace,
+            context.session.session_id(),
+            Arc::clone(publisher),
+            Arc::clone(&cancelled),
+            tools.ruleset_test_worker.clone(),
+        )?);
     }
     Ok(specs)
 }
@@ -354,6 +363,10 @@ pub fn streamed_builder_messages(
 }
 
 /// The application start signal's text (`_run_cancellable_stream`).
+/// `_BUILDER_CANCEL_POLL_SECONDS`: how long the stream's consumer waits between batches while
+/// the turn runs.
+const BATCH_POLL: std::time::Duration = std::time::Duration::from_millis(50);
+
 const APPLICATION_START: &str = "Begin this saved Builder conversation from its launch or import-repair context. Load the relevant skills and reference documents, continue the selected work, and ask the player about any missing meaningful choices.";
 
 fn cancelled_error() -> SessionProviderError {
@@ -545,20 +558,22 @@ async fn run_stream(
     };
     let mut turn = std::pin::pin!(runner.turn_stream(user_text, &sender, Some(&mut steering), prompt));
     let outcome = loop {
-        // Poll the turn once: it runs until it waits or ends.
-        // A checkpoint write waits for its acknowledgement, so it is taken here, while the turn
-        // waits, rather than left for a wake-up that would never come.
+        // `take_batch()`: while the turn runs, wait `_BUILDER_CANCEL_POLL_SECONDS` (the turn
+        // goes on meanwhile), then take every queued event with one history snapshot; once the
+        // turn has ended, take the rest at once. A tool runs synchronously within one poll, so a
+        // batch is only ever taken where the turn itself waits. A checkpoint write waits for its
+        // acknowledgement, so it is taken from the bridge while the turn waits.
         let mut writes = Vec::new();
+        let mut timer = std::pin::pin!(tokio::time::sleep(BATCH_POLL));
         let step = std::future::poll_fn(|cx| match turn.as_mut().poll(cx) {
             Poll::Ready(result) => Poll::Ready(Some(result)),
             Poll::Pending => {
                 while let Some(write) = checkpoints.take() {
                     writes.push(write);
                 }
-                if receiver.is_empty() && writes.is_empty() {
-                    Poll::Pending
-                } else {
-                    Poll::Ready(None)
+                match timer.as_mut().poll(cx) {
+                    Poll::Ready(()) => Poll::Ready(None),
+                    Poll::Pending => Poll::Pending,
                 }
             }
         })
@@ -745,8 +760,9 @@ pub async fn stream_builder_turn(
     })
 }
 
-/// The application-owner operations the Builder uses. B3b adds the rest of what the submit
-/// handler's Builder branch calls; lane 5 implements it in `sylvia-owner` over the store.
+/// The application-owner operations the Builder uses (`sylvia-owner::builder_owner` implements
+/// it over the store). Everything else the submit handler's Builder branch calls is a store
+/// operation (`store()`), taken under the owner's operation as Python's `_operation()` is.
 pub trait BuilderOwner: Send + Sync {
     /// `append_agent_message(session_id=..., message_id=..., kind=..., content=...)`.
     fn append_agent_message<'a>(
@@ -756,6 +772,22 @@ pub trait BuilderOwner: Send + Sync {
         kind: SessionMessageKind,
         content: &'a JsonMap,
     ) -> sylvia_provider::BoxFuture<'a, CodedResult<sylvia_domain::session::SessionMessage>>;
+    /// The application owner's store.
+    fn store(&self) -> &sylvia_store::StoreHandle;
+    /// `ctx.storage_root`.
+    fn storage_root(&self) -> &Path;
+    /// The bundled packages.
+    fn bundled(&self) -> &Arc<sylvia_app::bundled_packages::BundledPackages>;
+    /// `_campaign_creation_catalog(storage_root, owner)`, on the store thread.
+    fn campaign_creation_catalog(
+        &self,
+        store: &sylvia_store::AuthorityStore,
+    ) -> sylvia_store::StoreResult<Vec<JsonMap>>;
+    /// `_reusable_participant_catalog(storage_root, owner)`, on the store thread.
+    fn reusable_participant_catalog(
+        &self,
+        store: &sylvia_store::AuthorityStore,
+    ) -> sylvia_store::StoreResult<Vec<sylvia_app::reusable_participants::ReusableParticipant>>;
 }
 
 /// `persist_builder_turn(owner, session_id=..., result=...)`: the prepared outputs appended; the
@@ -780,6 +812,9 @@ pub struct BuilderSessionProvider {
     pub turn: BuilderTurn,
     /// `complete(result)`: set when the turn ends.
     pub result: Arc<std::sync::Mutex<Option<BuilderTurnResult>>>,
+    /// The turn's arguments read from the loop's history when the provider starts
+    /// (`reference_reader(owner, provider_input.history)`), if any.
+    pub prepare: Option<super::submit::HistoryReferences>,
 }
 
 impl crate::session_loop::provider::SessionProvider for BuilderSessionProvider {
@@ -789,12 +824,16 @@ impl crate::session_loop::provider::SessionProvider for BuilderSessionProvider {
         events: &'a mut dyn SessionEvents,
     ) -> sylvia_provider::BoxFuture<'a, Result<(), SessionProviderError>> {
         Box::pin(async move {
+            let mut turn = self.turn.clone();
+            if let Some(prepare) = &self.prepare {
+                prepare(&input.history, &mut turn).map_err(super::submit::domain_coded)?;
+            }
             let result = stream_builder_turn(
                 Arc::clone(&self.provider),
                 &input.history,
                 &self.workspace,
                 &input.control,
-                &self.turn,
+                &turn,
                 events,
             )
             .await?;

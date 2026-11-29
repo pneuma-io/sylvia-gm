@@ -265,7 +265,7 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 #[test]
 fn builder_turn_matches_python() {
     let vectors = vectors();
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let profile_names: Vec<String> = vectors["profile_tool_names"]
         .as_array()
         .unwrap()
@@ -308,7 +308,10 @@ fn builder_turn_matches_python() {
         let flags: Vec<String> = strings("tools");
         let has = |flag: &str| flags.iter().any(|item| item == flag);
         let tools = BuilderTurnTools {
-            publish_ruleset_candidate: has("publish_ruleset_candidate"),
+            publish_ruleset_candidate: has("publish_ruleset_candidate").then(|| {
+                Arc::new(|_: &[u8], _: &str, _: &str| Err(sylvia_domain::DomainError::value("unused")))
+                    as sylvia_agent::builder::ruleset_tools::RulesetPublisher
+            }),
             campaign_content_authority: has("campaign_content").then(CampaignContent::default),
             library_sources: has("library_sources").then(|| Arc::new(NoLibrary) as Arc<dyn LibrarySources>),
             references: has("references").then(|| Arc::new(|| Ok(None)) as ReferenceSource),
