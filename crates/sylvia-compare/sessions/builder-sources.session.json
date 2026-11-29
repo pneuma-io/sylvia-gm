@@ -1,0 +1,261 @@
+{
+  "name": "builder-sources",
+  "description": "Attaching local files to a standalone Builder chat (stand-in model): ingest_builder_sources' argument refusals in Python's order (the session, an unsafe ingestion id, source_paths not a list, empty, nine, a number, an empty path), an unknown session, a missing file, a folder, an unsupported file and a batch with one; two text sources ingested, the same batch again, a second batch, and the session history with their evidence; then shut down.",
+  "standin": true,
+  "seed_files": [
+    {
+      "path": "imports/notes.md",
+      "text": "# Bell Tower notes\n\nThe bell rings at dusk.\n"
+    },
+    {
+      "path": "imports/lore.txt",
+      "text": "The old order kept a ledger of every toll.\n"
+    },
+    {
+      "path": "imports/table.csv",
+      "text": "name,role\nAnsel,bellringer\n"
+    },
+    {
+      "path": "imports/picture.png",
+      "text": "not really a picture\n"
+    },
+    {
+      "path": "imports/folder",
+      "directory": true
+    }
+  ],
+  "summarise_tables": [],
+  "rules": {
+    "ignore_keys": [
+      "diagnostic_id"
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ]
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "create_builder_chat",
+      "params": {
+        "operation_id": "chat-sources",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "chat": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {}
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}"
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "bad id!"
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "-leading"
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one"
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": "notes.md"
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": []
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md",
+          "${work}/imports/notes.md"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          7
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          ""
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "session-missing",
+        "ingestion_id": "batch-one",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          "${work}/imports/lore.txt"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-missing",
+        "source_paths": [
+          "${work}/imports/absent.md"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-folder",
+        "source_paths": [
+          "${work}/imports/folder"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-binary",
+        "source_paths": [
+          "${work}/imports/picture.png"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-mixed",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          "${work}/imports/picture.png"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          "${work}/imports/lore.txt"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-one",
+        "source_paths": [
+          "${work}/imports/notes.md",
+          "${work}/imports/lore.txt"
+        ]
+      }
+    },
+    {
+      "method": "ingest_builder_sources",
+      "params": {
+        "session_id": "${chat}",
+        "ingestion_id": "batch-two",
+        "source_paths": [
+          "${work}/imports/table.csv"
+        ]
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${chat}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

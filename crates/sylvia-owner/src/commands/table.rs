@@ -102,7 +102,7 @@ pub const REGISTRY: &[Command] = &[
     ported("inspect_provider_thinking", "providers", true, true),
     ported("session_context", "sessions", true, true),
     ported("session_history_page", "sessions", true, true),
-    pending("ingest_builder_sources", "builder", false, true),
+    ported("ingest_builder_sources", "builder", false, true),
     ported("steer_session", "sessions", true, true),
     ported("submit_session_input", "sessions", true, true),
     ported("interrupt_stream", "sessions", true, true),

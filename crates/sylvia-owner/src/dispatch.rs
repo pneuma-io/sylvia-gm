@@ -285,6 +285,7 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
         "session_context" | "session_history_page" => {
             commands::sessions::handle_session_context(context, params).await
         }
+        "ingest_builder_sources" => commands::builder::handle_ingest_builder_sources(context, params).await,
         "archive_builder_chat" | "restore_builder_chat" => {
             commands::builder::handle_archive_builder_chat(context, params).await
         }

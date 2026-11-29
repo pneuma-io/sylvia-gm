@@ -190,6 +190,80 @@ pub async fn handle_archive_builder_chat(ctx: &DispatchContext, params: &JsonMap
     Ok(builder_chat_value(&chat))
 }
 
+/// `handle_ingest_builder_sources`: one to eight selected local files copied into the Builder's
+/// workspace as attached sources (lane 3's `ingest_builder_sources`) under the session's held
+/// work, then their path-free projection saved as session evidence. A failed save rolls the
+/// batch back, as Python's `except Exception` does.
+pub async fn handle_ingest_builder_sources(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use sylvia_store::builder_source_ingest::{
+        ingest_builder_sources, rollback_builder_source_batch, MAX_SOURCE_FILES,
+    };
+    let session_id = required(params, "session_id")?;
+    let ingestion_id = super::campaigns::required_artifact_id(params, "ingestion_id")?;
+    let paths: Vec<std::path::PathBuf> = match params.get("source_paths") {
+        Some(Json::Array(items))
+            if (1..=MAX_SOURCE_FILES).contains(&items.len())
+                && items.iter().all(|item| item.as_str().is_some_and(|text| !text.is_empty())) =>
+        {
+            items.iter().filter_map(Json::as_str).map(std::path::PathBuf::from).collect()
+        }
+        _ => {
+            return Err(sylvia_base::CodedError::rejected(
+                "source_paths must contain one to eight selected paths",
+            )
+            .with_error_type("OwnerProtocolError"))
+        }
+    };
+    let held = ctx.store.builder_session_work(&session_id).await.map_err(super::campaigns::store_error)?;
+    let workspace = sylvia_agent::builder::submit::builder_workspace(&ctx.storage_root, &held.context)?;
+    let batch_id = ingestion_id.clone();
+    let batch =
+        tokio::task::spawn_blocking(move || ingest_builder_sources(&workspace, &paths, Some(&batch_id)))
+            .await
+            .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+            .map_err(super::campaigns::store_error)?;
+    let safe_sources: Vec<Json> =
+        batch.sources.iter().map(|source| Json::Object(source.safe_projection())).collect();
+    let mut result = JsonMap::new();
+    result.insert("status".into(), "ingested".into());
+    result.insert("source_count".into(), safe_sources.len().into());
+    result.insert("sources".into(), Json::Array(safe_sources.clone()));
+    result.insert("authoritative".into(), false.into());
+    let mut content = JsonMap::new();
+    content.insert("tool_name".into(), "attached_local_sources".into());
+    content.insert("result".into(), Json::Object(result));
+    let message_id =
+        format!("builder-sources-{}", &sylvia_base::hash::sha256_hex(ingestion_id.as_bytes())[..24]);
+    let appended = ctx
+        .store
+        .append_agent_message(
+            &session_id,
+            &message_id,
+            sylvia_domain::session::SessionMessageKind::Evidence,
+            &content,
+        )
+        .await;
+    let message = match appended {
+        Ok(message) => message,
+        Err(error) => {
+            // `except Exception: rollback_builder_source_batch(batch); raise`.
+            let rolled = tokio::task::spawn_blocking(move || rollback_builder_source_batch(&batch)).await;
+            if let Ok(Err(rollback)) = rolled {
+                // A failing rollback raises from the `except` block, replacing the save's error.
+                return Err(super::campaigns::store_error(rollback));
+            }
+            return Err(super::campaigns::store_error(error));
+        }
+    };
+    drop(held);
+    let mut reply = JsonMap::new();
+    reply.insert("status".into(), "ingested".into());
+    reply.insert("source_count".into(), safe_sources.len().into());
+    reply.insert("sources".into(), Json::Array(safe_sources));
+    reply.insert("message_sequence".into(), message.sequence().into());
+    Ok(Json::Object(reply))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
