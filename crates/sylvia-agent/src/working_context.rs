@@ -174,6 +174,8 @@ pub fn valid_checkpoint(record: &JsonMap) -> bool {
 struct Group {
     messages: Vec<JsonMap>,
     keys: Vec<String>,
+    /// Each message's index in the list grouped.
+    indices: Vec<usize>,
 }
 
 /// A JSON value as a set element (`{r.get("tool_call_id") for r in results}`).
@@ -188,14 +190,21 @@ fn key_error(key: &str) -> ProviderError {
 /// `_groups(messages)`: complete native exchanges kept together; each pair fingerprinted
 /// independently for SQLite replay. Returns the pinned messages and the groups.
 fn groups(messages: &[JsonMap]) -> ProviderResult<(Vec<JsonMap>, Vec<Group>)> {
+    let (pinned, groups) = indexed_groups(messages)?;
+    Ok((pinned.into_iter().map(|index| messages[index].clone()).collect(), groups))
+}
+
+/// [`groups`], with the pinned messages as their indices in `messages`.
+fn indexed_groups(messages: &[JsonMap]) -> ProviderResult<(Vec<usize>, Vec<Group>)> {
     let mut pinned = Vec::new();
     let mut groups = Vec::new();
     let mut index = 0;
     while index < messages.len() {
         let message = &messages[index];
+        let start = index;
         index += 1;
         if role_is(message, "system") || content_text(message).starts_with("SYLVIA_GM_BUILDER_START ") {
-            pinned.push(message.clone());
+            pinned.push(start);
             continue;
         }
         let calls: Vec<Json> = match message.get("tool_calls") {
@@ -221,8 +230,7 @@ fn groups(messages: &[JsonMap]) -> ProviderResult<(Vec<JsonMap>, Vec<Group>)> {
                 calls.iter().map(|call| set_key(call.get("id"))).collect();
             if result_ids != call_ids {
                 // An unfinished tool exchange is never summarized or separated from its call.
-                pinned.extend(bundle);
-                pinned.extend(results);
+                pinned.extend(start..index);
                 continue;
             }
             if truthy(message.get("content")) {
@@ -250,6 +258,7 @@ fn groups(messages: &[JsonMap]) -> ProviderResult<(Vec<JsonMap>, Vec<Group>)> {
         groups.push(Group {
             messages: bundle,
             keys: keys.iter().map(|key| sha256_hex(key.as_bytes())).collect(),
+            indices: (start..index).collect(),
         });
     }
     Ok((pinned, groups))
@@ -677,6 +686,39 @@ impl WorkingContextProvider {
             }
         }
         Ok(projected)
+    }
+
+    /// Where each message of [`Self::project`]'s answer for the messages the latest
+    /// [`Self::prepare`] was given comes from: its index in them, or `None` for the
+    /// continuation note. Python's projection keeps the canonical message objects, and with
+    /// them their ledger tags; this finds them again. It is recomputed from the same records
+    /// and checked against `projected`, message by message.
+    pub fn projected_origins(&self, projected: &[JsonMap]) -> ProviderResult<Vec<Option<usize>>> {
+        let source = self.source.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let (pinned, groups) = indexed_groups(&source)?;
+        let (record, covered) = self.matching(&groups);
+        let origins: Vec<Option<usize>> = if record.is_none() {
+            (0..source.len()).map(Some).collect()
+        } else {
+            let bounds = Self::user_bounds(&groups);
+            let mut origins: Vec<Option<usize>> = pinned.into_iter().map(Some).collect();
+            origins.push(None);
+            for (index, group) in groups.iter().enumerate() {
+                if index >= covered || self.kept_user(index, bounds) || Self::has_fresh_data(group) {
+                    origins.extend(group.indices.iter().copied().map(Some));
+                }
+            }
+            origins
+        };
+        let agrees = origins.len() == projected.len()
+            && origins.iter().zip(projected).all(|(origin, message)| match origin {
+                Some(index) => source[*index] == *message,
+                None => truthy(message.get("_application_data")),
+            });
+        if !agrees {
+            return Err(internal("The working context's projection does not match its source"));
+        }
+        Ok(origins)
     }
 
     /// `_fixed_messages(messages)`: material a continuation note cannot shorten.
