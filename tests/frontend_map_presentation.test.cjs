@@ -175,6 +175,30 @@ test('movement cards and remaining resources hide roundoff without changing frac
   assert.equal(JSON.stringify(api.state.panelProjection), before);
 });
 
+test('a diagonal scene movement shows its distance at most two decimals, saved values untouched (#282)', () => {
+  const api = harness();
+  // SRD Lite's Scene movement card: Neri from 22.5,17.5 to 17.5,22.5 moved 7.95649469518632 ft.
+  const card = {version:1, summary:[
+    {label:'Distance', value:7.95649469518632, emphasis:false},
+    {label:'Movement spent', value:7.95649469518632, emphasis:false},
+    {label:'Position', value:'17.5, 22.5', emphasis:false},
+    {label:'Eighth', value:0.125, emphasis:false},
+    {label:'Straight', value:5, emphasis:false},
+  ], details:[], actions:[]};
+  const original = JSON.stringify(card);
+  const html = api.rulesetCardMarkup(card, '');
+  assert.doesNotMatch(html, /7\.956/);
+  assert.equal((html.match(/>7\.96</g) || []).length, 2);
+  assert.match(html, />0\.125</);
+  assert.match(html, />5</);
+  assert.equal(JSON.stringify(card), original);
+  api.state.panelProjection = {surfaces: [{renderer: 'encounter', data: {combat: {
+    encounter_active: true, turn_active: true, active_actor: 'hero', action_available: true,
+    movement_remaining: 22.04350530481368,
+  }}}]};
+  assert.match(api.actionReadinessMarkup({}, 'hero'), /Move remaining 22\.04</);
+});
+
 function surface(id = 'map') {
   return {
     id, renderer: 'tactical_grid', data: {

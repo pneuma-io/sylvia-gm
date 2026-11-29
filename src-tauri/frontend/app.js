@@ -5521,9 +5521,14 @@ const SylviaGMFrontend = (() => {
       (Number.isFinite(projection?.revision) ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>` : '') + '</span>';
   }
 
-  // Hide near-integer calculation residue in presentation; authoritative values stay untouched.
+  // Hide calculation residue in presentation; authoritative values stay untouched. Near-integers show
+  // as whole numbers, short exact fractions (up to three decimals, such as 2.125 or 1/8) as they are,
+  // and longer values at most two decimals (a diagonal 7.95649… ft move reads 7.96).
   function presentNumber(value) {
-    return Number.isFinite(value) && Math.abs(value - Math.round(value)) < 1e-9 ? Math.round(value) : value;
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return value;
+    return Number(value.toFixed(2));
   }
 
   function actionReadinessMarkup(entity, actorId) {
