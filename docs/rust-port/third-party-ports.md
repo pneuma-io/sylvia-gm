@@ -50,6 +50,19 @@ the lane confirms the row and the version in its pull request.
 
 Not a translation, but a notice the release needs: the TLS trust roots of the provider HTTP client are the `webpki-roots` crate (1.0, CDLA-Permissive-2.0), Mozilla's CA bundle, as httpx uses `certifi`'s copy of the same bundle. `SSL_CERT_FILE` and `SSL_CERT_DIR` replace it, as they do for httpx.
 
+Also not a translation: the Builder's PDF sources are read by `pdf-extract` on `lopdf`
+(`sylvia-store/src/builder_source_ingest.rs`, lane 3), where Python uses `pypdf`. The release's
+notices must carry these crates, all pure Rust, new to `Cargo.lock` with them and pinned there:
+`pdf-extract` 0.12.1 (MIT), `lopdf` 0.42.0 (MIT), `adobe-cmap-parser` 0.4.1 (MIT), `cff-parser`
+0.2.0 (MIT OR Apache-2.0), `type1-encoding-parser` 0.1.1 (MIT), `postscript` 0.14.1 (Apache-2.0 OR
+MIT), `euclid` 0.20.14 (MIT OR Apache-2.0), `ttf-parser` 0.25.1 (MIT OR Apache-2.0), `nom` 8.0.0
+(MIT), `pom` 1.1.0 (MIT), `rangemap` 1.9.0 (MIT OR Apache-2.0), `weezl` 0.1.12 (MIT OR Apache-2.0),
+`unicode-bidi` 0.3.18 (MIT OR Apache-2.0), `unicode-properties` 0.1.5 ((MIT OR Apache-2.0) AND
+Unicode-3.0), `stringprep` 0.1.5 (MIT OR Apache-2.0), `md-5` 0.10.6 (MIT OR Apache-2.0), `cbc` 0.1.2
+(MIT OR Apache-2.0), `ecb` 0.1.2 (MIT) and `block-padding` 0.3.3 (MIT OR Apache-2.0). The
+decryption crates come with `lopdf` unconditionally; Sylvia refuses every encrypted PDF. `lopdf`'s
+`flate2` is the workspace's, on the zlib backend already listed above, so no C code is added.
+
 ## Native libraries the Rust build loads
 
 Not translations: the Rust owner loads these libraries, the same files the Python build ships,

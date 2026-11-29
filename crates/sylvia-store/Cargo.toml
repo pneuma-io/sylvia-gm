@@ -19,6 +19,9 @@ sha2.workspace = true
 hex.workspace = true
 getrandom.workspace = true
 unicode-normalization.workspace = true
+pdf-extract.workspace = true
+lopdf.workspace = true
+flate2.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix.workspace = true
