@@ -329,6 +329,58 @@
     return join(tree, tabs(makeId('tabs'), [panelId]), 'column', makeId('split'));
   }
 
+  function designedLayout(layout) {
+    return Boolean(layout && layout.sidebar && ['game-columns', 'game-rows'].includes(layout.sidebar.id));
+  }
+
+  function surfaceOrder(a, b) {
+    return (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.id).localeCompare(String(b.id));
+  }
+
+  // #269: is this saved layout the fallback arrangement the store built by itself (one row per surface
+  // or group, later surfaces appended below), untouched by the player since? Every change a player can
+  // make leaves a trace here: a move makes new node ids or changes what a node holds, a divider changes
+  // a ratio, closing hides, resizing records a size, and a window is a window. Saved layouts carry no
+  // provenance (0.4.1 wrote them the same way), so the structure is the evidence.
+  function untouchedFallback(layout, surfaces) {
+    if (!layout.sidebar || layout.windows.length || layout.hidden.length ||
+        Object.keys(layout.panel_sizes || {}).length) return false;
+    const byId = new Map(surfaces.filter((item) => item && typeof item.id === 'string').map((item) => [item.id, item]));
+    const groupPrefix = identifier('tabs', 'docked:group:');
+    return (function generated(tree) {
+      if (tree.kind === 'tabs') {
+        const [only] = tree.panels;
+        if (tree.panels.length === 1 &&
+            [identifier('tabs', `docked:panel:${only}`), identifier('tabs', only)].includes(tree.id)) return true;
+        if (!tree.id.startsWith(groupPrefix)) return false;
+        const group = decodeURIComponent(tree.id.slice(groupPrefix.length));
+        const members = tree.panels.map((id) => byId.get(id));
+        if (!members.every((item) => item && item.group === group && item.default_placement !== 'window')) return false;
+        return members.every((item, index) => index === 0 || surfaceOrder(members[index - 1], item) < 0);
+      }
+      if (tree.axis !== 'column' || tree.ratio !== 0.5) return false;
+      const appended = tree.second.kind === 'tabs' && tree.second.panels.length === 1 &&
+        tree.id === identifier('split-new', tree.second.panels[0]);
+      if (!appended && !/^split-default-\d+$/.test(tree.id)) return false;
+      return generated(tree.first) && generated(tree.second);
+    })(layout.sidebar);
+  }
+
+  // A fallback layout saved before a Ruleset's map, party and character surfaces had all arrived is
+  // replaced by the designed one once they have, and once every panel it placed is present again, so a
+  // surface that comes and goes never rearranges the panels. Width, map views and inspection are kept.
+  function upgradedLayout(stored, original, surfaces) {
+    if (!validLayout(stored) || !designedLayout(original)) return null;
+    // Judge the layout as the player would see it now, with well-formed nodes.
+    const saved = reconcile(stored, surfaces);
+    const present = new Set(surfaces.filter((item) => item && typeof item.id === 'string').map((item) => item.id));
+    const placed = idsIn(saved.sidebar, []);
+    if (!placed.every((id) => present.has(id)) || !untouchedFallback(saved, surfaces)) return null;
+    return { ...copy(original),
+      known: Array.from(new Set([...saved.known, ...original.known])),
+      sidebar_width: saved.sidebar_width, views: copy(saved.views), inspection: copy(saved.inspection) };
+  }
+
   function createStore(storage, options) {
     const randomUUID = options && options.randomUUID ||
       (typeof crypto !== 'undefined' && crypto.randomUUID && (() => crypto.randomUUID())) ||
@@ -350,7 +402,9 @@
       originalLayout = reconcile(baseLayout(selection.original, surfaces), surfaces);
       const savedCampaign = read(storage, campaignKey());
       const savedPreference = read(storage, rulesetKey());
-      let selected = savedCampaign;
+      // A saved Ruleset preference is the player's own arrangement, and campaigns copy it.
+      let selected = (!validLayout(savedPreference) && upgradedLayout(savedCampaign, originalLayout, surfaces)) ||
+        savedCampaign;
       if (!validLayout(selected)) selected = savedPreference;
       const usingOriginal = !validLayout(selected);
       if (usingOriginal) selected = originalLayout;
