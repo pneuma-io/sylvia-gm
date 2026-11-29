@@ -2625,7 +2625,7 @@ mod tests {
         state.active.insert(
             "session-1".into(),
             Arc::new(ActiveRun {
-                campaign_id: "session-1".into(),
+                campaign_id: "campaign-1".into(),
                 attempt_id: "attempt-1".into(),
                 control: Arc::new(ProviderControl::new()),
                 basis_message_id: None,
