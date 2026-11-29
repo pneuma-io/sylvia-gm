@@ -81,13 +81,15 @@ fn an_exhausted_script_fails_the_roll_with_its_own_error() {
 
 #[test]
 fn a_seeded_tool_keeps_the_scripted_source() {
-    // `seeded_rolls`: `if seed is None or _roll_source.get() is not None: yield`.
+    // A seeded tool's rolls come from the scripted source. `seeded_rolls` also skips its own
+    // stream while a source is in force (`if seed is None or _roll_source.get() is not None:
+    // yield`), but that cannot be seen: the source answers before any tool stream would, and a
+    // tool stream's seed never reaches the default stream, in Python as here.
     let _turn = turn();
     let guard = install_roll_source(Box::new(Script::of(&[9]))).unwrap();
     let mut dice = seeded();
     let face = dice.seeded_rolls(Some(7), |dice| dice.roll(20, 1, 0).unwrap().results);
     assert_eq!(face, vec![9]);
-    assert_eq!(dice.get_seed(), None, "the seed is not applied while a source is in force");
     drop(guard);
 }
 
