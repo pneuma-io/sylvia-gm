@@ -10,6 +10,7 @@
 
 pub mod action_execution;
 pub mod actions;
+pub mod activation;
 pub mod archive_validation;
 pub mod authority;
 pub mod backup;

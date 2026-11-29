@@ -1,0 +1,494 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner-f3",
+ "campaign_id": "campaign-f3-activation",
+ "turn_id": "turn-f3-activation",
+ "scenarios": [
+  {
+   "name": "versioned",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "before-completion",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Activation requires a completed TURN"
+     }
+    },
+    {
+     "step": {
+      "op": "complete"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "while-working",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100",
+      "holding": "gm"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "campaign_work_in_progress",
+      "message": "Campaign has active work; activation is not queued"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "migration-raises",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "raise"
+     },
+     "outcome": {
+      "error": "RuntimeError",
+      "code": null,
+      "message": "migration failed"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "migration-flat",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "flat"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "migration_invalid",
+      "message": "Package migration returned invalid state identities"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "migration-undeclared",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "undeclared"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "migration_invalid",
+      "message": "Migrated state identity has undeclared or ambiguous package ownership"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "reserved-identity",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "compatible-update-0000000000000000000000000000000000000000000000000000000000000000",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "reserved_migration_identity",
+      "message": "Compatible update migration identities are reserved for reviewed adoption"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "stale-revision",
+      "candidate": "candidate-new",
+      "expected_revision": 5,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Activation expected revision is stale"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "stale-lock",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-f3-not-current",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Activation expected lock is stale"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "missing-candidate",
+      "candidate": "candidate-f3-missing",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "candidate_unavailable",
+      "message": "Package candidate is unavailable"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "precommit-fails",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100",
+      "fault": "before"
+     },
+     "outcome": {
+      "error": "RuntimeError",
+      "code": null,
+      "message": "precommit failed"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-f3",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "activation-f3",
+       "status": "committed",
+       "old_lock_id": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+       "new_lock_id": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+       "resulting_revision": 1,
+       "payload_sha256": "78de09d2e8add8b8a09aae085203c63cf601a036686309171e9ebf3ea1e9dc63",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-f3",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "activation-f3",
+       "status": "committed",
+       "old_lock_id": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+       "new_lock_id": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+       "resulting_revision": 1,
+       "payload_sha256": "78de09d2e8add8b8a09aae085203c63cf601a036686309171e9ebf3ea1e9dc63",
+       "replayed": true,
+       "resolution": "durable_replay"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-f3",
+      "candidate": "candidate-new",
+      "expected_revision": 999,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100"
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Activation identity payload does not match"
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-back",
+      "candidate": "candidate-old",
+      "expected_revision": 1,
+      "expected_lock": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "identity"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "activation-back",
+       "status": "committed",
+       "old_lock_id": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+       "new_lock_id": "lock-28ac88225a41d7f7024e2051fe8fb5f67a4d29d7",
+       "resulting_revision": 2,
+       "payload_sha256": "0f7542239683ce3290854f249f639e68b27d57a4033310d86c86f141098b3df0",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "dotted",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-dotted-closure",
+      "candidate": "candidate-dotted-closure",
+      "expected_revision": 0,
+      "expected_lock": "lock-bbab04a82eaf938b7f72b7b6d454eceb57bee9ed",
+      "migration_id": "initialize-dotted-closure",
+      "migration": "initialize"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "activation-dotted-closure",
+       "status": "committed",
+       "old_lock_id": "lock-bbab04a82eaf938b7f72b7b6d454eceb57bee9ed",
+       "new_lock_id": "lock-f446696fff133d21a53f137d9624ab30f30a629b",
+       "resulting_revision": 1,
+       "payload_sha256": "b8f81009bedfbe6edd8d2e8c4c9e7694335b3db3f67ef81f164c6efdc1884f24",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-dotted-closure",
+      "candidate": "candidate-dotted-closure",
+      "expected_revision": 0,
+      "expected_lock": "lock-bbab04a82eaf938b7f72b7b6d454eceb57bee9ed",
+      "migration_id": "initialize-dotted-closure",
+      "migration": "raise"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "activation-dotted-closure",
+       "status": "committed",
+       "old_lock_id": "lock-bbab04a82eaf938b7f72b7b6d454eceb57bee9ed",
+       "new_lock_id": "lock-f446696fff133d21a53f137d9624ab30f30a629b",
+       "resulting_revision": 1,
+       "payload_sha256": "b8f81009bedfbe6edd8d2e8c4c9e7694335b3db3f67ef81f164c6efdc1884f24",
+       "replayed": true,
+       "resolution": "durable_replay"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "undeclared",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-undeclared",
+      "candidate": "candidate-dotted-closure",
+      "expected_revision": 0,
+      "expected_lock": "lock-bbab04a82eaf938b7f72b7b6d454eceb57bee9ed",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "unknown-package"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "migration_invalid",
+      "message": "Migrated state identity has undeclared or ambiguous package ownership"
+     }
+    }
+   ]
+  },
+  {
+   "name": "ambiguous",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "activation-ambiguous",
+      "candidate": "candidate-dotted-closure",
+      "expected_revision": 0,
+      "expected_lock": "lock-bbab04a82eaf938b7f72b7b6d454eceb57bee9ed",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "nested-package"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "migration_invalid",
+      "message": "Migrated state identity has undeclared or ambiguous package ownership"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rolled-back",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "commit-before-durable",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100",
+      "fault": "rolled-back"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "activation_commit_rolled_back",
+      "message": "Activation commit was confirmed rolled back"
+     }
+    }
+   ]
+  },
+  {
+   "name": "durable",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "commit-durable-lost-ack",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100",
+      "fault": "durable"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "commit-durable-lost-ack",
+       "status": "committed",
+       "old_lock_id": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+       "new_lock_id": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+       "resulting_revision": 1,
+       "payload_sha256": "78de09d2e8add8b8a09aae085203c63cf601a036686309171e9ebf3ea1e9dc63",
+       "replayed": false,
+       "resolution": "durable_commit_resolved"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "incoherent",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "commit-incoherent",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100",
+      "fault": "incoherent"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "activation_commit_uncertain",
+      "message": "Activation commit outcome is uncertain"
+     }
+    }
+   ]
+  },
+  {
+   "name": "lost-ack",
+   "runs": [
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "stable-activation",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "plus100",
+      "fault": "after"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "stable-activation",
+       "status": "committed",
+       "old_lock_id": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+       "new_lock_id": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+       "resulting_revision": 1,
+       "payload_sha256": "78de09d2e8add8b8a09aae085203c63cf601a036686309171e9ebf3ea1e9dc63",
+       "replayed": false,
+       "resolution": "durable_commit_resolved"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "activate",
+      "activation_id": "stable-activation",
+      "candidate": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+      "migration_id": "migration-clockwork-v1-v2",
+      "migration": "raise"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-f3-activation",
+       "activation_id": "stable-activation",
+       "status": "committed",
+       "old_lock_id": "lock-9317ef00ed3e81d4e2a02cdc71f06386815c6835",
+       "new_lock_id": "lock-1ef15565faa6bb7b8e891e409b29992159c46d0e",
+       "resulting_revision": 1,
+       "payload_sha256": "78de09d2e8add8b8a09aae085203c63cf601a036686309171e9ebf3ea1e9dc63",
+       "replayed": true,
+       "resolution": "durable_replay"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

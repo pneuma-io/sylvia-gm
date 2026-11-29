@@ -43,11 +43,14 @@ pub struct AuthorityStore {
     tool_cache: std::sync::Arc<crate::tool_cache::ToolCache>,
 }
 
-/// Python's private deterministic fault seams (`_before_commit` and its kin): tests set one to
-/// make an operation fail between its writes and its commit.
 /// A fault seam that receives the stage it is called at.
 pub type StageFault = Box<dyn Fn(&str) -> StoreResult<()> + Send>;
 
+/// A fault run in place of a transaction's `COMMIT`, on its connection.
+pub type CommitFault = Box<dyn Fn(&rusqlite::Connection) -> StoreResult<()> + Send>;
+
+/// Python's private deterministic fault seams (`_before_commit` and its kin): tests set one to
+/// make an operation fail between its writes and its commit.
 #[derive(Default)]
 pub struct Faults {
     /// `_before_commit`, in `commit_action`.
@@ -64,6 +67,13 @@ pub struct Faults {
     pub before_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
     /// `_after_recovery_commit`, in `recover_campaign`: the lost acknowledgement.
     pub after_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
+    /// `_before_activation_commit`, in `commit_package_activation`.
+    pub before_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
+    /// In place of `COMMIT` in `commit_package_activation`: a commit that raises, after it
+    /// committed, rolled back or left the campaign changed (Python's commit proxy).
+    pub activation_commit: Option<CommitFault>,
+    /// `_after_activation_commit`, in `commit_package_activation`: the lost acknowledgement.
+    pub after_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
 }
 
 impl std::fmt::Debug for Faults {
@@ -77,6 +87,9 @@ impl std::fmt::Debug for Faults {
             .field("export_stage", &self.export_stage.is_some())
             .field("before_recovery_commit", &self.before_recovery_commit.is_some())
             .field("after_recovery_commit", &self.after_recovery_commit.is_some())
+            .field("before_activation_commit", &self.before_activation_commit.is_some())
+            .field("activation_commit", &self.activation_commit.is_some())
+            .field("after_activation_commit", &self.after_activation_commit.is_some())
             .finish()
     }
 }
