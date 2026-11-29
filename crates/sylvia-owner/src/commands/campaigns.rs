@@ -730,6 +730,42 @@ pub async fn handle_return_guided_creation_subflow(
     subflow_value(&subflow)
 }
 
+/// `handle_append_campaign_sequel`, for `campaign_sequel_context`, `preview_campaign_sequel` and
+/// `append_campaign_sequel`: `campaign_id` and `session_id`, then the context; or `source_id` and
+/// the preview; or the append's own arguments in Python's keyword order, on lane 3's
+/// `campaign_sequels`.
+pub async fn handle_append_campaign_sequel(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use sylvia_app::authority::campaign_sequels::{
+        append_campaign_sequel, campaign_sequel_context, preview_campaign_sequel, CampaignSequelAppend,
+    };
+    let campaign_id = required(params, "campaign_id")?;
+    let session_id = required(params, "session_id")?;
+    let answer = if ctx.method == "campaign_sequel_context" {
+        campaign_sequel_context(&ctx.store, &campaign_id, &session_id).await
+    } else {
+        let source_id = required(params, "source_id")?;
+        if ctx.method == "preview_campaign_sequel" {
+            preview_campaign_sequel(&ctx.store, &ctx.bundled, &campaign_id, &session_id, &source_id).await
+        } else {
+            let operation_id = required(params, "operation_id")?;
+            let expected_revision = required_nonnegative_int(params, "expected_revision")?;
+            let preview_sha256 = required(params, "preview_sha256")?;
+            let command = CampaignSequelAppend {
+                campaign_id,
+                session_id,
+                operation_id,
+                source_id,
+                expected_revision: Json::from(expected_revision),
+                preview_sha256,
+                review: params.get("review").cloned().unwrap_or(Json::Null),
+            };
+            append_campaign_sequel(&ctx.store, &ctx.bundled, &command).await
+        }
+    }
+    .map_err(store_error)?;
+    crate::owner_json::json_value(&Json::Object(answer))
+}
+
 /// `handle_advance_guided_campaign_draft`: one Campaign Interview answer, which must be an
 /// object, then the application's advance.
 pub async fn handle_advance_guided_campaign_draft(

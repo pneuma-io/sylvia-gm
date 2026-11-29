@@ -293,6 +293,9 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
             commands::campaigns::handle_navigate_guided_campaign_draft(context, params).await
         }
         "player_projection" => commands::campaigns::handle_player_projection(context, params).await,
+        "append_campaign_sequel" | "campaign_sequel_context" | "preview_campaign_sequel" => {
+            commands::campaigns::handle_append_campaign_sequel(context, params).await
+        }
         "start_guided_creation_subflow" => {
             commands::campaigns::handle_start_guided_creation_subflow(context, params).await
         }
