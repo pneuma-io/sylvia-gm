@@ -146,7 +146,7 @@ async fn refused_starts_match_python() {
         assert_eq!(found["code"], case["refusal_code"], "{name}");
         assert_eq!(found["class"], "CommandRejected", "{name}");
         let hook_calls = J::Array(log.lock().unwrap().clone());
-        assert_same_json(&hook_calls, &case["hooks"], &format!("{name} hooks"));
+        assert_same_json(&hook_calls, &case["hooks"], format!("{name} hooks"));
         // The loop holds nothing for the session afterwards.
         session_loop.assert_idle("session-1").unwrap_or_else(|error| panic!("{name}: {error:?}"));
     }
