@@ -22,6 +22,7 @@ pub mod activity;
 pub mod argument_contracts;
 pub mod builder;
 pub mod campaign_memory;
+pub mod character_chat;
 pub mod context_ledger;
 pub mod fixed_tool_projection;
 pub mod inference_identity;
