@@ -5522,9 +5522,24 @@ const SylviaGMFrontend = (() => {
       (Number.isFinite(projection?.revision) ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>` : '') + '</span>';
   }
 
-  // Hide near-integer calculation residue in presentation; authoritative values stay untouched.
+  // Hide calculation residue in presentation; authoritative values stay untouched. Near-integers show
+  // as whole numbers, short exact fractions (up to three decimals, such as 2.125 or 1/8) as they are,
+  // and longer values at most two decimals (a diagonal 7.95649… ft move reads 7.96).
   function presentNumber(value) {
-    return Number.isFinite(value) && Math.abs(value - Math.round(value)) < 1e-9 ? Math.round(value) : value;
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
+    return Number(value.toFixed(2));
+  }
+
+  // A remaining budget never reads as more than is left: as presentNumber, except that longer
+  // values floor to two decimals (4.9964 ft left reads 4.99, not 5). The small guard keeps a value
+  // whose cents land a hair under a whole cent from being knocked down one.
+  function presentBudget(value) {
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
+    return Math.floor(value * 100 + 1e-9) / 100;
   }
 
   function actionReadinessMarkup(entity, actorId) {
@@ -5534,7 +5549,7 @@ const SylviaGMFrontend = (() => {
     const fields = [active ? `Action ${combat.action_available ? 'ready' : 'spent'}` : 'Waiting for turn',
       typeof entity.bonus_action_available === 'boolean' ? `Bonus ${entity.bonus_action_available ? 'ready' : 'spent'}` : '',
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
-      active && Number.isFinite(combat.movement_remaining) ? `Move remaining ${presentNumber(combat.movement_remaining)}` : ''].filter(Boolean);
+      active && Number.isFinite(combat.movement_remaining) ? `Move remaining ${presentBudget(combat.movement_remaining)}` : ''].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields.map((field) =>
       `<span class="panel-tag" data-tone="${/ready|remaining/i.test(field) ? 'good' : 'neutral'}" ` +
       `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move/.test(field) ? 'move' : 'wait'}" ` +
