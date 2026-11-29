@@ -15,6 +15,7 @@ pub mod archive_validation;
 pub mod authority;
 pub mod backup;
 pub mod builder_launch_migration;
+pub mod builder_source_ingest;
 pub mod builder_sources;
 pub mod campaign_archive;
 pub mod campaign_confirmation;

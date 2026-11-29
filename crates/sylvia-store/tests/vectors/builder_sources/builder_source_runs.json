@@ -1,0 +1,1160 @@
+{
+ "python": "3.12.11",
+ "files": {
+  "UPPER.TXT": "98385d2e7729ad2f842e6813759c1067bb4c0a85e05435476702c3051d83b647",
+  "alt.yml": "c4462edb2ecb09b500bcf84a76256280862b9f74ef7c41db2a506834cec1c8b8",
+  "broken-trailer.pdf": "9522425c0c0131f58937093a6bd61baff9d4d856779aafebc4ca2f897ccc91fc",
+  "columns.pdf": "46a11eacac761c18359044bcd41259bf0cd33b91acff80126f8f77b61e94108e",
+  "copy-of-notes.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+  "data.json": "10f3ff8de4c722aab3169e7c1be9aaa1af33aeea01e42c0831af19c22cb1abd8",
+  "declared-length-unused.pdf": "95db660152b35f2e7c07db30ca41434d41620ab06c2e424a12387e81cf79c7b4",
+  "declared-length.pdf": "d2ef243c8ab724e696f093d072ed3760179174194229880261c11c53ae063d52",
+  "empty-password.pdf": "aed611ee7e9d0da7af8002cf60ca48e8600c477cfd193848067965589680706e",
+  "empty.txt": "743b2cb5fa591d164c63c2343e70fde734982cc2314b93fb080ef15760c639b8",
+  "flate-bomb-no-resources.pdf": "2c7e30061f9932fc68e666ac17d7fa8b140c7596b837d41c2a5263a7e3feb0ee",
+  "flate-bomb-unused.pdf": "506d50f80941544194accd97f4da660cdf27bac56a54022ea704fc0b3daabd42",
+  "flate-bomb.pdf": "1e07ef082aa8a787bf0765273dc9fe30382732eed2e74e49ac5dc9a47d40392c",
+  "guide.md": "50fd451b0dc46819a8cde80c1bed8963084c9fa7c72632b47cc8f714fc3eec2e",
+  "header-only.pdf": "0716f9264c9fe19f5d7455276107f3ddcc1d3497f63d60689a73558ae8a1bf5e",
+  "headers.pdf": "0920dadea6cddd3880ebc60840ad2986e9ff0d367d160426722c504738ff8432",
+  "image.png": "f731c2528f4184b386555de339aeb78f1f0908532be04e6bfe1ec790f5f50da9",
+  "latin.txt": "dafd66c0b98965e688be1fc12942c09f0350e6be0685017c3f234e97d0adc92e",
+  "ligatures.pdf": "b741fcc1dc525393731c92d66d81c91c6ffcd69f83f1ccb2c12bb9778a5070e1",
+  "list.yaml": "944799a2c1c9542525a53cfa991f3867bd6908aea1a2b63ac5575ccceb226580",
+  "many-pages.pdf": "dd9a0f875f7f292d78a869d71a13e7019f84db9e41a930f958ac2c601eb9c0d5",
+  "nested-600.pdf": "d5ffaa1374fc7bb510db16df656894d3e912edbe644d46c400c5a879556d1bb9",
+  "nested-98.pdf": "3b0a1c34e305619301fdbc5eca0dedf4a2cb79f17772fe3d4b48aae4a2db65c6",
+  "nested-99.pdf": "2581015fae90cae11cf1f76ffecbff933d405e84eeaf7eda29d1304acf5d88db",
+  "no-text.pdf": "72f2c9ad712714cacd3510f817595c52a9783dcf51d0909e67e22310700ac99f",
+  "noext": "578c05eae46cb1dfaf27d47f7a5ccb7876c2eb5aa6fa93671ea2724f00349f95",
+  "not-a.pdf": "528167eb46ab876c01314940d3cf07a88127c81386ec09c505d476e0bb02ca01",
+  "notes.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+  "plain.pdf": "3f5701345af2e81801ea23d0af0c21608e84c3b543822a018c27c66b55a74b20",
+  "real-password.pdf": "86dfe169f38efc3ad8d7072097492c25744765a4d719bfad1a63218faf0c110b",
+  "table.csv": "14279fc30571f30df469b4a08da2955a214dcd23d7b5cc498f1b3dc9db136a2d",
+  "too-much-text.pdf": "da624929d5c9c985ac7f6ad065aef159a714661c3e4bb669bfc1a7a58f685d59",
+  "truncated.pdf": "850c91939cdc2986aa5394d9b2238de0b81541f2e2e0977ec504f4c8339ea571",
+  "unreadable-contents.pdf": "36b205d6f768379b9365efb0c6ac9f8e135fe6feb4815aeb4f426663778df23d",
+  "unreadable-unused.pdf": "dfade23af7ee3ea81fbd1cb2adb6db5557074da43e46391ab5d3d30880c54f8c",
+  "wrong-length.pdf": "e4a305603a863db8078acdbfff0ed8ef19cf6424c521508cde8a767a9aa13451"
+ },
+ "generated": {
+  "huge.txt": {
+   "text": "a",
+   "count": 33554433
+  },
+  "many-chars-1.txt": {
+   "text": "\u00e9",
+   "count": 1100000
+  },
+  "many-chars-2.txt": {
+   "text": "\u00e8",
+   "count": 1100000
+  }
+ },
+ "runs": [
+  {
+   "case": {
+    "name": "every text type",
+    "files": [
+     "notes.txt",
+     "guide.md",
+     "data.json",
+     "list.yaml",
+     "alt.yml",
+     "table.csv"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-010079fd04dbe9a248a2570b.txt"
+       },
+       {
+        "source_id": "source-eca1cc37650559a198055975",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "50fd451b0dc46819a8cde80c1bed8963084c9fa7c72632b47cc8f714fc3eec2e",
+        "byte_count": 52,
+        "char_count": 50,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-eca1cc37650559a198055975.txt"
+       },
+       {
+        "source_id": "source-30a94f845e6624803b2abe44",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "10f3ff8de4c722aab3169e7c1be9aaa1af33aeea01e42c0831af19c22cb1abd8",
+        "byte_count": 33,
+        "char_count": 33,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-30a94f845e6624803b2abe44.txt"
+       },
+       {
+        "source_id": "source-3c0682edeaf353bc9f592cb7",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "944799a2c1c9542525a53cfa991f3867bd6908aea1a2b63ac5575ccceb226580",
+        "byte_count": 29,
+        "char_count": 29,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-3c0682edeaf353bc9f592cb7.txt"
+       },
+       {
+        "source_id": "source-3e0fabb9a941fc34c4749576",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c4462edb2ecb09b500bcf84a76256280862b9f74ef7c41db2a506834cec1c8b8",
+        "byte_count": 16,
+        "char_count": 16,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-3e0fabb9a941fc34c4749576.txt"
+       },
+       {
+        "source_id": "source-7e6972e1fa701056de661006",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "14279fc30571f30df469b4a08da2955a214dcd23d7b5cc498f1b3dc9db136a2d",
+        "byte_count": 21,
+        "char_count": 21,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-7e6972e1fa701056de661006.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59": "dir",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-010079fd04dbe9a248a2570b.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-30a94f845e6624803b2abe44.txt": "10f3ff8de4c722aab3169e7c1be9aaa1af33aeea01e42c0831af19c22cb1abd8",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-3c0682edeaf353bc9f592cb7.txt": "944799a2c1c9542525a53cfa991f3867bd6908aea1a2b63ac5575ccceb226580",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-3e0fabb9a941fc34c4749576.txt": "c4462edb2ecb09b500bcf84a76256280862b9f74ef7c41db2a506834cec1c8b8",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-7e6972e1fa701056de661006.txt": "14279fc30571f30df469b4a08da2955a214dcd23d7b5cc498f1b3dc9db136a2d",
+    ".builder-sources/batch-ae6ce2d53eaa0701cfd8db59/source-eca1cc37650559a198055975.txt": "50fd451b0dc46819a8cde80c1bed8963084c9fa7c72632b47cc8f714fc3eec2e"
+   }
+  },
+  {
+   "case": {
+    "name": "upper-case extension",
+    "files": [
+     "UPPER.TXT"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-2ab90a261a76cc03519cdf56",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "98385d2e7729ad2f842e6813759c1067bb4c0a85e05435476702c3051d83b647",
+        "byte_count": 25,
+        "char_count": 25,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-1550b608d5cca27e435de723/source-2ab90a261a76cc03519cdf56.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-1550b608d5cca27e435de723",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-1550b608d5cca27e435de723": "dir",
+    ".builder-sources/batch-1550b608d5cca27e435de723/source-2ab90a261a76cc03519cdf56.txt": "98385d2e7729ad2f842e6813759c1067bb4c0a85e05435476702c3051d83b647"
+   }
+  },
+  {
+   "case": {
+    "name": "given batch identity",
+    "files": [
+     "notes.txt"
+    ],
+    "batch_id": "batch-given"
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-8ac192a32fd5aaeec514f8e9/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-8ac192a32fd5aaeec514f8e9",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-8ac192a32fd5aaeec514f8e9": "dir",
+    ".builder-sources/batch-8ac192a32fd5aaeec514f8e9/source-010079fd04dbe9a248a2570b.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3"
+   }
+  },
+  {
+   "case": {
+    "name": "replay",
+    "files": [
+     "notes.txt"
+    ],
+    "batch_id": "batch-replay",
+    "repeat": true
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ab88594209719114a66c7220/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-ab88594209719114a66c7220",
+      "created": true
+     }
+    },
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-ab88594209719114a66c7220/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-ab88594209719114a66c7220",
+      "created": false
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-ab88594209719114a66c7220": "dir",
+    ".builder-sources/batch-ab88594209719114a66c7220/source-010079fd04dbe9a248a2570b.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3"
+   }
+  },
+  {
+   "case": {
+    "name": "replay reused differently",
+    "files": [
+     "notes.txt"
+    ],
+    "batch_id": "batch-reused",
+    "then": [
+     "guide.md"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-02b4656cd628f091af6b4cfb/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-02b4656cd628f091af6b4cfb",
+      "created": true
+     }
+    },
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Builder source ingestion identity was reused differently"
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-02b4656cd628f091af6b4cfb": "dir",
+    ".builder-sources/batch-02b4656cd628f091af6b4cfb/source-010079fd04dbe9a248a2570b.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3"
+   }
+  },
+  {
+   "case": {
+    "name": "rollback",
+    "files": [
+     "notes.txt"
+    ],
+    "rollback": true
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-d2696b3351e37a38906c2866/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-d2696b3351e37a38906c2866",
+      "created": true
+     }
+    },
+    {
+     "ok": "rolled back"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "replay rollback",
+    "files": [
+     "notes.txt"
+    ],
+    "batch_id": "batch-kept",
+    "repeat": true,
+    "rollback": true
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-c8370c038ceff126457ff547/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-c8370c038ceff126457ff547",
+      "created": true
+     }
+    },
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-c8370c038ceff126457ff547/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-c8370c038ceff126457ff547",
+      "created": false
+     }
+    },
+    {
+     "ok": "rolled back"
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-c8370c038ceff126457ff547": "dir",
+    ".builder-sources/batch-c8370c038ceff126457ff547/source-010079fd04dbe9a248a2570b.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3"
+   }
+  },
+  {
+   "case": {
+    "name": "no files",
+    "files": []
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Select between one and eight Builder source files"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "nine files",
+    "files": [
+     "notes.txt",
+     "notes.txt",
+     "notes.txt",
+     "notes.txt",
+     "notes.txt",
+     "notes.txt",
+     "notes.txt",
+     "notes.txt",
+     "notes.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Select between one and eight Builder source files"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "duplicate path",
+    "files": [
+     "notes.txt",
+     "notes.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Builder source selection contains a duplicate path"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "duplicate content",
+    "files": [
+     "notes.txt",
+     "copy-of-notes.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Builder source selection contains duplicate content"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "empty text",
+    "files": [
+     "empty.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Text Builder source is empty or unusable"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "not UTF-8",
+    "files": [
+     "latin.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Text Builder source is not valid UTF-8"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "unsupported type",
+    "files": [
+     "image.png"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected Builder source type is not supported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "no extension",
+    "files": [
+     "noext"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected Builder source type is not supported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "a directory",
+    "files": [
+     "<directory>"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected Builder source is unavailable"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "a missing file",
+    "files": [
+     "<missing>"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected Builder source is unavailable"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "byte limit",
+    "files": [
+     "huge.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected Builder sources exceed the import byte limit"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "character limit",
+    "files": [
+     "many-chars-1.txt",
+     "many-chars-2.txt"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Builder sources exceed the extracted-text limit"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "plain PDF",
+    "files": [
+     "plain.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-aa4105b3e026cf286d48db35",
+        "media_type": "application/pdf",
+        "content_sha256": "3f5701345af2e81801ea23d0af0c21608e84c3b543822a018c27c66b55a74b20",
+        "byte_count": 1143,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-5446a908108285b731bf9bfd/source-aa4105b3e026cf286d48db35.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-5446a908108285b731bf9bfd",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-5446a908108285b731bf9bfd": "dir",
+    ".builder-sources/batch-5446a908108285b731bf9bfd/source-aa4105b3e026cf286d48db35.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF with headers",
+    "files": [
+     "headers.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-baa5fffb751131c1f2e032a0",
+        "media_type": "application/pdf",
+        "content_sha256": "0920dadea6cddd3880ebc60840ad2986e9ff0d367d160426722c504738ff8432",
+        "byte_count": 2782,
+        "char_count": null,
+        "page_count": 3,
+        "workspace_path": ".builder-sources/batch-0ae47969484ad3f985e76353/source-baa5fffb751131c1f2e032a0.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-0ae47969484ad3f985e76353",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-0ae47969484ad3f985e76353": "dir",
+    ".builder-sources/batch-0ae47969484ad3f985e76353/source-baa5fffb751131c1f2e032a0.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF in two columns",
+    "files": [
+     "columns.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-d720e2f0cbb5932d1b6179fd",
+        "media_type": "application/pdf",
+        "content_sha256": "46a11eacac761c18359044bcd41259bf0cd33b91acff80126f8f77b61e94108e",
+        "byte_count": 1825,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-1cd58adc70b7f08e8716af6d/source-d720e2f0cbb5932d1b6179fd.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-1cd58adc70b7f08e8716af6d",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-1cd58adc70b7f08e8716af6d": "dir",
+    ".builder-sources/batch-1cd58adc70b7f08e8716af6d/source-d720e2f0cbb5932d1b6179fd.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF with ligatures",
+    "files": [
+     "ligatures.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-99dde8cc720e0cc355d90b6f",
+        "media_type": "application/pdf",
+        "content_sha256": "b741fcc1dc525393731c92d66d81c91c6ffcd69f83f1ccb2c12bb9778a5070e1",
+        "byte_count": 779,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-ae8f4d40a7b5d0a2705694b4/source-99dde8cc720e0cc355d90b6f.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-ae8f4d40a7b5d0a2705694b4",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-ae8f4d40a7b5d0a2705694b4": "dir",
+    ".builder-sources/batch-ae8f4d40a7b5d0a2705694b4/source-99dde8cc720e0cc355d90b6f.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF and text together",
+    "files": [
+     "plain.pdf",
+     "notes.txt"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-aa4105b3e026cf286d48db35",
+        "media_type": "application/pdf",
+        "content_sha256": "3f5701345af2e81801ea23d0af0c21608e84c3b543822a018c27c66b55a74b20",
+        "byte_count": 1143,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-7127036944f2ed3a98a0e4b0/source-aa4105b3e026cf286d48db35.txt"
+       },
+       {
+        "source_id": "source-010079fd04dbe9a248a2570b",
+        "media_type": "text/plain; charset=utf-8",
+        "content_sha256": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+        "byte_count": 47,
+        "char_count": 47,
+        "page_count": null,
+        "workspace_path": ".builder-sources/batch-7127036944f2ed3a98a0e4b0/source-010079fd04dbe9a248a2570b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-7127036944f2ed3a98a0e4b0",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-7127036944f2ed3a98a0e4b0": "dir",
+    ".builder-sources/batch-7127036944f2ed3a98a0e4b0/source-010079fd04dbe9a248a2570b.txt": "c25027943cb2e2c771912e5d823eb71305558d5295489d0e0c1706485820a4e3",
+    ".builder-sources/batch-7127036944f2ed3a98a0e4b0/source-aa4105b3e026cf286d48db35.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF with no text layer",
+    "files": [
+     "no-text.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "PDF source has no extractable text layer"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with 513 pages",
+    "files": [
+     "many-pages.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "PDF source exceeds the supported page bounds"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with an empty user password",
+    "files": [
+     "empty-password.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Encrypted PDF sources are not supported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with a real user password",
+    "files": [
+     "real-password.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Encrypted PDF sources are not supported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "not a PDF",
+    "files": [
+     "not-a.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF header only",
+    "files": [
+     "header-only.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "truncated PDF",
+    "files": [
+     "truncated.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with a broken trailer",
+    "files": [
+     "broken-trailer.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF nested 98 deep",
+    "files": [
+     "nested-98.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-eae9c4af2e746bf6df1774e7",
+        "media_type": "application/pdf",
+        "content_sha256": "3b0a1c34e305619301fdbc5eca0dedf4a2cb79f17772fe3d4b48aae4a2db65c6",
+        "byte_count": 827,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-5b54fe1bc059280bcedcc69f/source-eae9c4af2e746bf6df1774e7.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-5b54fe1bc059280bcedcc69f",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-5b54fe1bc059280bcedcc69f": "dir",
+    ".builder-sources/batch-5b54fe1bc059280bcedcc69f/source-eae9c4af2e746bf6df1774e7.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF nested 99 deep",
+    "files": [
+     "nested-99.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-89481c4abd33c5c07e7bab01",
+        "media_type": "application/pdf",
+        "content_sha256": "2581015fae90cae11cf1f76ffecbff933d405e84eeaf7eda29d1304acf5d88db",
+        "byte_count": 829,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-76c847f4d72c1698ff6b02ac/source-89481c4abd33c5c07e7bab01.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-76c847f4d72c1698ff6b02ac",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-76c847f4d72c1698ff6b02ac": "dir",
+    ".builder-sources/batch-76c847f4d72c1698ff6b02ac/source-89481c4abd33c5c07e7bab01.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF nested 600 deep",
+    "files": [
+     "nested-600.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF declaring a stream past the limit",
+    "files": [
+     "declared-length.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with an unused stream declaring past the limit",
+    "files": [
+     "declared-length-unused.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-b2e65c4256285d6ca426861b",
+        "media_type": "application/pdf",
+        "content_sha256": "95db660152b35f2e7c07db30ca41434d41620ab06c2e424a12387e81cf79c7b4",
+        "byte_count": 741,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-168f7f48b71c37d050f08b3c/source-b2e65c4256285d6ca426861b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-168f7f48b71c37d050f08b3c",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-168f7f48b71c37d050f08b3c": "dir",
+    ".builder-sources/batch-168f7f48b71c37d050f08b3c/source-b2e65c4256285d6ca426861b.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF with a wrong stream length",
+    "files": [
+     "wrong-length.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF whose contents cannot be read",
+    "files": [
+     "unreadable-contents.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Selected PDF source is malformed or unsupported"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with an unused object that cannot be read",
+    "files": [
+     "unreadable-unused.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-6e1d7726248301384d75b30b",
+        "media_type": "application/pdf",
+        "content_sha256": "dfade23af7ee3ea81fbd1cb2adb6db5557074da43e46391ab5d3d30880c54f8c",
+        "byte_count": 682,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-8c492d9ad5f62cb610d43ed5/source-6e1d7726248301384d75b30b.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-8c492d9ad5f62cb610d43ed5",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-8c492d9ad5f62cb610d43ed5": "dir",
+    ".builder-sources/batch-8c492d9ad5f62cb610d43ed5/source-6e1d7726248301384d75b30b.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF inflating past the limit",
+    "files": [
+     "flate-bomb.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "PDF source exceeds the supported parsing limits"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF inflating past the limit on a page without resources",
+    "files": [
+     "flate-bomb-no-resources.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "PDF source has no extractable text layer"
+    }
+   ],
+   "tree": {}
+  },
+  {
+   "case": {
+    "name": "PDF with an unused stream inflating past the limit",
+    "files": [
+     "flate-bomb-unused.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "ok": {
+      "sources": [
+       {
+        "source_id": "source-5bbf691839055478734c4ffa",
+        "media_type": "application/pdf",
+        "content_sha256": "506d50f80941544194accd97f4da660cdf27bac56a54022ea704fc0b3daabd42",
+        "byte_count": 78540,
+        "char_count": null,
+        "page_count": 1,
+        "workspace_path": ".builder-sources/batch-1eb1472a49a6494476b5e842/source-5bbf691839055478734c4ffa.txt"
+       }
+      ],
+      "batch_path": ".builder-sources/batch-1eb1472a49a6494476b5e842",
+      "created": true
+     }
+    }
+   ],
+   "tree": {
+    ".builder-sources": "dir",
+    ".builder-sources/batch-1eb1472a49a6494476b5e842": "dir",
+    ".builder-sources/batch-1eb1472a49a6494476b5e842/source-5bbf691839055478734c4ffa.txt": null
+   }
+  },
+  {
+   "case": {
+    "name": "PDF beyond the character limit",
+    "files": [
+     "too-much-text.pdf"
+    ]
+   },
+   "steps": [
+    {
+     "error": "CommandRejected",
+     "code": "command_rejected",
+     "message": "Builder sources exceed the extracted-text limit"
+    }
+   ],
+   "tree": {}
+  }
+ ]
+}
