@@ -190,6 +190,8 @@ test('a diagonal scene movement shows its distance at most two decimals, saved v
   assert.doesNotMatch(html, /7\.956/);
   assert.equal((html.match(/>7\.96</g) || []).length, 2);
   assert.match(html, />0\.125</);
+  assert.match(api.rulesetCardMarkup({version:1, summary:[{label:'Eighth', value:0.1250000000004, emphasis:false}],
+    details:[], actions:[]}, ''), />0\.125</);
   assert.match(html, />5</);
   assert.equal(JSON.stringify(card), original);
   api.state.panelProjection = {surfaces: [{renderer: 'encounter', data: {combat: {
@@ -197,6 +199,26 @@ test('a diagonal scene movement shows its distance at most two decimals, saved v
     movement_remaining: 22.04350530481368,
   }}}]};
   assert.match(api.actionReadinessMarkup({}, 'hero'), /Move remaining 22\.04</);
+});
+
+test('remaining movement never reads as more than is left (#282 follow-up)', () => {
+  const api = harness();
+  const remaining = value => {
+    api.state.panelProjection = {surfaces: [{renderer: 'encounter', data: {combat: {
+      encounter_active: true, turn_active: true, active_actor: 'hero', action_available: true,
+      movement_remaining: value,
+    }}}]};
+    return api.actionReadinessMarkup({}, 'hero');
+  };
+  // Rounding to nearest would show 5 ft and promise a 5 ft move the engine refuses.
+  assert.match(remaining(4.9964), /Move remaining 4\.99</);
+  // Float residue of an exact budget still reads as the whole number.
+  assert.match(remaining(4.999999999994998), /Move remaining 5</);
+  // A short exact fraction is kept as it is.
+  assert.match(remaining(2.125), /Move remaining 2\.125</);
+  assert.match(remaining(2.1250000000003), /Move remaining 2\.125</);
+  // Cents just under a whole cent from float error are not knocked down one.
+  assert.match(remaining(0.29), /Move remaining 0\.29</);
 });
 
 function surface(id = 'map') {
