@@ -18,12 +18,12 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | --- | --- | --- | --- | --- |
 | `application/bundled_campaign_plans.py:120` | `read_plan_catalogue` | re.fullmatch; plain | `if not isinstance(row, dict) or not isinstance(row.get("id"), str) or re.fullmatch( r"[a-z0-9]+(?:-[a-z0-9]+)*", row["id"], ) is None or row["id"] ...` |  `sylvia-app` plan_catalogue_vectors |
 | `application/character_card_import.py:435` | `_original_path` | re.fullmatch; plain | `if not isinstance(digest, str) or re.fullmatch("[0-9a-f]{64}", digest) is None:` | yes |
-| `application/character_card_import.py:558` | `_retire_completed_previews` | re.fullmatch; plain | `if re.fullmatch("[0-9a-f]{64}", target.name) is None:` | |
+| `application/character_card_import.py:558` | `_retire_completed_previews` | re.fullmatch; plain | `if re.fullmatch("[0-9a-f]{64}", target.name) is None:` | `sylvia-compare` card-import session |
 | `application/character_card_import.py:611` | `confirm_card_preview` | re.fullmatch; plain | `if not isinstance(digest, str) or re.fullmatch("[0-9a-f]{64}", digest) is None:` | yes |
 | `application/character_profiles.py:29` | `<module>` | re.compile; plain | `PROFILE_ID = re.compile(r"character-profile-[0-9a-f]{24}-[0-9a-f]{16}")` |  `sylvia-app` character_profile_vectors |
 | `application/character_profiles.py:30` | `<module>` | re.compile; plain | `_SHA256 = re.compile(r"[0-9a-f]{64}")` |  `sylvia-app` character_profile_vectors |
 | `application/character_rules.py:18` | `<module>` | re.compile; plain | `_LOCAL = re.compile(r"_[A-Za-z0-9_]+\Z")` |  `sylvia-app` character_rules_vectors |
-| `application/compatible_character_copy.py:23` | `<module>` | re.compile; plain | `_SHA256 = re.compile(r"[0-9a-f]{64}")` | |
+| `application/compatible_character_copy.py:23` | `<module>` | re.compile; plain | `_SHA256 = re.compile(r"[0-9a-f]{64}")` | reproduced, not observable: a malformed digest never equals the source's, so the equality check refuses it the same way (`stale_character`, `sylvia-app` reference_reader_vectors) |
 | `application/import_repair.py:55` | `<module>` | re.compile; plain | `_PLAN_ID_PATTERN = re.compile(r"campaign-plan-reusable-[0-9a-f]{24}-[0-9a-f]{16}")` | yes |
 | `application/import_repair.py:274` | `stage_repair_copy` | re.fullmatch; plain | `if re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None:` | yes |
 | `application/import_repair_sessions.py:91` | `start_import_repair_chat` | re.fullmatch; plain | `if re.fullmatch(r"[0-9a-f]{64}", repair_id) is None:` | yes |
@@ -37,9 +37,9 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `application/reusable_plans.py:415` | `load_reusable_campaign_plan` | re.fullmatch; plain | `if not isinstance(raw_snapshot_sha256, str) or re.fullmatch( r"[0-9a-f]{64}", raw_snapshot_sha256 ) is None:` |  `sylvia-app` reusable_plan_vectors |
 | `application/reusable_plans.py:542` | `delete_reusable_campaign_plan` | re.fullmatch; plain | `if re.fullmatch(r"campaign-plan-reusable-[0-9a-f]{24}-[0-9a-f]{16}", artifact_id) is None:` |  `sylvia-app` reusable_plan_vectors |
 | `application/reusable_plans.py:544` | `delete_reusable_campaign_plan` | re.fullmatch; plain | `if re.fullmatch(r"[0-9a-f]{64}", expected_content_sha256) is None:` |  `sylvia-app` reusable_plan_vectors |
-| `builder/_interview_extractor.py:289` | `InterviewExtractor._parse_and_validate` | re.search; plain | `match = re.search(r''''(?:json)?\s*([\s\S]*?)\s*'''', content)` | |
-| `campaign/_folder.py:25` | `<module>` | re.compile; plain | `_CAMPAIGN_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")` | |
-| `campaign/_folder.py:266` | `_derive_campaign_slug` | re.sub; plain | `slug = re.sub(r"[^a-z0-9]+", "-", slug)` | |
+| `builder/_interview_extractor.py:289` | `InterviewExtractor._parse_and_validate` | re.search; plain | `match = re.search(r''''(?:json)?\s*([\s\S]*?)\s*'''', content)` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `campaign/_folder.py:25` | `<module>` | re.compile; plain | `_CAMPAIGN_ID_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `campaign/_folder.py:266` | `_derive_campaign_slug` | re.sub; plain | `slug = re.sub(r"[^a-z0-9]+", "-", slug)` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
 | `domain/_content_schema_campaign_export.py:9` | `<module>` | JSON Schema pattern; plain | `_SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}` | `sylvia-domain` content_vectors |
 | `domain/_content_schema_character.py:105` | `<module>` | JSON Schema pattern; NEEDS fancy-regex: lookahead | `"pattern": r"^(?![\s\S]*\u0000)\S(?:[\s\S]*\S)?$(?![\s\S])",` | `sylvia-domain` content_vectors |
 | `domain/_content_schema_character.py:107` | `<module>` | JSON Schema pattern; NEEDS fancy-regex: lookahead | `"sha256": {"type": "string", "pattern": r"^[0-9a-f]{64}$(?![\s\S])"},` | `sylvia-domain` content_vectors |
@@ -87,8 +87,8 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `domain/content_validation.py:115` | `validate_content_shape` | re.search; pattern built at run time, check by hand | `and not any(re.search(pattern, field) for pattern in patterns)` | `sylvia-domain` content_vectors (no shipped schema has `patternProperties`; the engine refuses it) |
 | `domain/package_library.py:757` | `validate_portable_path` | re.match; plain | `if re.match(r"^[A-Za-z]:", path):` | `sylvia-domain` identity_vectors |
 | `domain/starting_state.py:14` | `<module>` | re.compile; plain | `_BINDING = re.compile(r"\$[a-zA-Z_][a-zA-Z0-9_]{0,63}\Z")` | `sylvia-domain` manifest_vectors |
-| `state/_validators.py:133` | `_validate_spell_slots` | re.compile; pattern built at run time, check by hand | `_re = re.compile(_SPELL_SLOT_KEY_RE)` | |
-| `state/_validators.py:305` | `validate_entity_id` | re.match; plain | `if not re.match(r"^[a-z0-9_-]+$", entity_id):` | |
+| `state/_validators.py:133` | `_validate_spell_slots` | re.compile; pattern built at run time, check by hand | `_re = re.compile(_SPELL_SLOT_KEY_RE)` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `state/_validators.py:305` | `validate_entity_id` | re.match; plain | `if not re.match(r"^[a-z0-9_-]+$", entity_id):` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
 
 ## Lane 2: Game engine
 

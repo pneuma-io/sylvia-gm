@@ -20,8 +20,8 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `application/bundled_packages.py:476` | `bundled_rift_source_catalog` | .casefold() | `return tuple(path for path in values if not needle or needle in path.casefold())[:512]` |  `sylvia-app` bundled_vectors |
 | `application/character_card_import.py:154` | `_asset_uri` | .isspace() | `if len(uri) > 4096 or "\x00" in uri or any(c.isspace() for c in uri):` | yes |
 | `application/character_profiles.py:134` | `validate_character_profile` | .isspace() | `if any(character.isspace() for character in uri):` |  `sylvia-app` character_profile_vectors |
-| `application/import_repair.py:132` | `_folded_portable_name` | unicodedata.normalize | `if unicodedata.normalize("NFC", name) != name:` | |
-| `application/import_repair.py:134` | `_folded_portable_name` | .casefold() | `return name.casefold()` | |
+| `application/import_repair.py:132` | `_folded_portable_name` | unicodedata.normalize | `if unicodedata.normalize("NFC", name) != name:` | `sylvia-compare` import-repair session |
+| `application/import_repair.py:134` | `_folded_portable_name` | .casefold() | `return name.casefold()` | `sylvia-compare` import-repair session |
 | `application/library_sources.py:41` | `LibrarySourceReader.candidates` | .casefold() | `folded = query.casefold()` |  `sylvia-app` library_source_vectors |
 | `application/package_materialization.py:161` | `materialize_package_archive` | .casefold() | `folded = path.casefold()` |  `sylvia-app` bundled_vectors |
 | `builder/_package_materializer.py:176` | `_read_payloads` | .casefold() | `normalized = relative.casefold()` |  `sylvia-app` package_materializer_vectors |
@@ -31,8 +31,8 @@ Written by `docs/rust-port/tools/site_lists.py`. A worker ticks the Done column 
 | `domain/authority.py:587` | `_is_reserved_canonical_channel` | .casefold() | `tokens = tuple(token for token in re.split(r"[^a-z0-9]+", separated.casefold()) if token)` | `sylvia-domain` identity_vectors |
 | `domain/campaign_plan.py:377` | `_scan_private` | .casefold() | `if key_text.casefold() in _PRIVATE_KEYS:` | `sylvia-domain` campaign_plan_vectors |
 | `domain/package_library.py:2033` | `manifest_from_record` | .casefold() | `if len({file.path.casefold() for file in files}) != len(files):` | `sylvia-domain` manifest_vectors |
-| `state/_exceptions.py:51` | `EntityNotFoundError.__init__` | .capitalize() | `super().__init__(f"{entity_type.capitalize()} {entity_id!r} not found")` | |
-| `state/_exceptions.py:66` | `DuplicateEntityError.__init__` | .capitalize() | `f"{entity_type.capitalize()} {entity_id!r} already exists"` | |
+| `state/_exceptions.py:51` | `EntityNotFoundError.__init__` | .capitalize() | `super().__init__(f"{entity_type.capitalize()} {entity_id!r} not found")` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
+| `state/_exceptions.py:66` | `DuplicateEntityError.__init__` | .capitalize() | `f"{entity_type.capitalize()} {entity_id!r} already exists"` | retired: no live caller in the 0.4.1 snapshot (lane 1 ledger, Retired files) |
 
 ## Lane 2: Game engine
 
