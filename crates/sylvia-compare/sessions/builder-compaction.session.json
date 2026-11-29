@@ -1,0 +1,31 @@
+{
+  "name": "builder-compaction",
+  "description": "A standalone Builder chat on a stand-in model with a 70,000-token context cap: a first turn whose content discovery fills the history without reaching the compaction threshold, then a second turn whose discovery result takes its second round past it, so the working context compacts the first exchange mid-turn and writes its checkpoint through the Builder turn's checkpoint bridge while the turn runs; the history pages (with the checkpoint) and the chat index, then shut down. As in builder-chat-turn, activity_timing's revision and a refusal's diagnostic_id depend on Python's clock and threads and are not compared, and the stand-in's reply delay makes each model round one batch.",
+  "standin": true,
+  "standin_delay_ms": 200,
+  "summarise_tables": ["^package_", "^packages$"],
+  "rules": {
+    "ignore_keys": ["elapsed_ms", "quiet_ms", "activity_timing/revision", "error/diagnostic_id"],
+    "alias": [
+      {"name": "inference", "pattern": "inference-[0-9a-f]{32}", "keys": ["message_id", "inference_id"]},
+      {"name": "provider-response", "pattern": "provider-response-[0-9a-f]{32}", "keys": ["provider_response_id"]},
+      {"name": "checkpoint", "pattern": "^context-[0-9a-f]{32}$", "keys": ["message_id"]},
+      {"name": "checkpoint-id", "pattern": "^[0-9a-f]{32}$", "keys": ["checkpoint_id", "previous_checkpoint_id"]}
+    ],
+    "scrub": [{"pattern": "data: [A-Za-z0-9+/=]{40,}", "with": "data: <protected credential>"}],
+    "volatile_files": ["^diagnostics/"],
+    "ignore_headers_row_8": ["User-Agent", "Accept-Encoding", "Connection", "X-Stainless-*"],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {"method": "save_provider_settings", "expect_ok": true, "params": {"provider_id": "standin", "preset_id": "custom", "display_name": "Stand-in", "base_url": "${standin_url}", "credential": "${standin_key}", "model_id": "${standin_model}", "model_name": "Stand-in Narrator", "context_window": 70000, "configured_context_window": 70000, "max_output_tokens": 1024, "transport": "chat_completions"}},
+    {"method": "model_choices", "expect_ok": true, "save": {"provider_id": "/result/0/provider_id", "model_id": "/result/0/model_id"}},
+    {"method": "set_default_model", "expect_ok": true, "params": {"provider_id": "${provider_id}", "model_id": "${model_id}"}},
+    {"method": "create_builder_chat", "expect_ok": true, "params": {"operation_id": "chat-compact"}, "save": {"chat": "/result/session/session_id"}},
+    {"method": "submit_session_input", "timeout_s": 600, "params": {"session_id": "${chat}", "attempt_id": "attempt-compact-1", "message_id": "message-compact-1", "user_text": "Show me everything I can build a campaign from. [call:discover_campaign_content {}]", "ooc_text": null, "allow_public_web": false, "builder_start": false}},
+    {"method": "submit_session_input", "timeout_s": 600, "params": {"session_id": "${chat}", "attempt_id": "attempt-compact-2", "message_id": "message-compact-2", "user_text": "Thanks. Show it all again so I can compare. [call:discover_campaign_content {}]", "ooc_text": null, "allow_public_web": false, "builder_start": false}},
+    {"method": "session_history_page", "params": {"session_id": "${chat}", "before_sequence": null, "limit": 50}},
+    {"method": "builder_chat_index"},
+    {"method": "shutdown"}
+  ]
+}
