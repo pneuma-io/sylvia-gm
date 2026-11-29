@@ -10,7 +10,6 @@
 //! kept: nothing in the application reads it.
 
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
-use super::reads::TurnOwner;
 use super::tagged::Tagged;
 use crate::context_ledger::journal::{native_answers, native_inputs, native_record};
 use crate::context_ledger::ledger::{ContextLedger, WireFrame};
@@ -50,8 +49,9 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Each owner's ledgers, the owner held weakly.
-type OwnerLedgers = Mutex<Vec<(Weak<dyn TurnOwner>, Arc<Ledgers>)>>;
+/// Each owner's ledgers, the owner's token ([`super::reads::TurnOwner::owner_token`]) held
+/// weakly.
+type OwnerLedgers = Mutex<Vec<(Weak<dyn std::any::Any + Send + Sync>, Arc<Ledgers>)>>;
 
 /// `_SHARED_LEDGERS`: each owner's ledgers, for as long as the owner lives.
 fn shared_ledgers() -> &'static OwnerLedgers {
@@ -92,15 +92,17 @@ impl ProviderSessionAdapter {
     /// owner runs, so one writer keeps the journal and saved evidence is read only when a
     /// journal starts. An adapter without a turn owner keeps its own.
     pub(crate) fn ledger_store(&self) -> Arc<Ledgers> {
-        let Some(owner) = &self.turn else { return Arc::clone(&self.context_ledgers) };
+        let Some(token) = self.turn.as_ref().and_then(|owner| owner.owner_token()) else {
+            return Arc::clone(&self.context_ledgers);
+        };
         let mut stores = lock(shared_ledgers());
         stores.retain(|(weak, _)| weak.strong_count() > 0);
-        let address = Arc::as_ptr(owner).cast::<()>();
+        let address = Arc::as_ptr(&token).cast::<()>();
         if let Some((_, ledgers)) = stores.iter().find(|(weak, _)| weak.as_ptr().cast::<()>() == address) {
             return Arc::clone(ledgers);
         }
         let ledgers = Arc::<Ledgers>::default();
-        stores.push((Arc::downgrade(owner), Arc::clone(&ledgers)));
+        stores.push((Arc::downgrade(&token), Arc::clone(&ledgers)));
         ledgers
     }
 

@@ -115,6 +115,12 @@ fn pending(method: &str) -> CodedError {
 }
 
 impl TurnOwner for OwnerReads {
+    // The store's lifecycle lives as long as the owner; every command's reads share it.
+    fn owner_token(&self) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+        Some(std::sync::Arc::clone(self.store().lifecycle())
+            as std::sync::Arc<dyn std::any::Any + Send + Sync>)
+    }
+
     fn model_decision_boundary<'a>(
         &'a self,
         campaign_id: &'a str,
