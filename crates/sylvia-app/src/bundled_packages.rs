@@ -337,7 +337,7 @@ impl BundledPackages {
     }
 
     /// `_srd_drafts()`: reject stale checked-in SRD claims before the materializer replaces them.
-    fn srd_drafts(&self) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft)> {
+    pub fn srd_drafts(&self) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft)> {
         let drafts = self.srd_source_drafts()?;
         for draft in [&drafts.0, &drafts.1] {
             let manifest =
@@ -363,7 +363,7 @@ impl BundledPackages {
     }
 
     /// `_rift_drafts()`: the trusted Rift Setting with its contained Ruleset snapshot.
-    pub(crate) fn rift_drafts(
+    pub fn rift_drafts(
         &self,
     ) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft, NormalizedPackageDraft)> {
         let (ruleset, reference) = self.srd_drafts()?;
