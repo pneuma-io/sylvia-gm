@@ -326,6 +326,410 @@ pub async fn handle_delete_reusable_library_entry(
     Ok(Json::Object(value))
 }
 
+/// `_json_value(GuidedCreationSubflow)`: its fields in declaration order.
+fn subflow_value(subflow: &sylvia_domain::authority::GuidedCreationSubflow) -> CodedResult<Json> {
+    let value = serde_json::json!({
+        "campaign_id": subflow.campaign_id,
+        "parent_session_id": subflow.parent_session_id,
+        "child_session_id": subflow.child_session_id,
+        "purpose": subflow.purpose,
+        "current_step": subflow.current_step,
+        "status": subflow.status,
+        "construction_revision": subflow.construction_revision,
+    });
+    crate::owner_json::json_value(&value)
+}
+
+/// The purposes that launch a saved Builder chat (`start_interview_builder_chat`); any other
+/// goes to the Creation Subflow.
+const INTERVIEW_BUILDER_PURPOSES: [&str; 5] = ["ruleset", "setting", "plan", "player_character", "companion"];
+
+/// Python's `value.get(key, default)` on a value that must be a mapping: `None` when absent;
+/// another type is the `AttributeError` Python raises, which the owner does not catch.
+fn mapping_get<'a>(value: Option<&'a Json>, key: &str) -> CodedResult<Option<&'a Json>> {
+    match value {
+        None => Ok(None),
+        Some(Json::Object(map)) => Ok(map.get(key)),
+        Some(_) => {
+            Err(sylvia_base::CodedError::new("internal_error", format!("'{key}' lookup on a non-mapping"))
+                .with_error_type("AttributeError"))
+        }
+    }
+}
+
+/// The checks Python makes before a Companion adaptation of a general profile: the selected
+/// Ruleset declares character creation rules, a Setting is retained, and the Plan has a free
+/// Custom Companion slot.
+async fn profile_target_available(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+    retained: &JsonMap,
+) -> CodedResult<bool> {
+    let candidate = {
+        let retained = retained.clone();
+        ctx.store
+            .call(move |store| {
+                sylvia_app::builder_references::candidate_for_references(store, Some(&retained))
+            })
+            .await
+            .map_err(store_error)?
+    };
+    let primary = candidate.as_ref().and_then(|candidate| {
+        candidate
+            .package_lock()
+            .entries()
+            .iter()
+            .find(|entry| entry.role() == sylvia_domain::authority::PackageRole::Primary)
+            .map(|entry| {
+                (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned())
+            })
+    });
+    let declarations = match primary {
+        Some((package_id, version, sha256)) => {
+            let _operation = ctx.store.operation().map_err(store_error)?;
+            ctx.store
+                .call(move |store| store.exact_participant_declarations(&package_id, &version, &sha256))
+                .await
+                .map_err(store_error)?
+        }
+        None => Vec::new(),
+    };
+    let plan = retained.get("plan");
+    let policy = match plan {
+        Some(Json::Object(_)) => mapping_get(mapping_get(plan, "payload")?, "starting_party")?,
+        _ => None,
+    };
+    let maximum =
+        mapping_get(mapping_get(policy, "custom_companions")?, "maximum")?.cloned().unwrap_or(Json::from(0));
+    let parent =
+        ctx.store.session_context(&required(params, "parent_session_id")?).await.map_err(store_error)?;
+    let state = parent
+        .messages
+        .iter()
+        .rev()
+        .find(|message| {
+            message.content().get("kind") == Some(&Json::String("campaign_interview_state".into()))
+        })
+        .map(|message| Json::Object(message.content().clone()))
+        .unwrap_or_else(|| Json::Object(JsonMap::new()));
+    let answer_id = mapping_get(mapping_get(Some(&state), "answers")?, "participants")?.cloned();
+    let selection = parent
+        .messages
+        .iter()
+        .find(|message| answer_id.as_ref().is_some_and(|id| id.as_str() == Some(message.message_id())))
+        .map(|message| {
+            message.content().get("interview_value").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()))
+        })
+        .unwrap_or_else(|| Json::Object(JsonMap::new()));
+    let required_ids: std::collections::BTreeSet<String> = mapping_get(policy, "required_companions")?
+        .and_then(Json::as_array)
+        .map(|items| {
+            items.iter().filter_map(|item| item.get("id").and_then(Json::as_str).map(str::to_owned)).collect()
+        })
+        .unwrap_or_default();
+    let chosen: std::collections::BTreeSet<String> = mapping_get(Some(&selection), "companion_ids")?
+        .and_then(Json::as_array)
+        .map(|items| items.iter().filter_map(|item| item.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default();
+    let custom_count = i64::try_from(chosen.difference(&required_ids).count()).unwrap_or(i64::MAX);
+    let has_rules = declarations.iter().any(|item| item.entity_state_schema.is_some());
+    let has_setting = retained.get("packages").and_then(Json::as_array).is_some_and(|items| {
+        items.iter().any(|item| item.get("prefix") == Some(&Json::String("setting".into())))
+    });
+    // `isinstance(maximum, int)`: a bool is an int in Python.
+    let maximum = match maximum {
+        Json::Bool(flag) => Some(i64::from(flag)),
+        Json::Number(number) => number.as_i64(),
+        _ => None,
+    };
+    Ok(has_rules && has_setting && maximum.is_some_and(|maximum| maximum > custom_count))
+}
+
+/// `handle_start_guided_creation_subflow`: start an Interview branch. A reusable-content purpose
+/// launches a saved Builder chat with the references the Interview has selected (and the chosen
+/// general profile or Character File copy); any other purpose is the Creation Subflow. Python's
+/// order is kept: the copy and profile checks, the references, the child's model, then the
+/// launch's own arguments, then the chat start on a new child.
+#[allow(clippy::too_many_lines)]
+pub async fn handle_start_guided_creation_subflow(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    let operation_id = required(params, "operation_id")?;
+    let purpose = required(params, "purpose")?;
+    let profile_id = optional_text(params, "character_profile_id")?;
+    let profile_hash = optional_text(params, "character_profile_sha256")?;
+    let character_id = optional_text(params, "character_artifact_id")?;
+    let character_hash = optional_text(params, "character_artifact_sha256")?;
+    let coded = |code: &str, message: &str| {
+        sylvia_base::CodedError::new(code, message).with_error_type("CommandRejected")
+    };
+    if character_id.is_none() != character_hash.is_none()
+        || (character_id.is_some()
+            && (!matches!(purpose.as_str(), "player_character" | "companion") || profile_id.is_some()))
+    {
+        return Err(coded("character_copy_invalid", "Choose one exact Character File to edit a copy"));
+    }
+    if profile_id.is_none() != profile_hash.is_none() || (profile_id.is_some() && purpose != "companion") {
+        return Err(coded(
+            "character_profile_invalid",
+            "Choose one exact general profile for a Companion adaptation",
+        ));
+    }
+    let child_session_id =
+        format!("session-subflow-{}", &sylvia_base::hash::sha256_hex(operation_id.as_bytes())[..24]);
+    let builder_launch = INTERVIEW_BUILDER_PURPOSES.contains(&purpose.as_str());
+    let mut references: Option<JsonMap> = None;
+    if builder_launch {
+        let existing = {
+            let child = child_session_id.clone();
+            ctx.store
+                .call(move |store| {
+                    Ok(store.builder_chat_index()?.iter().any(|chat| chat.session().session_id() == child))
+                })
+                .await
+                .map_err(store_error)?
+        };
+        references = if existing {
+            let child = ctx.store.session_context(&child_session_id).await.map_err(store_error)?;
+            sylvia_app::builder_references::launch_references(&child).map_err(domain_failure)?
+        } else {
+            let parent = ctx
+                .store
+                .session_context(&required(params, "parent_session_id")?)
+                .await
+                .map_err(store_error)?;
+            let (root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
+            let _operation = ctx.store.operation().map_err(store_error)?;
+            let captured = ctx
+                .store
+                .call(move |store| {
+                    let catalog =
+                        crate::creation_catalog::campaign_creation_catalog(&root, store, &bundled, true)?;
+                    sylvia_app::builder_references::capture_launch_references(
+                        store, &bundled, &root, &parent, &catalog,
+                    )
+                })
+                .await
+                .map_err(store_error)?;
+            Some(captured)
+        };
+        let mut retained = references.clone().unwrap_or_default();
+        if !existing && matches!(purpose.as_str(), "player_character" | "companion") {
+            let (root, bundled, current, role) = (
+                ctx.storage_root.clone(),
+                std::sync::Arc::clone(&ctx.bundled),
+                retained.clone(),
+                purpose.clone(),
+            );
+            retained = ctx
+                .store
+                .call(move |store| {
+                    sylvia_app::builder_references::with_character_examples(
+                        store, &bundled, &root, &current, &role,
+                    )
+                })
+                .await
+                .map_err(store_error)?;
+            references = Some(retained.clone());
+        }
+        let pinned = retained.get("character_profile").filter(|value| !value.is_null());
+        if existing {
+            let actual = match pinned {
+                Some(snapshot) => Some(
+                    sylvia_app::character_profiles::profile_from_snapshot(snapshot)
+                        .map_err(domain_failure)?,
+                ),
+                None => None,
+            };
+            let stale = match &actual {
+                None => profile_id.is_some(),
+                Some(actual) => {
+                    Some(actual.artifact_id.as_str()) != profile_id.as_deref()
+                        || Some(actual.content_sha256.as_str()) != profile_hash.as_deref()
+                }
+            };
+            if stale {
+                return Err(coded(
+                    "stale_character_profile",
+                    "This launch already selected a different source profile",
+                ));
+            }
+        } else if let Some(profile_id) = &profile_id {
+            let profile = sylvia_app::character_profiles::load_character_profile(
+                &ctx.storage_root,
+                profile_id,
+                profile_hash.as_deref(),
+            )
+            .map_err(domain_failure)?;
+            if !profile_target_available(ctx, params, &retained).await? {
+                return Err(coded(
+                    "character_profile_target_unavailable",
+                    "Select a Plan with an available Custom Companion slot and character creation rules",
+                ));
+            }
+            let mut with_profile = retained.clone();
+            with_profile.insert("character_profile".into(), profile.snapshot());
+            references = Some(with_profile);
+        }
+        let pinned_character = retained.get("character_copy").filter(|value| !value.is_null());
+        if existing {
+            let stale = match pinned_character {
+                None => character_id.is_some(),
+                Some(pinned) => {
+                    pinned.get("artifact_id").and_then(Json::as_str) != character_id.as_deref()
+                        || pinned.get("content_sha256").and_then(Json::as_str) != character_hash.as_deref()
+                }
+            };
+            if stale {
+                return Err(coded(
+                    "stale_character",
+                    "This launch already selected a different Character File",
+                ));
+            }
+        } else if let Some(character_id) = &character_id {
+            let (root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
+            let catalog = {
+                let _operation = ctx.store.operation().map_err(store_error)?;
+                ctx.store
+                    .call(move |store| {
+                        crate::creation_catalog::default_reusable_participant_catalog(&root, store, &bundled)
+                    })
+                    .await
+                    .map_err(store_error)?
+            };
+            let source =
+                catalog.into_iter().find(|item| &item.artifact_id == character_id && item.role == purpose);
+            let Some(source) =
+                source.filter(|source| Some(source.content_sha256.as_str()) == character_hash.as_deref())
+            else {
+                return Err(coded(
+                    "stale_character",
+                    "Refresh the selected Character File before editing a copy",
+                ));
+            };
+            let mut with_copy = retained.clone();
+            with_copy.insert(
+                "character_copy".into(),
+                serde_json::json!({
+                    "artifact_id": source.artifact_id,
+                    "content_sha256": source.content_sha256,
+                    "name": source.name,
+                }),
+            );
+            references = Some(with_copy);
+        }
+    }
+    let parent_session_id = required(params, "parent_session_id")?;
+    let parent = ctx.store.session_context(&parent_session_id).await.map_err(store_error)?.session;
+    let parent_fields = parent.fields();
+    let child_provider_id = optional_text(params, "provider_id")?
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| parent_fields.provider_id.clone());
+    let child_model_id = optional_text(params, "model_id")?
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| parent_fields.model_id.clone());
+    if (child_provider_id.as_str(), child_model_id.as_str())
+        != (parent_fields.provider_id.as_str(), parent_fields.model_id.as_str())
+    {
+        let path = super::providers::config_path(ctx);
+        let (provider, model) = (
+            sylvia_provider::config::Data::Str(child_provider_id.clone()),
+            sylvia_provider::config::Data::Str(child_model_id.clone()),
+        );
+        super::providers::with_sources(|sources| {
+            sylvia_provider::config::provider_settings::require_configured_model(
+                sources, &path, &provider, &model,
+            )
+        })?;
+    }
+    let start =
+        crate::chat_start::chat_start_for(ctx, "builder", &child_provider_id, &child_model_id, params)
+            .await?;
+    let replayed = crate::chat_start::session_exists(ctx, &child_session_id).await?;
+    // The launch's own arguments, in Python's keyword order.
+    let campaign_id = required(params, "campaign_id")?;
+    let parent_session_id = required(params, "parent_session_id")?;
+    let expected_construction_revision = required_nonnegative_int(params, "expected_construction_revision")?;
+    let visible_answer = required(params, "visible_answer")?;
+    let trigger_message_id = optional_text(params, "trigger_message_id")?;
+    let subflow = if builder_launch {
+        sylvia_app::authority::guided::start_interview_builder_chat(
+            &ctx.store,
+            &sylvia_app::authority::guided::InterviewBuilderLaunch {
+                operation_id: &operation_id,
+                campaign_id: &campaign_id,
+                parent_session_id: &parent_session_id,
+                expected_construction_revision,
+                purpose: &purpose,
+                visible_answer: &visible_answer,
+                child_session_id: &child_session_id,
+                trigger_message_id: trigger_message_id.as_deref(),
+                references: references.as_ref(),
+            },
+        )
+        .await
+    } else {
+        sylvia_app::authority::guided::start_guided_creation_subflow(
+            &ctx.store,
+            &ctx.bundled,
+            &sylvia_app::authority::guided::CreationSubflowStart {
+                operation_id: &operation_id,
+                campaign_id: &campaign_id,
+                parent_session_id: &parent_session_id,
+                expected_construction_revision,
+                purpose: &purpose,
+                visible_answer: &visible_answer,
+                child_session_id: &child_session_id,
+                trigger_message_id: trigger_message_id.as_deref(),
+            },
+        )
+        .await
+    }
+    .map_err(store_error)?;
+    if replayed {
+        return subflow_value(&subflow);
+    }
+    // The new Builder chat is created on its parent's model; nothing has been sent yet.
+    let child = ctx.store.session_context(&child_session_id).await.map_err(store_error)?.session;
+    let child_fields = child.fields();
+    if (child_fields.provider_id.as_str(), child_fields.model_id.as_str())
+        != (child_provider_id.as_str(), child_model_id.as_str())
+    {
+        super::sessions::update_session_model(ctx, &child_session_id, &child_provider_id, &child_model_id)
+            .await?;
+    }
+    crate::chat_start::apply_chat_start(ctx, &child_session_id, &start).await?;
+    subflow_value(&subflow)
+}
+
+/// `handle_return_guided_creation_subflow`: return from a branch, using its result or not.
+pub async fn handle_return_guided_creation_subflow(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    let operation_id = required(params, "operation_id")?;
+    let campaign_id = required(params, "campaign_id")?;
+    let parent_session_id = required(params, "parent_session_id")?;
+    let child_session_id = required(params, "child_session_id")?;
+    let expected_construction_revision = required_nonnegative_int(params, "expected_construction_revision")?;
+    let use_result = optional_bool(params, "use_result")?;
+    let subflow = sylvia_app::authority::guided::return_guided_creation_subflow(
+        &ctx.store,
+        &sylvia_app::authority::guided::CreationSubflowReturn {
+            operation_id: &operation_id,
+            campaign_id: &campaign_id,
+            parent_session_id: &parent_session_id,
+            child_session_id: &child_session_id,
+            expected_construction_revision,
+            use_result,
+        },
+    )
+    .await
+    .map_err(store_error)?;
+    subflow_value(&subflow)
+}
+
 /// `handle_advance_guided_campaign_draft`: one Campaign Interview answer, which must be an
 /// object, then the application's advance.
 pub async fn handle_advance_guided_campaign_draft(

@@ -494,7 +494,7 @@ fn release_previous_model_threads(
 
 /// `AuthorityOwner.update_agent_session_model`: the session's campaign work and lane, then the
 /// store's update.
-async fn update_session_model(
+pub(crate) async fn update_session_model(
     ctx: &DispatchContext,
     session_id: &str,
     provider_id: &str,
