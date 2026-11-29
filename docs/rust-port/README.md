@@ -9,8 +9,13 @@ everyone doing that port: who owns what, the rules, and how a change is checked.
   fixes the manager merges in from Python `main`. It is the definition of correct behaviour
   until the port is finished.
 - **Reference interpreters.** Behaviour is recorded from the Python each platform's 0.4.1 build
-  runs. Windows: CPython 3.12.11 from uv, SQLite 3.49.1. Linux: Ubuntu 24.04's system CPython
-  3.12.3 (what `scripts/setup_linux_dev.sh` and the Linux release build use), SQLite 3.45.1.
+  runs. Windows: CPython 3.12.11 from uv, SQLite 3.49.1. Linux: the comparison reference is
+  Ubuntu 24.04's system CPython 3.12.3 (`3.12.3-1ubuntu0.16`), SQLite 3.45.1. The shipped 0.4.1
+  AppImage instead bundles python-build-standalone CPython 3.12.13 from uv (checked in the
+  release's owner executable, 30 Nov 2026). The two agree where checked (`html.parser` and
+  `_markupbase` are code-identical; both carry the HTML5 tokenizer, which Windows 3.12.11 lacks).
+  Where Ubuntu's backports and 3.12.13 could still differ in a module the owner uses, the
+  shipped 3.12.13 is the behaviour to match: a cutover check compares them.
   Both are Unicode 15.0. The Rust build bundles SQLite 3.49.1 on both platforms; lane 3 showed
   that every schema identity, migration digest and open/upgrade outcome is the same under
   3.45.1, and Rust opens databases written by either. The Windows reference environment is
