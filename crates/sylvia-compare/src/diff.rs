@@ -449,7 +449,15 @@ fn visit(reference: &Json, candidate: &Json, pointer: &str, found: &mut Vec<Diff
                 } else {
                     let missing: Vec<_> = left_keys.iter().filter(|key| !right.contains_key(**key)).collect();
                     let extra: Vec<_> = right_keys.iter().filter(|key| !left.contains_key(**key)).collect();
-                    note(format!("has keys {missing:?}"), format!("has keys {extra:?}"));
+                    // A recorded frontend file on one side only: the hosts served different files.
+                    let frontend = missing.iter().chain(&extra).any(|key| key.as_str() == "frontend_file");
+                    let why = if frontend {
+                        " (the two hosts served different frontend files: each must serve this \
+                         checkout's src-tauri/frontend)"
+                    } else {
+                        ""
+                    };
+                    note(format!("has keys {missing:?}{why}"), format!("has keys {extra:?}"));
                 }
             }
             for (key, left_value) in left {
@@ -740,5 +748,22 @@ mod tests {
         let differences = compare(&json!({"a": 1, "b": 2}), &json!({"b": 2, "a": 1}), 10);
         assert_eq!(differences.len(), 1);
         assert!(differences[0].reference.starts_with("key order"));
+    }
+
+    #[test]
+    fn a_frontend_file_on_one_side_says_the_hosts_served_different_files() {
+        let recorded = json!({"status": 200, "frontend_file": "app.js"});
+        let whole = json!({"status": 200, "bytes": 3, "sha256": "abc"});
+        for (reference, candidate) in [(&recorded, &whole), (&whole, &recorded)] {
+            let differences = compare(reference, candidate, 10);
+            assert_eq!(differences.len(), 1);
+            assert!(
+                differences[0].reference.ends_with("(the two hosts served different frontend files: each must serve this checkout's src-tauri/frontend)"),
+                "{}",
+                differences[0].reference
+            );
+        }
+        let other = compare(&json!({"a": 1}), &json!({"b": 1}), 10);
+        assert_eq!(other[0].reference, r#"has keys ["a"]"#);
     }
 }

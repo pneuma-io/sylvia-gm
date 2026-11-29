@@ -228,6 +228,14 @@ on disk, read from the checkout the tool runs from:
 Status and every other header are compared as before. The owner's `webui_files` vectors record
 their bootstrap page the same way.
 
+Each host must serve this checkout's frontend. The Python host serves the frontend of the
+checkout its `sylvia_gm` is imported from, so with another checkout's environment (an editable
+install, such as `SYLVIA_REFERENCE_PYTHON` naming another checkout's `.venv` interpreter) put
+this checkout's `src` first on `PYTHONPATH`. Otherwise each frontend file that differs between
+the two checkouts shows as a difference, reported as "the two hosts served different frontend
+files", except an `app.html` that is this checkout's page with lines added, which shows as extra
+`inserted` items.
+
 A response is recorded as status, reason, headers (lowercased names, sorted; the hop-by-hop
 `Connection` and `Keep-Alive` are left out) and body: JSON parsed with the encoding that
 reproduces it, small text whole, anything else by size and SHA-256. The data folder and database
