@@ -18,7 +18,11 @@ esac
 command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 
 echo "== format"
-cargo fmt --all --check
+# One package at a time: `cargo fmt --all` passes every target to rustfmt on one command line,
+# which passed Windows' 32,767-character limit in deep worktrees (os error 206).
+for manifest in crates/*/Cargo.toml; do
+  cargo fmt --manifest-path "$manifest" --check
+done
 echo "== lint"
 cargo clippy --workspace --all-targets -- -D warnings
 echo "== tests"
