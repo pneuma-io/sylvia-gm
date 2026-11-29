@@ -1012,12 +1012,46 @@ pub async fn handle_submit_session_input(
         return outcome;
     }
     if role == WriterRole::Builder {
-        let _ = provider;
-        return Err(CodedError::new(
-            crate::dispatch::PORT_PENDING,
-            "not yet ported: the Builder branch (sylvia_agent::builder::submit::submit_builder_input, lane 1's B3b)",
+        // Lane 1's B3b: the rest of the Builder branch, which consumes the next-reply model where
+        // Python's `finally` around `run_builder` does.
+        let owner: Arc<dyn sylvia_agent::builder::turn::BuilderOwner> =
+            Arc::new(crate::builder_owner::DispatchBuilderOwner::new(ctx));
+        let answers = question_answers.map(|answers| {
+            answers.as_array().map_or_else(Vec::new, |items| {
+                items.iter().filter_map(|item| item.as_object().cloned()).collect()
+            })
+        });
+        let input = sylvia_agent::builder::submit::BuilderSubmitInput {
+            params,
+            session_id: session_id.clone(),
+            turn_id: turn_id.clone(),
+            user_text: user_text.clone(),
+            builder_start,
+            question_answers: answers,
+            consume_pending_once: &consume_pending_once,
+        };
+        let submitted = sylvia_agent::builder::submit::submit_builder_input(
+            owner,
+            campaign_loop(ctx)?,
+            provider,
+            context,
+            input,
         )
-        .into());
+        .await;
+        return match submitted {
+            Ok(submitted) => {
+                let mut reply = JsonMap::new();
+                reply.insert("session_id".into(), Json::from(submitted.session_id));
+                reply.insert("tool_calls_made".into(), serde_json::json!(submitted.tool_calls_made));
+                reply.insert(
+                    "messages".into(),
+                    crate::owner_json::session_messages_value(&submitted.messages)?,
+                );
+                reply.insert("interruption".into(), Json::Null);
+                Ok(Json::Object(reply))
+            }
+            Err(failure) => session_failure_reply(failure),
+        };
     }
     if super::campaigns::optional_bool(params, "allow_public_web")? {
         return Err(protocol("allow_public_web is available only to Builder sessions").into());
@@ -1074,6 +1108,20 @@ pub async fn handle_submit_session_input(
     .await;
     consume_pending_once()?;
     outcome
+}
+
+/// A loop failure as the owner replies (see [`session_run_reply`]).
+fn session_failure_reply(
+    failure: sylvia_agent::session_loop::SessionFailure,
+) -> crate::dispatch::DispatchResult {
+    use crate::dispatch::Failure;
+    use sylvia_agent::provider_turn::TurnFailure;
+    use sylvia_agent::session_loop::SessionFailure;
+    match failure {
+        SessionFailure::Turn(TurnFailure::Coded(error)) => Err(Failure::from(error)),
+        SessionFailure::Turn(TurnFailure::Provider(error)) => Err(Failure::Provider(error)),
+        SessionFailure::AgentLoop { .. } => Err(Failure::Internal { error_type: "AgentLoopError" }),
+    }
 }
 
 /// A loop run's result as the owner replies: the run's payload, or its failure in Python's

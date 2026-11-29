@@ -211,6 +211,15 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
         "export_campaign" | "export_campaign_file" => {
             commands::campaigns::handle_export_campaign(context, params).await
         }
+        "campaign_rules_update_options" => {
+            commands::campaigns::handle_campaign_rules_update_options(context, params).await
+        }
+        "preview_campaign_rules_update" => {
+            commands::campaigns::handle_preview_campaign_rules_update(context, params).await
+        }
+        "adopt_campaign_rules_update" => {
+            commands::campaigns::handle_adopt_campaign_rules_update(context, params).await
+        }
         "package_candidates" => commands::packages::handle_package_candidates(context, params).await,
         "inspect_package_candidate" => {
             commands::packages::handle_inspect_package_candidate(context, params).await

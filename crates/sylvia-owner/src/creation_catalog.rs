@@ -219,7 +219,7 @@ fn record_invalid(unavailable: &mut Unavailable, kind: &str, artifact_id: &str, 
 fn rift_reusable_participants(
     storage_root: &Path,
     bundled: &BundledPackages,
-    on_invalid: &mut dyn FnMut(&str, &DomainError),
+    on_invalid: Option<InvalidHandler<'_>>,
     include_starters: bool,
 ) -> DomainResult<Vec<ReusableParticipant>> {
     let authority = bundled.bundled_rift_authority()?;
@@ -244,7 +244,7 @@ fn rift_reusable_participants(
             &setting,
             Some(&setting),
             None,
-            Some(on_invalid),
+            on_invalid,
         )
     } else {
         compatible_reusable_participants(
@@ -254,8 +254,19 @@ fn rift_reusable_participants(
             &setting,
             Some(&setting),
             None,
-            Some(on_invalid),
+            on_invalid,
         )
+    }
+}
+
+/// `on_invalid(name, error)`: told of each saved character that fails to load; `None` raises.
+type InvalidHandler<'h> = &'h mut dyn FnMut(&str, &DomainError);
+
+/// `on_invalid` passed on again, for one call.
+fn reborrow<'s>(on_invalid: &'s mut Option<InvalidHandler<'_>>) -> Option<InvalidHandler<'s>> {
+    match on_invalid {
+        Some(handler) => Some(&mut **handler),
+        None => None,
     }
 }
 
@@ -267,7 +278,7 @@ fn reusable_participant_catalog(
     store_owner: &AuthorityStore,
     bundled: &BundledPackages,
     candidates: &[PackageCandidate],
-    on_invalid: &mut dyn FnMut(&str, &DomainError),
+    mut on_invalid: Option<InvalidHandler<'_>>,
     include_starters: bool,
 ) -> DomainResult<Vec<ReusableParticipant>> {
     if !include_starters {
@@ -278,7 +289,9 @@ fn reusable_participant_catalog(
         }
     }
     let mut found: BTreeMap<String, ReusableParticipant> = BTreeMap::new();
-    for item in rift_reusable_participants(storage_root, bundled, on_invalid, include_starters)? {
+    for item in
+        rift_reusable_participants(storage_root, bundled, reborrow(&mut on_invalid), include_starters)?
+    {
         found.insert(item.artifact_id.clone(), item);
     }
     let mut inspected: BTreeSet<(String, String, String, String, String)> = BTreeSet::new();
@@ -319,7 +332,7 @@ fn reusable_participant_catalog(
                         &binding,
                         None,
                         schema,
-                        Some(&mut *on_invalid),
+                        reborrow(&mut on_invalid),
                     )?
                 } else {
                     compatible_reusable_participants(
@@ -329,7 +342,7 @@ fn reusable_participant_catalog(
                         &binding,
                         None,
                         schema,
-                        Some(&mut *on_invalid),
+                        reborrow(&mut on_invalid),
                     )?
                 };
                 for item in discovered {
@@ -474,7 +487,7 @@ fn catalog(
             store_owner,
             bundled,
             &candidates,
-            &mut on_participant,
+            Some(&mut on_participant),
             include_participants,
         )
         .and_then(|participants| {
@@ -817,6 +830,18 @@ fn setting_item(identity: &(String, String, String), title: String) -> JsonMap {
     item.insert("content_sha256".into(), text(&identity.2));
     item.insert("title".into(), Json::String(title));
     item
+}
+
+/// `_reusable_participant_catalog(storage_root, owner)` with Python's defaults: every installed
+/// candidate, the starters included, and an invalid saved character raised (`on_invalid=None`).
+pub fn default_reusable_participant_catalog(
+    storage_root: &Path,
+    store_owner: &AuthorityStore,
+    bundled: &BundledPackages,
+) -> StoreResult<Vec<ReusableParticipant>> {
+    let candidates = store_owner.package_candidates()?;
+    reusable_participant_catalog(storage_root, store_owner, bundled, &candidates, None, true)
+        .map_err(StoreError::from)
 }
 
 #[cfg(test)]

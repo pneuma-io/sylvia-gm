@@ -1,0 +1,526 @@
+{
+ "name": "setup",
+ "description": "Make a profile with a released Sylvia: a played No Ruleset campaign with a finished and an interrupted narration, an archived and a trashed campaign, a guided draft mid-interview, a standalone Builder chat and a prepared start.",
+ "standin": true,
+ "standin_narration": "journey",
+ "steps": [
+  {
+   "method": "save_provider_settings",
+   "expect_ok": true,
+   "params": {
+    "provider_id": "standin",
+    "preset_id": "custom",
+    "display_name": "Stand-in",
+    "base_url": "${standin_url}",
+    "credential": "${standin_key}",
+    "model_id": "${standin_model}",
+    "model_name": "Stand-in Narrator",
+    "context_window": 4000000,
+    "max_output_tokens": 4096,
+    "transport": "chat_completions"
+   }
+  },
+  {
+   "method": "model_choices",
+   "expect_ok": true,
+   "save": {
+    "provider_id": "/result/0/provider_id",
+    "model_id": "/result/0/model_id"
+   }
+  },
+  {
+   "method": "set_default_model",
+   "expect_ok": true,
+   "params": {
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}"
+   }
+  },
+  {
+   "method": "create_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-storm-draft",
+    "display_name": "Storm Courier",
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}"
+   },
+   "save": {
+    "storm_campaign": "/result/campaign_id",
+    "storm_builder": "/result/builder_session_id"
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-storm-ruleset",
+    "campaign_id": "${storm_campaign}",
+    "builder_session_id": "${storm_builder}",
+    "expected_construction_revision": 0,
+    "current_step": "ruleset",
+    "visible_answer": "No Ruleset",
+    "answer": {
+     "candidate_id": null
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-storm-name",
+    "campaign_id": "${storm_campaign}",
+    "builder_session_id": "${storm_builder}",
+    "expected_construction_revision": 1,
+    "current_step": "name",
+    "visible_answer": "Storm Courier",
+    "answer": {
+     "display_name": "Storm Courier"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-storm-boundaries_preferences",
+    "campaign_id": "${storm_campaign}",
+    "builder_session_id": "${storm_builder}",
+    "expected_construction_revision": 2,
+    "current_step": "boundaries_preferences",
+    "visible_answer": "None; Mystery",
+    "answer": {
+     "boundaries": "None",
+     "preferences": "Mystery"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-storm-specific_requests",
+    "campaign_id": "${storm_campaign}",
+    "builder_session_id": "${storm_builder}",
+    "expected_construction_revision": 3,
+    "current_step": "specific_requests",
+    "visible_answer": "No additional requests",
+    "answer": {
+     "no_additional_requests": true,
+     "requests": ""
+    }
+   }
+  },
+  {
+   "method": "start_guided_campaign",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "operation_id": "update-storm-start",
+    "campaign_id": "${storm_campaign}",
+    "builder_session_id": "${storm_builder}",
+    "display_name": "Storm Courier",
+    "candidate_id": null,
+    "setting_id": null,
+    "plan_id": null,
+    "player_character_id": null,
+    "companion_ids": [],
+    "premise": "A courier shelters from a storm."
+   }
+  },
+  {
+   "method": "finalize_campaign_construction",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "campaign_id": "${storm_campaign}",
+    "dm_provider_id": "${provider_id}",
+    "dm_model_id": "${model_id}"
+   },
+   "save": {
+    "storm_session": "/result/handoff/dm_session_id",
+    "storm_turn": "/result/dm_turn_id",
+    "storm_revision": "/result/handoff/resulting_campaign_revision"
+   }
+  },
+  {
+   "method": "start_dm_session",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "campaign_id": "${storm_campaign}",
+    "session_id": "${storm_session}",
+    "turn_id": "${storm_turn}"
+   }
+  },
+  {
+   "method": "campaign_index",
+   "expect_ok": true,
+   "save": {
+    "storm_turn": "/result/0/turn_id"
+   }
+  },
+  {
+   "method": "submit_session_input",
+   "timeout_s": 600,
+   "expect_ok": true,
+   "params": {
+    "session_id": "${storm_session}",
+    "turn_id": "${storm_turn}",
+    "attempt_id": "attempt-update-1",
+    "message_id": "message-attempt-update-1",
+    "user_text": "I listen at the door.",
+    "ooc_text": null,
+    "allow_public_web": false,
+    "builder_start": false,
+    "player_action_id": null,
+    "automatic_response": false,
+    "redirect_interruption_id": null,
+    "campaign_ending_choice": null
+   }
+  },
+  {
+   "method": "campaign_index",
+   "expect_ok": true,
+   "save": {
+    "storm_turn": "/result/0/turn_id"
+   }
+  },
+  {
+   "method": "submit_session_input",
+   "timeout_s": 600,
+   "id": "held",
+   "background": true,
+   "params": {
+    "session_id": "${storm_session}",
+    "turn_id": "${storm_turn}",
+    "attempt_id": "attempt-update-2",
+    "message_id": "message-attempt-update-2",
+    "user_text": "[hold] I open the door.",
+    "ooc_text": null,
+    "allow_public_web": false,
+    "builder_start": false,
+    "player_action_id": null,
+    "automatic_response": false,
+    "redirect_interruption_id": null,
+    "campaign_ending_choice": null
+   }
+  },
+  {
+   "standin": "wait_held"
+  },
+  {
+   "method": "interrupt_stream",
+   "expect_ok": true,
+   "params": {
+    "campaign_id": "${storm_campaign}",
+    "attempt_id": "attempt-update-2"
+   }
+  },
+  {
+   "await": "held"
+  },
+  {
+   "method": "create_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-lantern-draft",
+    "display_name": "Lantern Watch",
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}"
+   },
+   "save": {
+    "lantern_campaign": "/result/campaign_id",
+    "lantern_builder": "/result/builder_session_id"
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-lantern-ruleset",
+    "campaign_id": "${lantern_campaign}",
+    "builder_session_id": "${lantern_builder}",
+    "expected_construction_revision": 0,
+    "current_step": "ruleset",
+    "visible_answer": "No Ruleset",
+    "answer": {
+     "candidate_id": null
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-lantern-name",
+    "campaign_id": "${lantern_campaign}",
+    "builder_session_id": "${lantern_builder}",
+    "expected_construction_revision": 1,
+    "current_step": "name",
+    "visible_answer": "Lantern Watch",
+    "answer": {
+     "display_name": "Lantern Watch"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-lantern-boundaries_preferences",
+    "campaign_id": "${lantern_campaign}",
+    "builder_session_id": "${lantern_builder}",
+    "expected_construction_revision": 2,
+    "current_step": "boundaries_preferences",
+    "visible_answer": "None; Mystery",
+    "answer": {
+     "boundaries": "None",
+     "preferences": "Mystery"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-lantern-specific_requests",
+    "campaign_id": "${lantern_campaign}",
+    "builder_session_id": "${lantern_builder}",
+    "expected_construction_revision": 3,
+    "current_step": "specific_requests",
+    "visible_answer": "No additional requests",
+    "answer": {
+     "no_additional_requests": true,
+     "requests": ""
+    }
+   }
+  },
+  {
+   "method": "start_guided_campaign",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "operation_id": "update-lantern-start",
+    "campaign_id": "${lantern_campaign}",
+    "builder_session_id": "${lantern_builder}",
+    "display_name": "Lantern Watch",
+    "candidate_id": null,
+    "setting_id": null,
+    "plan_id": null,
+    "player_character_id": null,
+    "companion_ids": [],
+    "premise": "A keeper tends a lighthouse."
+   }
+  },
+  {
+   "method": "finalize_campaign_construction",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "campaign_id": "${lantern_campaign}",
+    "dm_provider_id": "${provider_id}",
+    "dm_model_id": "${model_id}"
+   },
+   "save": {
+    "lantern_session": "/result/handoff/dm_session_id",
+    "lantern_turn": "/result/dm_turn_id",
+    "lantern_revision": "/result/handoff/resulting_campaign_revision"
+   }
+  },
+  {
+   "method": "archive_campaign",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-lantern-archive",
+    "campaign_id": "${lantern_campaign}",
+    "expected_revision": "${lantern_revision}",
+    "designated_session_id": "${lantern_session}"
+   }
+  },
+  {
+   "method": "create_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-ash-draft",
+    "display_name": "Ash Road",
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}"
+   },
+   "save": {
+    "ash_campaign": "/result/campaign_id",
+    "ash_builder": "/result/builder_session_id"
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-ash-ruleset",
+    "campaign_id": "${ash_campaign}",
+    "builder_session_id": "${ash_builder}",
+    "expected_construction_revision": 0,
+    "current_step": "ruleset",
+    "visible_answer": "No Ruleset",
+    "answer": {
+     "candidate_id": null
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-ash-name",
+    "campaign_id": "${ash_campaign}",
+    "builder_session_id": "${ash_builder}",
+    "expected_construction_revision": 1,
+    "current_step": "name",
+    "visible_answer": "Ash Road",
+    "answer": {
+     "display_name": "Ash Road"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-ash-boundaries_preferences",
+    "campaign_id": "${ash_campaign}",
+    "builder_session_id": "${ash_builder}",
+    "expected_construction_revision": 2,
+    "current_step": "boundaries_preferences",
+    "visible_answer": "None; Mystery",
+    "answer": {
+     "boundaries": "None",
+     "preferences": "Mystery"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-ash-specific_requests",
+    "campaign_id": "${ash_campaign}",
+    "builder_session_id": "${ash_builder}",
+    "expected_construction_revision": 3,
+    "current_step": "specific_requests",
+    "visible_answer": "No additional requests",
+    "answer": {
+     "no_additional_requests": true,
+     "requests": ""
+    }
+   }
+  },
+  {
+   "method": "start_guided_campaign",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "operation_id": "update-ash-start",
+    "campaign_id": "${ash_campaign}",
+    "builder_session_id": "${ash_builder}",
+    "display_name": "Ash Road",
+    "candidate_id": null,
+    "setting_id": null,
+    "plan_id": null,
+    "player_character_id": null,
+    "companion_ids": [],
+    "premise": "A caravan crosses a burned plain."
+   }
+  },
+  {
+   "method": "finalize_campaign_construction",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "campaign_id": "${ash_campaign}",
+    "dm_provider_id": "${provider_id}",
+    "dm_model_id": "${model_id}"
+   },
+   "save": {
+    "ash_session": "/result/handoff/dm_session_id",
+    "ash_turn": "/result/dm_turn_id",
+    "ash_revision": "/result/handoff/resulting_campaign_revision"
+   }
+  },
+  {
+   "method": "trash_campaign",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-ash-trash",
+    "campaign_id": "${ash_campaign}",
+    "expected_revision": "${ash_revision}",
+    "designated_session_id": "${ash_session}"
+   }
+  },
+  {
+   "method": "create_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-harbour-draft",
+    "display_name": "Harbour Lights",
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}"
+   },
+   "save": {
+    "harbour_campaign": "/result/campaign_id",
+    "harbour_builder": "/result/builder_session_id"
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-harbour-ruleset",
+    "campaign_id": "${harbour_campaign}",
+    "builder_session_id": "${harbour_builder}",
+    "expected_construction_revision": 0,
+    "current_step": "ruleset",
+    "visible_answer": "No Ruleset",
+    "answer": {
+     "candidate_id": null
+    }
+   }
+  },
+  {
+   "method": "create_builder_chat",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "update-notes"
+   }
+  },
+  {
+   "method": "ready_campaign_catalog",
+   "expect_ok": true,
+   "save": {
+    "ready_id": "/result/0/id",
+    "ready_sha": "/result/0/content_sha256"
+   }
+  },
+  {
+   "method": "start_ready_campaign",
+   "timeout_s": 600,
+   "params": {
+    "operation_id": "update-ready",
+    "template_id": "${ready_id}",
+    "expected_content_sha256": "${ready_sha}",
+    "display_name": "A Debt in Iron",
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}",
+    "model_guidance_override": true
+   }
+  },
+  {
+   "method": "campaign_index",
+   "expect_ok": true
+  },
+  {
+   "method": "shutdown"
+  }
+ ],
+ "rules": {}
+}

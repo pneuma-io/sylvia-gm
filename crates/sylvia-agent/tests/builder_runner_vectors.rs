@@ -159,7 +159,7 @@ fn fresh_work(name: &str) -> std::path::PathBuf {
 #[test]
 fn builder_runner_matches_python() {
     let vectors = vectors();
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let mut failures = Vec::new();
     let mut check = |what: String, python: &Json, rust: Json| {
         let (python, rust) = (&same_separator(python), same_separator(&rust));

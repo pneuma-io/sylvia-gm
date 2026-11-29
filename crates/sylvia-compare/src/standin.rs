@@ -25,6 +25,12 @@
 //!   `standin-mechanic-<n>`, `<n>` counting the request's assistant tool-call messages, so every
 //!   platform's recording agrees. The marker is left out of the echoed narration.
 //!
+//! A session can also delay every answer (`standin_delay_ms`, off by default): the stand-in waits
+//! that long before the first byte of each completion it answers, after a `[late]` release too,
+//! while `[hold]` and `[fail]` behave as without it. A Builder turn batches its events every
+//! 50 ms (`_BUILDER_CANCEL_POLL_SECONDS`), so a delay above that makes each model round exactly one
+//! batch on every owner, and the batch counts a recording keeps the same on every run.
+//!
 //! The session drives the holds with two step kinds (see `session.rs`): `wait_held` blocks
 //! until the stand-in holds one more request than it had been waited for, and `release`
 //! lets every `[late]` request being held answer.
@@ -92,6 +98,8 @@ struct Holds {
 
 struct State {
     narration: Narration,
+    /// `standin_delay_ms`: the wait before each answer.
+    delay: Duration,
     requests: Mutex<Vec<Json>>,
     /// Player messages that already failed once.
     failed: Mutex<HashSet<String>>,
@@ -112,13 +120,14 @@ pub struct Standin {
 }
 
 impl Standin {
-    /// Listen on a free loopback port.
-    pub fn start(narration: Narration) -> Result<Self, String> {
+    /// Listen on a free loopback port, answering each completion after `delay`.
+    pub fn start(narration: Narration, delay: Duration) -> Result<Self, String> {
         let listener = TcpListener::bind("127.0.0.1:0")
             .map_err(|error| format!("stand-in could not listen: {error}"))?;
         let address = listener.local_addr().map_err(|error| format!("stand-in has no address: {error}"))?;
         let state = Arc::new(State {
             narration,
+            delay,
             requests: Mutex::new(Vec::new()),
             failed: Mutex::new(HashSet::new()),
             holds: Mutex::new(Holds::default()),
@@ -416,6 +425,9 @@ fn hold(stream: &TcpStream, state: &State, late: bool) -> bool {
 }
 
 fn answer(stream: &TcpStream, body: &Json, player: &str, state: &State, streaming: bool) -> bool {
+    if !state.delay.is_zero() {
+        std::thread::sleep(state.delay);
+    }
     let reply = plan_reply(body, player, state.narration);
     if streaming {
         write_stream(stream, &reply);
@@ -760,9 +772,50 @@ fn start_chunked_stream(stream: &TcpStream, events: &[Json]) {
 mod tests {
     use super::*;
 
+    /// One non-streaming completion request, answered: how long its first byte took.
+    fn completion_time(standin: &Standin) -> Duration {
+        let address = standin.url.trim_start_matches("http://").trim_end_matches("/v1").to_owned();
+        let crlf: String = [char::from(13), char::from(10)].iter().collect();
+        let body = r#"{"model":"standin-narrator","messages":[{"role":"user","content":"Hello"}]}"#;
+        let lines = [
+            "POST /v1/chat/completions HTTP/1.1".to_owned(),
+            format!("Host: {address}"),
+            format!("Authorization: Bearer {KEY}"),
+            "Content-Type: application/json".to_owned(),
+            format!("Content-Length: {}", body.len()),
+            "Connection: close".to_owned(),
+            String::new(),
+            body.to_owned(),
+        ];
+        let started = Instant::now();
+        let mut stream = TcpStream::connect(&address).unwrap();
+        stream.write_all(lines.join(&crlf).as_bytes()).unwrap();
+        // No further request: the stand-in reads the end and closes the connection after answering.
+        stream.shutdown(Shutdown::Write).unwrap();
+        let mut first = [0u8; 1];
+        stream.read_exact(&mut first).unwrap();
+        let elapsed = started.elapsed();
+        let mut rest = Vec::new();
+        let _ = stream.read_to_end(&mut rest);
+        assert!(String::from_utf8_lossy(&rest).contains("200 OK"), "the completion was answered");
+        elapsed
+    }
+
+    #[test]
+    fn a_delay_holds_each_answer_before_its_first_byte() {
+        let delayed = Standin::start(Narration::Fixed, Duration::from_millis(300)).unwrap();
+        assert!(completion_time(&delayed) >= Duration::from_millis(300));
+        assert!(completion_time(&delayed) >= Duration::from_millis(300));
+        delayed.finish();
+        let immediate = Standin::start(Narration::Fixed, Duration::ZERO).unwrap();
+        completion_time(&immediate);
+        immediate.finish();
+    }
+
     fn state(narration: Narration) -> State {
         State {
             narration,
+            delay: Duration::ZERO,
             requests: Mutex::new(Vec::new()),
             failed: Mutex::new(HashSet::new()),
             holds: Mutex::new(Holds::default()),
@@ -958,7 +1011,7 @@ mod tests {
 
     #[test]
     fn hold_streams_a_partial_chunk_until_the_owner_closes() {
-        let standin = Standin::start(Narration::Journey).unwrap();
+        let standin = Standin::start(Narration::Journey, Duration::ZERO).unwrap();
         let mut held = send(&standin.url, "/chat/completions", &chat("[hold] I listen."));
         standin.wait_held(Duration::from_secs(10)).unwrap();
         let mut head = vec![0u8; 512];
@@ -979,7 +1032,7 @@ mod tests {
 
     #[test]
     fn fail_drops_the_connection_once_then_answers() {
-        let standin = Standin::start(Narration::Journey).unwrap();
+        let standin = Standin::start(Narration::Journey, Duration::ZERO).unwrap();
         let mut failed = send(&standin.url, "/chat/completions", &chat("[fail] I open the door."));
         let mut reply = Vec::new();
         let _ = failed.read_to_end(&mut reply);

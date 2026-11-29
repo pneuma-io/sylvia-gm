@@ -664,20 +664,54 @@ pub struct BuilderReferences<'a, O> {
 impl<O: LibraryOwner> BuilderReferences<'_, O> {
     /// `read(path)`: a generated file, or an exact saved package file.
     pub fn read(&self, path: &str) -> Result<String, O::Error> {
-        if let Some(text) = self.generated.get(path) {
-            return Ok(text.clone());
-        }
-        let Some(file) = self.files.get(path) else {
-            return Err(DomainError::value("Builder reference path is unavailable").into());
-        };
-        self.owner.package_text_file(
-            &file.package_id,
-            &file.version,
-            &file.content_sha256,
-            &file.path,
-            sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT as i64,
-        )
+        read_reference(self.owner, &self.generated, &self.files, path)
     }
+}
+
+impl<O> BuilderReferences<'_, O> {
+    /// The same reader without its owner, for a caller that keeps it past the owner's borrow
+    /// and reads through an owner it holds itself.
+    pub fn into_index(self) -> ReferenceIndex {
+        ReferenceIndex { paths: self.paths, generated: self.generated, files: self.files }
+    }
+}
+
+/// A [`BuilderReferences`] reader detached from its owner.
+#[derive(Debug, Clone)]
+pub struct ReferenceIndex {
+    /// The portable paths, sorted.
+    pub paths: Vec<String>,
+    generated: std::collections::HashMap<String, String>,
+    files: std::collections::HashMap<String, ReferenceFile>,
+}
+
+impl ReferenceIndex {
+    /// `read(path)` through `owner`.
+    pub fn read<O: LibraryOwner>(&self, owner: &O, path: &str) -> Result<String, O::Error> {
+        read_reference(owner, &self.generated, &self.files, path)
+    }
+}
+
+/// `BuilderReferences.read(path)`: a generated file, or an exact saved package file.
+fn read_reference<O: LibraryOwner>(
+    owner: &O,
+    generated: &std::collections::HashMap<String, String>,
+    files: &std::collections::HashMap<String, ReferenceFile>,
+    path: &str,
+) -> Result<String, O::Error> {
+    if let Some(text) = generated.get(path) {
+        return Ok(text.clone());
+    }
+    let Some(file) = files.get(path) else {
+        return Err(DomainError::value("Builder reference path is unavailable").into());
+    };
+    owner.package_text_file(
+        &file.package_id,
+        &file.version,
+        &file.content_sha256,
+        &file.path,
+        sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT as i64,
+    )
 }
 
 /// `json.dumps(value, indent=2, ensure_ascii=False)`.

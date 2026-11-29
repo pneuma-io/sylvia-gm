@@ -10,6 +10,7 @@
 
 pub mod action_execution;
 pub mod actions;
+pub mod activation;
 pub mod archive_validation;
 pub mod authority;
 pub mod backup;
@@ -30,6 +31,7 @@ pub mod guided_finalize;
 pub mod guided_start;
 pub mod handle;
 pub mod interruptions;
+pub mod interview_navigation;
 pub mod lanes;
 pub mod launch;
 pub mod lifecycle;
