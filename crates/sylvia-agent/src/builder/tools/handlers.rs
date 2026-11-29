@@ -6,8 +6,7 @@
 //! projects a result's `path` relative to the workspace and writes `[workspace]` for the
 //! workspace root in an error, as Python does.
 //!
-//! `web_search` checks its query and limit as Python does; its request is not ported yet (B2c),
-//! so it answers `rust_port_pending` in the tool result.
+//! `web_search` is `super::web_search`.
 
 use super::glob::rglob;
 use super::pattern::SearchPattern;
@@ -513,18 +512,10 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
     Ok(awaiting(kind, map(data)))
 }
 
-/// `tool_web_search`'s argument checks; the request itself is not ported yet (B2c).
+/// `tool_web_search` (`super::web_search`).
 pub fn tool_web_search(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json, String> {
-    let query = params.get("query");
-    let limit = params.get("limit").cloned().unwrap_or(Json::from(5));
-    if !matches!(query, Some(Json::String(text)) if !sylvia_base::pystr::strip(text).is_empty()) {
-        return Ok(failure("Web search query must be nonempty text".into()));
-    }
-    if !matches!(&limit, Json::Number(number) if number.as_i64().is_some_and(|limit| (1..=10).contains(&limit)))
-    {
-        return Ok(failure("Web search limit must be an integer from 1 to 10".into()));
-    }
-    Ok(coded("rust_port_pending", "not yet ported: web_search".into()))
+    use super::web_search::{tool_web_search_at, Tokenizer, SEARCH_ENDPOINT};
+    tool_web_search_at(params, SEARCH_ENDPOINT, Tokenizer::shipped())
 }
 
 const FILE_TOOLS: [&str; 5] = ["read_file", "write_file", "edit_file", "search_files", "delete_file"];

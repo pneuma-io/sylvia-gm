@@ -14,6 +14,7 @@
 
 use super::mode::AgentMode;
 use super::tools::handlers::{builder_workspace_tools, Workspace};
+use super::tools::registry::execute_tool;
 use super::tools::{ToolRegistry, ToolSpec, ToolsetName};
 use super::{type_error, value_error};
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
@@ -418,6 +419,33 @@ fn limit_reached(value: &PyValue) -> Result<bool, CodedError> {
     }
 }
 
+/// The tools `_execute_tool` runs with `asyncio.to_thread`: "The worker owns its state; waiting
+/// for it must not stall other agent sessions."
+const OFF_LOOP_TOOLS: [&str; 2] = ["test_ruleset_draft", "publish_ruleset_candidate"];
+
+/// `_execute_tool`'s dispatch. The Ruleset worker's two tools run on a blocking thread and are
+/// awaited, as `asyncio.to_thread` runs them, so the turn's event batches go on while they do.
+/// Every other tool runs as Python's do, synchronously on the turn, so no batch is taken while
+/// one runs; on a multi-threaded runtime the wait leaves this worker (`block_in_place`) so other
+/// work goes on. A tool must not make an owner write that needs the session work the turn holds
+/// (an `append_agent_message`); such writes go back to the turn, as checkpoints do.
+async fn execute_registered(registry: &ToolRegistry, name: &str, params: &JsonMap) -> JsonMap {
+    if let Some(tool) = registry.get_tool(name).filter(|_| OFF_LOOP_TOOLS.contains(&name)) {
+        let (tool, params) = (tool.clone(), params.clone());
+        return match tokio::task::spawn_blocking(move || execute_tool(&tool, &params)).await {
+            Ok(result) => result,
+            // The tool's panic is the turn's, as an exception from the thread is.
+            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+            Err(_) => panic!("the Ruleset tool's blocking task was cancelled"),
+        };
+    }
+    let execute = || registry.execute(name, params);
+    match tokio::runtime::Handle::try_current().map(|handle| handle.runtime_flavor()) {
+        Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(execute),
+        _ => execute(),
+    }
+}
+
 /// Clears the turn lock however the turn ends, a dropped future included.
 struct Busy(Arc<AtomicBool>);
 
@@ -656,17 +684,7 @@ impl AgentRunner {
             failure.insert("error".into(), Json::from(format!("Tool execution error: {error}")));
             return failure;
         };
-        // Every tool runs as Python's do, synchronously on the turn, so no event batch is taken
-        // while one runs (Python's tools block the runner's loop). The owner's callbacks (the
-        // store's operations, the Ruleset test worker) wait for their results; on a
-        // multi-threaded runtime the wait leaves this worker (`block_in_place`) so other work
-        // goes on. A callback must not make an owner write that needs the session work the turn
-        // holds (an `append_agent_message`); such writes go back to the turn, as checkpoints do.
-        let execute = || self.registry.execute(name, params);
-        match tokio::runtime::Handle::try_current().map(|handle| handle.runtime_flavor()) {
-            Ok(tokio::runtime::RuntimeFlavor::MultiThread) => tokio::task::block_in_place(execute),
-            _ => execute(),
-        }
+        execute_registered(&self.registry, name, params).await
     }
 
     /// `_convert_widget_answer(user_message)`: a `WIDGET_ANSWER|id|value` answer recorded as the
@@ -1113,5 +1131,79 @@ impl AgentRunner {
             send(StreamEventKind::Done, String::new(), Some(meta));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::builder::tools::ToolHandler;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// A stand-in slow tool named `name`: it waits up to `limit` for the turn to take an event
+    /// batch while it runs, and answers whether one was taken.
+    fn slow_tool(name: &str, limit: Duration) -> (ToolRegistry, mpsc::Sender<()>) {
+        let (release, wait) = mpsc::channel::<()>();
+        let wait = Mutex::new(wait);
+        let handler: ToolHandler = Arc::new(move |_| {
+            let released = wait.lock().unwrap().recv_timeout(limit).is_ok();
+            Ok(serde_json::json!({"released": released}))
+        });
+        let mut registry = ToolRegistry::new();
+        registry.register(ToolSpec {
+            name: name.to_owned(),
+            description: Json::from("A slow stand-in"),
+            parameters: Vec::new(),
+            handler,
+            toolsets: [ToolsetName::BUILDER_TOOLS].into_iter().collect(),
+            precondition: None,
+            metadata: JsonMap::new(),
+            result_validator: None,
+            parameters_schema: None,
+        });
+        (registry, release)
+    }
+
+    /// The tool, run as `turn::run_stream` runs the turn: each time a 50 ms poll ends with the
+    /// tool still running, a batch is taken (here, the one the tool waits for). Answers the
+    /// tool's result and how many batches were taken while it ran.
+    async fn run_as_the_turn(
+        registry: &ToolRegistry,
+        name: &str,
+        release: &mpsc::Sender<()>,
+    ) -> (JsonMap, usize) {
+        let params = JsonMap::new();
+        let mut tool = std::pin::pin!(execute_registered(registry, name, &params));
+        let mut batches = 0;
+        loop {
+            tokio::select! {
+                biased;
+                result = &mut tool => return (result, batches),
+                () = tokio::time::sleep(Duration::from_millis(50)) => {
+                    batches += 1;
+                    let _ = release.send(());
+                }
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_ruleset_tools_run_off_the_loop_while_batches_go_on() {
+        for name in OFF_LOOP_TOOLS {
+            let (registry, release) = slow_tool(name, Duration::from_secs(10));
+            let (result, batches) = run_as_the_turn(&registry, name, &release).await;
+            assert_eq!(result.get("released"), Some(&Json::Bool(true)), "{name}");
+            assert!(batches >= 1, "{name}");
+            assert_eq!(result.get("success"), Some(&Json::Bool(true)), "{name}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn other_tools_run_on_the_turn_with_no_batch_taken() {
+        let (registry, release) = slow_tool("read_file", Duration::from_millis(300));
+        let (result, batches) = run_as_the_turn(&registry, "read_file", &release).await;
+        assert_eq!(result.get("released"), Some(&Json::Bool(false)));
+        assert_eq!(batches, 0);
     }
 }

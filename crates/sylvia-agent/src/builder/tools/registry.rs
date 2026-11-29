@@ -84,28 +84,10 @@ impl ToolRegistry {
 
     /// `execute(name, params, mode)`: the handler's dict, with at least `success`.
     pub fn execute(&self, name: &str, params: &JsonMap) -> JsonMap {
-        let Some(tool) = self.tools.get(name) else {
-            return failure(format!("Tool '{name}' not found in registry."));
-        };
-        let result = match (tool.handler)(params) {
-            Ok(result) => result,
-            Err(error) => return failure(format!("Tool execution error: {error}")),
-        };
-        let result = match result {
-            Json::Object(result) if result.contains_key("success") => result,
-            Json::Object(result) => {
-                let mut assumed = JsonMap::new();
-                assumed.insert("success".into(), Json::Bool(true));
-                assumed.extend(result);
-                assumed
-            }
-            _ => failure("Handler returned non-dict result".into()),
-        };
-        // The custom validator only logs in Python; it never changes the result.
-        if let Some(validator) = &tool.result_validator {
-            let _ = validator(&result);
+        match self.tools.get(name) {
+            Some(tool) => execute_tool(tool, params),
+            None => failure(format!("Tool '{name}' not found in registry.")),
         }
-        result
     }
 
     /// `enable_toolset(name)`.
@@ -134,4 +116,28 @@ impl ToolRegistry {
             .and_then(|tool| tool.result_validator.as_ref())
             .is_none_or(|validator| validator(result))
     }
+}
+
+/// `ToolRegistry.execute` for one registered tool: its handler, Python's result shape, then the
+/// validator, which only logs.
+pub fn execute_tool(tool: &ToolSpec, params: &JsonMap) -> JsonMap {
+    let result = match (tool.handler)(params) {
+        Ok(result) => result,
+        Err(error) => return failure(format!("Tool execution error: {error}")),
+    };
+    let result = match result {
+        Json::Object(result) if result.contains_key("success") => result,
+        Json::Object(result) => {
+            let mut assumed = JsonMap::new();
+            assumed.insert("success".into(), Json::Bool(true));
+            assumed.extend(result);
+            assumed
+        }
+        _ => failure("Handler returned non-dict result".into()),
+    };
+    // The custom validator only logs in Python; it never changes the result.
+    if let Some(validator) = &tool.result_validator {
+        let _ = validator(&result);
+    }
+    result
 }
