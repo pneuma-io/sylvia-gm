@@ -1,0 +1,367 @@
+{
+  "name": "character-chat",
+  "description": "Character chat through the owner (stand-in model): the action's refusals and an empty catalog; create with no default model; after a provider and an imported card, create's refusals (an unconfigured model, a stale card version, an unknown card, a missing identity, a blank user name), the chat and its replay; open's refusals and the chat; send's argument and chat refusals (an unknown chat, a missing identity, text not a string or blank, the count not an integer, a bool, stale), a reply and its replay, and a second send while a held reply is busy; then the chat and the catalog.",
+  "standin": true,
+  "seed_files": [
+    {
+      "path": "cards/vela-v2.json",
+      "copy_from": "crates/sylvia-app/tests/vectors/character_card/vela-v2.json"
+    }
+  ],
+  "summarise_tables": [],
+  "rules": {
+    "ignore_keys": [
+      "diagnostic_id",
+      "created_at",
+      "updated_at"
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {
+      "method": "character_chat",
+      "params": {}
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "nothing"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "catalog"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-early",
+        "artifact_id": "participant-x",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "preview_character_card_file",
+      "expect_ok": true,
+      "params": {
+        "source_path": "${work}/cards/vela-v2.json"
+      },
+      "save": {
+        "v2": "/result/source_sha256"
+      }
+    },
+    {
+      "method": "confirm_character_card_import",
+      "expect_ok": true,
+      "params": {
+        "source_sha256": "${v2}"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "catalog"
+      },
+      "save": {
+        "card": "/result/cards/0/artifact_id",
+        "card_sha": "/result/cards/0/content_sha256"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-one",
+        "artifact_id": "${card}",
+        "expected_content_sha256": "${card_sha}",
+        "provider_id": "${provider_id}",
+        "model_id": "standin/standin-missing"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-one",
+        "artifact_id": "${card}",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-one",
+        "artifact_id": "participant-aaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb",
+        "expected_content_sha256": "${card_sha}",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "artifact_id": "${card}",
+        "expected_content_sha256": "${card_sha}",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-one",
+        "artifact_id": "${card}",
+        "expected_content_sha256": "${card_sha}",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}",
+        "user_name": "  "
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-one",
+        "artifact_id": "${card}",
+        "expected_content_sha256": "${card_sha}",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "chat": "/result/chat_id"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "create",
+        "operation_id": "chat-one",
+        "artifact_id": "${card}",
+        "expected_content_sha256": "${card_sha}",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "catalog"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "open"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "open",
+        "chat_id": "character-chat-cccccccccccccccccccccccc"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "open",
+        "chat_id": "not-a-chat"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "open",
+        "chat_id": "${chat}"
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "params": {}
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "character-chat-cccccccccccccccccccccccc",
+        "operation_id": "send-x",
+        "text": "Hello there.",
+        "expected_message_count": 0
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "",
+        "text": "Hi",
+        "expected_message_count": 0
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-bad-text",
+        "text": 7,
+        "expected_message_count": 0
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-empty",
+        "text": "   ",
+        "expected_message_count": 0
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-count",
+        "text": "Hello there.",
+        "expected_message_count": "1"
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-bool",
+        "text": "Hello there.",
+        "expected_message_count": true
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-stale",
+        "text": "Hello there.",
+        "expected_message_count": 5
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-one",
+        "text": "Hello there.",
+        "expected_message_count": 0
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-one",
+        "text": "Hello there.",
+        "expected_message_count": 0
+      }
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "id": "held",
+      "background": true,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-late",
+        "text": "[late] Tell me more.",
+        "expected_message_count": 2
+      }
+    },
+    {
+      "standin": "wait_held"
+    },
+    {
+      "method": "send_character_chat_message",
+      "timeout_s": 120,
+      "params": {
+        "chat_id": "${chat}",
+        "operation_id": "send-busy",
+        "text": "Hello there.",
+        "expected_message_count": 2
+      }
+    },
+    {
+      "standin": "release"
+    },
+    {
+      "await": "held"
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "open",
+        "chat_id": "${chat}"
+      }
+    },
+    {
+      "method": "character_chat",
+      "params": {
+        "action": "catalog"
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}
