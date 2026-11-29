@@ -1,0 +1,1986 @@
+{
+ "python": "3.12.11",
+ "owner_id": "sequel-test",
+ "facts": {
+  "campaign": "campaign-sequel",
+  "session": "session-sequel",
+  "source:Repeated Fact": "campaign-plan-reusable-051ad843dce5469177fb0b03-9b60864b147a4021",
+  "source:Missing Closure": "campaign-plan-reusable-1f01680f779c2242c8f1c21a-3d611ef4e9d2855b",
+  "source:Second Signal": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502"
+ },
+ "scenarios": [
+  {
+   "name": "append",
+   "runs": [
+    {
+     "step": {
+      "op": "context",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_name": "Relay crew",
+       "accepted_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled."
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "signal-relay",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "understand-signal",
+          "title": "Understand the signal"
+         },
+         {
+          "completion_conditions": [
+           "The keeper receives the recorder."
+          ],
+          "description": "Iona still owes the keeper a recorder.",
+          "id": "return-recorder",
+          "title": "An unresolved promise"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [
+         {
+          "fact": "The keeper is still owed a recorder.",
+          "id": "keeper-promise",
+          "known_by": [],
+          "reveal": {
+           "condition": "Iona explains her promise.",
+           "from_act": "act-1"
+          }
+         }
+        ],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "act-1",
+          "objectives": [
+           "understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Signal Relay",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "plan_progress": [
+        {
+         "record_id": "act-1",
+         "origin": "gm_commit",
+         "plan_item_id": "act-1",
+         "status": "resolved",
+         "summary": "The report was delivered."
+        },
+        {
+         "record_id": "ending:signal-settled",
+         "origin": "gm_commit",
+         "plan_item_id": "ending:signal-settled",
+         "status": "resolved",
+         "summary": "The report was delivered."
+        },
+        {
+         "record_id": "understand-signal",
+         "origin": "gm_commit",
+         "plan_item_id": "understand-signal",
+         "status": "resolved",
+         "summary": "The report was delivered."
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "data": {
+          "callsign": "Relay",
+          "name": "Iona"
+         }
+        }
+       ],
+       "ending": {
+        "ending_id": "signal-settled",
+        "after_message_id": "canonical-1",
+        "act_number": 1,
+        "plan_title": "Signal Relay",
+        "open_world": true,
+        "has_after_story": false,
+        "choice": null
+       },
+       "recent_history": [
+        {
+         "kind": "user",
+         "excerpt": "{\"text\":\"Return the report.\"}"
+        },
+        {
+         "kind": "canonical_reference",
+         "excerpt": "{\"event_type\":\"talk\",\"safe_payload\":{\"text\":\"The report is delivered. The crew retains its promise to the operator.\"},\"visibility\":\"player_safe\"}"
+        }
+       ],
+       "source_references": [
+        {
+         "plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+         "content_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+         "source_id": null
+        }
+       ]
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "builder-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign narrative state requires an active DM session"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-other",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Choose the active campaign GM session"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Unknown Adventure"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "The selected adventure or its exact source closure is unavailable"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Repeated Fact"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "This source repeats a retained private fact as a new secret. Adapt that declaration in Builder so earlier knowledge is not locked again."
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Missing Closure"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "The selected adventure or its exact source closure is unavailable"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "ok": {
+       "basis": {
+        "campaign_id": "campaign-sequel",
+        "session_id": "session-sequel",
+        "expected_revision": 5,
+        "latest_message_sequence": 2,
+        "previous_plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+        "previous_plan_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+        "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502",
+        "source_sha256": "88506cb795cb5502c6a24a8e37645e328db73f720413b4166e37a81a5b5eea02",
+        "source_plan_sha256": "40e1e1845bce97e913fc7a8884c273bc46cfa9f80820a660769107b77bfeefba",
+        "source_markdown_sha256": "527cb30014477b6b06de7600ecd0a5ad5d212914e975b470eda613bae485967e",
+        "number": 2
+       },
+       "preview_sha256": "2df47199e6e4b4a9c76cfad1f55714d7c8d3482c71237af5b99a6a633c89729e",
+       "title": "Second Signal",
+       "summary": "A relay begins returning a signal that nobody transmitted.",
+       "identity_mapping": {
+        "act-1": "adventure-2-40e1e184:act-1",
+        "understand-signal": "adventure-2-40e1e184:understand-signal",
+        "signal-settled": "adventure-2-40e1e184:signal-settled"
+       },
+       "acts": [
+        {
+         "id": "adventure-2-40e1e184:act-1",
+         "number": 2,
+         "title": "The reply"
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "name": "Iona"
+        }
+       ],
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "retained_facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "ending": {
+        "ending_id": "signal-settled",
+        "after_message_id": "canonical-1",
+        "act_number": 1,
+        "plan_title": "Signal Relay",
+        "open_world": true,
+        "has_after_story": false,
+        "choice": null
+       },
+       "boundaries": [],
+       "source_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled.",
+           "requires_all_acts": true
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "second-signal",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "understand-signal",
+          "title": "Understand the signal"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "act-1",
+          "objectives": [
+           "understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Second Signal",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "source_markdown": "# Second Signal\nThe crew returns for another investigation.",
+       "source_initial_state": {
+        "entities": [],
+        "facts": [
+         "The relay has just received an impossible reply."
+        ]
+       },
+       "source_bindings": {
+        "campaign_setting": {
+         "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+         "id": "sylvia-gm.conformance.signal-setting",
+         "version": "0.1.0"
+        },
+        "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+        "ruleset": {
+         "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.1.0"
+        }
+       },
+       "warning": "Starting characters, location, facts and mechanical setup are preparation only. They will not reset this campaign. Review contradictions in Builder before appending. Already narrated events and futures must remain true."
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "expected_revision": -1
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Expected campaign revision must be a nonnegative integer"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "expected_revision": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Expected campaign revision must be a nonnegative integer"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "preview_sha256": "not-a-digest"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Adventure preview SHA-256 must be 64 lowercase hexadecimal characters"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "review": {
+       "connection": "The relay crew investigates the second signal after the saved future.",
+       "timeline": "after",
+       "reviewed": false
+      }
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Confirm the reviewed timeline and preserved campaign facts"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "review": {
+       "connection": "The relay crew investigates the second signal after the saved future.",
+       "timeline": "sometime",
+       "reviewed": true
+      }
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Confirm the reviewed timeline and preserved campaign facts"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "operation_id": ""
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Adventure append request must be a non-whitespace string"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "expected_revision": "next"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Expected campaign revision must be a nonnegative integer"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "expected_revision_offset": 1
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Campaign, narration or selected adventure changed; review again"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "preview_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Campaign, narration or selected adventure changed; review again"
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "ok": {
+       "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+       "campaign_id": "campaign-sequel",
+       "resulting_revision": 6,
+       "adventure_number": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "ok": {
+       "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+       "campaign_id": "campaign-sequel",
+       "resulting_revision": 6,
+       "adventure_number": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "review": {
+       "connection": "Changed request.",
+       "timeline": "after",
+       "reviewed": true
+      }
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Adventure append request was reused with different content"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "campaign": "campaign-other"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign is unavailable: missing or purged"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Complete the current authored adventure before adding the next one"
+     }
+    },
+    {
+     "step": {
+      "op": "context",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_name": "Relay crew",
+       "accepted_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "adventure-2-40e1e184:signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled.",
+           "requires_all_acts": true
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "second-signal",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "adventure-2-40e1e184:understand-signal",
+          "title": "Understand the signal"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "adventure-2-40e1e184:act-1",
+          "objectives": [
+           "adventure-2-40e1e184:understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Second Signal",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "plan_progress": [
+        {
+         "record_id": "act-1",
+         "origin": "gm_commit",
+         "plan_item_id": "act-1",
+         "status": "resolved",
+         "summary": "The report was delivered."
+        },
+        {
+         "record_id": "ending:signal-settled",
+         "origin": "gm_commit",
+         "plan_item_id": "ending:signal-settled",
+         "status": "resolved",
+         "summary": "The report was delivered."
+        },
+        {
+         "record_id": "understand-signal",
+         "origin": "gm_commit",
+         "plan_item_id": "understand-signal",
+         "status": "resolved",
+         "summary": "The report was delivered."
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "data": {
+          "callsign": "Relay",
+          "name": "Iona"
+         }
+        }
+       ],
+       "ending": null,
+       "recent_history": [
+        {
+         "kind": "user",
+         "excerpt": "{\"text\":\"Return the report.\"}"
+        },
+        {
+         "kind": "canonical_reference",
+         "excerpt": "{\"event_type\":\"talk\",\"safe_payload\":{\"text\":\"The report is delivered. The crew retains its promise to the operator.\"},\"visibility\":\"player_safe\"}"
+        }
+       ],
+       "source_references": [
+        {
+         "plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+         "content_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+         "source_id": null
+        },
+        {
+         "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+         "content_sha256": "ed4d59f4ceb807c0978a1aff7a1915a98f738c961f474a985ac54b98ba084984",
+         "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "stale",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "ok": {
+       "basis": {
+        "campaign_id": "campaign-sequel",
+        "session_id": "session-sequel",
+        "expected_revision": 5,
+        "latest_message_sequence": 2,
+        "previous_plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+        "previous_plan_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+        "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502",
+        "source_sha256": "88506cb795cb5502c6a24a8e37645e328db73f720413b4166e37a81a5b5eea02",
+        "source_plan_sha256": "40e1e1845bce97e913fc7a8884c273bc46cfa9f80820a660769107b77bfeefba",
+        "source_markdown_sha256": "527cb30014477b6b06de7600ecd0a5ad5d212914e975b470eda613bae485967e",
+        "number": 2
+       },
+       "preview_sha256": "2df47199e6e4b4a9c76cfad1f55714d7c8d3482c71237af5b99a6a633c89729e",
+       "title": "Second Signal",
+       "summary": "A relay begins returning a signal that nobody transmitted.",
+       "identity_mapping": {
+        "act-1": "adventure-2-40e1e184:act-1",
+        "understand-signal": "adventure-2-40e1e184:understand-signal",
+        "signal-settled": "adventure-2-40e1e184:signal-settled"
+       },
+       "acts": [
+        {
+         "id": "adventure-2-40e1e184:act-1",
+         "number": 2,
+         "title": "The reply"
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "name": "Iona"
+        }
+       ],
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "retained_facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "ending": {
+        "ending_id": "signal-settled",
+        "after_message_id": "canonical-1",
+        "act_number": 1,
+        "plan_title": "Signal Relay",
+        "open_world": true,
+        "has_after_story": false,
+        "choice": null
+       },
+       "boundaries": [],
+       "source_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled.",
+           "requires_all_acts": true
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "second-signal",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "understand-signal",
+          "title": "Understand the signal"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "act-1",
+          "objectives": [
+           "understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Second Signal",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "source_markdown": "# Second Signal\nThe crew returns for another investigation.",
+       "source_initial_state": {
+        "entities": [],
+        "facts": [
+         "The relay has just received an impossible reply."
+        ]
+       },
+       "source_bindings": {
+        "campaign_setting": {
+         "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+         "id": "sylvia-gm.conformance.signal-setting",
+         "version": "0.1.0"
+        },
+        "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+        "ruleset": {
+         "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.1.0"
+        }
+       },
+       "warning": "Starting characters, location, facts and mechanical setup are preparation only. They will not reset this campaign. Review contradictions in Builder before appending. Already narrated events and futures must remain true."
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "message",
+      "session": "session-sequel",
+      "message": "future",
+      "content": {
+       "text": "Years later the crew settles on the relay moon."
+      }
+     },
+     "outcome": {
+      "ok": {
+       "message_id": "future",
+       "sequence": 3
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Campaign, narration or selected adventure changed; review again"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "ok": {
+       "basis": {
+        "campaign_id": "campaign-sequel",
+        "session_id": "session-sequel",
+        "expected_revision": 5,
+        "latest_message_sequence": 3,
+        "previous_plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+        "previous_plan_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+        "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502",
+        "source_sha256": "88506cb795cb5502c6a24a8e37645e328db73f720413b4166e37a81a5b5eea02",
+        "source_plan_sha256": "40e1e1845bce97e913fc7a8884c273bc46cfa9f80820a660769107b77bfeefba",
+        "source_markdown_sha256": "527cb30014477b6b06de7600ecd0a5ad5d212914e975b470eda613bae485967e",
+        "number": 2
+       },
+       "preview_sha256": "2b06de5423a9990e5b09230bf3ff613624c61b18627e7c1047b5c9b21697bb51",
+       "title": "Second Signal",
+       "summary": "A relay begins returning a signal that nobody transmitted.",
+       "identity_mapping": {
+        "act-1": "adventure-2-40e1e184:act-1",
+        "understand-signal": "adventure-2-40e1e184:understand-signal",
+        "signal-settled": "adventure-2-40e1e184:signal-settled"
+       },
+       "acts": [
+        {
+         "id": "adventure-2-40e1e184:act-1",
+         "number": 2,
+         "title": "The reply"
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "name": "Iona"
+        }
+       ],
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "retained_facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "ending": {
+        "ending_id": "signal-settled",
+        "after_message_id": "canonical-1",
+        "act_number": 1,
+        "plan_title": "Signal Relay",
+        "open_world": true,
+        "has_after_story": false,
+        "choice": null
+       },
+       "boundaries": [],
+       "source_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled.",
+           "requires_all_acts": true
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "second-signal",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "understand-signal",
+          "title": "Understand the signal"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "act-1",
+          "objectives": [
+           "understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Second Signal",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "source_markdown": "# Second Signal\nThe crew returns for another investigation.",
+       "source_initial_state": {
+        "entities": [],
+        "facts": [
+         "The relay has just received an impossible reply."
+        ]
+       },
+       "source_bindings": {
+        "campaign_setting": {
+         "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+         "id": "sylvia-gm.conformance.signal-setting",
+         "version": "0.1.0"
+        },
+        "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+        "ruleset": {
+         "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.1.0"
+        }
+       },
+       "warning": "Starting characters, location, facts and mechanical setup are preparation only. They will not reset this campaign. Review contradictions in Builder before appending. Already narrated events and futures must remain true."
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "operation_id": "append-after-review"
+     },
+     "outcome": {
+      "ok": {
+       "plan_id": "campaign-sequel-c4c767c68c39bac0743ad997983e280c",
+       "campaign_id": "campaign-sequel",
+       "resulting_revision": 6,
+       "adventure_number": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "interrupted",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "ok": {
+       "basis": {
+        "campaign_id": "campaign-sequel",
+        "session_id": "session-sequel",
+        "expected_revision": 5,
+        "latest_message_sequence": 2,
+        "previous_plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+        "previous_plan_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+        "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502",
+        "source_sha256": "88506cb795cb5502c6a24a8e37645e328db73f720413b4166e37a81a5b5eea02",
+        "source_plan_sha256": "40e1e1845bce97e913fc7a8884c273bc46cfa9f80820a660769107b77bfeefba",
+        "source_markdown_sha256": "527cb30014477b6b06de7600ecd0a5ad5d212914e975b470eda613bae485967e",
+        "number": 2
+       },
+       "preview_sha256": "2df47199e6e4b4a9c76cfad1f55714d7c8d3482c71237af5b99a6a633c89729e",
+       "title": "Second Signal",
+       "summary": "A relay begins returning a signal that nobody transmitted.",
+       "identity_mapping": {
+        "act-1": "adventure-2-40e1e184:act-1",
+        "understand-signal": "adventure-2-40e1e184:understand-signal",
+        "signal-settled": "adventure-2-40e1e184:signal-settled"
+       },
+       "acts": [
+        {
+         "id": "adventure-2-40e1e184:act-1",
+         "number": 2,
+         "title": "The reply"
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "name": "Iona"
+        }
+       ],
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "retained_facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "ending": {
+        "ending_id": "signal-settled",
+        "after_message_id": "canonical-1",
+        "act_number": 1,
+        "plan_title": "Signal Relay",
+        "open_world": true,
+        "has_after_story": false,
+        "choice": null
+       },
+       "boundaries": [],
+       "source_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled.",
+           "requires_all_acts": true
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "second-signal",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "understand-signal",
+          "title": "Understand the signal"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "act-1",
+          "objectives": [
+           "understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Second Signal",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "source_markdown": "# Second Signal\nThe crew returns for another investigation.",
+       "source_initial_state": {
+        "entities": [],
+        "facts": [
+         "The relay has just received an impossible reply."
+        ]
+       },
+       "source_bindings": {
+        "campaign_setting": {
+         "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+         "id": "sylvia-gm.conformance.signal-setting",
+         "version": "0.1.0"
+        },
+        "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+        "ruleset": {
+         "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.1.0"
+        }
+       },
+       "warning": "Starting characters, location, facts and mechanical setup are preparation only. They will not reset this campaign. Review contradictions in Builder before appending. Already narrated events and futures must remain true."
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "interrupt",
+      "campaign": "campaign-sequel",
+      "attempt": "interrupted"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Resolve the interrupted GM reply before appending an adventure"
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Resolve the interrupted GM reply before appending an adventure"
+     }
+    }
+   ]
+  },
+  {
+   "name": "rollback",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "campaign-sequel",
+      "session": "session-sequel",
+      "source": "Second Signal"
+     },
+     "outcome": {
+      "ok": {
+       "basis": {
+        "campaign_id": "campaign-sequel",
+        "session_id": "session-sequel",
+        "expected_revision": 5,
+        "latest_message_sequence": 2,
+        "previous_plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+        "previous_plan_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+        "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502",
+        "source_sha256": "88506cb795cb5502c6a24a8e37645e328db73f720413b4166e37a81a5b5eea02",
+        "source_plan_sha256": "40e1e1845bce97e913fc7a8884c273bc46cfa9f80820a660769107b77bfeefba",
+        "source_markdown_sha256": "527cb30014477b6b06de7600ecd0a5ad5d212914e975b470eda613bae485967e",
+        "number": 2
+       },
+       "preview_sha256": "2df47199e6e4b4a9c76cfad1f55714d7c8d3482c71237af5b99a6a633c89729e",
+       "title": "Second Signal",
+       "summary": "A relay begins returning a signal that nobody transmitted.",
+       "identity_mapping": {
+        "act-1": "adventure-2-40e1e184:act-1",
+        "understand-signal": "adventure-2-40e1e184:understand-signal",
+        "signal-settled": "adventure-2-40e1e184:signal-settled"
+       },
+       "acts": [
+        {
+         "id": "adventure-2-40e1e184:act-1",
+         "number": 2,
+         "title": "The reply"
+        }
+       ],
+       "participants": [
+        {
+         "id": "iona",
+         "name": "Iona"
+        }
+       ],
+       "current_scene": {
+        "act_id": "act-1",
+        "location_id": "relay",
+        "origin": "accepted_initial_state",
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "summary": null
+       },
+       "retained_facts": [
+        {
+         "category": "continuity",
+         "known_by": [
+          "player"
+         ],
+         "origin": "accepted_initial_state",
+         "subjects": [],
+         "text": "The relay has just received an impossible reply.",
+         "visibility": "player_known",
+         "record_id": "initial-fact-0",
+         "record_kind": "fact",
+         "admitted_revision": 2
+        }
+       ],
+       "ending": {
+        "ending_id": "signal-settled",
+        "after_message_id": "canonical-1",
+        "act_number": 1,
+        "plan_title": "Signal Relay",
+        "open_world": true,
+        "has_after_story": false,
+        "choice": null
+       },
+       "boundaries": [],
+       "source_plan": {
+        "bindings": {
+         "campaign_setting": {
+          "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+          "id": "sylvia-gm.conformance.signal-setting",
+          "version": "0.1.0"
+         },
+         "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+         "ruleset": {
+          "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+          "id": "sylvia-gm.conformance.signal-static",
+          "version": "0.1.0"
+         }
+        },
+        "boundaries": [],
+        "completion_conditions": [
+         "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+        ],
+        "continuation_conditions": [
+         "Consequences of the response can support later play."
+        ],
+        "ending": {
+         "mode": "finite",
+         "outcomes": [
+          {
+           "after_story": null,
+           "conditions": [
+            "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+           ],
+           "id": "signal-settled",
+           "immediate_aftermath": [
+            "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+           ],
+           "open_world": true,
+           "outcome": "The false distress call is understood and its operation is settled.",
+           "requires_all_acts": true
+          }
+         ]
+        },
+        "failure_conditions": [],
+        "format_id": "sylvia-gm-campaign-plan",
+        "format_version": 2,
+        "gm_guidance": {
+         "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+         "player_freedom": "Let the player's response determine the campaign's direction.",
+         "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+         "railroading": "Preserve the premise without forcing a particular answer."
+        },
+        "id": "second-signal",
+        "initial_state": {
+         "entities": [],
+         "facts": [
+          "The relay has just received an impossible reply."
+         ]
+        },
+        "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+        "objectives": [
+         {
+          "completion_conditions": [
+           "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+           "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+           "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+          ],
+          "description": "Identify the repeated distress call and settle the beacon's operation.",
+          "id": "understand-signal",
+          "title": "Understand the signal"
+         }
+        ],
+        "premise": "A relay begins returning a signal that nobody transmitted.",
+        "revision": 1,
+        "secrets": [],
+        "setting_references": {
+         "creatures": [],
+         "factions": [],
+         "items": [],
+         "locations": [],
+         "lore": [],
+         "npcs": []
+        },
+        "side_content": [],
+        "starting_location": {
+         "id": "relay",
+         "path": "locations/relay.md"
+        },
+        "starting_party": {
+         "custom_companions": {
+          "maximum": 0,
+          "minimum": 0
+         },
+         "player_character": {
+          "mode": "compatible"
+         },
+         "required_companions": []
+        },
+        "structure": [
+         {
+          "branches": [
+           "Answer, isolate the relay, or leave it broadcasting."
+          ],
+          "consequences": [
+           "The chosen response changes who can detect the relay."
+          ],
+          "dynamic_encounter_guidance": [
+           "Use only operations exposed by the bound Ruleset."
+          ],
+          "id": "act-1",
+          "objectives": [
+           "understand-signal"
+          ],
+          "planned_encounters": [],
+          "setting_refs": [
+           "locations/relay.md"
+          ],
+          "situations": [
+           "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+           "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+          ],
+          "summary": "The player investigates the signal and decides whether to answer.",
+          "title": "The reply"
+         }
+        ],
+        "title": "Second Signal",
+        "tone": "Quiet science fiction mystery",
+        "unsupported_mechanics": []
+       },
+       "source_markdown": "# Second Signal\nThe crew returns for another investigation.",
+       "source_initial_state": {
+        "entities": [],
+        "facts": [
+         "The relay has just received an impossible reply."
+        ]
+       },
+       "source_bindings": {
+        "campaign_setting": {
+         "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+         "id": "sylvia-gm.conformance.signal-setting",
+         "version": "0.1.0"
+        },
+        "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+        "ruleset": {
+         "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.1.0"
+        }
+       },
+       "warning": "Starting characters, location, facts and mechanical setup are preparation only. They will not reset this campaign. Review contradictions in Builder before appending. Already narrated events and futures must remain true."
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "sql",
+      "sql": "CREATE TRIGGER fail_sequel BEFORE INSERT ON campaign_revisions WHEN NEW.plan_id LIKE 'campaign-sequel-%' BEGIN SELECT RAISE(ABORT, 'controlled sequel failure'); END"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "error": "IntegrityError",
+      "code": null,
+      "message": "controlled sequel failure"
+     }
+    },
+    {
+     "step": {
+      "op": "sql",
+      "sql": "DROP TRIGGER fail_sequel"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "ok": {
+       "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+       "campaign_id": "campaign-sequel",
+       "resulting_revision": 6,
+       "adventure_number": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append"
+     },
+     "outcome": {
+      "ok": {
+       "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+       "campaign_id": "campaign-sequel",
+       "resulting_revision": 6,
+       "adventure_number": 2
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
