@@ -17,6 +17,7 @@ dice an action's uuid seeds roll the same on every run whatever a background thr
 from __future__ import annotations
 
 import json
+import threading
 import os
 import sys
 from collections.abc import Mapping
@@ -29,8 +30,6 @@ sys.path.insert(0, str(ROOT / "src"))
 # are seeded from its uuid action id, so the traced rolls are the same on every run.
 import random  # noqa: E402
 import uuid  # noqa: E402
-
-import threading  # noqa: E402
 
 # One seeded sequence per thread, keyed by its name: a background thread (the diagnostics
 # writer, the provider runtime) draws at times that vary between runs, and a single shared
@@ -108,9 +107,15 @@ def ledger_fields(context: object) -> dict[str, object]:
     }
 
 
+#: One writer at a time: the provider's stream is logged on the provider runtime's thread while
+#: the turn logs its owner calls on its own, and appends from two handles can interleave on Windows.
+TRACE_LOCK = threading.Lock()
+
+
 def log(entry: dict[str, object]) -> None:
-    with TRACE_LOG.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    line = json.dumps(entry, ensure_ascii=False) + "\n"
+    with TRACE_LOCK, TRACE_LOG.open("a", encoding="utf-8") as handle:
+        handle.write(line)
 
 
 def traced(name: str, function):  # noqa: ANN001, ANN202 - any module function

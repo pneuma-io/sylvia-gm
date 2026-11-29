@@ -153,13 +153,13 @@ fn is_reparse_point(path: &Path) -> DomainResult<bool> {
 }
 
 #[cfg(windows)]
-fn reparse_attribute(metadata: &std::fs::Metadata) -> bool {
+pub(crate) fn reparse_attribute(metadata: &std::fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     metadata.file_attributes() & REPARSE_POINT != 0
 }
 
 #[cfg(not(windows))]
-fn reparse_attribute(_metadata: &std::fs::Metadata) -> bool {
+pub(crate) fn reparse_attribute(_metadata: &std::fs::Metadata) -> bool {
     false
 }
 
@@ -260,7 +260,7 @@ fn payloads_from(files_root: &Path) -> Result<Payloads, Option<DomainError>> {
 }
 
 /// `_read_payloads(files_root)`.
-fn read_payloads(files_root: &Path) -> DomainResult<Payloads> {
+pub(crate) fn read_payloads(files_root: &Path) -> DomainResult<Payloads> {
     payloads_from(files_root).map_err(|error| {
         error.unwrap_or_else(|| rejected("Builder ruleset payload is invalid", "builder_payload_invalid"))
     })
