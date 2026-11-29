@@ -332,8 +332,9 @@ pub type Progress = Arc<dyn Fn(Option<&str>) + Send + Sync>;
 pub type FinalizeRequest = Arc<
     dyn Fn(Vec<JsonMap>, Option<Vec<Json>>) -> BoxFuture<'static, ProviderResult<Vec<JsonMap>>> + Send + Sync,
 >;
-/// `measure_wire(projected, tools)`: the wire list a request would send.
-pub type MeasureWire = Arc<dyn Fn(&[JsonMap], Option<&[Json]>) -> Vec<JsonMap> + Send + Sync>;
+/// `measure_wire(projected, tools)`: the wire list a request would send (planning it can
+/// raise, as Python's does).
+pub type MeasureWire = Arc<dyn Fn(&[JsonMap], Option<&[Json]>) -> ProviderResult<Vec<JsonMap>> + Send + Sync>;
 /// `rebase_wire()` and `strip_thinking()`.
 pub type LedgerAction = Arc<dyn Fn() + Send + Sync>;
 /// `wire_tools(request_tools)`: the tool list the provider is sent.
@@ -788,7 +789,7 @@ impl WorkingContextProvider {
             wire: None,
         };
         if let (Some(measure), true) = (&self.ledger.measure_wire, self.model().is_some()) {
-            let wire = measure(projected, tools);
+            let wire = measure(projected, tools)?;
             let wire_tokens = self.estimate(&Json::Array(vec![messages_json(wire), request_tools_json]));
             terms.wire = Some((
                 wire_tokens,

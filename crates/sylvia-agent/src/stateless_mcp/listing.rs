@@ -329,7 +329,9 @@ pub fn fixed_campaign_file_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     stable.insert("scene_act_ids".into(), json!(["act"]));
     let mut schema = campaign_file_update_schema(&stable)?;
     if let Some(Json::Object(properties)) = schema.get_mut("properties") {
-        for (collection, field) in [("scenes", "act_id"), ("plan_progress", "plan_item_id"), ("reveals", "secret_id")] {
+        for (collection, field) in
+            [("scenes", "act_id"), ("plan_progress", "plan_item_id"), ("reveals", "secret_id")]
+        {
             let Some(child) = properties
                 .get_mut(collection)
                 .and_then(|value| value.get_mut("items"))
@@ -446,7 +448,8 @@ pub(crate) async fn server_list_tools_fixed(
             model_input_schema(&entry.input_schema, &participant_ids, Some(&castable), fixed)?;
         let spell = schema["properties"].get("spell");
         if !fixed
-            && spell.and_then(Json::as_object).and_then(|spell| spell.get("enum")) == Some(&Json::Array(Vec::new()))
+            && spell.and_then(Json::as_object).and_then(|spell| spell.get("enum"))
+                == Some(&Json::Array(Vec::new()))
         {
             continue;
         }
@@ -493,8 +496,11 @@ pub(crate) async fn server_list_tools_fixed(
     if let Some(session_id) = session_id {
         let options = owner.campaign_narrative_options(session_id).await?;
         if options.get("operations").is_some_and(py_truthy) {
-            let schema =
-                if fixed { fixed_campaign_file_schema(&options)? } else { campaign_file_update_schema(&options)? };
+            let schema = if fixed {
+                fixed_campaign_file_schema(&options)?
+            } else {
+                campaign_file_update_schema(&options)?
+            };
             projected.push(application_tool(
                 CAMPAIGN_FILE_UPDATE_TOOL_NAME,
                 campaign_file_update_description(),

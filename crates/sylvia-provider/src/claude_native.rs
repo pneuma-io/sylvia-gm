@@ -86,6 +86,12 @@ pub async fn with_native_route<F: std::future::Future>(route: Option<NativeRoute
     CURRENT_NATIVE_ROUTE.scope(std::sync::Mutex::new(route), future).await
 }
 
+/// `CURRENT_NATIVE_ROUTE.set(route)`: the context ledger's route for the request it just
+/// planned. Outside a [`with_native_route`] scope, nothing.
+pub fn set_native_route(route: Option<NativeRoute>) {
+    let _ = CURRENT_NATIVE_ROUTE.try_with(|current| *current.lock().expect("native route") = route);
+}
+
 /// `CURRENT_NATIVE_ROUTE.get()`: `None` outside a scope, as the `ContextVar`'s default.
 pub fn current_native_route() -> Option<NativeRoute> {
     CURRENT_NATIVE_ROUTE.try_with(|route| route.lock().expect("native route").clone()).ok().flatten()

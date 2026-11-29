@@ -17,6 +17,7 @@ pub mod campaign_file;
 pub mod character_files;
 pub mod context;
 pub mod control_texts;
+pub mod ledger_route;
 pub mod messages;
 pub mod narration_facts;
 pub(crate) mod py_values;

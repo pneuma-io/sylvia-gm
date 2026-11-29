@@ -62,6 +62,9 @@ pub struct ProviderSessionAdapter {
     pub(crate) owner_id: String,
     /// `self._record_warning`: where a content-free provider warning goes, if anywhere.
     pub(crate) record_warning: Option<Arc<WarningFn>>,
+    /// `self._context_ledgers`: the session ledgers of an adapter without a turn owner (with
+    /// one, the owner's ledgers are shared by every adapter it runs).
+    pub(crate) context_ledgers: Arc<super::ledger_route::Ledgers>,
 }
 
 /// A content-free provider warning recorder (`record_warning`).
@@ -154,6 +157,7 @@ impl ProviderSessionAdapter {
             legacy_alias_changes: std::sync::Mutex::default(),
             owner_id: owner_id.to_owned(),
             record_warning: None,
+            context_ledgers: Arc::default(),
         })
     }
 
