@@ -12,10 +12,22 @@
 //! ([`LaneRegistry::acquire_blocking`]).
 //!
 //! **Re-entrancy.** Python's lanes are `RLock`s: a thread that holds a lane takes it again
-//! without waiting. A tokio mutex has no owning thread, so re-acquiring would deadlock. Where
-//! Python re-enters, the Rust caller passes the guard it holds down as proof instead
-//! ([`LaneRegistry::acquire_unless_held`], [`LaneGuard::is_for`]). These are the nested
-//! acquisitions in the frozen Python, found by following calls from every lane holder:
+//! without waiting. A tokio mutex has no owning thread, so re-acquiring would deadlock. Rust
+//! re-enters one of three ways, each only where Python does:
+//! - the caller passes the guard it holds down as proof ([`LaneRegistry::acquire_unless_held`],
+//!   [`LaneGuard::is_for`]);
+//! - the caller runs its body under a task-local mark ([`crate::reentry`]), for the action
+//!   sequences' closures;
+//! - the lane remembers who holds it, the tokio task or, for code outside any task (a
+//!   `block_on` body or a plain thread), the thread, and [`LaneRegistry::acquire_reentrant`]
+//!   reuses it for that holder, as an `RLock` reuses its owning thread. This serves a lane held as
+//!   a value across the holder's own code (`builder_session_work`'s `HeldSession`), where no
+//!   body can be wrapped. A nested call must run on the holder's task: a spawned task or
+//!   `spawn_blocking` is another task and waits, and a guard moved to another task keeps the
+//!   task that took it as its holder.
+//!
+//! These are the nested acquisitions in the frozen Python, found by following calls from every
+//! lane holder:
 //!
 //! 1. `action_sequences.compose` holds the campaign lane and calls `_execute`, which takes it
 //!    again.
@@ -30,15 +42,18 @@
 //!    `append_agent_message`, whose `_session_campaign_work` takes the same lane again. Those
 //!    holders are `SessionLoop.run_builder` (including the `persist_builder_turn` callback),
 //!    `SessionLoop.run_compaction` for a Builder session, and
-//!    `interfaces.commands.builder.handle_ingest_builder_sources`.
+//!    `interfaces.commands.builder.handle_ingest_builder_sources`. Both `builder_session_work`
+//!    and `_session_campaign_work` take that lane with [`LaneRegistry::acquire_reentrant`], so
+//!    every `_session_campaign_work` user (the message appends, reasoning updates, canonical
+//!    references and the rest) re-enters on the holding task, with no held guard passed.
 //!
 //! The session registry has no nested acquisition: `SessionApplication` methods take their
 //! lane and call only the store, and nothing outside `SessionApplication` takes its lanes.
 //! `delete_builder_chat` and `set_builder_chat_archived` take `builder-chat:<id>`
 //! non-blocking. Under an `RLock` that would succeed on a thread that already holds it, but no
 //! Python path calls either while holding that lane, so [`LaneRegistry::try_acquire`] does not
-//! re-enter. Ports of 1 to 4 (the action-sequence family, `append_agent_message` and lane 4's
-//! session loop) take the held guard as a parameter.
+//! re-enter. Cases 1 to 3 (the action-sequence family) re-enter through [`crate::reentry`];
+//! case 4 through [`LaneRegistry::acquire_reentrant`].
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -47,6 +62,24 @@ use tokio::sync::{Mutex as LaneLock, OwnedMutexGuard};
 #[derive(Default)]
 struct Lanes {
     lanes: Mutex<HashMap<String, Arc<LaneLock<()>>>>,
+    /// Who holds each lane while a guard holds it (an `RLock`'s owner); a free lane has no entry.
+    holders: Mutex<HashMap<String, Holder>>,
+}
+
+/// An `RLock` owner: the current tokio task, or the current thread outside any task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Holder {
+    Task(tokio::task::Id),
+    Thread(std::thread::ThreadId),
+}
+
+impl Holder {
+    fn current() -> Self {
+        match tokio::task::try_id() {
+            Some(task) => Self::Task(task),
+            None => Self::Thread(std::thread::current().id()),
+        }
+    }
 }
 
 /// A registry of per-key lanes (Python's `_lanes` with `_lanes_lock` and `_lane`). Clones are
@@ -63,11 +96,26 @@ impl std::fmt::Debug for LaneRegistry {
     }
 }
 
-/// A held lane. Dropping it releases the lane (Python's `release()` or the end of the `with`).
+/// A held lane. Dropping it releases the lane (Python's `release()` or the end of the `with`),
+/// unless it re-entered a lane its task already held ([`LaneRegistry::acquire_reentrant`]):
+/// that one releases nothing, as an inner `RLock` release does not.
 pub struct LaneGuard {
     lanes: Arc<Lanes>,
     key: String,
-    _held: OwnedMutexGuard<()>,
+    /// The lock and who was recorded as its holder; `None` for a re-entered lane.
+    held: Option<(OwnedMutexGuard<()>, Holder)>,
+}
+
+impl Drop for LaneGuard {
+    fn drop(&mut self) {
+        // The holder entry goes before the lock is released (the field drops after this).
+        if let Some((_, holder)) = &self.held {
+            let mut holders = self.lanes.holders.lock().unwrap_or_else(PoisonError::into_inner);
+            if holders.get(&self.key) == Some(holder) {
+                holders.remove(&self.key);
+            }
+        }
+    }
 }
 
 impl std::fmt::Debug for LaneGuard {
@@ -122,7 +170,25 @@ impl LaneRegistry {
     }
 
     fn guard(&self, key: &str, held: OwnedMutexGuard<()>) -> LaneGuard {
-        LaneGuard { lanes: Arc::clone(&self.lanes), key: key.to_owned(), _held: held }
+        let holder = Holder::current();
+        self.lanes.holders.lock().unwrap_or_else(PoisonError::into_inner).insert(key.to_owned(), holder);
+        LaneGuard { lanes: Arc::clone(&self.lanes), key: key.to_owned(), held: Some((held, holder)) }
+    }
+
+    /// Whether the current tokio task (or, outside any task, the current thread) holds `key`,
+    /// however it took it.
+    pub fn held_by_current_task(&self, key: &str) -> bool {
+        self.lanes.holders.lock().unwrap_or_else(PoisonError::into_inner).get(key) == Some(&Holder::current())
+    }
+
+    /// `with _lane(key):` as Python's `RLock` takes it: when the current tokio task (or, outside
+    /// any task, the current thread) already holds the lane, a guard that releases nothing;
+    /// otherwise [`LaneRegistry::acquire`].
+    pub async fn acquire_reentrant(&self, key: &str) -> LaneGuard {
+        if self.held_by_current_task(key) {
+            return LaneGuard { lanes: Arc::clone(&self.lanes), key: key.to_owned(), held: None };
+        }
+        self.acquire(key).await
     }
 
     /// `with _lane(key):`, waiting for the lane.
