@@ -60,6 +60,7 @@ fn check(case: &J, mode: &str, recorded: &J, environment: &Environment) {
     let reads = Arc::new(Recorded {
         reads: Mutex::new(recorded["reads"].as_array().unwrap().clone()),
         failures: Mutex::default(),
+        fixed_timing: false,
     });
     let adapter_args = &case["adapter"];
     let adapter = ProviderSessionAdapter::new(

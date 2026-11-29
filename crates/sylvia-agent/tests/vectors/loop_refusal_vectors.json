@@ -1,0 +1,2452 @@
+{
+ "cases": [
+  {
+   "name": "narration_update",
+   "site": "narration",
+   "refusal": "update",
+   "refusing_hook": "narration_started",
+   "refusal_message": "Update preparation blocks narration-work admission",
+   "refusal_code": "update_in_progress",
+   "calls": [
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "snapshot",
+     "args": [
+      "campaign-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "display_name": "Campaign",
+      "lifecycle": "active",
+      "writer": "dm",
+      "revision": 3,
+      "package_lock": {
+       "entries": []
+      },
+      "state": {},
+      "participants": [],
+      "actions": [],
+      "events": [
+       {
+        "sequence": 4,
+        "event_type": "talk",
+        "turn_id": "turn-0",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Earlier."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "mutations": [],
+      "consequences": [],
+      "turns": {},
+      "continuity": {
+       "current_scene": null,
+       "facts": [],
+       "reveals": {},
+       "plan_progress": [],
+       "records": []
+      }
+     }
+    },
+    {
+     "event": "call",
+     "name": "unresolved_session_interruption",
+     "args": [
+      "session-1",
+      0
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "message-1",
+      "user",
+      {
+       "text": "Look around",
+       "canonical_start_sequence": 4,
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "turn_id": "turn-1",
+       "input_kind": "user"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 1,
+      "message_id": "message-1",
+      "kind": "user",
+      "content": {
+       "text": "Look around",
+       "canonical_start_sequence": 4,
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "turn_id": "turn-1",
+       "input_kind": "user"
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "canonical_start_sequence": 4,
+         "input_id": "attempt-1",
+         "attempt_id": "attempt-1",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "start_narration_attempt",
+     "args": [
+      "campaign-1",
+      "attempt-1",
+      "turn-1",
+      null,
+      null
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "interrupt_narration",
+     "args": [
+      "campaign-1",
+      "attempt-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-attempt-1",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "attempt-1",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "attempt-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "canonical_start_sequence": 4,
+         "input_id": "attempt-1",
+         "attempt_id": "attempt-1",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "canonical_start_sequence": 4,
+         "input_id": "attempt-1",
+         "attempt_id": "attempt-1",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "terminal-attempt-1",
+      "evidence",
+      {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "message_id": "message-1",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "update_in_progress",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 2,
+      "message_id": "terminal-attempt-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "message_id": "message-1",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "update_in_progress",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "canonical_replay",
+     "args": [
+      "campaign-1",
+      4
+     ],
+     "kwargs": {},
+     "result": {
+      "canonical": [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "provisional": [],
+      "high_water": 5
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_session_canonical_references",
+     "args": [
+      "session-1",
+      [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ]
+     ],
+     "kwargs": {},
+     "result": []
+    }
+   ],
+   "hooks": [
+    [
+     "narration_started",
+     "campaign-1",
+     "attempt-1"
+    ],
+    [
+     "narration_finished",
+     "campaign-1",
+     "attempt-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Update preparation blocks narration-work admission",
+    "code": "update_in_progress"
+   }
+  },
+  {
+   "name": "narration_shutdown",
+   "site": "narration",
+   "refusal": "shutdown",
+   "refusing_hook": "narration_started",
+   "refusal_message": "Owner shutdown blocks narration-work admission",
+   "refusal_code": "command_rejected",
+   "calls": [
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "snapshot",
+     "args": [
+      "campaign-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "display_name": "Campaign",
+      "lifecycle": "active",
+      "writer": "dm",
+      "revision": 3,
+      "package_lock": {
+       "entries": []
+      },
+      "state": {},
+      "participants": [],
+      "actions": [],
+      "events": [
+       {
+        "sequence": 4,
+        "event_type": "talk",
+        "turn_id": "turn-0",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Earlier."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "mutations": [],
+      "consequences": [],
+      "turns": {},
+      "continuity": {
+       "current_scene": null,
+       "facts": [],
+       "reveals": {},
+       "plan_progress": [],
+       "records": []
+      }
+     }
+    },
+    {
+     "event": "call",
+     "name": "unresolved_session_interruption",
+     "args": [
+      "session-1",
+      0
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "message-1",
+      "user",
+      {
+       "text": "Look around",
+       "canonical_start_sequence": 4,
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "turn_id": "turn-1",
+       "input_kind": "user"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 1,
+      "message_id": "message-1",
+      "kind": "user",
+      "content": {
+       "text": "Look around",
+       "canonical_start_sequence": 4,
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "turn_id": "turn-1",
+       "input_kind": "user"
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "canonical_start_sequence": 4,
+         "input_id": "attempt-1",
+         "attempt_id": "attempt-1",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "start_narration_attempt",
+     "args": [
+      "campaign-1",
+      "attempt-1",
+      "turn-1",
+      null,
+      null
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "interrupt_narration",
+     "args": [
+      "campaign-1",
+      "attempt-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-attempt-1",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "attempt-1",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "attempt-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "canonical_start_sequence": 4,
+         "input_id": "attempt-1",
+         "attempt_id": "attempt-1",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "canonical_start_sequence": 4,
+         "input_id": "attempt-1",
+         "attempt_id": "attempt-1",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "terminal-attempt-1",
+      "evidence",
+      {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "message_id": "message-1",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "command_rejected",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 2,
+      "message_id": "terminal-attempt-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-1",
+       "attempt_id": "attempt-1",
+       "message_id": "message-1",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "command_rejected",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "canonical_replay",
+     "args": [
+      "campaign-1",
+      4
+     ],
+     "kwargs": {},
+     "result": {
+      "canonical": [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "provisional": [],
+      "high_water": 5
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_session_canonical_references",
+     "args": [
+      "session-1",
+      [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ]
+     ],
+     "kwargs": {},
+     "result": []
+    }
+   ],
+   "hooks": [
+    [
+     "narration_started",
+     "campaign-1",
+     "attempt-1"
+    ],
+    [
+     "narration_finished",
+     "campaign-1",
+     "attempt-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Owner shutdown blocks narration-work admission",
+    "code": "command_rejected"
+   }
+  },
+  {
+   "name": "retry_update",
+   "site": "retry",
+   "refusal": "update",
+   "refusing_hook": "narration_started",
+   "refusal_message": "Update preparation blocks narration-work admission",
+   "refusal_code": "update_in_progress",
+   "calls": [
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-0",
+        "kind": "user",
+        "content": {
+         "text": "Open the door",
+         "canonical_start_sequence": 3,
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       },
+       {
+        "session_id": "session-1",
+        "sequence": 2,
+        "message_id": "terminal-attempt-0",
+        "kind": "evidence",
+        "content": {
+         "kind": "session_attempt_terminal",
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "message_id": "message-0",
+         "turn_id": "turn-1",
+         "status": "interrupted",
+         "failure_category": "provider_unavailable",
+         "activity_timing": {},
+         "recovery_kind": "uncommitted_player_action",
+         "committed_action_id": null,
+         "retryable": true
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "snapshot",
+     "args": [
+      "campaign-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "display_name": "Campaign",
+      "lifecycle": "active",
+      "writer": "dm",
+      "revision": 3,
+      "package_lock": {
+       "entries": []
+      },
+      "state": {},
+      "participants": [],
+      "actions": [],
+      "events": [
+       {
+        "sequence": 4,
+        "event_type": "talk",
+        "turn_id": "turn-0",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Earlier."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "mutations": [],
+      "consequences": [],
+      "turns": {},
+      "continuity": {
+       "current_scene": null,
+       "facts": [],
+       "reveals": {},
+       "plan_progress": [],
+       "records": []
+      }
+     }
+    },
+    {
+     "event": "call",
+     "name": "narration_interruption",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-attempt-0",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "attempt-0",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "manual_retry",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "retry-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "retryable_interruption",
+     "args": [
+      "campaign-1",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-retry-1",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "retry-1",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-0",
+        "kind": "user",
+        "content": {
+         "text": "Open the door",
+         "canonical_start_sequence": 3,
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       },
+       {
+        "session_id": "session-1",
+        "sequence": 2,
+        "message_id": "terminal-attempt-0",
+        "kind": "evidence",
+        "content": {
+         "kind": "session_attempt_terminal",
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "message_id": "message-0",
+         "turn_id": "turn-1",
+         "status": "interrupted",
+         "failure_category": "provider_unavailable",
+         "activity_timing": {},
+         "recovery_kind": "uncommitted_player_action",
+         "committed_action_id": null,
+         "retryable": true
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "terminal-retry-1",
+      "evidence",
+      {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-0",
+       "attempt_id": "retry-1",
+       "message_id": "message-0",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "update_in_progress",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 3,
+      "message_id": "terminal-retry-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-0",
+       "attempt_id": "retry-1",
+       "message_id": "message-0",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "update_in_progress",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "canonical_replay",
+     "args": [
+      "campaign-1",
+      4
+     ],
+     "kwargs": {},
+     "result": {
+      "canonical": [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "provisional": [],
+      "high_water": 5
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_session_canonical_references",
+     "args": [
+      "session-1",
+      [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ]
+     ],
+     "kwargs": {},
+     "result": []
+    }
+   ],
+   "hooks": [
+    [
+     "narration_started",
+     "campaign-1",
+     "retry-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Update preparation blocks narration-work admission",
+    "code": "update_in_progress"
+   }
+  },
+  {
+   "name": "retry_shutdown",
+   "site": "retry",
+   "refusal": "shutdown",
+   "refusing_hook": "narration_started",
+   "refusal_message": "Owner shutdown blocks narration-work admission",
+   "refusal_code": "command_rejected",
+   "calls": [
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-0",
+        "kind": "user",
+        "content": {
+         "text": "Open the door",
+         "canonical_start_sequence": 3,
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       },
+       {
+        "session_id": "session-1",
+        "sequence": 2,
+        "message_id": "terminal-attempt-0",
+        "kind": "evidence",
+        "content": {
+         "kind": "session_attempt_terminal",
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "message_id": "message-0",
+         "turn_id": "turn-1",
+         "status": "interrupted",
+         "failure_category": "provider_unavailable",
+         "activity_timing": {},
+         "recovery_kind": "uncommitted_player_action",
+         "committed_action_id": null,
+         "retryable": true
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "snapshot",
+     "args": [
+      "campaign-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "display_name": "Campaign",
+      "lifecycle": "active",
+      "writer": "dm",
+      "revision": 3,
+      "package_lock": {
+       "entries": []
+      },
+      "state": {},
+      "participants": [],
+      "actions": [],
+      "events": [
+       {
+        "sequence": 4,
+        "event_type": "talk",
+        "turn_id": "turn-0",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Earlier."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "mutations": [],
+      "consequences": [],
+      "turns": {},
+      "continuity": {
+       "current_scene": null,
+       "facts": [],
+       "reveals": {},
+       "plan_progress": [],
+       "records": []
+      }
+     }
+    },
+    {
+     "event": "call",
+     "name": "narration_interruption",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-attempt-0",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "attempt-0",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "manual_retry",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "retry-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "retryable_interruption",
+     "args": [
+      "campaign-1",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-retry-1",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "retry-1",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-0",
+        "kind": "user",
+        "content": {
+         "text": "Open the door",
+         "canonical_start_sequence": 3,
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       },
+       {
+        "session_id": "session-1",
+        "sequence": 2,
+        "message_id": "terminal-attempt-0",
+        "kind": "evidence",
+        "content": {
+         "kind": "session_attempt_terminal",
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "message_id": "message-0",
+         "turn_id": "turn-1",
+         "status": "interrupted",
+         "failure_category": "provider_unavailable",
+         "activity_timing": {},
+         "recovery_kind": "uncommitted_player_action",
+         "committed_action_id": null,
+         "retryable": true
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "terminal-retry-1",
+      "evidence",
+      {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-0",
+       "attempt_id": "retry-1",
+       "message_id": "message-0",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "command_rejected",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 3,
+      "message_id": "terminal-retry-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "session_attempt_terminal",
+       "input_id": "attempt-0",
+       "attempt_id": "retry-1",
+       "message_id": "message-0",
+       "turn_id": "turn-1",
+       "status": "interrupted",
+       "failure_category": "command_rejected",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       },
+       "recovery_kind": "uncommitted_player_action",
+       "committed_action_id": null,
+       "retryable": true
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "canonical_replay",
+     "args": [
+      "campaign-1",
+      4
+     ],
+     "kwargs": {},
+     "result": {
+      "canonical": [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "provisional": [],
+      "high_water": 5
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_session_canonical_references",
+     "args": [
+      "session-1",
+      [
+       {
+        "sequence": 5,
+        "event_type": "talk",
+        "turn_id": "turn-1",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Committed."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ]
+     ],
+     "kwargs": {},
+     "result": []
+    }
+   ],
+   "hooks": [
+    [
+     "narration_started",
+     "campaign-1",
+     "retry-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Owner shutdown blocks narration-work admission",
+    "code": "command_rejected"
+   }
+  },
+  {
+   "name": "retry_no_interruption_update",
+   "site": "retry_no_interruption",
+   "refusal": "update",
+   "refusing_hook": "narration_started",
+   "refusal_message": "Update preparation blocks narration-work admission",
+   "refusal_code": "update_in_progress",
+   "calls": [
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-0",
+        "kind": "user",
+        "content": {
+         "text": "Open the door",
+         "canonical_start_sequence": 3,
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       },
+       {
+        "session_id": "session-1",
+        "sequence": 2,
+        "message_id": "terminal-attempt-0",
+        "kind": "evidence",
+        "content": {
+         "kind": "session_attempt_terminal",
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "message_id": "message-0",
+         "turn_id": "turn-1",
+         "status": "interrupted",
+         "failure_category": "provider_unavailable",
+         "activity_timing": {},
+         "recovery_kind": "uncommitted_player_action",
+         "committed_action_id": null,
+         "retryable": true
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "snapshot",
+     "args": [
+      "campaign-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "display_name": "Campaign",
+      "lifecycle": "active",
+      "writer": "dm",
+      "revision": 3,
+      "package_lock": {
+       "entries": []
+      },
+      "state": {},
+      "participants": [],
+      "actions": [],
+      "events": [
+       {
+        "sequence": 4,
+        "event_type": "talk",
+        "turn_id": "turn-0",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Earlier."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "mutations": [],
+      "consequences": [],
+      "turns": {},
+      "continuity": {
+       "current_scene": null,
+       "facts": [],
+       "reveals": {},
+       "plan_progress": [],
+       "records": []
+      }
+     }
+    },
+    {
+     "event": "call",
+     "name": "narration_interruption",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-attempt-0",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "attempt-0",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "manual_retry",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "retry-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "retryable_interruption",
+     "args": [
+      "campaign-1",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": null
+    }
+   ],
+   "hooks": [
+    [
+     "narration_started",
+     "campaign-1",
+     "retry-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Update preparation blocks narration-work admission",
+    "code": "update_in_progress"
+   }
+  },
+  {
+   "name": "retry_no_interruption_shutdown",
+   "site": "retry_no_interruption",
+   "refusal": "shutdown",
+   "refusing_hook": "narration_started",
+   "refusal_message": "Owner shutdown blocks narration-work admission",
+   "refusal_code": "command_rejected",
+   "calls": [
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-0",
+        "kind": "user",
+        "content": {
+         "text": "Open the door",
+         "canonical_start_sequence": 3,
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "turn_id": "turn-1",
+         "input_kind": "user"
+        },
+        "canonical_sequence": null
+       },
+       {
+        "session_id": "session-1",
+        "sequence": 2,
+        "message_id": "terminal-attempt-0",
+        "kind": "evidence",
+        "content": {
+         "kind": "session_attempt_terminal",
+         "input_id": "attempt-0",
+         "attempt_id": "attempt-0",
+         "message_id": "message-0",
+         "turn_id": "turn-1",
+         "status": "interrupted",
+         "failure_category": "provider_unavailable",
+         "activity_timing": {},
+         "recovery_kind": "uncommitted_player_action",
+         "committed_action_id": null,
+         "retryable": true
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "snapshot",
+     "args": [
+      "campaign-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "display_name": "Campaign",
+      "lifecycle": "active",
+      "writer": "dm",
+      "revision": 3,
+      "package_lock": {
+       "entries": []
+      },
+      "state": {},
+      "participants": [],
+      "actions": [],
+      "events": [
+       {
+        "sequence": 4,
+        "event_type": "talk",
+        "turn_id": "turn-0",
+        "action_id": null,
+        "safe_payload": {
+         "text": "Earlier."
+        },
+        "visibility": "player_safe",
+        "attempt_id": null,
+        "attempt_ordinal": null
+       }
+      ],
+      "mutations": [],
+      "consequences": [],
+      "turns": {},
+      "continuity": {
+       "current_scene": null,
+       "facts": [],
+       "reveals": {},
+       "plan_progress": [],
+       "records": []
+      }
+     }
+    },
+    {
+     "event": "call",
+     "name": "narration_interruption",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0"
+     ],
+     "kwargs": {},
+     "result": {
+      "campaign_id": "campaign-1",
+      "interruption_id": "interruption-attempt-0",
+      "turn_id": "turn-1",
+      "last_action_id": null,
+      "failed_attempt_id": "attempt-0",
+      "retryable": true,
+      "resolving_retry_id": null,
+      "resolved_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "manual_retry",
+     "args": [
+      "campaign-1",
+      "interruption-attempt-0",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "retry-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "retryable_interruption",
+     "args": [
+      "campaign-1",
+      "retry-1"
+     ],
+     "kwargs": {},
+     "result": null
+    }
+   ],
+   "hooks": [
+    [
+     "narration_started",
+     "campaign-1",
+     "retry-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Owner shutdown blocks narration-work admission",
+    "code": "command_rejected"
+   }
+  },
+  {
+   "name": "builder_update",
+   "site": "builder",
+   "refusal": "update",
+   "refusing_hook": "provider_work_started",
+   "refusal_message": "Update preparation blocks provider-work admission",
+   "refusal_code": "update_in_progress",
+   "calls": [
+    {
+     "event": "call",
+     "name": "builder_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "builder",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": "BUILD CAMPAIGN PLAN",
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "message-1",
+      "user",
+      {
+       "text": "Look around",
+       "attempt_id": "attempt-1"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 1,
+      "message_id": "message-1",
+      "kind": "user",
+      "content": {
+       "text": "Look around",
+       "attempt_id": "attempt-1"
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "builder",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": "BUILD CAMPAIGN PLAN",
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "attempt_id": "attempt-1"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "attempt-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "builder-terminal-attempt-1",
+      "evidence",
+      {
+       "kind": "builder_attempt_terminal",
+       "attempt_id": "attempt-1",
+       "status": "interrupted",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       }
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 2,
+      "message_id": "builder-terminal-attempt-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "builder_attempt_terminal",
+       "attempt_id": "attempt-1",
+       "status": "interrupted",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       }
+      },
+      "canonical_sequence": null
+     }
+    }
+   ],
+   "hooks": [
+    [
+     "provider_work_started",
+     "session-1",
+     "attempt-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Update preparation blocks provider-work admission",
+    "code": "update_in_progress"
+   }
+  },
+  {
+   "name": "builder_shutdown",
+   "site": "builder",
+   "refusal": "shutdown",
+   "refusing_hook": "provider_work_started",
+   "refusal_message": "Owner shutdown blocks provider-work admission",
+   "refusal_code": "command_rejected",
+   "calls": [
+    {
+     "event": "call",
+     "name": "builder_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "builder",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": "BUILD CAMPAIGN PLAN",
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "message-1",
+      "user",
+      {
+       "text": "Look around",
+       "attempt_id": "attempt-1"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 1,
+      "message_id": "message-1",
+      "kind": "user",
+      "content": {
+       "text": "Look around",
+       "attempt_id": "attempt-1"
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "builder",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": "BUILD CAMPAIGN PLAN",
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": [
+       {
+        "session_id": "session-1",
+        "sequence": 1,
+        "message_id": "message-1",
+        "kind": "user",
+        "content": {
+         "text": "Look around",
+         "attempt_id": "attempt-1"
+        },
+        "canonical_sequence": null
+       }
+      ]
+     }
+    },
+    {
+     "event": "call",
+     "name": "finish_private_provider_attempt",
+     "args": [
+      "session-1",
+      "attempt-1",
+      false
+     ],
+     "kwargs": {},
+     "result": null
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "builder-terminal-attempt-1",
+      "evidence",
+      {
+       "kind": "builder_attempt_terminal",
+       "attempt_id": "attempt-1",
+       "status": "interrupted",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       }
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 2,
+      "message_id": "builder-terminal-attempt-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "builder_attempt_terminal",
+       "attempt_id": "attempt-1",
+       "status": "interrupted",
+       "activity_timing": {
+        "phase": "failed",
+        "operation": null,
+        "last_operation": null,
+        "elapsed_ms": 0,
+        "quiet_ms": 0,
+        "revision": 1
+       }
+      },
+      "canonical_sequence": null
+     }
+    }
+   ],
+   "hooks": [
+    [
+     "provider_work_started",
+     "session-1",
+     "attempt-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Owner shutdown blocks provider-work admission",
+    "code": "command_rejected"
+   }
+  },
+  {
+   "name": "compaction_update",
+   "site": "compaction",
+   "refusal": "update",
+   "refusing_hook": "provider_work_started",
+   "refusal_message": "Update preparation blocks provider-work admission",
+   "refusal_code": "update_in_progress",
+   "calls": [
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "compact-request-compact-1",
+      "evidence",
+      {
+       "kind": "context_compaction_requested",
+       "attempt_id": "compact-1"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 1,
+      "message_id": "compact-request-compact-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "context_compaction_requested",
+       "attempt_id": "compact-1"
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "compact-terminal-compact-1",
+      "evidence",
+      {
+       "kind": "context_compaction_terminal",
+       "attempt_id": "compact-1",
+       "status": "interrupted"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 2,
+      "message_id": "compact-terminal-compact-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "context_compaction_terminal",
+       "attempt_id": "compact-1",
+       "status": "interrupted"
+      },
+      "canonical_sequence": null
+     }
+    }
+   ],
+   "hooks": [
+    [
+     "provider_work_started",
+     "session-1",
+     "compact-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Update preparation blocks provider-work admission",
+    "code": "update_in_progress"
+   }
+  },
+  {
+   "name": "compaction_shutdown",
+   "site": "compaction",
+   "refusal": "shutdown",
+   "refusing_hook": "provider_work_started",
+   "refusal_message": "Owner shutdown blocks provider-work admission",
+   "refusal_code": "command_rejected",
+   "calls": [
+    {
+     "event": "call",
+     "name": "session_context",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "agent_session_work",
+     "args": [
+      "session-1"
+     ],
+     "kwargs": {},
+     "result": {
+      "session": {
+       "session_id": "session-1",
+       "campaign_id": "campaign-1",
+       "role": "dm",
+       "provider_id": "provider-1",
+       "model_id": "model-1",
+       "status": "active",
+       "parent_session_id": null,
+       "selected_skill": null,
+       "scope": [],
+       "reasoning_effort": null,
+       "reasoning_effort_once": null
+      },
+      "messages": []
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "compact-request-compact-1",
+      "evidence",
+      {
+       "kind": "context_compaction_requested",
+       "attempt_id": "compact-1"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 1,
+      "message_id": "compact-request-compact-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "context_compaction_requested",
+       "attempt_id": "compact-1"
+      },
+      "canonical_sequence": null
+     }
+    },
+    {
+     "event": "call",
+     "name": "append_agent_message",
+     "args": [
+      "session-1",
+      "compact-terminal-compact-1",
+      "evidence",
+      {
+       "kind": "context_compaction_terminal",
+       "attempt_id": "compact-1",
+       "status": "interrupted"
+      }
+     ],
+     "kwargs": {},
+     "result": {
+      "session_id": "session-1",
+      "sequence": 2,
+      "message_id": "compact-terminal-compact-1",
+      "kind": "evidence",
+      "content": {
+       "kind": "context_compaction_terminal",
+       "attempt_id": "compact-1",
+       "status": "interrupted"
+      },
+      "canonical_sequence": null
+     }
+    }
+   ],
+   "hooks": [
+    [
+     "provider_work_started",
+     "session-1",
+     "compact-1"
+    ]
+   ],
+   "raised": {
+    "class": "CommandRejected",
+    "message": "Owner shutdown blocks provider-work admission",
+    "code": "command_rejected"
+   }
+  }
+ ]
+}
