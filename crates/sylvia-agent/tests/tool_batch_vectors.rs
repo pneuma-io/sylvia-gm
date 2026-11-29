@@ -167,12 +167,20 @@ async fn helpers_match_python() {
         .with_record_warning(Arc::new(move |warning: &str| kept.lock().unwrap().push(warning.to_owned())));
         let mut state = turn_state::load(&case["state"]);
         let outcome: CodedResult<J> = match case["helper"].as_str().expect("a helper") {
-            "reject_unavailable_tool" => {
-                reject_unavailable_tool(&adapter, &mut state, &input).map(|()| J::Null)
-            }
-            "read_selected_arguments" => {
-                read_selected_arguments(&adapter, &mut state, &input).map(|()| J::Null)
-            }
+            "reject_unavailable_tool" => reject_unavailable_tool(
+                &adapter,
+                &mut state,
+                &input,
+                case["turn_id"].as_str().unwrap_or("turn-1"),
+            )
+            .map(|()| J::Null),
+            "read_selected_arguments" => read_selected_arguments(
+                &adapter,
+                &mut state,
+                &input,
+                case["turn_id"].as_str().unwrap_or("turn-1"),
+            )
+            .map(|()| J::Null),
             "unwrap_selected_arguments" => unwrap_selected_arguments(&mut state).map(J::Bool),
             "reject_invalid_tool_json" => {
                 let arguments = state.locals.assembly.get().unwrap().arguments.clone();

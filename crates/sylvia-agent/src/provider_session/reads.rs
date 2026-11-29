@@ -89,6 +89,14 @@ pub trait OpeningReads: Send + Sync {
 /// with lane 3): each is the owner's whole operation, locks included. The turn-loop PRs add
 /// their calls as they land; one not yet ported answers `rust_port_pending`.
 pub trait TurnOwner: OpeningReads {
+    /// An object alive exactly as long as the application owner, under which the state Python
+    /// keys by the owner object itself is kept (the context ledgers, shared by every adapter
+    /// the owner runs). `None`: each adapter keeps its own, as Python does for an owner that
+    /// cannot be weakly referenced.
+    fn owner_token(&self) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+        None
+    }
+
     /// `model_decision_boundary(campaign_id)`: the current actor or side decision scope.
     fn model_decision_boundary<'a>(
         &'a self,

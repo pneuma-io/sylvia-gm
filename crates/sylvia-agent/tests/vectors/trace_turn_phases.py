@@ -1365,6 +1365,19 @@ def listing_variants(owner: object, campaign_id: str) -> list[dict[str, object]]
         {"name": "invalid_derivation", "answer": {"catalog": (catalog_tool("bad", {
             "type": "object", "properties": {"a": {"x-sylvia-gm-derived": "actor"}}}),)}},
         {"name": "fixed", "fixed": True},
+        # The fixed list (the context ledger's catalog): no current choice, every tool however
+        # the state exposes it, the fixed Campaign File schema, sorted by name.
+        {"name": "fixed_probe_tools", "fixed": True, "answer": {
+            "catalog": probes, "model_context_snapshot": listing_snapshot(owner, campaign_id)}},
+        {"name": "fixed_probe_exposure", "fixed": True, "answer": {"catalog": probes, "snapshot": lasting}},
+        {"name": "fixed_every_note", "fixed": True, "answer": {"campaign_narrative_options": options}},
+        {"name": "fixed_no_session", "fixed": True, "session_id": None,
+         "answer": {"accepted_campaign_plan": rejected}},
+        # Unsorted (the probes follow the catalog), with an empty spell list no castable
+        # scoping made: the fixed list keeps it.
+        {"name": "fixed_unsorted", "fixed": True, "session_id": None, "answer": {
+            "accepted_campaign_plan": rejected, "catalog": (*probes, catalog_tool("aaa_empty_spells", {
+                "type": "object", "properties": {"spell": {"type": "string", "enum": []}}}))}},
     ]
 
 

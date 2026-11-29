@@ -20,9 +20,7 @@ use crate::request_data::{
     application_data_after_history, application_data_guidance, player_message_guidance,
 };
 use crate::session_loop::ProviderControl;
-use crate::working_context::{
-    CheckpointBridge, WorkingContextOptions, WorkingContextProvider, CHECKPOINT_KIND,
-};
+use crate::working_context::{CheckpointBridge, WorkingContextOptions, WorkingContextProvider};
 use futures_util::StreamExt;
 use indexmap::IndexMap;
 use std::collections::HashSet;
@@ -35,7 +33,6 @@ use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_provider::catalog::output_allowance;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
-use sylvia_provider::factory::PORT_PENDING;
 use sylvia_provider::types::ProviderStreamChunk;
 use sylvia_provider::{Provider, ProviderRequest};
 use tokio::sync::mpsc;
@@ -312,17 +309,11 @@ impl RoundStream {
             return Ok(());
         }
         let kind = write.payload.get("kind").and_then(Json::as_str).unwrap_or("");
+        let field = |key: &str| write.payload.get(key).map_or_else(String::new, py_str);
         let identity = match kind {
-            CHECKPOINT_KIND => {
-                format!("context-{}", write.payload.get("checkpoint_id").map_or_else(String::new, py_str))
-            }
-            // The context ledger's journal and native records come with it (L4).
-            other => {
-                return Err(TurnFailure::Coded(CodedError::new(
-                    PORT_PENDING,
-                    format!("The Rust owner cannot save {other} records yet (agent/_context_ledger.py)."),
-                )))
-            }
+            crate::context_ledger::JOURNAL_KIND => format!("wire-journal-{}", field("journal_record_id")),
+            crate::context_ledger::NATIVE_KIND => format!("claude-native-{}", field("native_record_id")),
+            _ => format!("context-{}", field("checkpoint_id")),
         };
         self.adapter
             .turn_owner()?
@@ -411,6 +402,19 @@ impl ProviderSessionAdapter {
         input: &SessionProviderInput,
         has_tools: bool,
     ) -> CodedResult<Vec<JsonMap>> {
+        self.attach_native_continuation_before(messages, input, has_tools, 0).await
+    }
+
+    /// [`Self::attach_native_continuation`] with `thinking_before` (the context ledger's
+    /// thinking floor, as a wire index): Claude assistant turns before it get their native
+    /// blocks without thinking or redacted thinking; text and tool calls stay.
+    pub async fn attach_native_continuation_before(
+        &self,
+        messages: Vec<JsonMap>,
+        input: &SessionProviderInput,
+        has_tools: bool,
+        thinking_before: usize,
+    ) -> CodedResult<Vec<JsonMap>> {
         let model = self.provider.model_info();
         let resend_reasoning = requires_reasoning_with_tools(model, has_tools);
         let transport = model.map(|model| model.transport.as_str());
@@ -418,7 +422,7 @@ impl ProviderSessionAdapter {
         let chat_transport =
             matches!(transport, Some("chat_completions" | "responses" | "gemini_generate_content"));
         let mut prepared = Vec::new();
-        for original in messages {
+        for (position, original) in messages.into_iter().enumerate() {
             let mut message = original;
             message.shift_remove("_context_owner");
             if !resend_reasoning {
@@ -520,7 +524,16 @@ impl ProviderSessionAdapter {
                             "Saved native tool continuation does not match this exchange",
                         ));
                     }
-                    message.insert("anthropic_content".into(), blocks.clone());
+                    let mut blocks = blocks.clone();
+                    if let (true, Json::Array(items)) = (position < thinking_before, &mut blocks) {
+                        items.retain(|block| {
+                            !matches!(
+                                block.get("type").and_then(Json::as_str),
+                                Some("thinking" | "redacted_thinking")
+                            )
+                        });
+                    }
+                    message.insert("anthropic_content".into(), blocks);
                 }
             }
             prepared.push(message);
@@ -659,9 +672,8 @@ impl ProviderSessionAdapter {
     /// `_stream_round(messages, tools, control=..., provider_input=..., tool_choice=...,
     /// history_allowed=...)`: one round's request through the session's working context.
     ///
-    /// The context-ledger seam: a ledger-mode GM request answers `rust_port_pending` until the
-    /// context ledger is ported. The tool-list settings act only in ledger mode, so they pass
-    /// through untouched here, as in Python.
+    /// In ledger mode the session's context ledger plans, journals and sends the request
+    /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history.
     pub(crate) async fn stream_round(
         self: &Arc<Self>,
         messages: Vec<Tagged>,
@@ -678,14 +690,25 @@ impl ProviderSessionAdapter {
             None => input.history.messages.iter().map(|message| message.content().clone()).collect(),
         };
         let bridge = Arc::new(CheckpointBridge::new());
-        if self.ledger_active(input) {
-            return Err(TurnFailure::Coded(CodedError::new(
-                PORT_PENDING,
-                "The Rust owner cannot assemble a context-ledger request yet (agent/_context_ledger.py).",
-            )));
-        }
+        let ledger = self.ledger_active(input);
+        let rejection: Arc<Mutex<Option<CodedError>>> = Arc::default();
+        let handle: crate::provider_session::ledger_route::WorkingHandle = Arc::default();
+        let hooks = if ledger {
+            Some(
+                self.ledger_hooks(
+                    input,
+                    Arc::clone(&bridge),
+                    messages.clone(),
+                    Arc::clone(&handle),
+                    Arc::clone(&rejection),
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
         let mut messages: Vec<JsonMap> = messages.into_iter().map(|message| message.message).collect();
-        if input.session.role() == WriterRole::Dm {
+        if !ledger && input.session.role() == WriterRole::Dm {
             if let Some(campaign_id) = input.session.campaign_id() {
                 messages = self.legacy_adopted_history(messages, campaign_id).await?;
             }
@@ -693,7 +716,6 @@ impl ProviderSessionAdapter {
         let record_owner = self.gm_context_owner(input).await?;
         let request_context_id = self.gm_request_context_id(input).await?;
         let control = Arc::clone(&input.control);
-        let rejection: Arc<Mutex<Option<CodedError>>> = Arc::default();
         let saver = Arc::clone(&bridge);
         let mut options = WorkingContextOptions::new(Arc::new(move |payload: JsonMap| {
             let saver = Arc::clone(&saver);
@@ -728,7 +750,11 @@ impl ProviderSessionAdapter {
                 })
             })
         }));
+        if let Some(hooks) = hooks {
+            options.ledger = hooks;
+        }
         let working = Arc::new(WorkingContextProvider::new(Arc::clone(&self.provider), options));
+        let _ = handle.set(Arc::downgrade(&working));
         working.set_history_retrieval_enabled(history_allowed);
         self.working
             .lock()
@@ -738,26 +764,31 @@ impl ProviderSessionAdapter {
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(&control);
         let task = control.admit(move || {
-            tokio::spawn(sylvia_provider::context_mode::with_ledger_request_scope(async move {
-                // A request is marked only by its own ledger build, never by a copied one.
-                let _ = progress.progress.update("provider", None);
-                let mut stream = working.generate_stream(request);
-                while let Some(item) = stream.next().await {
-                    match item {
-                        Ok(chunk) => {
-                            if sender.send(Ok(chunk)).is_err() {
+            // The ledger's finalize and the provider stream run in this one task, so the marks
+            // the ledger sets for its request (the ChatGPT request, Claude Code's native route)
+            // reach exactly that request.
+            tokio::spawn(sylvia_provider::context_mode::with_ledger_request_scope(
+                sylvia_provider::claude_native::with_native_route(None, async move {
+                    // A request is marked only by its own ledger build, never by a copied one.
+                    let _ = progress.progress.update("provider", None);
+                    let mut stream = working.generate_stream(request);
+                    while let Some(item) = stream.next().await {
+                        match item {
+                            Ok(chunk) => {
+                                if sender.send(Ok(chunk)).is_err() {
+                                    return;
+                                }
+                            }
+                            // `asyncio.CancelledError` ends the request quietly.
+                            Err(error) if error.kind == ErrorKind::Cancelled => return,
+                            Err(error) => {
+                                let _ = sender.send(Err(error));
                                 return;
                             }
                         }
-                        // `asyncio.CancelledError` ends the request quietly.
-                        Err(error) if error.kind == ErrorKind::Cancelled => return,
-                        Err(error) => {
-                            let _ = sender.send(Err(error));
-                            return;
-                        }
                     }
-                }
-            }))
+                }),
+            ))
         })?;
         Ok(RoundStream {
             adapter: Arc::clone(self),

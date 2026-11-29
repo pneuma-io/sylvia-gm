@@ -130,6 +130,44 @@ fn group_keys_match_python() {
     same("groups", "pinned", &as_json(projected[..pinned.len()].to_vec()), &groups["pinned"]);
 }
 
+/// `projected_origins`: a player message repeated word for word on both sides of a checkpoint
+/// is found by its place, not its text: the kept copy is the later one.
+#[tokio::test]
+async fn projected_origins_find_a_repeated_message_by_its_place() {
+    let messages = maps(&serde_json::json!([
+        {"role": "system", "content": "Rules"},
+        {"role": "user", "content": "I wait."},
+        {"role": "assistant", "content": "Time passes."},
+        {"role": "user", "content": "I wait."},
+        {"role": "assistant", "content": "Time passes."},
+        {"role": "user", "content": "I leave."},
+    ]));
+    let key = |message: &JsonMap| {
+        sylvia_base::hash::sha256_hex(
+            sylvia_base::pyjson::dumps(
+                &J::Object(safe_message(message)),
+                sylvia_base::pyjson::Dump::CANONICAL,
+            )
+            .as_bytes(),
+        )
+    };
+    let mut options = WorkingContextOptions::new(Arc::new(|_| Box::pin(async { Ok(()) })));
+    options.records = vec![map(&serde_json::json!({
+        "kind": "working_context_checkpoint", "version": 1, "checkpoint_id": "first",
+        "summary": "note", "source_archive": "[]", "covered_keys": [key(&messages[1]), key(&messages[2])],
+    }))];
+    // As the GM's working context: only the current player message is pinned.
+    options.pin_first_user = false;
+    let wrapper = WorkingContextProvider::new(Arc::new(Scripted::new(None, &J::Null)), options);
+    let projected = wrapper.prepare(&messages, None, false, &JsonMap::new()).await.unwrap();
+    let origins = wrapper.projected_origins(&projected).unwrap();
+    assert_eq!(origins, vec![Some(0), None, Some(3), Some(4), Some(5)]);
+    // A list the working context did not project is refused, not guessed.
+    let mut changed = projected.clone();
+    changed[2].insert("content".into(), "I run.".into());
+    assert!(wrapper.projected_origins(&changed).is_err());
+}
+
 /// `extend_source`: a source appended to after the request reads back as Python's list object
 /// does, the same as a request whose list already held the appended messages.
 #[tokio::test]
@@ -384,7 +422,16 @@ async fn scenarios_match_python() {
                 }
             }
             "prepare" => match wrapper.prepare(&messages, offered.as_deref(), force, &call_options).await {
-                Ok(result) => serde_json::json!({"result": as_json(result)}),
+                Ok(result) => {
+                    // The ledger finds each projected message's tags through its origin.
+                    let origins = wrapper.projected_origins(&result).expect("the projection's origins");
+                    for (origin, message) in origins.iter().zip(&result) {
+                        if let Some(index) = origin {
+                            assert_eq!(&messages[*index], message, "{name}: an origin");
+                        }
+                    }
+                    serde_json::json!({"result": as_json(result)})
+                }
                 Err(error) => serde_json::json!({"error": error_json(&error)}),
             },
             "read_history" => {

@@ -5,10 +5,11 @@
 //! `reconcile_tool_batch`) and the calls that execute (`submit_mechanics_call`,
 //! `execute_action_sequence_call`) are T3b.
 //!
-//! **Legacy routes only.** Sylvia's tool loader (`call_mechanic`, `read_tool_arguments` for a
-//! listed mechanic) and the fixed and one-list settings act only in context-ledger mode, which
-//! the round's request refuses until L1-L4 port the ledger. So the loader helpers here take
-//! their legacy answer, and [`legacy_route`] refuses a ledger-mode request the same way.
+//! In context-ledger mode the fixed and one-list settings change the refusals: the one-list
+//! wording, the fixed list's refusal record ([`record_fixed_tool_refusal`]). Sylvia's tool
+//! loader (`call_mechanic`, `read_tool_arguments` for a listed mechanic) is L4b-2: until it is
+//! ported the loader helpers take their answer for a route without the loader, and
+//! [`loader_route_pending`] refuses a request on the loader's route.
 
 use super::state::ProviderTurnState;
 use crate::argument_contracts::{
@@ -45,16 +46,46 @@ fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
     pairs.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
 
-/// The request is on a legacy route: the tool loader and the fixed and one-list settings act
-/// only in context-ledger mode, which L1-L4 port.
-pub fn legacy_route(adapter: &ProviderSessionAdapter, input: &SessionProviderInput) -> CodedResult<()> {
-    if adapter.ledger_active(input) {
+/// Whether Sylvia's tool loader serves this request (`loader_mechanic_names(...) is not None`
+/// on a ledger with mechanic names): it is L4b-2, so such a request is refused until then.
+pub fn loader_route_pending(
+    adapter: &ProviderSessionAdapter,
+    input: &SessionProviderInput,
+) -> CodedResult<()> {
+    if adapter.deferred_tool_list() == Some(crate::context_ledger::LOADER_DEFERRAL)
+        && adapter.ledger_active(input)
+    {
         return Err(CodedError::new(
             "rust_port_pending",
-            "The Rust owner does not run the context ledger's tool batch yet (agent/_context_ledger.py).",
+            "The Rust owner does not run Sylvia's tool loader yet (agent/_tool_loader.py).",
         ));
     }
     Ok(())
+}
+
+/// `record_fixed_tool_refusal(...)`: count each refused call once; the same category also stays
+/// in the saved tool evidence.
+pub fn record_fixed_tool_refusal(
+    adapter: &ProviderSessionAdapter,
+    state: &mut ProviderTurnState,
+    input: &SessionProviderInput,
+    turn_id: &str,
+    reason: &str,
+) -> CodedResult<()> {
+    let assembly = state.locals.assembly.get()?.clone();
+    if let Some(result) = state.locals.local_tool_results.get_mut()?.get_mut(&assembly.call_id) {
+        result.insert("fixed_tool_refusal".into(), json!(reason));
+    }
+    adapter.turn_owner()?.record_admin_full_audit(object(vec![
+        ("kind", json!("gm_fixed_tool_refusal")),
+        ("reason", json!(reason)),
+        ("campaign_id", json!(state.locals.campaign_id.value()?)),
+        ("session_id", json!(input.session.session_id())),
+        ("turn_id", json!(turn_id)),
+        ("inference_id", json!(state.locals.inference_id.value()?)),
+        ("call_id", json!(assembly.call_id)),
+        ("tool_name", json!(assembly.name)),
+    ]))
 }
 
 /// `_tool_name_of(tool)`: a provider tool's name, from its `function` object when it has one.
@@ -75,7 +106,7 @@ pub fn unwrap_loader_calls(
     adapter: &ProviderSessionAdapter,
     input: &SessionProviderInput,
 ) -> CodedResult<()> {
-    legacy_route(adapter, input)
+    loader_route_pending(adapter, input)
 }
 
 /// `refuse_unread_mechanic(...)`: on a legacy route there is no loader, so `False`.
@@ -83,7 +114,7 @@ pub fn refuse_unread_mechanic(
     adapter: &ProviderSessionAdapter,
     input: &SessionProviderInput,
 ) -> CodedResult<bool> {
-    legacy_route(adapter, input).map(|()| false)
+    loader_route_pending(adapter, input).map(|()| false)
 }
 
 /// `read_loader_mechanic(...)`: on a legacy route there is no loader, so `False`.
@@ -91,7 +122,7 @@ pub fn read_loader_mechanic(
     adapter: &ProviderSessionAdapter,
     input: &SessionProviderInput,
 ) -> CodedResult<bool> {
-    legacy_route(adapter, input).map(|()| false)
+    loader_route_pending(adapter, input).map(|()| false)
 }
 
 /// Record the current call's result and, for a refusal, its failure.
@@ -110,8 +141,9 @@ pub fn reject_unavailable_tool(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
+    turn_id: &str,
 ) -> CodedResult<()> {
-    legacy_route(adapter, input)?;
+    loader_route_pending(adapter, input)?;
     let requested = state.locals.assembly.get()?.name.clone();
     let available: Vec<Json> = state
         .locals
@@ -126,10 +158,21 @@ pub fn reject_unavailable_tool(
         ("state_changed", json!(false)),
         ("requested_provider_tool_name", Json::String(requested)),
         ("available_operations", Json::Array(available)),
-        // The one-list wording is for ledger mode's single tool list.
-        ("instruction", json!(instruction("unavailable_tool_absent"))),
+        // With one tool list the request lists tools that cannot be called this round.
+        (
+            "instruction",
+            json!(instruction(if adapter.one_tool_list() && adapter.ledger_active(input) {
+                "unavailable_tool_one_list"
+            } else {
+                "unavailable_tool_absent"
+            })),
+        ),
     ]);
-    leave_result(state, result, true)
+    leave_result(state, result, true)?;
+    if adapter.fixed_tool_list() && adapter.ledger_active(input) {
+        record_fixed_tool_refusal(adapter, state, input, turn_id, "not_callable")?;
+    }
+    Ok(())
 }
 
 /// `_contract_tools(state)`: this round's tools that keep a selected value's inputs behind an
@@ -165,10 +208,11 @@ pub fn read_selected_arguments(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
+    turn_id: &str,
 ) -> CodedResult<()> {
     let tools = contract_tools(state)?;
     if tools.is_empty() {
-        return reject_unavailable_tool(adapter, state, input);
+        return reject_unavailable_tool(adapter, state, input, turn_id);
     }
     let parameters = match load_arguments(&state.locals.assembly.get()?.arguments)? {
         Ok(parameters) => parameters,

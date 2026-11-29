@@ -10,12 +10,12 @@
 
 use super::state::{ProviderTurnState, ToolCallAssembly};
 use super::tool_checks::{
-    legacy_route, load_arguments, prepare_campaign_file_revision, read_selected_arguments,
-    record_campaign_file_rejection, record_missing_tool_fields, record_unchanged_campaign_file,
-    record_updated_campaign_file, refuse_unread_mechanic, reject_invalid_revision, reject_invalid_tool_json,
-    reject_ruleless_mechanics, reject_unavailable_tool, restore_unchanged_narration,
-    settle_campaign_file_narration, unwrap_loader_calls, unwrap_selected_arguments,
-    validate_revision_speakers,
+    load_arguments, loader_route_pending, prepare_campaign_file_revision, read_selected_arguments,
+    record_campaign_file_rejection, record_fixed_tool_refusal, record_missing_tool_fields,
+    record_unchanged_campaign_file, record_updated_campaign_file, refuse_unread_mechanic,
+    reject_invalid_revision, reject_invalid_tool_json, reject_ruleless_mechanics, reject_unavailable_tool,
+    restore_unchanged_narration, settle_campaign_file_narration, unwrap_loader_calls,
+    unwrap_selected_arguments, validate_revision_speakers,
 };
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
@@ -209,24 +209,33 @@ fn read_session_history(
     adapter: &ProviderSessionAdapter,
     state: &mut ProviderTurnState,
     input: &SessionProviderInput,
+    turn_id: &str,
 ) -> CodedResult<()> {
+    /// What the read comes to.
+    enum Read {
+        Answered(JsonMap),
+        Unavailable,
+        Invalid,
+    }
     let arguments = state.locals.assembly.get()?.arguments.clone();
-    let answered = match load_arguments(&arguments)? {
+    let read = match load_arguments(&arguments)? {
         Ok(Json::Object(parameters)) => {
             let working = adapter.working.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             match working.get(input.session.session_id()) {
                 Some(working) if working.history_retrieval_enabled() && !working.records().is_empty() => {
-                    Some(working.read_history(&parameters))
+                    Read::Answered(working.read_history(&parameters))
                 }
-                // The fixed tool list's refusal is for ledger mode; a legacy route raises.
-                _ => None,
+                // The fixed list offers the reader every round; a legacy route raises.
+                Some(_) if adapter.fixed_tool_list() && adapter.ledger_active(input) => Read::Unavailable,
+                _ => Read::Invalid,
             }
         }
-        _ => None,
+        _ => Read::Invalid,
     };
-    match answered {
-        Some(result) => leave(state, result, false),
-        None => leave(state, object(vec![("error", json!("Invalid history request"))]), true),
+    match read {
+        Read::Answered(result) => leave(state, result, false),
+        Read::Unavailable => reject_unavailable_tool(adapter, state, input, turn_id),
+        Read::Invalid => leave(state, object(vec![("error", json!("Invalid history request"))]), true),
     }
 }
 
@@ -424,21 +433,22 @@ pub async fn execute_tool_batch(
         state.locals.assembly.set(assembly.clone());
         input.control.progress.update("tool", Some(&assembly.name))?;
         if assembly.name == "read_session_history" {
-            read_session_history(adapter, state, input)?;
+            read_session_history(adapter, state, input, turn_id)?;
             continue;
         }
-        // The loader's own reader serves only ledger mode.
-        legacy_route(adapter, input)?;
+        // The loader's own reader serves only the loader's route (L4b-2).
+        loader_route_pending(adapter, input)?;
         // A spell-value read the loader leaves to a contract tool's own reader (#65).
         if assembly.name == ARGUMENTS_TOOL_NAME {
-            read_selected_arguments(adapter, state, input)?;
+            read_selected_arguments(adapter, state, input, turn_id)?;
             continue;
         }
-        let Some((_, tool)) = resolve_provider_tool_alias(&assembly.name, state.locals.aliases.get()?) else {
-            reject_unavailable_tool(adapter, state, input)?;
+        let Some((alias, tool)) = resolve_provider_tool_alias(&assembly.name, state.locals.aliases.get()?)
+        else {
+            reject_unavailable_tool(adapter, state, input, turn_id)?;
             continue;
         };
-        let tool = tool.clone();
+        let (alias, tool): (String, _) = (alias.to_string(), tool.clone());
         state.locals.catalog_tool.set(tool.clone());
         if refuse_unread_mechanic(adapter, input)? {
             continue;
@@ -474,6 +484,46 @@ pub async fn execute_tool_batch(
         state.locals.parameters.set(parameters);
         if !unwrap_selected_arguments(state)? {
             continue;
+        }
+        if adapter.fixed_tool_list() && adapter.ledger_active(input) {
+            // The fixed list keeps no current choice: a value the current tool does not allow
+            // is refused here, with what it allows.
+            let fixed_schema = adapter
+                .session_ledger(input.session.session_id())
+                .and_then(|ledger| {
+                    let shared = ledger.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    shared.ledger.fixed_tools.iter().flatten().find_map(|fixed| {
+                        let function = fixed.get("function")?;
+                        (function.get("name").and_then(Json::as_str) == Some(alias.as_str()))
+                            .then(|| function.get("parameters").cloned().unwrap_or(Json::Null))
+                    })
+                })
+                .unwrap_or_else(|| Json::Object(JsonMap::new()));
+            let issues = crate::fixed_tool_projection::unavailable_values(
+                &Json::Object(state.locals.parameters.value()?),
+                &Json::Object(tool.input_schema.clone()),
+                &fixed_schema,
+            )
+            .map_err(|error| {
+                error.rejection().unwrap_or_else(|| {
+                    CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
+                })
+            })?;
+            if !issues.is_empty() {
+                let result = object(vec![
+                    ("status", json!("rejected")),
+                    ("code", json!("fixed_tool_argument_unavailable")),
+                    ("state_changed", json!(false)),
+                    ("validation", json!({"issues": issues})),
+                    (
+                        "instruction",
+                        json!("Choose from each field's allowed_values and retry the call once."),
+                    ),
+                ]);
+                leave(state, result, true)?;
+                record_fixed_tool_refusal(adapter, state, input, turn_id, "argument_value")?;
+                continue;
+            }
         }
         let scope = state.locals.parameters.get_mut()?.shift_remove(PREPARATION_INTENT_ARGUMENT);
         if let Some(scope) = scope {

@@ -6,9 +6,9 @@
 //! would be (P3's `ProviderSessionAdapter::messages` and the tool projection) for an unsaved
 //! preflight session, and measured by the context-fitting wrapper without being sent.
 //!
-//! The context ledger is not ported yet: on a route whose request assembly is the ledger
-//! (`claude_code`, `codex_app_server`, `anthropic_api`, or `SYLVIA_GM_CONTEXT_MODE=ledger`)
-//! the preflight answers `rust_port_pending`.
+//! As in Python, the opening is measured as assembled, in ledger mode too: the context
+//! ledger's tags change nothing a request carries, and the ledger itself plans only real
+//! requests.
 
 use crate::dispatch::Failure;
 use crate::owner_reads::OwnerReads;
@@ -17,7 +17,7 @@ use futures_util::future::BoxFuture;
 use serde_json::{json, Value as Json};
 use std::sync::Arc;
 use sylvia_agent::campaign_memory::{KnowledgeReference, RankReferences};
-use sylvia_agent::provider_session::context::{ProviderSessionAdapter, SessionProviderInput, LEDGER_MODE};
+use sylvia_agent::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use sylvia_agent::provider_session::reads::OpeningReads;
 use sylvia_agent::provider_session::tools::provider_tools;
 use sylvia_agent::session_loop::ProviderControl;
@@ -190,12 +190,6 @@ pub async fn preflight_guided_start(
         knowledge,
         environment,
     )?;
-    if adapter.context_mode() == LEDGER_MODE {
-        return Err(Failure::Rejected(CodedError::new(
-            sylvia_provider::factory::PORT_PENDING,
-            "The Rust owner cannot assemble a context-ledger request yet (agent/_context_ledger.py).",
-        )));
-    }
     let catalog = reads.catalog(campaign_id).await?;
     let input = SessionProviderInput::new(
         preflight_session,

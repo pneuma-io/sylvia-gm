@@ -16,8 +16,8 @@
 //! `error_code` `internal_error` with `error_type` `ExceptionGroup`. The Rust error is that
 //! internal fault: code `internal_error`, class `ExceptionGroup`, Python's message.
 //!
-//! Only the legacy listing is ported: the fixed list (`fixed_tool_list`, the context ledger's
-//! catalog) answers `rust_port_pending` until `_fixed_tool_projection.py` is (L4).
+//! The fixed list (`fixed_tool_list`, the context ledger's catalog) is the whole catalog
+//! whatever the state exposes, with no current choice, compacted and sorted by name.
 //!
 //! The model-read texts and schemas (the reference tools, the Campaign File tool and its note
 //! types) are read from the Python source into `listing_texts.json` by
@@ -88,12 +88,14 @@ fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
-/// `_model_input_schema(schema, participant_ids=..., castable_spell_ids=...)` for the legacy
-/// list: the model's contract and the authority-owned argument derivations.
+/// `_model_input_schema(schema, participant_ids=..., castable_spell_ids=..., fixed=...)`: the
+/// model's contract and the authority-owned argument derivations. The fixed list keeps no
+/// current choice (participants, castable spells) and is compacted.
 pub fn model_input_schema(
     schema: &JsonMap,
     participant_ids: &[String],
     castable_spell_ids: Option<&BTreeSet<String>>,
+    fixed: bool,
 ) -> CodedResult<(JsonMap, JsonMap)> {
     let mut projected = schema.clone();
     let Some(Json::Object(raw_properties)) = projected.get("properties") else {
@@ -125,11 +127,17 @@ pub fn model_input_schema(
             model_required.insert(name.clone());
         }
         if child.get("x-sylvia-gm-reference").and_then(Json::as_str) == Some("participant") {
-            child.insert("enum".into(), participant_ids.iter().cloned().map(Json::from).collect());
+            if fixed {
+                child.shift_remove("enum");
+            } else {
+                child.insert("enum".into(), participant_ids.iter().cloned().map(Json::from).collect());
+            }
         }
         let spell_scope = child.shift_remove(SPELL_SCOPE_KEY);
         if child.get("x-sylvia-gm-castable-spells") == Some(&Json::Bool(true)) {
-            if let Some(Json::Array(choices)) = child.get("enum") {
+            if fixed && child.get("enum").is_some_and(Json::is_array) {
+                child.shift_remove("enum");
+            } else if let Some(Json::Array(choices)) = child.get("enum") {
                 let scoped = scoped_spell_choices(
                     choices,
                     castable_spell_ids,
@@ -153,6 +161,9 @@ pub fn model_input_schema(
     // `sorted(...)`: code-point order, which is UTF-8 byte order.
     projected.insert("required".into(), required.into_iter().map(Json::from).collect());
     projected.shift_remove(EXPOSURE_KEY);
+    if fixed {
+        projected = crate::fixed_tool_projection::compact_schema(projected);
+    }
     Ok((projected, derivations))
 }
 
@@ -299,6 +310,49 @@ pub fn campaign_file_update_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     Ok(schema)
 }
 
+/// `_fixed_campaign_file_schema(options)`: every narrative field, with no current identity;
+/// what can be chosen now travels in the callable record.
+pub fn fixed_campaign_file_schema(options: &JsonMap) -> CodedResult<JsonMap> {
+    let mut stable = options.clone();
+    // `[*options.get("operations", ()), ...]`: any iterable; the schema checks the items.
+    let mut operations: Vec<Json> = match options.get("operations") {
+        None => Vec::new(),
+        Some(value) => sylvia_domain::pyops::py_iter(value).map_err(|error| {
+            error.rejection().unwrap_or_else(|| {
+                CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
+            })
+        })?,
+    };
+    operations.extend([Json::from("update_plan_progress"), Json::from("reveal_secret")]);
+    stable.insert("operations".into(), Json::Array(operations));
+    // A placeholder includes the optional act field without embedding any current identity.
+    stable.insert("scene_act_ids".into(), json!(["act"]));
+    let mut schema = campaign_file_update_schema(&stable)?;
+    if let Some(Json::Object(properties)) = schema.get_mut("properties") {
+        for (collection, field) in
+            [("scenes", "act_id"), ("plan_progress", "plan_item_id"), ("reveals", "secret_id")]
+        {
+            let Some(child) = properties
+                .get_mut(collection)
+                .and_then(|value| value.get_mut("items"))
+                .and_then(|value| value.get_mut("properties"))
+                .and_then(|value| value.get_mut(field))
+                .and_then(Json::as_object_mut)
+            else {
+                continue;
+            };
+            child.shift_remove("enum");
+            if field == "plan_item_id" {
+                child.insert(
+                    "description".into(),
+                    exported(&["campaign_file", "fixed_plan_item_description"]).clone(),
+                );
+            }
+        }
+    }
+    Ok(schema)
+}
+
 /// One of the application's own tools, with `_meta`'s fixed package identity.
 fn application_tool(
     name: &str,
@@ -360,6 +414,17 @@ pub(crate) async fn server_list_tools(
     campaign_id: &str,
     session_id: Option<&str>,
 ) -> CodedResult<Vec<ModelMechanicsTool>> {
+    server_list_tools_fixed(owner, campaign_id, session_id, false).await
+}
+
+/// [`server_list_tools`] with `_meta`'s `fixed_tool_list`: the whole catalog whatever the
+/// current state exposes, with no current choice, sorted by name.
+pub(crate) async fn server_list_tools_fixed(
+    owner: &dyn TurnOwner,
+    campaign_id: &str,
+    session_id: Option<&str>,
+    fixed: bool,
+) -> CodedResult<Vec<ModelMechanicsTool>> {
     let (snapshot, _boundary) = owner.model_context_snapshot(campaign_id).await?;
     let participant_ids: Vec<String> = snapshot
         .state
@@ -368,7 +433,7 @@ pub(crate) async fn server_list_tools(
         .map(|participant| participant.participant_id().to_owned())
         .collect();
     let castable = castable_spell_ids(&snapshot);
-    let catalog = owner.catalog(campaign_id, false).await?;
+    let catalog = owner.catalog(campaign_id, fixed).await?;
     let asked = exposure_spell_ids(catalog.iter().map(|tool| &tool.input_schema));
     // Exposure reads the whole saved state, engine-private records included; it only decides
     // which tools to list.
@@ -376,14 +441,15 @@ pub(crate) async fn server_list_tools(
     let exposure = ExposureContext::new(&state, &castable, &asked);
     let mut projected = Vec::new();
     for entry in catalog {
-        if !exposure.exposed(&entry.input_schema) {
+        if !fixed && !exposure.exposed(&entry.input_schema) {
             continue;
         }
         let (schema, derivations) =
-            model_input_schema(&entry.input_schema, &participant_ids, Some(&castable))?;
+            model_input_schema(&entry.input_schema, &participant_ids, Some(&castable), fixed)?;
         let spell = schema["properties"].get("spell");
-        if spell.and_then(Json::as_object).and_then(|spell| spell.get("enum"))
-            == Some(&Json::Array(Vec::new()))
+        if !fixed
+            && spell.and_then(Json::as_object).and_then(|spell| spell.get("enum"))
+                == Some(&Json::Array(Vec::new()))
         {
             continue;
         }
@@ -413,6 +479,9 @@ pub(crate) async fn server_list_tools(
         .as_ref()
         .is_some_and(|plan| plan.get("campaign_plan_markdown").is_some_and(Json::is_string));
     if session_id.is_none() && !structured && !readable {
+        if fixed {
+            projected.sort_by(|a, b| a.name.cmp(&b.name));
+        }
         return Ok(projected);
     }
     let mut sources = vec!["campaign_state", "participant"];
@@ -427,14 +496,23 @@ pub(crate) async fn server_list_tools(
     if let Some(session_id) = session_id {
         let options = owner.campaign_narrative_options(session_id).await?;
         if options.get("operations").is_some_and(py_truthy) {
+            let schema = if fixed {
+                fixed_campaign_file_schema(&options)?
+            } else {
+                campaign_file_update_schema(&options)?
+            };
             projected.push(application_tool(
                 CAMPAIGN_FILE_UPDATE_TOOL_NAME,
                 campaign_file_update_description(),
-                campaign_file_update_schema(&options)?,
+                schema,
                 "narrative_state.update_campaign_file",
                 "narrative_state",
             ));
         }
+    }
+    if fixed {
+        // `projected.sort(key=lambda tool: tool.name)`: stable, in code-point order.
+        projected.sort_by(|a, b| a.name.cmp(&b.name));
     }
     Ok(projected)
 }
@@ -489,14 +567,9 @@ pub async fn list_tools_with_discovery(
     session_id: Option<&str>,
     fixed: bool,
 ) -> CodedResult<Vec<ModelMechanicsTool>> {
-    if fixed {
-        return Err(CodedError::new(
-            PORT_PENDING,
-            "The fixed tool list (agent/_fixed_tool_projection.py) is not ported yet.",
-        ));
-    }
     let basis = owner.snapshot(campaign_id).await?;
-    let mut tools = server_list_tools(owner, campaign_id, session_id).await.map_err(listing_refusal)?;
+    let mut tools =
+        server_list_tools_fixed(owner, campaign_id, session_id, fixed).await.map_err(listing_refusal)?;
     for tool in &mut tools {
         tool.input_schema = wire_input_schema(std::mem::take(&mut tool.input_schema))?;
     }
