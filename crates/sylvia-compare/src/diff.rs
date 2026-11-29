@@ -81,12 +81,17 @@ impl Rules {
     /// Allowances that hold for every session: wall-clock times and measured durations.
     pub fn defaults() -> Self {
         Self {
-            // Measured durations and the epoch stamps of the diagnostics log.
+            // Measured durations and the epoch stamps of the diagnostics log. `diagnostic_id`
+            // too: local diagnostics key their records by wall-clock minute, so two identical
+            // refusals share one only within a minute, and a run that crosses a minute between
+            // them gives the later one a fresh identity, in Python as in Rust. Its presence is
+            // still compared.
             ignore_keys: vec![
                 "duration_ms".into(),
                 "elapsed_seconds".into(),
                 "first_seen".into(),
                 "last_seen".into(),
+                "diagnostic_id".into(),
             ],
             ignore_pointers: Vec::new(),
             scrub: vec![
@@ -102,11 +107,12 @@ impl Rules {
                     with: "<standin_host>".into(),
                 },
             ],
-            // `uuid4().hex` identities of diagnostics records and of one owner run.
+            // `uuid4().hex` identities of diagnostics records and of one owner run. A reply's
+            // `diagnostic_id` is ignored above, so only the records' own keys are aliased.
             alias: vec![Alias {
                 name: "diagnostic".into(),
                 pattern: "^[0-9a-f]{32}$".into(),
-                keys: vec!["diagnostic_id".into(), "id".into(), "session".into()],
+                keys: vec!["id".into(), "session".into()],
             }],
             volatile_files: Vec::new(),
             optional_files: Vec::new(),
@@ -564,17 +570,26 @@ mod tests {
         let hex = "0123456789abcdef0123456789abcdef";
         let other = "fedcba9876543210fedcba9876543210";
         let normal = |value: Json| normalise(&value, &rules).unwrap();
-        // Under `diagnostic_id` the spelling is free; under `content_hash` it is not.
-        assert!(compare(
-            &normal(json!({"diagnostic_id": hex})),
-            &normal(json!({"diagnostic_id": other})),
-            10
-        )
-        .is_empty());
+        // Under `id` the spelling is free; under `content_hash` it is not.
+        assert!(compare(&normal(json!({"id": hex})), &normal(json!({"id": other})), 10).is_empty());
         assert_eq!(
             compare(&normal(json!({"content_hash": hex})), &normal(json!({"content_hash": other})), 10).len(),
             1
         );
+    }
+
+    #[test]
+    fn diagnostic_ids_may_group_differently_across_a_minute() {
+        // Two identical refusals share one record within a minute and split across one, so one
+        // run may give both replies the same `diagnostic_id` and the other two. Only presence counts.
+        let rules = Rules::defaults();
+        let hex = "0123456789abcdef0123456789abcdef";
+        let other = "fedcba9876543210fedcba9876543210";
+        let normal = |value: Json| normalise(&value, &rules).unwrap();
+        let replies = |first: &str, second: &str| json!([{"error": {"diagnostic_id": first}}, {"error": {"diagnostic_id": second}}]);
+        assert!(compare(&normal(replies(hex, hex)), &normal(replies(hex, other)), 10).is_empty());
+        let missing = json!([{"error": {"diagnostic_id": hex}}, {"error": {}}]);
+        assert_eq!(compare(&normal(replies(hex, hex)), &normal(missing), 10).len(), 1);
     }
 
     #[test]

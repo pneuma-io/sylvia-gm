@@ -1616,6 +1616,77 @@ pub async fn handle_player_projection_page(ctx: &DispatchContext, params: &JsonM
     crate::owner_json::json_value(&Json::Array(items))
 }
 
+/// `ActivationResult` as `_json_value` writes a dataclass: its fields in declaration order,
+/// the status as its value.
+fn activation_value(result: &sylvia_domain::package_library::ActivationResult) -> Json {
+    let mut value = JsonMap::new();
+    value.insert("campaign_id".into(), result.campaign_id.clone().into());
+    value.insert("activation_id".into(), result.activation_id.clone().into());
+    value.insert("status".into(), result.status.as_str().into());
+    value.insert("old_lock_id".into(), result.old_lock_id.clone().into());
+    value.insert("new_lock_id".into(), result.new_lock_id.clone().into());
+    value.insert("resulting_revision".into(), result.resulting_revision.into());
+    value.insert("payload_sha256".into(), result.payload_sha256.clone().into());
+    value.insert("replayed".into(), result.replayed.into());
+    value.insert("resolution".into(), result.resolution.clone().into());
+    Json::Object(value)
+}
+
+/// `handle_campaign_rules_update_options`: the installed snapshots this campaign may adopt,
+/// through lane 3's `campaign_rules_update_options` (which first offers the bundled update).
+pub async fn handle_campaign_rules_update_options(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    use sylvia_app::authority::campaign_rules_update::campaign_rules_update_options;
+    let campaign_id = required(params, "campaign_id")?;
+    campaign_rules_update_options(&ctx.store, &ctx.bundled, &campaign_id)
+        .await
+        .map(Json::Object)
+        .map_err(sylvia_app::authority::actions::ActionError::into_coded)
+}
+
+/// `handle_preview_campaign_rules_update`: the reviewed changes and conflicts of one candidate.
+pub async fn handle_preview_campaign_rules_update(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    use sylvia_app::authority::campaign_rules_update::preview_campaign_rules_update;
+    let campaign_id = required(params, "campaign_id")?;
+    let candidate_id = required(params, "candidate_id")?;
+    preview_campaign_rules_update(&ctx.store, &campaign_id, &candidate_id)
+        .await
+        .map(Json::Object)
+        .map_err(sylvia_app::authority::actions::ActionError::into_coded)
+}
+
+/// `handle_adopt_campaign_rules_update`: the arguments in Python's keyword order, then the
+/// reviewed adoption.
+pub async fn handle_adopt_campaign_rules_update(
+    ctx: &DispatchContext,
+    params: &JsonMap,
+) -> CodedResult<Json> {
+    use sylvia_app::authority::campaign_rules_update::{adopt_campaign_rules_update, RulesUpdateAdoption};
+    let campaign_id = required(params, "campaign_id")?;
+    let candidate_id = required(params, "candidate_id")?;
+    let activation_id = required(params, "activation_id")?;
+    let expected_revision = required_nonnegative_int(params, "expected_revision")?;
+    let expected_lock_id = required(params, "expected_lock_id")?;
+    let confirmation = required(params, "confirmation")?;
+    let adoption = RulesUpdateAdoption {
+        campaign_id: &campaign_id,
+        candidate_id: &candidate_id,
+        activation_id: &activation_id,
+        expected_revision,
+        expected_lock_id: &expected_lock_id,
+        confirmation: &confirmation,
+    };
+    adopt_campaign_rules_update(&ctx.store, &adoption)
+        .await
+        .map(|result| activation_value(&result))
+        .map_err(sylvia_app::authority::actions::ActionError::into_coded)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1623,6 +1694,41 @@ mod tests {
 
     fn workspace(path: &str) -> std::path::PathBuf {
         crate::util::source_root().join(path)
+    }
+
+    #[test]
+    fn an_activation_result_is_written_as_python_writes_the_dataclass() {
+        use sylvia_domain::package_library::{ActivationResult, ActivationStatus};
+        let result = ActivationResult {
+            campaign_id: "campaign-1".into(),
+            activation_id: "activation-1".into(),
+            status: ActivationStatus::Committed,
+            old_lock_id: "lock-old".into(),
+            new_lock_id: "lock-new".into(),
+            resulting_revision: 5,
+            payload_sha256: "ab".repeat(32),
+            replayed: false,
+            resolution: "confirmed_commit".into(),
+        };
+        let value = activation_value(&result);
+        let keys: Vec<&str> = value.as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            [
+                "campaign_id",
+                "activation_id",
+                "status",
+                "old_lock_id",
+                "new_lock_id",
+                "resulting_revision",
+                "payload_sha256",
+                "replayed",
+                "resolution"
+            ]
+        );
+        assert_eq!(value["status"], "committed");
+        assert_eq!(value["resulting_revision"], 5);
+        assert_eq!(value["replayed"], false);
     }
 
     fn read_json(path: &str) -> Json {
