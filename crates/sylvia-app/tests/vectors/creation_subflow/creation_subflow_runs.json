@@ -1,0 +1,824 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner-guided-subflow",
+ "scenarios": [
+  {
+   "name": "setting",
+   "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+   "parent_session_id": "session-guided-subflow-parent",
+   "runs": [
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-setting",
+      "purpose": "setting",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New Campaign Setting",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-guided-subflow-child",
+       "purpose": "setting",
+       "current_step": "setting",
+       "status": "active",
+       "construction_revision": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-setting",
+      "purpose": "setting",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New Campaign Setting",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-guided-subflow-child",
+       "purpose": "setting",
+       "current_step": "setting",
+       "status": "active",
+       "construction_revision": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-setting",
+      "purpose": "plan",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New plan",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Creation Subflow identity payload does not match"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-second",
+      "purpose": "setting",
+      "expected_construction_revision": 2,
+      "visible_answer": "Create New setting",
+      "child_session_id": "session-second",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Campaign Interview cannot open this Creation Subflow"
+     }
+    },
+    {
+     "step": {
+      "op": "advance",
+      "operation_id": "reselect-while-active",
+      "expected_construction_revision": 2,
+      "current_step": "ruleset",
+      "visible_answer": "A different Ruleset",
+      "answer": {
+       "candidate_id": "different-ruleset"
+      }
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Guided Campaign Interview revision is stale"
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-too-early",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "creation_subflow_semantic_incomplete",
+      "message": "Builder has not marked this Creation Subflow semantically complete"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-guided-subflow-child",
+      "message_id": "setting-blocked",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "complete_creation_subflow",
+       "result": {
+        "success": true,
+        "status": "blocked",
+        "summary": "Synthetic.",
+        "boundary_conflicts": []
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-blocked",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "creation_subflow_boundary_conflict",
+      "message": "Creation Subflow conflicts with a hard Boundary; edit the Boundary, request, or created content before returning"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-guided-subflow-child",
+      "message_id": "setting-conflict",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "complete_creation_subflow",
+       "result": {
+        "success": true,
+        "status": "ready",
+        "summary": "Synthetic.",
+        "boundary_conflicts": [
+         "A hard Boundary"
+        ]
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-conflict",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "creation_subflow_boundary_conflict",
+      "message": "Creation Subflow conflicts with a hard Boundary; edit the Boundary, request, or created content before returning"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-guided-subflow-child",
+      "message_id": "setting-file-ready",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "write_file",
+       "result": {
+        "success": true,
+        "status": "completed",
+        "path": "setting.json"
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-guided-subflow-child",
+      "message_id": "setting-semantic-ready",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "complete_creation_subflow",
+       "result": {
+        "success": true,
+        "status": "ready",
+        "summary": "Synthetic.",
+        "boundary_conflicts": []
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-setting",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-guided-subflow-child",
+       "purpose": "setting",
+       "current_step": "plan",
+       "status": "used",
+       "construction_revision": 3
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-setting",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-guided-subflow-child",
+       "purpose": "setting",
+       "current_step": "plan",
+       "status": "used",
+       "construction_revision": 3
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-setting",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": false
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Creation Subflow return identity payload does not match"
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-stale",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 2,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Creation Subflow is no longer active"
+     }
+    },
+    {
+     "step": {
+      "op": "advance",
+      "operation_id": "reselect-after-return",
+      "expected_construction_revision": 3,
+      "current_step": "ruleset",
+      "visible_answer": "A different Ruleset",
+      "answer": {
+       "candidate_id": "different-ruleset"
+      }
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "builder_session_id": "session-guided-subflow-parent",
+       "current_step": "setting",
+       "construction_revision": 4,
+       "resulting_revision": 0,
+       "answer_message_id": "guided-answer-a3c9e3a51054c3e2c25c201a"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "without",
+   "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+   "parent_session_id": "session-guided-subflow-parent",
+   "runs": [
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-ruleset",
+      "purpose": "ruleset",
+      "expected_construction_revision": 0,
+      "visible_answer": "Create New ruleset",
+      "child_session_id": "session-ruleset-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-ruleset-child",
+       "purpose": "ruleset",
+       "current_step": "ruleset",
+       "status": "active",
+       "construction_revision": 1
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "return-ruleset",
+      "child_session_id": "session-ruleset-child",
+      "expected_construction_revision": 1,
+      "use_result": false
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-ruleset-child",
+       "purpose": "ruleset",
+       "current_step": "ruleset",
+       "status": "returned",
+       "construction_revision": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "return-ruleset",
+      "child_session_id": "session-ruleset-child",
+      "expected_construction_revision": 1,
+      "use_result": false
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+       "parent_session_id": "session-guided-subflow-parent",
+       "child_session_id": "session-ruleset-child",
+       "purpose": "ruleset",
+       "current_step": "ruleset",
+       "status": "returned",
+       "construction_revision": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "characters",
+   "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+   "parent_session_id": "interview",
+   "runs": [
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-hero",
+      "purpose": "player_character",
+      "expected_construction_revision": 4,
+      "visible_answer": "Create New player_character",
+      "child_session_id": "session-hero",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "session-hero",
+       "purpose": "player_character",
+       "current_step": "participants",
+       "status": "active",
+       "construction_revision": 5
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-hero",
+      "message_id": "hero-artifact",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "publish_participant_artifact",
+       "result": {
+        "success": true,
+        "id": "hero"
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-hero",
+      "message_id": "hero-ready",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "complete_creation_subflow",
+       "result": {
+        "success": true,
+        "status": "ready",
+        "summary": "Synthetic.",
+        "boundary_conflicts": []
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-hero-invalid",
+      "child_session_id": "session-hero",
+      "expected_construction_revision": 5,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "creation_subflow_result_unavailable",
+      "message": "Creation Subflow participant result is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-hero",
+      "message_id": "hero-artifact-2",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "publish_participant_artifact",
+       "result": {
+        "success": true,
+        "id": "participant-hero"
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-hero",
+      "child_session_id": "session-hero",
+      "expected_construction_revision": 5,
+      "use_result": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "session-hero",
+       "purpose": "player_character",
+       "current_step": "participants",
+       "status": "used",
+       "construction_revision": 6
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-companion",
+      "purpose": "companion",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New companion",
+      "child_session_id": "session-companion",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "session-companion",
+       "purpose": "companion",
+       "current_step": "participants",
+       "status": "active",
+       "construction_revision": 7
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-companion",
+      "message_id": "companion-artifact",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "publish_participant_artifact",
+       "result": {
+        "success": true,
+        "id": "participant-ally"
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session_id": "session-companion",
+      "message_id": "companion-ready",
+      "kind": "evidence",
+      "content": {
+       "tool_name": "complete_creation_subflow",
+       "result": {
+        "success": true,
+        "status": "ready",
+        "summary": "Synthetic.",
+        "boundary_conflicts": []
+       }
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "use-companion",
+      "child_session_id": "session-companion",
+      "expected_construction_revision": 7,
+      "use_result": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "session-companion",
+       "purpose": "companion",
+       "current_step": "participants",
+       "status": "used",
+       "construction_revision": 8
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "invalid",
+   "campaign_id": "campaign-draft-0dc35a015681210a4b0bd269",
+   "parent_session_id": "session-guided-subflow-parent",
+   "runs": [
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "bad-purpose",
+      "purpose": "spaceship",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New spaceship",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "bad-revision",
+      "purpose": "setting",
+      "expected_construction_revision": -1,
+      "visible_answer": "Create New setting",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "bad-label",
+      "purpose": "setting",
+      "expected_construction_revision": 1,
+      "visible_answer": "   ",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "",
+      "purpose": "setting",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New setting",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "other-parent",
+      "purpose": "setting",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New setting",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null,
+      "parent_session_id": "nobody-here"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "session_unavailable",
+      "message": "Agent session is unavailable"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "missing-trigger",
+      "purpose": "setting",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New setting",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": "message-missing"
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Creation Subflow trigger answer is unavailable"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "adaptive",
+      "purpose": "adaptive_interpretation",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New adaptive_interpretation",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "customize-early",
+      "purpose": "campaign_customization",
+      "expected_construction_revision": 1,
+      "visible_answer": "Create New campaign_customization",
+      "child_session_id": "session-guided-subflow-child",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 1,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow_return",
+      "message": "Creation Subflow return authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "bad-return-revision",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": -1,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow_return",
+      "message": "Creation Subflow return authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "nothing-active",
+      "child_session_id": "session-guided-subflow-child",
+      "expected_construction_revision": 1,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "session_unavailable",
+      "message": "Agent session is unavailable"
+     }
+    }
+   ]
+  },
+  {
+   "name": "customization",
+   "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+   "parent_session_id": "interview",
+   "runs": [
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "customize",
+      "purpose": "campaign_customization",
+      "expected_construction_revision": 4,
+      "visible_answer": "Create New campaign_customization",
+      "child_session_id": "session-custom",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_creation_subflow",
+      "message": "Creation Subflow authority is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "start",
+      "operation_id": "open-hero",
+      "purpose": "player_character",
+      "expected_construction_revision": 4,
+      "visible_answer": "Create New player_character",
+      "child_session_id": "session-hero",
+      "trigger_message_id": null
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "session-hero",
+       "purpose": "player_character",
+       "current_step": "participants",
+       "status": "active",
+       "construction_revision": 5
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "return",
+      "operation_id": "wrong-child",
+      "child_session_id": "session-other",
+      "expected_construction_revision": 5,
+      "use_result": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "session_unavailable",
+      "message": "Agent session is unavailable"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -22,6 +22,7 @@ pub mod campaign_create;
 pub mod campaigns;
 pub mod catalog_reads;
 pub mod continuity;
+pub mod creation_subflow;
 pub mod error;
 pub mod export;
 pub mod export_writer;
