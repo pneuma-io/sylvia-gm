@@ -72,6 +72,25 @@ def plain(value: object) -> object:
     return value
 
 
+def owner_call(owner: AuthorityOwner, request: dict[str, object]) -> object:
+    """The step's owner call: `player_action`, or (`op`) `panel_action_receipt` or
+    `player_action_availability`, which only read."""
+    op = request.get("op", "player_action")
+    fields = {key: value for key, value in request.items() if key != "op"}
+    if op == "receipt":
+        source = fields["source"]
+        return owner.panel_action_receipt(
+            campaign_id=fields["campaign_id"], surface_id=source["surface_id"],  # type: ignore[index]
+            panel_action_id=source["action_id"], operation_id=fields["operation_id"],  # type: ignore[index]
+            expected_revision=fields["expected_revision"], selection=fields["selection"],
+            session_id=fields["session_id"])
+    if op == "availability":
+        return owner.player_action_availability(
+            campaign_id=fields["campaign_id"], expected_revision=fields["expected_revision"],
+            requests=fields["requests"])
+    return owner.player_action(**fields)
+
+
 def checkpoint(database: Path) -> None:
     connection = sqlite3.connect(database)
     connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -104,7 +123,7 @@ def scenario(name: str, setup, steps) -> dict[str, object]:  # noqa: ANN001
             def act(step_name: str, step_request: dict[str, object]) -> object:
                 answer = None
                 try:
-                    answer = owner.player_action(**step_request)
+                    answer = owner_call(owner, step_request)
                     outcome: dict[str, object] = {"ok": plain(answer)}
                 except Exception as error:  # noqa: BLE001 - the failure is the recorded behaviour
                     outcome = {"error": type(error).__name__, "code": getattr(error, "code", None),
@@ -118,10 +137,40 @@ def scenario(name: str, setup, steps) -> dict[str, object]:  # noqa: ANN001
     return {"name": name, "runs": runs}
 
 
+def availability(expected_revision: int, *requests: dict[str, object], **changes: object) -> dict[str, object]:
+    return {"op": "availability", "campaign_id": "campaign", "expected_revision": expected_revision,
+            "requests": list(requests), **changes}
+
+
+def check(source: dict[str, object] | None = None, selection: object = None) -> dict[str, object]:
+    return {"source": source or {"kind": "panel", "surface_id": "operations.map", "action_id": "move"},
+            "selection": selection}
+
+
+MOVE = {"actor": "operator", "destination": [4, 4], "map_revision": 7}
+
+
 def plain_steps(act) -> None:  # noqa: ANN001
+    act("a receipt before the move", request(op="receipt"))
+    act("the checks before the move", availability(
+        0, check(selection=MOVE), check(selection={**MOVE, "destination": [99, 99]}),
+        check(selection={**MOVE, "destination": "north"}), check(selection=None),
+        check({"kind": "panel", "surface_id": "nowhere", "action_id": "move"}, MOVE),
+        check({"kind": "panel", "surface_id": "operations.map", "action_id": "fly"}, MOVE),
+        check({"kind": "result_card", "action_id": "nothing", "button_index": 0}),
+        {"source": "not a source", "selection": None}))
+    act("checks that are not a list", availability(0, requests={"source": None, "selection": None}))
+    act("a check with another key", availability(0, {"source": None, "selection": None, "extra": 1}))
+    act("too many checks", availability(0, *[check(selection=MOVE)] * 257))
     act("a preview", request(preview_only=True))
     act("the move", request())
     act("its replay", request())
+    act("its receipt", request(op="receipt"))
+    act("its receipt for another selection", request(op="receipt", selection={**MOVE, "destination": [5, 4]}))
+    act("its receipt from another session", request(op="receipt", session_id="nobody"))
+    act("a receipt for an operation never run", request(op="receipt", operation_id="never"))
+    act("the checks at a stale revision", availability(0, check(selection=MOVE)))
+    act("the checks after the move", availability(1, check(selection=MOVE), check(selection={**MOVE, "actor": "nobody"})))
     act("a conflicting replay", request(selection={"actor": "operator", "destination": [5, 4], "map_revision": 7}))
     act("an unknown surface", request(operation_id="other-surface", expected_revision=1,
                                       source={"kind": "panel", "surface_id": "nowhere", "action_id": "move"}))
@@ -149,6 +198,9 @@ def confirmed_steps(act) -> None:  # noqa: ANN001
 def choice_steps(act) -> None:  # noqa: ANN001
     act("the move reserving its choice", request())
     act("its replay", request())
+    act("its awaiting receipt", request(op="receipt"))
+    act("its awaiting receipt for another selection", request(op="receipt", selection={**MOVE, "destination": [5, 4]}))
+    act("the checks while the choice waits", availability(0, check(selection=MOVE)))
     act("a preview while it waits", request(preview_only=True))
 
 
@@ -165,6 +217,7 @@ def coordinate_setup(owner: AuthorityOwner, archive: bytes = b"", scene: object 
 
 def coordinate_steps(act) -> None:  # noqa: ANN001
     aim = {"actor": "operator", "aim_point": [2.125, 1.375, 0.75], "map_revision": 7}
+    act("the coordinate checks", availability(0, check(selection=aim), check(selection={**aim, "aim_point": [99.0, 99.0, 0.0]})))
     act("the coordinate move", request(session_id=None, operation_id="coordinate-move", selection=owned_payload(aim)))
     act("its replay", request(session_id=None, operation_id="coordinate-move", selection=owned_payload(aim)))
     act("an aim point off the map", request(session_id=None, operation_id="off-map", expected_revision=1,
@@ -184,6 +237,10 @@ def reference_steps(act) -> None:  # noqa: ANN001
 
 def party_steps(act) -> None:  # noqa: ANN001
     party = {"kind": "panel", "surface_id": "party", "action_id": "move"}
+    act("the party checks", availability(
+        0, check(party, {"actor": "operator"}), check(party, {"actor": "bravo"}), check(party, {"actor": "hidden"}),
+        check(selection={"actor": "bravo", "destination": [4, 4], "map_revision": 7}),
+        check({"kind": "panel", "surface_id": "party", "action_id": "move-bravo"})))
     act("an uncontrolled companion", request(operation_id="party-bravo", source=party, selection={"actor": "bravo"}))
     act("a hidden member", request(operation_id="party-hidden", source=party, selection={"actor": "hidden"}))
     act("the map for an uncontrolled companion", request(operation_id="map-bravo",

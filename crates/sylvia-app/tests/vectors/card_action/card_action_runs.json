@@ -3,6 +3,144 @@
  "owner_id": "owner",
  "runs": [
   {
+   "name": "the card's checks",
+   "request": {
+    "op": "availability",
+    "campaign_id": "campaign",
+    "expected_revision": 1,
+    "requests": [
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 0
+      },
+      "selection": null
+     },
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 3
+      },
+      "selection": null
+     },
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 0
+      },
+      "selection": {
+       "actor": "other"
+      }
+     },
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "elsewhere",
+       "button_index": 0
+      },
+      "selection": null
+     }
+    ]
+   },
+   "holding_session": null,
+   "outcome": {
+    "ok": {
+     "campaign_id": "campaign",
+     "revision": 1,
+     "results": [
+      {
+       "available": true,
+       "reason": null
+      },
+      {
+       "available": false,
+       "reason": "The saved card action is unavailable"
+      },
+      {
+       "available": false,
+       "reason": "Result-card actions do not accept replacement parameters"
+      },
+      {
+       "available": false,
+       "reason": "The saved card action is unavailable"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "the card's checks while the GM session holds campaign work",
+   "request": {
+    "op": "availability",
+    "campaign_id": "campaign",
+    "expected_revision": 1,
+    "requests": [
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 0
+      },
+      "selection": null
+     },
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 3
+      },
+      "selection": null
+     },
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 0
+      },
+      "selection": {
+       "actor": "other"
+      }
+     },
+     {
+      "source": {
+       "kind": "result_card",
+       "action_id": "elsewhere",
+       "button_index": 0
+      },
+      "selection": null
+     }
+    ]
+   },
+   "holding_session": "gm",
+   "outcome": {
+    "ok": {
+     "campaign_id": "campaign",
+     "revision": 1,
+     "results": [
+      {
+       "available": false,
+       "reason": "Sylvia is responding"
+      },
+      {
+       "available": false,
+       "reason": "Sylvia is responding"
+      },
+      {
+       "available": false,
+       "reason": "Sylvia is responding"
+      },
+      {
+       "available": false,
+       "reason": "Sylvia is responding"
+      }
+     ]
+    }
+   }
+  },
+  {
    "name": "the card's preview",
    "request": {
     "campaign_id": "campaign",
