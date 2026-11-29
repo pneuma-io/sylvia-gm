@@ -2,9 +2,9 @@
 //! `sylvia_app::ruleset_testing`.
 //!
 //! Regenerate with `tests/vectors/generate_ruleset_test_vectors.py`. Every expected value is
-//! what Python's code returned or raised on the same input. `run_scenario` stops where the
-//! campaign is created, so a scenario Python took past `create_campaign` must answer
-//! `rust_port_pending` here, and one Python failed before it must fail the same way.
+//! what Python's code returned or raised on the same input. `run_scenario` plays real campaign
+//! turns through the owner's `OwnerReads`, which this crate cannot name, so its vectors are
+//! compared in `sylvia-owner/tests/ruleset_scenario_vectors.rs`.
 //!
 //! The parent's worker is this test executable: [`stand_in_worker`] follows the protocol of the
 //! generator's stand-in script (`--payload FILE`, `--exit CODE`, `--hang`, `--echo`), and
@@ -20,8 +20,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_agent::builder::ruleset_tests::{
-    assertions, checked_outcomes, failure_message, run_scenario, summarize_coverage, RulesetTestProvider,
-    ScenarioDice, ScenarioError,
+    assertions, checked_outcomes, failure_message, summarize_coverage, RulesetTestProvider, ScenarioDice,
+    ScenarioError,
 };
 use sylvia_agent::provider_turn::TurnFailure;
 use sylvia_agent::session_loop::{
@@ -324,24 +324,6 @@ fn set_list(value: &J) -> Vec<String> {
 
 fn archive(key: &str) -> Vec<u8> {
     sylvia_base::pybase64::b64decode_validate(vectors()["archives"][key].as_str().unwrap()).unwrap()
-}
-
-#[tokio::test]
-async fn run_scenario_matches_python_until_the_campaign() {
-    for case in vectors()["run_scenario"].as_array().unwrap() {
-        let name = case["name"].as_str().unwrap();
-        let scratch = Scratch::new(&format!("scenario-{name}"));
-        let actual =
-            run_scenario(&archive(case["archive"].as_str().unwrap()), &map(&case["scenario"]), &scratch.0)
-                .await;
-        let expected = if case["reached_campaign"].as_bool().unwrap() {
-            json!({"id": case["result"]["id"], "status": "failed", "steps": [],
-                   "failures": [{"message": "CommandRejected (rust_port_pending)"}]})
-        } else {
-            case["result"].clone()
-        };
-        assert_same_json(&J::Object(actual), &expected, name);
-    }
 }
 
 // ── run_ruleset_tests with this executable as the worker ──────────────────────────────────

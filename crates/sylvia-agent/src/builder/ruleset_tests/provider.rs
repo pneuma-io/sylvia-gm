@@ -3,8 +3,8 @@
 //!
 //! [`RulesetTestProvider`] supplies the scenario's authored choices while discovery and turn
 //! control stay with production code, and [`RulesetTestProvider::observe`] records what the
-//! discovery and the tool evidence showed. Nothing runs it yet: the scenario's turn waits on
-//! lane 4's `CampaignSessionLoop.run` (T5), so [`super::run_scenario`] stops before it.
+//! discovery and the tool evidence showed. [`super::run_scenario`] drives each campaign turn
+//! through it.
 
 use futures_util::stream;
 use indexmap::IndexMap;
@@ -40,6 +40,8 @@ struct State {
     tool_results: Vec<JsonMap>,
     position: usize,
     failure: Option<String>,
+    /// What `decision_owner()` raised: the owner's refusal, which escapes the stream as itself.
+    escaped: Option<CodedError>,
 }
 
 /// `RulesetTestProvider(replies, decision_owner=...)`.
@@ -104,6 +106,12 @@ impl RulesetTestProvider {
         self.state().failure.clone()
     }
 
+    /// The owner refusal `decision_owner()` raised mid-stream, if any: in Python it escapes the
+    /// turn as itself, so it is the step's exception (the stream carries only its message).
+    pub fn escaped(&self) -> Option<CodedError> {
+        self.state().escaped.clone()
+    }
+
     /// `assert_finished()`: a turn ending before every saved reply was used is not a pass.
     pub fn assert_finished(&self) -> Result<(), ScenarioError> {
         let mut state = self.state();
@@ -163,7 +171,11 @@ impl RulesetTestProvider {
             exposed.retain(|alias, _| named.contains(alias.as_str()) == keep);
         }
         let names: BTreeSet<String> = exposed.values().flatten().cloned().collect();
-        let owner = (self.decision_owner)().await.map_err(|error| raised(&error.message))?;
+        let owner = (self.decision_owner)().await.map_err(|error| {
+            let message = error.message.clone();
+            self.state().escaped = Some(error);
+            raised(&message)
+        })?;
         let mut record_request = JsonMap::new();
         record_request.insert("decision_owner".into(), Json::String(owner.clone()));
         record_request.insert("available_tools".into(), names.iter().cloned().map(Json::String).collect());

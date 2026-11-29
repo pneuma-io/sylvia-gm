@@ -11,8 +11,12 @@ Every expected value is what Python's own code returns or raises:
 - `RulesetTestProvider`, observed through `observe` around a scripted driver that discovers the
   catalog, emits tool evidence and streams requests (callable-tools records built by the context
   ledger's own `callable_record`);
-- `run_scenario` on the example Ruleset's real archive, noting whether each scenario reached
-  `create_campaign` (the Rust port stops there for now);
+- `run_scenario` on real archives: the example Ruleset and the cases
+  `tests/test_ruleset_test_worker.py` runs through it (several turns with scripted dice, a
+  reported bonus, a refused precondition, a wrong outcome, a rejection then a success, the GM's
+  decision handing control back, the signal-and-static fixture's suite with a panel
+  `player_action` and its `player_action_response`), and the scripted dice and replies running
+  out, left over or mismatched;
 - `run_ruleset_tests` with its worker replaced by a stand-in script that follows the protocol
   the Rust test's stand-in follows (`--payload FILE`, `--exit CODE`, `--hang`, `--echo`).
 
@@ -52,6 +56,7 @@ from sylvia_gm.builder._ruleset_source import compile_ruleset_source  # noqa: E4
 from sylvia_gm.domain import errors  # noqa: E402
 from sylvia_gm.domain._content_schema_ruleset import EXAMPLE as SOURCE  # noqa: E402
 from sylvia_gm.domain._content_schema_ruleset_tests import EXAMPLE  # noqa: E402
+from sylvia_gm.domain._runtime_executable_reference import RUNTIME_EXECUTABLE_DEFINITION  # noqa: E402
 
 OUTPUT = Path(__file__).with_name("ruleset_test_vectors.json")
 NL = chr(10)
@@ -462,6 +467,196 @@ VISITOR = {
 }
 
 
+def signal_archive(suite) -> bytes:
+    """`tests/test_ruleset_test_worker.py`'s `_run_signal` archive: the fixture with `suite`."""
+    from dataclasses import replace  # noqa: F401 - the handoff archive below uses it
+
+    from sylvia_gm.application.package_materialization import NormalizedPackageDraft
+    from sylvia_gm.domain.package_library import canonical_json_bytes
+
+    signal = ROOT / "tests/fixtures/rulesets/signal-and-static"
+    declarations = json.loads((signal / "content/content-declarations.json").read_bytes())
+    declarations["inclusions"][0]["links"]["artifacts"].append("tests/scenarios.json")
+    draft = NormalizedPackageDraft(
+        record=json.loads((signal / "package-record.json").read_bytes()),
+        payloads={
+            "runtime/ruleset.yaml": (signal / "runtime/ruleset.yaml").read_bytes(),
+            "content/content-declarations.json": canonical_json_bytes(declarations),
+            "tests/scenarios.json": canonical_json_bytes(suite),
+        },
+    )
+    with materialize_package_archive((draft,)) as candidate:
+        candidate.archive.seek(0)
+        return candidate.archive.read()
+
+
+def handoff_case():
+    """`test_real_game_loop_withholds_narration_until_the_gm_decision_finishes`'s archive and
+    scenario, with the handoff expectations."""
+    from dataclasses import replace
+
+    source = deepcopy(SOURCE)
+    source["mechanic_families"]["finish"] = {
+        "parameters": [], "pre_conditions": [], "narrative": {},
+        "effects": [{"set": {"field": "state.decision_owner", "value": "'player'"}}],
+    }
+    finish = deepcopy(source["public_actions"][0])
+    finish.update(name="finish_turn", family="finish", description="Return control to the player.")
+    source["public_actions"].append(finish)
+    case = deepcopy(EXAMPLE["scenarios"][0])
+    case["covers"].append("finish_turn")
+    case["initial_state"] = [{"key": "state", "value": {
+        "decision_owner": "gm", "active_side": "hostiles", "eligible_actor_ids": ["enemy"],
+        "focused_actor": "enemy", "entities": {"enemy": {"name": "Enemy", "ap": 1}},
+    }}]
+    case["steps"][0]["replies"] = [
+        {"kind": "tool", "tool": "flip_coin", "arguments": {}, "expect_request": {"decision_owner": "gm"}},
+        {"kind": "tool", "tool": "finish_turn", "arguments": {},
+         "expect_request": {"decision_owner": "gm", "unavailable_tools": ["update_campaign_file"]}},
+        {"kind": "narration", "text": "The enemy finishes; it is your turn.",
+         "expect_request": {"decision_owner": "player", "available_tools": ["update_campaign_file"]}},
+    ]
+    case["steps"][0]["expect"].append({"subject": "control", "path": ["owner"], "equals": "player"})
+    case["steps"][0]["expect"][1] = {
+        "subject": "tool_results", "path": [0, "result", "result", "context", "_result", "total"], "equals": 2,
+    }
+    compiled = compile_ruleset_source(yaml.safe_dump(source).encode())
+    payloads = dict(compiled.draft.payloads)
+    runtime = yaml.safe_load(payloads["runtime/ruleset.yaml"])
+    runtime["model_decision_scope"] = {
+        field: {"namespace": SOURCE["id"], "key": "state." + key}
+        for field, key in {
+            "decision_owner": "decision_owner", "active_side": "active_side",
+            "eligible_actors": "eligible_actor_ids", "focused_actor": "focused_actor",
+            "actor_entities": "entities",
+        }.items()
+    }
+    payloads["runtime/ruleset.yaml"] = yaml.safe_dump(runtime).encode()
+    with materialize_package_archive((replace(compiled.draft, payloads=payloads),)) as candidate:
+        candidate.archive.seek(0)
+        return candidate.archive.read(), case
+
+
+def played_cases(base):
+    """The scenarios that play turns: `(name, archive key, archive, scenario)`."""
+    cases = []
+    two = deepcopy(base)
+    second = deepcopy(two["steps"][0])
+    second["expect"][-1]["equals"] = 1
+    two["steps"].append(second)
+    two["rolls"].append({"sides": 2, "value": 1})
+    cases.append(("two_turns", "plain", None, two))
+
+    bonus_source = deepcopy(SOURCE)
+    bonus_source["mechanic_families"]["flip"]["effects"] = deepcopy(
+        RUNTIME_EXECUTABLE_DEFINITION["effects"]["dice_result"]["reporting_example"]
+    )
+    bonus = deepcopy(base)
+    bonus["steps"][0]["expect"][-1]["path"] = ["result", "context", "_result"]
+    cases.append(("reported_bonus", "reported_bonus", example_archive(bonus_source), bonus))
+
+    gated_source = deepcopy(SOURCE)
+    gated_source["mechanic_families"]["flip"]["parameters"] = [
+        {"name": "allowed", "type": "integer", "required": True, "source": "gm_judgment"}
+    ]
+    gated_source["mechanic_families"]["flip"]["pre_conditions"] = [
+        {"condition": "allowed > 0", "error": "A coin flip is not allowed now."}
+    ]
+    gated = deepcopy(base)
+    gated["steps"][0]["replies"][0]["arguments"] = {"allowed": 1}
+    gated["steps"][0]["replies"].insert(0, {"kind": "tool", "tool": "flip_coin", "arguments": {"allowed": 0}})
+    gated["steps"][0]["expect"].append({
+        "subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed",
+    })
+    cases.append(("precondition_refused", "gated", example_archive(gated_source), gated))
+
+    wrong = deepcopy(base)
+    wrong["steps"][0]["expect"] = [{"subject": "receipt", "path": ["resulting_revision"], "equals": 900}]
+    cases.append(("wrong_outcome", "plain", None, wrong))
+
+    rejected = deepcopy(base)
+    rejected["steps"][0]["replies"].insert(0, {"kind": "tool", "tool": "flip_coin", "arguments": {"invented": True}})
+    rejected["steps"][0]["expect"].extend([
+        {"subject": "tool_results", "path": [0, "tool"], "equals": "flip_coin"},
+        {"subject": "tool_results", "path": [0, "result", "status"], "equals": "rejected"},
+        {"subject": "receipt", "path": ["resulting_revision"], "equals": 1},
+    ])
+    cases.append(("rejection_then_success", "plain", None, rejected))
+
+    handoff_archive, handoff = handoff_case()
+    cases.append(("handoff", "handoff", handoff_archive, handoff))
+
+    # The scripted dice and replies.
+    cases.append(("rolls_run_out", "plain", None, {**deepcopy(base), "rolls": []}))
+    cases.append(("rolls_left_over", "plain", None, {**deepcopy(base), "rolls": [{"sides": 2, "value": 2}] * 2}))
+    cases.append(("roll_of_another_die", "plain", None, {**deepcopy(base), "rolls": [{"sides": 6, "value": 2}]}))
+    unused = deepcopy(base)
+    unused["steps"][0]["replies"].append({"kind": "narration", "text": "And again."})
+    cases.append(("reply_left_over", "plain", None, unused))
+    early = deepcopy(base)
+    early["steps"][0]["replies"] = early["steps"][0]["replies"][:1]
+    cases.append(("replies_run_out", "plain", None, early))
+    response = deepcopy(base)
+    response["steps"][0] = {"kind": "player_action_response", "replies": [], "expect": []}
+    cases.append(("response_without_action", "plain", None, response))
+    unknown = deepcopy(base)
+    unknown["steps"][0]["expect"].append({"subject": "nothing", "path": [], "equals": 1})
+    cases.append(("unknown_subject", "plain", None, unknown))
+    observed = deepcopy(base)
+    observed["steps"][0]["expect"].extend([
+        {"subject": "available_tools", "path": [], "equals": ["flip_coin"]},
+        {"subject": "control", "path": [], "equals": None},
+        {"subject": "state", "path": ["example.coin-rules"], "equals": {}},
+        {"subject": "receipt", "path": ["missing"], "equals": None},
+        {"subject": "tool_results", "path": [0, "result", "result"], "equals": {}},
+    ])
+    cases.append(("observations", "plain", None, observed))
+    # Both scripts fail in one step: the dice run out (the game reports it), then a reply is
+    # left over (raised); the provider's failure is the one reported.
+    both = deepcopy(base)
+    both["rolls"] = []
+    both["steps"][0]["replies"].append({"kind": "narration", "text": "And again."})
+    cases.append(("dice_and_reply_failures", "plain", None, both))
+
+    # The signal-and-static fixture's own suite, and a panel action with its response.
+    suite = json.loads((ROOT / "tests/fixtures/ruleset-scenarios/signal-and-static.json").read_bytes())
+    direct = deepcopy(suite["scenarios"][0])
+    direct.update(id="panel-program", covers=["run_program"], rolls=[])
+    direct["steps"] = [{
+        "kind": "player_action",
+        "source": {"kind": "panel", "surface_id": "signal-static-status", "action_id": "boost-signal"},
+        "expect": [
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": ["sylvia-gm.conformance.signal-static.state", "resources", "charge"],
+             "equals": 3},
+            {"subject": "state", "path": ["sylvia-gm.conformance.signal-static.state", "last_program", "result"],
+             "equals": 3},
+        ],
+    }, {
+        "kind": "player_action_response",
+        "replies": [{"kind": "narration", "text": "The signal boost succeeds."}],
+        "expect": [
+            {"subject": "receipt", "path": [], "equals": None},
+            {"subject": "state", "path": ["sylvia-gm.conformance.signal-static.state", "resources", "charge"],
+             "equals": 3},
+        ],
+    }]
+    signal = signal_archive({**suite, "scenarios": suite["scenarios"] + [direct]})
+    for index, scenario in enumerate(suite["scenarios"]):
+        cases.append((f"signal_{index}", "signal", signal, scenario))
+    cases.append(("signal_panel_action", "signal", signal, direct))
+    preview = deepcopy(direct)
+    preview["steps"] = [{**deepcopy(direct["steps"][0]), "preview_only": True,
+                         "expect": [{"subject": "receipt", "path": [], "equals": {}}]}]
+    cases.append(("signal_panel_preview", "signal", signal, preview))
+    # The available tools, sorted: an expectation they can't meet shows the whole list.
+    tools = deepcopy(direct)
+    tools["steps"] = [{**deepcopy(direct["steps"][0]),
+                       "expect": [{"subject": "available_tools", "path": [], "equals": []}]}]
+    cases.append(("signal_available_tools", "signal", signal, tools))
+    return cases
+
+
 def scenario_vectors():
     plain = example_archive()
     with_visitor = example_archive({**deepcopy(SOURCE), "participant_artifacts": [VISITOR]})
@@ -472,13 +667,16 @@ def scenario_vectors():
                 "data": {"name": "Visitor"}, **changes}
 
     cases = [
-        ("valid", plain, base),
-        ("undeclared_schema", plain, {**base, "participants": [visitor()]}),
-        ("declared_participant", with_visitor, {**base, "participants": [visitor()]}),
-        ("participant_bad_id", with_visitor, {**base, "participants": [visitor(id="Bad Id!")]}),
-        ("participant_data_not_object", with_visitor, {**base, "participants": [visitor(data=[1])]}),
-        ("not_an_archive", b"not a package", base),
+        ("valid", "plain", plain, base),
+        ("undeclared_schema", "plain", plain, {**base, "participants": [visitor()]}),
+        ("declared_participant", "with_visitor", with_visitor, {**base, "participants": [visitor()]}),
+        ("participant_bad_id", "with_visitor", with_visitor, {**base, "participants": [visitor(id="Bad Id!")]}),
+        ("participant_data_not_object", "with_visitor", with_visitor,
+         {**base, "participants": [visitor(data=[1])]}),
+        ("not_an_archive", "not_an_archive", b"not a package", base),
     ]
+    cases += [(name, key, plain if archive is None else archive, scenario)
+              for name, key, archive, scenario in played_cases(base)]
     reached = []
     original = authority_module.AuthorityOwner.create_campaign
 
@@ -489,8 +687,7 @@ def scenario_vectors():
     authority_module.AuthorityOwner.create_campaign = create_campaign
     archives, vectors = {}, []
     try:
-        for name, archive, scenario in cases:
-            key = {id(plain): "plain", id(with_visitor): "with_visitor"}.get(id(archive), name)
+        for name, key, archive, scenario in cases:
             archives[key] = base64.b64encode(archive).decode("ascii")
             reached.clear()
             with tempfile.TemporaryDirectory() as directory:

@@ -1,0 +1,199 @@
+{
+ "python": "3.12",
+ "owner_id": "session-owner",
+ "runs": [
+  {
+   "step": {
+    "name": "a given identity",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "dm-session",
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "ok": {
+     "session_id": "dm-session",
+     "campaign_id": "campaign-one",
+     "role": "dm",
+     "provider_id": "ruleset-test",
+     "model_id": "ruleset-test/scripted",
+     "status": "active",
+     "parent_session_id": null,
+     "selected_skill": null,
+     "scope": [],
+     "reasoning_effort": null,
+     "reasoning_effort_once": null
+    }
+   }
+  },
+  {
+   "step": {
+    "name": "no identity",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": null,
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "ok": {
+     "session_id": "session-c4e08e67b822463b8e6980ee651011cb",
+     "campaign_id": "campaign-one",
+     "role": "dm",
+     "provider_id": "ruleset-test",
+     "model_id": "ruleset-test/scripted",
+     "status": "active",
+     "parent_session_id": null,
+     "selected_skill": null,
+     "scope": [],
+     "reasoning_effort": null,
+     "reasoning_effort_once": null
+    }
+   }
+  },
+  {
+   "step": {
+    "name": "an empty identity",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "",
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "ok": {
+     "session_id": "session-a02bff2f31bf46afa8b58ab4d47a9a78",
+     "campaign_id": "campaign-one",
+     "role": "dm",
+     "provider_id": "ruleset-test",
+     "model_id": "ruleset-test/scripted",
+     "status": "active",
+     "parent_session_id": null,
+     "selected_skill": null,
+     "scope": [],
+     "reasoning_effort": null,
+     "reasoning_effort_once": null
+    }
+   }
+  },
+  {
+   "step": {
+    "name": "a Builder role",
+    "campaign_id": "campaign-one",
+    "role": "builder",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "builder-session",
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "error": "ValueError",
+    "code": null,
+    "message": "Builder session must select exactly one construction skill"
+   }
+  },
+  {
+   "step": {
+    "name": "a selected skill",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "skill-session",
+    "parent_session_id": null,
+    "selected_skill": "build_ruleset"
+   },
+   "outcome": {
+    "error": "ValueError",
+    "code": null,
+    "message": "DM sessions do not load Builder construction skills"
+   }
+  },
+  {
+   "step": {
+    "name": "a missing campaign",
+    "campaign_id": "absent",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "absent-session",
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "command_rejected",
+    "message": "Campaign is unavailable: missing or purged"
+   }
+  },
+  {
+   "step": {
+    "name": "an identity taken",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "dm-session",
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "ok": {
+     "session_id": "dm-session",
+     "campaign_id": "campaign-one",
+     "role": "dm",
+     "provider_id": "ruleset-test",
+     "model_id": "ruleset-test/scripted",
+     "status": "active",
+     "parent_session_id": null,
+     "selected_skill": null,
+     "scope": [],
+     "reasoning_effort": null,
+     "reasoning_effort_once": null
+    }
+   }
+  },
+  {
+   "step": {
+    "name": "a parent with no scope",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": "ruleset-test",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "child-session",
+    "parent_session_id": "dm-session",
+    "selected_skill": "build_ruleset"
+   },
+   "outcome": {
+    "error": "ValueError",
+    "code": null,
+    "message": "Child sessions require one to eight explicit scope items"
+   }
+  },
+  {
+   "step": {
+    "name": "a padded provider",
+    "campaign_id": "campaign-one",
+    "role": "dm",
+    "provider_id": " ruleset-test ",
+    "model_id": "ruleset-test/scripted",
+    "session_id": "padded-session",
+    "parent_session_id": null,
+    "selected_skill": null
+   },
+   "outcome": {
+    "error": "ValueError",
+    "code": null,
+    "message": "Provider identity must not have leading or trailing whitespace"
+   }
+  }
+ ]
+}

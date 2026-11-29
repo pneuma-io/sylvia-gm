@@ -4084,7 +4084,11 @@
  "archives": {
   "plain": "UEsDBBQAAAAIAAAAIQBwnQHGwAIAAAoFAAANAAAAbWFuaWZlc3QuanNvbo1UTW/dIBD8K5XPyYsB2+Bcq96rXqvKWmDJI8XGxTitFb3/3sXvI1HbQ0+2dhdmdnaW18rFNEKuHpu7agbzHZ5wqR6/vlYGZtA++Oz3QIW/YJwDHkz0031aAy4HF/xcfburTBxnyH6v3qrH1+oYlzyYOOUEhq5md1XCH6tP+010IK1T9iMOV2x2KpdMGac8WDQBEl0XJ6q+hh8u3/v36cPzEqfq7eh3P1k6spPD/C6xHIG3HaUE6L6BRlt0jVEAqHvgvDM967mWCqRQiHXLqKpxCutO0z9yVOikaSWnOy3OOFmcjL9243y4aKa3XP56VRcx8/E/+d/oMdE6XXesYUwi1xwb1iDqWqoWW62l01xooWttrXB1DbZuG607x7lk0Etdne5uJARvbiQuej9clDlsMIb3uGBqC0rWnQAjeqD/xvFGaQTXotAWXG+IgSR4YSzHWhmpmFS9cMg4wHtcLvob7rLOc0z54QlGnANs9+SAGNbS/F+9C2UUdr1rWcORq14VJUChMY1QUmuwrNUCFFGVvBc9A6Nax4zsdN+Bq6sTjcKX+f/tVMIZMVNfGYo9A2gMVPiRCj582QvIgKOf/LiOwxgthuFm/22gDUilmS28eDi8JQ65rqvSa8re+BnIaOXXkecvzpgTbUYeXIKnkYb/Fn3BCSaDhcy86uCX4w7x6cz8A6z5GFNRJ67J4Jt/aUBkYaFNJ9uWoe2wbwXaRrfQKVFz7Egr5J1t0BlUGhxILUWH2mnXqbb0mWIgYGLhR0gbgeQYwx87v/1TxvPCk8rTvNJSmSOOu55grS8zhfA5xRnT+clwEBbcu72FXk+3l8CetcjbXMhE/Yz0UlB6IqtQoCANBbmIkCHjMNMZbyBfty6vaRpKal3ODxTBTOU1+pl8xrSH7Fh9K7ZY/bCsiQZzPfxCBUS4rNyhPhTvnH4DUEsDBBQAAAAIAAAAIQBKrFdM8gEAANQDAAA9AAAAcGFja2FnZXMvZXhhbXBsZS5jb2luLXJ1bGVzL2NvbnRlbnQvY29udGVudC1kZWNsYXJhdGlvbnMuanNvboVTy47aQBD8lzmvWcBrQ7hFEYdICURZbqvVqD3Thgnz0jzQWoh/z4yxYVfK4zju6qrq6vaZ4BuT0QujPVm9vD6Q1jgFgQpOVsR38iSg2KvCAjvCHgtmdEAdCo5MgoPQ992aTugyE1nNHojQ73jPJMG9F61gQ8/qZWCne0WFshJV4u2LJLngwlvjRf9cXbk4cqqQHUAnEplE8SQ4aoZkdSYBfegHuCQzoITsUpuLEj2GwkUdhMLU0k+Fb5D1JswIXfSYyR4UWgndO+hRaH7noPeCFProsya4IFpgvS4Z6o8DftKByh59tNa48HgXQG9kzHNNfvnrrAwsNEKmYbGn+oO/VgqboeP8w66sMwx5dHh/Kxto62Cf0xy+enZABeMjZYxUJzs+7XRsDMbIXjsL0Syc1aKgPrp2hKVovYlufPXMxvbxp+0KRTN3TEWy2e7ol+33H9/WuzUZYPR/2d+AQ/KNiTrvfDg9MqrTvgCuow7bj8YoxHAwbkwy+bqeK/UHmFd1Iq1LKKEpG1YvqmqGvMZPVYn8qamgXpbTOdblcoHzmj9hy3DZQAuLZlHW2LRNWy+r5IIbFnO6fx1oPLurp39c3Q0gBUPth4g228/Pz+ufu6/bDckb5+kfCV3OmYC1cviDiuHAbr8cmU2mkym5vF5+A1BLAwQUAAAACAAAACEAC3N3g8EAAABEAQAAMAAAAHBhY2thZ2VzL2V4YW1wbGUuY29pbi1ydWxlcy9ydW50aW1lL3J1bGVzZXQueWFtbFVPW2oDMQz831PoAgmkn3uAXiIUo9pyEPiFpA0ppXev1pu29E8zo5mR9KPcGcOtBtmacaV1AchdKtoKF5/V0Cg0rKQDI61AD6yj0Dl2bifZCumSCW0T0hU+vxZ858LGT2S9F52ZhUfYPTsASKRReBj3tsKra4Cwq+epDhQvNBIPub4dlJDbW+Ld8kdTzhRNj9ATJI50zFN8uEt1dlzSy5NX656FnhFc3YpNvqEIGt9pnj2kR0q/PyXK3H6aHf9f/gZQSwMEFAAAAAgAAAAhAGYaLQ6eAAAA7wAAADwAAABwYWNrYWdlcy9leGFtcGxlLmNvaW4tcnVsZXMvc3VwcG9ydC9nYW1lcGxheS1yZXNvbHV0aW9uLmpzb25VjsEKwyAQRP9lz0mhV3+lFNnqahfWVdQEQui/14Tm0PO8NzM7hFwTdsseDLRNVsY5pjlioiK4zW0pJdcO0wWuVBtnBXOfoJLL1Tcwjx08daqJlVtnZwsOx+giMsHVZSu1LEs/bSCNrGQDJpZt1Mf0J51/0B3wLQgX6zLrwBK5N+pY+IkGjhSOL4EqqSOLK7Lgi4X7kbM6WTx5+Dw/X1BLAQIUAxQAAAAIAAAAIQBwnQHGwAIAAAoFAAANAAAAAAAAAAAAAACkgQAAAABtYW5pZmVzdC5qc29uUEsBAhQDFAAAAAgAAAAhAEqsV0zyAQAA1AMAAD0AAAAAAAAAAAAAAKSB6wIAAHBhY2thZ2VzL2V4YW1wbGUuY29pbi1ydWxlcy9jb250ZW50L2NvbnRlbnQtZGVjbGFyYXRpb25zLmpzb25QSwECFAMUAAAACAAAACEAC3N3g8EAAABEAQAAMAAAAAAAAAAAAAAApIE4BQAAcGFja2FnZXMvZXhhbXBsZS5jb2luLXJ1bGVzL3J1bnRpbWUvcnVsZXNldC55YW1sUEsBAhQDFAAAAAgAAAAhAGYaLQ6eAAAA7wAAADwAAAAAAAAAAAAAAKSBRwYAAHBhY2thZ2VzL2V4YW1wbGUuY29pbi1ydWxlcy9zdXBwb3J0L2dhbWVwbGF5LXJlc29sdXRpb24uanNvblBLBQYAAAAABAAEAG4BAAA/BwAAAAA=",
   "with_visitor": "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",
-  "not_an_archive": "bm90IGEgcGFja2FnZQ=="
+  "not_an_archive": "bm90IGEgcGFja2FnZQ==",
+  "reported_bonus": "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",
+  "gated": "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",
+  "handoff": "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",
+  "signal": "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"
  },
  "run_scenario": [
   {
@@ -4545,6 +4549,1915 @@
     ]
    },
    "reached_campaign": false
+  },
+  {
+   "name": "two_turns",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     },
+     {
+      "sides": 2,
+      "value": 1
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     },
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 1
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     },
+     {
+      "step": 1,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "reported_bonus",
+   "archive": "reported_bonus",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result"
+        ],
+        "expected": 2,
+        "actual": 3,
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "precondition_refused",
+   "archive": "gated",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {
+         "allowed": 0
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {
+         "allowed": 1
+        }
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "code"
+        ],
+        "equals": "ruleset_precondition_failed"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [
+        "flip_coin"
+       ],
+       "preconditions": [
+        "flip_coin"
+       ],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "wrong_outcome",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "resulting_revision"
+        ],
+        "equals": 900
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "resulting_revision"
+        ],
+        "expected": 900,
+        "actual": 1,
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "rejection_then_success",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {
+         "invented": true
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "tool"
+        ],
+        "equals": "flip_coin"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "resulting_revision"
+        ],
+        "equals": 1
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [
+        "flip_coin"
+       ],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "handoff",
+   "archive": "handoff",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin",
+     "finish_turn"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "decision_owner": "gm",
+       "active_side": "hostiles",
+       "eligible_actor_ids": [
+        "enemy"
+       ],
+       "focused_actor": "enemy",
+       "entities": {
+        "enemy": {
+         "name": "Enemy",
+         "ap": 1
+        }
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {},
+        "expect_request": {
+         "decision_owner": "gm"
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "finish_turn",
+        "arguments": {},
+        "expect_request": {
+         "decision_owner": "gm",
+         "unavailable_tools": [
+          "update_campaign_file"
+         ]
+        }
+       },
+       {
+        "kind": "narration",
+        "text": "The enemy finishes; it is your turn.",
+        "expect_request": {
+         "decision_owner": "player",
+         "available_tools": [
+          "update_campaign_file"
+         ]
+        }
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "control",
+        "path": [
+         "owner"
+        ],
+        "equals": "player"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "finish_turn",
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": [
+        "held",
+        "released"
+       ]
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "rolls_run_out",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "expected": "committed",
+        "actual": "failed",
+        "missing": false
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "expected": 2,
+        "actual": null,
+        "missing": true
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "rolls_left_over",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     },
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ],
+    "failures": [
+     {
+      "message": "The scenario finished with unused scripted rolls."
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "roll_of_another_die",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 6,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "expected": "committed",
+        "actual": "failed",
+        "missing": false
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "expected": 2,
+        "actual": null,
+        "missing": true
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "reply_left_over",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       },
+       {
+        "kind": "narration",
+        "text": "And again."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "The game loop finished with unused scripted replies."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "replies_run_out",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "The game loop requested a reply after the saved script ended."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "response_without_action",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "player_action_response",
+      "replies": [],
+      "expect": []
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "A response requires a saved player action."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "unknown_subject",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "nothing",
+        "path": [],
+        "equals": 1
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "KeyError"
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "observations",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "available_tools",
+        "path": [],
+        "equals": [
+         "flip_coin"
+        ]
+       },
+       {
+        "subject": "control",
+        "path": [],
+        "equals": null
+       },
+       {
+        "subject": "state",
+        "path": [
+         "example.coin-rules"
+        ],
+        "equals": {}
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "missing"
+        ],
+        "equals": null
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "result"
+        ],
+        "equals": {}
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "state",
+        "path": [
+         "example.coin-rules"
+        ],
+        "expected": {},
+        "actual": null,
+        "missing": true
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "missing"
+        ],
+        "expected": null,
+        "actual": null,
+        "missing": true
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "result"
+        ],
+        "expected": {},
+        "actual": {
+         "status": "committed",
+         "tool": "flip_coin",
+         "context": {
+          "_result": {
+           "sides": 2,
+           "count": 1,
+           "results": [
+            2
+           ],
+           "total": 2,
+           "modifier": 0
+          }
+         },
+         "narrative_hooks": {},
+         "narrative_directives": [],
+         "logs": []
+        },
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "dice_and_reply_failures",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       },
+       {
+        "kind": "narration",
+        "text": "And again."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "The game loop finished with unused scripted replies."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_0",
+   "archive": "signal",
+   "scenario": {
+    "id": "intrusion-cost-and-recovery",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "resolve_intrusion",
+     "apply_operation_cost",
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 6,
+      "value": 4
+     },
+     {
+      "sides": 6,
+      "value": 3
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Resolve the intrusion, apply its cost and run the recovery program.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "resolve_intrusion",
+        "arguments": {
+         "skill": "invented",
+         "pressure": 6
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "resolve_intrusion",
+        "arguments": {
+         "skill": "intrusion",
+         "pressure": 6
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "apply_operation_cost",
+        "arguments": {
+         "stress": -1,
+         "wounds": 1,
+         "charge_spent": 2,
+         "progress": 3
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "apply_operation_cost",
+        "arguments": {
+         "stress": 2,
+         "wounds": 1,
+         "charge_spent": 2,
+         "progress": 3
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "run_program",
+        "arguments": {
+         "program": "invented",
+         "amount": 2
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "run_program",
+        "arguments": {
+         "program": "ghost_route",
+         "amount": 2
+        }
+       },
+       {
+        "kind": "narration",
+        "text": "The intrusion succeeds and the recovery program clears interference."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         2,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         4,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_check",
+         "total"
+        ],
+        "equals": 7
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_check",
+         "outcome"
+        ],
+        "equals": "clear"
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "stress"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "wounds"
+        ],
+        "equals": 1
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "resources",
+         "charge"
+        ],
+        "equals": 0
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "advancement",
+         "intrusion"
+        ],
+        "equals": 3
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "conditions",
+         "interference"
+        ],
+        "equals": false
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_program",
+         "result"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "intrusion-cost-and-recovery",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "apply_operation_cost",
+        "resolve_intrusion",
+        "run_program"
+       ],
+       "rejections": [
+        "apply_operation_cost",
+        "resolve_intrusion",
+        "run_program"
+       ],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_panel_action",
+   "archive": "signal",
+   "scenario": {
+    "id": "panel-program",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "player_action",
+      "source": {
+       "kind": "panel",
+       "surface_id": "signal-static-status",
+       "action_id": "boost-signal"
+      },
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "resources",
+         "charge"
+        ],
+        "equals": 3
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_program",
+         "result"
+        ],
+        "equals": 3
+       }
+      ]
+     },
+     {
+      "kind": "player_action_response",
+      "replies": [
+       {
+        "kind": "narration",
+        "text": "The signal boost succeeds."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [],
+        "equals": null
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "resources",
+         "charge"
+        ],
+        "equals": 3
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "panel-program",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "run_program"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     },
+     {
+      "step": 1,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_panel_preview",
+   "archive": "signal",
+   "scenario": {
+    "id": "panel-program",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "player_action",
+      "source": {
+       "kind": "panel",
+       "surface_id": "signal-static-status",
+       "action_id": "boost-signal"
+      },
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [],
+        "equals": {}
+       }
+      ],
+      "preview_only": true
+     }
+    ]
+   },
+   "result": {
+    "id": "panel-program",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [],
+        "expected": {},
+        "actual": {
+         "campaign_id": "scenario-campaign",
+         "revision": 0,
+         "label": "Boost signal",
+         "selection": {},
+         "actor": null,
+         "confirmation_required": false,
+         "confirmation": "a2609a49b7ec31377b8d020dc6a0951f001c664f21c29650b3412f93a30f5e67",
+         "response": "on_request",
+         "preview": null
+        },
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_available_tools",
+   "archive": "signal",
+   "scenario": {
+    "id": "panel-program",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "player_action",
+      "source": {
+       "kind": "panel",
+       "surface_id": "signal-static-status",
+       "action_id": "boost-signal"
+      },
+      "expect": [
+       {
+        "subject": "available_tools",
+        "path": [],
+        "equals": []
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "panel-program",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "available_tools",
+        "path": [],
+        "expected": [],
+        "actual": [
+         "apply_operation_cost",
+         "resolve_intrusion",
+         "run_program"
+        ],
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
   }
  ],
  "run_ruleset_tests": [

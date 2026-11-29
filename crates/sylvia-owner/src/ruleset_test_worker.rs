@@ -110,6 +110,15 @@ fn missing_tests() -> JsonMap {
     result
 }
 
+/// The owner a scenario's turns read and act through: `OwnerReads` over the scenario's own store
+/// (lane 1's `run_scenario` owner factory).
+pub fn scenario_owner(
+    store: sylvia_store::StoreHandle,
+    owner_id: &str,
+) -> std::sync::Arc<dyn sylvia_agent::provider_session::reads::TurnOwner> {
+    std::sync::Arc::new(crate::owner_reads::OwnerReads::for_owner(store, owner_id))
+}
+
 /// `run_archive(archive, root)`: admit the exact package and run its own saved cases in fresh
 /// campaign stores under `root`.
 pub async fn run_archive(archive: &[u8], root: &Path) -> Result<JsonMap, Raised> {
@@ -164,7 +173,7 @@ pub async fn run_archive(archive: &[u8], root: &Path) -> Result<JsonMap, Raised>
     let mut results = Vec::with_capacity(scenarios.len());
     for scenario in &scenarios {
         let folder = ScenarioFolder::new(root)?;
-        let result = run_scenario(archive, scenario, &folder.0).await;
+        let result = run_scenario(archive, scenario, &folder.0, &scenario_owner).await;
         folder.cleanup()?;
         results.push(result);
     }
