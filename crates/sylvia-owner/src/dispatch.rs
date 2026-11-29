@@ -155,6 +155,13 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
     if method == "submit_session_input" {
         return commands::sessions::handle_submit_session_input(context, params).await;
     }
+    // A character's reply keeps Python's provider-error reply too.
+    if method == "character_chat" {
+        return commands::character_chat::handle_character_chat(context, params).await;
+    }
+    if method == "send_character_chat_message" {
+        return commands::character_chat::handle_send_character_chat_message(context, params).await;
+    }
     if method == "start_dm_session" {
         return commands::sessions::handle_start_dm_session(context, params).await;
     }

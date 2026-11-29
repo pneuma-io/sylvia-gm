@@ -10,6 +10,7 @@
 pub mod actions;
 pub mod builder;
 pub mod campaigns;
+pub mod character_chat;
 pub mod packages;
 pub mod providers;
 pub mod sessions;
