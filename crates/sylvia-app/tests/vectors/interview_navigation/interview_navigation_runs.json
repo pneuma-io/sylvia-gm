@@ -1,0 +1,442 @@
+{
+ "python": "3.12.11",
+ "owner_id": "navigation",
+ "scenarios": [
+  {
+   "name": "navigation",
+   "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+   "builder_session_id": "interview",
+   "runs": [
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-name-4",
+      "target_step": "name",
+      "expected_construction_revision": 4
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "name",
+       "construction_revision": 5,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-plan-5",
+      "target_step": "plan",
+      "expected_construction_revision": 5
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "plan",
+       "construction_revision": 6,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-plan-5",
+      "target_step": "plan",
+      "expected_construction_revision": 5
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "plan",
+       "construction_revision": 6,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-plan-5",
+      "target_step": "ruleset",
+      "expected_construction_revision": 5
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Campaign Interview navigation identity does not match"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-setting-4",
+      "target_step": "setting",
+      "expected_construction_revision": 4
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Campaign Interview changed; reopen it before changing steps"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-review-6",
+      "target_step": "review",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign Interview can only revisit its saved questions"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-ruleset_contribution-6",
+      "target_step": "ruleset_contribution",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign Interview can only revisit its saved questions"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-unknown-6",
+      "target_step": "unknown",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign Interview navigation is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "",
+      "target_step": "name",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign Interview navigation is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-name--1",
+      "target_step": "name",
+      "expected_construction_revision": -1
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign Interview navigation is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "create-plan",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "create-plan-chat"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "create-plan-chat",
+       "purpose": "plan",
+       "current_step": "plan",
+       "status": "independent",
+       "construction_revision": 6
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "create-plan",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "create-plan-chat"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "create-plan-chat",
+       "purpose": "plan",
+       "current_step": "plan",
+       "status": "independent",
+       "construction_revision": 6
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "create-plan",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "Another label",
+      "child_session_id": "create-plan-chat"
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Builder launch identity payload does not match"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "again",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "create-plan-chat"
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Builder launch cannot reuse an existing chat"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "stale-launch",
+      "purpose": "plan",
+      "expected_construction_revision": 4,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "stale-launch-chat"
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Campaign Interview cannot open this Builder chat"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "customize",
+      "purpose": "campaign_customization",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "customize-chat"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Builder launch context is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "triggered",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "triggered-chat",
+      "trigger_message_id": "message-x"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Builder launch context is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "blank",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "   ",
+      "child_session_id": "blank-chat"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Builder launch context is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "",
+      "purpose": "plan",
+      "expected_construction_revision": 6,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "bad-chat"
+     },
+     "outcome": {
+      "error": "ValueError",
+      "code": null,
+      "message": "Builder launch operation must be a non-whitespace string"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-name-6",
+      "target_step": "name",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "name",
+       "construction_revision": 7,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-participants-7",
+      "target_step": "participants",
+      "expected_construction_revision": 7
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "participants",
+       "construction_revision": 8,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "characters",
+   "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+   "builder_session_id": "interview",
+   "runs": [
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "complete-characters",
+      "purpose": "plan",
+      "expected_construction_revision": 4,
+      "visible_answer": "Create New Campaign Plan",
+      "child_session_id": "complete-characters-chat"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Character completion needs the selected Campaign Plan"
+     }
+    }
+   ]
+  },
+  {
+   "name": "changed",
+   "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+   "builder_session_id": "interview",
+   "runs": [
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-ruleset-4",
+      "target_step": "ruleset",
+      "expected_construction_revision": 4
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "ruleset",
+       "construction_revision": 5,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "advance",
+      "operation_id": "change-ruleset",
+      "expected_construction_revision": 5,
+      "current_step": "ruleset",
+      "visible_answer": "Different Ruleset",
+      "answer": {
+       "candidate_id": "different-ruleset"
+      }
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "setting",
+       "construction_revision": 6,
+       "resulting_revision": 0,
+       "answer_message_id": "guided-answer-1bb0031ae3cf0f5cb5431af6"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-name-6",
+      "target_step": "name",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Campaign Interview can only revisit its saved questions"
+     }
+    },
+    {
+     "step": {
+      "op": "navigate",
+      "operation_id": "navigate-setting-6",
+      "target_step": "setting",
+      "expected_construction_revision": 6
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "setting",
+       "construction_revision": 7,
+       "resulting_revision": 0,
+       "answer_message_id": null
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

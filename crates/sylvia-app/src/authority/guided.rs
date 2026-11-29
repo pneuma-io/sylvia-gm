@@ -1166,3 +1166,178 @@ pub async fn finalize_campaign_construction(
         .await?;
     Ok((started.completed, started.plan, started.handoff))
 }
+
+/// `AuthorityOwner.navigate_guided_campaign_draft(...)`'s keywords.
+#[derive(Debug, Clone, Copy)]
+pub struct NavigateRequest<'a> {
+    pub operation_id: &'a str,
+    pub campaign_id: &'a str,
+    pub builder_session_id: &'a str,
+    pub expected_construction_revision: i64,
+    pub target_step: &'a str,
+}
+
+/// `AuthorityOwner.navigate_guided_campaign_draft`: save a revisited question without treating
+/// it as a changed Interview answer, under the campaign's work.
+pub async fn navigate_guided_campaign_draft(
+    store: &StoreHandle,
+    request: &NavigateRequest<'_>,
+) -> StoreResult<GuidedCampaignDraft> {
+    let _operation = store.operation()?;
+    let _work = campaign_work(store, request.campaign_id).await?;
+    let invalid = || rejected("Campaign Interview navigation is invalid", "command_rejected");
+    for (value, label) in [
+        (request.operation_id, "Campaign operation identity"),
+        (request.campaign_id, "Campaign identity"),
+        (request.builder_session_id, "Builder session identity"),
+    ] {
+        if validate_authority_identity(value, label, false).is_err() {
+            return Err(invalid());
+        }
+    }
+    if !GUIDED_CAMPAIGN_STEPS.contains(&request.target_step) || request.expected_construction_revision < 0 {
+        return Err(invalid());
+    }
+    let (operation, campaign, session, target) = (
+        request.operation_id.to_owned(),
+        request.campaign_id.to_owned(),
+        request.builder_session_id.to_owned(),
+        request.target_step.to_owned(),
+    );
+    let revision = request.expected_construction_revision;
+    store
+        .call(move |store| {
+            store.navigate_guided_campaign_draft(&sylvia_store::interview_navigation::NavigateDraft {
+                operation_id: &operation,
+                campaign_id: &campaign,
+                builder_session_id: &session,
+                expected_construction_revision: revision,
+                target_step: &target,
+                steps: &GUIDED_CAMPAIGN_STEPS,
+            })
+        })
+        .await
+}
+
+/// The purposes `start_interview_builder_chat` launches as independent Builder chats.
+const INTERVIEW_BUILDER_PURPOSES: [&str; 5] = ["ruleset", "setting", "plan", "player_character", "companion"];
+
+/// `_GUIDED_SUBFLOW_STEPS[purpose]`: the Interview step a Builder launch or subflow belongs to.
+pub(crate) fn guided_subflow_step(purpose: &str) -> Option<&'static str> {
+    Some(match purpose {
+        "ruleset" => "ruleset",
+        "setting" => "setting",
+        "plan" => "plan",
+        "player_character" | "companion" => "participants",
+        "campaign_customization" => "specific_requests",
+        "adaptive_interpretation" => "",
+        _ => return None,
+    })
+}
+
+/// `AuthorityOwner.start_interview_builder_chat(...)`'s keywords.
+#[derive(Debug, Clone, Copy)]
+pub struct InterviewBuilderLaunch<'a> {
+    pub operation_id: &'a str,
+    pub campaign_id: &'a str,
+    pub parent_session_id: &'a str,
+    pub expected_construction_revision: i64,
+    pub purpose: &'a str,
+    pub visible_answer: &'a str,
+    pub child_session_id: &'a str,
+    pub trigger_message_id: Option<&'a str>,
+    pub references: Option<&'a JsonMap>,
+}
+
+/// `AuthorityOwner.start_interview_builder_chat`: launch reusable-content work as an independent
+/// saved Builder conversation, under the campaign's work.
+pub async fn start_interview_builder_chat(
+    store: &StoreHandle,
+    launch: &InterviewBuilderLaunch<'_>,
+) -> StoreResult<sylvia_domain::authority::GuidedCreationSubflow> {
+    let _operation = store.operation()?;
+    let _work = campaign_work(store, launch.campaign_id).await?;
+    // Python does not wrap these: an invalid identity is its `ValueError`.
+    for (value, label) in [
+        (launch.operation_id, "Builder launch operation"),
+        (launch.campaign_id, "Campaign identity"),
+        (launch.parent_session_id, "Campaign Interview session"),
+        (launch.child_session_id, "Builder chat identity"),
+    ] {
+        validate_authority_identity(value, label, false)?;
+    }
+    if !INTERVIEW_BUILDER_PURPOSES.contains(&launch.purpose)
+        || launch.trigger_message_id.is_some()
+        || launch.expected_construction_revision < 0
+        || sylvia_base::pystr::strip(launch.visible_answer).is_empty()
+        || launch.visible_answer.chars().count() > MAX_GUIDED_VISIBLE_ANSWER_CHARS
+    {
+        return Err(rejected("Builder launch context is invalid", "command_rejected"));
+    }
+    let parent_id = launch.parent_session_id.to_owned();
+    let context = store.call(move |store| store.session_context(&parent_id)).await?;
+    let parent = &context.session;
+    if parent.campaign_id() != Some(launch.campaign_id)
+        || parent.role() != WriterRole::Builder
+        || parent.fields().status != SessionStatus::Active
+    {
+        return Err(rejected("Campaign Interview session is unavailable", "command_rejected"));
+    }
+    let mut expected_step = guided_subflow_step(launch.purpose).expect("a launch purpose");
+    let current_step = context
+        .messages
+        .iter()
+        .rev()
+        .find(|message| {
+            message.kind() == SessionMessageKind::Evidence
+                && message.content().get("kind") == Some(&Json::from("campaign_interview_state"))
+        })
+        .and_then(|message| message.content().get("current_step").cloned());
+    if launch.purpose == "plan" && current_step == Some(Json::from("participants")) {
+        let selected_plan = guided_answer_value(store, launch.parent_session_id, "plan").await?;
+        let retained_plan = launch.references.and_then(|references| references.get("plan"));
+        let matches = match (retained_plan, &selected_plan) {
+            (Some(Json::Object(retained)), Some(selected)) if !selected.is_empty() => {
+                let plan_id = selected.get("plan_id").filter(|id| sylvia_domain::pyops::py_truthy(id));
+                plan_id
+                    .is_some_and(|plan_id| retained.get("selection_id").is_some_and(|id| py_eq(id, plan_id)))
+            }
+            _ => false,
+        };
+        if !matches {
+            return Err(rejected(
+                "Character completion needs the selected Campaign Plan",
+                "command_rejected",
+            ));
+        }
+        expected_step = "participants";
+    }
+    let (provider, model) = (parent.fields().provider_id.clone(), parent.fields().model_id.clone());
+    let visible = sylvia_base::pystr::strip(launch.visible_answer).to_owned();
+    let (operation, campaign, parent_session, purpose, child) = (
+        launch.operation_id.to_owned(),
+        launch.campaign_id.to_owned(),
+        launch.parent_session_id.to_owned(),
+        launch.purpose.to_owned(),
+        launch.child_session_id.to_owned(),
+    );
+    let references = launch.references.cloned();
+    let revision = launch.expected_construction_revision;
+    store
+        .call(move |store| {
+            store.start_interview_builder_chat(&sylvia_store::interview_navigation::InterviewLaunch {
+                operation_id: &operation,
+                campaign_id: &campaign,
+                parent_session_id: &parent_session,
+                expected_construction_revision: revision,
+                purpose: &purpose,
+                expected_step,
+                visible_answer: &visible,
+                child_session_id: &child,
+                child_provider_id: &provider,
+                child_model_id: &model,
+                references: references.as_ref(),
+            })
+        })
+        .await
+}
