@@ -2,6 +2,7 @@
   "name": "webui-package-upload",
   "description": "Package uploads through the WebUI host on a fresh profile: no file selected, the Riichi 0.1.0 archive and the Riichi quick-test setting package installed from uploads, and an upload without an install id; the campaign index; then Stop. A failed install is left out: Python offers an import repair there, which the port answers rust_port_pending until lane 1 ports it.",
   "webui": true,
+  "frontend_files": true,
   "summarise_tables": [
     "^package_",
     "^packages$"

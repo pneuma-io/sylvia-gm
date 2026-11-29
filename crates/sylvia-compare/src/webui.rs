@@ -465,6 +465,118 @@ pub fn record_response(response: &Response) -> Json {
     Json::Object(entry)
 }
 
+/// The checkout's frontend folder, relative to the checkout root the tool runs from. Both
+/// hosts serve it.
+pub const FRONTEND: &str = "src-tauri/frontend";
+
+/// The frontend file a request path names, as the host resolves it: the query left off, dot
+/// segments removed, `/` naming `app.html`. `None` for a path written any other way (an
+/// encoded character, a backslash, an empty segment), which is recorded as it is.
+fn frontend_name(path: &str) -> Option<String> {
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    let rest = path.strip_prefix('/')?;
+    if rest.contains(['%', '\\']) {
+        return None;
+    }
+    if rest.is_empty() {
+        return Some("app.html".to_owned());
+    }
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in rest.split('/') {
+        match segment {
+            "" => return None,
+            "." => {}
+            ".." => {
+                segments.pop();
+            }
+            name => segments.push(name),
+        }
+    }
+    (!segments.is_empty()).then(|| segments.join("/"))
+}
+
+/// With a session's `frontend_files`: a `200` GET or HEAD that serves a checkout frontend file
+/// is recorded against that file, not by its bytes. A body that is the file, or the file with
+/// text inserted (the host's edits to `app.html`), becomes `frontend_file` and the
+/// insertions (`inserted`, see `sylvia_base::testing::frontend_insertions`), and its
+/// `content-length` becomes `<frontend file>` or `<frontend file + N>`. A HEAD's
+/// `content-length` is recorded the same way when it is the file's size. Anything else is left
+/// as recorded, so a body that is not the file still shows as different. A file reached
+/// through a symbolic link is never followed. A frontend file served with an `ETag` or
+/// `Last-Modified` is refused: those depend on the file's content and time, so recording the
+/// file this way would hide them.
+pub fn frontend_response(
+    recorded: &mut Json,
+    method: &str,
+    path: &str,
+    body: &[u8],
+    frontend: &std::path::Path,
+) -> Result<(), String> {
+    let Some(entry) = recorded.as_object_mut() else { return Ok(()) };
+    if entry.get("status").and_then(Json::as_u64) != Some(200) || !matches!(method, "GET" | "HEAD") {
+        return Ok(());
+    }
+    let Some(name) = frontend_name(path) else { return Ok(()) };
+    let mut file_path = frontend.to_path_buf();
+    for segment in name.split('/') {
+        file_path.push(segment);
+        if !matches!(std::fs::symlink_metadata(&file_path), Ok(found) if !found.file_type().is_symlink()) {
+            return Ok(());
+        }
+    }
+    if !file_path.is_file() {
+        return Ok(());
+    }
+    let file = std::fs::read(&file_path)
+        .map_err(|error| format!("could not read {}: {error}", file_path.display()))?;
+    let length = |entry: &JsonMap| {
+        entry
+            .get("headers")
+            .and_then(|headers| headers.get("content-length"))
+            .and_then(Json::as_str)
+            .map(str::to_owned)
+    };
+    let (shown_length, inserted) = if method == "HEAD" {
+        if !body.is_empty() || length(entry) != Some(file.len().to_string()) {
+            return Ok(());
+        }
+        ("<frontend file>".to_owned(), None)
+    } else if body == file.as_slice() {
+        ("<frontend file>".to_owned(), None)
+    } else {
+        let (Ok(file_text), Ok(served)) = (std::str::from_utf8(&file), std::str::from_utf8(body)) else {
+            return Ok(());
+        };
+        let Some(inserted) = sylvia_base::testing::frontend_insertions(file_text, served) else {
+            return Ok(());
+        };
+        (format!("<frontend file + {}>", body.len() - file.len()), Some(inserted))
+    };
+    let headers = entry.get("headers").and_then(Json::as_object).cloned().unwrap_or_default();
+    if headers.contains_key("etag") || headers.contains_key("last-modified") {
+        return Err(format!(
+            "{path} serves the frontend file {name} with an ETag or Last-Modified, which frontend_files cannot record"
+        ));
+    }
+    if method == "GET" && length(entry) != Some(body.len().to_string()) {
+        return Ok(());
+    }
+    if method == "GET" {
+        // A HEAD's empty body stays recorded as it was.
+        for key in ["text", "bytes", "sha256"] {
+            entry.remove(key);
+        }
+    }
+    if let Some(Json::Object(headers)) = entry.get_mut("headers") {
+        headers.insert("content-length".into(), shown_length.into());
+    }
+    entry.insert("frontend_file".into(), name.into());
+    if let Some(inserted) = inserted {
+        entry.insert("inserted".into(), inserted);
+    }
+    Ok(())
+}
+
 /// `name=value` of every cookie a response sets, joined for a `Cookie` header.
 pub fn cookies(response: &Response) -> String {
     response
@@ -504,5 +616,158 @@ mod tests {
         let recorded = record_response(&response);
         assert_eq!(recorded["headers"]["set-cookie"], serde_json::json!(["a=1; Path=/", "b=2"]));
         assert_eq!(recorded["text"], "abc");
+    }
+
+    /// A frontend folder with `app.html` and `app.js`, removed when dropped.
+    struct Frontend(std::path::PathBuf);
+
+    impl Frontend {
+        fn new(label: &str) -> Self {
+            let folder =
+                std::env::temp_dir().join(format!("sylvia-compare-frontend-{label}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&folder);
+            std::fs::create_dir_all(&folder).unwrap();
+            let filler =
+                "<p>A line well past the match window, so the insertions are told apart.</p>\n".repeat(2);
+            std::fs::write(
+                folder.join("app.html"),
+                format!("<html lang=\"en\">\n<head>\n{filler}</head>\n<body>\n{filler}<script src=\"panel-workspace.js\"></script>\n</body>\n</html>\n"),
+            )
+            .unwrap();
+            std::fs::write(folder.join("app.js"), "console.log('app');\n").unwrap();
+            Frontend(folder)
+        }
+
+        fn read(&self, name: &str) -> Vec<u8> {
+            std::fs::read(self.0.join(name)).unwrap()
+        }
+    }
+
+    impl Drop for Frontend {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn served(body: &[u8], extra: &[(&str, &str)]) -> Response {
+        let mut headers = vec![
+            ("content-type".to_owned(), "text/javascript".to_owned()),
+            ("content-length".to_owned(), body.len().to_string()),
+        ];
+        headers.extend(extra.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())));
+        Response { status: 200, reason: "OK".into(), headers, body: body.to_vec() }
+    }
+
+    fn recorded(frontend: &Frontend, method: &str, path: &str, response: &Response) -> Result<Json, String> {
+        let mut recorded = record_response(response);
+        frontend_response(&mut recorded, method, path, &response.body, &frontend.0)?;
+        Ok(recorded)
+    }
+
+    #[test]
+    fn frontend_paths_resolve_as_the_host_serves_them() {
+        assert_eq!(frontend_name("/").as_deref(), Some("app.html"));
+        assert_eq!(frontend_name("/app.html?v=1").as_deref(), Some("app.html"));
+        assert_eq!(frontend_name("/frontend/../app.js").as_deref(), Some("app.js"));
+        assert_eq!(frontend_name("/./assets/./logo.png").as_deref(), Some("assets/logo.png"));
+        for written in ["/%2e%2e/app.js", "/app%2ejs", "/a\\app.js", "//app.js", "/app.js/", "/..", "app.js"]
+        {
+            assert_eq!(frontend_name(written), None, "{written}");
+        }
+    }
+
+    #[test]
+    fn a_served_frontend_file_is_recorded_against_the_checkout_file() {
+        let frontend = Frontend::new("same");
+        let script = frontend.read("app.js");
+        for path in ["/app.js", "/frontend/../app.js"] {
+            let found = recorded(&frontend, "GET", path, &served(&script, &[])).unwrap();
+            assert_eq!(found["frontend_file"], "app.js", "{path}");
+            assert_eq!(found["headers"]["content-length"], "<frontend file>");
+            assert!(found.get("text").is_none() && found.get("sha256").is_none());
+        }
+        let head =
+            recorded(&frontend, "HEAD", "/app.js", &Response { body: Vec::new(), ..served(&script, &[]) })
+                .unwrap();
+        assert_eq!(head["headers"]["content-length"], "<frontend file>");
+        assert_eq!(head["text"], "");
+        // Not a frontend file, not a 200, not GET or HEAD: recorded as it is.
+        for (method, path, status) in
+            [("GET", "/no-such.js", 200), ("GET", "/app.js", 404), ("POST", "/app.js", 200)]
+        {
+            let response = Response { status, ..served(&script, &[]) };
+            assert_eq!(recorded(&frontend, method, path, &response).unwrap(), record_response(&response));
+        }
+    }
+
+    #[test]
+    fn a_body_one_byte_off_the_file_is_recorded_whole_and_differs() {
+        let frontend = Frontend::new("off");
+        let script = frontend.read("app.js");
+        let mut changed = script.clone();
+        changed[0] = b'C';
+        let expected = recorded(&frontend, "GET", "/app.js", &served(&script, &[])).unwrap();
+        let found = recorded(&frontend, "GET", "/app.js", &served(&changed, &[])).unwrap();
+        assert_eq!(found, record_response(&served(&changed, &[])));
+        assert_ne!(found, expected);
+        // The same holds for the host's page: a changed byte outside its insertions.
+        let page = String::from_utf8(frontend.read("app.html")).unwrap().replace("<body>", "<bodY>");
+        let found = recorded(&frontend, "GET", "/app.html", &served(page.as_bytes(), &[])).unwrap();
+        assert!(found.get("frontend_file").is_none());
+    }
+
+    #[test]
+    fn the_hosts_page_records_its_insertions_exactly() {
+        let frontend = Frontend::new("page");
+        let file = String::from_utf8(frontend.read("app.html")).unwrap();
+        let page =
+            file.replace("</head>", "<link rel=\"stylesheet\" href=\"webui-mobile.css\">\n</head>").replace(
+                "<script src=\"panel-workspace.js\">",
+                "<script src=\"webui-bridge.js\"></script>\n<script src=\"panel-workspace.js\">",
+            );
+        let found = recorded(&frontend, "GET", "/", &served(page.as_bytes(), &[])).unwrap();
+        assert_eq!(found["frontend_file"], "app.html");
+        assert_eq!(
+            found["headers"]["content-length"],
+            format!("<frontend file + {}>", page.len() - file.len())
+        );
+        assert_eq!(
+            found["inserted"],
+            serde_json::json!([
+                {"line": "</head>", "occurrence": 1, "column": 0,
+                 "text": "<link rel=\"stylesheet\" href=\"webui-mobile.css\">\n"},
+                {"line": "<script src=\"panel-workspace.js\"></script>", "occurrence": 1, "column": 0,
+                 "text": "<script src=\"webui-bridge.js\"></script>\n"},
+            ])
+        );
+        // The same text inserted elsewhere is a different recording.
+        let moved =
+            file.replace("<body>", "<link rel=\"stylesheet\" href=\"webui-mobile.css\">\n<body>").replace(
+                "<script src=\"panel-workspace.js\">",
+                "<script src=\"webui-bridge.js\"></script>\n<script src=\"panel-workspace.js\">",
+            );
+        let elsewhere = recorded(&frontend, "GET", "/", &served(moved.as_bytes(), &[])).unwrap();
+        assert_ne!(elsewhere["inserted"], found["inserted"]);
+    }
+
+    #[test]
+    fn a_frontend_file_with_a_validator_is_refused() {
+        let frontend = Frontend::new("etag");
+        let script = frontend.read("app.js");
+        for header in ["etag", "last-modified"] {
+            let error =
+                recorded(&frontend, "GET", "/app.js", &served(&script, &[(header, "x")])).unwrap_err();
+            assert!(error.contains("ETag or Last-Modified"), "{error}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_frontend_file_behind_a_symbolic_link_is_recorded_as_it_is() {
+        let frontend = Frontend::new("link");
+        std::os::unix::fs::symlink(frontend.0.join("app.js"), frontend.0.join("linked.js")).unwrap();
+        let script = frontend.read("app.js");
+        let response = served(&script, &[]);
+        assert_eq!(recorded(&frontend, "GET", "/linked.js", &response).unwrap(), record_response(&response));
     }
 }

@@ -283,6 +283,28 @@ fn describe(
     json!({"status": status, "reason": reason, "headers": shown, "body": shown_body})
 }
 
+/// The generator's `frontend_page`: the bootstrap page against the checkout's `app.html`, not by
+/// its bytes, so a frontend change leaves these vectors as they are; the host's own insertions
+/// are still compared.
+fn frontend_page(described: &mut J, step: &J, body: &[u8]) {
+    if step["method"] != "GET"
+        || !matches!(step["path"].as_str(), Some("/" | "/app.html"))
+        || described["status"] != 200
+    {
+        return;
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/frontend/app.html");
+    let file = std::fs::read_to_string(path).expect("the checkout's app.html");
+    let Ok(served) = std::str::from_utf8(body) else { return };
+    let Some(inserted) = sylvia_base::testing::frontend_insertions(&file, served) else { return };
+    described["body"] = json!({"frontend_file": "app.html", "inserted": inserted});
+    for header in described["headers"].as_array_mut().unwrap() {
+        if header[0] == "content-length" {
+            header[1] = json!(format!("<frontend file + {}>", body.len() - file.len()));
+        }
+    }
+}
+
 fn listing(data_root: &Path, aliases: &[(String, String)]) -> J {
     let downloads = regex::Regex::new(r"^\.webui-download-[^/]+").unwrap();
     let uploads = regex::Regex::new(r"^\.webui-upload-[^/]+").unwrap();
@@ -442,9 +464,9 @@ fn drive() {
             }
             std::thread::sleep(Duration::from_millis(20));
         };
-        results.push(
-            json!({"name": step["name"], "response": describe(&response, &values, &aliases), "owner": calls}),
-        );
+        let mut described = describe(&response, &values, &aliases);
+        frontend_page(&mut described, step, &response.3);
+        results.push(json!({"name": step["name"], "response": described, "owner": calls}));
     }
     let deadline = Instant::now() + Duration::from_secs(60);
     while host.try_wait().unwrap().is_none() {

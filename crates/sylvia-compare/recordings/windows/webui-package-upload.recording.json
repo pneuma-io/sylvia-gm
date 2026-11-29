@@ -40,7 +40,7 @@
     "reason": "OK",
     "headers": {
      "cache-control": "no-store",
-     "content-length": "101335",
+     "content-length": "<frontend file + 128>",
      "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
      "content-type": "text/html; charset=utf-8",
      "date": "Mon, 23 Nov 2026 12:09:41 GMT",
@@ -50,8 +50,21 @@
      "x-content-type-options": "nosniff",
      "x-frame-options": "DENY"
     },
-    "bytes": 101335,
-    "sha256": "f05dd0a9346313e41235f5117bc86349f418326f9f66d35339a503ad55f848ee"
+    "frontend_file": "app.html",
+    "inserted": [
+     {
+      "line": "</head>",
+      "occurrence": 1,
+      "column": 0,
+      "text": "<link rel=\"stylesheet\" href=\"webui-mobile.css\">\n"
+     },
+     {
+      "line": "<script src=\"panel-workspace.js\"></script>",
+      "occurrence": 1,
+      "column": 0,
+      "text": "<script src=\"webui-bridge.js\"></script>\n<script src=\"webui-mobile.js\"></script>\n"
+     }
+    ]
    }
   },
   {

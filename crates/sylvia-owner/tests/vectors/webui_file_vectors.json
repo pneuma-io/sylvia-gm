@@ -1133,7 +1133,7 @@
       ],
       [
        "content-length",
-       "101335"
+       "<frontend file + 128>"
       ],
       [
        "content-security-policy",
@@ -1161,9 +1161,21 @@
       ]
      ],
      "body": {
-      "size": 101335,
-      "sha256": "f05dd0a9346313e41235f5117bc86349f418326f9f66d35339a503ad55f848ee",
-      "start": "<!DOCTYPE html>\n<html la"
+      "frontend_file": "app.html",
+      "inserted": [
+       {
+        "line": "</head>",
+        "occurrence": 1,
+        "column": 0,
+        "text": "<link rel=\"stylesheet\" href=\"webui-mobile.css\">\n"
+       },
+       {
+        "line": "<script src=\"panel-workspace.js\"></script>",
+        "occurrence": 1,
+        "column": 0,
+        "text": "<script src=\"webui-bridge.js\"></script>\n<script src=\"webui-mobile.js\"></script>\n"
+       }
+      ]
      }
     },
     "owner": []

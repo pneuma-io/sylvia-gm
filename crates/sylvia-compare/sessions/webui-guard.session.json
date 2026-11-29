@@ -2,6 +2,7 @@
  "name": "webui-guard",
  "description": "The local WebUI host's boundary, request by request: the bootstrap cookie, exact Host and Origin, Sec-Fetch, the same-origin header, the session cookie, command request checks and idempotency, host-only commands, argument renaming, static-asset path tricks, downloads, upload fields, names and size limits (whole and chunked), unknown routes, and Stop.",
  "webui": true,
+ "frontend_files": true,
  "summarise_tables": [
   "^package_",
   "^packages$"
