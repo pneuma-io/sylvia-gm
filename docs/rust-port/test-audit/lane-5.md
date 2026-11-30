@@ -21,9 +21,9 @@ Python files: 88 on the list (676 tests), plus the groups passed on by lanes 1, 
 | --- | --- |
 | Covered | 171 |
 | Not applicable (in the tables) | 9 |
-| Gaps found and closed (parts 1 and 2) | 63 |
+| Gaps found and closed (parts 1 to 3) | 95 |
 | Gaps left to the Friday installed-app check (flagged) | 13 |
-| Gaps still open | 96 (78 distinct gap ids) |
+| Gaps still open | 65 (48 distinct gap ids) |
 
 Whole files classified without a table: 25 tooling files (not applicable), 12 release-payload
 files or cases (not applicable to the owner, **flagged**: the Rust release build needs its own check), and
@@ -79,6 +79,19 @@ that allows a non-archive only under `tests/vectors/`.
   `webui-stop-exited`, `webui-stop-stuck`) check the Rust host against the values of Python's tests, cited in each
   session. `frontend_settings_layout.browser.cjs` takes the host's envelope from `SYLVIA_TEST_HOST_RECEIPT`.
 - **Reasoning effort (G-RSN-2, G-RSN-3):** left to the Friday installed-app check, with the reason below.
+
+## What part 3 adds
+
+- **The Friday list** as steps on the installed app: provider, steps, expected result for each of the 13 groups.
+- **The WebUI host (G-WEB-8 to -13, -17):** sessions `webui-remote-guards`, `webui-upload-aggregate` and
+  `webui-remote-capacity` (recorded from Python), and the scripted-owner session `webui-display-snapshot`. The capacity
+  session waits about six minutes, so `check.sh` runs it only with `SYLVIA_CHECK_SLOW=1`.
+- **The desktop update's fault plan (G-FLT):** sylvia-owner's test-only `fault-plan` feature puts one named check at
+  each primitive Python's fault tests monkeypatch (renames, copies, unlinks, receipts, the phase save, free space,
+  rollback), a no-op without the feature. The Python generators wrap the same primitives per module
+  (`tests/vectors/fault_plan.py`), so both count the same calls. `check.sh` refuses the feature in the shipped graph
+  and runs the fault scenarios in their own build (target/faults).
+- **Paths (G-PATH, G-CHK-4):** real junctions (symbolic links on Linux) and hard links.
 
 ## Reassign
 
@@ -140,21 +153,22 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| partial installer retry, compatible rollback keep newer data and drafts | gap open (G-FLT) | helper "a failed partial installer can be retried", preparation "recovery keeps current data" |
-| incompatible restore needs a choice; failed restore publication and its retry keep latest drafts and data; no old installer before compatible data | gap open (G-FLT-1) | no fault injection in vectors |
-| registration change after partial apply cannot retarget the retry (×3) | gap open (G-FLT-2) | registration scenarios only before prepare |
-| orchestrator never runs the old installer after a failed data restore | gap open (G-FLT-3) |  |
+| partial installer retry, compatible rollback keep newer data and drafts | gap closed (G-FLT) | Closed by helper_vectors "installed fault: a partial installer retried, then a compatible rollback keeps newer data" |
+| incompatible restore needs a choice; failed restore publication and its retry keep latest drafts and data; no old installer before compatible data | gap closed (G-FLT-1) | Closed by helper_vectors "installed fault: a failed data restore never runs the old installer, then retries" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): a locked settings publication) |
+| registration change after partial apply cannot retarget the retry (×3) | gap closed (G-FLT-2) | Closed by helper_vectors "installed fault: <field> changed after a partial apply cannot retarget the retry" for InstallLocation, ProductLocation and UninstallString |
+| orchestrator never runs the old installer after a failed data restore | gap closed (G-FLT-3) | Closed by helper_vectors "installed fault: a failed data restore never runs the old installer, then retries" (no installer runs before the restore succeeds; the old one once after) |
 
 ### test_desktop_update_installed_retirement.py
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| retirement and rollback copy across volumes (EXDEV), never rename | gap open (G-FLT-4) |  |
-| retained copy made, source unlink fails → retry without reinstall | gap open (G-FLT-5) |  |
-| post-copy manual change / live process → application_changed / application_busy (×2) | gap open (G-FLT-6) |  |
-| existing retained manual file → staging_exists, kept | gap open (G-FLT-7) |  |
-| recovery volume space checked before retirement copy → disk_full | gap open (G-FLT-8) |  |
-| interrupted retirement copy keeps source, retries | gap open (G-FLT-9) |  |
+| retirement and rollback copy across volumes (EXDEV), never rename | gap closed (G-FLT-4) | Closed by helper_vectors "installed fault: retirement and rollback across volumes" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): EXDEV) |
+| retained copy made, source unlink fails → retry without reinstall | gap closed (G-FLT-5) | Closed by helper_vectors "installed fault: the source unlink fails once after the retained copy" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
+| post-copy manual change / live process → application_changed / application_busy (×2) | gap closed (G-FLT-6) | Closed by helper_vectors "installed fault: the source changes right after the verified copy" (the fault plan's after-write; application_changed). The live-process half is G-FLT-26 |
+| existing retained manual file → staging_exists, kept | gap closed (G-FLT-7) | Closed by helper_vectors "installed fault: an existing retained manual file is kept" (staging_exists) |
+| recovery volume space checked before retirement copy → disk_full | gap closed (G-FLT-8) | Closed by helper_vectors "installed fault: no recovery space before the retirement copy" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): free space 0; disk_full) |
+| interrupted retirement copy keeps source, retries | gap closed (G-FLT-9) | Closed by helper_vectors "installed fault: the retirement copy is interrupted once" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): a partial copy) |
+| a process starting right after the verified copy (application_busy) | gap open (G-FLT-26) | split from G-FLT-6: the process check must change at the same call on both sides; the vector harness answers it with one value per step |
 
 ### test_desktop_update_manifest.py
 
@@ -187,10 +201,10 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| mkdir checks the closest existing ancestor (alias) → unsafe_staging | gap open (G-PATH-1) |  |
-| copy never creates a directory through an existing alias | gap open (G-PATH-2) |  |
-| apply rejects an added file whose parent is an alias | gap open (G-PATH-3) |  |
-| nested owned paths created, relative refused | gap open (G-PATH-4) |  |
+| mkdir checks the closest existing ancestor (alias) → unsafe_staging | gap closed (G-PATH-1) | Closed by small_vectors path_safety (ensure_directory through a real junction, a symbolic link on Linux: unsafe_staging, nothing created outside) |
+| copy never creates a directory through an existing alias | gap closed (G-PATH-2) | Closed by small_vectors path_safety (the payload copy through the alias: unsafe_staging) |
+| apply rejects an added file whose parent is an alias | gap closed (G-PATH-3) | Closed by preparation_vectors "fault: an added file under an aliased parent is refused" (a real junction; unsafe_staging) |
+| nested owned paths created, relative refused | gap closed (G-PATH-4) | Closed by small_vectors path_safety (a nested owned folder twice; a relative path refused) |
 
 ### test_desktop_update_prepare_service.py
 
@@ -219,15 +233,15 @@ that allows a non-archive only under `tests/vectors/`.
 | Group | Classification | Evidence |
 | --- | --- | --- |
 | retention then apply idempotent; data and other copy untouched | covered | preparation "prepare, apply, restart and confirm" |
-| lost apply acknowledgement after 0/1/3/9 files (×4) | gap open (G-FLT-10) |  |
+| lost apply acknowledgement after 0/1/3/9 files (×4) | gap closed (G-FLT-10) | Closed by preparation_vectors "fault: apply acknowledgement lost after 0/1/3/9 files, then resumed" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
 | process barrier blocks every live mutation | covered | preparation "apply while processes run" |
 | external change during interrupted apply never overwritten | covered | preparation "an apply resumed after an interruption", "live copy changed by hand" |
-| changed backup never used for rollback | gap open (G-FLT-11) |  |
+| changed backup never used for rollback | gap closed (G-FLT-11) | Closed by preparation_vectors "fault: changed backup refused for rollback" (application_changed) |
 | rollback needs data compatibility, keeps progress | covered | preparation "recovery restores pre-update data", "recovery keeps current data" |
 | unknown new destination rejected (unowned_file) | covered | preparation "an unowned file in the way" |
-| mixed rollback at each partial boundary (×8) | gap open (G-FLT-12) |  |
-| partial new-only rollback resumes | gap open (G-FLT-13) |  |
-| missing or changed new-only identity (×3) | gap open (G-FLT-14) |  |
+| mixed rollback at each partial boundary (×8) | gap closed (G-FLT-12) | Closed by preparation_vectors "fault: mixed rollback, ..." from prepared, each new-only and old-only boundary, and complete (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
+| partial new-only rollback resumes | gap closed (G-FLT-13) | Closed by preparation_vectors "fault: new-only rollback interrupted after retaining a file" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
+| missing or changed new-only identity (×3) | gap closed (G-FLT-14) | Closed by preparation_vectors "fault: new-only file missing from the live copy / missing from / changed in the staged copy" |
 
 ### test_desktop_update_restart.py
 
@@ -236,7 +250,7 @@ that allows a non-archive only under `tests/vectors/`.
 | launch once, exact acknowledgement, database unchanged | covered | preparation "prepare, apply, restart and confirm" |
 | mismatched restart writes no success receipt | covered | preparation "wrong owner identity", authorize refusals |
 | pending intent is not a successful startup | covered | preparation "confirm before the restart acknowledged" |
-| launch receipt write failure never replays the launch | gap open (G-FLT-15) |  |
+| launch receipt write failure never replays the launch | gap closed (G-FLT-15) | Closed by preparation_vectors "fault: a lost launch receipt never replays the launch" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): journal_failed; restart_already_attempted, then the acknowledgement reconciles) |
 | copied data root or other app directory is not the selected copy | gap open (G-RST-1) | no vector restarts from a copied data folder or another app folder |
 
 ### test_desktop_update_service.py
@@ -319,7 +333,7 @@ that allows a non-archive only under `tests/vectors/`.
 | invalid snapshot keeps prior bytes (×n) | covered | drafts.rs validates_like_python; local-services "desktop drafts (refused …)" |
 | incompatible or duplicate-key file retained | gap open (G-DRF-2) | DraftStore load of an incompatible or duplicate-key file is not recorded |
 | total and session limits (draft_limit) keep existing drafts | gap closed (G-DRF-1) | Closed by small_vectors drafts (draft_limit at nine full sessions, every per-field limit) |
-| failed write keeps the previous snapshot | gap open (G-FLT-17) |  |
+| failed write keeps the previous snapshot | gap closed (G-FLT-17) | Closed by small_vectors draft_write_fault (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): journal_failed; the previous snapshot is loaded) |
 | real owner round trip | covered | local-services session |
 
 ### test_desktop_update_helper_pipe.py
@@ -341,13 +355,13 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| a fresh process recovers after an abrupt exit at each publication point (×n) | gap open (G-FLT-18) |  |
+| a fresh process recovers after an abrupt exit at each publication point (×n) | gap closed (G-FLT-18) | Closed by preparation_vectors "fault: apply|rollback interrupted at ..., then resumed" for the test's ten publication points (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults); the journal phase left matches each). A failure at the point stands in for the test's killed child process (os._exit), which a vector cannot do |
 
 ### test_desktop_update_recovery_phase_gap.py
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| a failed phase save needs fresh reviewed intent and a full retry acknowledgement | gap open (G-FLT-19) |  |
+| a failed phase save needs fresh reviewed intent and a full retry acknowledgement | gap closed (G-FLT-19) | Closed by helper_vectors "portable: a failed phase save before the recovery restart" for both choices (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): disk_full at the rollback_awaiting_restart save) |
 
 ### test_desktop_update_progress.py
 
@@ -368,14 +382,14 @@ that allows a non-archive only under `tests/vectors/`.
 | coherent backup; settings private; receipt has no story or credential | covered | preparation "prepare, apply, restart and confirm" (listing hashes; config.yaml in tree) |
 | compatible schema keeps progress; new storage contract needs a choice | covered | preparation "recovery restores pre-update data", "recovery keeps current data" |
 | incompatible restore keeps post-checkpoint data, idempotent | covered | preparation "recovery restores pre-update data" |
-| interrupted restore resumes its saved phases | gap open (G-FLT-20) |  |
-| manual settings during an interrupted restore never overwritten (checkpoint_changed) | gap open (G-FLT-21) |  |
+| interrupted restore resumes its saved phases | gap closed (G-FLT-20) | Closed by preparation_vectors "fault: interrupted restore resumes its saved phases" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
+| manual settings during an interrupted restore never overwritten (checkpoint_changed) | gap closed (G-FLT-21) | Closed by preparation_vectors "fault: settings changed by hand during an interrupted restore are kept" (checkpoint_changed) |
 | committed WAL from an unclean exit retained before restore | gap open (G-CHK-1) |  |
 | live owner lock refuses restore even if the caller claims exit | gap open (G-ADM-1) | the helper lock is recorded (helper "a second helper cannot overtake"); the owner's own lock is not |
 | tampered checkpoint never a restore source (invalid_checkpoint) | covered | preparation "checkpoint database changed" |
 | oversized settings rejected before reading (checkpoint_limit) | gap closed (G-CHK-2) | Closed by preparation_vectors "settings too large to checkpoint" (checkpoint_limit) |
 | reparse-point database rejected before open (unsafe_checkpoint) | gap open (G-CHK-3) | untested in Rust |
-| aliased restore lock cannot append to another file (unsafe_data_lock) | gap open (G-CHK-4) | untested in Rust |
+| aliased restore lock cannot append to another file (unsafe_data_lock) | gap closed (G-CHK-4) | Closed by preparation_vectors "fault: an aliased data ownership lock refuses apply / refuses a restore" (a real hard link; unsafe_data_lock) |
 
 ### test_desktop_update_helper.py
 
@@ -441,7 +455,7 @@ that allows a non-archive only under `tests/vectors/`.
 | non-canonical or non-private origins | covered | webui/mod.rs remote_origins_follow_pythons_rules |
 | selected key file and fixed loopback port | gap open (G-WEB-4) |  |
 | real-owner browser layouts (three .cjs) | gap closed (G-CJS-1) | Closed by browser sessions stop-resume-contract, webui-private-proxy, webui-logout-loss, webui-expiry-recovery (Rust host; the expiry route is the never-shipped browser-hooks feature) |
-| 32 private sessions at once refuse a 33rd sign-in (429) | gap open (G-WEB-17) | split from G-WEB-10: 32 real sign-ins at five a minute need about seven minutes of waiting in one session; not recorded |
+| 32 private sessions at once refuse a 33rd sign-in (429) | gap closed (G-WEB-17) | Closed by session webui-remote-capacity (32 real private sign-ins, then a 33rd refused with 429; about six minutes, so check.sh runs it only with SYLVIA_CHECK_SLOW=1) |
 
 ### test_webui_shutdown.py
 
@@ -520,9 +534,9 @@ that allows a non-archive only under `tests/vectors/`.
 | Group | Classification | Evidence |
 | --- | --- | --- |
 | prepare, barrier, apply, restart, confirmation compose; saved data untouched | covered | preparation "prepare, apply, restart and confirm", "apply while processes run" |
-| failed attempt (backup OSError) retries with a fresh checkpoint and fences the old attempt | gap open (G-FLT-22) |  |
+| failed attempt (backup OSError) retries with a fresh checkpoint and fences the old attempt | gap closed (G-FLT-22) | Closed by preparation_vectors "fault: a failed backup is retried as a fresh attempt" (the old attempt then stale_attempt) |
 | busy preparation or wrong owner identity never changes the live copy | covered | preparation "busy before preparing", "wrong owner identity" |
-| aliased data ownership lock cannot write another file (unsafe_data_lock) | gap open (G-CHK-4) |  |
+| aliased data ownership lock cannot write another file (unsafe_data_lock) | gap closed (G-CHK-4) | Closed by preparation_vectors "fault: an aliased data ownership lock refuses apply / refuses a restore" (a real hard link; unsafe_data_lock) |
 | prepared helper is the retained old owner and cannot be swapped | covered | preparation "retained helper changed" |
 
 ### test_desktop_update_recovery.py
@@ -532,8 +546,8 @@ that allows a non-archive only under `tests/vectors/`.
 | compatible rollback keeps progress and confirms a separate exact restart | covered | preparation "recovery keeps current data", "recovery restart retried" |
 | incompatible data needs an explicit restore; post-checkpoint bytes retained (×2) | covered | preparation "recovery restores pre-update data" |
 | one data lock spans restore and application rollback | gap open (G-ADM-1) |  |
-| restore, then a binary rollback failure, retries the same choice | gap open (G-FLT-23) |  |
-| inspection resumes after retaining the database at each boundary (×3) | gap open (G-FLT-24) |  |
+| restore, then a binary rollback failure, retries the same choice | gap closed (G-FLT-23) | Closed by preparation_vectors "fault: a binary rollback failure after the data restore retries the same choice" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults): changed_recovery_choice for another choice) |
+| inspection resumes after retaining the database at each boundary (×3) | gap closed (G-FLT-24) | Closed by preparation_vectors "fault: recovery resumes after an exit with the database retained / the settings retained / the database published" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
 | pre-apply recovery and a busy owner never discard data | covered | preparation "recovery before apply"; helper recovery with live processes |
 | an ambiguous recovery launch never repeats | covered | preparation "recovery restart retried" |
 | ordinary boot fenced before migration in every recovery phase (×n) | gap closed (G-REC-2) | Closed by preparation_vectors "an ordinary boot is fenced while ..." for rolling_back, rollback_ready and rollback_awaiting_restart (update_recovery_required, data unchanged) |
@@ -561,7 +575,7 @@ that allows a non-archive only under `tests/vectors/`.
 | a failed retry keeps the new pending generation | gap closed (G-REC-10) | Closed by helper_vectors "portable: a failed retry keeps its new generation" (restart_failed, the old nonce stale_restart, the new generation retried) |
 | the real owner refuses a retry (OwnerConflict) | gap open (G-ADM-1) |  |
 | a stale authorized recovery is rejected under the owner lock before migration | gap open (G-ADM-2) |  |
-| partial generation creation never replaces the selected intent | gap open (G-FLT-25) |  |
+| partial generation creation never replaces the selected intent | gap closed (G-FLT-25) | Closed by preparation_vectors "fault: a recovery start interrupted before its selection keeps the selected one" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
 | the reviewed restart nonce is required by the recovery handoff | covered | helper "main: recovery" (nonce None and a wrong nonce) |
 | retention limit visible before handoff | gap closed (G-REC-6) | Closed by preparation_vectors "the recovery start limit is visible before a handoff" (restart_capacity false and the repair-review message; the handoff refused and the selected start kept). Packaged recovery is still unqualified, so the handoff is refused for that reason first |
 
@@ -933,51 +947,17 @@ Each open gap, with every group it covers. Families first: what closing them nee
 
 ### G-FLT: fault injection in the desktop update's file operations
 
-Interrupted copies, rollback at each partial boundary, retirement across volumes, a full disk, an abrupt exit, a failed phase save. Needs a test-only fault plan in sylvia-owner's desktop-update file operations, mirrored by monkeypatching in the generators and kept out of the shipped owner with a check.sh guard. Agreed with the manager as the follow-up PR.
+Closed in part 3 through the test-only fault plan, except G-FLT-16 (disk full during a download: it goes through the real HTTPS transport writing its stage, which no vector harness drives; deterministic with a transport-level vector, not yet written) and G-FLT-26 (a process starting right after the verified copy).
 
-- **G-FLT**: test_desktop_update_installed_preservation.py: partial installer retry, compatible rollback keep newer data and drafts
-- **G-FLT-1**: test_desktop_update_installed_preservation.py: incompatible restore needs a choice; failed restore publication and its retry keep latest drafts and data; no old installer before compatible data
-- **G-FLT-10**: test_desktop_update_replacement.py: lost apply acknowledgement after 0/1/3/9 files (×4)
-- **G-FLT-11**: test_desktop_update_replacement.py: changed backup never used for rollback
-- **G-FLT-12**: test_desktop_update_replacement.py: mixed rollback at each partial boundary (×8)
-- **G-FLT-13**: test_desktop_update_replacement.py: partial new-only rollback resumes
-- **G-FLT-14**: test_desktop_update_replacement.py: missing or changed new-only identity (×3)
-- **G-FLT-15**: test_desktop_update_restart.py: launch receipt write failure never replays the launch
 - **G-FLT-16**: test_desktop_update_transport.py: disk full during download
-- **G-FLT-17**: test_desktop_update_drafts.py: failed write keeps the previous snapshot
-- **G-FLT-18**: test_desktop_update_crash_recovery.py: a fresh process recovers after an abrupt exit at each publication point (×n)
-- **G-FLT-19**: test_desktop_update_recovery_phase_gap.py: a failed phase save needs fresh reviewed intent and a full retry acknowledgement
-- **G-FLT-2**: test_desktop_update_installed_preservation.py: registration change after partial apply cannot retarget the retry (×3)
-- **G-FLT-20**: test_desktop_update_checkpoint.py: interrupted restore resumes its saved phases
-- **G-FLT-21**: test_desktop_update_checkpoint.py: manual settings during an interrupted restore never overwritten (checkpoint_changed)
-- **G-FLT-22**: test_desktop_update_preparation.py: failed attempt (backup OSError) retries with a fresh checkpoint and fences the old attempt
-- **G-FLT-23**: test_desktop_update_recovery.py: restore, then a binary rollback failure, retries the same choice
-- **G-FLT-24**: test_desktop_update_recovery.py: inspection resumes after retaining the database at each boundary (×3)
-- **G-FLT-25**: test_desktop_update_retry.py: partial generation creation never replaces the selected intent
-- **G-FLT-3**: test_desktop_update_installed_preservation.py: orchestrator never runs the old installer after a failed data restore
-- **G-FLT-4**: test_desktop_update_installed_retirement.py: retirement and rollback copy across volumes (EXDEV), never rename
-- **G-FLT-5**: test_desktop_update_installed_retirement.py: retained copy made, source unlink fails → retry without reinstall
-- **G-FLT-6**: test_desktop_update_installed_retirement.py: post-copy manual change / live process → application_changed / application_busy (×2)
-- **G-FLT-7**: test_desktop_update_installed_retirement.py: existing retained manual file → staging_exists, kept
-- **G-FLT-8**: test_desktop_update_installed_retirement.py: recovery volume space checked before retirement copy → disk_full
-- **G-FLT-9**: test_desktop_update_installed_retirement.py: interrupted retirement copy keeps source, retries
-
-### G-PATH: path aliases (junctions and symbolic links)
-
-Needs aliases made in the vector scenarios (a junction where the platform allows one); planned with the fault plan.
-
-- **G-PATH-1**: test_desktop_update_path_safety.py: mkdir checks the closest existing ancestor (alias) → unsafe_staging
-- **G-PATH-2**: test_desktop_update_path_safety.py: copy never creates a directory through an existing alias
-- **G-PATH-3**: test_desktop_update_path_safety.py: apply rejects an added file whose parent is an alias
-- **G-PATH-4**: test_desktop_update_path_safety.py: nested owned paths created, relative refused
+- **G-FLT-26**: test_desktop_update_installed_retirement.py: a process starting right after the verified copy (application_busy)
 
 ### G-CHK: checkpoint edge cases
 
-The committed WAL, a reparse-point database and an aliased lock: with the path-alias work.
+G-CHK-4 is closed. G-CHK-1 (a committed WAL left by an unclean exit) is deterministic with a crashed-writer fixture, not yet written. G-CHK-3 (a reparse-point database): Python's test fakes the file attribute; a real one needs a file symbolic link, which Windows allows only with developer mode or admin, so it is not deterministic on the Windows check machine.
 
 - **G-CHK-1**: test_desktop_update_checkpoint.py: committed WAL from an unclean exit retained before restore
 - **G-CHK-3**: test_desktop_update_checkpoint.py: reparse-point database rejected before open (unsafe_checkpoint)
-- **G-CHK-4**: test_desktop_update_checkpoint.py: aliased restore lock cannot append to another file (unsafe_data_lock); test_desktop_update_preparation.py: aliased data ownership lock cannot write another file (unsafe_data_lock)
 
 ### G-ADM: the authority owner's own lock during update steps
 
@@ -1002,7 +982,6 @@ Owner faults behind the host are closed by the scripted owner (G-WEB-2, G-WEB-5)
 - **G-WEB-14**: test_webui_owner_outcomes.py: waiting request not dispatched after the reader disconnects
 - **G-WEB-15**: test_webui_owner_outcomes.py: drain failure after write → outcome_unknown
 - **G-WEB-16**: test_webui_shutdown.py: cleanup releases receipts and downloads after an abnormal exit
-- **G-WEB-17**: test_webui_private_proxy.py: 32 private sessions at once refuse a 33rd sign-in (429)
 - **G-WEB-3**: test_webui_private_proxy.py: parallel login requests share the budget
 - **G-WEB-4**: test_webui_private_proxy.py: CLI rejects incomplete remote configuration (exit 2); test_webui_private_proxy.py: empty remote origin cannot select local mode; test_webui_private_proxy.py: selected key file and fixed loopback port
 - **G-WEB-6**: test_webui_upload_bounds.py: cancelled handler keeps uploaded bytes until the owner finishes
@@ -1010,7 +989,7 @@ Owner faults behind the host are closed by the scripted owner (G-WEB-2, G-WEB-5)
 
 ### G-DIA: local diagnostics
 
-Writer faults (disk full, a stalled writer, an interrupted replace, a failed start), rotation and expiry, the restart's owner_interrupted, the startup-failure text, and injected content.
+All deterministic, none needs an account: the writer faults (G-DIA-1, 3, 4, 5) by fault points in the diagnostics writer like the update's fault plan; rotation and expiry (G-DIA-2) and unapproved fields (G-DIA-6) with seeded files and times; the OS mapping (G-DIA-7) as vectors; owner_interrupted (G-DIA-8) with a session step that kills the owner, then relaunches; the startup-failure text (G-DIA-9) with a refused launch; injected content (G-DIA-10) with crafted inputs. Not yet written.
 
 - **G-DIA-1**: test_local_diagnostics.py: failed save keeps preview, omits OS error text
 - **G-DIA-10**: test_local_diagnostics_owner.py: owner errors, reports and tool rejections exclude injected content
@@ -1037,7 +1016,7 @@ G-RSN-2 and G-RSN-3 are left to the Friday installed-app check (see that section
 
 ### G-CDX: the Codex RPC connection
 
-Unsolicited requests, timeouts and restart, spans, cancelling a pending call: needs those cases in the Codex stand-in.
+All deterministic at provider level, with a scripted app-server and lane 4's codex_rpc test gate (lane 4's ChatGPT provider harness already plays exit, drop and hold); proposed to move to lane 4.
 
 - **G-CDX-1**: test_pes82_chatgpt_connection.py: RPC denies unsolicited host commands
 - **G-CDX-2**: test_pes82_chatgpt_connection.py: timed-out connection restarts without stale responses
