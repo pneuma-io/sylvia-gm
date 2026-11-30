@@ -270,6 +270,48 @@ fn package_library_matches_python() {
         check(format!("install {spec}"), actual, &case["outcome"]);
     }
 
+    // test_alpha_f3_package_publication's own archives (lane 1 test audit, from lane 3): the install
+    // outcome with the candidate's lock (order, load order, dependency namespaces, capabilities).
+    let publication = vectors["publication"].as_array().unwrap();
+    assert_eq!(publication.len(), 19);
+    for case in publication {
+        let hex = case["archive_hex"].as_str().unwrap();
+        let archive: Vec<u8> =
+            (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+        let store = Store::default();
+        let result = install_package_archive(&store, &archive, "install-1");
+        let calls = Json::Array(store.0.borrow().clone());
+        let actual = match result {
+            Ok(candidate) => {
+                let lock: Vec<Json> = candidate
+                    .package_lock()
+                    .entries()
+                    .iter()
+                    .map(|entry| {
+                        let namespaces: Vec<&str> =
+                            entry.dependencies().iter().map(|dependency| dependency.namespace()).collect();
+                        json!([
+                            entry.package_id(),
+                            entry.version(),
+                            entry.sha256(),
+                            entry.role().as_str(),
+                            entry.load_order(),
+                            namespaces,
+                            entry.capabilities(),
+                        ])
+                    })
+                    .collect();
+                json!(["ok", calls, candidate.closure_sha256(), lock])
+            }
+            Err(error) => {
+                let mut outcome = error_outcome(&error);
+                outcome.push(calls);
+                Json::Array(outcome)
+            }
+        };
+        check(format!("publication {}", case["label"]), actual, &case["outcome"]);
+    }
+
     for case in vectors["predicates"].as_array().unwrap() {
         let predicates: Vec<StatePredicate> =
             case["predicates"].as_array().unwrap().iter().map(predicate).collect();
