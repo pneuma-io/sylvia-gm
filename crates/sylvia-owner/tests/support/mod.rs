@@ -294,3 +294,52 @@ pub fn first_difference(got: &J, expected: &J, path: &str) -> String {
     }
     format!("{path}: got {got}, expected {expected}")
 }
+
+/// Whether a scenario arms the desktop update's fault plan; such scenarios run only in a build
+/// with the test-only `fault-plan` feature (`docs/rust-port/check.sh` runs them separately).
+pub fn uses_faults(scenario: &J) -> bool {
+    scenario["ops"].as_array().is_some_and(|ops| ops.iter().any(|op| op["op"] == "fault"))
+}
+
+/// A scenario's `fault` and `clear_faults` steps: the plan stays armed until the next of either,
+/// or the end of the scenario.
+#[derive(Default)]
+pub struct FaultSteps {
+    #[cfg(feature = "fault-plan")]
+    armed: Option<sylvia_owner::desktop_update::faults::Armed>,
+}
+
+impl FaultSteps {
+    /// `{"op": "fault", "faults": [...]}`, with paths relative to the scenario's folder.
+    #[allow(unused_variables)]
+    pub fn arm(&mut self, op: &J, root: &Path) -> J {
+        #[cfg(feature = "fault-plan")]
+        {
+            use sylvia_owner::desktop_update::faults::{arm, Fault};
+            self.armed = None;
+            let faults = op["faults"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|value| {
+                    let mut fault: Fault = serde_json::from_value(value.clone()).unwrap();
+                    fault.source = fault.source.map(|path| root.join(path));
+                    fault.target = fault.target.map(|path| root.join(path));
+                    fault.after_write = fault.after_write.map(|(path, text)| (root.join(path), text));
+                    fault
+                })
+                .collect();
+            self.armed = Some(arm(faults));
+        }
+        json!({"ok": null})
+    }
+
+    /// `{"op": "clear_faults"}`.
+    pub fn clear(&mut self) -> J {
+        #[cfg(feature = "fault-plan")]
+        {
+            self.armed = None;
+        }
+        json!({"ok": null})
+    }
+}

@@ -73,10 +73,14 @@ fn run(scenario: &J, index: usize) -> J {
     let mut nonce = String::new();
     let mut startup: Option<AuthorizedStartup> = None;
     let mut recovery: Option<RecoveryOperation> = None;
+    let mut faults = support::FaultSteps::default();
     let mut results = Vec::new();
     for op in scenario["ops"].as_array().unwrap() {
         let name = op["op"].as_str().unwrap();
         let result = match name {
+            "fault" => faults.arm(op, &root),
+            "clear_faults" => faults.clear(),
+            "files" => json!({"ok": listing(&root)}),
             "new" => {
                 let data_root = match op.get("data").and_then(J::as_str) {
                     Some(other) => live.join(other),
@@ -319,6 +323,9 @@ fn run(scenario: &J, index: usize) -> J {
 fn preparation_moves_like_python() {
     assert_eq!(vectors()["python"], "3.12.11");
     for (index, scenario) in vectors()["scenarios"].as_array().unwrap().iter().enumerate() {
+        if support::uses_faults(scenario) && !cfg!(feature = "fault-plan") {
+            continue;
+        }
         let got = run(scenario, index);
         assert!(
             got == scenario["recorded"],

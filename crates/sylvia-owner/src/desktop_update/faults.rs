@@ -21,17 +21,22 @@ use std::path::Path;
 #[allow(unused_variables)]
 pub fn before(point: &str, source: Option<&Path>, target: &Path) -> std::io::Result<()> {
     #[cfg(feature = "fault-plan")]
-    return plan::before(point, source, target);
+    return plan::fail(point, source, target, false);
     #[cfg(not(feature = "fault-plan"))]
     Ok(())
 }
 
-/// After a primitive succeeded: a planned change to another file, if one matches.
+/// After a primitive succeeded: a planned late failure (a lost acknowledgement), or a planned
+/// change to another file, if one matches.
 #[inline]
 #[allow(unused_variables)]
-pub fn after(point: &str, source: Option<&Path>, target: &Path) {
+pub fn after(point: &str, source: Option<&Path>, target: &Path) -> std::io::Result<()> {
     #[cfg(feature = "fault-plan")]
-    plan::after(point, source, target);
+    {
+        plan::fail(point, source, target, true)?;
+        plan::after(point, source, target);
+    }
+    Ok(())
 }
 
 /// A volume's free space as the plan reports it (the actual value when nothing matches).
@@ -54,8 +59,7 @@ pub fn receipt(point: &str, path: &Path, value: &sylvia_base::Json) -> sylvia_ba
 pub fn rename(point: &str, source: &Path, target: &Path) -> sylvia_base::CodedResult<()> {
     before(point, Some(source), target).map_err(|error| super::storage::os_error(&error))?;
     std::fs::rename(source, target).map_err(|error| super::storage::os_error(&error))?;
-    after(point, Some(source), target);
-    Ok(())
+    after(point, Some(source), target).map_err(|error| super::storage::os_error(&error))
 }
 
 /// `_copy(source, destination, row)` behind the named check.
@@ -67,8 +71,7 @@ pub fn copy(
 ) -> sylvia_base::CodedResult<()> {
     before(point, Some(source), destination).map_err(|error| super::storage::os_error(&error))?;
     super::replacement::copy_file(source, destination, row)?;
-    after(point, Some(source), destination);
-    Ok(())
+    after(point, Some(source), destination).map_err(|error| super::storage::os_error(&error))
 }
 
 /// `path.unlink()` behind the named check.
@@ -119,6 +122,9 @@ mod plan {
         /// For a free-space point: the free bytes to report.
         #[serde(default)]
         pub free: Option<u64>,
+        /// Fail after the primitive has done its work (a lost acknowledgement).
+        #[serde(default)]
+        pub late: bool,
     }
 
     struct Entry {
@@ -160,15 +166,22 @@ mod plan {
         Armed { _turn: turn }
     }
 
+    /// A path without Windows' `\\?\` prefix, so a filter matches however the caller spelled it.
+    fn plain(path: &Path) -> PathBuf {
+        let text = path.to_string_lossy();
+        PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+    }
+
     fn matches(fault: &Fault, point: &str, source: Option<&Path>, target: &Path) -> bool {
         let fits = |filter: &Option<PathBuf>, path: Option<&Path>| match (filter, path) {
             (None, _) => true,
             (Some(_), None) => false,
             (Some(filter), Some(path)) => {
+                let (filter, path) = (plain(filter), plain(path));
                 if fault.exact {
                     path == filter
                 } else {
-                    path.starts_with(filter)
+                    path.starts_with(&filter)
                 }
             }
         };
@@ -185,11 +198,15 @@ mod plan {
         }
     }
 
-    pub(super) fn before(point: &str, source: Option<&Path>, target: &Path) -> std::io::Result<()> {
+    pub(super) fn fail(point: &str, source: Option<&Path>, target: &Path, late: bool) -> std::io::Result<()> {
         let mut plan = plan();
         for entry in plan.iter_mut() {
             let fault = &entry.fault;
-            if fault.free.is_some() || fault.after_write.is_some() || !matches(fault, point, source, target) {
+            if fault.late != late
+                || fault.free.is_some()
+                || fault.after_write.is_some()
+                || !matches(fault, point, source, target)
+            {
                 continue;
             }
             if entry.seen < fault.pass {

@@ -35,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import generate_preparation_vectors as prep  # noqa: E402
+import fault_plan  # noqa: E402
 
 from sylvia_gm import __release_channel__, __version__  # noqa: E402
 from sylvia_gm.application.desktop_update import helper, installed, preparation, service  # noqa: E402
@@ -324,10 +325,17 @@ def run(scenario):
             return PreparedUpdate(data, live, OP, attempt, current=current, target=TARGET,
                                   distribution=distribution, verify=prep.RING.verify, **kwargs)
 
+        disarm = fault_plan.arm([])
         for op in scenario["ops"]:
             name = op["op"]
             recorder.events = []
             extra = {}
+            if name in ("fault", "clear_faults"):
+                disarm()
+                if name == "fault":
+                    disarm = fault_plan.arm(fault_plan.resolve(op["faults"], folder))
+                results.append({"op": name, "result": {"ok": None}, "events": []})
+                continue
             if name == "new":
                 def make():
                     state["prepared"] = new_prepared()
@@ -415,10 +423,12 @@ def run(scenario):
             else:
                 raise ValueError(name)
             results.append({"op": name, "result": result, "events": recorder.events, **extra})
+        disarm()
         if state["lock"] is not None:
             state["lock"].close()
         files = prep.listing(folder)
     finally:
+        fault_plan.arm([])
         shutil.rmtree(folder)
     return prep.record(results, files)
 

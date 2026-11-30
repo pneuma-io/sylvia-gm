@@ -35,6 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(HERE))
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat  # noqa: E402
@@ -56,6 +57,7 @@ from sylvia_gm.application.desktop_update.startup import authorize_startup  # no
 from sylvia_gm.application.desktop_update.recovery import RecoveryOperation  # noqa: E402
 from sylvia_gm.application.desktop_update.recovery_service import RecoveryService  # noqa: E402
 from sylvia_gm.portable_artifact import ENTRY_MANIFEST, REQUIRED_PAYLOADS  # noqa: E402
+import fault_plan  # noqa: E402
 
 OUTPUT = HERE / "preparation_vectors.json"
 KEY_ID = "prep-key"
@@ -265,9 +267,19 @@ def run(scenario):
         def backup(target):
             shutil.copyfile(folder / "backup-source.sqlite3", target)
 
+        disarm = fault_plan.arm([])
         for op in scenario["ops"]:
             name = op["op"]
-            if name == "new":
+            if name == "fault":
+                disarm()
+                disarm = fault_plan.arm(fault_plan.resolve(op["faults"], folder))
+                result = {"ok": None}
+            elif name == "clear_faults":
+                disarm()
+                result = {"ok": None}
+            elif name == "files":
+                result = {"ok": listing(folder)}
+            elif name == "new":
                 def make():
                     state["prepared"] = PreparedUpdate(
                         Path(str(data).replace("isolated-data", op["data"])) if "data" in op else data, live, OP,
@@ -410,8 +422,10 @@ def run(scenario):
             else:
                 raise ValueError(name)
             results.append({"op": name, "result": result})
+        disarm()
         files = listing(folder)
     finally:
+        fault_plan.arm([])
         shutil.rmtree(folder)
     return record(results, files)
 
@@ -615,6 +629,66 @@ def scenarios():
     yield {"name": "an apply resumed after an interruption", "tree": encoded(base_tree()),
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "save_phase", "phase": "applying"},
                    {"op": "delete", "path": "app/licenses/OLD-NOTICE.md"}, {"op": "apply"}]}
+
+    # The test audit's fault scenarios (test_desktop_update_replacement.py), through the test-only
+    # fault plan (fault_plan.py here, desktop_update::faults in Rust).
+    for completed in (0, 1, 3, 9):
+        yield {"name": f"fault: apply acknowledgement lost after {completed} files, then resumed",
+               "tree": encoded(base_tree()),
+               "ops": [{"op": "new"}, {"op": "prepare"},
+                       {"op": "fault", "faults": [{"point": "replacement.replace", "target": "app",
+                                                    "pass": completed}]},
+                       {"op": "apply"}, {"op": "files"}, {"op": "clear_faults"}, {"op": "new"},
+                       {"op": "apply"}, {"op": "require_selected"}]}
+
+    # test_desktop_update_replacement.py: a mixed update (two new-only files, one old-only)
+    # rolled back from each partial boundary of its apply, through recovery keeping data.
+    stage = f"app/isolated-data/.application-updates/{OP}/attempts/{ATTEMPT}"
+    mixed = encoded(base_tree(new_extra=("licenses/NEW-NOTICE.md", "new/nested.lib", "z-added.exe")))
+    keep = {"op": "recovery_rollback", "choice": "Keep current data"}
+    rolled_back = [{"op": "new"}, {"op": "recovery_new"}, keep, keep, {"op": "files"}]
+    boundaries = {
+        "before the first new-only file": {"point": "replacement.replace", "target": "app/new/nested.lib",
+                                           "exact": True},
+        "after the first new-only file": {"point": "replacement.replace", "target": "app/new/nested.lib",
+                                          "exact": True, "late": True},
+        "before the second new-only file": {"point": "replacement.replace", "target": "app/z-added.exe",
+                                            "exact": True},
+        "after the second new-only file": {"point": "replacement.replace", "target": "app/z-added.exe",
+                                           "exact": True, "late": True},
+        "after retiring the old-only file": {"point": "replacement.replace", "source": "app/licenses/OLD-NOTICE.md",
+                                             "exact": True, "late": True},
+    }
+    yield {"name": "fault: mixed rollback, prepared only", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, *rolled_back]}
+    for boundary, fault in boundaries.items():
+        yield {"name": f"fault: mixed rollback, interrupted {boundary}", "tree": mixed,
+               "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "fault", "faults": [fault]}, {"op": "apply"},
+                       {"op": "files"}, {"op": "clear_faults"}, *rolled_back]}
+    yield {"name": "fault: mixed rollback, complete", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *rolled_back]}
+    # A rollback whose retention of a new-only file loses its acknowledgement, then resumes.
+    yield {"name": "fault: new-only rollback interrupted after retaining a file", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "recovery_new"},
+                   {"op": "fault", "faults": [{"point": "replacement.replace",
+                                               "target": f"{stage}/failed-new/new/nested.lib",
+                                               "exact": True, "late": True}]},
+                   keep, {"op": "files"}, {"op": "clear_faults"}, *rolled_back]}
+    # A changed backup is never used; a missing or changed new-only file is never assumed absent.
+    yield {"name": "fault: changed backup refused for rollback", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   {"op": "write", "path": f"{stage}/previous/sylvia-gm-owner.exe", "b64": b64(b"swapped backup")},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+    yield {"name": "fault: new-only file missing from the live copy after apply", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "delete", "path": "app/z-added.exe"},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+    yield {"name": "fault: new-only file missing from the staged copy before apply", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "delete", "path": f"{stage}/prepared/z-added.exe"},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+    yield {"name": "fault: new-only file changed in the staged copy before apply", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"},
+                   {"op": "write", "path": f"{stage}/prepared/z-added.exe", "b64": b64(b"manual change")},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
 
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))
