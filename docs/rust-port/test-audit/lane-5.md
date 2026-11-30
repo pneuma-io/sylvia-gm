@@ -4,7 +4,8 @@ The Python tests checked the Python code. Since the cutover (main b69b31a9, PR #
 owner and host, so each situation those tests checked must be checked against Rust, or named as a gap. This
 is lane 5's share: the files in `test-audit/lane-5.txt`, the groups lane 3 passed on from
 `test_alpha_f6_desktop_ownership.py` and `test_alpha_f6e_owner_session_transport.py`, lane 1's three handshake
-tests from `test_alpha_f6c_canonical_frontend.py`, and the stream-lease tests lane 4 agreed lane 5 takes.
+tests from `test_alpha_f6c_canonical_frontend.py`, the stream-lease tests lane 4 agreed lane 5 takes, and the owner side
+of three groups lane 4 handed over (G-KEEP: kept ChatGPT threads, Claude Code's kept process, the Builder capacity notice).
 
 **Method.** Each test was read and grouped by the situation it checks. A group is **covered** only when the
 named Rust test, vector file or comparison session was read and found to exercise that situation, not just the
@@ -21,7 +22,7 @@ Python files: 88 on the list (676 tests), plus the groups passed on by lanes 1, 
 | Covered | 171 |
 | Not applicable (in the tables) | 9 |
 | Gaps found and closed (parts 1 and 2) | 57 |
-| Gaps left to the Friday installed-app check (flagged) | 7 |
+| Gaps left to the Friday installed-app check (flagged) | 13 |
 | Gaps still open | 101 (83 distinct gap ids) |
 
 Whole files classified without a table: 25 tooling files (not applicable), 12 release-payload
@@ -725,6 +726,27 @@ that allows a non-archive only under `tests/vectors/`.
 | a missing Codex runtime says what to do on each platform | covered | sylvia-provider runtime_vectors.json and runtime_process.rs (missing_runtime_message) |
 | the desktop shell names the owner and private data folder per platform (0o700) | gap open (G-LNX-1) | as above |
 
+### test_chatgpt_kept_thread_rules.py
+
+| Group | Classification | Evidence |
+| --- | --- | --- |
+| nothing is left kept once nothing could continue it (owner releases on a model switch and a reload without the model) (×5) | gap, Friday check (G-KEEP-1) | provider side: lane 4's pools generation/close-all/release-by-model; left to the Friday installed-app check (see that section) |
+| a reload that still offers the model keeps its thread | gap, Friday check (G-KEEP-1) | left to the Friday installed-app check (see that section) |
+| a completed sign-in closes threads kept during the consent | gap, Friday check (G-KEEP-1) | provider side: lane 4's chatgpt_vectors accounts; left to the Friday installed-app check (see that section) |
+
+### test_claude_persistent_process.py
+
+| Group | Classification | Evidence |
+| --- | --- | --- |
+| nothing is left kept once nothing could continue it (owner releases) (×5) | gap, Friday check (G-KEEP-2) | provider side: lane 4's kept_vectors pools release-model/release-all/other-home-closes; left to the Friday installed-app check (see that section) |
+| a reload that still offers the model keeps its process | gap, Friday check (G-KEEP-2) | provider side: settings logout/login; left to the Friday installed-app check (see that section) |
+
+### test_pes82_chatgpt_failures.py
+
+| Group | Classification | Evidence |
+| --- | --- | --- |
+| Builder capacity notice survives the owner transport, manual continuation works | gap, Friday check (G-KEEP-3) | provider side: lane 4's failed-serverOverloaded (ModelCapacityError); fail-retry covers a generic GM mid-stream failure only; left to the Friday installed-app check (see that section) |
+
 ## Tooling (not applicable)
 
 These check Python tooling, CI or code Rust does not ship; they stay with their scripts.
@@ -783,6 +805,9 @@ These need a real account and cannot be made deterministic here. Each is listed 
 | Gap | Groups | Why, and what to check |
 | --- | --- | --- |
 | G-RSN-2 | effort change rejected during active generation; Builder turn keeps effort through tools, consumes the override (×2); GM failed once consumed; manual retry uses current selection; preparing request rejects setting changes, cleans up once (×n); 6 model switch rejected during active Builder generation | Reasoning efforts are offered only for real HTTPS provider endpoints (configure_reasoning) or by the ChatGPT runtime's own model/list; the loopback stand-in gets none, and no owner-level Codex stand-in exists (lane 4's harness is provider-level). Check with a real ChatGPT sign-in: change the effort during a live reply (refused) and after it (used by the next reply), in the GM and the Builder. |
+| G-KEEP-1 | nothing is left kept once nothing could continue it (owner releases on a model switch and a reload without the model) (×5); a reload that still offers the model keeps its thread; a completed sign-in closes threads kept during the consent | Owner side of ChatGPT kept threads (handed over by lane 4): the owner's releases need a real ChatGPT runtime behind the owner, and no owner-level Codex stand-in exists. Check with a real ChatGPT sign-in: switch model and reload settings without that model (the kept thread is released), reload with it still offered (kept), and complete a sign-in while a consent is open (threads kept meanwhile are closed). |
+| G-KEEP-2 | nothing is left kept once nothing could continue it (owner releases) (×5); a reload that still offers the model keeps its process | Owner side of Claude Code's kept process (handed over by lane 4), as G-KEEP-1 with a real Claude Code login: the owner releases the kept process when nothing could continue it, and keeps it on a reload that still offers the model. |
+| G-KEEP-3 | Builder capacity notice survives the owner transport, manual continuation works | Builder capacity notice through the owner (handed over by lane 4): ModelCapacityError is raised only by the ChatGPT provider, so it needs a real ChatGPT runtime that reports serverOverloaded. Check, if it can be met, that the Builder shows the capacity notice and a manual continuation then succeeds. |
 | G-RSN-3 | one-reply model validates its effective effort, keeps defaults; 5 once model consumed when the provider fails | As G-RSN-2: choose a one-reply model and effort with a real ChatGPT sign-in, check the next reply uses them and the saved defaults stay; the once model consumed on a provider failure is covered by fail-retry. |
 
 ## Browser tests (tests/*.cjs)
