@@ -91,6 +91,8 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
   background `[hold]` or `[late]` message and the Stop or read that needs it running, instead
   of polling the owner.
 - `{"standin": "release"}` lets every `[late]` request being held answer.
+- `{"sleep_s": <seconds>}` waits, so a stream lease's real timer can run out (the 15 s
+  attachment lease, the 30 s disconnect grace). The step is recorded with its length.
 - `{"relaunch": true}` starts the owner again on the same data folder, for reopen. It must
   follow a `shutdown` step. The step records the previous launch's exit code and the new
   launch's ready message; the database and files are dumped once, after the last launch.
@@ -257,6 +259,9 @@ reply, following `JourneyGM` in `tests/stop_resume_owner_fixture.py`:
 | `[hold]` | streams the role chunk and "Partial narration that Stop must discard.", then holds the connection until the owner closes it | a reply in progress, until Stop |
 | `[fail]` | streams the same partial chunk and drops the connection mid-body, the first time it sees that player message; later requests with it are answered | a lost provider connection (`provider_error`), then a Retry that succeeds |
 | `[late]` | holds before answering until a `release` step, then answers | a slow reply |
+| `[fail-hold]` | fails like `[fail]` the first time it sees that player message, then holds every later request with it like `[hold]` | a lost connection, then a Retry that runs until Stop |
+| `[fail-opening]` | looked for anywhere in the request's messages, once: fails like `[fail]`. Put in a campaign's name, it reaches the opening | an opening that fails, then a Retry that succeeds |
+| `[hold-opening]` | looked for the same way, once: holds like `[hold]` | an opening in progress, until Stop |
 | `[call:<suffix> <json>]` | calls the first offered tool (in request order) named `<suffix>` or ending `_<suffix>`, with `<json>` as its arguments byte for byte | a GM tool call, such as a rules check or an attack |
 
 `[call:...]` scripts a mechanics turn. The suffix is ASCII letters, digits and underscores; one

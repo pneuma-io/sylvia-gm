@@ -120,8 +120,8 @@ pub struct Step {
     /// exit code is recorded, and `browse` fails when it is not zero.
     #[serde(default)]
     pub run: Option<RunStep>,
-    /// Wait this many seconds (WebUI sessions only), for example for the private sign-in
-    /// budget's minute to pass after a browser test signed in.
+    /// Wait this many seconds, for example for the private sign-in budget's minute to pass
+    /// after a browser test signed in, or for a stream lease's real timer to run out.
     #[serde(default)]
     pub sleep_s: Option<u64>,
     /// Start the owner again on the same data folder. Must follow a `shutdown` step or a
@@ -442,6 +442,12 @@ fn run_steps(
                 }
             }
             closed_by_shutdown = false;
+            recorded.push(Json::Object(entry));
+            continue;
+        }
+        if let Some(seconds) = step.sleep_s {
+            std::thread::sleep(Duration::from_secs(seconds));
+            entry.insert("sleep_s".into(), seconds.into());
             recorded.push(Json::Object(entry));
             continue;
         }
