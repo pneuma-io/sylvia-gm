@@ -706,6 +706,22 @@ CASES: list[dict[str, object]] = [
         "WHERE message_id = 'canonical-1'"]},
     {"name": "reference_event_missing", "base": "story", "sql": [
         "UPDATE agent_session_messages SET canonical_sequence = 999 WHERE message_id = 'canonical-1'"]},
+    # Python test audit (lane 4, `test_alpha_f4_generic_sessions.py` probe 24): each contradictory
+    # agent session field.
+    {"name": "session_provider_changed", "base": "story", "sql": [
+        "UPDATE agent_sessions SET provider_id = 'tampered-provider' WHERE session_id = 'builder-1'"]},
+    {"name": "session_model_changed", "base": "story", "sql": [
+        "UPDATE agent_sessions SET model_id = 'tampered-model' WHERE session_id = 'dm-1'"]},
+    {"name": "session_status_changed", "base": "story", "sql": [
+        "UPDATE agent_sessions SET status = 'completed' WHERE session_id = 'builder-1'"]},
+    {"name": "session_role_changed", "base": "story", "sql": [
+        "UPDATE agent_sessions SET role = 'dm' WHERE session_id = 'builder-1'"]},
+    {"name": "session_parent_self", "base": "story", "sql": [
+        "UPDATE agent_sessions SET parent_session_id = 'builder-2' WHERE session_id = 'builder-2'"]},
+    {"name": "session_skill_changed", "base": "story", "sql": [
+        "UPDATE agent_sessions SET selected_skill = 'BUILD RULESET' WHERE session_id = 'builder-1'"]},
+    {"name": "session_campaign_changed", "base": "story", "sql": [
+        "UPDATE agent_sessions SET campaign_id = 'campaign-story' WHERE session_id = 'builder-2'"]},
     {"name": "plan_revision_gap", "base": "story", "sql": ["UPDATE campaign_plans SET plan_revision = 2"]},
     {"name": "plan_content_changed", "base": "story", "sql": [
         "UPDATE campaign_plans SET content_json = replace(content_json, 'The Drowned Bell', 'The Dry Bell')"]},

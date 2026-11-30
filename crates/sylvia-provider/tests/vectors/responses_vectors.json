@@ -11562,6 +11562,486 @@
    ]
   },
   {
+   "name": "failed-with-usage",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZXZlbnQ6IHJlc3BvbnNlLmZhaWxlZApkYXRhOiB7InR5cGUiOiAicmVzcG9uc2UuZmFpbGVkIiwgInJlc3BvbnNlIjogeyJpZCI6ICJyZXNwXzEiLCAib2JqZWN0IjogInJlc3BvbnNlIiwgImNyZWF0ZWRfYXQiOiAxLCAibW9kZWwiOiAibW9kZWwtYSIsICJzdGF0dXMiOiAiZmFpbGVkIiwgIm91dHB1dCI6IFtdLCAiZXJyb3IiOiB7ImNvZGUiOiAic2VydmVyX2Vycm9yIiwgIm1lc3NhZ2UiOiAic3ludGhldGljIn0sICJpbmNvbXBsZXRlX2RldGFpbHMiOiB7InJlYXNvbiI6ICJjb250ZW50X2ZpbHRlciJ9LCAidXNhZ2UiOiB7ImlucHV0X3Rva2VucyI6IDEyLCAib3V0cHV0X3Rva2VucyI6IDMsICJ0b3RhbF90b2tlbnMiOiAxNX19fQoK"
+   ],
+   "kwargs": {
+    "max_tokens": 4096,
+    "tool_choice": "auto"
+   },
+   "chunks": [],
+   "error": {
+    "class": "ProviderUnavailableError",
+    "message": "Provider returned a failed Responses result",
+    "retry_after": null
+   },
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 5,
+      "request_json": {
+       "model": "model-a",
+       "input": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "tools": [
+        {
+         "type": "function",
+         "name": "roll",
+         "description": "Roll dice.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "type": "function",
+         "name": "strict_roll",
+         "description": "7",
+         "parameters": {
+          "type": "object",
+          "properties": {}
+         },
+         "strict": true
+        }
+       ],
+       "max_output_tokens": 4096,
+       "tool_choice": "auto"
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_error",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 5,
+      "request_json": {
+       "model": "model-a",
+       "input": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "tools": [
+        {
+         "type": "function",
+         "name": "roll",
+         "description": "Roll dice.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "type": "function",
+         "name": "strict_roll",
+         "description": "7",
+         "parameters": {
+          "type": "object",
+          "properties": {}
+         },
+         "strict": true
+        }
+       ],
+       "max_output_tokens": 4096,
+       "tool_choice": "auto"
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": "ProviderUnavailableError",
+      "error": "Provider returned a failed Responses result",
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        12,
+        3,
+        15,
+        null
+       ],
+       "usage_reported": true,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        12
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/responses",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "478"
+      ]
+     ],
+     "body": "{\"input\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"max_output_tokens\":4096,\"model\":\"model-a\",\"stream\":true,\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}},{\"type\":\"function\",\"name\":\"strict_roll\",\"description\":\"7\",\"parameters\":{\"type\":\"object\",\"properties\":{}},\"strict\":true}]}"
+    }
+   ]
+  },
+  {
+   "name": "incomplete-with-usage",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZXZlbnQ6IHJlc3BvbnNlLmluY29tcGxldGUKZGF0YTogeyJ0eXBlIjogInJlc3BvbnNlLmluY29tcGxldGUiLCAicmVzcG9uc2UiOiB7ImlkIjogInJlc3BfMSIsICJvYmplY3QiOiAicmVzcG9uc2UiLCAiY3JlYXRlZF9hdCI6IDEsICJtb2RlbCI6ICJtb2RlbC1hIiwgInN0YXR1cyI6ICJpbmNvbXBsZXRlIiwgIm91dHB1dCI6IFtdLCAiZXJyb3IiOiB7ImNvZGUiOiAic2VydmVyX2Vycm9yIiwgIm1lc3NhZ2UiOiAic3ludGhldGljIn0sICJpbmNvbXBsZXRlX2RldGFpbHMiOiB7InJlYXNvbiI6ICJjb250ZW50X2ZpbHRlciJ9LCAidXNhZ2UiOiB7ImlucHV0X3Rva2VucyI6IDEyLCAib3V0cHV0X3Rva2VucyI6IDMsICJ0b3RhbF90b2tlbnMiOiAxNX19fQoK"
+   ],
+   "kwargs": {
+    "max_tokens": 4096,
+    "tool_choice": "auto"
+   },
+   "chunks": [],
+   "error": {
+    "class": "InvalidResponseError",
+    "message": "Responses output is incomplete for a reason other than its output limit",
+    "retry_after": null
+   },
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 5,
+      "request_json": {
+       "model": "model-a",
+       "input": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "tools": [
+        {
+         "type": "function",
+         "name": "roll",
+         "description": "Roll dice.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "type": "function",
+         "name": "strict_roll",
+         "description": "7",
+         "parameters": {
+          "type": "object",
+          "properties": {}
+         },
+         "strict": true
+        }
+       ],
+       "max_output_tokens": 4096,
+       "tool_choice": "auto"
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_error",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 5,
+      "request_json": {
+       "model": "model-a",
+       "input": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "tools": [
+        {
+         "type": "function",
+         "name": "roll",
+         "description": "Roll dice.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "type": "function",
+         "name": "strict_roll",
+         "description": "7",
+         "parameters": {
+          "type": "object",
+          "properties": {}
+         },
+         "strict": true
+        }
+       ],
+       "max_output_tokens": 4096,
+       "tool_choice": "auto"
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": "InvalidResponseError",
+      "error": "Responses output is incomplete for a reason other than its output limit",
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        12,
+        3,
+        15,
+        null
+       ],
+       "usage_reported": true,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        12
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/responses",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "478"
+      ]
+     ],
+     "body": "{\"input\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"max_output_tokens\":4096,\"model\":\"model-a\",\"stream\":true,\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}},{\"type\":\"function\",\"name\":\"strict_roll\",\"description\":\"7\",\"parameters\":{\"type\":\"object\",\"properties\":{}},\"strict\":true}]}"
+    }
+   ]
+  },
+  {
    "name": "error-event",
    "status": 200,
    "response_headers": {

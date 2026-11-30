@@ -514,8 +514,8 @@ fn iterated(value: Option<&Json>) -> CodedResult<Vec<Json>> {
 }
 
 /// `_saved_action_sequence_results(provider_input, owner)`: immutable queue receipts belonging
-/// only to this exact saved GM input.
-pub(crate) async fn saved_action_sequence_results(
+/// only to this exact saved GM input. Public for the Python test-suite audit's replay.
+pub async fn saved_action_sequence_results(
     input: &SessionProviderInput,
     reads: &dyn OpeningReads,
 ) -> CodedResult<Vec<JsonMap>> {
@@ -617,7 +617,9 @@ pub(crate) fn splitlines(text: &str) -> Vec<&str> {
 
 /// `_bounded_reference_excerpt(value, limit=...)`: a paragraph-bounded leading excerpt and
 /// whether it is the whole source. `limit` counts code points.
-pub(crate) fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
+/// Public for the Python test audit's helper vectors only.
+#[doc(hidden)]
+pub fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
     let text: Vec<char> = pystr::strip(value).chars().collect();
     if text.len() <= limit {
         return (text.iter().collect(), true);
@@ -640,7 +642,9 @@ pub(crate) fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, b
 }
 
 /// `_bounded_markdown_section(value, heading=..., limit=...)`: one Markdown section's body.
-pub(crate) fn bounded_markdown_section(value: &str, heading: &str, limit: usize) -> Option<(String, bool)> {
+/// Public for the Python test audit's helper vectors only.
+#[doc(hidden)]
+pub fn bounded_markdown_section(value: &str, heading: &str, limit: usize) -> Option<(String, bool)> {
     let lines = splitlines(pystr::strip(value));
     let target = pystr::casefold(&format!("## {heading}"));
     let start = lines.iter().position(|line| pystr::casefold(pystr::strip(line)) == target)?;
@@ -662,7 +666,8 @@ impl ProviderSessionAdapter {
     /// `_current_campaign_context_payload(provider_input, include_opening_direction=...)`:
     /// bounded current Campaign State apart from private Plan preparation. Also returns the
     /// active record ids the fresh-state message carries as a (host-only) tag.
-    pub(crate) async fn current_campaign_context_payload(
+    /// Public for the Python test-suite audit's replay.
+    pub async fn current_campaign_context_payload(
         &self,
         input: &SessionProviderInput,
         include_opening_direction: bool,

@@ -210,6 +210,35 @@ def large_calls():
     ]
 
 
+def batch_cases() -> list[dict]:
+    creation = "ruleset/creation.md"
+    explicit = [{"path": creation, "offset": 7000, "limit": 8000}, {"path": "setting/lore.md", "limit": 100}]
+    invalid = [
+        [], None, "all", [{}], [{"path": "../outside"}], [{"path": creation}] * 5,
+        [{"path": creation, "limit": 32001}], [{"path": creation, "limit": 20000}] * 2,
+        [{"path": creation, "limit": True}], [{"path": creation, "offset": -1}],
+        [{"path": creation, "offset": False}], [{"path": creation}, {"path": "outside"}],
+        [{"path": creation, "action": "find", "query": "x"}],
+    ]
+    large = {str(i): "x" * 40000 for i in range(4)}
+    unavailable = {"good": "Creation rules",
+                   "bad": {"raise": {"class": "CommandRejected", "message": "Unavailable",
+                                     "code": "package_file_oversized"}},
+                   "later": "Creation rules"}
+    return [
+        {"tool": "references", "references": {
+            "paths": [creation, "setting/lore.md"],
+            "contents": {creation: "a" * 18000, "setting/lore.md": "World rules"}},
+         "calls": [{"action": "read_many", "pages": explicit}, *({"action": "read", **page} for page in explicit)]},
+        {"tool": "references", "references": {"paths": [creation], "contents": {creation: "Rules"}},
+         "calls": [{"action": "read_many", "pages": pages} for pages in invalid]},
+        {"tool": "references", "references": {"paths": list(large), "contents": large},
+         "calls": [{"action": "read_many", "pages": [{"path": path} for path in large]}]},
+        {"tool": "references", "references": {"paths": list(unavailable), "contents": unavailable},
+         "calls": [{"action": "read_many", "pages": [{"path": path} for path in unavailable]}]},
+    ]
+
+
 COPY_FILES = {"copies/existing.md": "old text" + NL}
 
 
@@ -371,6 +400,8 @@ def cases():
                    {"candidate_id": None, "setting_id": "  "}]},
         {"tool": "references", "references": REFERENCES, "calls": reference_calls()},
         {"tool": "references", "references": None, "calls": [{"action": "list"}]},
+        # Python test audit (lane 4): `test_builder_reference_batch.py`'s tables and calls.
+        *batch_cases(),
         {"tool": "references", "references": FIND_REFERENCES, "calls": find_calls()},
         {"tool": "references", "references": LARGE_REFERENCES, "calls": large_calls()},
         {"tool": "reference_copy", "references": REFERENCES, "files": COPY_FILES, "calls": copy_calls()},

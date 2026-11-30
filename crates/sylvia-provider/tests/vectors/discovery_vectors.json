@@ -953,11 +953,38 @@
 "replies": [
 {
 "status": 200,
-"hex": "7b2264617461223a205b7b226964223a20226770742d352e362d6c756e61227d2c207b226964223a20227177656e332e372d706c7573227d2c207b226964223a20226d696e696d61782d6d33227d5d7d"
+"hex": "7b2264617461223a205b7b226964223a20226770742d352e362d6c756e61227d2c207b226964223a20227177656e332e372d706c7573227d2c207b226964223a20226d696e696d61782d6d33227d2c207b226964223a202267656d696e692d66697874757265227d5d7d"
 }
 ],
 "value": {
 "models": [
+{
+"id": "gemini-fixture",
+"name": "gemini-fixture",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "gemini_generate_content",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
 {
 "id": "gpt-5.6-luna",
 "name": "gpt-5.6-luna",
@@ -1040,7 +1067,7 @@
 "documented_at": null
 }
 ],
-"total": 3,
+"total": 4,
 "offset": 0,
 "limit": 100,
 "has_more": false,
@@ -1079,11 +1106,38 @@
 "replies": [
 {
 "status": 200,
-"hex": "7b2264617461223a205b7b226964223a20226770742d352e362d6c756e61227d2c207b226964223a20227177656e332e372d706c7573227d2c207b226964223a20226d696e696d61782d6d33227d5d7d"
+"hex": "7b2264617461223a205b7b226964223a20226770742d352e362d6c756e61227d2c207b226964223a20227177656e332e372d706c7573227d2c207b226964223a20226d696e696d61782d6d33227d2c207b226964223a202267656d696e692d66697874757265227d5d7d"
 }
 ],
 "value": {
 "models": [
+{
+"id": "gemini-fixture",
+"name": "gemini-fixture",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "gemini_generate_content",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
 {
 "id": "gpt-5.6-luna",
 "name": "gpt-5.6-luna",
@@ -1166,7 +1220,7 @@
 "documented_at": null
 }
 ],
-"total": 3,
+"total": 4,
 "offset": 0,
 "limit": 100,
 "has_more": false,
@@ -5659,6 +5713,192 @@
 ]
 ],
 "body": "{\"model\":\"mistral:7b\"}"
+}
+],
+"unused_replies": 0
+},
+{
+"name": "ollama-ps-empty",
+"user": null,
+"request": {
+"preset_id": "ollama"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a202266697874757265227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b226d6f64656c73223a205b5d7d"
+},
+{
+"status": 200,
+"hex": "7b226d6f64656c5f696e666f223a207b22666978747572652e636f6e746578745f6c656e677468223a2033323736387d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "fixture",
+"name": "fixture",
+"declared_context_window": 32768,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 1,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+},
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:11434/v1/models",
+"headers": [],
+"body": ""
+},
+{
+"method": "GET",
+"url": "http://127.0.0.1:11434/api/ps",
+"headers": [],
+"body": ""
+},
+{
+"method": "POST",
+"url": "http://127.0.0.1:11434/api/show",
+"headers": [
+[
+"content-type",
+"application/json"
+]
+],
+"body": "{\"model\":\"fixture\"}"
+}
+],
+"unused_replies": 0
+},
+{
+"name": "ollama-ps-unavailable",
+"user": null,
+"request": {
+"preset_id": "ollama"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a202266697874757265227d5d7d"
+},
+{
+"status": 503,
+"hex": "7b226d6f64656c73223a205b5d7d"
+},
+{
+"status": 200,
+"hex": "7b226d6f64656c5f696e666f223a207b22666978747572652e636f6e746578745f6c656e677468223a2033323736387d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "fixture",
+"name": "fixture",
+"declared_context_window": 32768,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 1,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+},
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:11434/v1/models",
+"headers": [],
+"body": ""
+},
+{
+"method": "GET",
+"url": "http://127.0.0.1:11434/api/ps",
+"headers": [],
+"body": ""
+},
+{
+"method": "POST",
+"url": "http://127.0.0.1:11434/api/show",
+"headers": [
+[
+"content-type",
+"application/json"
+]
+],
+"body": "{\"model\":\"fixture\"}"
 }
 ],
 "unused_replies": 0

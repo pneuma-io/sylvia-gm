@@ -327,6 +327,12 @@ def stream_scenarios() -> list[dict]:
         {"name": "odd-stop", "pieces": [events({"type": "message_delta", "delta": {"stop_reason": "sideways"}})]},
         {"name": "no-message-stop", "pieces": [events(
             start, {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": "half"}})]},
+        # Python test audit: an empty or start-only stream is incomplete; a stop after the start
+        # completes it.
+        {"name": "empty", "pieces": [b""]},
+        {"name": "start-only", "pieces": [events(start)]},
+        {"name": "ping-start-only", "pieces": [events(("ping", {"type": "ping"}), start)]},
+        {"name": "start-stop", "pieces": [events(start, {"type": "message_stop"})]},
         {"name": "error-event", "pieces": [events(
             start, ("error", {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}))]},
         {"name": "error-event-text", "pieces": [events(("error", "plain failure"))]},

@@ -787,6 +787,44 @@
    },
    "metadata": {
     "reasoning_fields": {
+     "reasoning_content": "r"
+    }
+   },
+   "required": false,
+   "outcome": {
+    "result": {
+     "role": "assistant",
+     "content": "x",
+     "tool_calls": [
+      {
+       "id": "c1",
+       "function": {
+        "name": "roll",
+        "arguments": "{\"n\": 1}"
+       }
+      }
+     ],
+     "reasoning_content": "r"
+    }
+   }
+  },
+  {
+   "message": {
+    "role": "assistant",
+    "content": "x",
+    "reasoning_content": "old",
+    "tool_calls": [
+     {
+      "id": "c1",
+      "function": {
+       "name": "roll",
+       "arguments": "{\"n\": 1}"
+      }
+     }
+    ]
+   },
+   "metadata": {
+    "reasoning_fields": {
      "other": "r"
     }
    },
@@ -1477,6 +1515,156 @@
     "provider_mode": "api",
     "transport": "responses",
     "provider_model_id": "deepseek-chat",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": false,
+   "result": false
+  },
+  {
+   "model": {
+    "id": "openai_compat/kimi-k3",
+    "name": "kimi-k3",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "kimi-k3",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": true,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/kimi-k3",
+    "name": "kimi-k3",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "kimi-k3",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": false,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/kimi-k2.7-code-highspeed",
+    "name": "kimi-k2.7-code-highspeed",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "kimi-k2.7-code-highspeed",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": true,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/kimi-k2.7-code-highspeed",
+    "name": "kimi-k2.7-code-highspeed",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "kimi-k2.7-code-highspeed",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": false,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/kimi-k2.6",
+    "name": "kimi-k2.6",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "kimi-k2.6",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": true,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/kimi-k2.6",
+    "name": "kimi-k2.6",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "kimi-k2.6",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": false,
+   "result": false
+  },
+  {
+   "model": {
+    "id": "openai_compat/deepseek-v4",
+    "name": "deepseek-v4",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "deepseek-v4",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": true,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/deepseek-v4",
+    "name": "deepseek-v4",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "deepseek-v4",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": false,
+   "result": false
+  },
+  {
+   "model": {
+    "id": "openai_compat/glm-4.7",
+    "name": "glm-4.7",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "glm-4.7",
+    "context_window": null,
+    "max_output_tokens": 4096
+   },
+   "has_tools": true,
+   "result": true
+  },
+  {
+   "model": {
+    "id": "openai_compat/glm-4.7",
+    "name": "glm-4.7",
+    "provider_name": "openai_compat",
+    "provider_key": "openai_compat",
+    "provider_mode": "api",
+    "transport": "chat_completions",
+    "provider_model_id": "glm-4.7",
     "context_window": null,
     "max_output_tokens": 4096
    },

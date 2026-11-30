@@ -115,6 +115,21 @@ def scenarios():
     yield "output_limit_exhausted", {}, [
         ["Longer", [[{"content": "a"}, {"finish_reason": "length"}]] * 4],
     ]
+    # Python test audit (lane 4, `test_builder_tool_budget.py`): a call cut off inside its
+    # arguments never runs and the Builder goes on in smaller steps; a completed response renews
+    # the cut-off allowance.
+    cut = [call(0, "cut", "write_file", '{"path": "big.md", "content": "Too lo'), {"finish_reason": "length"}]
+    yield "audit_cut_off_call", {}, [
+        ["Write it", [cut,
+                      [call(0, "first", "write_file", args({"path": "part-one.md", "content": "Part one."})), STOP],
+                      [call(0, "second", "write_file", args({"path": "part-two.md", "content": "Part two."})), STOP],
+                      [{"content": "Done."}, STOP]]],
+    ]
+    limit = AgentRunner.MAX_OUTPUT_LIMIT_CONTINUATIONS
+    yield "audit_renewed_allowance", {}, [
+        ["Keep going", [cut] * limit + [[call(0, "read", "read_file", args({"path": "notes.md"})), STOP]]
+         + [cut] * limit + [[{"content": "Finished."}, STOP]]],
+    ]
     yield "raised_output_limit", {}, [
         ["Raise", [[{"content": "partial"}, {"raise": "output_limit"}], [{"content": "after"}, STOP]]],
     ]
@@ -173,6 +188,12 @@ def scenarios():
         {"role": "tool", "tool_call_id": "h1", "content": "{}"},
     ]}, [
         ["Now", [[{"content": "Now."}, STOP]]],
+    ]
+    # Python test audit (lane 4, `test_builder_response_budget.py`): more than fifty saved
+    # messages are all kept and sent.
+    yield "audit_long_history", {"initial_history": [
+        {"role": "user" if n % 2 == 0 else "assistant", "content": f"Decision {n}"} for n in range(60)]}, [
+        ["Continue.", [[{"content": "Continued."}, STOP]]],
     ]
     yield "untrusted_prompt", {"trusted": False, "override": "Please be brief."}, [
         ["Hi", [[{"content": "Hi."}, STOP]]],

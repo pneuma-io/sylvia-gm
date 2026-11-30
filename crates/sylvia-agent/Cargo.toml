@@ -35,6 +35,8 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 
 [dev-dependencies]
+# The Python test-suite audit's turn vectors are stored gzipped.
+flate2.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
 
 [lints]

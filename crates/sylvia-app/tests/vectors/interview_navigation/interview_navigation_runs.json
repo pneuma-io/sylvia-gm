@@ -357,6 +357,90 @@
       "code": "command_rejected",
       "message": "Character completion needs the selected Campaign Plan"
      }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "launch-player_character-0",
+      "purpose": "player_character",
+      "expected_construction_revision": 4,
+      "visible_answer": "New Character",
+      "child_session_id": "player_character-chat-0"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "player_character-chat-0",
+       "purpose": "player_character",
+       "current_step": "participants",
+       "status": "independent",
+       "construction_revision": 4
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "launch-player_character-1",
+      "purpose": "player_character",
+      "expected_construction_revision": 4,
+      "visible_answer": "New Character",
+      "child_session_id": "player_character-chat-1"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "player_character-chat-1",
+       "purpose": "player_character",
+       "current_step": "participants",
+       "status": "independent",
+       "construction_revision": 4
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "launch-companion-0",
+      "purpose": "companion",
+      "expected_construction_revision": 4,
+      "visible_answer": "New Companion",
+      "child_session_id": "companion-chat-0"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "companion-chat-0",
+       "purpose": "companion",
+       "current_step": "participants",
+       "status": "independent",
+       "construction_revision": 4
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "launch",
+      "operation_id": "launch-companion-1",
+      "purpose": "companion",
+      "expected_construction_revision": 4,
+      "visible_answer": "New Companion",
+      "child_session_id": "companion-chat-1"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "parent_session_id": "interview",
+       "child_session_id": "companion-chat-1",
+       "purpose": "companion",
+       "current_step": "participants",
+       "status": "independent",
+       "construction_revision": 4
+      }
+     }
     }
    ]
   },

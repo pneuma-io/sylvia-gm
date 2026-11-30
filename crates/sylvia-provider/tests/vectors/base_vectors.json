@@ -39224,6 +39224,22 @@
   [
    "The context exceeded the limit",
    true
+  ],
+  [
+   "Unknown parameter: max_tokens",
+   false
+  ],
+  [
+   "Invalid JSON schema maxLength",
+   false
+  ],
+  [
+   "maximum context length exceeded",
+   true
+  ],
+  [
+   "prompt is too long",
+   true
   ]
  ],
  "tool_deltas": [
@@ -39739,6 +39755,13 @@
   {
    "config": "default",
    "attempt": 1,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 1,
    "unit": 0.5,
    "retry_after": null,
    "delay": 1.125
@@ -39774,6 +39797,13 @@
   {
    "config": "default",
    "attempt": 1,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 1,
    "unit": 0.999,
    "retry_after": null,
    "delay": 1.24975
@@ -39805,6 +39835,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 1,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "default",
@@ -39844,6 +39881,13 @@
   {
    "config": "default",
    "attempt": 2,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 2,
    "unit": 0.5,
    "retry_after": null,
    "delay": 2.25
@@ -39879,6 +39923,13 @@
   {
    "config": "default",
    "attempt": 2,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 2,
    "unit": 0.999,
    "retry_after": null,
    "delay": 2.4995
@@ -39910,6 +39961,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 2,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "default",
@@ -39949,6 +40007,13 @@
   {
    "config": "default",
    "attempt": 3,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 3,
    "unit": 0.5,
    "retry_after": null,
    "delay": 4.5
@@ -39984,6 +40049,13 @@
   {
    "config": "default",
    "attempt": 3,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 3,
    "unit": 0.999,
    "retry_after": null,
    "delay": 4.999
@@ -40015,6 +40087,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 3,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "default",
@@ -40054,6 +40133,13 @@
   {
    "config": "default",
    "attempt": 4,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 4,
    "unit": 0.5,
    "retry_after": null,
    "delay": 9.0
@@ -40089,6 +40175,13 @@
   {
    "config": "default",
    "attempt": 4,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 4,
    "unit": 0.999,
    "retry_after": null,
    "delay": 9.998
@@ -40120,6 +40213,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 4,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "default",
@@ -40159,6 +40259,13 @@
   {
    "config": "default",
    "attempt": 5,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 5,
    "unit": 0.5,
    "retry_after": null,
    "delay": 18.0
@@ -40190,6 +40297,13 @@
    "unit": 0.5,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 5,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "default",
@@ -40228,6 +40342,13 @@
   },
   {
    "config": "default",
+   "attempt": 5,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
    "attempt": 6,
    "unit": 0.0,
    "retry_after": null,
@@ -40264,6 +40385,13 @@
   {
    "config": "default",
    "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 6,
    "unit": 0.5,
    "retry_after": null,
    "delay": 33.75
@@ -40299,6 +40427,13 @@
   {
    "config": "default",
    "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 6,
    "unit": 0.999,
    "retry_after": null,
    "delay": 37.4925
@@ -40330,6 +40465,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "default",
@@ -40369,6 +40511,13 @@
   {
    "config": "default",
    "attempt": 7,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 7,
    "unit": 0.5,
    "retry_after": null,
    "delay": 33.75
@@ -40404,6 +40553,13 @@
   {
    "config": "default",
    "attempt": 7,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "default",
+   "attempt": 7,
    "unit": 0.999,
    "retry_after": null,
    "delay": 37.4925
@@ -40435,6 +40591,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "default",
+   "attempt": 7,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
@@ -40474,6 +40637,13 @@
   {
    "config": "opencode_go",
    "attempt": 1,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 1,
    "unit": 0.5,
    "retry_after": null,
    "delay": 2.25
@@ -40509,6 +40679,13 @@
   {
    "config": "opencode_go",
    "attempt": 1,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 1,
    "unit": 0.999,
    "retry_after": null,
    "delay": 2.4995
@@ -40540,6 +40717,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 1,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
@@ -40579,6 +40763,13 @@
   {
    "config": "opencode_go",
    "attempt": 2,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 2,
    "unit": 0.5,
    "retry_after": null,
    "delay": 4.5
@@ -40614,6 +40805,13 @@
   {
    "config": "opencode_go",
    "attempt": 2,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 2,
    "unit": 0.999,
    "retry_after": null,
    "delay": 4.999
@@ -40645,6 +40843,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 2,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
@@ -40684,6 +40889,13 @@
   {
    "config": "opencode_go",
    "attempt": 3,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 3,
    "unit": 0.5,
    "retry_after": null,
    "delay": 9.0
@@ -40715,6 +40927,13 @@
    "unit": 0.5,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 3,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
@@ -40753,6 +40972,13 @@
   },
   {
    "config": "opencode_go",
+   "attempt": 3,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
    "attempt": 4,
    "unit": 0.0,
    "retry_after": null,
@@ -40789,6 +41015,13 @@
   {
    "config": "opencode_go",
    "attempt": 4,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 4,
    "unit": 0.5,
    "retry_after": null,
    "delay": 16.875
@@ -40824,6 +41057,13 @@
   {
    "config": "opencode_go",
    "attempt": 4,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 4,
    "unit": 0.999,
    "retry_after": null,
    "delay": 18.74625
@@ -40855,6 +41095,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 4,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
@@ -40894,6 +41141,13 @@
   {
    "config": "opencode_go",
    "attempt": 5,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 5,
    "unit": 0.5,
    "retry_after": null,
    "delay": 16.875
@@ -40929,6 +41183,13 @@
   {
    "config": "opencode_go",
    "attempt": 5,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 5,
    "unit": 0.999,
    "retry_after": null,
    "delay": 18.74625
@@ -40963,118 +41224,146 @@
   },
   {
    "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": null,
-   "delay": 15.0
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": -1.0,
-   "delay": 15.0
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": "inf",
-   "delay": 15.0
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": null,
-   "delay": 16.875
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": -1.0,
-   "delay": 16.875
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": "inf",
-   "delay": 16.875
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
+   "attempt": 5,
    "unit": 0.999,
-   "retry_after": null,
-   "delay": 18.74625
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
    "attempt": 6,
-   "unit": 0.999,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": -1.0,
-   "delay": 18.74625
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": "inf",
-   "delay": 18.74625
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "opencode_go",
-   "attempt": 7,
    "unit": 0.0,
    "retry_after": null,
    "delay": 15.0
   },
   {
    "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": -1.0,
+   "delay": 15.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": "inf",
+   "delay": 15.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": null,
+   "delay": 16.875
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": -1.0,
+   "delay": 16.875
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": "inf",
+   "delay": 16.875
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": null,
+   "delay": 18.74625
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": -1.0,
+   "delay": 18.74625
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": "inf",
+   "delay": 18.74625
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 7,
+   "unit": 0.0,
+   "retry_after": null,
+   "delay": 15.0
+  },
+  {
+   "config": "opencode_go",
    "attempt": 7,
    "unit": 0.0,
    "retry_after": 2.5,
@@ -41100,6 +41389,13 @@
    "unit": 0.0,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 7,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "opencode_go",
@@ -41139,6 +41435,13 @@
   {
    "config": "opencode_go",
    "attempt": 7,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 7,
    "unit": 0.999,
    "retry_after": null,
    "delay": 18.74625
@@ -41170,6 +41473,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "opencode_go",
+   "attempt": 7,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41209,6 +41519,13 @@
   {
    "config": "openrouter",
    "attempt": 1,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 1,
    "unit": 0.5,
    "retry_after": null,
    "delay": 1.125
@@ -41244,6 +41561,13 @@
   {
    "config": "openrouter",
    "attempt": 1,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 1,
    "unit": 0.999,
    "retry_after": null,
    "delay": 1.24975
@@ -41275,6 +41599,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 1,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41314,6 +41645,13 @@
   {
    "config": "openrouter",
    "attempt": 2,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 2,
    "unit": 0.5,
    "retry_after": null,
    "delay": 2.25
@@ -41349,6 +41687,13 @@
   {
    "config": "openrouter",
    "attempt": 2,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 2,
    "unit": 0.999,
    "retry_after": null,
    "delay": 2.4995
@@ -41380,6 +41725,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 2,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41419,6 +41771,13 @@
   {
    "config": "openrouter",
    "attempt": 3,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 3,
    "unit": 0.5,
    "retry_after": null,
    "delay": 4.5
@@ -41454,6 +41813,13 @@
   {
    "config": "openrouter",
    "attempt": 3,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 3,
    "unit": 0.999,
    "retry_after": null,
    "delay": 4.999
@@ -41485,6 +41851,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 3,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41524,6 +41897,13 @@
   {
    "config": "openrouter",
    "attempt": 4,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 4,
    "unit": 0.5,
    "retry_after": null,
    "delay": 9.0
@@ -41559,6 +41939,13 @@
   {
    "config": "openrouter",
    "attempt": 4,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 4,
    "unit": 0.999,
    "retry_after": null,
    "delay": 9.998
@@ -41590,6 +41977,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 4,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41629,6 +42023,13 @@
   {
    "config": "openrouter",
    "attempt": 5,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 5,
    "unit": 0.5,
    "retry_after": null,
    "delay": 18.0
@@ -41660,6 +42061,13 @@
    "unit": 0.5,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 5,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41698,6 +42106,13 @@
   },
   {
    "config": "openrouter",
+   "attempt": 5,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
    "attempt": 6,
    "unit": 0.0,
    "retry_after": null,
@@ -41734,6 +42149,13 @@
   {
    "config": "openrouter",
    "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 6,
    "unit": 0.5,
    "retry_after": null,
    "delay": 33.75
@@ -41769,6 +42191,13 @@
   {
    "config": "openrouter",
    "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 6,
    "unit": 0.999,
    "retry_after": null,
    "delay": 37.4925
@@ -41800,6 +42229,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "openrouter",
@@ -41839,6 +42275,13 @@
   {
    "config": "openrouter",
    "attempt": 7,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 7,
    "unit": 0.5,
    "retry_after": null,
    "delay": 33.75
@@ -41874,6 +42317,13 @@
   {
    "config": "openrouter",
    "attempt": 7,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 7,
    "unit": 0.999,
    "retry_after": null,
    "delay": 37.4925
@@ -41905,6 +42355,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "openrouter",
+   "attempt": 7,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
@@ -41944,6 +42401,13 @@
   {
    "config": "anthropic",
    "attempt": 1,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 1,
    "unit": 0.5,
    "retry_after": null,
    "delay": 5.625
@@ -41979,6 +42443,13 @@
   {
    "config": "anthropic",
    "attempt": 1,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 1,
    "unit": 0.999,
    "retry_after": null,
    "delay": 6.24875
@@ -42010,6 +42481,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 1,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
@@ -42049,6 +42527,13 @@
   {
    "config": "anthropic",
    "attempt": 2,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 2,
    "unit": 0.5,
    "retry_after": null,
    "delay": 11.25
@@ -42084,6 +42569,13 @@
   {
    "config": "anthropic",
    "attempt": 2,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 2,
    "unit": 0.999,
    "retry_after": null,
    "delay": 12.4975
@@ -42115,6 +42607,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 2,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
@@ -42154,6 +42653,13 @@
   {
    "config": "anthropic",
    "attempt": 3,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 3,
    "unit": 0.5,
    "retry_after": null,
    "delay": 22.5
@@ -42189,6 +42695,13 @@
   {
    "config": "anthropic",
    "attempt": 3,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 3,
    "unit": 0.999,
    "retry_after": null,
    "delay": 24.995
@@ -42220,6 +42733,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 3,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
@@ -42259,6 +42779,13 @@
   {
    "config": "anthropic",
    "attempt": 4,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 4,
    "unit": 0.5,
    "retry_after": null,
    "delay": 45.0
@@ -42290,6 +42817,13 @@
    "unit": 0.5,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 4,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
@@ -42328,6 +42862,13 @@
   },
   {
    "config": "anthropic",
+   "attempt": 4,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
    "attempt": 5,
    "unit": 0.0,
    "retry_after": null,
@@ -42364,6 +42905,13 @@
   {
    "config": "anthropic",
    "attempt": 5,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 5,
    "unit": 0.5,
    "retry_after": null,
    "delay": 67.5
@@ -42399,6 +42947,13 @@
   {
    "config": "anthropic",
    "attempt": 5,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 5,
    "unit": 0.999,
    "retry_after": null,
    "delay": 74.985
@@ -42433,118 +42988,146 @@
   },
   {
    "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": null,
-   "delay": 60.0
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": -1.0,
-   "delay": 60.0
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": "inf",
-   "delay": 60.0
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": null,
-   "delay": 67.5
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": -1.0,
-   "delay": 67.5
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": "inf",
-   "delay": 67.5
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
+   "attempt": 5,
    "unit": 0.999,
-   "retry_after": null,
-   "delay": 74.985
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
    "attempt": 6,
-   "unit": 0.999,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": -1.0,
-   "delay": 74.985
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": "inf",
-   "delay": 74.985
-  },
-  {
-   "config": "anthropic",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "anthropic",
-   "attempt": 7,
    "unit": 0.0,
    "retry_after": null,
    "delay": 60.0
   },
   {
    "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": -1.0,
+   "delay": 60.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": "inf",
+   "delay": 60.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": null,
+   "delay": 67.5
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": -1.0,
+   "delay": 67.5
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": "inf",
+   "delay": 67.5
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": null,
+   "delay": 74.985
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": -1.0,
+   "delay": 74.985
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": "inf",
+   "delay": 74.985
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 7,
+   "unit": 0.0,
+   "retry_after": null,
+   "delay": 60.0
+  },
+  {
+   "config": "anthropic",
    "attempt": 7,
    "unit": 0.0,
    "retry_after": 2.5,
@@ -42570,6 +43153,13 @@
    "unit": 0.0,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 7,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "anthropic",
@@ -42609,6 +43199,13 @@
   {
    "config": "anthropic",
    "attempt": 7,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 7,
    "unit": 0.999,
    "retry_after": null,
    "delay": 74.985
@@ -42640,6 +43237,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "anthropic",
+   "attempt": 7,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -42679,6 +43283,13 @@
   {
    "config": "ollama",
    "attempt": 1,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 1,
    "unit": 0.5,
    "retry_after": null,
    "delay": 0.5625
@@ -42714,6 +43325,13 @@
   {
    "config": "ollama",
    "attempt": 1,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 1,
    "unit": 0.999,
    "retry_after": null,
    "delay": 0.624875
@@ -42745,6 +43363,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 1,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -42784,6 +43409,13 @@
   {
    "config": "ollama",
    "attempt": 2,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 2,
    "unit": 0.5,
    "retry_after": null,
    "delay": 0.84375
@@ -42815,6 +43447,13 @@
    "unit": 0.5,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 2,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -42853,6 +43492,13 @@
   },
   {
    "config": "ollama",
+   "attempt": 2,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
    "attempt": 3,
    "unit": 0.0,
    "retry_after": null,
@@ -42885,6 +43531,13 @@
    "unit": 0.0,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 3,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -42924,6 +43577,13 @@
   {
    "config": "ollama",
    "attempt": 3,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 3,
    "unit": 0.999,
    "retry_after": null,
    "delay": 1.40596875
@@ -42955,6 +43615,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 3,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -42994,6 +43661,13 @@
   {
    "config": "ollama",
    "attempt": 4,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 4,
    "unit": 0.5,
    "retry_after": null,
    "delay": 1.8984375
@@ -43029,6 +43703,13 @@
   {
    "config": "ollama",
    "attempt": 4,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 4,
    "unit": 0.999,
    "retry_after": null,
    "delay": 2.108953125
@@ -43060,6 +43741,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 4,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -43099,6 +43787,13 @@
   {
    "config": "ollama",
    "attempt": 5,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 5,
    "unit": 0.5,
    "retry_after": null,
    "delay": 2.84765625
@@ -43134,6 +43829,13 @@
   {
    "config": "ollama",
    "attempt": 5,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 5,
    "unit": 0.999,
    "retry_after": null,
    "delay": 3.1634296875
@@ -43165,6 +43867,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 5,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -43204,6 +43913,13 @@
   {
    "config": "ollama",
    "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 6,
    "unit": 0.5,
    "retry_after": null,
    "delay": 4.271484375
@@ -43239,6 +43955,13 @@
   {
    "config": "ollama",
    "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 6,
    "unit": 0.999,
    "retry_after": null,
    "delay": 4.74514453125
@@ -43270,6 +43993,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "ollama",
@@ -43309,6 +44039,13 @@
   {
    "config": "ollama",
    "attempt": 7,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 7,
    "unit": 0.5,
    "retry_after": null,
    "delay": 5.625
@@ -43344,6 +44081,13 @@
   {
    "config": "ollama",
    "attempt": 7,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 7,
    "unit": 0.999,
    "retry_after": null,
    "delay": 6.24875
@@ -43375,6 +44119,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "ollama",
+   "attempt": 7,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
@@ -43414,6 +44165,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 1,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 1,
    "unit": 0.5,
    "retry_after": null,
    "delay": 1.125
@@ -43449,6 +44207,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 1,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 1,
    "unit": 0.999,
    "retry_after": null,
    "delay": 1.24975
@@ -43480,6 +44245,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 1,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
@@ -43519,6 +44291,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 2,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 2,
    "unit": 0.5,
    "retry_after": null,
    "delay": 2.25
@@ -43554,6 +44333,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 2,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 2,
    "unit": 0.999,
    "retry_after": null,
    "delay": 2.4995
@@ -43585,6 +44371,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 2,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
@@ -43624,6 +44417,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 3,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 3,
    "unit": 0.5,
    "retry_after": null,
    "delay": 4.5
@@ -43659,6 +44459,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 3,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 3,
    "unit": 0.999,
    "retry_after": null,
    "delay": 4.999
@@ -43690,6 +44497,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 3,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
@@ -43729,6 +44543,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 4,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 4,
    "unit": 0.5,
    "retry_after": null,
    "delay": 9.0
@@ -43760,6 +44581,13 @@
    "unit": 0.5,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 4,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
@@ -43798,6 +44626,13 @@
   },
   {
    "config": "sylvia_cloud",
+   "attempt": 4,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
    "attempt": 5,
    "unit": 0.0,
    "retry_after": null,
@@ -43834,6 +44669,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 5,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 5,
    "unit": 0.5,
    "retry_after": null,
    "delay": 16.875
@@ -43869,6 +44711,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 5,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 5,
    "unit": 0.999,
    "retry_after": null,
    "delay": 18.74625
@@ -43903,118 +44752,146 @@
   },
   {
    "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": null,
-   "delay": 15.0
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": -1.0,
-   "delay": 15.0
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": "inf",
-   "delay": 15.0
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.0,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": null,
-   "delay": 16.875
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": -1.0,
-   "delay": 16.875
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": "inf",
-   "delay": 16.875
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.5,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
+   "attempt": 5,
    "unit": 0.999,
-   "retry_after": null,
-   "delay": 18.74625
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
    "attempt": 6,
-   "unit": 0.999,
-   "retry_after": 2.5,
-   "delay": 2.5
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": -1.0,
-   "delay": 18.74625
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": "inf",
-   "delay": 18.74625
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 6,
-   "unit": 0.999,
-   "retry_after": 0.0,
-   "delay": 0.0
-  },
-  {
-   "config": "sylvia_cloud",
-   "attempt": 7,
    "unit": 0.0,
    "retry_after": null,
    "delay": 15.0
   },
   {
    "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": -1.0,
+   "delay": 15.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": "inf",
+   "delay": 15.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": null,
+   "delay": 16.875
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": -1.0,
+   "delay": 16.875
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": "inf",
+   "delay": 16.875
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": null,
+   "delay": 18.74625
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 2.5,
+   "delay": 2.5
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": -1.0,
+   "delay": 18.74625
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": "inf",
+   "delay": 18.74625
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 0.0,
+   "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 6,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 7,
+   "unit": 0.0,
+   "retry_after": null,
+   "delay": 15.0
+  },
+  {
+   "config": "sylvia_cloud",
    "attempt": 7,
    "unit": 0.0,
    "retry_after": 2.5,
@@ -44040,6 +44917,13 @@
    "unit": 0.0,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 7,
+   "unit": 0.0,
+   "retry_after": 75.0,
+   "delay": 75.0
   },
   {
    "config": "sylvia_cloud",
@@ -44079,6 +44963,13 @@
   {
    "config": "sylvia_cloud",
    "attempt": 7,
+   "unit": 0.5,
+   "retry_after": 75.0,
+   "delay": 75.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 7,
    "unit": 0.999,
    "retry_after": null,
    "delay": 18.74625
@@ -44110,6 +45001,13 @@
    "unit": 0.999,
    "retry_after": 0.0,
    "delay": 0.0
+  },
+  {
+   "config": "sylvia_cloud",
+   "attempt": 7,
+   "unit": 0.999,
+   "retry_after": 75.0,
+   "delay": 75.0
   }
  ],
  "retry_configs": {
