@@ -1073,7 +1073,7 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 
 ### Evidence codes (each read)
 
-- MECH: lane 2's `package_mechanic_runs` (`sylvia-app/tests/package_mechanic_runs.rs`): every MechanicContext the test's actions gave the packaged mechanic, the whole outcome (result, mutations, consequences, choice, card, label) compared. SPATIAL, EXEC, SURF, PLAYER, VALID, DIRECT: lane 2's other recordings (README).
+- MECH: lane 2's `package_mechanic_runs` (`sylvia-app/tests/package_mechanic_runs.rs`, `every_recorded_package_mechanic_context_runs_as_python`, over `crates/sylvia-app/tests/vectors/package_mechanic_runs.json.gz`; 5,760 contexts, test-edited runtimes kept as line patches of the shipped runtime): every MechanicContext the test's actions gave the packaged mechanic, the whole outcome (result, mutations, consequences, choice, card, label) compared. SPATIAL, EXEC, SURF, PLAYER, VALID, DIRECT: lane 2's other recordings (README).
 - ACT: `sylvia-app/tests/action_execution.rs` (every step of Python's execute_action on Riichi, receipts or refusals with MechanicsRejected details, final database row for row) and `sylvia-store/tests/actions.rs` (each operation on a reopened store, database dumps): commit, refusal writes nothing, exact replay returns the same receipt, a fresh owner replays the durable key.
 - CHOICE: `choice_resolution.rs` (execute_action and resolve_mechanics_choice on the F3 clockwork package, one- and two-choice campaigns), `player_choice.rs`.
 - SNAP: `snapshots.rs` (snapshot, model_context_snapshot and display reads on eight Python-made profiles).
@@ -1111,7 +1111,7 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 | --- | --- | --- |
 | Recipient preflight keeps engine and caller ownership; every implemented spell and root keeps its recipient invariant; non-creature routes; all top-level refusals before effects (4) | C | EXEC 96, 702, 4, 1. |
 | Recipient-contract derivation from runtime bindings, call time and family normalization (2) | NA | `scripts/srd_lite_recipient_contract` is build tooling; the port reads the built runtime. |
-| Casts through the real roots: staged caller-selected recipients refuse before spending; baseline-accepted casts in both packages; staged combat range owned by saved geometry; group recipients need no scalar range; named failures give a safe refusal or valid no-op; somatic component refused; range refusals name scene inputs; a cast at a character without saved statistics is refused with a reason (8) | C (8 contexts of the baseline test not kept: lane 2 to confirm) | MECH 12, 14, 12, 1, 1, 1, 3, 1; SPATIAL 3, 52, 16; ACT (no state change). |
+| Casts through the real roots: staged caller-selected recipients refuse before spending; baseline-accepted casts in both packages; staged combat range owned by saved geometry; group recipients need no scalar range; named failures give a safe refusal or valid no-op; somatic component refused; range refusals name scene inputs; a cast at a character without saved statistics is refused with a reason (8) | C | MECH (every context kept, the baseline casts' test-edited runtimes as line patches of the shipped runtime); SPATIAL; ACT (no state change). |
 | The advertised healing flow and the other-creature touch refusal correct once and then commit the exact effects (2) | C (engine) / lane 4 (the correction) | MECH 2 + 2; the model's one correction is the provider session's. |
 | Missing derivation source names the input; spell display names and exact participant fill keep authorization (2) | C (lane 4) | `sylvia-agent/tests/tool_batch_vectors.rs` arguments cases (`mechanics_derivation_source_missing`; "spell by name", "spell with dashes", "caster from its state", "caster already given", "caster state unknown"). |
 | Permanent refusal = a first unconditional literal-false require only (1) | C part / GAP P2 (closed) | CAT "permanently refused" (first require false, with a tail); `audit_rules_update` retire-conditional, retire-later. Not reached: the bare stub and the nested `if`: add to the catalog-tool generator. |
@@ -1159,7 +1159,7 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 
 | Group | Class | Evidence |
 | --- | --- | --- |
-| Darkvision, Sleep shake, Speak with Animals and Alter Self follow-ups act on the actual saved source (4) | C (one context each not kept: lane 2 to confirm) | MECH 14, SPATIAL 9. |
+| Darkvision, Sleep shake, Speak with Animals and Alter Self follow-ups act on the actual saved source (4) | C | MECH 14 (every context kept, outcomes included), SPATIAL 9. The execution recording's one skip per test is the test's own observer around `execute_tool` re-reporting those same mechanic calls, not a missing context (lane 2). |
 
 ### test_native_monk_advancement_contract.py (2)
 
@@ -1266,14 +1266,14 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 
 | File (tests) | Class | Evidence |
 | --- | --- | --- |
-| test_srd_disciplined_survivor.py (12) | C (4 contexts not kept, among them every one of `test_current_native_public_owner_reopens_each_answer_and_retries_once`: lane 2 to confirm) | MECH 73, SPATIAL 32; CHOICE; ACT. |
+| test_srd_disciplined_survivor.py (12) | C | MECH 83 (every context kept, the reopen/retry test's edited runtime as a line patch), SPATIAL 32; CHOICE; ACT. |
 | test_srd_equipment.py (35 of 38) | C | MECH 146, SPATIAL 91; ACT (reopen); CHOICE (style confirmations). |
 | test_srd_falling.py (9), test_srd_initiative_recovery.py (6), test_srd_lite_combat_window_guarantee.py (1), test_srd_lite_defense_boundaries.py (4), test_srd_lite_defenses.py (12) | C | MECH 34, 28, 2,543, 52, 144; SPATIAL 16, 4,818, 65, 161; ACT; BOUND. |
 | test_srd_lite_foundation.py (21 of 23), test_srd_lite_insect_zone.py (1), test_srd_lite_launch_direct.py (2), test_srd_lite_offensive_acquisition_incremental.py (1), test_srd_lite_progression_cantrips_c.py (1), test_srd_lite_ray_reactions.py (5), test_srd_lite_spare_dying_incremental.py (2), test_srd_lite_travel_support.py (2), test_srd_lite_true_strike_progression.py (1), test_srd_lite_utility_support.py (5) | C | MECH 221, 35, 47, 9, 37, 30, 19, 19, 18, 69; SPATIAL as recorded; ACT; CHOICE. |
-| test_srd_lite_locked_window_recovery.py (5) | C (2 contexts not kept: lane 2 to confirm) | MECH 17, SPATIAL 35; ACT. |
+| test_srd_lite_locked_window_recovery.py (5) | C | MECH 31 (every context kept, the lite-0.3.28 runtime as a line patch), SPATIAL 35; ACT. |
 | test_srd_martial_arts.py (23 of 24), test_srd_npc_spell_casting.py (8), test_srd_opportunity_attacks.py (7), test_srd_public_spell_casting.py (7), test_srd_reaction_spells.py (11 of 12), test_srd_reaction_windows.py (6), test_srd_rest_lifecycle.py (6), test_srd_scene_relations.py (6), test_srd_second_wind.py (5), test_srd_self_restoration.py (8) | C | MECH 107, 45, 29, 23, 56, 17, 60, 17, 6, 33; SPATIAL as recorded; ACT; BOUND (reaction windows). |
 | test_srd_spell_advancement.py (11), test_srd_spell_grant_uses.py (7), test_srd_spell_grants.py (8 of 9), test_srd_spell_materials.py (11), test_srd_spell_object_content.py (2), test_srd_spell_preparation.py (5), test_srd_spell_secondary_effects.py (4), test_srd_spell_wave3_information.py (11), test_srd_stunning_strike.py (7), test_srd_unarmed_creatures.py (6), test_srd_wholeness_of_body.py (6 of 7) | C | MECH 54, 28, 35, 25, 9, 38, 446, 35, 56, 14, 30; SPATIAL as recorded; ACT; CHOICE. |
-| test_srd_superior_defense.py (15) | C (10 contexts not kept: lane 2 to confirm) | MECH 103, SPATIAL 12; ACT. |
+| test_srd_superior_defense.py (15) | C | MECH 129 (every context kept), SPATIAL 12; ACT. |
 | test_srd_extended_casting.py (1 of 3), test_srd_size_rank_contract.py (3 of 5), test_srd_movement_preview_route.py (3 of 6) | C | MECH 2, 42, 19; PLAYER 3, 22; SPATIAL 4, 37, 527; SURF 12, 57; ACT. |
 
 ### Remaining single situations in those files
@@ -1314,4 +1314,4 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 - P9 closed in a separate follow-up change (not in this PR): the TD native panel controls executed by the Rust owner.
 - Retained Alpha4 (0.3.15) catalog: with gap U.
 - Lane 4's subjects: sent to lane 4 with the exact test names.
-- Contexts lane 2's recording did not keep: lane 2 to confirm.
+- Skipped contexts: none left. Lane 2's package_mechanic_runs (5,760 cases) keeps every context, test-edited runtimes over 2 MiB as line patches of the shipped runtime, all replayed identically in Rust; test_native_followups' execution skips are a duplicate view of kept mechanic calls.
