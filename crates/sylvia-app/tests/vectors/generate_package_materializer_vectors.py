@@ -12,6 +12,9 @@ casefold alike), so one file serves both, and rerunning on either must leave it 
 Each script runs in a fresh workspace: file steps set up the Builder's `ruleset-draft/`, then
 `materialize`, `export` and `install_id` steps record their outcomes. A materialized archive is
 recorded by its SHA-256, length and closure; a failure by its class, text, diagnostics and code.
+The `state_*` descriptor cases are `test_plan_state_admission`'s host contract: a required state
+declaration with and without `required_starting_state.v1`, a required one weakened to any object,
+a declaration without `starting_state_validation.v1`, and one whose schema is an external `$ref`.
 File contents are written from `bases`: the small Ruleset source of the ruleset-source vectors,
 its compiled descriptor, and its compiled payloads.
 This script is reference tooling for the port and is retired with the Python source.
@@ -149,6 +152,26 @@ def run(base: Path, steps: list) -> list:
     return recorded
 
 
+def state_cases(descriptor_case) -> dict:
+    """The required-state host contract on the small descriptor (lane 1 test audit, gap AC)."""
+    requires = DESCRIPTOR["compatibility"]["requires"]
+    assert "starting_state_validation.v1" in requires and "required_starting_state.v1" not in requires
+    with_required = sorted({*requires, "required_starting_state.v1"})
+    required = ["set", ["state_schemas", 0, "required"], True]
+    return {
+        "state_required_without_feature": descriptor_case([required]),
+        "state_required_with_feature": descriptor_case([required, ["set", ["compatibility", "requires"], with_required]]),
+        "state_required_weakened": descriptor_case([required, ["set", ["compatibility", "requires"], with_required],
+                                                    ["set", ["state_schemas", 0, "schema"], {"type": "object"}]]),
+        "state_without_host_support": descriptor_case([["set", ["compatibility", "requires"],
+                                                        [item for item in requires if item != "starting_state_validation.v1"]]]),
+        "state_external_schema": descriptor_case([["set", ["state_schemas", 0, "schema", "$ref"],
+                                                   "https://invalid.example/schema"]]),
+        "state_feature_without_declarations": descriptor_case([["delete", ["state_schemas"], None],
+                                                               ["set", ["compatibility", "requires"], with_required]]),
+    }
+
+
 def scripts() -> dict:
     source = f"{DRAFT}/ruleset-source.yaml"
     descriptor = f"{DRAFT}/package.json"
@@ -188,6 +211,7 @@ def scripts() -> dict:
         "descriptor_extra": descriptor_case([["set", ["extra"], 1]]),
         "descriptor_missing": descriptor_case([["delete", ["tools"], None]]),
         "descriptor_no_state": descriptor_case([["delete", ["state_schemas"], None]]),
+        **state_cases(descriptor_case),
         "descriptor_schema_hash": descriptor_case([["set", ["participant_artifacts", 0, "schema_sha256"], "0" * 64]]),
         "descriptor_list": [{"op": "write", "path": descriptor, "content": {"text": "[]"}}, {"op": "payloads", "path": files},
                             {"op": "materialize"}],

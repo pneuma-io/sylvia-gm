@@ -12,6 +12,9 @@ Sources come in four kinds (the Rust test rebuilds each one's bytes the same way
   targeted edits of it;
 - `text`: YAML written here: anchors and aliases that reach the dumped runtime, merge keys,
   duplicate and non-text keys, YAML-only values, nesting and expansion limits, encodings.
+The `small_edits` include `test_ruleset_source_effects`' compact state declarations (each set of
+required and visibility flags, in both orders) and its non-boolean `required` flags, and
+`test_plan_state_admission`'s required declaration with references.
 A success records the record's canonical hash and key order, each payload's path, hash and
 length in order, and the required engine features; `show` cases also keep the dumped
 `runtime/ruleset.yaml` text. A failure records the class, text, diagnostics and code.
@@ -294,6 +297,23 @@ def main() -> None:
     ]
     for edits in targeted:
         add({"small_edits": edits})
+    # Compact state declarations and the host features they derive (lane 1 test audit, gap AC).
+    for flags in ([{}], [{"required": False}], [{"required": True}],
+                  [{"required": False}, {"required": True}, {}, {"required": True}],
+                  [{"visibility": "engine"}], [{"required": True, "visibility": "engine"}] * 2):
+        declarations = [{"key": f"counter_{index}", "schema": {"type": "integer", "minimum": 0}, "references": [],
+                         **flag} for index, flag in enumerate(flags)]
+        add({"small_edits": [["set", ["state_schemas"], declarations]]})
+        add({"small_edits": [["set", ["state_schemas"], declarations[::-1]]]})
+    for required in (None, 0, 1, "true", "false", [], {}):
+        add({"small_edits": [["set", ["state_schemas"], [
+            {"key": "counter", "schema": {"type": "integer"}, "references": [], "required": required}]]]})
+    add({"small_edits": [["set", ["state_schemas"], [{
+        "key": "state", "required": True, "schema": {"type": "object", "properties": {
+            "private_cost": {"type": "integer", "minimum": 0}, "nodes": {"type": "object"},
+            "operations": {"type": "object"}}},
+        "references": [{"source": ["operations", "$node", "*"], "target_key": "state",
+                        "target": ["nodes", "$node", "*", "$key"]}]}]]]})
     for text in anchored_texts():
         add({"text": text, "show": True})
     for index, text in enumerate(raw_texts()):
