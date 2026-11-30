@@ -21,6 +21,7 @@ Reference tooling only; retired with the Python source.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -72,6 +73,7 @@ class Fake(Provider):
         self.model_info = model_info
         self.calls: list[dict[str, object]] = []
         self._events = events
+        self._digest = "digest" in flags
         if "representation" in flags or "representation_error" in flags:
             failing = "representation_error" in flags
 
@@ -86,14 +88,22 @@ class Fake(Provider):
         if "setter" in flags:
             self.set_audit_context = lambda context: events.append(["set", plain(context)])
 
+    def _seen(self, call: dict[str, object], messages: list) -> dict[str, object]:
+        """With `digest`, the messages the fake received, by the SHA-256 of their compact JSON."""
+        if self._digest:
+            text = json.dumps(messages, ensure_ascii=False, separators=(",", ":"))
+            call["messages_sha256"] = hashlib.sha256(text.encode()).hexdigest()
+        return call
+
     async def generate(self, messages, tools=None, stream=False, timeout=60.0, **kwargs):
-        self.calls.append({"method": "generate", "stream": stream, "timeout": timeout,
-                           "tools": tools, "options": plain(kwargs)})
+        self.calls.append(self._seen({"method": "generate", "stream": stream, "timeout": timeout,
+                                      "tools": tools, "options": plain(kwargs)}, messages))
         return ProviderResponse(content="ok")
 
     async def generate_stream(self, messages, tools=None, timeout=120.0, **kwargs):
-        self.calls.append({"method": "generate_stream", "stream": True, "timeout": timeout,
-                           "tools": tools, "options": plain(kwargs)})
+        self.calls.append(self._seen({"method": "generate_stream", "stream": True,
+                                      "timeout": timeout, "tools": tools,
+                                      "options": plain(kwargs)}, messages))
         yield ProviderStreamChunk(content="ok")
 
     async def close(self) -> None:
@@ -128,6 +138,8 @@ async def run_fit(case: dict[str, Any]) -> dict[str, object]:
     construction = list(events)
     events.clear()
     request = case["request"]
+    if "large_user" in request:
+        request = {**request, "messages": large_user(request["large_user"])}
     outcome: dict[str, object]
     try:
         if case["operation"] == "admit":
@@ -152,6 +164,11 @@ async def run_fit(case: dict[str, Any]) -> dict[str, object]:
 
 
 MESSAGES = [{"role": "system", "content": "Sé breve."}, {"role": "user", "content": "Hola"}]
+
+
+def large_user(size: int) -> list[dict[str, str]]:
+    """`test_pes104_request_admission`'s Builder-sized request (built here, not stored)."""
+    return [{"role": "user", "content": "Reference " + "x" * size}]
 TOOLS = [{"type": "function", "function": {"name": "roll", "parameters": {"type": "object"}}}]
 SELECTION = {"requested": "high", "effective": "high", "control": "openai",
              "transport": "chat_completions", "scope": "session"}
@@ -174,6 +191,8 @@ def fit_cases() -> list[dict[str, Any]]:
     plain_request = {"messages": MESSAGES, "tools": TOOLS}
     local = base(provider_mode="local", context_window=131_072, runtime_context_window=131_072,
                  runtime_context_source="lm_studio_loaded")
+    codex_large = base(transport="codex_app_server", context_window=262_144,
+                       max_output_tokens=128_000)
     cases: list[dict[str, Any]] = [
         {"name": "admit_neutral", "chain": [fit], "model": base(), "operation": "admit",
          "request": plain_request},
@@ -271,6 +290,29 @@ def fit_cases() -> list[dict[str, Any]]:
          "operation": "stream", "request": plain_request},
         {"name": "stream_output_key", "chain": [fit], "model": base(), "operation": "stream",
          "request": {**plain_request, "options": {"max_output_tokens": 300}}},
+        # `test_pes104_request_admission`: a Builder-sized request on a ChatGPT subscription
+        # route with a known window is deferred to the runtime (no reserve, no input count) and
+        # reaches the provider whole, with no output limit.
+        *({"name": f"admit_codex_large_{size}", "chain": [fit], "model": codex_large,
+           "operation": "admit", "request": {"large_user": size}}
+          for size in (136909, 142595, 149210)),
+        {"name": "generate_codex_large", "chain": [fit], "model": codex_large, "flags": ["digest"],
+         "operation": "generate", "request": {"large_user": 149210, "timeout": 1.0,
+                                              "options": {"max_tokens": 500}}},
+        {"name": "stream_codex_large", "chain": [fit], "model": codex_large, "flags": ["digest"],
+         "operation": "stream", "request": {"large_user": 136909}},
+        # `test_provider_automatic_setup.py`: no known window or output limit on each transport is
+        # deferred to the runtime, never given an invented maximum; a managed runtime drops an
+        # explicit output limit from the request but keeps its own figure.
+        *({"name": f"{operation}_unknown_{wire}", "chain": [fit],
+           "model": base(transport=wire, context_window=None, max_output_tokens=None),
+           "operation": operation, "request": {"messages": [{"role": "user", "content": "Hello"}]}}
+          for wire in ("chat_completions", "responses", "anthropic_messages", "codex_app_server", "claude_code")
+          for operation in ("admit", "generate")),
+        {"name": "generate_codex_explicit_limit", "chain": [fit],
+         "model": base(transport="codex_app_server", context_window=None, max_output_tokens=8192),
+         "operation": "generate", "request": {"messages": [{"role": "user", "content": "Test"}],
+                                              "options": {"max_tokens": 8192}}},
     ]
     return cases
 

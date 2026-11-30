@@ -4213,6 +4213,42 @@ null
 ],
 null
 ]
+},
+{
+"values": [
+"high"
+],
+"suggested": "medium",
+"error": {
+"class": "ValueError",
+"message": "The suggested reasoning default must be an advertised option"
+}
+},
+{
+"values": "high",
+"suggested": null,
+"error": {
+"class": "ValueError",
+"message": "Reasoning options must be a short list of native setting names"
+}
+},
+{
+"values": [
+"private value"
+],
+"suggested": null,
+"error": {
+"class": "ValueError",
+"message": "Reasoning options must be a short list of native setting names"
+}
+},
+{
+"values": null,
+"suggested": "medium",
+"error": {
+"class": "ValueError",
+"message": "A reasoning default requires advertised reasoning options"
+}
 }
 ],
 "speed_options": [
@@ -4587,6 +4623,33 @@ null
 "id": "fast",
 "name": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
 "description": ""
+}
+]
+},
+{
+"values": [
+{
+"id": "fast"
+}
+],
+"error": {
+"class": "ValueError",
+"message": "Speed tiers must name a native setting and a short label"
+}
+},
+{
+"values": [
+{
+"id": "priority",
+"name": "Fast",
+"description": "2x speed, increased usage"
+}
+],
+"value": [
+{
+"id": "priority",
+"name": "Fast",
+"description": "2x speed, increased usage"
 }
 ]
 }
@@ -10275,6 +10338,81 @@ null
 {
 "model": {
 "id": "gpt-5.2",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -10962,6 +11100,81 @@ null
 {
 "model": {
 "id": "gpt-5.2",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -11580,6 +11793,81 @@ null
 {
 "model": {
 "id": "gpt-5.2",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -12208,6 +12496,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -12848,6 +13211,81 @@ null
 {
 "model": {
 "id": "gpt-5.2",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -13444,6 +13882,81 @@ null
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5.2",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -14117,6 +14630,81 @@ null
 {
 "model": {
 "id": "gpt-5",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -14768,6 +15356,81 @@ null
 {
 "model": {
 "id": "gpt-5",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -15386,6 +16049,81 @@ null
 {
 "model": {
 "id": "gpt-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -16014,6 +16752,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -16654,6 +17467,81 @@ null
 {
 "model": {
 "id": "gpt-5",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -17271,6 +18159,81 @@ null
 },
 {
 "model": {
+"id": "gpt-5",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "gpt-5",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "claude-opus-4-6",
 "transport": "chat_completions"
 },
@@ -17890,6 +18853,81 @@ null
 {
 "model": {
 "id": "claude-opus-4-6",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -18486,6 +19524,81 @@ null
 "transport": "responses"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -19146,6 +20259,81 @@ null
 {
 "model": {
 "id": "claude-opus-4-6",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -19774,6 +20962,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -20414,6 +21677,81 @@ null
 {
 "model": {
 "id": "claude-opus-4-6",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -21031,6 +22369,81 @@ null
 },
 {
 "model": {
+"id": "claude-opus-4-6",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-opus-4-6",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "claude-sonnet-4-5",
 "transport": "chat_completions"
 },
@@ -21650,6 +23063,81 @@ null
 {
 "model": {
 "id": "claude-sonnet-4-5",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -22268,6 +23756,81 @@ null
 {
 "model": {
 "id": "claude-sonnet-4-5",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -22886,6 +24449,81 @@ null
 {
 "model": {
 "id": "claude-sonnet-4-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -23514,6 +25152,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -24154,6 +25867,81 @@ null
 {
 "model": {
 "id": "claude-sonnet-4-5",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -24771,6 +26559,81 @@ null
 },
 {
 "model": {
+"id": "claude-sonnet-4-5",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "claude-sonnet-4-5",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "MiniMax-M3",
 "transport": "chat_completions"
 },
@@ -25390,6 +27253,81 @@ null
 {
 "model": {
 "id": "MiniMax-M3",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -25986,6 +27924,81 @@ null
 "transport": "responses"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -26656,6 +28669,81 @@ null
 {
 "model": {
 "id": "MiniMax-M3",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -27284,6 +29372,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -27924,6 +30087,81 @@ null
 {
 "model": {
 "id": "MiniMax-M3",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -28541,6 +30779,81 @@ null
 },
 {
 "model": {
+"id": "MiniMax-M3",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "MiniMax-M3",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "minimax-m3",
 "transport": "chat_completions"
 },
@@ -29160,6 +31473,81 @@ null
 {
 "model": {
 "id": "minimax-m3",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -29756,6 +32144,81 @@ null
 "transport": "responses"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -30426,6 +32889,81 @@ null
 {
 "model": {
 "id": "minimax-m3",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -31054,6 +33592,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -31694,6 +34307,81 @@ null
 {
 "model": {
 "id": "minimax-m3",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -32311,6 +34999,81 @@ null
 },
 {
 "model": {
+"id": "minimax-m3",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "minimax-m3",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "unknown-model",
 "transport": "chat_completions"
 },
@@ -32930,6 +35693,81 @@ null
 {
 "model": {
 "id": "unknown-model",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -33548,6 +36386,81 @@ null
 {
 "model": {
 "id": "unknown-model",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -34166,6 +37079,81 @@ null
 {
 "model": {
 "id": "unknown-model",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -34794,6 +37782,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -35434,6 +38497,81 @@ null
 {
 "model": {
 "id": "unknown-model",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -36051,6 +39189,81 @@ null
 },
 {
 "model": {
+"id": "unknown-model",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "unknown-model",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "openai/gpt-oss-120b",
 "transport": "chat_completions"
 },
@@ -36670,6 +39883,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-120b",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -37288,6 +40576,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-120b",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -37906,6 +41269,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-120b",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -38534,6 +41972,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -39174,6 +42687,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-120b",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -39791,6 +43379,81 @@ null
 },
 {
 "model": {
+"id": "openai/gpt-oss-120b",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-120b",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
 "id": "openai/gpt-oss-20b",
 "transport": "chat_completions"
 },
@@ -40410,6 +44073,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-20b",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -41028,6 +44766,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-20b",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -41646,6 +45459,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-20b",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -42274,6 +46162,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -42914,6 +46877,81 @@ null
 {
 "model": {
 "id": "openai/gpt-oss-20b",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -43510,6 +47548,81 @@ null
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "openai/gpt-oss-20b",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -44170,6 +48283,81 @@ null
 {
 "model": {
 "id": "deepseek-flash",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -44788,6 +48976,81 @@ null
 {
 "model": {
 "id": "deepseek-flash",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -45406,6 +49669,81 @@ null
 {
 "model": {
 "id": "deepseek-flash",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -46034,6 +50372,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -46674,6 +51087,81 @@ null
 {
 "model": {
 "id": "deepseek-flash",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -47270,6 +51758,81 @@ null
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-flash",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -47930,6 +52493,81 @@ null
 {
 "model": {
 "id": "deepseek-v4-pro",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "chat_completions"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
 "transport": "responses"
 },
 "base_url": "https://api.openai.com/v1",
@@ -48548,6 +53186,81 @@ null
 {
 "model": {
 "id": "deepseek-v4-pro",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "responses"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
 "transport": "anthropic_messages"
 },
 "base_url": "https://api.openai.com/v1",
@@ -49166,6 +53879,81 @@ null
 {
 "model": {
 "id": "deepseek-v4-pro",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "anthropic_messages"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
 "transport": "codex_app_server"
 },
 "base_url": "https://api.openai.com/v1",
@@ -49794,6 +54582,81 @@ null
 "transport": "codex_app_server"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "codex_app_server"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "codex_app_server"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -50434,6 +55297,81 @@ null
 {
 "model": {
 "id": "deepseek-v4-pro",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "claude_code"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "claude_code"
+},
+"base_url": "http://localhost:1234/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.openai.com/v1",
@@ -51030,6 +55968,81 @@ null
 "transport": "gemini_generate_content"
 },
 "base_url": "https://api.anthropic.com:0443",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com:444/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://api.openai.com.example.test/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "deepseek-v4-pro",
+"transport": "gemini_generate_content"
+},
+"base_url": "http://localhost:1234/v1",
 "reasoning": {
 "supported_reasoning_efforts": null,
 "default_reasoning_effort": null,
@@ -51096,6 +56109,639 @@ null
 ],
 "speed_control": "openai",
 "speed_source": "https://developers.openai.com/api/docs/pricing"
+}
+},
+{
+"model": {
+"id": "openai/gpt-6-sol",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "medium",
+"reasoning_control": "openai",
+"reasoning_source": "https://developers.openai.com/api/docs/models/gpt-6-sol",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "medium",
+"reasoning_control": "openai",
+"reasoning_source": "https://developers.openai.com/api/docs/models/gpt-6-sol",
+"speed_options": [
+{
+"id": "fast",
+"name": "Fast",
+"description": "Requests OpenAI Fast mode. Billed at a higher per-token rate; OpenAI may still serve a request at standard speed and price."
+},
+{
+"id": "flex",
+"name": "Flex",
+"description": "Requests OpenAI Flex processing. Billed at a lower rate; replies are slower and can fail when capacity is unavailable."
+}
+],
+"speed_control": "openai",
+"speed_source": "https://developers.openai.com/api/docs/pricing"
+}
+},
+{
+"model": {
+"id": "openai/gpt-6-sol",
+"transport": "responses"
+},
+"base_url": "https://proxy.example/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/gpt-5.6-sol",
+"provider_model_id": "gpt-5.6-sol",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "medium",
+"reasoning_control": "openai",
+"reasoning_source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "medium",
+"reasoning_control": "openai",
+"reasoning_source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+"speed_options": [
+{
+"id": "fast",
+"name": "Fast",
+"description": "Requests OpenAI Fast mode. Billed at a higher per-token rate; OpenAI may still serve a request at standard speed and price."
+},
+{
+"id": "flex",
+"name": "Flex",
+"description": "Requests OpenAI Flex processing. Billed at a lower rate; replies are slower and can fail when capacity is unavailable."
+}
+],
+"speed_control": "openai",
+"speed_source": "https://developers.openai.com/api/docs/pricing"
+}
+},
+{
+"model": {
+"id": "test/gpt-5.6",
+"provider_model_id": "gpt-5.6",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "medium",
+"reasoning_control": "openai",
+"reasoning_source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "medium",
+"reasoning_control": "openai",
+"reasoning_source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+"speed_options": [
+{
+"id": "fast",
+"name": "Fast",
+"description": "Requests OpenAI Fast mode. Billed at a higher per-token rate; OpenAI may still serve a request at standard speed and price."
+},
+{
+"id": "flex",
+"name": "Flex",
+"description": "Requests OpenAI Flex processing. Billed at a lower rate; replies are slower and can fail when capacity is unavailable."
+}
+],
+"speed_control": "openai",
+"speed_source": "https://developers.openai.com/api/docs/pricing"
+}
+},
+{
+"model": {
+"id": "test/gpt-5.5-pro",
+"provider_model_id": "gpt-5.5-pro",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": [
+{
+"id": "flex",
+"name": "Flex",
+"description": "Requests OpenAI Flex processing. Billed at a lower rate; replies are slower and can fail when capacity is unavailable."
+}
+],
+"speed_control": "openai",
+"speed_source": "https://developers.openai.com/api/docs/pricing"
+}
+},
+{
+"model": {
+"id": "test/gpt-4o",
+"provider_model_id": "gpt-4o",
+"transport": "chat_completions"
+},
+"base_url": "https://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": [
+{
+"id": "fast",
+"name": "Fast",
+"description": "Requests OpenAI Fast mode. Billed at a higher per-token rate; OpenAI may still serve a request at standard speed and price."
+}
+],
+"speed_control": "openai",
+"speed_source": "https://developers.openai.com/api/docs/pricing"
+}
+},
+{
+"model": {
+"id": "test/gpt-5.2-pro",
+"provider_model_id": "gpt-5.2-pro",
+"transport": "responses"
+},
+"base_url": "https://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/gpt-5.6-sol",
+"provider_model_id": "gpt-5.6-sol",
+"transport": "responses"
+},
+"base_url": "https://openrouter.ai/api/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/gpt-5.6-sol",
+"provider_model_id": "gpt-5.6-sol",
+"transport": "responses"
+},
+"base_url": "http://api.openai.com/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/claude-opus-5-5",
+"provider_model_id": "claude-opus-5-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.anthropic.com",
+"reasoning": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": [
+{
+"id": "fast",
+"name": "Fast",
+"description": "Requests Anthropic fast mode. Billed at a higher per-token rate and limited separately from standard speed."
+}
+],
+"speed_control": "anthropic",
+"speed_source": "https://platform.claude.com/docs/en/build-with-claude/fast-mode"
+}
+},
+{
+"model": {
+"id": "test/claude-fable-5-2",
+"provider_model_id": "claude-fable-5-2",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.anthropic.com",
+"reasoning": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": [
+{
+"id": "fast",
+"name": "Fast",
+"description": "Requests Anthropic fast mode. Billed at a higher per-token rate and limited separately from standard speed."
+}
+],
+"speed_control": "anthropic",
+"speed_source": "https://platform.claude.com/docs/en/build-with-claude/fast-mode"
+}
+},
+{
+"model": {
+"id": "test/claude-opus-4-8",
+"provider_model_id": "claude-opus-4-8",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.anthropic.com",
+"reasoning": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/claude-sonnet-5-5",
+"provider_model_id": "claude-sonnet-5-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://api.anthropic.com",
+"reasoning": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": [
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"default_reasoning_effort": "high",
+"reasoning_control": "anthropic",
+"reasoning_source": "https://platform.claude.com/docs/en/build-with-claude/effort",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/claude-opus-5-5",
+"provider_model_id": "claude-opus-5-5",
+"transport": "anthropic_messages"
+},
+"base_url": "https://opencode.ai/zen/v1",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/claude-opus-5-5",
+"provider_model_id": "claude-opus-5-5",
+"transport": "claude_code"
+},
+"base_url": "https://api.anthropic.com",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/gemini-3-pro",
+"provider_model_id": "gemini-3-pro",
+"transport": "gemini_generate_content"
+},
+"base_url": "https://generativelanguage.googleapis.com",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": null,
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+}
+},
+{
+"model": {
+"id": "test/gpt-6.1-sol",
+"provider_model_id": "gpt-6.1-sol",
+"transport": "codex_app_server",
+"speed_options": [
+{
+"id": "priority",
+"name": "Fast",
+"description": "2x speed, increased usage"
+}
+]
+},
+"base_url": "https://chatgpt.com",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": [
+{
+"id": "priority",
+"name": "Fast",
+"description": "2x speed, increased usage"
+}
+],
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": [
+{
+"id": "priority",
+"name": "Fast",
+"description": "2x speed, increased usage"
+}
+],
+"speed_control": "codex",
+"speed_source": "model/list"
+}
+},
+{
+"model": {
+"id": "test/gpt-6.1-sol",
+"provider_model_id": "gpt-6.1-sol",
+"transport": "codex_app_server",
+"speed_options": null
+},
+"base_url": "https://chatgpt.com",
+"reasoning": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
+},
+"speed": {
+"supported_reasoning_efforts": null,
+"default_reasoning_effort": null,
+"reasoning_control": "codex",
+"reasoning_source": "unknown",
+"speed_options": null,
+"speed_control": null,
+"speed_source": "unknown"
 }
 },
 {
@@ -53807,6 +59453,24 @@ null
 "other": "adaptive"
 },
 {
+"model": {
+"id": "openai/gpt-6-sol",
+"supported_reasoning_efforts": [
+"none",
+"low",
+"medium",
+"high",
+"xhigh",
+"max"
+],
+"reasoning_control": "openai",
+"default_reasoning_effort": "medium"
+},
+"dm": "high",
+"builder": "xhigh",
+"other": "high"
+},
+{
 "model": null,
 "dm": null,
 "builder": null,
@@ -53925,6 +59589,26 @@ null
 },
 {
 "model": null,
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": null,
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": null,
 "role": "builder",
 "requested": null,
 "value": {
@@ -54026,6 +59710,26 @@ null
 "model": null,
 "role": "builder",
 "requested": "adaptive",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": null,
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": null,
+"role": "builder",
+"requested": "max",
 "error": {
 "class": "CommandRejected",
 "code": "command_rejected",
@@ -54253,6 +59957,42 @@ null
 "reasoning_control": "openai",
 "transport": "responses"
 },
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai",
+"transport": "responses"
+},
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai",
+"transport": "responses"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -54448,6 +60188,42 @@ null
 },
 "role": "builder",
 "requested": "adaptive",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai",
+"transport": "responses"
+},
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai",
+"transport": "responses"
+},
+"role": "builder",
+"requested": "max",
 "error": {
 "class": "CommandRejected",
 "code": "command_rejected",
@@ -54656,6 +60432,40 @@ null
 ],
 "reasoning_control": "openai"
 },
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai"
+},
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -54845,6 +60655,40 @@ null
 "id": "m",
 "supported_reasoning_efforts": [
 "low",
+"high"
+],
+"reasoning_control": "openai"
+},
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"high"
+],
+"reasoning_control": "openai"
+},
+"role": "builder",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
 "max"
 ],
 "reasoning_control": "anthropic",
@@ -55063,6 +60907,52 @@ null
 "reasoning_control": "anthropic",
 "transport": "anthropic_messages"
 },
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"max"
+],
+"reasoning_control": "anthropic",
+"transport": "anthropic_messages"
+},
+"role": "dm",
+"requested": "max",
+"value": {
+"requested": "max",
+"effective_request": "max",
+"scope": "session",
+"native_options": {
+"thinking": {
+"type": "adaptive"
+},
+"output_config": {
+"effort": "max"
+}
+},
+"provider_reported_effective": null,
+"control": "anthropic"
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"max"
+],
+"reasoning_control": "anthropic",
+"transport": "anthropic_messages"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -55270,6 +61160,52 @@ null
 "model": {
 "id": "m",
 "supported_reasoning_efforts": [
+"low",
+"max"
+],
+"reasoning_control": "anthropic",
+"transport": "anthropic_messages"
+},
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"low",
+"max"
+],
+"reasoning_control": "anthropic",
+"transport": "anthropic_messages"
+},
+"role": "builder",
+"requested": "max",
+"value": {
+"requested": "max",
+"effective_request": "max",
+"scope": "session",
+"native_options": {
+"thinking": {
+"type": "adaptive"
+},
+"output_config": {
+"effort": "max"
+}
+},
+"provider_reported_effective": null,
+"control": "anthropic"
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
 "disabled",
 "adaptive"
 ],
@@ -55469,6 +61405,47 @@ null
 ],
 "reasoning_control": "adaptive"
 },
+"role": "dm",
+"requested": "disabled",
+"value": {
+"requested": "disabled",
+"effective_request": "disabled",
+"scope": "session",
+"native_options": {
+"thinking": {
+"type": "disabled"
+}
+},
+"provider_reported_effective": null,
+"control": "adaptive"
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"disabled",
+"adaptive"
+],
+"reasoning_control": "adaptive"
+},
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"disabled",
+"adaptive"
+],
+"reasoning_control": "adaptive"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -55658,6 +61635,47 @@ null
 "model": {
 "id": "m",
 "supported_reasoning_efforts": [
+"disabled",
+"adaptive"
+],
+"reasoning_control": "adaptive"
+},
+"role": "builder",
+"requested": "disabled",
+"value": {
+"requested": "disabled",
+"effective_request": "disabled",
+"scope": "session",
+"native_options": {
+"thinking": {
+"type": "disabled"
+}
+},
+"provider_reported_effective": null,
+"control": "adaptive"
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"disabled",
+"adaptive"
+],
+"reasoning_control": "adaptive"
+},
+"role": "builder",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
 "high"
 ],
 "reasoning_control": "codex"
@@ -55840,6 +61858,38 @@ null
 ],
 "reasoning_control": "codex"
 },
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "codex"
+},
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "codex"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -56013,6 +62063,38 @@ null
 {
 "model": {
 "id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "codex"
+},
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "codex"
+},
+"role": "builder",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
 "supported_reasoning_efforts": [],
 "reasoning_control": "openai"
 },
@@ -56165,6 +62247,34 @@ null
 "supported_reasoning_efforts": [],
 "reasoning_control": "openai"
 },
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [],
+"reasoning_control": "openai"
+},
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [],
+"reasoning_control": "openai"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -56311,6 +62421,34 @@ null
 {
 "model": {
 "id": "m",
+"supported_reasoning_efforts": [],
+"reasoning_control": "openai"
+},
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [],
+"reasoning_control": "openai"
+},
+"role": "builder",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
 "supported_reasoning_efforts": [
 "high"
 ],
@@ -56488,6 +62626,38 @@ null
 ],
 "reasoning_control": "other"
 },
+"role": "dm",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "other"
+},
+"role": "dm",
+"requested": "max",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "other"
+},
 "role": "builder",
 "requested": null,
 "value": {
@@ -56646,6 +62816,38 @@ null
 },
 "role": "builder",
 "requested": "adaptive",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "other"
+},
+"role": "builder",
+"requested": "disabled",
+"error": {
+"class": "CommandRejected",
+"code": "command_rejected",
+"message": "This model does not support the selected reasoning effort. Choose a supported value or use the mode default before sending."
+}
+},
+{
+"model": {
+"id": "m",
+"supported_reasoning_efforts": [
+"high"
+],
+"reasoning_control": "other"
+},
+"role": "builder",
+"requested": "max",
 "error": {
 "class": "CommandRejected",
 "code": "command_rejected",

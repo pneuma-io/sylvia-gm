@@ -109,6 +109,17 @@ DOCUMENTS = [
     ("row-set", "providers:\n  openai:\n    enabled: true\n    models:\n    - {id: gpt-5, service_tiers: !!set {b, a}}\n"),
     ("row-nan", "providers:\n  openai:\n    enabled: true\n    models:\n    - {id: gpt-5, supports_tools: .nan}\n"),
     ("sorted-ids", "providers:\n  zai:\n    enabled: true\n  anthropic:\n    enabled: true\n  b_custom:\n    enabled: true\n    base_url: http://b/v1\n"),
+    # Python test audit (lane 4), `test_chatgpt_model_defaults.py`: saved ChatGPT subscription rows
+    # (no catalogue window, the catalogue's, explicit caps, a lower observed limit) as projected.
+    *((f"audit-subscription-{label}", "providers:\n  chatgpt_subscription:\n    enabled: true\n"
+       "    preset_id: chatgpt_subscription\n    mode: subscription\n    base_url: https://chatgpt.com\n    models:\n"
+       "    - {id: gpt-6-sol, transport: codex_app_server" + row + "}\n")
+      for label, row in (
+          ("unknown", ""),
+          ("catalog", ", runtime_context_window: 258400, runtime_context_source: model_catalog, declared_max_output_tokens: 128000"),
+          ("caps", ", runtime_context_window: 258400, runtime_context_source: model_catalog, declared_max_output_tokens: 128000,"
+                   " configured_context_window: 200000, configured_output_tokens: 32000"),
+          ("observed", ", runtime_context_window: 180000, runtime_context_source: runtime_reported, declared_max_output_tokens: 128000"))),
 ]
 
 DISCOVERY_ROWS = [
@@ -130,9 +141,16 @@ DISCOVERY_ROWS = [
     {"id": "gpt-5.5"}, {"id": "o3-mini"}, {"id": "claude-opus-5-5"}, {"id": "gemini-3"}, {"id": "qwen3.8-max"},
     {"id": "minimax-m3"}, {"id": "openai/gpt-oss-120b"}, {"id": "deepseek-flash"},
 ]
+AUTOMATIC_ROWS = [
+    {"id": "future-advertised-model", "name": "Future model", "context_length": 262144, "max_output_tokens": 8192},
+    {"id": "future-advertised-model", "name": "Future model", "context_length": 262144},
+    {"id": "future-advertised-model", "name": "Future model"},
+]
 DISCOVERY_PRESETS = [
     "openai", "anthropic", "mistral", "together", "featherless", "opencode_go", "opencode_zen", "lm_studio",
     "groq", "deepseek", "custom", "openrouter", "claude_runtime",
+    # The Python test-suite audit (`test_openai_defaults_do_not_cross_service_boundaries`).
+    "ollama", "chatgpt_subscription",
 ]
 
 CAPACITY_CASES = [
@@ -225,6 +243,11 @@ def main() -> int:
     discovery = []
     for preset_id in DISCOVERY_PRESETS:
         for row in DISCOVERY_ROWS:
+            discovery.append({"preset_id": preset_id, "row": row, **reply(lambda r=row, p=preset_id: settings._discovery_model(r, preset_id=p))})
+    # Python test audit (lane 4), `test_provider_automatic_setup.py`: a future model's rich, sparse
+    # and absent metadata under every preset.
+    for preset_id in settings._PROVIDER_PRESETS:
+        for row in AUTOMATIC_ROWS:
             discovery.append({"preset_id": preset_id, "row": row, **reply(lambda r=row, p=preset_id: settings._discovery_model(r, preset_id=p))})
     import httpx
 

@@ -195,6 +195,53 @@ ROW_ERRORS = [
 for index, row in enumerate(ROW_ERRORS):
     CASES.append({"name": f"row-{index}", "user": "providers:\n  custom:\n    enabled: true\n    base_url: https://api.openai.com/v1\n" + M + "    - " + row + "\n",
                   "sessions": []})
+# Python test audit (lane 4), `test_alpha_09_provider_management.py`: a gateway's private and
+# static OpenCode headers on Anthropic Messages, one provider shared by two sessions; OpenCode Go's
+# OpenAI-compatible shapes; private headers on custom Responses and Messages routes; and presets
+# that are not OpenCode's, on an OpenCode address, unwrapped.
+GATEWAY = envelope_yaml("test-key", {"X-OpenCode-Session": "wrong-static-session", "x-opencode-client": "cli",
+                                     "User-Agent": "opencode/impersonator", "X-Gateway-Secret": "private-header"})
+CASES.append({"name": "audit-opencode-go-shared", "user": "providers:\n  opencode_go:\n    enabled: true\n    preset_id: opencode_go\n"
+              "    base_url: https://opencode.ai/zen/go/v1\n    protected_credentials: " + GATEWAY + "\n" + M +
+              "    - {id: minimax-m3, name: MiniMax M3, transport: anthropic_messages, context_window: 524288, max_output_tokens: 4096}\n"
+              "    - {id: hy3, transport: chat_completions}\n    - {id: gpt-5.6-luna, transport: responses}\n",
+              "sessions": [["session-m3", "builder", "opencode_go", "opencode-go/minimax-m3"],
+                           ["session-m3", "builder", "opencode_go", "opencode-go/minimax-m3"],
+                           ["session-m3-second", "builder", "opencode_go", "opencode-go/minimax-m3"],
+                           ["session-chat", "builder", "opencode_go", "opencode-go/hy3"],
+                           ["session-responses", "builder", "opencode_go", "opencode-go/gpt-5.6-luna"]]})
+for transport, label in (("responses", "Responses Lab"), ("anthropic_messages", "Messages Gateway")):
+    CASES.append({"name": f"audit-custom-{transport}-private", "user": "providers:\n  custom:\n    enabled: true\n    preset_id: custom\n"
+                  "    name: " + label + "\n    base_url: http://127.0.0.1:9000/v1\n    protected_credentials: "
+                  + envelope_yaml("private-key", {"X-Lab-Secret": "private-header"}) + "\n" + M +
+                  "    - {id: reasoner, name: Reasoner, transport: " + transport + ", context_window: 65536, max_output_tokens: 8192}\n",
+                  "sessions": [["session-provider", "builder", "custom", "custom/reasoner"]]})
+# `test_automatic_model_defaults.py::test_named_service_discovery_and_save_use_the_existing_transport`:
+# the resolver's choices (with their documented effort lists) for services saved without a transport.
+CASES.append({"name": "audit-named-services", "user": "providers:\n"
+              "  groq:\n    enabled: true\n    preset_id: groq\n    base_url: https://api.groq.com/openai/v1\n    api_key: synthetic-key\n" + M +
+              "    - {id: openai/gpt-oss-120b, declared_context_window: 131072, max_output_tokens: 65536}\n"
+              "  deepseek:\n    enabled: true\n    preset_id: deepseek\n    base_url: https://api.deepseek.com\n    api_key: synthetic-key\n" + M +
+              "    - {id: deepseek-flash, declared_context_window: 1000000, max_output_tokens: 393216}\n",
+              "sessions": [["s", "builder", "groq", "groq/openai/gpt-oss-120b"], ["s", "builder", "deepseek", "deepseek/deepseek-flash"]]})
+# `test_pes82_chatgpt_settings.py::test_ordinary_catalog_load_refreshes_legacy_effort_without_inference`:
+# a legacy saved model (no efforts) asks for a refresh, which an unavailable account declines (the
+# settings stay as they are); a subscription whose models are all saved asks for none.
+SUBSCRIPTION = ("providers:\n  chatgpt_subscription:\n    enabled: true\n    preset_id: chatgpt_subscription\n"
+                "    base_url: https://chatgpt.com\n" + M)
+CASES.append({"name": "audit-subscription-legacy-unavailable", "refresh": False, "user": SUBSCRIPTION +
+              "    - {id: gpt-5.6-sol, transport: codex_app_server, context_window: 262144, max_output_tokens: 8192}\n",
+              "sessions": [["s", "builder", "chatgpt_subscription", "chatgpt-subscription/gpt-5.6-sol"]]})
+CASES.append({"name": "audit-subscription-all-saved", "refresh": True, "user": SUBSCRIPTION +
+              "    - {id: gpt-5.6-sol, transport: codex_app_server, context_window: 262144, max_output_tokens: 8192,"
+              " supported_reasoning_efforts: [low, high, xhigh], default_reasoning_effort: low, service_tiers: []}\n",
+              "sessions": [["s", "builder", "chatgpt_subscription", "chatgpt-subscription/gpt-5.6-sol"]]})
+for preset in ("opencode_go", "opencode_zen", "openai", "anthropic", "openrouter", "lm_studio", "custom"):
+    CASES.append({"name": f"audit-preset-{preset}-on-opencode", "user": "providers:\n  additional_saved_profile:\n    enabled: true\n"
+                  "    preset_id: " + preset + "\n    mode: byok\n    name: Additional profile\n    base_url: https://opencode.ai/zen/go/v1\n"
+                  "    api_key: test-key\n" + M +
+                  "    - {id: test-model, name: Test Model, context_window: 16384, max_output_tokens: 1024, transport: chat_completions}\n",
+                  "sessions": [["session-" + preset, "builder", "additional_saved_profile", "additional-saved-profile/test-model"]]})
 CASES.append({"name": "duplicate", "user": "providers:\n  openai:\n    enabled: true\n" + M + "    - {id: gpt-5}\n    - {id: openai/gpt-5}\n", "sessions": []})
 CASES.append({"name": "duplicate-identity", "user": "providers:\n  custom:\n    enabled: true\n    base_url: http://h\n" + M +
               "    - {id: x}\n    - {id: x}\n", "sessions": []})

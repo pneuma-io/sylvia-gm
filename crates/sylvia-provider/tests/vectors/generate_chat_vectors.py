@@ -259,6 +259,14 @@ def stream_scenarios() -> list[dict]:
         {"name": "content-block-not-object", "pieces": [sse(chunk({"content": ["text"]}), chunk(finish="stop"))]},
         {"name": "content-not-text", "pieces": [sse(chunk({"content": 5}), chunk(finish="stop"))]},
         {"name": "reasoning-not-text", "pieces": [sse(chunk({"reasoning_content": 5}), chunk(finish="stop"))]},
+        # The Python test-suite audit (`test_compatible_reasoning_channels.py`): a delta with both
+        # reasoning names (the same text, then different), and `reasoning` that is not text.
+        {"name": "reasoning-both-same", "pieces": [sse(chunk({"reasoning": "Synthetic thought.",
+            "reasoning_content": "Synthetic thought.", "content": "Visible."}), chunk(finish="stop"))]},
+        {"name": "reasoning-both-different", "pieces": [sse(chunk({"reasoning": "a", "reasoning_content": "b"}),
+            chunk(finish="stop"))]},
+        {"name": "reasoning-field-object", "pieces": [sse(chunk({"reasoning": {"private": "NEVER_ECHO"}}),
+            chunk(finish="stop"))]},
         {"name": "tool-identity-changed", "pieces": [sse(
             chunk({"tool_calls": [{"index": 0, "id": "a", "function": {"name": "roll", "arguments": ""}}]}),
             chunk({"tool_calls": [{"index": 0, "id": "b", "function": {"arguments": "{}"}}]}), chunk(finish="tool_calls"))]},
@@ -287,6 +295,12 @@ def stream_scenarios() -> list[dict]:
          "messages": [{"role": "user", "name": "dan", "content": "hi"}]},
         {"name": "openrouter-session", "pieces": [text], "base_url": "https://openrouter.ai/api/v1",
          "kwargs": {"_request_context_id": "sylvia-session-1", "extra_body": {"provider": {"sort": "price"}}}},
+        # Audit (`test_provider_cache.py`): only OpenRouter's own host gets the session id.
+        {"name": "openrouter-session-other-host", "pieces": [text], "base_url": "https://api.openai.com/v1",
+         "kwargs": {"_request_context_id": "sylvia-" + "a" * 64, "extra_body": {"test_marker": "retained"}}},
+        # Audit (`test_provider_cache.py`): only OpenRouter's own host gets the session id.
+        {"name": "openrouter-session-lookalike-host", "pieces": [text], "base_url": "https://openrouter.ai.synthetic.invalid/v1",
+         "kwargs": {"_request_context_id": "sylvia-" + "a" * 64, "extra_body": {"test_marker": "retained"}}},
         {"name": "configured-headers", "pieces": [text],
          "headers": {"HTTP-Referer": "https://example.test", "X-Title": "Sylvia"},
          "kwargs": {"extra_headers": {"x-opencode-session": "sylvia_abc", "User-Agent": "Sylvia-GM/0.4.1"}}},
@@ -348,6 +362,14 @@ def completion_scenarios() -> list[dict]:
             "prompt_tokens_details": {"cached_tokens": 6, "cache_write_tokens": 1}})},
         {"name": "openrouter-details", "provider_key": "openrouter", "body": completion({
             "content": "A", "reasoning": "R", "reasoning_details": [{"type": "reasoning.encrypted", "data": "xyz", "id": "r1"}]})},
+        # Audit (`test_provider_continuation_metadata.py`): a response carrying both kinds of
+        # private metadata, reasoning details and a call's `extra_content`.
+        {"name": "audit-metadata-both", "body": completion({
+            "role": "assistant", "content": None,
+            "reasoning_details": [{"type": "reasoning.encrypted", "data": "opaque-synthetic-data", "index": 0}],
+            "tool_calls": [{"id": "call-1", "type": "function",
+                            "extra_content": {"google": {"thought_signature": "opaque-synthetic-signature"}},
+                            "function": {"name": "read", "arguments": "{}"}}]}, finish="tool_calls")},
         {"name": "usage-malformed", "body": completion({"content": "A"}, usage={
             "prompt_tokens": None, "completion_tokens": "12", "total_tokens": 3.9})},
         {"name": "usage-partial", "body": completion({"content": "A"}, usage={"completion_tokens": 2})},
@@ -399,6 +421,21 @@ def request_scenarios() -> list[dict]:
         {"name": "floats-and-unicode", "stream": False, "kwargs": {"temperature": 0.7, "top_p": 1.0,
                                                                      "seed": 12, "user": "é x"}},
     ]
+    # Audit (`test_provider_continuation_metadata.py`): an assistant tool call whose private chat
+    # metadata (a call's `extra_content`, `reasoning_details`) goes out on the next request, with
+    # a tool schema bound (`maxLength`) kept.
+    from sylvia_gm.agent._native_continuation import attach_chat_metadata
+    signature = {"google": {"thought_signature": "synthetic-opaque"}}
+    reasoning = [{"type": "reasoning.encrypted", "data": "synthetic-encrypted", "index": 0}]
+    cases.append({"name": "audit-continuation-metadata", "stream": True, "kwargs": {}, "messages": [
+        {"role": "user", "content": "Continue the synthetic test"},
+        attach_chat_metadata({"role": "assistant", "content": None, "tool_calls": [
+            {"id": "call-1", "type": "function", "function": {"name": "write", "arguments": '{"summary":"saved"}'}}]},
+            {"tool_call_extras": {"call-1": signature}, "reasoning_details": reasoning}),
+        {"role": "tool", "tool_call_id": "call-1", "content": '{"saved":true}'}],
+        "tools": [{"type": "function", "function": {"name": "write", "description": "Synthetic write", "parameters": {
+            "type": "object", "properties": {"summary": {"type": "string", "maxLength": 1000}},
+            "required": ["summary"]}}}]})
     for index, request in enumerate(recording["model_requests"]):
         body = request["body"]
         cases.append({"name": f"ruleless-turn-{index}", "stream": True, "messages": body["messages"],
@@ -429,6 +466,7 @@ async def run_request(case: dict) -> dict:
     if "messages" in case:
         out["messages"] = messages
         out["tools"] = tools
+    if "recorded_body" in case:
         out["recorded_body"] = case["recorded_body"]
         assert json.loads(sent[0]["body"]) == case["recorded_body"], "SDK body differs from the recording"
         assert list(json.loads(sent[0]["body"])) == list(case["recorded_body"])

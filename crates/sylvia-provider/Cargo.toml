@@ -64,5 +64,15 @@ harness = false
 name = "chatgpt_provider_vectors"
 harness = false
 
+# The Python test audit's ChatGPTProvider cases; also their scripted app-server.
+[[test]]
+name = "audit_chatgpt_vectors"
+harness = false
+
+# The Python test audit's ClaudeProvider cases; also their scripted Claude Code.
+[[test]]
+name = "audit_claude_vectors"
+harness = false
+
 [lints]
 workspace = true

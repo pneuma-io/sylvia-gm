@@ -2980,6 +2980,772 @@
     }
    ],
    "events": []
+  },
+  {
+   "name": "admit_codex_large_136909",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": 262144,
+    "max_output_tokens": 128000,
+    "transport": "codex_app_server"
+   },
+   "operation": "admit",
+   "request": {
+    "large_user": 136909
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 136986,
+     "request_sha256": "0b43aaedb03151393392eb1372e22f3a7fa91f1f5bc1610a532a8077636ea585",
+     "input_tokens": null,
+     "input_token_bound": 136986,
+     "output_token_reserve": 0,
+     "required_tokens": null,
+     "required_token_bound": 136986,
+     "effective_context_capacity": 262144,
+     "capacity_source": "legacy_unverified",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "downstream_runtime_input_not_exposed",
+     "output_budget_mode": "runtime_managed",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 136986,
+     "required_token_upper_bound": 136986,
+     "context_window": 262144
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "admit_codex_large_142595",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": 262144,
+    "max_output_tokens": 128000,
+    "transport": "codex_app_server"
+   },
+   "operation": "admit",
+   "request": {
+    "large_user": 142595
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 142672,
+     "request_sha256": "81e134cc7dca2d9f667e3857d8d5cc91f4fdbb37a0a2fbfc1c2d3ca7e1a94b6f",
+     "input_tokens": null,
+     "input_token_bound": 142672,
+     "output_token_reserve": 0,
+     "required_tokens": null,
+     "required_token_bound": 142672,
+     "effective_context_capacity": 262144,
+     "capacity_source": "legacy_unverified",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "downstream_runtime_input_not_exposed",
+     "output_budget_mode": "runtime_managed",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 142672,
+     "required_token_upper_bound": 142672,
+     "context_window": 262144
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "admit_codex_large_149210",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": 262144,
+    "max_output_tokens": 128000,
+    "transport": "codex_app_server"
+   },
+   "operation": "admit",
+   "request": {
+    "large_user": 149210
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 149287,
+     "request_sha256": "934404b53b7b77d1e189741660571ee6b361c6ce6a05afefe6a16a096b7a0b08",
+     "input_tokens": null,
+     "input_token_bound": 149287,
+     "output_token_reserve": 0,
+     "required_tokens": null,
+     "required_token_bound": 149287,
+     "effective_context_capacity": 262144,
+     "capacity_source": "legacy_unverified",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "downstream_runtime_input_not_exposed",
+     "output_budget_mode": "runtime_managed",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 149287,
+     "required_token_upper_bound": 149287,
+     "context_window": 262144
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "generate_codex_large",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": 262144,
+    "max_output_tokens": 128000,
+    "transport": "codex_app_server"
+   },
+   "flags": [
+    "digest"
+   ],
+   "operation": "generate",
+   "request": {
+    "large_user": 149210,
+    "timeout": 1.0,
+    "options": {
+     "max_tokens": 500
+    }
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 1.0,
+     "tools": null,
+     "options": {},
+     "messages_sha256": "83d35a82ee58531f8a907a1a7d59011c7eb70a23832dfe67f7805757ed1ce186"
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "stream_codex_large",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": 262144,
+    "max_output_tokens": 128000,
+    "transport": "codex_app_server"
+   },
+   "flags": [
+    "digest"
+   ],
+   "operation": "stream",
+   "request": {
+    "large_user": 136909
+   },
+   "construction_events": [],
+   "outcome": {
+    "chunks": [
+     "ok"
+    ]
+   },
+   "calls": [
+    {
+     "method": "generate_stream",
+     "stream": true,
+     "timeout": 120.0,
+     "tools": null,
+     "options": {},
+     "messages_sha256": "1af3544c7e682cae09c5d4ed4f8dfd8f6f357a20fa7c74c2ac0f65cedde0f071"
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "admit_unknown_chat_completions",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "chat_completions"
+   },
+   "operation": "admit",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 72,
+     "request_sha256": "713acb86ad37f56ecccaf1bdce09a696ef6b0698c1aba778ffdf71d6b3cc2ba8",
+     "input_tokens": null,
+     "input_token_bound": 72,
+     "output_token_reserve": 4096,
+     "required_tokens": null,
+     "required_token_bound": 4168,
+     "effective_context_capacity": null,
+     "capacity_source": "unknown",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "covered_by_neutral_utf8_structural_bound",
+     "output_budget_mode": "enforced",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 72,
+     "required_token_upper_bound": 4168,
+     "context_window": null
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "generate_unknown_chat_completions",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "chat_completions"
+   },
+   "operation": "generate",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": null,
+     "options": {
+      "max_tokens": 4096
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "admit_unknown_responses",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "responses"
+   },
+   "operation": "admit",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 72,
+     "request_sha256": "713acb86ad37f56ecccaf1bdce09a696ef6b0698c1aba778ffdf71d6b3cc2ba8",
+     "input_tokens": null,
+     "input_token_bound": 72,
+     "output_token_reserve": 4096,
+     "required_tokens": null,
+     "required_token_bound": 4168,
+     "effective_context_capacity": null,
+     "capacity_source": "unknown",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "covered_by_neutral_utf8_structural_bound",
+     "output_budget_mode": "enforced",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 72,
+     "required_token_upper_bound": 4168,
+     "context_window": null
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "generate_unknown_responses",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "responses"
+   },
+   "operation": "generate",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": null,
+     "options": {
+      "max_tokens": 4096
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "admit_unknown_anthropic_messages",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "anthropic_messages"
+   },
+   "operation": "admit",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 72,
+     "request_sha256": "713acb86ad37f56ecccaf1bdce09a696ef6b0698c1aba778ffdf71d6b3cc2ba8",
+     "input_tokens": null,
+     "input_token_bound": 72,
+     "output_token_reserve": 4096,
+     "required_tokens": null,
+     "required_token_bound": 4168,
+     "effective_context_capacity": null,
+     "capacity_source": "unknown",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "covered_by_neutral_utf8_structural_bound",
+     "output_budget_mode": "enforced",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 72,
+     "required_token_upper_bound": 4168,
+     "context_window": null
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "generate_unknown_anthropic_messages",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "anthropic_messages"
+   },
+   "operation": "generate",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": null,
+     "options": {
+      "max_tokens": 4096
+     }
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "admit_unknown_codex_app_server",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "codex_app_server"
+   },
+   "operation": "admit",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 72,
+     "request_sha256": "713acb86ad37f56ecccaf1bdce09a696ef6b0698c1aba778ffdf71d6b3cc2ba8",
+     "input_tokens": null,
+     "input_token_bound": 72,
+     "output_token_reserve": 0,
+     "required_tokens": null,
+     "required_token_bound": 72,
+     "effective_context_capacity": null,
+     "capacity_source": "unknown",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "downstream_runtime_input_not_exposed",
+     "output_budget_mode": "runtime_managed",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 72,
+     "required_token_upper_bound": 72,
+     "context_window": null
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "generate_unknown_codex_app_server",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "codex_app_server"
+   },
+   "operation": "generate",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": null,
+     "options": {}
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "admit_unknown_claude_code",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "claude_code"
+   },
+   "operation": "admit",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "measurement": {
+     "precision": "conservative_bound",
+     "source": "conservative_utf8_upper_bound",
+     "request_layer": "neutral_application_request",
+     "request_bytes": 72,
+     "request_sha256": "713acb86ad37f56ecccaf1bdce09a696ef6b0698c1aba778ffdf71d6b3cc2ba8",
+     "input_tokens": null,
+     "input_token_bound": 72,
+     "output_token_reserve": 0,
+     "required_tokens": null,
+     "required_token_bound": 72,
+     "effective_context_capacity": null,
+     "capacity_source": "unknown",
+     "admission_decision": "runtime_deferred",
+     "provider_transformation_overhead": "downstream_runtime_input_not_exposed",
+     "output_budget_mode": "runtime_managed",
+     "method": "conservative_utf8_upper_bound",
+     "input_token_upper_bound": 72,
+     "required_token_upper_bound": 72,
+     "context_window": null
+    }
+   },
+   "calls": [],
+   "events": []
+  },
+  {
+   "name": "generate_unknown_claude_code",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": null,
+    "transport": "claude_code"
+   },
+   "operation": "generate",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello"
+     }
+    ]
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": null,
+     "options": {}
+    }
+   ],
+   "events": []
+  },
+  {
+   "name": "generate_codex_explicit_limit",
+   "chain": [
+    {
+     "kind": "fit",
+     "gm_mode": false
+    }
+   ],
+   "model": {
+    "id": "test/model-a",
+    "name": "Model A",
+    "provider_name": "Test",
+    "provider_key": "test",
+    "provider_mode": "byok",
+    "context_window": null,
+    "max_output_tokens": 8192,
+    "transport": "codex_app_server"
+   },
+   "operation": "generate",
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Test"
+     }
+    ],
+    "options": {
+     "max_tokens": 8192
+    }
+   },
+   "construction_events": [],
+   "outcome": {
+    "ok": true
+   },
+   "calls": [
+    {
+     "method": "generate",
+     "stream": false,
+     "timeout": 60.0,
+     "tools": null,
+     "options": {}
+    }
+   ],
+   "events": []
   }
  ],
  "options": [

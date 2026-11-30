@@ -101,10 +101,19 @@ def run(op: dict, path: Path):
             expected_model_id=params.get("model_id"))
     if kind == "refresh":
         return settings.refresh_subscription_reasoning(path, params["models"])
+    if kind == "read":
+        # The projection after the writes; the fixed preset list and model defaults are
+        # `settings_vectors`' to compare.
+        return {key: value for key, value in settings.provider_settings(path).items() if key not in FIXED_PARTS}
     raise AssertionError(kind)
 
 
 GPT = {"provider_id": "openai", "preset_id": "openai", "credential": "sk-1", "model_id": "gpt-6-sol", "transport": "responses"}
+AUTOMATIC = {"provider_id": "openai", "base_url": "https://api.openai.com/v1", "credential": "synthetic-key",
+             "model_id": "gpt-6-sol", "model_name": "Sol"}
+OLLAMA_RESPONSES = {"provider_id": "ollama", "preset_id": "ollama", "display_name": "Ollama",
+                    "base_url": "http://127.0.0.1:11434/v1", "credential": "", "context_window": 32_768,
+                    "max_output_tokens": 4_096, "transport": "responses", "headers": {}}
 LOCAL = {"provider_id": "lm_studio", "preset_id": "lm_studio", "model_id": "qwen", "model_name": "Qwen"}
 CUSTOM = {"preset_id": "custom", "display_name": "My Service", "base_url": "https://example.test/v1/", "credential": "k",
           "model_id": "m1"}
@@ -226,8 +235,105 @@ CASES = [
     {"name": "bad-existing", "user": "providers:\n  custom_a: 5\n  lm_studio: {models: 5}\n  openai: null\n", "ops": [
         save(CUSTOM, provider_id="custom_a"), save(LOCAL), save(GPT),
     ]},
+    # Python test audit (lane 4), `test_automatic_model_defaults.py::
+    # test_automatic_save_override_reopen_and_restore`: an automatic save, an override the runtime
+    # caps, then the automatic values restored, each read back as the owner projects it.
+    {"name": "audit-automatic-override-restore", "user": None, "ops": [
+        save(AUTOMATIC), {"op": "read"},
+        save(AUTOMATIC, max_output_tokens=200_000, configured_context_window=800_000,
+             runtime_context_window=400_000, runtime_context_source="runtime_reported"), {"op": "read"},
+        save(AUTOMATIC, runtime_context_window=400_000, runtime_context_source="runtime_reported"), {"op": "read"},
+    ]},
+    # `test_named_service_discovery_and_save_use_the_existing_transport`: each service saved with
+    # the figures its discovery gave (`discovery_vectors.json`, cases `audit-groq`, `audit-deepseek`
+    # and `audit-together`), then read back.
+    *({"name": f"audit-named-{preset}", "user": None, "ops": [
+        save({"provider_id": preset, "base_url": endpoint, "credential": "synthetic-key", "model_id": model_id,
+              "model_name": name, "declared_context_window": context, "declared_context_source": source,
+              "runtime_context_window": context, "runtime_context_source": source,
+              "max_output_tokens": None if output else 8192}),
+        {"op": "read"}]}
+      for preset, endpoint, model_id, name, context, source, output in (
+          ("groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "openai/gpt-oss-120b", 131_072,
+           "model_catalog", 65_536),
+          ("deepseek", "https://api.deepseek.com", "deepseek-flash", "deepseek-flash", 1_000_000, "model_catalog",
+           393_216),
+          ("together", "https://api.together.ai/v1", "author/synthetic-chat", "Synthetic chat", 64_000,
+           "provider_metadata", None))),
+    # Python test audit (lane 4), `test_alpha_09_provider_management.py`: two models under one
+    # service with a key and headers kept sealed; two custom endpoints with their own identities;
+    # a default model set only when exactly configured, and kept when another model is saved.
+    {"name": "audit-two-models-sealed", "user": None, "ops": [
+        save({"provider_id": "openrouter", "preset_id": "openrouter", "display_name": "OpenRouter",
+              "base_url": "https://openrouter.ai/api/v1", "credential": "secret-one", "model_id": "vendor/model-a",
+              "model_name": "Model A", "context_window": 32_768, "max_output_tokens": 4_096, "transport": "chat_completions",
+              "headers": {"HTTP-Referer": "https://sylviagm.com", "X-Title": "Sylvia GM"}}),
+        save({"provider_id": "openrouter", "preset_id": "openrouter", "display_name": "OpenRouter",
+              "base_url": "https://openrouter.ai/api/v1", "credential": "", "model_id": "vendor/model-b",
+              "model_name": "Model B", "context_window": 65_536, "max_output_tokens": 8_192, "transport": "responses",
+              "headers": {}}),
+        {"op": "read"}]},
+    {"name": "audit-two-custom-endpoints", "user": None, "ops": [
+        *(save({"provider_id": "custom", "preset_id": "custom", "display_name": name, "base_url": base, "credential": "",
+                "model_id": model, "model_name": model, "context_window": 16_384, "max_output_tokens": 2_048,
+                "transport": "chat_completions", "headers": {}})
+          for name, base, model in (("Basement GPU", "http://192.168.1.20:8000/v1", "local-a"),
+                                    ("Upstairs GPU", "http://192.168.1.21:8000/v1", "local-b"))),
+        {"op": "read"}]},
+    {"name": "audit-default-model", "user": None, "ops": [
+        save(OLLAMA_RESPONSES, model_id="qwen3:8b", model_name="Qwen 3 8B"), {"op": "read"},
+        {"op": "default", "params": {"provider_id": "ollama", "model_id": "ollama/qwen3:8b"}}, {"op": "read"},
+        save(OLLAMA_RESPONSES, model_id="second-model", model_name="Second model", context_window=65_536,
+             max_output_tokens=8_192), {"op": "read"}]},
+    # `test_protected_provider_settings.py::test_blank_edit_preserves_an_environment_reference`:
+    # a saved `${VAR}` reference stays sealed as the reference through a blank edit.
+    {"name": "audit-blank-edit-keeps-reference", "user": None, "ops": [
+        save({"provider_id": "openrouter", "preset_id": "openrouter", "display_name": "Synthetic",
+              "base_url": "https://openrouter.ai/api/v1", "credential": "${SYLVIA_SYNTHETIC_CREDENTIAL}",
+              "model_id": "test-model", "model_name": "Test model", "context_window": 8192, "max_output_tokens": 1024}),
+        save({"provider_id": "openrouter", "preset_id": "openrouter", "display_name": "Synthetic",
+              "base_url": "https://openrouter.ai/api/v1", "credential": "",
+              "model_id": "test-model", "model_name": "Test model", "context_window": 8192, "max_output_tokens": 1024}),
+        {"op": "read"}]},
     {"name": "bad-builder", "user": "providers:\n  lm_studio:\n    models:\n    - {id: qwen, builder_output_tokens: 0}\n", "ops": [save(LOCAL)]},
 ]
+
+
+AUTOMATIC_FACTS = {
+    "rich": {"id": "future-advertised-model", "name": "Future model", "context_length": 262144, "max_output_tokens": 8192},
+    "sparse": {"id": "future-advertised-model", "name": "Future model", "context_length": 262144},
+    "absent": {"id": "future-advertised-model", "name": "Future model"},
+}
+
+
+def automatic_setup_cases() -> list:
+    """Python test audit (lane 4), `test_provider_automatic_setup.py`."""
+    cases = []
+    for preset, definition in settings._PROVIDER_PRESETS.items():
+        command = {"provider_id": preset, "preset_id": preset,
+                   "base_url": definition["base_url"] or "http://127.0.0.1:38107/v1",
+                   "credential": "synthetic-key" if definition["credential_required"] else None}
+        if preset != "chatgpt_subscription":
+            for label, facts in AUTOMATIC_FACTS.items():
+                selected = settings._discovery_model(facts, preset_id=preset)
+                cases.append({"name": f"audit-automatic-{preset}-{label}", "user": None, "ops": [
+                    save({**command, "model_id": facts["id"], "model_name": facts["name"],
+                          "declared_max_output_tokens": selected["max_output_tokens"],
+                          "declared_context_window": selected["declared_context_window"],
+                          "declared_context_source": selected["declared_context_source"],
+                          "runtime_context_window": selected["runtime_context_window"],
+                          "runtime_context_source": selected["runtime_context_source"]}),
+                    {"op": "read"}]})
+        if definition["default_transport"] not in {"codex_app_server", "claude_code"}:
+            ops = [save({**command, "model_id": model, "model_name": model}) for model in ("new-a", "new-b")]
+            ops.append({"op": "read"})
+            for model in ("new-a", "new-b", "new-a"):
+                ops += [{"op": "default", "params": {"provider_id": "@profile", "model_id": f"@{model}"}}, {"op": "read"}]
+            cases.append({"name": f"audit-sparse-default-{preset}", "user": None, "ops": ops})
+    return cases
+
+
+CASES.extend(automatic_setup_cases())
 
 
 def outcome(op: dict, path: Path) -> dict:
@@ -238,8 +344,21 @@ def outcome(op: dict, path: Path) -> dict:
         record = {"error": {"class": "ConfigError", "message": str(error)}}
     except Exception as error:  # noqa: BLE001
         record = {"error": {"class": type(error).__name__, "message": str(error)}}
-    record["file"] = path.read_text(encoding="utf-8") if path.exists() else None
+    if op["op"] != "read":  # a read writes nothing
+        record["file"] = path.read_text(encoding="utf-8") if path.exists() else None
     return record
+
+
+FIXED_PARTS = ("presets", "model_defaults")
+
+
+def resolve_saved(op: dict, saved: dict) -> dict:
+    """An op naming `@profile` or `@<model>` takes the identity an earlier save returned."""
+    params = op.get("params")
+    if not params or not any(isinstance(value, str) and value.startswith("@") for value in params.values()):
+        return op
+    return {**op, "params": {key: saved.get(value, value) if isinstance(value, str) else value
+                             for key, value in params.items()}}
 
 
 def main() -> int:
@@ -254,7 +373,15 @@ def main() -> int:
                 path.unlink()
             if case["user"] is not None:
                 path.write_bytes(case["user"].encode("utf-8"))
-            steps = [{"op": op, **outcome(op, path)} for op in case["ops"]]
+            steps = []
+            saved: dict = {}
+            for op in case["ops"]:
+                op = resolve_saved(op, saved)
+                step = {"op": op, **outcome(op, path)}
+                if op["op"] == "save" and isinstance(step.get("value"), dict):
+                    saved["@profile"] = step["value"]["provider_id"]
+                    saved["@" + op["params"]["model_id"]] = step["value"]["canonical_model_id"]
+                steps.append(step)
             records.append(tokens({"name": case["name"], "user": case["user"], "steps": steps}))
     output = HERE / "writes_vectors.json"
     output.write_bytes((json.dumps({"now": FIXED_NOW, "cases": records}, ensure_ascii=True, indent=0) + "\n").encode("ascii"))

@@ -104,13 +104,21 @@ impl Fake {
     }
 
     fn record(&self, method: &str, request: &ProviderRequest, stream: bool) {
-        self.calls.lock().unwrap().push(json!({
+        let mut call = json!({
             "method": method,
             "stream": stream,
             "timeout": request.timeout,
             "tools": request.tools,
             "options": request.options,
-        }));
+        });
+        // With `digest`, the messages received, by the SHA-256 of their compact JSON (keys in
+        // their order, as Python's `json.dumps` writes them).
+        if self.has("digest") {
+            use sha2::Digest;
+            let text = serde_json::to_string(&request.messages).unwrap();
+            call["messages_sha256"] = J::from(hex::encode(sha2::Sha256::digest(text.as_bytes())));
+        }
+        self.calls.lock().unwrap().push(call);
     }
 }
 
@@ -253,7 +261,13 @@ async fn context_fitting_matches_python() {
         let (provider, fitting) = build(case["chain"].as_array().unwrap(), fake);
         let construction = std::mem::take(&mut *events.lock().unwrap());
         let request = &case["request"];
-        let messages = request["messages"].as_array().unwrap().clone();
+        // `test_pes104_request_admission`'s Builder-sized request is built, not stored.
+        let messages = match request.get("large_user").and_then(J::as_u64) {
+            Some(size) => {
+                vec![json!({"role": "user", "content": format!("Reference {}", "x".repeat(size as usize))})]
+            }
+            None => request["messages"].as_array().unwrap().clone(),
+        };
         let tools = request.get("tools").and_then(J::as_array).cloned();
         let options = request.get("options").and_then(J::as_object).cloned().unwrap_or_default();
         let outcome = match case["operation"].as_str().unwrap() {

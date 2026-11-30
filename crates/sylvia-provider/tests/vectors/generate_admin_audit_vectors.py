@@ -63,11 +63,12 @@ class Fake(Provider):
             self._base_url = case["base_url"]
         self.late: list = []
 
-    def _context(self, **fields: Any) -> HookContext:
+    def _context(self, attempt: int | None = None, **fields: Any) -> HookContext:
         return HookContext(provider_key=self.case.get("provider_key", "test"),
                            model_id="test/model", message_count=1, tool_count=0,
                            request_json=self.case.get("wire", {"model": "m", "messages": []}),
-                           retry_attempt=self.case.get("retry_attempt", 0), **fields)
+                           retry_attempt=self.case.get("retry_attempt", 0) if attempt is None
+                           else attempt, **fields)
 
     async def generate(self, messages, tools=None, stream=False, timeout=60.0, **kwargs):
         await self.hooks.fire_on_request(self._context())
@@ -82,7 +83,9 @@ class Fake(Provider):
         return response
 
     async def generate_stream(self, messages, tools=None, timeout=120.0, **kwargs):
-        await self.hooks.fire_on_request(self._context())
+        # A transport that retried before its stream started fires one request per attempt.
+        for attempt in self.case.get("attempts", [None]):
+            await self.hooks.fire_on_request(self._context(attempt))
         for chunk in self.case.get("chunks", []):
             yield ProviderStreamChunk(**chunk)
         if self.case.get("fail"):
@@ -125,6 +128,13 @@ def cases() -> list[dict[str, Any]]:
     out += [
         {"name": "context_fit_no_model", "operation": "context_fit", "context": {}},
         {"name": "context_fit_no_base_url", "model": MODEL, "operation": "context_fit", "context": {}},
+        # Audit (`test_provider_cache.py`): cache usage stays with its owner, model and exchange
+        # across three requests of one audited provider whose context changes between them.
+        {"name": "generate_contexts_in_turn", "model": MODEL, "operation": "generate",
+         "response": {"content": "ok", "usage": {"prompt_tokens": 40, "completion_tokens": 5, "total_tokens": 45},
+                      "usage_reported": True, "model": "model-a-wire",
+                      "cache_usage": {"cache_read_tokens": 24, "cache_write_tokens": 8, "total_prompt_tokens": 40}},
+         "contexts": [{"context_id": "gm"}, {"context_id": "actor-a"}, {"context_id": "gm"}]},
         {"name": "generate_plain", "model": MODEL, "base_url": "http://h/v1", "operation": "generate",
          "options": {"max_tokens": 50}},
         {"name": "generate_reported", "model": MODEL, "operation": "generate", "response": REPORTED,
@@ -149,6 +159,9 @@ def cases() -> list[dict[str, Any]]:
         {"name": "stream_empty", "model": MODEL, "operation": "stream"},
         {"name": "late_usage", "model": MODEL, "operation": "generate", "late": True,
          "response": REPORTED},
+        # The Python test-suite audit: one exchange's retried wire attempts.
+        {"name": "stream_retried_wire", "model": MODEL, "operation": "stream", "chunks": CHUNKS[:1],
+         "attempts": [0, 1]},
     ]
     return out
 
@@ -165,10 +178,14 @@ async def run(case: dict[str, Any]) -> list[object]:
     if case["operation"] == "context_fit":
         audited.record_context_fit(case["context"])
     elif case["operation"] == "generate":
-        try:
-            await audited.generate(MESSAGES, tools=tools, **case.get("options", {}))
-        except Exception:
-            pass
+        # `contexts`: one generate per audit context, set before it (`test_provider_cache.py`).
+        for context in case.get("contexts", [None]):
+            if context is not None:
+                audited.set_audit_context(context)
+            try:
+                await audited.generate(MESSAGES, tools=tools, **case.get("options", {}))
+            except Exception:
+                pass
         for listener in fake.late:
             listener(response_fields(case["response"]))
     elif case["operation"] == "stream":
@@ -204,6 +221,36 @@ def normalise(records: list[object]) -> list[object]:
     return walk(out)  # type: ignore[return-value]
 
 
+def wrapper_cases() -> list[dict[str, Any]]:
+    """Two audited wrappers over one provider, one after the other and at once (the Python
+    test-suite audit): each keeps only its own wire request, under its own exchange."""
+    case = {"model": MODEL, "operation": "stream", "chunks": CHUNKS[:1]}
+    return [{"name": "two-wrappers-in-turn", "together": False, "case": case},
+            {"name": "two-wrappers-at-once", "together": True, "case": case}]
+
+
+async def run_wrappers(spec: dict[str, Any]) -> dict[str, object]:
+    fake = Fake(spec["case"])
+    traces: dict[str, list[object]] = {"first": [], "second": []}
+    wrappers = {name: AdminAuditedProvider(fake, sink=traces[name].append,
+                                           session_id=f"session-{name}", role="dm",
+                                           provider_id="test", model_id="test/model-a")
+                for name in traces}
+
+    async def consume(name: str) -> None:
+        messages = [{"role": "user", "content": f"{name} request"}]
+        async for _chunk in wrappers[name].generate_stream(messages, tools=TOOLS, timeout=30.0):
+            await asyncio.sleep(0)
+
+    if spec["together"]:
+        await asyncio.gather(consume("first"), consume("second"))
+    else:
+        await consume("first")
+        await consume("second")
+    joined = normalise(plain(traces["first"]) + plain(traces["second"]))
+    return {"first": joined[:len(traces["first"])], "second": joined[len(traces["first"]):]}
+
+
 def usage_cases() -> list[dict[str, Any]]:
     responses = [None, {}, {"usage": {"prompt_tokens": 5}}, {"usage": {"reasoning_tokens": 0}},
                  {"usage": {"reasoning_tokens": 3}}, {"usage_reported": True},
@@ -218,7 +265,8 @@ async def main_async() -> dict[str, object]:
     results = []
     for case in cases():
         results.append({**case, "records": normalise(await run(case))})
-    return {"cases": results, "usage": usage_cases()}
+    wrappers = [{**spec, **(await run_wrappers(spec))} for spec in wrapper_cases()]
+    return {"cases": results, "usage": usage_cases(), "wrappers": wrappers}
 
 
 def main() -> None:

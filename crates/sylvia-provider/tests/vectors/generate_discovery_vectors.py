@@ -18,6 +18,7 @@ Reference tooling only; retired with the Python source.
 from __future__ import annotations
 
 import datetime as real_datetime
+import hashlib
 import json
 import os
 import tempfile
@@ -93,6 +94,8 @@ class Exchange:
         reply = self.replies.pop(0)
         if "error" in reply:
             raise httpx.ConnectError(reply["error"], request=request)
+        if "catalog" in reply:
+            return httpx.Response(200, content=catalog(reply["catalog"]), request=request)
         content = bytes.fromhex(reply["hex"]) if "hex" in reply else json.dumps(reply.get("json"), ensure_ascii=False).encode()
         return httpx.Response(reply.get("status", 200), content=content, request=request)
 
@@ -133,6 +136,32 @@ CASES = [
     {"name": "list-document", "request": {"preset_id": "openai", "credential": "k"}, "replies": [ok([{"id": "x"}])]},
     {"name": "together-list", "request": {"preset_id": "together", "credential": "k"},
      "replies": [ok([{"id": "meta/llama", "type": "chat", "context_length": 8192}, {"id": "img", "type": "image"}])]},
+    # Python test audit (lane 4), `test_automatic_model_defaults.py::
+    # test_named_service_discovery_and_save_use_the_existing_transport`: each named service's own
+    # endpoint, documented defaults and catalogue shape.
+    {"name": "audit-groq", "request": {"preset_id": "groq", "credential": "synthetic-key"},
+     "replies": [ok({"data": [{"id": "openai/gpt-oss-120b"}]})]},
+    {"name": "audit-deepseek", "request": {"preset_id": "deepseek", "credential": "synthetic-key"},
+     "replies": [ok({"data": [{"id": "deepseek-flash"}]})]},
+    {"name": "audit-together", "request": {"preset_id": "together", "credential": "synthetic-key"},
+     "replies": [ok([{"id": "author/synthetic-chat", "display_name": "Synthetic chat", "type": "chat",
+                      "context_length": 64000}, {"id": "author/image", "type": "image"}])]},
+    # Python test audit (lane 4), `test_alpha_09_provider_management.py`: OpenCode's documented
+    # transport per model on Go and Zen, and a large catalogue searched and paged, not truncated.
+    *({"name": f"audit-{preset}-transports", "request": {"provider_id": preset, "preset_id": preset, "base_url": base,
+                                                          "credential": "key"},
+       "replies": [ok({"data": [{"id": "gpt-5.6-luna"}, {"id": "qwen3.7-plus"}, {"id": "minimax-m3"}]})]}
+      for preset, base in (("opencode_go", "https://opencode.ai/zen/go/v1"), ("opencode_zen", "https://opencode.ai/zen/v1"))),
+    {"name": "audit-featherless-large", "request": {"provider_id": "featherless", "preset_id": "featherless",
+                                                    "base_url": "https://api.featherless.ai/v1", "credential": "key",
+                                                    "query": "model-01", "offset": 10, "limit": 25},
+     "replies": [{"catalog": 2_050}, ok({"max_context_length": None})]},
+    *({"name": f"audit-sparse-{preset}", "request": {"provider_id": preset, "preset_id": preset,
+                                                      "base_url": definition["base_url"] or "http://127.0.0.1:38107/v1",
+                                                      "credential": "synthetic-key" if definition["credential_required"] else None},
+       "replies": [ok({"data": [{"id": "new-a"}, {"id": "new-b"}]})] * 4}
+      for preset, definition in settings._PROVIDER_PRESETS.items()
+      if definition["default_transport"] not in {"codex_app_server", "claude_code"}),
     {"name": "anthropic-pages", "request": {"preset_id": "anthropic", "credential": "sk-ant"},
      "replies": [ok({"data": [{"id": "claude-opus-4-6", "display_name": "Claude Opus 4.6"}], "has_more": True, "last_id": "a b/c+é"}),
                  ok({"data": [{"id": "claude-sonnet-4-5"}], "has_more": False})]},
@@ -200,10 +229,22 @@ DETECT_CASES = [
 ]
 
 
+def catalog(size: int) -> bytes:
+    """`test_large_catalog_discovery_is_searchable_paginated_and_not_silently_truncated`'s catalogue,
+    as `json.dumps` writes it (`discovery_vectors.rs` builds the same bytes and checks their hash)."""
+    rows = [{"id": f"publisher/model-{index:05d}", "name": f"Model {index:05d}",
+             "context_length": 8_192 + index, "max_completion_tokens": 2_048} for index in range(size)]
+    return json.dumps({"data": rows}, ensure_ascii=False).encode()
+
+
 def wire(reply: dict) -> dict:
-    """A scripted reply as the bytes on the wire: an error, or a status and the exact body."""
+    """A scripted reply as the bytes on the wire: an error, or a status and the exact body (a
+    generated catalogue by its size and the body's SHA-256, to keep the file small)."""
     if "error" in reply:
         return {"error": reply["error"]}
+    if "catalog" in reply:
+        return {"status": 200, "catalog": reply["catalog"],
+                "sha256": hashlib.sha256(catalog(reply["catalog"])).hexdigest()}
     content = bytes.fromhex(reply["hex"]) if "hex" in reply else json.dumps(reply.get("json"), ensure_ascii=False).encode()
     return {"status": reply.get("status", 200), "hex": content.hex()}
 
