@@ -695,6 +695,7 @@ UI_JOURNEY = [
     'tests/frontend_local_diagnostics.test.cjs',
     'tests/frontend_map_presentation.test.cjs',
     'tests/frontend_network_actor_selection.test.cjs',
+    'tests/frontend_source_guards.test.cjs',
     'tests/frontend_panel_host.test.cjs',
     'tests/frontend_panel_workspace.test.cjs',
     'tests/frontend_floating_panels.test.cjs',
