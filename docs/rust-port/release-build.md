@@ -18,11 +18,13 @@ library scripts and never import the frozen `src/sylvia_gm` package.
 `--forbidden-name-file` is the external list of private names (kept outside the repository).
 A build refuses to start without it; the checks skip that one check without it and say so.
 
-The build needs a clean checkout. Tauri's `beforeBuildCommand` builds the owner with
-`cargo build --release` and stages its resources (the manager's packaging cut-over); the release
-script sets `CARGO_TARGET_DIR` to its own work folder and remaps the checkout, `CARGO_HOME`,
-rustup and the home folder out of panic locations, and on Windows passes `/PDBALTPATH:%_PDB%`
-so the debug record names no build path.
+The build needs a clean checkout. Tauri's `beforeBuildCommand`
+(`src-tauri/scripts/build_owner_sidecar.py`, run with uv's Python 3.12) builds the release owner
+and stages `src-tauri/owner-resources`, which the bundle installs as `resources` beside the owner
+(`docs/rust-port/packaging.md`). The release script sets `CARGO_TARGET_DIR` to its own work
+folder and remaps the checkout, `CARGO_HOME`, rustup and the home folder out of panic locations
+for the desktop program as the stage does for the owner; on Windows it also passes
+`/PDBALTPATH:%_PDB%`, so the debug record names no build path.
 
 ## What it makes
 
@@ -93,13 +95,14 @@ ships. Each now has a Rust-build equivalent in `check_release.py`, or no longer 
 
 ## Dropped with Python
 
-The PyInstaller owner sidecar and its data inventory (`src-tauri/sidecar-data-files.json`,
-`src-tauri/scripts/sylvia_gm_owner_entry.py`, `hooks/`, `stage_pyav_lgpl.py`), the PyAV rebinding
-of the seven FFmpeg DLLs (Rust loads only `swresample-6.dll` and `avutil-60.dll`), the Python
-release modules the old scripts imported (`release_artifact`, `portable_artifact`,
-`covered_source_delivery`, `build_workspace`), `scripts/build_windows_prerelease.py`,
+The PyInstaller owner (`src-tauri/scripts/sylvia_gm_owner_entry.py`, `hooks/`,
+`stage_pyav_lgpl.py`; `build_owner_sidecar.py` now builds the Rust owner and stages its resources),
+the PyAV rebinding of seven FFmpeg DLLs (Rust loads only `swresample-6.dll` and `avutil-60.dll`),
+the Python release modules the old scripts imported (`release_artifact`, `portable_artifact`,
+`covered_source_delivery`), `scripts/build_windows_prerelease.py`,
 `scripts/build_linux_prerelease.py`, `scripts/qualify_windows_nsis.py` and
-`scripts/qualify_windows_msi.py`, and the notices of Python packages, PyInstaller, PortAudio,
-PyAV and the stock PyAV wheel's GPL texts. The portable ZIP no longer carries the two bundled
-package archives at its top level (Python built them; Settings > Packages still offers them).
-The old notice document and its evidence files are kept in `historical/python-release-notices/`.
+`scripts/qualify_windows_msi.py`, and the notices of Python packages, PyInstaller, PortAudio and
+the stock PyAV wheel's GPL texts (the FFmpeg LGPLv3 and GPLv3 files stay in `licenses/dictation`
+for `provision_ffmpeg_lgpl.py` but no longer ship). The portable ZIP no longer carries the two
+bundled package archives at its top level; Python built them while packaging. The old notice
+document and its evidence files are kept in `historical/python-release-notices/`.

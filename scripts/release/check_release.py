@@ -167,7 +167,7 @@ def check_resources() -> str:
     """The Tauri bundle maps only contained files, with the legal texts and notices."""
     total = 0
     for platform in ("windows", "linux"):
-        files = lib.tauri_resources(ROOT, platform)
+        files = lib.tauri_resources(ROOT, platform, require_staged=False)
         total = max(total, len(files))
         for name in (lib.NOTICES_PATH, *lib.COMPANIONS, *(f"licenses/{n}" for n in lib.LEGAL_FILES)):
             if name not in files:
@@ -175,7 +175,8 @@ def check_resources() -> str:
         native = [name for name in files if name.startswith("resources/native/")]
         if platform == "linux" and native:
             raise Failed("the Linux bundle maps the Windows speech runtime")
-    return f"{total} mapped files"
+    staged = (ROOT / "src-tauri" / lib.STAGED_RESOURCES).is_dir()
+    return f"{total} mapped files{'' if staged else ' (owner resources not staged here)'}"
 
 
 def check_speech_natives_pinned() -> str:
@@ -267,28 +268,39 @@ def scan_build_paths(files: dict[str, bytes]) -> str:
     return f"{len(files)} programs clean"
 
 
-def check_payload(files: dict[str, bytes], resources_prefix: str, platform: str) -> str:
-    """The shipped resources are exactly this source's, and the WebUI and natives are complete."""
+def check_payload(files: dict[str, bytes], platform: str) -> str:
+    """The shipped resources are exactly this build's stage, and the WebUI and natives complete.
+
+    `files` are the shipped files by install-folder path (`resources/...`, `licenses/...`)."""
     expected = lib.tauri_resources(ROOT, platform)
     for name, path in expected.items():
-        shipped = files.get(name if platform == "windows" else name.replace("resources/", resources_prefix, 1))
-        if shipped is None:
+        if name not in files:
             raise Failed(f"{name} is missing")
-        if shipped != path.read_bytes():
+        if files[name] != path.read_bytes():
             raise Failed(f"{name} differs from the source's")
-    webui = {name.split("resources/webui/", 1)[1] for name in expected if "resources/webui/" in name}
-    if webui and webui != set(webui_inventory()):
+    staged = {name.split("/", 1)[1] for name in expected if name.startswith("resources/")}
+    marker = json.loads(files[f"resources/{lib.RESOURCES_MARKER}"])
+    if marker.get("format") != 1 or set(marker.get("files", [])) != staged - {lib.RESOURCES_MARKER}:
+        raise Failed("the resources marker does not list exactly the staged files")
+    shipped = {name.split("/", 1)[1] for name in files if name.startswith("resources/")}
+    if shipped != staged:
+        raise Failed(f"shipped resources differ from the stage: {sorted(shipped ^ staged)[:5]}")
+    webui = {name[len("webui/"):] for name in staged if name.startswith("webui/")}
+    if webui != set(webui_inventory()):
         raise Failed("resources/webui is not exactly the WebUI inventory")
-    native = {name.rsplit("/", 1)[1]: files[name] for name in files if "resources/native/" in name}
+    native = {name[len("native/"):]: files[f"resources/{name}"] for name in staged if name.startswith("native/")}
     if platform == "windows":
-        if set(native) - {"marker"} and {n for n in native if not n.startswith(".")} - set(SPEECH_NATIVES):
-            raise Failed(f"unexpected speech runtime files: {sorted(set(native) - set(SPEECH_NATIVES))}")
+        if set(native) != set(SPEECH_NATIVES):
+            raise Failed(f"resources/native is not the eight speech files: {sorted(set(native) ^ set(SPEECH_NATIVES))}")
         for name, digest in SPEECH_NATIVES.items():
-            if name not in native or hashlib.sha256(native[name]).hexdigest() != digest:
-                raise Failed(f"speech runtime {name} is missing or changed")
+            if hashlib.sha256(native[name]).hexdigest() != digest:
+                raise Failed(f"speech runtime {name} changed")
     elif native:
         raise Failed("the Linux build carries the Windows speech runtime")
-    return f"{len(expected)} resource files, {len(webui)} WebUI files, {len(native)} speech files"
+    for required in ("config/config.yaml", "rulesets/srd-lite", "campaign-plans", "campaign-settings/severed-lands"):
+        if not any(name == required or name.startswith(required + "/") for name in staged):
+            raise Failed(f"resources/{required} is missing")
+    return f"{len(expected)} files, {len(staged)} resources ({len(webui)} WebUI, {len(native)} speech)"
 
 
 def check_windows(folder: Path, name_file: Path | None) -> Results:
@@ -327,7 +339,7 @@ def check_windows(folder: Path, name_file: Path | None) -> Results:
 
     run(results, "portable ZIP recipe", portable_zip)
     if portable:
-        run(results, "portable payload matches the source", lambda: check_payload(portable, "resources/", "windows"))
+        run(results, "portable payload matches the source", lambda: check_payload(portable, "windows"))
         run(results, "no build-machine paths in the programs", lambda: scan_build_paths(
             {name: portable[name] for name in (lib.PORTABLE_DESKTOP, lib.PORTABLE_OWNER)}))
     installed: dict[str, bytes] = {}
@@ -399,9 +411,9 @@ def check_linux(folder: Path, name_file: Path | None) -> Results:
 
         run(results, "AppImage opens", extract)
         if files:
-            prefix = "usr/lib/Sylvia GM/resources/"
+            prefix = "usr/lib/Sylvia GM/"
             run(results, "AppImage payload matches the source", lambda: check_payload(
-                {name.replace("usr/lib/Sylvia GM/", "", 1): raw for name, raw in files.items()}, "resources/", "linux"))
+                {name[len(prefix):]: raw for name, raw in files.items() if name.startswith(prefix)}, "linux"))
             run(results, "no build-machine paths in the programs", lambda: scan_build_paths(
                 {name: files[name] for name in ("usr/bin/sylvia-gm", "usr/bin/sylvia-gm-owner")}))
 

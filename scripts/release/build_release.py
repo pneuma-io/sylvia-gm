@@ -98,7 +98,7 @@ def _tools_digest(folder: Path) -> str:
 
 
 def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_newer_glibc: bool,
-          qualification: dict[str, str]) -> None:
+          qualification: dict[str, str], tools_copy: Path | None = None, tools_sha256: str | None = None) -> None:
     version = lib.release_version()
     lib.require_clean_tree(ROOT)
     if output.exists():
@@ -126,6 +126,16 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
         command += ["nsis", "--config", json.dumps({"version": version.windows_installer}, separators=(",", ":"))]
     else:
         environment["XDG_CACHE_HOME"] = str(work / "cache")
+        if tools_copy is not None:
+            # A kept copy of the bundling tools an earlier build ran; the bundler downloads them
+            # (one from a moving "continuous" release) only when its cache lacks them.
+            if _tools_digest(tools_copy) != tools_sha256:
+                raise lib.ReleaseError("The kept AppImage tools do not match their recorded SHA-256")
+            (work / "cache/tauri").mkdir(parents=True)
+            for item in sorted(tools_copy.iterdir()):
+                if item.is_file() and not item.is_symlink():
+                    shutil.copyfile(item, work / "cache/tauri" / item.name)
+                    (work / "cache/tauri" / item.name).chmod(0o755)
         environment["APPIMAGE_EXTRACT_AND_RUN"] = "1"
         plugins = work / "media-plugins"
         plugins.mkdir()
@@ -166,11 +176,14 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
         notice_path = work / bundled.NOTICES_NAME
         bundled.write_notices(appdirs[0], notice_path, own_folder=str(product), build_system=system)
         glibc = _glibc()
+        digest = _tools_digest(work / "cache/tauri")
+        if tools_sha256 is not None and digest != tools_sha256:
+            raise lib.ReleaseError("The bundler replaced or added to the kept AppImage tools")
         lib.assemble_layout(
             output=output, platform=lib.LINUX, version=version, artifacts=[(images[0], "appimage")],
             source=source,
-            toolchain={**tools, "appimage_tools_sha256": _tools_digest(work / "cache/tauri"),
-                       "appimage_tools_source": "downloaded by the bundler", "build_system": system,
+            toolchain={**tools, "appimage_tools_sha256": digest,
+                       "appimage_tools_source": "kept copy" if tools_copy else "downloaded by the bundler", "build_system": system,
                        "glibc": f"{glibc[0]}.{glibc[1]}"},
             qualification=qualification, notices=notices, license_bytes=(ROOT / "LICENSE").read_bytes(),
             bundled_notices=notice_path.read_bytes(),
@@ -194,11 +207,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-newer-glibc", action="store_true", help="trial Linux builds only")
     parser.add_argument("--qualification", default="pending", choices=lib.QUALIFICATION_STATES,
                         help="the state recorded for every qualification field (default pending)")
+    parser.add_argument("--appimage-tools", type=Path, help="a kept copy of the AppImage bundling tools")
+    parser.add_argument("--appimage-tools-sha256", help="the appimage_tools_sha256 an earlier build recorded for it")
     arguments = parser.parse_args(argv)
+    if (arguments.appimage_tools is None) != (arguments.appimage_tools_sha256 is None):
+        parser.error("--appimage-tools and --appimage-tools-sha256 go together")
     keys = lib.PLATFORMS[arguments.platform].qualification_keys
     try:
         build(arguments.platform, arguments.output.resolve(), arguments.forbidden_name_file,
-              arguments.keep_work, arguments.allow_newer_glibc, {key: arguments.qualification for key in keys})
+              arguments.keep_work, arguments.allow_newer_glibc, {key: arguments.qualification for key in keys},
+              arguments.appimage_tools, arguments.appimage_tools_sha256)
     except lib.ReleaseError as error:
         print(f"release build: {error}", file=sys.stderr)
         return 1
