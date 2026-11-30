@@ -57,7 +57,11 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 import sylvia_gm.application.package_runtime as pr
-from sylvia_gm.application.package_runtime import PackageRuntimeError, validate_package_runtime
+from sylvia_gm.application.package_runtime import (
+    PackageRuntimeError,
+    package_tool_description,
+    validate_package_runtime,
+)
 from sylvia_gm.application.player_actions import parse_player_controls
 from sylvia_gm.domain.authority import owned_payload, thaw_json_value
 from sylvia_gm.domain.package_library import ToolDeclaration
@@ -131,6 +135,20 @@ def outcome(package_id: str, declarations, runtime_bytes: bytes) -> dict:
     except Exception as error:  # noqa: BLE001 - every exception class is behaviour here
         return {"raise": type(error).__name__, "message": str(error), "diagnostics": []}
     return {"ok": True}
+
+
+def execution(package_id: str, declaration: ToolDeclaration, runtime_bytes: bytes) -> dict:
+    """The execution parse (`_parse_runtime(authoring=False)`) through `package_tool_description`,
+    which then checks one declared tool and returns its description."""
+    pr._clear_runtime_cache()
+    try:
+        return {"ok": package_tool_description(package_id=package_id, declaration=declaration,
+                                               runtime_bytes=runtime_bytes)}
+    except PackageRuntimeError as error:
+        return {"raise": "PackageRuntimeError", "message": str(error),
+                "diagnostics": [item.as_payload() for item in error.diagnostics]}
+    except Exception as error:  # noqa: BLE001 - every exception class is behaviour here
+        return {"raise": type(error).__name__, "message": str(error), "diagnostics": []}
 
 
 def dump(document) -> str:
@@ -242,6 +260,8 @@ def controls_cases(rng: random.Random, count: int) -> list[dict]:
     }
     values = [None, {}, [], "x", 1, full, {**full, "map_preview": None},
               {"preflight": ["t"], "preflight_path": {"scene": "state.map", "route": "_r", "cost": "_c"}}]
+    # Test-suite audit (tests/test_player_action_preflight.py): preflights that fail closed.
+    values += [{"preflight": preflight} for preflight in ("tool", [None], ["bad name"], ["a"] * 5)]
     odd = [None, True, 0, 1, "", "x", "_x", "state.x", "none", "required", "automatic", [], {}, ["a"], {"k": 1},
            "a" * 129, "_" + "a" * 64]
 
@@ -311,6 +331,13 @@ def model_cases(rng: random.Random, count: int) -> list[dict]:
     for level in (1, 0, -1, True, False, "1", 1.0, 1.5):
         condition = {**MODEL_BASE["conditions"][0], "levels": [{"level": level, "effect": "e"}]}
         documents.append({**MODEL_BASE, "conditions": [condition]})
+    # Test-suite audit (tests/test_alpha_04_ruleset_neutral_runtime.py): an ability-free Ruleset
+    # with independent skills, and one declared stat with no generation or modifier mechanics.
+    meta = {"id": "signal-and-static", "name": "Signal and Static", "version": "0.1.0",
+            "author": "Sylvia GM conformance", "license": "CC-BY-4.0"}
+    for extra in ({"skills": [{"name": "Intrusion"}, {"name": "Field Medicine"}]},
+                  {"abilities": {"focus": {"name": "Focus", "used_for": ["resist_signal_bleed"]}}}):
+        documents += [{"meta": meta, **extra}, extra]
     seen = set()
     while len(documents) < count:
         document = copy.deepcopy(MODEL_BASE)
@@ -405,6 +432,16 @@ def edited(document: dict, path: tuple, value=None, delete=False) -> dict:
     return result
 
 
+AUTHORING_SHAPE_EFFECTS = [
+    {"set": {"field": "state.x", "value": 1, "guess": True}},
+    {"condition": "true", "on_true": [{"increment": {"field": "state.x", "amount": 1, "quietly": True}}]},
+    {"condition": {"condition": "true", "on_true": []}, "ignored": 1},
+    {"log": "silently ignored"},
+    {"dice": {"count": 1, "sides": 6}},
+]
+AUTHORING_SHAPE_STEPS = [{"nested_call": "helper"}, {"condition": "eval('x')", "on_true": []}]
+
+
 def targeted(package_id: str, text: str, declared: str) -> list[str | bytes]:
     base = yaml.safe_load(text)
     tool = next(iter(base["tools"]))
@@ -422,6 +459,11 @@ def targeted(package_id: str, text: str, declared: str) -> list[str | bytes]:
         "c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n"
         "e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\nf: [*e, *e, *e, *e, *e, *e]\n",
         "x: !!bool maybe\n", "x: !!str [a]\n",
+        # Test-suite audit (tests/test_package_runtime_loading.py): an object tag, a recursive
+        # merge, and merges doubling eleven times, refused before the mappings are built.
+        "definitions: !!python/object:builtins.dict {}\n", "definitions: &loop {<<: *loop}\n",
+        "definitions:\n  base: &a0 {label: small}\n" + "".join(
+            f"  merged{index}: &a{index} {{<<: [*a{index - 1}, *a{index - 1}]}}\n" for index in range(1, 12)),
     ]
     # Descriptor and identity.
     for value in (None, {}, {"format": 1}, {"format": 1, "state_namespace": package_id, "extra": 1},
@@ -490,6 +532,12 @@ def targeted(package_id: str, text: str, declared: str) -> list[str | bytes]:
     for steps in ([{"call": "nowhere"}], [{"call": "nowhere"}, {"call": "bad-name"}], "abc", [1],
                   [{"trigger": "on_turn_start"}]):
         texts.append(dump(edited(base, ("procedures",), {"p": {"trigger": "on_turn_start", "steps": steps}})))
+    # Test-suite audit (tests/test_runtime_authoring_shape.py): closed effect fields and procedure
+    # steps refused at admission, with their diagnostic paths.
+    for effect in AUTHORING_SHAPE_EFFECTS:
+        texts.append(dump(edited(base, ("tools", tool, "effects"), [effect])))
+    for step in AUTHORING_SHAPE_STEPS:
+        texts.append(dump(edited(base, ("procedures",), {"ready": {"trigger": "on_ready", "steps": [step]}})))
     # Player controls, activity labels and result cards on a declared tool: only declared tools'
     # metadata is checked.
     tool = declared
@@ -667,7 +715,8 @@ def main() -> int:
     for item in targeted(package_id, text, base_declarations[0].name) + mutations(yaml.safe_load(text), random.Random(2024), 1500):
         runtime_bytes = item if isinstance(item, bytes) else item.encode("utf-8")
         entry = {"runtime_hex": runtime_bytes.hex()} if isinstance(item, bytes) else {"runtime": item}
-        case = {**entry, "declarations": 0, "result": outcome(package_id, sets[0], runtime_bytes)}
+        case = {**entry, "declarations": 0, "result": outcome(package_id, sets[0], runtime_bytes),
+                "execution": execution(package_id, sets[0][0], runtime_bytes)}
         if wide_int(runtime_bytes):
             case["wide_int"] = True
         cases.append(case)

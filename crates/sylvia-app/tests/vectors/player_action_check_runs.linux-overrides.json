@@ -1,0 +1,56 @@
+{
+ "python": "3.12.3",
+ "platform": "linux",
+ "records": {
+  "1de8c00e6af09d1a35178b0568ea11800859a552fda6f085569df60da4c30560": {
+   "preview": {
+    "preview": {
+     "version": 1,
+     "summary": [
+      {
+       "label": "Movement spent",
+       "value": 20.006568157616996,
+       "emphasis": false
+      }
+     ],
+     "details": [],
+     "title": "Movement",
+     "footprint": "compact",
+     "actions": []
+    },
+    "map_preview": {
+     "notice": "Based on the visible map. The action rechecks current game state.",
+     "map_id": "lite",
+     "map_revision": 0,
+     "path": {
+      "found": true,
+      "truncated": false,
+      "points": [
+       [
+        -5.784350557722975,
+        -8.161114423004365,
+        0.0
+       ],
+       [
+        -0.27105438772730706,
+        -0.4034359364595872,
+        0.0
+       ],
+       [
+        0.2710543877273066,
+        0.40343593645958675,
+        0.0
+       ],
+       [
+        5.369323790105364,
+        8.439956281700075,
+        0.0
+       ]
+      ],
+      "cost": 20.006568157616996
+     }
+    }
+   }
+  }
+ }
+}

@@ -195,3 +195,58 @@ fn player_action_checks_and_previews_as_python() {
         &failures[..failures.len().min(6)]
     );
 }
+
+/// A value with every `{"__shared__": key}` replaced by its shared value, at any depth.
+fn expand(value: &Json, shared: &Json) -> Json {
+    match value {
+        Json::Object(map) if map.len() == 1 && map.contains_key("__shared__") => {
+            expand(&shared[map["__shared__"].as_str().unwrap()], shared)
+        }
+        Json::Object(map) => Json::Object(map.iter().map(|(k, v)| (k.clone(), expand(v, shared))).collect()),
+        Json::Array(items) => Json::Array(items.iter().map(|item| expand(item, shared)).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The test audit's recording (`player_action_check_runs.json.gz`): every distinct checker and
+/// previewer call Python's tests made, with the tests that made it.
+#[test]
+fn recorded_test_checks_and_previews_as_python() {
+    use std::io::Read;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(&include_bytes!("vectors/player_action_check_runs.json.gz")[..])
+        .read_to_string(&mut text)
+        .unwrap();
+    let vectors: Json = serde_json::from_str(&text).unwrap();
+    let catalog: Json =
+        serde_json::from_str(include_str!("vectors/catalog_tool_vectors.json")).expect("valid JSON");
+    let runtimes = Runtimes {
+        documents: vectors["documents"].as_object().unwrap(),
+        riichi: hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()),
+        root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+    };
+    let shared = &vectors["shared"];
+    let cases = vectors["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    // Recorded on Windows; elsewhere the few previews whose path geometry differs by C library
+    // are Python's own, recorded on Linux.
+    #[cfg(windows)]
+    let overrides = Json::Null;
+    #[cfg(not(windows))]
+    let overrides: Json =
+        serde_json::from_str(include_str!("vectors/player_action_check_runs.linux-overrides.json")).unwrap();
+    let mut failures = Vec::new();
+    for case in cases {
+        let input = expand(case, shared);
+        let name = format!("{} {} ({})", input["kind"], input["identity"], input["tests"]);
+        let wanted = overrides["records"].get(case["identity"].as_str().unwrap()).unwrap_or(&case["record"]);
+        compare(&name, &record(&input, &runtimes), wanted, &mut failures);
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} differ, first: {:#?}",
+        failures.len(),
+        cases.len(),
+        &failures[..failures.len().min(6)]
+    );
+}

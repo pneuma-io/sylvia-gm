@@ -6,7 +6,7 @@
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_runtime::{
-    validate_package_runtime, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT,
+    package_tool_description, validate_package_runtime, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT,
 };
 use sylvia_app::player_actions::parse_player_controls;
 use sylvia_base::testing::{assert_same_json, json_difference};
@@ -44,6 +44,22 @@ fn declarations(list: &Json) -> Vec<ToolDeclaration> {
 fn outcome(package_id: &str, declarations: &[ToolDeclaration], runtime: &[u8]) -> Json {
     match validate_package_runtime(package_id, declarations, runtime) {
         Ok(()) => json!({"ok": true}),
+        Err(PackageRuntimeFailure::Rejected(error)) => json!({
+            "raise": "PackageRuntimeError",
+            "message": error.message,
+            "diagnostics": error.diagnostics.iter().map(|item| Json::Object(item.as_payload())).collect::<Vec<_>>(),
+        }),
+        Err(PackageRuntimeFailure::Uncaught { class, message }) => {
+            json!({"raise": class, "message": message, "diagnostics": []})
+        }
+    }
+}
+
+/// The execution parse, through `package_tool_description` (`_parse_runtime(authoring=False)`,
+/// then the declaration check).
+fn execution(package_id: &str, declaration: &ToolDeclaration, runtime: &[u8]) -> Json {
+    match package_tool_description(package_id, declaration, runtime) {
+        Ok(text) => json!({"ok": text}),
         Err(PackageRuntimeFailure::Rejected(error)) => json!({
             "raise": "PackageRuntimeError",
             "message": error.message,
@@ -103,6 +119,13 @@ fn every_case_validates_as_python() {
         };
         if json_difference(&actual, &wanted).is_some() {
             failures.push(format!("case {index}: python {wanted}\n  rust {actual}"));
+        }
+        if let Some(python) = case.get("execution") {
+            let actual = execution(package_id, &sets[0][0], &runtime_bytes(case));
+            let wanted = if case.get("wide_int") == Some(&json!(true)) { wanted } else { python.clone() };
+            if json_difference(&actual, &wanted).is_some() {
+                failures.push(format!("case {index} execution: python {wanted}\n  rust {actual}"));
+            }
         }
     }
     assert!(

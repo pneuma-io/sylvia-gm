@@ -617,7 +617,10 @@ def targeted() -> list[dict]:
     case("precondition empty", synthetic("gate", [], pre=[{"condition": "false", "error": ""}]), "gate", target)
     case("require", synthetic("gate", [{"require": {"condition": "target.hp > 10", "error": "Too weak"}}]), "gate", target)
     for references, label in ((["ghost"], "one"), (["ghost", "wraith"], "two"), (["bad id!"], "unsafe"),
-                              (["a", "b", "c", "d"], "four")):
+                              (["a", "b", "c", "d"], "four"),
+                              # The test audit (test_runtime_parameter_defaults): a line break and an
+                              # id one character over the 64 a refusal may name.
+                              (["line\nbreak"], "line break"), (["x" * 65], "65 characters"), (["x" * 64], "64 characters")):
         params = [{"name": "targets", "type": "entity_id_list", "resolve": "entity_list"}]
         case(f"unknown references {label}", synthetic("aim", [], parameters=params), "aim", {"targets": references})
     case("unknown reference", synthetic("aim", []), "aim", {"target": "ghost"})

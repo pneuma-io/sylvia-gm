@@ -111,7 +111,9 @@ def pytest_configure(config):  # noqa: ARG001 - pytest hook
             bound.apply_defaults()
             try:
                 arguments = {key: plain(value) for key, value in bound.arguments.items()}
-                line = json.dumps({"function": __function, "arguments": arguments}, ensure_ascii=True, allow_nan=False)
+                test = os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0]
+                line = json.dumps({"function": __function, "arguments": arguments, "test": test},
+                                  ensure_ascii=True, allow_nan=False)
             except (TypeError, ValueError):
                 line = None
             if line is not None:
@@ -136,6 +138,7 @@ def record() -> list[dict]:
     seen = set()
     for line in sink.read_text(encoding="utf-8").splitlines():
         item = json.loads(line)
+        item.pop("test", None)
         try:
             json.dumps(item, ensure_ascii=False).encode("utf-8")
         except UnicodeEncodeError:
@@ -855,8 +858,84 @@ def random_cases(count: int) -> list[dict]:
     return cases
 
 
+# ── The test audit's runs (`--audit-from <dir>`) ─────────────────────────────────────────────
+
+AUDIT_OUTPUT = HERE / "tactical_surface_runs.json.gz"
+
+
+def stored_exact(value: object) -> object:
+    """As `stored`, but each document is keyed in its own key order (an "x" digest), so two equal
+    values in different orders stay two records."""
+    if isinstance(value, dict):
+        value = {key: stored_exact(item) for key, item in value.items()}
+    elif isinstance(value, list):
+        value = [stored_exact(item) for item in value]
+    else:
+        return value
+    text = json.dumps(value, ensure_ascii=True)
+    if len(text) <= DOCUMENT_BYTES:
+        return value
+    digest = "x" + hashlib.sha256(text.encode()).hexdigest()
+    DOCUMENTS[digest] = value
+    return {"$doc": digest}
+
+
+def audit(work: Path) -> None:
+    """Every distinct call the test audit's recording kept (shard files `shard-*.jsonl` in `work`,
+    written by this plugin), with the tests that made it, replayed into `AUDIT_OUTPUT`."""
+    import gzip
+
+    calls: dict[str, dict] = {}
+    tests: dict[str, set[str]] = {}
+    for sink in sorted(work.glob("shard-*.jsonl")):
+        for line in sink.read_text(encoding="utf-8").splitlines():
+            item = json.loads(line)
+            test = item.pop("test", "")
+            try:
+                json.dumps(item, ensure_ascii=False).encode("utf-8")
+            except UnicodeEncodeError:
+                continue  # A lone surrogate, which a Rust string cannot hold (differences row 3).
+            identity = hashlib.sha256(json.dumps(item, ensure_ascii=True).encode()).hexdigest()
+            calls.setdefault(identity, item)
+            tests.setdefault(identity, set()).add(test)
+    cases = []
+    for identity in sorted(calls):
+        item = calls[identity]
+        if item["function"] == "coordinate":
+            item["arguments"]["state_paths"] = default_state_paths(item["arguments"]["value"])
+        item["arguments"] = {key: stored_exact(value) for key, value in item["arguments"].items()}
+        case = {"label": f"audit {item['function']} {identity[:16]}", "function": item["function"],
+                "arguments": item["arguments"], "tests": sorted(tests[identity])}
+        case["expected"] = run(case)
+        cases.append(case)
+    used: set[str] = set()
+
+    def collect(value):
+        if isinstance(value, dict) and set(value) == {"$doc"}:
+            if value["$doc"] not in used:
+                used.add(value["$doc"])
+                collect(DOCUMENTS[value["$doc"]])
+        elif isinstance(value, dict):
+            for nested in value.values():
+                collect(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                collect(nested)
+
+    for case in cases:
+        collect(case["arguments"])
+    data = (json.dumps({"python": sys.version.split()[0], "documents": {d: DOCUMENTS[d] for d in sorted(used)},
+                        "cases": cases}, ensure_ascii=True, allow_nan=False, separators=(",", ":")) + "\n").encode("ascii")
+    with open(AUDIT_OUTPUT, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as sink:
+        sink.write(data)
+    print(f"{len(cases)} audit calls -> {AUDIT_OUTPUT.name} ({AUDIT_OUTPUT.stat().st_size // 1024} KiB)")
+
+
 def main() -> int:
     sys.path.insert(0, str(ROOT / "src"))
+    if "--audit-from" in sys.argv:
+        audit(Path(sys.argv[sys.argv.index("--audit-from") + 1]))
+        return 0
     if "--record" in sys.argv:
         recorded = record()
         for item in recorded:

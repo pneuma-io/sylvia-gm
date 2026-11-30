@@ -44,7 +44,12 @@ from sylvia_gm.runtime._exceptions import MechanicsChoiceSuspended
 from sylvia_gm.runtime._procedure_executor import trigger_procedure
 from sylvia_gm.runtime._runtime import RulesetRuntime
 from sylvia_gm.runtime._tool_executor import execute_tool
-from sylvia_gm.runtime._types import ChoiceResolutionControl, RuntimeChoiceOption, RuntimeChoiceRequest
+from sylvia_gm.runtime._types import (
+    ChoiceResolutionControl,
+    ExecutionBudget,
+    RuntimeChoiceOption,
+    RuntimeChoiceRequest,
+)
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE / "execution_vectors.json"
@@ -116,13 +121,16 @@ def choice_request(value: dict) -> RuntimeChoiceRequest:
 
 
 def run(document: dict, tool: str, params: dict, state=STATE, participants=PARTICIPANTS, seed=None,
-        choice=None, procedures=False) -> dict:
+        choice=None, procedures=False, namespace=NAMESPACE, no_bridge=False, combat=None, budget=None) -> dict:
+    """`no_bridge`: run with no state bridge (`state_bridge=None`) and `combat` as the caller's own
+    combat dict, as a test may call `execute_tool` directly."""
     try:
         runtime = RulesetRuntime(None, copy.deepcopy(document))
     except Exception as error:  # noqa: BLE001
         return {"load_error": [type(error).__name__, str(error)]}
     tools = runtime.tools
-    bridge = AuthorityMemoryStateBridge(NAMESPACE, copy.deepcopy(state), copy.deepcopy(participants))
+    bridge = None if no_bridge else AuthorityMemoryStateBridge(namespace, copy.deepcopy(state), copy.deepcopy(participants))
+    combat_state = copy.deepcopy(combat or {}) if no_bridge else bridge.combat_state
     control = None
     if choice is not None:
         control = ChoiceResolutionControl(
@@ -134,21 +142,24 @@ def run(document: dict, tool: str, params: dict, state=STATE, participants=PARTI
     def procedure(trigger_name, trigger_context, parent):
         # As `materialize_package_mechanic`'s `procedure`.
         return trigger_procedure(trigger_name, runtime.procedures, tools, bridge, runtime.ruleset_config,
-                                 runtime.definitions, context=trigger_context, combat_state=bridge.combat_state,
+                                 runtime.definitions, context=trigger_context, combat_state=combat_state,
                                  budget=parent.budget)
 
     procedure_executor = procedure if procedures else None
 
     def nested(name, nested_params, parent):
         return execute_tool(name, nested_params, tools, bridge, runtime.ruleset_config, runtime.definitions,
-                            bridge.combat_state, tool_executor=nested, extras=extras, budget=parent.budget,
+                            combat_state, tool_executor=nested, extras=extras, budget=parent.budget,
                             procedure_executor=procedure_executor)
 
     try:
         with seeded_rolls(seed):
             result = execute_tool(tool, copy.deepcopy(params), tools, bridge, runtime.ruleset_config,
-                                  runtime.definitions, bridge.combat_state, tool_executor=nested, extras=extras,
-                                  procedure_executor=procedure_executor)
+                                  runtime.definitions, combat_state, tool_executor=nested, extras=extras,
+                                  procedure_executor=procedure_executor,
+                                  budget=None if budget is None else ExecutionBudget(
+                                      max_operations=budget[0], max_call_depth=budget[1],
+                                      preflight_only=len(budget) > 2 and budget[2]))
     except MechanicsChoiceSuspended as suspended:
         return {"raise": [type(suspended).__name__, str(suspended)], "request": plain(suspended.request),
                 **({} if control is None else {"control": [control.consumed, control.replayed_answers]})}
@@ -158,6 +169,8 @@ def run(document: dict, tool: str, params: dict, state=STATE, participants=PARTI
     if control is not None:
         record["control"] = [control.consumed, control.replayed_answers]
     try:
+        if no_bridge:
+            return record
         record["mutations"] = [[m.namespace, m.key, plain(m.value)] for m in bridge.mutations()]
         record["participant_mutations"] = [[m.participant_id, plain(m.data)] for m in bridge.participant_mutations()]
     except Exception as error:  # noqa: BLE001
@@ -778,6 +791,34 @@ def procedure_targeted() -> list[dict]:
                     [{"clock_tick": "unknown"}], [{"set": {"field": "_clock_x", "value": 3}}, {"clock_tick": "x"}], [{"clock_tick": ""}],
                     [{"clock_tick": {"clock_id": "doom", "segments": "x"}}], [{"clock_tick": 7}]):
         case(effects)
+
+    return cases
+
+
+def procedure_audit() -> list[dict]:
+    """Test-suite audit cases, after the seeded ones so their seeds stay as they were."""
+    cases = []
+
+    def case(effects, procedures):
+        cases.append({"document": procedure_tools(effects, procedures), "tool": "main", "params": BASE_PARAMS})
+
+    # Test-suite audit (tests/test_runtime_procedure_failures.py): a condition that parses but
+    # fails to evaluate, a `call` naming a tool that shares a procedure's name, and a failing
+    # explicitly nested trigger.
+    rejecting = [{"require": {"condition": "1 == 0", "error": "nested rejected"}}]
+    case([{"trigger": "on_start", "store_as": "_r"}, {"set": {"field": "_after", "value": "1"}}],
+         procedures={"broken": {"trigger": "on_start", "condition": "1 % 0 == 0", "steps": []}})
+    case([{"trigger": "on_start", "store_as": "_r"}, {"set": {"field": "_after", "value": "1"}}],
+         procedures={"outer": {"trigger": "on_start", "steps": [{"call": "inner"}]},
+                     "inner": {"trigger": "on_other", "steps": []}})
+    cases[-1]["document"]["tools"]["inner"] = {"parameters": [], "effects": [{"require": {"condition": "1 == 0", "error": "inner rejected"}}]}
+    case([{"trigger": "on_start", "store_as": "_r"}, {"set": {"field": "_after", "value": "1"}}],
+         procedures={"outer": {"trigger": "on_start", "steps": [{"trigger": {"name": "on_inner"}}]},
+                     "inner": {"trigger": "on_inner", "steps": rejecting}})
+    for condition in ("1 == 0", "1 == 1"):
+        case([{"trigger": "on_start", "store_as": "_r"}],
+             procedures={"gated": {"trigger": "on_start", "condition": condition,
+                                   "steps": [{"set": {"field": "state.bonus", "value": 1}}]}})
     return cases
 
 
@@ -829,8 +870,259 @@ def deferred_vars(document) -> list[str]:
     return names
 
 
+# The test audit's cases (docs/rust-port/test-audit/lane-2.md): the tools Python's own runtime tests
+# run through `execute_tool`, each as that test builds it, so Rust runs the same situation. Kept
+# after the random handler cases, so the earlier cases keep their seeds.
+# Named states for audit cases (a case's "state" names one; the default is ROLL_STATE).
+AUDIT_STATES: dict[str, dict] = {
+    "audit-unit": {f"{NAMESPACE}.entities": {"unit": {"hp": 7, "max_hp": 10, "conditions": []}}},
+    "audit-unit-marked": {f"{NAMESPACE}.entities": {"unit": {"hp": 7, "max_hp": 10, "conditions": ["marked"]}}},
+    "audit-empty-state": {f"{NAMESPACE}.state": {}},
+    "audit-initiative": {f"{NAMESPACE}.entities": {"one": {"name": "First", "bonus": 3}, "two": {"name": "Second", "bonus": -2}},
+                         f"{NAMESPACE}.combat": {}},
+    "audit-hero-clear": {f"{NAMESPACE}.entities": {"hero": {"conditions": []}}},
+    "audit-hero-stunned": {f"{NAMESPACE}.entities": {"hero": {"conditions": ["stunned"]}}},
+    "audit-hero-down": {f"{NAMESPACE}.entities": {"hero": {"hp": 0, "max_hp": 5}}},
+    "audit-actor-17": {f"{NAMESPACE}.entities": {"actor-17": {"temp_hp": 4, "ruleset_status": "active"}}},
+    "audit-hero-relations": {f"{NAMESPACE}.entities": {"hero": {
+        "saving_throws": {"dexterity": True, "wisdom": False}, "relationships": {"riku": {"affection": 7}}}}},
+    "audit-scene": {f"{NAMESPACE}.state": {"spatial_scene": __import__(
+        "sylvia_gm.domain.content_definitions", fromlist=["get_content_definition"]
+    ).get_content_definition("spatial_scene")["example"]}},
+    "audit-life-state": {f"{NAMESPACE}.entities": {"actor": {"hp": 2, "max_hp": 5, "temp_hp": 1,
+                                                             "is_alive": "ruleset-owned"}}},
+}
+
+
+def _target_tool(effects: list) -> dict:
+    """One tool whose `target` parameter resolves an entity, as the tests' contexts hold it."""
+    return {"tools": {"main": {"parameters": [{"name": "target", "type": "string", "resolve": "entity"}],
+                               "effects": effects}}}
+
+AUDIT_CASES: list[dict] = [
+    # test_runtime_collections: list operations on an immutable dice result, and for_each over it.
+    {"audit": "test_runtime_collections::test_list_operations_preserve_immutable_saved_members",
+     "document": {"tools": {"main": {"parameters": [], "effects": [
+         {"dice": {"expression": "2d6"}, "store_as": "_roll"},
+         {"set": {"field": "_saved", "value": "_roll.results"}},
+         {"set": {"field": "_pending", "value": "_saved"}},
+         {"list_push": {"list": "_pending", "value": "companion"}},
+         {"set": {"field": "_remaining", "value": "_saved"}},
+         {"list_pop": {"list": "_remaining"}, "store_as": "_last"}]}}},
+     "tool": "main", "params": {}},
+    {"audit": "test_runtime_collections::test_for_each_consumes_actual_dice_results_without_mutating_the_roll",
+     "document": {"tools": {"main": {"parameters": [], "effects": [
+         {"dice": {"expression": "2d6"}, "store_as": "_roll"},
+         {"set": {"field": "_faces", "value": "_roll.results"}},
+         {"set": {"field": "_observed", "value": 0}},
+         {"for_each": {"collection": "_faces", "as": "_face", "do": [
+             {"set": {"field": "_observed", "value": "_observed + _face"}}]}}]}}},
+     "tool": "main", "params": {}},
+    # test_runtime_template_text: a scalar list stays typed through a call's "{...}" parameter, while
+    # text shows it as values ("2, 17", "none" when empty).
+    {"audit": "test_runtime_template_text::test_scalar_lists_read_as_values_in_text_but_remain_typed_in_call_parameters",
+     "document": {"tools": {
+         "main": {"parameters": [], "effects": [
+             {"set": {"field": "_list", "value": [2, 17]}},
+             {"set": {"field": "_empty", "value": []}},
+             {"log": {"message": "Recorded: {_list}; empty: {_empty}; unknown: {unavailable}"}},
+             {"call": {"tool": "keep", "params": {"vals": "{_list}", "none": "{_empty}"}}, "store_as": "_kept"}]},
+         "keep": {"parameters": [{"name": "vals", "type": "array"}, {"name": "none", "type": "array"}],
+                  "effects": [{"set": {"field": "_got", "value": "vals"}}, {"set": {"field": "_gone", "value": "none"}},
+                              {"log": {"message": "kept {vals}"}}]}}},
+     "tool": "main", "params": {}},
+    {"audit": "test_runtime_entity_snapshots::test_effects_refresh_every_parameter_alias_of_the_modified_entity[heal]",
+     "state": "audit-unit",
+     "document": {"tools": {"main": {"parameters": [
+         {"name": "target", "type": "string", "resolve": "entity"},
+         {"name": "same_target", "type": "string", "resolve": "entity"},
+         {"name": "optional_character", "type": "string", "required": False, "resolve": "participant"}],
+         "effects": [{"heal": {"target": "target", "amount": 5}}, {"set": {"field": "_observed", "value": "target.hp"}},
+                     {"set": {"field": "_same", "value": "same_target.hp"}}]}}},
+     "tool": "main", "params": {"target": "unit", "same_target": "unit"}},
+    {"audit": "test_runtime_entity_snapshots::test_effects_refresh_every_parameter_alias_of_the_modified_entity[apply_damage]",
+     "state": "audit-unit",
+     "document": {"tools": {"main": {"parameters": [
+         {"name": "target", "type": "string", "resolve": "entity"},
+         {"name": "same_target", "type": "string", "resolve": "entity"},
+         {"name": "optional_character", "type": "string", "required": False, "resolve": "participant"}],
+         "effects": [{"apply_damage": {"target": "target", "amount": 2}}, {"set": {"field": "_observed", "value": "target.hp"}},
+                     {"set": {"field": "_same", "value": "same_target.hp"}}]}}},
+     "tool": "main", "params": {"target": "unit", "same_target": "unit"}},
+    {"audit": "test_runtime_entity_snapshots::test_effects_refresh_every_parameter_alias_of_the_modified_entity[apply_condition]",
+     "state": "audit-unit",
+     "document": {"tools": {"main": {"parameters": [
+         {"name": "target", "type": "string", "resolve": "entity"},
+         {"name": "same_target", "type": "string", "resolve": "entity"},
+         {"name": "optional_character", "type": "string", "required": False, "resolve": "participant"}],
+         "effects": [{"apply_condition": {"target": "target", "condition": "marked"}}, {"set": {"field": "_observed", "value": "target.conditions"}},
+                     {"set": {"field": "_same", "value": "same_target.conditions"}}]}}},
+     "tool": "main", "params": {"target": "unit", "same_target": "unit"}},
+    {"audit": "test_runtime_entity_snapshots::test_effects_refresh_every_parameter_alias_of_the_modified_entity[remove_condition]",
+     "state": "audit-unit-marked",
+     "document": {"tools": {"main": {"parameters": [
+         {"name": "target", "type": "string", "resolve": "entity"},
+         {"name": "same_target", "type": "string", "resolve": "entity"},
+         {"name": "optional_character", "type": "string", "required": False, "resolve": "participant"}],
+         "effects": [{"remove_condition": {"target": "target", "condition": "marked"}}, {"set": {"field": "_observed", "value": "target.conditions"}},
+                     {"set": {"field": "_same", "value": "same_target.conditions"}}]}}},
+     "tool": "main", "params": {"target": "unit", "same_target": "unit"}},
+    # test_runtime_optional_reference_values: a known reference with no value resolves to null, and
+    # unknown authored text stays literal (`_resolve_value`, as every `set` reads its value).
+    {"audit": "test_runtime_optional_reference_values::test_known_nullable_references_never_become_literal_text "
+              "+ test_unknown_authored_text_still_stays_literal",
+     "state": "audit-empty-state",
+     "document": {"tools": {"main": {"parameters": [{"name": "optional", "type": "string", "required": False}],
+                                     "effects": [
+         {"set": {"field": "_saved", "value": None}},
+         {"set": {"field": "_scene", "value": "state.spatial_scene"}},
+         {"set": {"field": "_revision", "value": "_saved.map.revision"}},
+         {"set": {"field": "_optional", "value": "optional"}},
+         {"set": {"field": "_combat", "value": "combat.missing"}},
+         {"set": {"field": "_definition", "value": "definitions.missing"}},
+         {"set": {"field": "_humanoid", "value": "humanoid"}},
+         {"set": {"field": "_prone", "value": "prone"}},
+         {"set": {"field": "_dotted", "value": "unknown.world"}},
+         {"set": {"field": "_sentence", "value": "An authored sentence."}}]}}},
+     "tool": "main", "params": {}},
+    # test_runtime_initiative_results: several dice with an inline modifier, a modifier field and a
+    # label field (the roll kept beside the ordered totals), and a fixed number with no dice.
+    {"audit": "test_runtime_initiative_results::test_initiative_retains_dice_and_declared_labels_without_changing_order "
+              "+ test_fixed_initiative_does_not_invent_dice",
+     "state": "audit-initiative",
+     "document": {"tools": {"main": {"parameters": [], "effects": [
+         {"set": {"field": "_both", "value": ["one", "two"]}},
+         {"set": {"field": "_first", "value": ["one"]}},
+         {"initiative": {"combatants": "_both", "expression": "2d6 + 2", "modifier_field": "bonus",
+                         "label_field": "name"}, "store_as": "_order"},
+         {"initiative": {"combatants": "_first", "expression": "7"}, "store_as": "_fixed"}]}}},
+     "tool": "main", "params": {}},
+    # test_alpha_f3_package_execution: condition and heal effects refresh the same action's entity
+    # snapshot; state writes through a resolved parameter name; dice with `store_as` written first.
+    {"audit": "test_alpha_f3_package_execution::test_condition_and_heal_mutations_refresh_same_action_entity_context",
+     "state": "audit-hero-clear", "document": _target_tool([
+         {"apply_condition": {"target": "target", "condition": "stunned"}},
+         {"set": {"field": "_conditions_after", "value": "target.conditions"}}]),
+     "tool": "main", "params": {"target": "hero"}},
+    {"audit": "test_alpha_f3_package_execution::test_condition_and_heal_mutations_refresh_same_action_entity_context",
+     "state": "audit-hero-stunned", "document": _target_tool([
+         {"remove_condition": {"target": "target", "condition": "stunned"}},
+         {"set": {"field": "_conditions_after", "value": "target.conditions"}}]),
+     "tool": "main", "params": {"target": "hero"}},
+    {"audit": "test_alpha_f3_package_execution::test_condition_and_heal_mutations_refresh_same_action_entity_context",
+     "state": "audit-hero-down", "document": _target_tool([
+         {"heal": {"target": "target", "amount": 2}},
+         {"set": {"field": "_hp_after", "value": "target.hp"}}]),
+     "tool": "main", "params": {"target": "hero"}},
+    {"audit": "test_alpha_f3_package_execution::test_effect_state_writes_resolve_entity_parameter_names",
+     "state": "audit-actor-17", "document": _target_tool([
+         {"decrement": {"field": "target.temp_hp", "amount": 3}},
+         {"set": {"field": "target.ruleset_status", "value": "down"}}]),
+     "tool": "main", "params": {"target": "actor-17"}},
+    {"audit": "test_alpha_f3_package_execution::test_package_hp_bridge_leaves_life_state_to_the_ruleset",
+     "state": "audit-life-state", "document": _target_tool([
+         {"apply_damage": {"target": "target", "amount": 4}},
+         {"set": {"field": "_after_damage", "value": "target"}},
+         {"heal": {"target": "target", "amount": 3}},
+         {"set": {"field": "_after_heal", "value": "target"}}]),
+     "tool": "main", "params": {"target": "actor"}},
+    {"audit": "test_alpha_f3_package_execution::test_effect_metadata_order_is_irrelevant_and_multiple_handlers_are_rejected",
+     "document": {"tools": {"main": {"parameters": [], "effects": [
+         {"store_as": "_ordered_roll", "dice": {"expression": "1d2"}},
+         {"set": {"field": "_sides", "value": "_ordered_roll.sides"}}]}}},
+     "tool": "main", "params": {}},
+    {"audit": "test_alpha_f3_package_execution::test_dynamic_mapping_index_is_safe_and_ruleset_data_driven",
+     "state": "audit-hero-relations",
+     "document": {"tools": {"main": {"parameters": [
+         {"name": "target", "type": "string", "resolve": "entity"}, {"name": "ability", "type": "string"},
+         {"name": "person", "type": "string"}], "effects": [
+         {"set": {"field": "_saves", "value": "target.saving_throws[ability] == true"}},
+         {"set": {"field": "_fond", "value": "target.relationships[person].affection >= 7"}},
+         {"set": {"field": "_missing", "value": "target.saving_throws[person]"}}]}}},
+     "tool": "main", "params": {"target": "hero", "ability": "dexterity", "person": "riku"}},
+    # test_player_action_preflight: a deterministic preflight's budget refuses random, relocating,
+    # publishing and choice effects even in a nested call, and keeps deterministic writes.
+    *({"audit": "test_player_action_preflight::test_forbidden_effect_is_rejected_before_execution_even_in_nested_call",
+       "budget": [20000, 32, True], "state": "audit-empty-state",
+       "document": {"tools": {"main": {"parameters": [], "effects": [{"call": "child", "export_context": "*"}]},
+                              "child": {"parameters": [], "effects": [effect]}}},
+       "tool": "main", "params": {}}
+      for effect in ({"dice": "1d20", "store_as": "_roll"}, {"shuffle": {"collection": "_rows"}},
+                     {"random_table": {"table": "arbitrary"}}, {"spatial_mutation": {"scene": "state.spatial_scene"}},
+                     {"request_choice": {}}, {"publish": {"text": "not permitted"}},
+                     {"set_participant": {"participant": "person", "field": "value", "value": 3}})),
+    {"audit": "test_player_action_preflight::test_deterministic_projection_stays_in_disposable_memory",
+     "budget": [20000, 32, True], "state": "audit-empty-state",
+     "document": {"tools": {"main": {"parameters": [], "effects": [{"call": "child", "export_context": "*"}]},
+                            "child": {"parameters": [], "effects": [{"set": {"field": "state.value", "value": 7}}]}}},
+     "tool": "main", "params": {}},
+    # The spatial tests' non-finite inputs (NaN and infinite radii, costs and coordinates), which a
+    # recording cannot hold as JSON: reached through an expression, as a package could.
+    *({"audit": "test_spatial_area_volumes::test_invalid_query_shapes_fail_clearly (non-finite)",
+       "state": "audit-scene",
+       "document": {"tools": {"main": {"parameters": [], "effects": [
+           {"set": {"field": "_huge", "value": "1e308 * 10"}},
+           {"set": {"field": "_nan", "value": "_huge - _huge"}},
+           {"spatial_query": {"scene": "state.spatial_scene", "operation": "area", "query": {
+               "map_id": "{state.spatial_scene.map.id}",
+               "shape": {"kind": "sphere", "center": [0, 0, 0], "radius": radius},
+               "include": ["entities"], "max_results": 16}}, "store_as": "_q"}]}}},
+       "tool": "main", "params": {}}
+      for radius in ("{_huge}", "{_nan}")),
+    # test_srd_lite_expression_modes: call parameters resolve only template references, even inside
+    # quotes; a set value's mapping resolves each member as an expression and keeps literal prose.
+    {"audit": "test_srd_lite_expression_modes::test_call_params_rewrite_only_template_references_even_inside_human_quotes"
+              " + test_evaluated_payloads_with_effect_named_keys_are_data_and_keep_literal_prose",
+     "document": {"tools": {
+         "main": {"parameters": [{"name": "audit_vars", "type": "object", "required": True}], "effects": [
+             {"set": {"field": "_actual_target", "value": "audit_vars._actual_target"}},
+             {"set": {"field": "_actual_target_id", "value": "audit_vars._actual_target_id"}},
+             {"set": {"field": "_actual_targets", "value": "audit_vars._actual_targets"}},
+             {"set": {"field": "_actual_distance", "value": "audit_vars._actual_distance"}},
+             {"set": {"field": "_record", "value": {
+                 "call": "_actual_target",
+                 "params": {"target": "_actual_target", "targets": ["_actual_targets", "'targets'"]},
+                 "error": "_actual_distance", "literal_error": "Declare every target before casting.",
+                 "quoted_key": "'target'", "property": "_actual_target.target"}}},
+             {"call": "child", "params": {
+                 "target": "{_actual_target_id}",
+                 "text": "The 'target' is '{_actual_target.name}' ({_actual_target_id}); targets {_actual_targets}.",
+                 "literal": "target", "record": {"target": "{target.name}"}, "rows": ["{targets}"]},
+              "export_context": {"_child_params": "_params"}}]},
+         "child": {"parameters": [{"name": "target", "type": "string"}, {"name": "text", "type": "string"},
+                                  {"name": "literal", "type": "string"}, {"name": "record", "type": "object"},
+                                  {"name": "rows", "type": "array"}],
+                   "effects": [{"set": {"field": "_params", "value": {
+                       "target": "target", "text": "text", "literal": "literal", "record": "record",
+                       "rows": "rows"}}}]}}},
+     "tool": "main",
+     "params": {"audit_vars": {"_actual_target": {"name": "Guard", "target": "persisted"},
+                               "_actual_target_id": "guard", "_actual_targets": ["guard"], "_actual_distance": 12}}},
+    # test_effect_operations_and_nested_tool_calls_are_bounded: the operation budget inside a
+    # for_each, and the call-depth bound of a recursive call, under the test's small budgets.
+    {"audit": "test_alpha_f3_package_execution::test_effect_operations_and_nested_tool_calls_are_bounded",
+     "budget": [5, 3],
+     "document": {"tools": {"main": {"parameters": [{"name": "items", "type": "array"}], "effects": [
+         {"for_each": {"collection": "items", "as": "_item", "do": [
+             {"set": {"field": "_seen", "value": "_item"}}]}}]}}},
+     "tool": "main", "params": {"items": list(range(100))}},
+    {"audit": "test_alpha_f3_package_execution::test_effect_operations_and_nested_tool_calls_are_bounded",
+     "budget": [100, 3],
+     "document": {"tools": {
+         "main": {"parameters": [], "effects": [{"call": "child", "params": {}, "export_context": {
+             "_exported_total": "_child_total", "_exported_outcome": "_child_outcome"}}]},
+         "child": {"parameters": [], "effects": [{"set": {"field": "_child_total", "value": 17}},
+                                                 {"set": {"field": "_child_outcome", "value": "'success'"}}]}}},
+     "tool": "main", "params": {}},
+    {"audit": "test_alpha_f3_package_execution::test_effect_operations_and_nested_tool_calls_are_bounded",
+     "budget": [100, 3],
+     "document": {"tools": {"main": {"parameters": [], "effects": [{"call": "main", "params": {}}]}}},
+     "tool": "main", "params": {}},
+]
+
+
 def main() -> int:
-    procedure_cases = procedure_targeted() + random_procedure_cases(random.Random(6262), 2000)
+    procedure_cases = procedure_targeted() + random_procedure_cases(random.Random(6262), 2000) + procedure_audit()
     for index, item in enumerate(procedure_cases):
         item["seed"] = index
         state = STATES.get(item.get("state"), ROLL_STATE)
@@ -844,16 +1136,17 @@ def main() -> int:
                                                "states": STATES, "participants": PARTICIPANTS, "procedures": True,
                                                "cases": procedure_cases}, ensure_ascii=True, allow_nan=False) + "\n").encode("ascii"))
     print(f"{len(procedure_cases)} procedure cases")
-    handler_cases = handler_targeted() + random_handler_cases(random.Random(5151), 2500)
+    handler_cases = handler_targeted() + random_handler_cases(random.Random(5151), 2500) + copy.deepcopy(AUDIT_CASES)
     for index, item in enumerate(handler_cases):
         item["seed"] = index
-        item.update(run(item["document"], item["tool"], item["params"], state=ROLL_STATE, seed=index,
-                        choice=item.get("choice")))
+        item.update(run(item["document"], item["tool"], item["params"], state=AUDIT_STATES.get(item.get("state"), ROLL_STATE), seed=index,
+                        choice=item.get("choice"), budget=item.get("budget")))
         if shuffled_vars(item["document"]):
             item["shuffled"] = shuffled_vars(item["document"])
         if wide({key: item[key] for key in ("result", "mutations") if key in item}):
             item["wide_int"] = True
     HANDLERS_OUTPUT.write_bytes((json.dumps({"python": sys.version.split()[0], "namespace": NAMESPACE, "state": ROLL_STATE,
+                                             "states": AUDIT_STATES,
                                              "participants": PARTICIPANTS, "cases": handler_cases},
                                             ensure_ascii=True, allow_nan=False) + "\n").encode("ascii"))
     print(f"{len(handler_cases)} handler cases")

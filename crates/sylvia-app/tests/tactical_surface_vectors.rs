@@ -130,3 +130,28 @@ fn tactical_surfaces_match_python() {
         failures.iter().take(25).map(|failure| failure.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), cases.len(), shown.join("\n"));
 }
+
+/// The test audit's recording (`tactical_surface_runs.json.gz`): every distinct call Python's tests
+/// made of these functions, with the tests that made it.
+#[test]
+fn recorded_test_calls_match_python() {
+    use std::io::Read;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(&include_bytes!("vectors/tactical_surface_runs.json.gz")[..])
+        .read_to_string(&mut text)
+        .unwrap();
+    let vectors: Json = serde_json::from_str(&text).unwrap();
+    let documents = &vectors["documents"];
+    let cases = vectors["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    let mut failures = Vec::new();
+    for case in cases {
+        let actual = run(case, documents);
+        if let Some(at) = json_difference(&actual, &case["expected"]) {
+            failures.push(format!("{} ({}): {at}", case["label"], case["tests"]));
+        }
+    }
+    let shown: Vec<String> =
+        failures.iter().take(25).map(|failure| failure.chars().take(1500).collect()).collect();
+    assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), cases.len(), shown.join("\n"));
+}

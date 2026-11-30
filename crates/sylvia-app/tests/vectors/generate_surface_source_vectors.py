@@ -37,6 +37,9 @@ STATE = {
     "pkg.": {"": {"": "empty segments"}},
     "pkg.list": [{"a": 1}],
     "other.map": {"scene": 1},
+    # tests/test_surface_keyed_values.py: zero and negative values, and a missing key or value.
+    "pkg.values": {"first": {"id": "a", "total": 0}, "second": {"id": "b", "total": -2}, "third": {"id": "c"},
+                   "fourth": {"total": 12}},
 }
 PARTICIPANTS = [
     {"kind": "pc", "participant_id": "p1", "data": {"hp": 3, "tags": ["a"]}},
@@ -157,6 +160,10 @@ def main() -> int:
         source = random_source(rng)
         participants = rng.sample(PARTICIPANTS, rng.randint(0, len(PARTICIPANTS)))
         cases.append({"source": source, "participants": participants, **run(source, participants)})
+    keyed = {"kind": "keyed_values", "entries": [
+        {"key": state("pkg", f"values.{place}.id"), "value": state("pkg", f"values.{place}.total")}
+        for place in ("first", "second", "third", "fourth")]}
+    cases.append({"source": keyed, "participants": [], **run(keyed, [])})
     OUTPUT.write_bytes((json.dumps({"python": sys.version.split()[0], "state": STATE, "cases": cases}, ensure_ascii=True,
                                    allow_nan=False) + "\n").encode("ascii"))
     print(f"{len(cases)} cases, {sum('error' in case for case in cases)} raise")
