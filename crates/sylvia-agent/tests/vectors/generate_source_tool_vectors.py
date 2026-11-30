@@ -155,6 +155,61 @@ def reference_calls():
     ]
 
 
+# A literal query repeated past the find page (`tests/test_builder_references.py`): 53 matches,
+# paged at 50, then the refusals that must not read the reference at all.
+FIND_PATH = "ruleset/runtime/example.yaml"
+FIND_QUERY = "β[charge]"
+FIND_REFERENCES = {"paths": [FIND_PATH],
+                   "contents": {FIND_PATH: {"$concat": ["Résumé" + NL, {"$repeat": [FIND_QUERY + NL, 53]}]}}}
+
+# A reference index past 512 paths and a file past 16 MiB
+# (`tests/test_character_first_run_references.py`): paging stays at 100 paths and 32,000
+# characters, and a find reaches a match beyond 16 MiB.
+LARGE_PATH = "lore/large.md"
+LARGE_LINE = "x" * 1023 + NL
+LARGE_REFERENCES = {
+    "paths": [f"lore/entry-{index:03d}.md" for index in range(600)] + [LARGE_PATH],
+    "contents": {**{f"lore/entry-{index:03d}.md": f"Entry {index}" + NL for index in range(600)},
+                 LARGE_PATH: {"$concat": [{"$repeat": [LARGE_LINE, 17 * 1024]}, "Needle" + NL]}},
+}
+
+
+def find_calls():
+    """The paging calls, with the second page's offset as Python's first page returns it."""
+    contents = expand(FIND_REFERENCES)["contents"]
+    tool = session._builder_reference_tool(BuilderReferences(paths=(FIND_PATH,), read=lambda path: contents[path]))
+    first = {"action": "find", "path": FIND_PATH, "query": FIND_QUERY, "limit": 1000}
+    next_offset = tool.handler(dict(first), None)["next_offset"]
+    return [
+        first,
+        {"action": "find", "path": FIND_PATH, "query": FIND_QUERY, "offset": next_offset},
+        {"action": "find", "path": FIND_PATH, "query": "missing"},
+        {"action": "find", "path": "../../unrelated", "query": FIND_QUERY},
+        {"action": "find", "path": FIND_PATH, "query": ""},
+        {"action": "find", "path": FIND_PATH, "query": "x" * 121},
+        {"action": "find", "path": FIND_PATH, "query": FIND_QUERY, "offset": -1},
+    ]
+
+
+def large_calls():
+    """Listing and reading a large index, with the needle's offset as Python finds it."""
+    contents = expand(LARGE_REFERENCES)["contents"]
+    paths = tuple(LARGE_REFERENCES["paths"])
+    tool = session._builder_reference_tool(BuilderReferences(paths=paths, read=lambda path: contents[path]))
+    found = {"action": "find", "path": LARGE_PATH, "query": "Needle"}
+    match = tool.handler(dict(found), None)["matches"][0]
+    return [
+        {"action": "list"},
+        {"action": "list", "offset": 100},
+        {"action": "list", "offset": 600},
+        {"action": "read", "path": LARGE_PATH},
+        {"action": "read", "path": LARGE_PATH, "offset": 32000},
+        found,
+        {"action": "read", "path": LARGE_PATH, "offset": match["excerpt_offset"], "limit": len(match["excerpt"])},
+        {"action": "read", "path": "lore/entry-599.md"},
+    ]
+
+
 COPY_FILES = {"copies/existing.md": "old text" + NL}
 
 
@@ -316,6 +371,8 @@ def cases():
                    {"candidate_id": None, "setting_id": "  "}]},
         {"tool": "references", "references": REFERENCES, "calls": reference_calls()},
         {"tool": "references", "references": None, "calls": [{"action": "list"}]},
+        {"tool": "references", "references": FIND_REFERENCES, "calls": find_calls()},
+        {"tool": "references", "references": LARGE_REFERENCES, "calls": large_calls()},
         {"tool": "reference_copy", "references": REFERENCES, "files": COPY_FILES, "calls": copy_calls()},
         {"tool": "reference_copy", "references": None, "files": {}, "calls": [
             {"source_path": "x", "destination_path": "y"}]},

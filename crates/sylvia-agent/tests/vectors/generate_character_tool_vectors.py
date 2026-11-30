@@ -128,6 +128,8 @@ def expand(value):
             return text * count
         if set(value) == {"$json"}:
             return json.dumps(expand(value["$json"]))
+        if set(value) == {"$concat"}:
+            return "".join(expand(item) for item in value["$concat"])
         return {key: expand(item) for key, item in value.items()}
     if isinstance(value, list):
         return [expand(item) for item in value]
