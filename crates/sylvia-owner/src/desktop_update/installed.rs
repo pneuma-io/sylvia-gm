@@ -603,6 +603,7 @@ impl InstalledReplacement {
         processes_exited: &dyn Fn() -> CodedResult<bool>,
         compatibility: &dyn Fn() -> CodedResult<()>,
     ) -> CodedResult<()> {
+        super::faults::before("replacement.rollback", None, &self.live).map_err(|error| os_error(&error))?;
         self.check(&[&self.previous.version, &self.manifest.version])?;
         self.phase()?;
         if !processes_exited()? {

@@ -8,7 +8,8 @@ calls it, so it counts exactly the calls the Rust check of the same name sees:
 - `<module>.atomic_receipt`: that module's `atomic_receipt(path, value)`;
 - `installed.unlink`: `Path.unlink` (the only Rust removal behind that point is installed's);
 - `<module>.disk_free`: that module's `shutil.disk_usage(path).free`;
-- `storage.save`: `UpdateStore.save`, at its `current.json`.
+- `storage.save`: `UpdateStore.save`, at its `current.json`;
+- `replacement.rollback`: either replacement's `rollback`, at the live copy.
 
 A fault is a dict with the same fields as `faults::Fault`: point, source/target (absolute paths,
 under the scenario's folder), exact, pass, times, error ("os", "permission", "exdev"), partial,
@@ -174,6 +175,12 @@ def _install() -> None:
         return save(self, *args, **kwargs)
 
     put(storage.UpdateStore, "save", guarded_save)
+    for cls in (replacement.PortableReplacement, installed.InstalledReplacement):
+        def guarded_rollback(self, *args, _original=cls.rollback, **kwargs):
+            _before("replacement.rollback", None, self.live)
+            return _original(self, *args, **kwargs)
+
+        put(cls, "rollback", guarded_rollback)
 
 
 def arm(faults: list[dict]):

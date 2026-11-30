@@ -288,7 +288,10 @@ def run(scenario):
                     return None
                 result = outcome(make)
             elif name == "prepare":
-                result = outcome(lambda: state["prepared"].prepare(backup, quiet))
+                def failing_backup(_target):
+                    raise OSError("controlled backup failure")
+                result = outcome(lambda: state["prepared"].prepare(
+                    failing_backup if op.get("backup_error") else backup, quiet))
             elif name == "require_selected":
                 result = outcome(lambda: state["prepared"].require_selected())
             elif name == "apply":
@@ -689,6 +692,50 @@ def scenarios():
            "ops": [{"op": "new"}, {"op": "prepare"},
                    {"op": "write", "path": f"{stage}/prepared/z-added.exe", "b64": b64(b"manual change")},
                    {"op": "recovery_new"}, keep, {"op": "files"}]}
+
+    # test_desktop_update_checkpoint.py: a data restore interrupted before the settings are published
+    # resumes its saved phases; settings changed by hand meanwhile are never overwritten.
+    config = "app/isolated-data/config.yaml"
+    database = "app/isolated-data/authority.sqlite3"
+    restore = {"op": "recovery_rollback", "choice": "Restore pre-update data"}
+    newer = [{"op": "write", "path": database, "b64": b64(NEWER_DATABASE)},
+             {"op": "write", "path": config, "b64": b64(b"post-checkpoint settings\n")}]
+    publish_fault = {"op": "fault", "faults": [{"point": "checkpoint.replace", "target": config, "exact": True}]}
+    yield {"name": "fault: interrupted restore resumes its saved phases", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"}, publish_fault,
+                   restore, {"op": "files"}, {"op": "clear_faults"}, {"op": "new"}, {"op": "recovery_new"}, restore,
+                   {"op": "recovery_inspect"}, {"op": "files"}]}
+    yield {"name": "fault: settings changed by hand during an interrupted restore are kept", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"}, publish_fault,
+                   restore, {"op": "clear_faults"},
+                   {"op": "write", "path": config, "b64": b64(b"independent manual recovery settings\n")},
+                   {"op": "new"}, {"op": "recovery_new"}, restore, {"op": "files"}]}
+    # test_desktop_update_preparation.py: a failed backup leaves the attempt retryable with a fresh one.
+    yield {"name": "fault: a failed backup is retried as a fresh attempt", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare", "backup_error": True}, {"op": "files"},
+                   {"op": "new", "attempt": "b" * 32}, {"op": "prepare"}, {"op": "require_selected"},
+                   {"op": "new"}, {"op": "require_selected"}]}
+    # test_desktop_update_recovery.py: the data restore succeeds, then the binary rollback fails; the
+    # same choice retries, another choice is refused, and the retained data is kept.
+    yield {"name": "fault: a binary rollback failure after the data restore retries the same choice",
+           "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"},
+                   {"op": "fault", "faults": [{"point": "replacement.rollback", "target": "app"}]}, restore,
+                   {"op": "files"}, {"op": "recovery_rollback", "choice": "Keep current data"}, {"op": "clear_faults"},
+                   restore, {"op": "recovery_inspect"}, {"op": "files"}]}
+    # test_desktop_update_recovery.py: an exit just after retaining the current database or settings,
+    # or after publishing the restored database; a fresh process inspects and resumes the restore.
+    for boundary, fault in [
+        ("the database retained", {"point": "checkpoint.replace", "source": database, "exact": True, "late": True}),
+        ("the settings retained", {"point": "checkpoint.replace", "source": config, "exact": True, "late": True}),
+        ("the database published", {"point": "checkpoint.replace", "target": database, "exact": True, "late": True}),
+    ]:
+        yield {"name": f"fault: recovery resumes after an exit with {boundary}", "tree": encoded(base_tree()),
+               "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"},
+                       {"op": "fault", "faults": [fault]}, restore, {"op": "files"}, {"op": "clear_faults"},
+                       {"op": "new"}, {"op": "recovery_new"}, {"op": "recovery_inspect"}, {"op": "service_state"},
+                       {"op": "recovery_rollback", "choice": "Keep current data"}, restore, {"op": "recovery_inspect"},
+                       {"op": "files"}]}
 
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))

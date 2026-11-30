@@ -95,7 +95,15 @@ fn run(scenario: &J, index: usize) -> J {
                         }),
                 )
             }
-            "prepare" => outcome(prepared.as_mut().unwrap().prepare(&backup, &quiet).map(|()| J::Null)),
+            "prepare" => {
+                let failing = |_: &Path| -> CodedResult<()> {
+                    Err(CodedError::new("internal_error", "controlled backup failure")
+                        .with_error_type("OSError"))
+                };
+                let chosen: &dyn Fn(&Path) -> CodedResult<()> =
+                    if op["backup_error"] == true { &failing } else { &backup };
+                outcome(prepared.as_mut().unwrap().prepare(chosen, &quiet).map(|()| J::Null))
+            }
             "require_selected" => {
                 outcome(prepared.as_mut().unwrap().require_selected(None).map(|()| J::Null))
             }

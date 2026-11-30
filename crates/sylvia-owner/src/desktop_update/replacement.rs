@@ -467,6 +467,7 @@ impl PortableReplacement {
         processes_exited: &dyn Fn() -> CodedResult<bool>,
         check_data_compatibility: &dyn Fn() -> CodedResult<()>,
     ) -> CodedResult<()> {
+        super::faults::before("replacement.rollback", None, &self.live).map_err(|error| os_error(&error))?;
         self.barrier(processes_exited)?;
         let phase = self.restore_receipt()?;
         check_data_compatibility()?;
