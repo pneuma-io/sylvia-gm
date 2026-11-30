@@ -22,6 +22,8 @@ fn base(name: &str) -> Vec<u8> {
         "failed" => "tests/vectors/stored_authority/failed.sqlite3.gz",
         "cast" => "tests/vectors/stored_authority/cast.sqlite3.gz",
         "recovered" => "tests/vectors/stored_authority/recovered.sqlite3.gz",
+        "refs" => "tests/vectors/stored_authority/refs.sqlite3.gz",
+        "activated" => "../sylvia-app/tests/vectors/activation/versioned/final.sqlite3.gz",
         other => panic!("unknown base {other}"),
     };
     let mut bytes = Vec::new();

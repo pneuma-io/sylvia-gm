@@ -14,13 +14,13 @@ A group the Rust code of another lane decides is marked with that lane and was s
 the manager). Files moved to other lanes are listed at the end. The five files lane 1 passed on
 (`test_alpha_f2_event_protocol`, `test_alpha_f3_package_activation`,
 `test_alpha_f3_package_publication`, `test_alpha_f5_smoke`, `test_private_session_reopen`) and the
-ten owner-side `test_alpha_f6c_canonical_frontend` tests follow in a later PR.
+ten owner-side `test_alpha_f6c_canonical_frontend` tests are audited here too.
 
 ## Totals
 
 | Files | Groups | Covered | n/a | Sent to another lane | Gaps found | Gaps closed | Gaps open |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 34 | 177 | 93 | 13 | 5 | 66 | 62 | 4 |
+| 40 | 218 | 125 | 15 | 5 | 73 | 69 | 4 |
 
 A group with a covered part and a gap counts once, as a gap. Mixed rows name each part.
 
@@ -405,6 +405,79 @@ Every test runs Python's real owner process over its pipe (`_OwnerHarness`). The
 | Linux publication syncs the pinned directory (1) | gap, closed | `linux::publication_syncs_the_pinned_directory`, through the test-only `safe_file::linux::sync_fault`. |
 | A failed Linux directory sync reports uncertain durability (1) | gap, closed | `linux::a_failed_directory_sync_reports_uncertain_durability`. |
 | Linux publication refuses a replaced parent directory (1) | gap, closed | `linux::publication_refuses_a_replaced_parent_directory`. |
+
+## test_alpha_f5_smoke.py (1 test)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| Rename, archive, restore, trash, restore from trash, and purge only with the exact confirmation, each with its revision (1) | covered | `sylvia-app/tests/lifecycle.rs` over `lifecycle_runs.json` (the same five operations on three campaigns, revisions and refusals) and the owner's purge replay over `purge_runs.json` (the inexact confirmation refused, the purge of a trashed campaign). |
+
+## test_private_session_reopen.py (2 tests)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| A private tool reference reopens with its withheld parameters and still refuses a changed tool, package, visibility or parameters (1) | gap, closed | `stored_authority_runs.json` on the new `refs` base (the test's own Riichi table and session, built by `generate_stored_authority_runs.py`): `refs_untouched` opens; `dm-riichi_reference_tool_name`, `_package_sha256`, `_visibility`, `_parameters` are each `schema_identity_mismatch` (`stored_authority.rs`). |
+| A public tool reference cannot omit its parameters (1) | gap, closed | Same base: `dm-clock_reference_parameters`, `schema_identity_mismatch`. |
+
+## test_alpha_f3_package_publication.py (15 tests)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| The player-facing projection excludes a surface sourced from the private campaign plan (1) | covered (lane 1) | `crates/sylvia-app/tests/package_library_vectors.rs`, the `projected` surfaces: the clockwork surface sourced from `{"kind": "campaign_plan", "path": ["campaign_plan", "objectives"]}` projects nothing, Rust's bytes equal to Python's (lane 1's part 5 PR, 2cc5d689). |
+| The manifest content root is canonical and archive bytes are not authoritative; duplicate, non-finite, missing, extra, mismatched and aliased content refused; invalid closures fail closed; the closure is one primary, typed, namespaced and ordered; manifest capabilities govern identity (5) | covered (lane 1) | `package_library_vectors.rs`, the `publication` section (lane 1's part 5 PR, 2cc5d689): the tests' own archives installed through `install_package_archive`, each lock or refusal equal to Python's. The stored and deflated or reordered archives give one lock and closure; duplicate, NaN, missing, extra, mismatched and the five aliased members are refused, as are the five invalid closures; the four-package closure is ordered primary, left, shared, right; the manifest governs the identity. |
+| Install publishes a complete candidate without activation and stores only safe metadata (1) | covered | `packages.rs` over `package_runs.json` `install`: staging, publication, the candidate, its manifests and declarations, no campaign touched, and the final database equal to Python's (so no private source text is stored that Python's lacks). |
+| A dependency-bearing reinstall reuses the exact immutable closure and keeps both candidates (1) | covered | Same run: the Riichi closure (a ruleset and its dependent setting) published as `install-1` and `install-2`, two candidates with one closure hash, the shared manifests stored once (database compared). |
+| Publication reads are bounded and hash-exact (1) | covered (staging) / n/a (consumer reads) | Staging: chunk counts in `package_runs.json` and `damaged_staging_oversized_chunk` (a chunk over `PACKAGE_CHUNK_LIMIT`). The consumer read (`consume_package_blob`) is retired: only tests call it (ledger, lane 3). |
+| The authority cannot reference an unpublished closure (1) | covered | The foreign keys are schema text, which `schema_vectors.rs` and `python_fixtures.rs` pin to Python's exact SQL. |
+| Bytes-first crash, dedup and mismatch preserve authority; the reclaimer's interleaving (1) | covered (crash, retry) / n/a (reclaimer) | `package_runs.json` `retry_and_fault` (a fault before publication, the staging kept, the retry) and `staging_damage`. The reclaimer (`reclaim_package_bytes`) is retired: only tests call it. |
+| An in-progress verified read survives the reclaimer (1) | n/a | `consume_package_blob` and `reclaim_package_bytes` are retired (only tests call them). |
+| Reclamation protects every root (1) | n/a | Same: the reclaimer and the recovery-root helpers are retired. |
+| Startup refuses blob, candidate, lock, lineage, reference and privacy corruption (1) | covered | `package_runs.json` `damaged_blob_*`, `damaged_manifest_*`, `damaged_candidate_*`, `damaged_staging_*`, and `stored_authority_runs.json`'s lock and reference cases. |
+| The exact F2 schema migrates without inventing package bytes (1) | gap, closed | `sylvia-store/tests/f1_migration.rs` over `generate_f1_migration_vectors.py` (the F2 test's own `_f1_seed`): the Rust owner reaches Python's migrated database, schema and every row, with no package row added. |
+## test_alpha_f3_package_activation.py (15 tests)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| An empty campaign activates a dotted multi-package closure with new state, and replays; undeclared or ambiguous state is refused atomically (2) | covered | `sylvia-app/tests/activation.rs` over `activation_runs.json`, built from this file's own fixtures: scenarios `dotted`, `undeclared`, `ambiguous` (answers and final databases). |
+| The catalog follows the active lock's capabilities, state, turn, writer, transition and exact schema; declaration availability reads nested state and missing negation; No Ruleset and synthetic campaigns have no undeclared mechanics; unrelated changes leave the projection alone (4) | covered | `content_reads.rs` over `content_read_runs.json`: `catalog` for every campaign on three profiles (Riichi DM and Builder campaigns, No Ruleset campaigns, a synthetic package) compared with Python's; the GM tool lists in every comparison session's model requests; nested-state and missing predicates in lane 1's `package_library_vectors.rs` (`state_predicates_match`); the catalog's transition refusal below. |
+| Activation refuses existing work and an incomplete turn without queueing (1) | covered | `activation_runs.json` `versioned`: activation before the turn completes and while the session's work is held. |
+| A reserved transition refuses new actions, narration, retry and catalog admission (1) | gap, closed | `sylvia-store/tests/campaign_isolation.rs` `a_reserved_transition_refuses_new_work_admission_and_another_transition`: new work, admission and a second transition each refused in Python's words, another campaign unaffected, the campaign free again once released. |
+| A failed migration before the commit, and a confirmed rollback, keep the old authority across a reload (1) | covered | `versioned`: a migration that raises, a flat key, an undeclared namespace, a failure before the commit (final database compared). |
+| A commit exception resolves a confirmed rollback, a durable success and an incoherent outcome (1) | covered | Scenarios `rolled-back`, `durable`, `incoherent` (the test's `_ActivationCommitProxy`). |
+| A successful activation switches state, lock, lineage, catalog and revision atomically (1) | covered | `versioned`'s activation and its second activation back, the final database compared row for row. |
+| The activation identity resolves a duplicate, a collision, a lost acknowledgement and an uncertain commit without repeating (1) | covered | `versioned`'s replay and conflicting replay; `lost-ack` (raised after a durable commit, then replayed); a replay never runs its migration again. |
+| The identity lookup precedes candidate, revision and closure admission (1) | covered | The replays repeat the lock their activation was given at a later revision and still answer the receipt (`versioned`, `lost-ack`). |
+| Startup refuses each strict activation-result disagreement (1) | gap, closed | `stored_authority_runs.json` on the `activated` base (`versioned`'s final database): `activation_result_old_lock_id`, `_new_lock_id`, `_resulting_revision`, `_status`, `_campaign_id`, `_activation_id`, `_payload_sha256` each `schema_identity_mismatch`; `activated_untouched` opens. |
+| The readable install, activation, recovery and reclamation probe (1) | covered (install, activation, recovery) / n/a (reclamation) | Install: `packages.rs`; activation: `activation.rs`; recovery: the recovery runs. The reclaimer is retired (only tests call it). |
+
+## test_alpha_f2_event_protocol.py (16 tests)
+
+Each test registers a Python clockwork mechanic through `_open_owner`; what each checks is the
+owner's narration, projection and replay, which the vectors below exercise on packaged mechanics.
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| Provisional THINK and TALK commit only at channel boundaries (1) | covered | `sylvia-app/tests/narration_attempts.rs` over `narration_attempt_runs.json` (emit, flush, bind, complete, the replay between) and `player_projection.rs` (a live attempt's provisional prose). |
+| The player projection collapses THINK and tool cards by default (1) | covered | `player_projection.rs` over `player_projection_runs.json` (`card`: a narration's THINK and TALK and the move's card, the projection compared whole). |
+| A pending tool call becomes one atomic call-and-result unit (1) | covered (the unit) / n/a (the blocking callable) | `action_execution.rs` compares each action's call and result events, committed together, in the final database; the test's mechanic that blocks on threads is a registered Python callable (`register_tool`, test-only). |
+| Success, failure, refusal and no-op each have one safe tool card (1) | covered | `action_execution.rs` (committed moves and every refusal, events compared), the `failed` stored-authority base (a failed action's one card), and the projection runs. |
+| A private trace is denied by default and never reaches canonical events or SQLite; an opted-in trace is the current owner session's only; a restart erases traces and provisional state but replays canonical (3) | covered | `sylvia-store/tests/admin_audit.rs` (traces captured only with full audit, in owner memory, Python's order); `narration_attempt_runs.json`'s reopened phases (a new owner remembers no attempt) and the `reopen` comparison session (canonical replay after a restart); the `admin-commands` session (the inspector commands). |
+| Reconnect before the grace replays without cancel or duplication; grace expiry cancels once, discards incomplete prose and offers Retry (2) | covered | `narration_attempt_runs.json`: disconnect, reconnect, status and expire with a five second grace, and the interruption reads; cancels counted per attempt. |
+| A manual Retry narrates the stored action result without rerunning mechanics; a duplicate Retry identity is idempotent across a reload (2) | covered | `narration_retry.rs` over `narration_retry_runs.json` (`manual_retry`, its replay, the failed Retry's checkpoint) and the `fail-retry` session. |
+| Response blocks refuse unsafe channels and later text (1) | covered | `narration_attempt_runs.json`'s emits with response blocks (a THINK block, a different text, an aside, a run then more text), each refused as Python refuses it. |
+| An interruption never triggers a provider fallback or an invisible continuation (1) | covered | The `fail-retry`, `stop-redirect` and `opening-retry` sessions record every model request: after an interruption both owners send exactly Python's requests, none more. |
+| The sequence replay after an acknowledgement is gap-free and excludes private and provisional data (1) | covered | The replay steps in `narration_attempt_runs.json` and the projection pages (`after_sequence`) in `player_projection_runs.json`. |
+| An exact F1 database migrates without changing its F1 snapshot (1) | gap, closed | `sylvia-store/tests/f1_migration.rs` (the test's own `_f1_seed`): Python's migrated database, schema and every row. |
+| An attempt identity with canonical output is refused after a restart; a stored noncontiguous chronology is refused (1) | covered (reuse) / gap, closed (chronology) | Reuse: `narration_attempt_runs.json` ("Narration attempt already has canonical output"). Chronology: the last phase now saves narration for `ax` at ordinal 1, as the test's `append_narration_segment(ordinal=1)` does; its start is refused ("Stored narration attempt chronology is invalid") and nothing is registered. |
+
+## test_alpha_f6c_canonical_frontend.py, the ten owner-side tests (from lane 1)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| A No Ruleset campaign is created through the command bus; the campaign index projects through the bus (2) | covered | `create_campaign.rs` and `campaign_creation.rs` (the owner's create and confirm), `sylvia-store/tests/campaigns.rs` (`campaign_index` against Python's), and the `campaign-construction` and `ruleless-turn` sessions through the owner's commands. |
+| The projection holds TALK, THINK and tool cards but no private events; THINK and tool cards are collapsed by default; inspector traces never reach it (3) | covered | `player_projection.rs` over `player_projection_runs.json` (the projection and its pages compared whole), and `admin_audit.rs` (traces only in owner memory). |
+| Stop cancels through the authority command; a manual Retry routes through the bus; reconnect replays canonical and provisional output; a failure never retries automatically (4) | covered | The `stop-redirect`, `fail-retry`, `stream-leases` and `opening-retry` sessions (Stop of a held reply, the Retry offer and its Manual Retry, disconnect and reconnect with the replay, no request after a failure but Python's), and `narration_attempts.rs` / `narration_retry.rs`. |
+| A stopped session stays projected for lifecycle controls (1) | covered | The `gm-stops` session: after `stop_agent_session`, the history, the player projection and the campaign index (not playable, `stopped`) as Python answers them. |
 
 ## Files that belong to other lanes (not audited here)
 
