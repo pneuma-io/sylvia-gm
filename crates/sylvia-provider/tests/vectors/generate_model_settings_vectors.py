@@ -106,10 +106,27 @@ EXTRA_URLS = [
     "https://api.minimaxi.com", "https://opencode.ai/zen/v1", "https://opencode.ai/zen/go/v1/",
     "https://opencode.ai/inference/go/v1", "http://127.0.0.1:1234/v1", "", "https://api.openai.com:99999/v1",
     "http://api.openai.com:99999/v1", "https://[::1/v1", "https://api.anthropic.com:0443",
+    # `test_reasoning_effort.py::test_model_name_does_not_grant_effort_support_to_an_unknown_endpoint`.
+    "https://api.openai.com:444/v1", "https://api.openai.com.example.test/v1", "http://localhost:1234/v1",
 ]
 TRANSPORTS = ("chat_completions", "responses", "anthropic_messages", "codex_app_server", "claude_code",
               "gemini_generate_content")
 SPEEDS = [{"id": "fast", "name": "Fast", "description": "Quick"}, {"id": "flex", "name": "Flex", "description": ""}]
+RUNTIME_TIERS = [{"id": "priority", "name": "Fast", "description": "2x speed, increased usage"}]
+OPENAI_URL = "https://api.openai.com/v1"
+SPEED_ROUTES = [
+    ("gpt-5.6-sol", "responses", OPENAI_URL), ("gpt-5.6", "responses", OPENAI_URL),
+    ("gpt-5.5-pro", "responses", OPENAI_URL), ("gpt-4o", "chat_completions", OPENAI_URL),
+    ("gpt-5.2-pro", "responses", OPENAI_URL), ("gpt-5.6-sol", "responses", "https://openrouter.ai/api/v1"),
+    ("gpt-5.6-sol", "responses", "http://api.openai.com/v1"),
+    ("claude-opus-5-5", "anthropic_messages", "https://api.anthropic.com"),
+    ("claude-fable-5-2", "anthropic_messages", "https://api.anthropic.com"),
+    ("claude-opus-4-8", "anthropic_messages", "https://api.anthropic.com"),
+    ("claude-sonnet-5-5", "anthropic_messages", "https://api.anthropic.com"),
+    ("claude-opus-5-5", "anthropic_messages", "https://opencode.ai/zen/v1"),
+    ("claude-opus-5-5", "claude_code", "https://api.anthropic.com"),
+    ("gemini-3-pro", "gemini_generate_content", "https://generativelanguage.googleapis.com"),
+]
 
 
 def configure_cases() -> list:
@@ -123,6 +140,18 @@ def configure_cases() -> list:
         for wire in TRANSPORTS:
             specs.append(({"id": model_id, "transport": wire}, list(ROUTE_URLS.values()) + EXTRA_URLS))
     specs.append(({"id": "a/b", "provider_model_id": "gpt-5.2", "transport": "responses"}, ["https://api.openai.com/v1"]))
+    # Python test audit (lane 4), `test_automatic_model_defaults.py::
+    # test_gpt6_tools_use_responses_and_exact_effort_support`: OpenAI's own route, and a proxy.
+    specs.append(({"id": "openai/gpt-6-sol", "transport": "responses"},
+                  ["https://api.openai.com/v1", "https://proxy.example/v1"]))
+    # `test_chat_model_defaults.py::test_speed_tiers_are_bound_to_exact_documented_routes`: its
+    # table, as `tests.test_reasoning_effort.model` builds each model.
+    for model_id, wire, url in SPEED_ROUTES:
+        specs.append(({"id": f"test/{model_id}", "provider_model_id": model_id, "transport": wire}, [url]))
+    # `test_chatgpt_speed_tiers_come_only_from_the_runtime_model_list`: a tier the runtime lists, and none.
+    for speeds in (RUNTIME_TIERS, None):
+        specs.append(({"id": "test/gpt-6.1-sol", "provider_model_id": "gpt-6.1-sol", "transport": "codex_app_server",
+                       "speed_options": speeds}, ["https://chatgpt.com"]))
     specs.append(({"id": "kept", "reasoning_control": "openai", "reasoning_source": "s",
                    "supported_reasoning_efforts": ["low"], "default_reasoning_effort": "low"},
                   ["http://h", "https://h"]))
@@ -153,6 +182,8 @@ REASONING_VALUES = [
     (["low", "low", "high"], "low"), (["low"], "x"), (["low"], 3), (["Low"], None), (["a" * 32], None),
     (["a" * 33], None), ([1], None), ("low", None), ({"a": 1}, None), (["x"] * 16, None), (["x"] * 17, None),
     (["a-b_c9"], None), (["9a"], None), (["é"], None), ([None], None), (["low"], None),
+    # `test_reasoning_effort.py::test_invalid_advertised_capability_is_rejected`.
+    (["high"], "medium"), ("high", None), (["private value"], None), (None, "medium"),
 ]
 SPEED_VALUES = [
     None, [], "fast", {"id": "fast"}, [SPEEDS[0]], SPEEDS, [SPEEDS[0], SPEEDS[0]], [{"id": "fast", "name": "Fast"}],
@@ -162,6 +193,8 @@ SPEED_VALUES = [
     [{"id": "fast", "name": "F", "description": "d" * 201}], [{"id": "fast", "name": "F", "description": None}],
     [{"id": 1, "name": "F"}], [{"name": "F"}], ["fast"], [SPEEDS[0]] * 8, [SPEEDS[0]] * 9,
     [{"id": "fast", "name": "é" * 40}],
+    # `test_chat_model_defaults.py`: a tier without its name, and the runtime's advertised tier.
+    [{"id": "fast"}], RUNTIME_TIERS,
 ]
 
 DEFAULT_MODELS = []
@@ -172,7 +205,9 @@ for supported in (None, [], ["low"], ["low", "medium"], ["high"], ["xhigh", "hig
             DEFAULT_MODELS.append({"id": "m", "supported_reasoning_efforts": supported, "reasoning_control": control,
                                    "default_reasoning_effort": default})
 
-SELECT_REQUESTS = [None, "mode_default", "provider_default", "low", "high", "xhigh", "bogus", 5, "", "adaptive"]
+SELECT_REQUESTS = [None, "mode_default", "provider_default", "low", "high", "xhigh", "bogus", 5, "", "adaptive",
+                   # `test_reasoning_effort.py::test_native_anthropic_and_minimax_do_not_fabricate_xhigh`.
+                   "disabled", "max"]
 SPEED_REQUESTS = [None, "standard", "fast", "flex", "slow", 5, ""]
 
 
@@ -263,8 +298,16 @@ def registry_cases() -> list:
             {"empty_catalog": [model.id for model in ProviderRegistry(catalog=[]).list_models()]}]
 
 
+def gpt6_sol_configured() -> dict:
+    """GPT-6 Sol as `configure_reasoning` leaves it on OpenAI's route (the same test's mode defaults)."""
+    model = configure_reasoning(model_from({"id": "openai/gpt-6-sol", "transport": "responses"}),
+                                "https://api.openai.com/v1")
+    return {"id": "openai/gpt-6-sol", "supported_reasoning_efforts": list(model.supported_reasoning_efforts),
+            "reasoning_control": model.reasoning_control, "default_reasoning_effort": model.default_reasoning_effort}
+
+
 def main() -> int:
-    model_cases = [{"model": spec} for spec in DEFAULT_MODELS]
+    model_cases = [{"model": spec} for spec in [*DEFAULT_MODELS, gpt6_sol_configured()]]
     document = {
         "catalog": [model_record(model) for model in build_catalog()],
         "allowance": allowance_cases(),

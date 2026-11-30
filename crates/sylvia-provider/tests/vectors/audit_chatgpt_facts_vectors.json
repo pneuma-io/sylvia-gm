@@ -1,0 +1,99 @@
+{
+ "now": "2026-11-23T09:30:00.123456+00:00",
+ "facts": [
+  {
+   "name": "audit-runtime-catalog",
+   "content": "{\"fetched_at\": \"2026-11-23T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": 272000, \"max_context_window\": 1050000, \"effective_context_window_percent\": 95, \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol",
+     "runtime_context_window": 258400,
+     "runtime_context_source": "model_catalog",
+     "runtime_context_observed_at": "2026-11-23T09:30:00.123456+00:00"
+    }
+   }
+  },
+  {
+   "name": "audit-two-days-old",
+   "content": "{\"fetched_at\": \"2026-11-21T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": 272000, \"max_context_window\": 1050000, \"effective_context_window_percent\": 95, \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol"
+    }
+   }
+  },
+  {
+   "name": "audit-window-true",
+   "content": "{\"fetched_at\": \"2026-11-23T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": true, \"max_context_window\": 1050000, \"effective_context_window_percent\": 95, \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol"
+    }
+   }
+  },
+  {
+   "name": "audit-window-zero",
+   "content": "{\"fetched_at\": \"2026-11-23T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": 0, \"max_context_window\": 1050000, \"effective_context_window_percent\": 95, \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol"
+    }
+   }
+  },
+  {
+   "name": "audit-percent-none",
+   "content": "{\"fetched_at\": \"2026-11-23T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": 272000, \"max_context_window\": 1050000, \"effective_context_window_percent\": null, \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol"
+    }
+   }
+  },
+  {
+   "name": "audit-percent-101",
+   "content": "{\"fetched_at\": \"2026-11-23T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": 272000, \"max_context_window\": 1050000, \"effective_context_window_percent\": 101, \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol"
+    }
+   }
+  },
+  {
+   "name": "audit-percent-text",
+   "content": "{\"fetched_at\": \"2026-11-23T09:30:00.123456+00:00\", \"client_version\": \"0.155.0\", \"identity\": \"private-identity-sentinel\", \"models\": [{\"slug\": \"gpt-6-sol\", \"context_window\": 272000, \"max_context_window\": 1050000, \"effective_context_window_percent\": \"95\", \"model_messages\": \"private-instruction-sentinel\"}, {\"slug\": \"not-advertised\", \"context_window\": 999999, \"effective_context_window_percent\": 100}]}",
+   "ids": [
+    "gpt-6-sol"
+   ],
+   "facts": {
+    "gpt-6-sol": {
+     "output_reference_tokens": 128000,
+     "output_reference_source": "https://developers.openai.com/api/docs/models/gpt-6-sol"
+    }
+   }
+  }
+ ]
+}

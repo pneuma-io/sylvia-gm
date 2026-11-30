@@ -138,6 +138,7 @@ fn run(op: &J, sources: ConfigSources<'_>, path: &Path, now: &str) -> Result<Dat
                 .collect();
             refresh_subscription_reasoning(sources, path, &models).map(Data::Bool)
         }
+        "read" => sylvia_provider::config::provider_settings::provider_settings(sources, path),
         other => panic!("unknown operation {other}"),
     }
 }
@@ -162,7 +163,16 @@ fn settings_writes_match_python() {
             steps += 1;
             let mut actual = match run(&step["op"], sources, &path, now).and_then(|value| reply_json(&value))
             {
-                Ok(value) => json!({"op": step["op"], "value": value}),
+                Ok(mut value) => {
+                    // `read`: the projection without the fixed preset list and model defaults, as the
+                    // generator records it.
+                    if step["op"]["op"] == "read" {
+                        let parts = value.as_object_mut().unwrap();
+                        parts.shift_remove("presets");
+                        parts.shift_remove("model_defaults");
+                    }
+                    json!({"op": step["op"], "value": value})
+                }
                 Err(error) => {
                     let class = match &error {
                         ConfigFailure::Config(_) => "ConfigError",
@@ -171,7 +181,10 @@ fn settings_writes_match_python() {
                     json!({"op": step["op"], "error": {"class": class, "message": error.to_string()}})
                 }
             };
-            actual["file"] = std::fs::read_to_string(&path).map_or(J::Null, J::String);
+            // A read writes nothing, so the generator records no file after it.
+            if step["op"]["op"] != "read" {
+                actual["file"] = std::fs::read_to_string(&path).map_or(J::Null, J::String);
+            }
             let actual = token(actual);
             if !same(&actual, step) {
                 failures

@@ -106,6 +106,11 @@ struct Fake {
 
 impl Fake {
     fn context(&self, response: Option<ProviderResponse>) -> HookContext {
+        self.context_of(response, None)
+    }
+
+    /// The hook context of one wire attempt (`attempt`), or of the case's own.
+    fn context_of(&self, response: Option<ProviderResponse>, attempt: Option<i64>) -> HookContext {
         HookContext {
             provider_key: self.case.get("provider_key").and_then(J::as_str).unwrap_or("test").into(),
             model_id: "test/model".into(),
@@ -118,7 +123,8 @@ impl Fake {
                     .cloned()
                     .unwrap_or_else(|| json!({"model": "m", "messages": []}).as_object().unwrap().clone()),
             ),
-            retry_attempt: self.case.get("retry_attempt").and_then(J::as_i64).unwrap_or(0),
+            retry_attempt: attempt
+                .unwrap_or_else(|| self.case.get("retry_attempt").and_then(J::as_i64).unwrap_or(0)),
             response,
             ..HookContext::default()
         }
@@ -163,7 +169,15 @@ impl Provider for Fake {
             .unwrap_or_default();
         Box::pin(
             futures_util::stream::once(async move {
-                self.hooks.fire_on_request(&self.context(None)).await;
+                // A transport that retried before its stream started fires one request per attempt.
+                match self.case.get("attempts").and_then(J::as_array) {
+                    Some(attempts) => {
+                        for attempt in attempts {
+                            self.hooks.fire_on_request(&self.context_of(None, attempt.as_i64())).await;
+                        }
+                    }
+                    None => self.hooks.fire_on_request(&self.context(None)).await,
+                }
                 futures_util::stream::iter(chunks.into_iter().map(Ok))
             })
             .flatten()
@@ -283,8 +297,21 @@ async fn audit_records_match_python() {
             "generate" => {
                 let options: JsonMap =
                     case.get("options").and_then(J::as_object).cloned().unwrap_or_default();
-                let request = ProviderRequest { messages, tools, stream: false, timeout: 60.0, options };
-                let _ = audited.generate(request).await;
+                // `contexts`: one generate per audit context, set before it.
+                let contexts = case.get("contexts").and_then(J::as_array).cloned().unwrap_or(vec![J::Null]);
+                for context in contexts {
+                    if let Some(context) = context.as_object() {
+                        audited.set_audit_context(context);
+                    }
+                    let request = ProviderRequest {
+                        messages: messages.clone(),
+                        tools: tools.clone(),
+                        stream: false,
+                        timeout: 60.0,
+                        options: options.clone(),
+                    };
+                    let _ = audited.generate(request).await;
+                }
                 for listener in fake.late.lock().unwrap().iter() {
                     listener(&response(&case["response"]));
                 }
@@ -382,4 +409,82 @@ async fn a_dropped_call_is_recorded_as_cancelled() {
     assert_eq!(records[1]["chunks"][1], json!({"error_type": "CancelledError"}));
     assert_eq!(records[1]["assembled_response"]["content"], "Hel");
     assert_eq!(records[3]["error_type"], "CancelledError");
+}
+
+/// Two audited wrappers over one provider, one after the other and at once: each keeps only its
+/// own wire request under its own exchange (the Python test-suite audit).
+#[tokio::test]
+async fn two_wrappers_match_python() {
+    let vectors = vectors();
+    let specs = vectors["wrappers"].as_array().unwrap();
+    assert_eq!(specs.len(), 2);
+    for spec in specs {
+        let case = &spec["case"];
+        let fake = Arc::new(Fake {
+            case: case.clone(),
+            model: model(&case["model"]),
+            base_url: None,
+            hooks: HookManager::new(),
+            late: Mutex::default(),
+        });
+        let mut sinks = Vec::new();
+        let mut wrappers = Vec::new();
+        for name in ["first", "second"] {
+            let records: Arc<Mutex<Vec<J>>> = Arc::default();
+            let sink = {
+                let records = Arc::clone(&records);
+                Arc::new(move |record: J| records.lock().unwrap().push(record))
+            };
+            sinks.push(records);
+            wrappers.push(AdminAuditedProvider::new(
+                Arc::clone(&fake) as Arc<dyn Provider>,
+                sink,
+                format!("session-{name}"),
+                "dm",
+                "test",
+                "test/model-a",
+                "session",
+            ));
+        }
+        let consume = |index: usize| {
+            let wrapper = &wrappers[index];
+            let name = ["first", "second"][index];
+            async move {
+                let request = ProviderRequest {
+                    messages: vec![json!({"role": "user", "content": format!("{name} request")})],
+                    tools: Some(vec![json!({"type": "function", "function": {"name": "roll"}})]),
+                    stream: false,
+                    timeout: 30.0,
+                    options: JsonMap::new(),
+                };
+                let mut stream = wrapper.generate_stream(request);
+                while stream.next().await.is_some() {
+                    tokio::task::yield_now().await;
+                }
+            }
+        };
+        if spec["together"].as_bool().unwrap() {
+            tokio::join!(consume(0), consume(1));
+        } else {
+            consume(0).await;
+            consume(1).await;
+        }
+        let first = sinks[0].lock().unwrap().clone();
+        let second = sinks[1].lock().unwrap().clone();
+        let count = first.len();
+        let joined = normalise([first, second].concat());
+        let joined = joined.as_array().unwrap();
+        assert_eq!(
+            text(&J::Array(joined[..count].to_vec())),
+            text(&spec["first"]),
+            "{}: first",
+            spec["name"]
+        );
+        assert_eq!(
+            text(&J::Array(joined[count..].to_vec())),
+            text(&spec["second"]),
+            "{}: second",
+            spec["name"]
+        );
+    }
 }

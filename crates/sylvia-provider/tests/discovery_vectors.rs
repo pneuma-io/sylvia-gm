@@ -59,6 +59,23 @@ fn token(value: J) -> J {
     serde_json::from_str(&text).unwrap()
 }
 
+/// The generator's `catalog(size)`: `{"data": [rows]}` as Python's `json.dumps` writes it, checked
+/// against the recorded hash.
+fn catalog(size: u64, sha256: &str) -> Vec<u8> {
+    use sha2::Digest;
+    let rows: Vec<String> = (0..size)
+        .map(|index| {
+            format!(
+                "{{\"id\": \"publisher/model-{index:05}\", \"name\": \"Model {index:05}\", \"context_length\": {}, \"max_completion_tokens\": 2048}}",
+                8192 + index
+            )
+        })
+        .collect();
+    let body = format!("{{\"data\": [{}]}}", rows.join(", ")).into_bytes();
+    assert_eq!(hex::encode(sha2::Sha256::digest(&body)), sha256, "the generated catalogue's bytes");
+    body
+}
+
 fn replies(case: &J) -> Vec<ScriptedReply> {
     case["replies"]
         .as_array()
@@ -71,7 +88,10 @@ fn replies(case: &J) -> Vec<ScriptedReply> {
             None => ScriptedReply::Respond {
                 status: reply["status"].as_u64().unwrap() as u16,
                 headers: Vec::new(),
-                pieces: vec![Piece::Bytes(hex::decode(reply["hex"].as_str().unwrap()).unwrap())],
+                pieces: vec![Piece::Bytes(match reply.get("catalog").and_then(J::as_u64) {
+                    Some(size) => catalog(size, reply["sha256"].as_str().unwrap()),
+                    None => hex::decode(reply["hex"].as_str().unwrap()).unwrap(),
+                })],
             },
         })
         .collect()

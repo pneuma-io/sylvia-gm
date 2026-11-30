@@ -732,6 +732,3910 @@
 "unused_replies": 0
 },
 {
+"name": "audit-groq",
+"user": null,
+"request": {
+"preset_id": "groq",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226f70656e61692f6770742d6f73732d31323062227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "openai/gpt-oss-120b",
+"name": "openai/gpt-oss-120b",
+"declared_context_window": 131072,
+"declared_context_source": "model_catalog",
+"runtime_context_window": 131072,
+"runtime_context_source": "model_catalog",
+"configured_context_window": null,
+"effective_context_window": 131072,
+"effective_context_source": "model_catalog",
+"declared_context_observed_at": "2026-09-23",
+"runtime_context_observed_at": "2026-09-23",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-09-23",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 131072,
+"context_window_source": "model_catalog",
+"max_output_tokens": 65536,
+"declared_max_output_tokens": 65536,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": true,
+"supports_streaming": true,
+"documented_source": "https://console.groq.com/docs/models",
+"documented_at": "2026-09-23"
+}
+],
+"total": 1,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.groq.com/openai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-deepseek",
+"user": null,
+"request": {
+"preset_id": "deepseek",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a2022646565707365656b2d666c617368227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "deepseek-flash",
+"name": "deepseek-flash",
+"declared_context_window": 1000000,
+"declared_context_source": "model_catalog",
+"runtime_context_window": 1000000,
+"runtime_context_source": "model_catalog",
+"configured_context_window": null,
+"effective_context_window": 1000000,
+"effective_context_source": "model_catalog",
+"declared_context_observed_at": "2026-09-23",
+"runtime_context_observed_at": "2026-09-23",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-09-23",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 1000000,
+"context_window_source": "model_catalog",
+"max_output_tokens": 393216,
+"declared_max_output_tokens": 393216,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": true,
+"supports_streaming": true,
+"documented_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+"documented_at": "2026-09-23"
+}
+],
+"total": 1,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.deepseek.com/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-together",
+"user": null,
+"request": {
+"preset_id": "together",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "5b7b226964223a2022617574686f722f73796e7468657469632d63686174222c2022646973706c61795f6e616d65223a202253796e7468657469632063686174222c202274797065223a202263686174222c2022636f6e746578745f6c656e677468223a2036343030307d2c207b226964223a2022617574686f722f696d616765222c202274797065223a2022696d616765227d5d"
+}
+],
+"value": {
+"models": [
+{
+"id": "author/synthetic-chat",
+"name": "Synthetic chat",
+"declared_context_window": 64000,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 64000,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 64000,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 64000,
+"context_window_source": "provider_metadata",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 1,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.together.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-opencode_go-transports",
+"user": null,
+"request": {
+"provider_id": "opencode_go",
+"preset_id": "opencode_go",
+"base_url": "https://opencode.ai/zen/go/v1",
+"credential": "key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226770742d352e362d6c756e61227d2c207b226964223a20227177656e332e372d706c7573227d2c207b226964223a20226d696e696d61782d6d33227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "gpt-5.6-luna",
+"name": "gpt-5.6-luna",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "responses",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "minimax-m3",
+"name": "MiniMax-M3",
+"declared_context_window": 1000000,
+"declared_context_source": "model_catalog",
+"runtime_context_window": 1000000,
+"runtime_context_source": "model_catalog",
+"configured_context_window": null,
+"effective_context_window": 1000000,
+"effective_context_source": "model_catalog",
+"declared_context_observed_at": "2026-09-28",
+"runtime_context_observed_at": "2026-09-28",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-09-28",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 1000000,
+"context_window_source": "model_catalog",
+"max_output_tokens": 131072,
+"declared_max_output_tokens": 131072,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": true,
+"supports_streaming": null,
+"documented_source": "https://github.com/anomalyco/models.dev/blob/dev/providers/opencode-go/models/minimax-m3.toml",
+"documented_at": "2026-09-28"
+},
+{
+"id": "qwen3.7-plus",
+"name": "qwen3.7-plus",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 3,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://opencode.ai/inference/go/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-opencode_zen-transports",
+"user": null,
+"request": {
+"provider_id": "opencode_zen",
+"preset_id": "opencode_zen",
+"base_url": "https://opencode.ai/zen/v1",
+"credential": "key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226770742d352e362d6c756e61227d2c207b226964223a20227177656e332e372d706c7573227d2c207b226964223a20226d696e696d61782d6d33227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "gpt-5.6-luna",
+"name": "gpt-5.6-luna",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "responses",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "minimax-m3",
+"name": "minimax-m3",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "qwen3.7-plus",
+"name": "qwen3.7-plus",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 3,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://opencode.ai/inference/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-featherless-large",
+"user": null,
+"request": {
+"provider_id": "featherless",
+"preset_id": "featherless",
+"base_url": "https://api.featherless.ai/v1",
+"credential": "key",
+"query": "model-01",
+"offset": 10,
+"limit": 25
+},
+"replies": [
+{
+"status": 200,
+"catalog": 2050,
+"sha256": "01414bad7266dcf21ebd295c3faea33c136befe6e52445443f6e25736ec69cc3"
+},
+{
+"status": 200,
+"hex": "7b226d61785f636f6e746578745f6c656e677468223a206e756c6c7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "publisher/model-01010",
+"name": "Model 01010",
+"declared_context_window": 9202,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9202,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9202,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9202,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01011",
+"name": "Model 01011",
+"declared_context_window": 9203,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9203,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9203,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9203,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01012",
+"name": "Model 01012",
+"declared_context_window": 9204,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9204,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9204,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9204,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01013",
+"name": "Model 01013",
+"declared_context_window": 9205,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9205,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9205,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9205,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01014",
+"name": "Model 01014",
+"declared_context_window": 9206,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9206,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9206,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9206,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01015",
+"name": "Model 01015",
+"declared_context_window": 9207,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9207,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9207,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9207,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01016",
+"name": "Model 01016",
+"declared_context_window": 9208,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9208,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9208,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9208,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01017",
+"name": "Model 01017",
+"declared_context_window": 9209,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9209,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9209,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9209,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01018",
+"name": "Model 01018",
+"declared_context_window": 9210,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9210,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9210,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9210,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01019",
+"name": "Model 01019",
+"declared_context_window": 9211,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9211,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9211,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9211,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01020",
+"name": "Model 01020",
+"declared_context_window": 9212,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9212,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9212,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9212,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01021",
+"name": "Model 01021",
+"declared_context_window": 9213,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9213,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9213,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9213,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01022",
+"name": "Model 01022",
+"declared_context_window": 9214,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9214,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9214,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9214,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01023",
+"name": "Model 01023",
+"declared_context_window": 9215,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9215,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9215,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9215,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01024",
+"name": "Model 01024",
+"declared_context_window": 9216,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9216,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9216,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9216,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01025",
+"name": "Model 01025",
+"declared_context_window": 9217,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9217,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9217,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9217,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01026",
+"name": "Model 01026",
+"declared_context_window": 9218,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9218,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9218,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9218,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01027",
+"name": "Model 01027",
+"declared_context_window": 9219,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9219,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9219,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9219,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01028",
+"name": "Model 01028",
+"declared_context_window": 9220,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9220,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9220,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9220,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01029",
+"name": "Model 01029",
+"declared_context_window": 9221,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9221,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9221,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9221,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01030",
+"name": "Model 01030",
+"declared_context_window": 9222,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9222,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9222,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9222,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01031",
+"name": "Model 01031",
+"declared_context_window": 9223,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9223,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9223,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9223,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01032",
+"name": "Model 01032",
+"declared_context_window": 9224,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9224,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9224,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9224,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01033",
+"name": "Model 01033",
+"declared_context_window": 9225,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9225,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9225,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9225,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "publisher/model-01034",
+"name": "Model 01034",
+"declared_context_window": 9226,
+"declared_context_source": "provider_metadata",
+"runtime_context_window": 9226,
+"runtime_context_source": "provider_metadata",
+"configured_context_window": null,
+"effective_context_window": 9226,
+"effective_context_source": "provider_metadata",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_context_observed_at": null,
+"context_observed_at": "2026-11-22T08:00:00.123456+00:00",
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": 9226,
+"context_window_source": "provider_metadata",
+"max_output_tokens": 2048,
+"declared_max_output_tokens": 2048,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 1000,
+"offset": 10,
+"limit": 25,
+"has_more": true,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+},
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.featherless.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer key"
+]
+],
+"body": ""
+},
+{
+"method": "GET",
+"url": "https://api.featherless.ai/v1/plan",
+"headers": [
+[
+"authorization",
+"Bearer key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-sparse-lm_studio",
+"user": null,
+"request": {
+"provider_id": "lm_studio",
+"preset_id": "lm_studio",
+"base_url": "http://127.0.0.1:1234/v1",
+"credential": null
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+},
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:1234/v1/models",
+"headers": [],
+"body": ""
+},
+{
+"method": "GET",
+"url": "http://127.0.0.1:1234/api/v1/models",
+"headers": [],
+"body": ""
+}
+],
+"unused_replies": 2
+},
+{
+"name": "audit-sparse-ollama",
+"user": null,
+"request": {
+"provider_id": "ollama",
+"preset_id": "ollama",
+"base_url": "http://127.0.0.1:11434/v1",
+"credential": null
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+},
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:11434/v1/models",
+"headers": [],
+"body": ""
+},
+{
+"method": "GET",
+"url": "http://127.0.0.1:11434/api/ps",
+"headers": [],
+"body": ""
+},
+{
+"method": "POST",
+"url": "http://127.0.0.1:11434/api/show",
+"headers": [
+[
+"content-type",
+"application/json"
+]
+],
+"body": "{\"model\":\"new-a\"}"
+},
+{
+"method": "POST",
+"url": "http://127.0.0.1:11434/api/show",
+"headers": [
+[
+"content-type",
+"application/json"
+]
+],
+"body": "{\"model\":\"new-b\"}"
+}
+],
+"unused_replies": 0
+},
+{
+"name": "audit-sparse-llama_cpp",
+"user": null,
+"request": {
+"provider_id": "llama_cpp",
+"preset_id": "llama_cpp",
+"base_url": "http://127.0.0.1:9931/v1",
+"credential": null
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:9931/v1/models",
+"headers": [],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-vllm",
+"user": null,
+"request": {
+"provider_id": "vllm",
+"preset_id": "vllm",
+"base_url": "http://127.0.0.1:8000/v1",
+"credential": null
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:8000/v1/models",
+"headers": [],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-localai",
+"user": null,
+"request": {
+"provider_id": "localai",
+"preset_id": "localai",
+"base_url": "http://127.0.0.1:8080/v1",
+"credential": null
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:8080/v1/models",
+"headers": [],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-opencode_go",
+"user": null,
+"request": {
+"provider_id": "opencode_go",
+"preset_id": "opencode_go",
+"base_url": "https://opencode.ai/inference/go/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://opencode.ai/inference/go/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-opencode_zen",
+"user": null,
+"request": {
+"provider_id": "opencode_zen",
+"preset_id": "opencode_zen",
+"base_url": "https://opencode.ai/inference/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://opencode.ai/inference/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-openrouter",
+"user": null,
+"request": {
+"provider_id": "openrouter",
+"preset_id": "openrouter",
+"base_url": "https://openrouter.ai/api/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://openrouter.ai/api/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-featherless",
+"user": null,
+"request": {
+"provider_id": "featherless",
+"preset_id": "featherless",
+"base_url": "https://api.featherless.ai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": "Featherless plan limits were unavailable. Refresh, or enter your plan's context allowance under Advanced."
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+},
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.featherless.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+},
+{
+"method": "GET",
+"url": "https://api.featherless.ai/v1/plan",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 2
+},
+{
+"name": "audit-sparse-openai",
+"user": null,
+"request": {
+"provider_id": "openai",
+"preset_id": "openai",
+"base_url": "https://api.openai.com/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "responses",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "responses",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.openai.com/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-groq",
+"user": null,
+"request": {
+"provider_id": "groq",
+"preset_id": "groq",
+"base_url": "https://api.groq.com/openai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.groq.com/openai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-together",
+"user": null,
+"request": {
+"provider_id": "together",
+"preset_id": "together",
+"base_url": "https://api.together.ai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.together.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-deepseek",
+"user": null,
+"request": {
+"provider_id": "deepseek",
+"preset_id": "deepseek",
+"base_url": "https://api.deepseek.com",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.deepseek.com/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-anthropic",
+"user": null,
+"request": {
+"provider_id": "anthropic",
+"preset_id": "anthropic",
+"base_url": "https://api.anthropic.com/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.anthropic.com/v1/models?limit=1000",
+"headers": [
+[
+"x-api-key",
+"synthetic-key"
+],
+[
+"anthropic-version",
+"2023-06-01"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-gemini",
+"user": null,
+"request": {
+"provider_id": "gemini",
+"preset_id": "gemini",
+"base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-xai",
+"user": null,
+"request": {
+"provider_id": "xai",
+"preset_id": "xai",
+"base_url": "https://api.x.ai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "responses",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "responses",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.x.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-mistral",
+"user": null,
+"request": {
+"provider_id": "mistral",
+"preset_id": "mistral",
+"base_url": "https://api.mistral.ai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.mistral.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-minimax",
+"user": null,
+"request": {
+"provider_id": "minimax",
+"preset_id": "minimax",
+"base_url": "https://api.minimax.io/anthropic/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "anthropic_messages",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.minimax.io/anthropic/v1/models",
+"headers": [
+[
+"x-api-key",
+"synthetic-key"
+],
+[
+"anthropic-version",
+"2023-06-01"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-moonshot",
+"user": null,
+"request": {
+"provider_id": "moonshot",
+"preset_id": "moonshot",
+"base_url": "https://api.moonshot.ai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.moonshot.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-zai",
+"user": null,
+"request": {
+"provider_id": "zai",
+"preset_id": "zai",
+"base_url": "https://api.z.ai/api/paas/v4",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.z.ai/api/paas/v4/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-alibaba",
+"user": null,
+"request": {
+"provider_id": "alibaba",
+"preset_id": "alibaba",
+"base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-fireworks",
+"user": null,
+"request": {
+"provider_id": "fireworks",
+"preset_id": "fireworks",
+"base_url": "https://api.fireworks.ai/inference/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.fireworks.ai/inference/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-cerebras",
+"user": null,
+"request": {
+"provider_id": "cerebras",
+"preset_id": "cerebras",
+"base_url": "https://api.cerebras.ai/v1",
+"credential": "synthetic-key"
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "https://api.cerebras.ai/v1/models",
+"headers": [
+[
+"authorization",
+"Bearer synthetic-key"
+]
+],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
+"name": "audit-sparse-custom",
+"user": null,
+"request": {
+"provider_id": "custom",
+"preset_id": "custom",
+"base_url": "http://127.0.0.1:38107/v1",
+"credential": null
+},
+"replies": [
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+},
+{
+"status": 200,
+"hex": "7b2264617461223a205b7b226964223a20226e65772d61227d2c207b226964223a20226e65772d62227d5d7d"
+}
+],
+"value": {
+"models": [
+{
+"id": "new-a",
+"name": "new-a",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+},
+{
+"id": "new-b",
+"name": "new-b",
+"declared_context_window": null,
+"declared_context_source": "unknown",
+"runtime_context_window": null,
+"runtime_context_source": "unknown",
+"configured_context_window": null,
+"effective_context_window": null,
+"effective_context_source": "unknown",
+"declared_context_observed_at": null,
+"runtime_context_observed_at": null,
+"configured_context_observed_at": null,
+"context_observed_at": null,
+"configured_runtime_mismatch": false,
+"configured_declared_mismatch": false,
+"context_window": null,
+"context_window_source": "unknown",
+"max_output_tokens": null,
+"declared_max_output_tokens": null,
+"configured_output_tokens": null,
+"transport": "chat_completions",
+"supports_tools": null,
+"supports_streaming": null,
+"documented_source": null,
+"documented_at": null
+}
+],
+"total": 2,
+"offset": 0,
+"limit": 100,
+"has_more": false,
+"notice": null
+},
+"clients": [
+{
+"timeout": 20.0,
+"follow_redirects": false
+}
+],
+"requests": [
+{
+"method": "GET",
+"url": "http://127.0.0.1:38107/v1/models",
+"headers": [],
+"body": ""
+}
+],
+"unused_replies": 3
+},
+{
 "name": "anthropic-pages",
 "user": null,
 "request": {
