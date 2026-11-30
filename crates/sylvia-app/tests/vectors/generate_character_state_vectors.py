@@ -347,6 +347,18 @@ def contract_specs():
                 "description": "Validate after the ordinary charge calculation.", "definitions": {},
                 "effects": [{"require": {"condition": "state.charge == 6", "error": "Charge required."}}]}},
          [({}, {})]),
+        # test_ruleset_expression_collections: a condition guards an optional choice before indexing
+        # (lane 1 test audit, from lane 2).
+        ("guarded index", {**base, "entity_state_schema": {
+            "type": "object", "properties": {"bonus": {"type": "integer"}}, "required": ["bonus"],
+            "additionalProperties": False},
+            "initial_state_calculations": [
+                {"set": {"field": "bonus", "value": "0"}},
+                {"condition": "len(participant.choices) > 1",
+                 "set": {"field": "bonus", "value": "participant.choices[1].rank"}}],
+            "initial_state_validation": None},
+         [({"choices": []}, {}), ({"choices": [{"rank": 3}]}, {}),
+          ({"choices": [{"rank": 3}, {"rank": 7}]}, {})]),
     ]
 
 
@@ -476,8 +488,12 @@ def main() -> None:
                       "outcome": schema_outcome(lambda: validate_parameters(participant, schema))})
     for name, spec, inputs in contract_specs():
         for index, (participant, authored) in enumerate(inputs):
+            result = run_set(declaration_of(spec), participant, authored, [{}])
+            if name == "guarded index":
+                expected = 7 if len(participant["choices"]) > 1 else 0
+                assert result["materialize"] == ["ok", {"bonus": expected}], result["materialize"]
             cases.append({"set": "contract", "name": name, "spec": spec, "participant": participant,
-                          "authored": authored, **run_set(declaration_of(spec), participant, authored, [{}])})
+                          "authored": authored, **result})
     cases.extend(prepared_cases())
     vectors = {"python": ".".join(sys.version.split()[0].split(".")[:2]), "srd": SRD, "starters": STARTERS,
                "campaign_states": campaign_states, "synthetic": SYNTHETIC, "synthetic_edits": SYNTHETIC_EDITS,

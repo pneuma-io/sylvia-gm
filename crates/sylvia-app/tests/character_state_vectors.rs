@@ -313,7 +313,8 @@ fn character_state_matches_python() {
     }
     assert!(row_cases > 0);
     // 29, then 16 creation-time cases from the rules tests (lane 1 test audit, P8).
-    assert_eq!(added, 45, "the starting-grant, creation, schema, contract and prepared cases");
+    // and 3 guarded-index contract cases from test_ruleset_expression_collections (from lane 2).
+    assert_eq!(added, 48, "the starting-grant, creation, schema, contract and prepared cases");
     let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), shown);
 }
