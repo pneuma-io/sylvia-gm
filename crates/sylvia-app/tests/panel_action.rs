@@ -167,7 +167,7 @@ async fn panel_controls_answer_and_store_as_pythons_owner() {
             .unwrap();
     let owner_id = record["owner_id"].as_str().unwrap().to_owned();
     let scenarios = record["scenarios"].as_array().unwrap();
-    assert_eq!(scenarios.len(), 6);
+    assert_eq!(scenarios.len(), 23);
     let mut failures = Vec::new();
     for scenario in scenarios {
         let name = scenario["name"].as_str().unwrap();
@@ -188,7 +188,13 @@ async fn panel_controls_answer_and_store_as_pythons_owner() {
         let (handle, thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
         for (index, run) in scenario["runs"].as_array().unwrap().iter().enumerate() {
+            // `with owner.agent_session_work(session)`: the GM session's campaign work held around it.
+            let hold = match run["holding_session"].as_str() {
+                Some(session) => Some(handle.session_campaign_work(session).await.unwrap()),
+                None => None,
+            };
             let got = step(&handle, &owner_id, &run["request"]).await;
+            drop(hold);
             let (got, want) = (got.to_string(), run["outcome"].to_string());
             if got != want {
                 failures.push(format!("{name} #{index} {}\n  Rust   {got}\n  Python {want}", run["name"]));

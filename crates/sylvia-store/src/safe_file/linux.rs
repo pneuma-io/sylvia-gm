@@ -250,10 +250,48 @@ pub(super) fn publish_replace(source: &Path, target: &Path, parent_identity: Ide
     if rfs::renameat(&directory, source_name, &directory, target_name).is_err() {
         return Publication::NotPublished;
     }
+    #[cfg(test)]
+    if let Ok(held) = rfs::fstat(&directory) {
+        sync_fault::record((held.st_dev, held.st_ino));
+    }
+    #[cfg(test)]
+    if sync_fault::failing() {
+        return Publication::DurabilityUncertain;
+    }
     if rfs::fsync(&directory).is_err() {
         return Publication::DurabilityUncertain;
     }
     Publication::Published
+}
+
+/// Unit tests' patch of Python's `_LinuxFiles._sync_directory`, on this thread: every pinned
+/// directory publication syncs is recorded, and the sync can be made to fail.
+#[cfg(test)]
+pub(crate) mod sync_fault {
+    use super::Identity;
+    use std::cell::{Cell, RefCell};
+
+    thread_local! {
+        static SYNCED: RefCell<Vec<Identity>> = const { RefCell::new(Vec::new()) };
+        static FAILING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub(super) fn record(identity: Identity) {
+        SYNCED.with(|synced| synced.borrow_mut().push(identity));
+    }
+
+    /// The directories synced since the last call, in order.
+    pub(crate) fn take_synced() -> Vec<Identity> {
+        SYNCED.with(|synced| std::mem::take(&mut *synced.borrow_mut()))
+    }
+
+    pub(crate) fn set_failing(failing: bool) {
+        FAILING.with(|cell| cell.set(failing));
+    }
+
+    pub(super) fn failing() -> bool {
+        FAILING.with(Cell::get)
+    }
 }
 
 #[cfg(test)]

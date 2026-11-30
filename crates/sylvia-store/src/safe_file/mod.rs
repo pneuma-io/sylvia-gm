@@ -15,7 +15,7 @@ use std::fs::File;
 use std::path::Path;
 
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 #[cfg(target_os = "linux")]
 use linux as sys;
 #[cfg(windows)]
@@ -285,7 +285,35 @@ pub fn delete_by_handle(file: &File, path: &Path) -> bool {
 
 /// `publish_replace`: atomically replace `target` with `source` inside the pinned parent.
 pub fn publish_replace(source: &Path, target: &Path, parent_identity: Identity) -> Publication {
+    #[cfg(test)]
+    if let Some(reported) = publication_fault::reported() {
+        if reported == Publication::NotPublished {
+            return reported;
+        }
+        assert_eq!(sys::publish_replace(source, target, parent_identity), Publication::Published);
+        return reported;
+    }
     sys::publish_replace(source, target, parent_identity)
+}
+
+/// Unit tests' patch of Python's `_publish_backup_file`, which backups and exports share: on this
+/// thread, refuse publication (`NotPublished`), or publish for real and then report `reported`.
+#[cfg(test)]
+pub(crate) mod publication_fault {
+    use super::Publication;
+    use std::cell::Cell;
+
+    thread_local! {
+        static REPORTED: Cell<Option<Publication>> = const { Cell::new(None) };
+    }
+
+    pub(crate) fn set(reported: Option<Publication>) {
+        REPORTED.with(|cell| cell.set(reported));
+    }
+
+    pub(super) fn reported() -> Option<Publication> {
+        REPORTED.with(Cell::get)
+    }
 }
 
 /// `os.path.abspath`: absolute and lexically normalised (`.` and `..` collapsed).

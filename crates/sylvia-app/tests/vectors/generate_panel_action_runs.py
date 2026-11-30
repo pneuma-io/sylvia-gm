@@ -5,7 +5,7 @@ Run with the snapshot's own interpreter, from the repository root:
 
     .venv/Scripts/python.exe -B crates/sylvia-app/tests/vectors/generate_panel_action_runs.py
 
-Six scenarios, each on its own base (`panel_action/<scenario>/base.sqlite3.gz`, made by
+Twenty-three scenarios, each on its own base (`panel_action/<scenario>/base.sqlite3.gz`, made by
 `_create`) with its own final database (`final.sqlite3.gz`):
 
 - `plain`: the move, its replay, a conflicting replay, an unknown surface and action, selections
@@ -19,7 +19,15 @@ Six scenarios, each on its own base (`panel_action/<scenario>/base.sqlite3.gz`, 
   binding the selected body to its mechanical actor, and a body without a reference;
 - `party` (`tests/test_party_action_control.py`'s single-character control, with a player control
   scope): party, map and fixed actions for an uncontrolled companion and a hidden member, the
-  preview naming the controlled actor, then the controlled member's party and map moves.
+  preview naming the controlled actor, then the controlled member's party and map moves;
+- seventeen from `tests/test_player_action_availability.py`, each on that test's own `_create`
+  arguments: a read-only text preview (`preview`), the preview scalar budget (`budget_24`,
+  `budget_25`), a spent action and its old card (`spent`), a runtime precondition
+  (`precondition`), invalid or impure checks (`bad_check_*`), a known and a hidden actor checked
+  in one batch, also while the GM session works (`batch`, a step's `holding_session`), path
+  binding around a hidden occupant (`path`, `hidden_occupant_*`), the confirmation bound to the
+  known intent (`known_intent`), route cost readiness (`route`) and queries that would mutate or
+  roll (`impure_query_*`).
 
 Each step records its answer (a receipt, an awaiting-choice receipt or the preview) or the
 failure's class, code and message. It writes `panel_action/panel_action_runs.json`;
@@ -28,6 +36,8 @@ failure's class, code and message. It writes `panel_action/panel_action_runs.jso
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import dataclasses
 import enum
 import gzip
@@ -49,7 +59,9 @@ from sylvia_gm.application.authority import CampaignCreate  # noqa: E402
 from sylvia_gm.domain.authority import StateValue, WriterRole, owned_payload  # noqa: E402
 from tests.test_coordinate_actor_references import reference_archive, scene_with_actor_reference  # noqa: E402
 from tests.test_coordinate_map_ui import coordinate_archive  # noqa: E402
+from tests import test_player_action_availability as availability_tests  # noqa: E402
 from tests.test_party_action_control import _campaign as party_campaign  # noqa: E402
+from tests.test_result_card_actions import CARD  # noqa: E402
 from tests.test_player_actions import _create  # noqa: E402
 from tests.test_tactical_grid_ui import _scene  # noqa: E402
 
@@ -120,15 +132,18 @@ def scenario(name: str, setup, steps) -> dict[str, object]:  # noqa: ANN001
         (folder / "base.sqlite3.gz").write_bytes(gzip.compress(database.read_bytes(), mtime=0))
         with AuthorityOwner.open(database, OWNER) as owner:
 
-            def act(step_name: str, step_request: dict[str, object]) -> object:
+            def act(step_name: str, step_request: dict[str, object], holding: str | None = None) -> object:
                 answer = None
+                work = owner.agent_session_work(holding) if holding else contextlib.nullcontext()
                 try:
-                    answer = owner_call(owner, step_request)
+                    with work:
+                        answer = owner_call(owner, step_request)
                     outcome: dict[str, object] = {"ok": plain(answer)}
                 except Exception as error:  # noqa: BLE001 - the failure is the recorded behaviour
                     outcome = {"error": type(error).__name__, "code": getattr(error, "code", None),
                                "message": str(error)}
-                runs.append({"name": step_name, "request": plain(step_request), "outcome": outcome})
+                runs.append({"name": step_name, "request": plain(step_request), "outcome": outcome,
+                             **({"holding_session": holding} if holding else {})})
                 return answer
 
             steps(act)
@@ -263,6 +278,153 @@ def party_steps(act) -> None:  # noqa: ANN001
                                                      selection={"actor": "operator", "destination": [4, 4], "map_revision": 7}))
 
 
+# `tests/test_player_action_availability.py`: read-only controls, each scenario on that test's own
+# `_create` arguments (its helpers imported, not copied).
+def at(destination: list[int]) -> dict[str, object]:
+    return {"actor": "operator", "destination": destination, "map_revision": 7}
+
+
+def checks_at(revision: int, *destinations: list[int]) -> dict[str, object]:
+    return availability(revision, *(check(selection=at(destination)) for destination in destinations))
+
+
+def preview_steps(act) -> None:  # noqa: ANN001
+    act("the checks with a preview", checks_at(0, [4, 4], [5, 4]))
+
+
+def budget_steps(act) -> None:  # noqa: ANN001
+    act("the checks with a calculated preview", checks_at(0, [4, 4]))
+
+
+def spent_steps(act) -> None:  # noqa: ANN001
+    card = {"kind": "result_card", "action_id": "move", "button_index": 0}
+    act("the checks before the move", checks_at(0, [4, 4]))
+    act("a preview before the move", request(preview_only=True))
+    act("the move", request())
+    act("the checks after the move", checks_at(1, [4, 4]))
+    act("the move's retry", request())
+    act("the checks at the old revision", checks_at(0, [4, 4]))
+    act("the card's preview", request(operation_id="card-move", expected_revision=1, source=card,
+                                      selection=None, preview_only=True))
+    act("the card's click", request(operation_id="card-move", expected_revision=1, source=card, selection=None))
+    act("another move", request(operation_id="another-move", expected_revision=1))
+
+
+def precondition_steps(act) -> None:  # noqa: ANN001
+    act("the checks against the precondition", checks_at(0, [4, 4], [5, 4]))
+    act("a preview the precondition refuses", request(preview_only=True, selection=at([5, 4])))
+
+
+def failing_check_steps(act) -> None:  # noqa: ANN001
+    act("the checks", checks_at(0, [4, 4]))
+    act("the move", request())
+
+
+def batch_steps(act) -> None:  # noqa: ANN001
+    both = availability(0, check(selection=at([4, 4])), check(selection={**at([4, 4]), "actor": "ambusher"}))
+    act("the checks for a known and a hidden actor", both)
+    act("the checks while the GM session works", both, holding="gm")
+    act("the checks again", both)
+
+
+def path_steps(act) -> None:  # noqa: ANN001
+    act("the checks past a hidden occupant", checks_at(0, [7, 2]))
+    act("the move routed around it", request(selection=at([7, 2])))
+
+
+def hidden_occupant_steps(act) -> None:  # noqa: ANN001
+    preview = act("a preview onto the hidden occupant", request(preview_only=True, selection=at([6, 2])))
+    act("the checks onto it", checks_at(0, [6, 2]))
+    token = preview.get("confirmation") if isinstance(preview, Mapping) else None
+    act("the move onto it", request(selection=at([6, 2]), confirmation=token))
+
+
+def known_intent_steps(act) -> None:  # noqa: ANN001
+    preview = act("the preview", request(preview_only=True, selection=at([7, 2])))
+    act("the same preview again", request(preview_only=True, selection=at([7, 2])))
+    token = preview.get("confirmation") if isinstance(preview, Mapping) else None
+    for name, change in (
+        ("no token", {"confirmation": None}),
+        ("an invalid token", {"confirmation": "invalid"}),
+        ("the token under another operation", {"operation_id": "another-move", "confirmation": token}),
+        ("the token for another destination", {"selection": at([7, 3]), "confirmation": token}),
+        ("the token at a later revision", {"expected_revision": 1, "confirmation": token}),
+    ):
+        act(name, request(**{"selection": at([7, 2]), **change}))
+    act("the confirmed move", request(selection=at([7, 2]), confirmation=token))
+    act("its retry without the token", request(selection=at([7, 2])))
+
+
+def route_steps(act) -> None:  # noqa: ANN001
+    act("the route checks", checks_at(0, [2, 2], [4, 4], [3, 2], [6, 2]))
+    act("a move with no route", request(selection=at([6, 2])))
+    act("a move too far", request())
+    act("the affordable move", request(selection=at([2, 2])))
+
+
+def invalid_query_steps(act) -> None:  # noqa: ANN001
+    act("the checks", checks_at(0, [4, 4]))
+    act("the move", request())
+
+
+def route_controls_with(change: dict[str, object]) -> dict[str, object]:
+    controls = copy.deepcopy(availability_tests._route_controls())  # noqa: SLF001
+    controls.update(change)
+    return controls
+
+
+def availability_scenarios() -> list[dict[str, object]]:
+    tests = availability_tests
+    text_preview = {
+        "checks": [{"condition": "destination[0] < 5", "reason": "Destination unavailable"}],
+        "calculations": [{"set": {"field": "_selected", "value": "actor"}}],
+        "preview": {"version": 1, "title": "Selected actor", "summary": [
+            {"label": "Actor", "value": {"path": "context._selected"}}]},
+    }
+
+    def budget(count: int) -> dict[str, object]:
+        return {"calculations": [{"set": {"field": f"_value_{index}", "value": str(index)}} for index in range(count)],
+                "preview": {"version": 1, "summary": [
+                    {"label": "Last value", "value": {"path": f"context._value_{count - 1}"}}]}}
+
+    def restrict(runtime) -> None:  # noqa: ANN001
+        runtime["tools"]["move_unit"]["pre_conditions"] = [{
+            "condition": "destination[0] < 5", "error": "Private mechanic detail"}]
+
+    bad_checks = [
+        [{"condition": "roll('d20') > 10", "reason": "Needs a roll"}],
+        [{"condition": "missing.value > 0", "reason": "Missing value"}],
+        [{"condition": "true", "reason": "Should fail", "effects": []}],
+    ]
+    impure = [
+        {"queries": [{"spatial_mutation": {}, "store_as": "_path"}]},
+        {"calculations": [{"set": {"field": "state.ap", "value": "10"}}]},
+        {"calculations": [{"set": {"field": "_route_ap", "value": "roll('d20')"}}]},
+    ]
+    return [
+        scenario("preview", lambda owner: _create(owner, controls=text_preview), preview_steps),
+        *(scenario(f"budget_{count}", lambda owner, count=count: _create(owner, controls=budget(count)), budget_steps)
+          for count in (24, 25)),
+        scenario("spent", lambda owner: _create(
+            owner, runtime_edit=tests._one_move, initial_last_actor="", card=CARD,  # noqa: SLF001
+            controls={"checks": [{"condition": "previous_actor != 'operator'",
+                                  "reason": "This action is already spent"}]}), spent_steps),
+        scenario("precondition", lambda owner: _create(owner, runtime_edit=restrict), precondition_steps),
+        *(scenario(f"bad_check_{index}", lambda owner, checks=checks: _create(owner, controls={"checks": checks}),
+                   failing_check_steps) for index, checks in enumerate(bad_checks)),
+        scenario("batch", lambda owner: _create(owner), batch_steps),
+        scenario("path", lambda owner: _create(owner, path_binding=True), path_steps),
+        *(scenario(f"hidden_occupant_{confirmation}", lambda owner, confirmation=confirmation: _create(
+            owner, path_binding=True, controls={"confirmation": confirmation}), hidden_occupant_steps)
+          for confirmation in ("none", "required")),
+        scenario("known_intent", lambda owner: _create(
+            owner, path_binding=True, controls={"confirmation": "required"}), known_intent_steps),
+        scenario("route", lambda owner: _create(owner, controls=tests._route_controls()), route_steps),  # noqa: SLF001
+        *(scenario(f"impure_query_{index}", lambda owner, change=change: _create(
+            owner, controls=route_controls_with(change)), invalid_query_steps) for index, change in enumerate(impure)),
+    ]
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     scenarios = [
@@ -273,6 +435,7 @@ def main() -> None:
         scenario("reference", lambda owner: coordinate_setup(owner, reference_archive(), scene_with_actor_reference()),
                  reference_steps),
         scenario("party", lambda owner: party_campaign(owner, "single"), party_steps),
+        *availability_scenarios(),
     ]
     record = {"python": sys.version.split()[0], "owner_id": OWNER, "scenarios": scenarios}
     (OUT / "panel_action_runs.json").write_bytes(
