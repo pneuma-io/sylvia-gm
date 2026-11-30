@@ -1,0 +1,417 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner-runtime",
+ "steps": [
+  {
+   "name": "the opening narration",
+   "kind": "narrate",
+   "command": {
+    "attempt_id": "opening-receipt-regression",
+    "turn_id": "turn-runtime",
+    "text": "The relay hums while you choose how to ground the signal.",
+    "last_action_id": null
+   },
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "name": "the action awaiting its choice",
+   "kind": "act",
+   "command": {
+    "campaign_id": "campaign-runtime",
+    "action_id": "action-saved-ui-choice",
+    "idempotency_key": "idem-saved-ui-choice",
+    "owner_id": "owner-runtime",
+    "writer": "dm",
+    "expected_revision": 0,
+    "turn_id": "turn-runtime",
+    "package_id": "synthetic.clockwork",
+    "tool_name": "advance",
+    "parameters": {
+     "steps": 3
+    }
+   },
+   "outcome": {
+    "ok": {
+     "__class__": "AwaitingChoiceReceipt",
+     "campaign_id": "campaign-runtime",
+     "action_id": "action-saved-ui-choice",
+     "basis_revision": 0,
+     "turn_id": "turn-runtime",
+     "choice": {
+      "__class__": "MechanicsChoiceRequest",
+      "choice_id": "signal-response",
+      "prompt": "Signal 2: choose a response.",
+      "options": [
+       {
+        "__class__": "MechanicsChoiceOption",
+        "option_id": "echo",
+        "label": "Echo the signal"
+       },
+       {
+        "__class__": "MechanicsChoiceOption",
+        "option_id": "ground",
+        "label": "Ground the signal"
+       }
+      ]
+     },
+     "choice_sequence": 0
+    }
+   }
+  },
+  {
+   "name": "the projection with the saved choice",
+   "kind": "projection",
+   "command": null,
+   "outcome": {
+    "ok": [
+     {
+      "kind": "talk",
+      "sequence": 1,
+      "text": "The relay hums while you choose how to ground the signal.",
+      "safe_payload": {
+       "text": "The relay hums while you choose how to ground the signal."
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": null,
+      "attempt_id": "opening-receipt-regression"
+     },
+     {
+      "kind": "mechanics_choice",
+      "sequence": null,
+      "text": null,
+      "safe_payload": {
+       "action_id": "action-saved-ui-choice",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice_id": "signal-response",
+       "prompt": "Signal 2: choose a response.",
+       "options": [
+        {
+         "option_id": "echo",
+         "label": "Echo the signal"
+        },
+        {
+         "option_id": "ground",
+         "label": "Ground the signal"
+        }
+       ]
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": "action-saved-ui-choice",
+      "attempt_id": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "the choice answered",
+   "kind": "resolve",
+   "command": {
+    "campaign_id": "campaign-runtime",
+    "action_id": "action-saved-ui-choice",
+    "resolution_id": "resolution-ground",
+    "owner_id": "owner-runtime",
+    "expected_revision": 0,
+    "choice_id": "signal-response",
+    "option_id": "ground",
+    "session_id": null,
+    "choice_sequence": 0
+   },
+   "outcome": {
+    "ok": {
+     "__class__": "ActionReceipt",
+     "campaign_id": "campaign-runtime",
+     "action_id": "action-saved-ui-choice",
+     "status": "committed",
+     "result": {
+      "status": "committed",
+      "tool": "advance",
+      "context": {
+       "_signal": {
+        "sides": 6,
+        "count": 1,
+        "results": [
+         2
+        ],
+        "total": 2,
+        "modifier": 0
+       },
+       "_response": "ground"
+      },
+      "narrative_hooks": {},
+      "narrative_directives": [],
+      "logs": []
+     },
+     "resulting_revision": 1
+    }
+   }
+  },
+  {
+   "name": "the answer retried",
+   "kind": "resolve",
+   "command": {
+    "campaign_id": "campaign-runtime",
+    "action_id": "action-saved-ui-choice",
+    "resolution_id": "resolution-ground",
+    "owner_id": "owner-runtime",
+    "expected_revision": 0,
+    "choice_id": "signal-response",
+    "option_id": "ground",
+    "session_id": null,
+    "choice_sequence": 0
+   },
+   "outcome": {
+    "ok": {
+     "__class__": "ActionReceipt",
+     "campaign_id": "campaign-runtime",
+     "action_id": "action-saved-ui-choice",
+     "status": "committed",
+     "result": {
+      "context": {
+       "_response": "ground",
+       "_signal": {
+        "count": 1,
+        "modifier": 0,
+        "results": [
+         2
+        ],
+        "sides": 6,
+        "total": 2
+       }
+      },
+      "logs": [],
+      "narrative_directives": [],
+      "narrative_hooks": {},
+      "status": "committed",
+      "tool": "advance"
+     },
+     "resulting_revision": 1
+    }
+   }
+  },
+  {
+   "name": "the projection after the commit",
+   "kind": "projection",
+   "command": null,
+   "outcome": {
+    "ok": [
+     {
+      "kind": "talk",
+      "sequence": 1,
+      "text": "The relay hums while you choose how to ground the signal.",
+      "safe_payload": {
+       "text": "The relay hums while you choose how to ground the signal."
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": null,
+      "attempt_id": "opening-receipt-regression"
+     },
+     {
+      "kind": "tool_card",
+      "sequence": 4,
+      "text": null,
+      "safe_payload": {
+       "result": {
+        "context": {
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           2
+          ],
+          "sides": 6,
+          "total": 2
+         }
+        },
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "status": "committed",
+       "tool_name": "advance",
+       "parameters": {
+        "steps": 3
+       },
+       "action_id": "action-saved-ui-choice",
+       "result_card_action_availability": [],
+       "result_card_action_reasons": []
+      },
+      "collapsed_by_default": true,
+      "provisional": false,
+      "action_id": "action-saved-ui-choice",
+      "attempt_id": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "the response narration",
+   "kind": "narrate",
+   "command": {
+    "attempt_id": "response-receipt-regression",
+    "turn_id": "turn-runtime",
+    "text": "The grounded relay steadies. You can continue onward.",
+    "last_action_id": "action-saved-ui-choice"
+   },
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "name": "the projection after the response",
+   "kind": "projection",
+   "command": null,
+   "outcome": {
+    "ok": [
+     {
+      "kind": "talk",
+      "sequence": 1,
+      "text": "The relay hums while you choose how to ground the signal.",
+      "safe_payload": {
+       "text": "The relay hums while you choose how to ground the signal."
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": null,
+      "attempt_id": "opening-receipt-regression"
+     },
+     {
+      "kind": "tool_card",
+      "sequence": 4,
+      "text": null,
+      "safe_payload": {
+       "result": {
+        "context": {
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           2
+          ],
+          "sides": 6,
+          "total": 2
+         }
+        },
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "status": "committed",
+       "tool_name": "advance",
+       "parameters": {
+        "steps": 3
+       },
+       "action_id": "action-saved-ui-choice",
+       "result_card_action_availability": [],
+       "result_card_action_reasons": []
+      },
+      "collapsed_by_default": true,
+      "provisional": false,
+      "action_id": "action-saved-ui-choice",
+      "attempt_id": null
+     },
+     {
+      "kind": "talk",
+      "sequence": 7,
+      "text": "The grounded relay steadies. You can continue onward.",
+      "safe_payload": {
+       "text": "The grounded relay steadies. You can continue onward."
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": null,
+      "attempt_id": "response-receipt-regression"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a reopen",
+   "kind": "reopen",
+   "command": null,
+   "outcome": null
+  },
+  {
+   "name": "the projection after the reopen",
+   "kind": "projection",
+   "command": null,
+   "outcome": {
+    "ok": [
+     {
+      "kind": "talk",
+      "sequence": 1,
+      "text": "The relay hums while you choose how to ground the signal.",
+      "safe_payload": {
+       "text": "The relay hums while you choose how to ground the signal."
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": null,
+      "attempt_id": "opening-receipt-regression"
+     },
+     {
+      "kind": "tool_card",
+      "sequence": 4,
+      "text": null,
+      "safe_payload": {
+       "result": {
+        "context": {
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           2
+          ],
+          "sides": 6,
+          "total": 2
+         }
+        },
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "status": "committed",
+       "tool_name": "advance",
+       "parameters": {
+        "steps": 3
+       },
+       "action_id": "action-saved-ui-choice",
+       "result_card_action_availability": [],
+       "result_card_action_reasons": []
+      },
+      "collapsed_by_default": true,
+      "provisional": false,
+      "action_id": "action-saved-ui-choice",
+      "attempt_id": null
+     },
+     {
+      "kind": "talk",
+      "sequence": 7,
+      "text": "The grounded relay steadies. You can continue onward.",
+      "safe_payload": {
+       "text": "The grounded relay steadies. You can continue onward."
+      },
+      "collapsed_by_default": false,
+      "provisional": false,
+      "action_id": null,
+      "attempt_id": "response-receipt-regression"
+     }
+    ]
+   }
+  }
+ ]
+}
