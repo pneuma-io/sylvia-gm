@@ -44,7 +44,7 @@ from sylvia_gm.application.desktop_update.processes import OwnedProcesses, Proce
 from sylvia_gm.application.desktop_update.recovery import RecoveryOperation  # noqa: E402
 from sylvia_gm.application.desktop_update.restart import RestartHandshake  # noqa: E402
 from sylvia_gm.application.desktop_update.checkpoint import acquire_update_data_lock  # noqa: E402
-from sylvia_gm.application.desktop_update.storage import UpdateStore  # noqa: E402
+from sylvia_gm.application.desktop_update.storage import UpdateStore, atomic_receipt  # noqa: E402
 from sylvia_gm.domain.errors import OwnerConflict  # noqa: E402
 
 OUTPUT = HERE / "helper_vectors.json"
@@ -359,6 +359,19 @@ def run(scenario):
             elif name == "delete":
                 (folder / op["path"]).unlink()
                 result = {"ok": None}
+            elif name == "remember_nonce":
+                # Recorded too: the nonce names its generation's folder, so the folders are aliased
+                # in the order they were made, not in their random names' order.
+                state["remembered"] = RestartHandshake(data, OP, ATTEMPT, recovery=True)._load()["nonce"]
+                result = {"ok": state["remembered"]}
+            elif name == "set_ticket_phase":
+                handshake = RestartHandshake(data, OP, ATTEMPT, recovery=True)
+                row = handshake._load()
+                row["phase"] = op["phase"]
+                result = outcome(lambda: atomic_receipt(handshake.ticket, row))
+            elif name == "error_receipt":
+                handshake = RestartHandshake(data, OP, ATTEMPT, recovery=True)
+                result = outcome(lambda: atomic_receipt(handshake.error_receipt, {"code": "startup_failed"}))
             elif name == "hold_lock":
                 state["lock"] = acquire_update_data_lock(state["prepared"].stage / "helper-runtime")
                 result = {"ok": None}
@@ -378,7 +391,9 @@ def run(scenario):
             elif name == "helper_recover":
                 exited, calls, hooks = recorder.hooks(op)
                 nonce = op.get("nonce")
-                if nonce == "current":
+                if nonce == "remembered":
+                    nonce = state["remembered"]
+                elif nonce == "current":
                     nonce = RestartHandshake(data, OP, ATTEMPT, recovery=True)._load()["nonce"]
                 result = outcome(lambda: helper.recover_and_restart(state["prepared"], type("B", (), {
                     "all_exited": staticmethod(exited)})(), op["choice"], restart_nonce=nonce, **hooks))
@@ -489,6 +504,22 @@ def scenarios():
                    {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY,
                     "nonce": "current"},
                    {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY}]}
+    # The test audit's retry additions (test_desktop_update_retry.py): an explicit retry from each
+    # phase of a failed recovery start keeps that generation's records and needs a new
+    # acknowledgement; a failed retry keeps its new generation, and the old nonce is then stale.
+    first = {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY}
+    for phase, start in [("launch_failed", [{**first, "launch": "fail"}]),
+                         ("launching", [{**first, "launch": "exit"}, {"op": "set_ticket_phase", "phase": "launching"}]),
+                         ("launched", [{**first, "launch": "exit"}])]:
+        yield {"name": f"portable: an explicit retry after a recovery start {phase}", "tree": encoded(prep.base_tree()),
+               "ops": [*armed, {"op": "helper_apply", "launch": "exit"}, *start, {"op": "error_receipt"},
+                       {"op": "remember_nonce"}, {**first, "nonce": "current"}, {"op": "remember_nonce"},
+                       {**first, "nonce": "remembered"}]}
+    yield {"name": "portable: a failed retry keeps its new generation", "tree": encoded(prep.base_tree()),
+           "ops": [*armed, {"op": "helper_apply", "launch": "exit"}, {**first, "launch": "exit"},
+                   {"op": "error_receipt"}, {"op": "remember_nonce"},
+                   {**first, "nonce": "current", "launch": "fail"}, {**first, "nonce": "remembered"},
+                   {"op": "remember_nonce"}, {**first, "nonce": "current"}, {"op": "remember_nonce"}]}
     yield {"name": "portable: recovery restores pre-update data", "tree": encoded(prep.base_tree()),
            "ops": [*armed, {"op": "helper_apply", "launch": "exit"},
                    {"op": "write", "path": "app/isolated-data/authority.sqlite3", "b64": prep.b64(prep.NEWER_DATABASE)},

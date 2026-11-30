@@ -11,6 +11,13 @@ const TABS = ['models', 'accounts', 'appearance', 'dictation', 'packages', 'camp
 
 let hostReceipts;
 function actualHostReceipts() {
+  // A host envelope recorded elsewhere (the Rust host's webui-owner-eof browser session): the save
+  // was dispatched and the owner ended, so the same envelope stands whether or not it was applied.
+  if (!hostReceipts && process.env.SYLVIA_TEST_HOST_RECEIPT) {
+    const envelope = JSON.parse(fs.readFileSync(process.env.SYLVIA_TEST_HOST_RECEIPT, 'utf8'));
+    hostReceipts = Object.fromEntries([false, true].map(committed =>
+      [String(committed), { status: 400, envelope, committed, save_calls: 1 }]));
+  }
   if (!hostReceipts) {
     const root = path.resolve(__dirname, '..');
     const python = process.env.SYLVIA_TEST_PYTHON || path.join(root, '.venv',

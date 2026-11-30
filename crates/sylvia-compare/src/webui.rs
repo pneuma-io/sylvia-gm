@@ -220,6 +220,24 @@ impl Host {
 
     /// Wait for the host to exit after a Stop, collecting what it printed. A host still
     /// running at the deadline is stopped (only this tool's own child).
+    /// For a session whose host must still be serving at the end (`host_stays_up`: a failed
+    /// Stop must not stop the host): wait `grace`, then end the host. It is a problem if the host
+    /// had already exited.
+    pub fn end_running(mut self, grace: Duration) -> (Option<i32>, Vec<String>, Option<String>) {
+        std::thread::sleep(grace);
+        let problem = match self.child.try_wait() {
+            Ok(Some(status)) => Some(format!("the host exited ({status}) but should still be serving")),
+            Ok(None) => None,
+            Err(error) => Some(format!("could not wait for the host: {error}")),
+        };
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        while let Ok(Some(line)) = self.lines.recv_timeout(Duration::from_millis(500)) {
+            self.output.push(line);
+        }
+        (None, self.output, problem)
+    }
+
     pub fn finish(mut self, timeout: Duration) -> (Option<i32>, Vec<String>, Option<String>) {
         let deadline = Instant::now() + timeout;
         let mut problem = None;

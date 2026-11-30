@@ -13,9 +13,13 @@
 //! - `[fail]` sends a partial chunk and drops the connection mid-stream, the first time a given
 //!   player message is seen; the owner sees a lost connection. Later requests are answered.
 //! - `[late]` holds before answering until the session releases it, then answers.
+//! - `[fail-hold]` fails the first request for the message, like `[fail]`, then holds every
+//!   later one like `[hold]` (a manual Retry that blocks until Stop).
 //! - `[fail-opening]` fails like `[fail]`, but is looked for in the whole request, once: put in
 //!   a campaign's name, it reaches the opening (whose only user message is "Ready to Begin"), so
 //!   a session can fail an opening and retry it. Every later request is answered.
+//! - `[hold-opening]` holds like `[hold]`, looked for the same way, once: a campaign's opening
+//!   stays in its model stream until Stop.
 //! - `[call:<suffix> <json>]` makes the GM call a tool: on a request that offers a tool named
 //!   `<suffix>` or ending `_<suffix>` (the first such tool, in request order), the stand-in
 //!   answers with a call to it whose arguments are `<json>` byte for byte. A message may carry
@@ -66,6 +70,10 @@ const CREATED: u64 = 1_700_000_000;
 const HOLD: &str = "[hold]";
 const FAIL: &str = "[fail]";
 const FAIL_OPENING: &str = "[fail-opening]";
+const HOLD_OPENING: &str = "[hold-opening]";
+/// Fails the first request for the message, then holds every later one (a manual Retry that
+/// blocks until Stop).
+const FAIL_HOLD: &str = "[fail-hold]";
 const LATE: &str = "[late]";
 /// `PARTIAL` in the fixture: what a held or failed reply streams before stopping.
 const PARTIAL: &str = "Partial narration that Stop must discard.";
@@ -376,6 +384,13 @@ enum Script {
 
 /// JourneyGM's order: hold first, then fail once per message.
 fn script(player: &str, state: &State) -> Script {
+    if player.contains(FAIL_HOLD) {
+        return if state.failed.lock().expect("failed lock").insert(player.to_owned()) {
+            Script::Fail
+        } else {
+            Script::Hold
+        };
+    }
     if player.contains(HOLD) {
         Script::Hold
     } else if player.contains(FAIL) && state.failed.lock().expect("failed lock").insert(player.to_owned()) {
@@ -387,12 +402,20 @@ fn script(player: &str, state: &State) -> Script {
     }
 }
 
-/// `[fail-opening]`: the first request carrying the marker anywhere in its messages fails.
+/// `[fail-opening]` and `[hold-opening]`: the first request carrying the marker anywhere in its
+/// messages fails, or holds.
 fn opening_script(request: &Json, state: &State) -> Option<Script> {
     let messages = request.get("messages").map(Json::to_string).unwrap_or_default();
-    (messages.contains(FAIL_OPENING)
-        && state.failed.lock().expect("failed lock").insert(FAIL_OPENING.to_owned()))
-    .then_some(Script::Fail)
+    let first = |marker: &str| {
+        messages.contains(marker) && state.failed.lock().expect("failed lock").insert(marker.to_owned())
+    };
+    if first(FAIL_OPENING) {
+        Some(Script::Fail)
+    } else if first(HOLD_OPENING) {
+        Some(Script::Hold)
+    } else {
+        None
+    }
 }
 
 /// Hold the connection until the owner closes it, the stand-in finishes, or (`late`) the

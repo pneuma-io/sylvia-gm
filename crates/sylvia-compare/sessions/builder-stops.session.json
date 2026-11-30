@@ -1,0 +1,178 @@
+{
+  "name": "builder-stops",
+  "description": "Stopping live Builder work (stand-in model): a held Builder reply is stopped through stop_agent_session (the reply is refused as cancelled and only the player's message is kept), and the owner is shut down under another held Builder reply, then started again on the same data folder, where that chat keeps only the player's message.",
+  "standin": true,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "elapsed_ms",
+      "quiet_ms",
+      "activity_timing/revision",
+      "error/diagnostic_id"
+    ],
+    "alias": [
+      {
+        "name": "inference",
+        "pattern": "inference-[0-9a-f]{32}",
+        "keys": [
+          "message_id",
+          "inference_id"
+        ]
+      },
+      {
+        "name": "provider-response",
+        "pattern": "provider-response-[0-9a-f]{32}",
+        "keys": [
+          "provider_response_id"
+        ]
+      }
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "set_default_model",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "create_builder_chat",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "chat-a"
+      },
+      "save": {
+        "chat_a": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_a}",
+        "attempt_id": "attempt-chat_a-1",
+        "message_id": "message-chat_a-1",
+        "user_text": "[hold] Sketch a harbour town.",
+        "ooc_text": null,
+        "allow_public_web": false
+      },
+      "id": "held-a",
+      "background": true
+    },
+    {
+      "standin": "wait_held"
+    },
+    {
+      "method": "stop_agent_session",
+      "params": {
+        "session_id": "${chat_a}"
+      }
+    },
+    {
+      "await": "held-a"
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${chat_a}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "builder_chat_index"
+    },
+    {
+      "method": "create_builder_chat",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "chat-b"
+      },
+      "save": {
+        "chat_b": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${chat_b}",
+        "attempt_id": "attempt-chat_b-1",
+        "message_id": "message-chat_b-1",
+        "user_text": "[hold] Sketch a mountain pass.",
+        "ooc_text": null,
+        "allow_public_web": false
+      },
+      "id": "held-b",
+      "background": true
+    },
+    {
+      "standin": "wait_held"
+    },
+    {
+      "method": "shutdown"
+    },
+    {
+      "relaunch": true
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${chat_b}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "builder_chat_index"
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

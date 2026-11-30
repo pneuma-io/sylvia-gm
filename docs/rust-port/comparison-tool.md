@@ -91,6 +91,8 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
   background `[hold]` or `[late]` message and the Stop or read that needs it running, instead
   of polling the owner.
 - `{"standin": "release"}` lets every `[late]` request being held answer.
+- `{"sleep_s": <seconds>}` waits, so a stream lease's real timer can run out (the 15 s
+  attachment lease, the 30 s disconnect grace). The step is recorded with its length.
 - `{"relaunch": true}` starts the owner again on the same data folder, for reopen. It must
   follow a `shutdown` step. The step records the previous launch's exit code and the new
   launch's ready message; the database and files are dumped once, after the last launch.
@@ -241,6 +243,50 @@ A response is recorded as status, reason, headers (lowercased names, sorted; the
 reproduces it, small text whole, anything else by size and SHA-256. The data folder and database
 are dumped once the host has exited after `/api/stop`.
 
+## Browser sessions and the scripted owner
+
+`crates/sylvia-compare/browser` holds WebUI sessions that run against the Rust host only, with
+no Python reference:
+
+```
+sylvia-compare browse --session crates/sylvia-compare/browser/<name>.session.json \
+    --owner target/debug/sylvia-gm.exe [--work <folder>]
+```
+
+`browse` runs the steps, writes `browse.recording.json` in the work folder, and fails when a
+`run` step exits non-zero or a step records `expect_failed`. `docs/rust-port/check.sh` runs every
+browser session.
+
+- `{"run": {"argv": [...], "env": {...}}}` runs a program (a `tests/*.cjs` file against the live
+  host, usually with `${origin}`); its exit code is recorded and its output kept in
+  `<work>/run-<id>.log`. `{"sleep_s": N}` waits.
+- `"expect": {"/status": 400, "/json/error/code": "outcome_unknown"}` on an `http` step: each JSON
+  pointer into the recorded response must hold that value. `"expect_same_as": "<step id>"`: the
+  response's `json` must equal that earlier step's. `"save_body": "${work}/file.json"` writes the
+  response body to a file, for a browser test to read.
+
+A browser session with `"scripted_owner": {"rules": [...]}` gives the host a misbehaving owner:
+the tool points the Rust host's `SYLVIA_GM_OWNER_EXECUTABLE` at itself, and runs as an owner
+that answers the launch handshake, then each request by the first rule naming its method
+(`crates/sylvia-compare/src/scripted_owner.rs`):
+
+| `do` | The scripted owner |
+| --- | --- |
+| `answer` (default) | replies `ok` with `result` (default `{}`) |
+| `refuse` | replies with `error` |
+| `eof` | reads the request and ends without a reply (exit 0) |
+| `exit` | ends without a reply, with exit `code` |
+| `no_id` | replies `{"id": null, "ok": false}` and carries on |
+| `hang` | never replies to that request |
+
+`"times": N` limits a rule to the first N requests for its method; `"then_exit": N` and
+`"then_hang": true` end, or stall, the owner after an answer. An unmatched `shutdown` closes
+cleanly. Every request line is logged, and `{"owner_log": {"method": m, "count": n}}` checks how
+many requests for `m` the owner received. Python's WebUI host always starts its own owner, so
+these sessions have no recording: their `expect` values are those of Python's tests, cited in
+each session's description. `record` and `check` refuse them. The scripted owner is part of the
+comparison tool, which never ships.
+
 ## The stand-in model service
 
 It speaks the OpenAI-compatible chat API like `scripts/qa/standin_model_endpoint.py`: one
@@ -257,6 +303,9 @@ reply, following `JourneyGM` in `tests/stop_resume_owner_fixture.py`:
 | `[hold]` | streams the role chunk and "Partial narration that Stop must discard.", then holds the connection until the owner closes it | a reply in progress, until Stop |
 | `[fail]` | streams the same partial chunk and drops the connection mid-body, the first time it sees that player message; later requests with it are answered | a lost provider connection (`provider_error`), then a Retry that succeeds |
 | `[late]` | holds before answering until a `release` step, then answers | a slow reply |
+| `[fail-hold]` | fails like `[fail]` the first time it sees that player message, then holds every later request with it like `[hold]` | a lost connection, then a Retry that runs until Stop |
+| `[fail-opening]` | looked for anywhere in the request's messages, once: fails like `[fail]`. Put in a campaign's name, it reaches the opening | an opening that fails, then a Retry that succeeds |
+| `[hold-opening]` | looked for the same way, once: holds like `[hold]` | an opening in progress, until Stop |
 | `[call:<suffix> <json>]` | calls the first offered tool (in request order) named `<suffix>` or ending `_<suffix>`, with `<json>` as its arguments byte for byte | a GM tool call, such as a rules check or an attack |
 
 `[call:...]` scripts a mechanics turn. The suffix is ASCII letters, digits and underscores; one

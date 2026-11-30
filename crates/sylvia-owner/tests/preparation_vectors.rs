@@ -140,6 +140,16 @@ fn run(scenario: &J, index: usize) -> J {
                 std::fs::write(path, vec![byte; op["count"].as_u64().unwrap() as usize]).unwrap();
                 json!({"ok": null})
             }
+            "mkdirs" => {
+                // `count` empty folders named by their index in 32 hex digits.
+                for index in 0..op["count"].as_u64().unwrap() {
+                    std::fs::create_dir_all(
+                        root.join(op["path"].as_str().unwrap()).join(format!("{index:032x}")),
+                    )
+                    .unwrap();
+                }
+                json!({"ok": null})
+            }
             "write" => {
                 let path = root.join(op["path"].as_str().unwrap());
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -162,11 +172,13 @@ fn run(scenario: &J, index: usize) -> J {
                 });
                 let given = op.get("nonce").and_then(J::as_str).unwrap_or(&nonce).to_string();
                 let request = json!({"operation_id": OP, "attempt": ATTEMPT, "nonce": given});
+                // `"request": false`: an ordinary boot, with no update request.
+                let request = (op.get("request") != Some(&J::Bool(false))).then_some(request);
                 outcome(Installation::from_launch(Some(&context), &data).and_then(|installation| {
                     let found = authorize_startup(
                         &data,
                         installation.as_ref(),
-                        Some(&request),
+                        request.as_ref(),
                         &running,
                         running_text,
                         1,

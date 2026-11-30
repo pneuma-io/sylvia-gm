@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
-const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
+pub(crate) const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
 
 /// How to start the owner under test.
 #[derive(Debug, Clone, Default)]

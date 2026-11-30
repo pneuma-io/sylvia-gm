@@ -179,7 +179,7 @@ pub enum RecoveryLine {
 
 /// `_read(stream)`: one request of at most 64 KiB, newline-terminated, a JSON object. `None`
 /// at the end of input; an error ends the recovery owner, as Python's exception does.
-fn read_request(line: RecoveryLine) -> CodedResult<Option<JsonMap>> {
+pub fn read_request(line: RecoveryLine) -> CodedResult<Option<JsonMap>> {
     let raw = match line {
         RecoveryLine::End => return Ok(None),
         RecoveryLine::Broken => {

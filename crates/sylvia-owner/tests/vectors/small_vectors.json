@@ -279,6 +279,100 @@
    }
   }
  ],
+ "recovery_reads": [
+  {
+   "spec": {
+    "pad": 0,
+    "shape": "object",
+    "newline": true
+   },
+   "bytes": 12,
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "pad": 65524,
+    "shape": "object",
+    "newline": true
+   },
+   "bytes": 65536,
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "spec": {
+    "pad": 65525,
+    "shape": "object",
+    "newline": true
+   },
+   "bytes": 65537,
+   "result": {
+    "error": [
+     "invalid_update_request",
+     "The recovery request exceeds its bound."
+    ]
+   }
+  },
+  {
+   "spec": {
+    "pad": 65536,
+    "shape": "object",
+    "newline": true
+   },
+   "bytes": 65548,
+   "result": {
+    "error": [
+     "invalid_update_request",
+     "The recovery request exceeds its bound."
+    ]
+   }
+  },
+  {
+   "spec": {
+    "pad": 4,
+    "shape": "object",
+    "newline": false
+   },
+   "bytes": 15,
+   "result": {
+    "error": [
+     "invalid_update_request",
+     "The recovery request exceeds its bound."
+    ]
+   }
+  },
+  {
+   "spec": {
+    "pad": 4,
+    "shape": "array",
+    "newline": true
+   },
+   "bytes": 9,
+   "result": {
+    "error": [
+     "invalid_update_request",
+     "The recovery request is invalid."
+    ]
+   }
+  },
+  {
+   "spec": {
+    "pad": 4,
+    "shape": "broken",
+    "newline": true
+   },
+   "bytes": 14,
+   "result": {
+    "error": [
+     "invalid_metadata",
+     "Release metadata could not be read."
+    ]
+   }
+  }
+ ],
  "phases": {
   "persistent": [
    "applying",

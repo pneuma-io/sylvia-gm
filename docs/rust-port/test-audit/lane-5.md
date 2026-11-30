@@ -4,7 +4,8 @@ The Python tests checked the Python code. Since the cutover (main b69b31a9, PR #
 owner and host, so each situation those tests checked must be checked against Rust, or named as a gap. This
 is lane 5's share: the files in `test-audit/lane-5.txt`, the groups lane 3 passed on from
 `test_alpha_f6_desktop_ownership.py` and `test_alpha_f6e_owner_session_transport.py`, lane 1's three handshake
-tests from `test_alpha_f6c_canonical_frontend.py`, and the stream-lease tests lane 4 agreed lane 5 takes.
+tests from `test_alpha_f6c_canonical_frontend.py`, the stream-lease tests lane 4 agreed lane 5 takes, and the owner side
+of three groups lane 4 handed over (G-KEEP: kept ChatGPT threads, Claude Code's kept process, the Builder capacity notice).
 
 **Method.** Each test was read and grouped by the situation it checks. A group is **covered** only when the
 named Rust test, vector file or comparison session was read and found to exercise that situation, not just the
@@ -14,14 +15,15 @@ generated from the snapshot, or a comparison session recorded from the Python ow
 
 ## Totals
 
-Python files: 92 on the list (686 tests), plus the groups passed on by lanes 1, 3 and 4.
+Python files: 88 on the list (676 tests), plus the groups passed on by lanes 1, 3 and 4.
 
 | | Groups |
 | --- | --- |
 | Covered | 171 |
 | Not applicable (in the tables) | 9 |
-| Gaps found and closed in this PR | 29 |
-| Gaps still open | 136 (97 distinct gap ids) |
+| Gaps found and closed (parts 1 and 2) | 57 |
+| Gaps left to the Friday installed-app check (flagged) | 13 |
+| Gaps still open | 101 (83 distinct gap ids) |
 
 Whole files classified without a table: 25 tooling files (not applicable), 12 release-payload
 files or cases (not applicable to the owner, **flagged**: the Rust release build needs its own check), and
@@ -29,7 +31,8 @@ files or cases (not applicable to the owner, **flagged**: the Rust release build
 
 Browser tests: 95 `tests/*.cjs` files (717 tests listed). On main, 88 files that drive only
 the frontend pass by themselves (855 tests, no failures). Of the 8 that drive an owner, 5 now run against the Rust
-host and owner (6 browser sessions) and 3 are gaps. One new Node file keeps the frontend source guards that two
+host and owner, and the sixth's two owner subtests run on the Rust host's envelope; 2 were reassigned to lane 1
+(G-CJS-2 and G-CJS-3, recorded in `lane-1.md`). One new Node file keeps the frontend source guards that two
 Python files held.
 
 **Rust fixed** (behaviour that differed from Python, found by this audit):
@@ -41,7 +44,7 @@ Python files held.
 deliberately invalid fixture under `crates/sylvia-app/tests/vectors/` is not a ZIP. The check is now a Rust test
 that allows a non-archive only under `tests/vectors/`.
 
-## What this PR adds
+## What part 1 added (PR #579)
 
 - **Vectors** (`crates/sylvia-owner/tests/vectors`): eight controller scenarios (with a held read in both scripted
   transports), RFC 8032 and bounded-JSON manifests, recovery-manifest versions, a failing completion probe, the
@@ -56,6 +59,26 @@ that allows a non-archive only under `tests/vectors/`.
   owner.
 - **Rust tests:** `public_packages.rs`, the installer child's environment.
 - **Node:** `tests/frontend_source_guards.test.cjs`.
+
+## What part 2 adds
+
+- **Stopping live work (G-STOP):** sessions `builder-stops`, `gm-stops` and `retry-stop`. The stand-in gained
+  `[fail-hold]` (fail once, then hold: a manual Retry that runs until Stop).
+- **Stream leases (G-LEASE):** sessions `lease-grace` (about three minutes of real timers: Python's 15 s lease and
+  30 s grace cannot be shortened from outside) and `start-heartbeat`. Owner sessions gained a `sleep_s` step and the
+  stand-in a `[hold-opening]` marker.
+- **Update recovery (G-REC):** preparation vectors for the recovery fence in each phase, a changed restored payload,
+  an old success receipt, a checkpoint of another storage contract, the recovery start limit and a mixed pair;
+  helper vectors for explicit retries from each failed start and a failed retry; `small_vectors` for the recovery
+  request bound; session `desktop-update-recovery-mixed`. The harnesses gained `mkdirs`, an ordinary boot without an
+  update request, `remember_nonce`, `set_ticket_phase` and `error_receipt` steps. `recovery_service::read_request`
+  is now public for its vectors.
+- **The WebUI host with a misbehaving owner (G-WEB-2, G-WEB-5, G-CJS-4):** `sylvia-compare` can run as a scripted owner
+  that the Rust host starts (answers, refusals, EOF, exits, a reply without an id, hangs). Python's host cannot start
+  another owner, so its five browser sessions (`webui-owner-eof`, `webui-owner-replies`, `webui-stop-exit-23`,
+  `webui-stop-exited`, `webui-stop-stuck`) check the Rust host against the values of Python's tests, cited in each
+  session. `frontend_settings_layout.browser.cjs` takes the host's envelope from `SYLVIA_TEST_HOST_RECEIPT`.
+- **Reasoning effort (G-RSN-2, G-RSN-3):** left to the Friday installed-app check, with the reason below.
 
 ## Reassign
 
@@ -387,12 +410,12 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| dispatched save then owner EOF → outcome_unknown (×2) | gap open (G-WEB-2) | needs a scripted owner behind the Rust host |
-| waiting request not dispatched after the reader disconnects | gap open (G-WEB-2) |  |
-| drain failure after write → outcome_unknown | gap open (G-WEB-2) |  |
-| pre-dispatch refusals definite without writes (request_too_large, stopped) | gap open (G-WEB-2) | request_too_large: webui-guard (a 413 before dispatch); a stopped host needs the scripted owner |
+| dispatched save then owner EOF → outcome_unknown (×2) | gap closed (G-WEB-2) | Closed by browser sessions with the scripted owner (Rust host; Python's values): webui-owner-eof (a dispatched save then EOF is outcome_unknown, replayed, conflicting on other params, the owner got it once; a later request refused as stopped with nothing written) and webui-owner-replies (a reply without an id is outcome_unknown, the next request succeeds) |
+| waiting request not dispatched after the reader disconnects | gap open (G-WEB-14) | a request already waiting for the pipe when the reader ends is a race inside the host; a request sent after it is refused unwritten (webui-owner-eof) |
+| drain failure after write → outcome_unknown | gap open (G-WEB-15) | needs an owner that closes its input but keeps its output open, which the scripted owner cannot do without unsafe code or a lingering process; planned with the G-FLT fault plan |
+| pre-dispatch refusals definite without writes (request_too_large, stopped) | gap closed (G-WEB-2) | Closed by browser sessions with the scripted owner (Rust host; Python's values): webui-owner-eof (a dispatched save then EOF is outcome_unknown, replayed, conflicting on other params, the owner got it once; a later request refused as stopped with nothing written) and webui-owner-replies (a reply without an id is outcome_unknown, the next request succeeds) |
 | explicit owner refusal keeps command_rejected | covered | webui-guard POST 400 owner refusals |
-| reply without request id → outcome_unknown, next request succeeds | gap open (G-WEB-2) |  |
+| reply without request id → outcome_unknown, next request succeeds | gap closed (G-WEB-2) | Closed by browser sessions with the scripted owner (Rust host; Python's values): webui-owner-eof (a dispatched save then EOF is outcome_unknown, replayed, conflicting on other params, the owner got it once; a later request refused as stopped with nothing written) and webui-owner-replies (a reply without an id is outcome_unknown, the next request succeeds) |
 
 ### test_webui_packaging.py
 
@@ -423,8 +446,8 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| Stop needs a clean exit and replays its result (×n) | gap open (G-WEB-5) | a clean exit: every WebUI session ends with Stop; an unclean exit and the replayed result need the scripted owner |
-| cleanup releases receipts and downloads after an abnormal exit | gap open (G-WEB-5) |  |
+| Stop needs a clean exit and replays its result (×n) | gap closed (G-WEB-5) | Closed by browser sessions webui-owner-replies (a clean Stop, replayed), webui-stop-exit-23, webui-stop-exited and webui-stop-stuck (owner_close_failed with Python's texts, replayed without asking the owner again, and the host still serving) |
+| cleanup releases receipts and downloads after an abnormal exit | gap open (G-WEB-16) | the host's own clean-up of pending receipts and its download folder is not observable from outside; webui-stop-exited covers the abnormal exit itself |
 
 ### test_webui_upload_bounds.py
 
@@ -512,9 +535,9 @@ that allows a non-archive only under `tests/vectors/`.
 | inspection resumes after retaining the database at each boundary (×3) | gap open (G-FLT-24) |  |
 | pre-apply recovery and a busy owner never discard data | covered | preparation "recovery before apply"; helper recovery with live processes |
 | an ambiguous recovery launch never repeats | covered | preparation "recovery restart retried" |
-| ordinary boot fenced before migration in every recovery phase (×n) | gap open (G-REC-2) | desktop-update session covers one interrupted phase |
-| a changed restored payload cannot acknowledge or start the owner | gap open (G-REC-3) |  |
-| an old success receipt cannot reverse an explicit recovery decision | gap open (G-REC-4) |  |
+| ordinary boot fenced before migration in every recovery phase (×n) | gap closed (G-REC-2) | Closed by preparation_vectors "an ordinary boot is fenced while ..." for rolling_back, rollback_ready and rollback_awaiting_restart (update_recovery_required, data unchanged) |
+| a changed restored payload cannot acknowledge or start the owner | gap closed (G-REC-3) | Closed by preparation_vectors "a changed restored payload cannot acknowledge or start" (application_changed; the ticket stays launched, no receipt) |
+| an old success receipt cannot reverse an explicit recovery decision | gap closed (G-REC-4) | Closed by preparation_vectors "an old success receipt cannot reverse a recovery decision" (confirm, apply and recovery confirm: invalid_phase; rollback_ready kept) |
 
 ### test_desktop_update_recovery_service.py
 
@@ -523,23 +546,23 @@ that allows a non-archive only under `tests/vectors/`.
 | explicit status read-only; unqualified recovery cannot execute (recovery_unavailable) | covered | desktop-update-recovery session (no trusted key) |
 | extra renderer inputs rejected before reading retained files | covered | desktop-update-recovery session request checks |
 | qualified handoff returns only exact retained helper metadata | covered | preparation_vectors recovery service scenarios (the handoff with its restart_nonce) |
-| a newer recovery reader cannot apply an old checkpoint without its old helper | gap open (G-REC-5) |  |
+| a newer recovery reader cannot apply an old checkpoint without its old helper | gap closed (G-REC-5) | Closed by preparation_vectors "a checkpoint of another storage contract needs its own helper" (wrong_recovery_helper, phase kept). The mirror of Python's test: Rust's contract is a constant, so the checkpoint carries the other contract (2), written by the generator with Python's contract raised; the copied folder's identity also changes, which the other reads report |
 | a wrong running release gains no recovery capability (wrong_recovery_app) | covered | preparation "recovery service for another app version" |
-| the real owner uses the recovery-only pipe without authority, migration or provider (×3 pairs) | gap open (G-REC-7) | the matched pair: desktop-update-recovery session (recovery_only refusals); the two mixed pairs are not recorded |
-| a mixed pair is read-only recovery | gap open (G-REC-7) |  |
-| recovery request size bounded before JSON decode | gap open (G-REC-11) | desktop-update-recovery's request refusals do not include an oversized request |
+| the real owner uses the recovery-only pipe without authority, migration or provider (×3 pairs) | gap closed (G-REC-7) | Closed by session desktop-update-recovery-mixed (desktop contexts 0.4.2 and 0.4.0 beside the owner: recovery only, ordinary and Builder methods refused, data unchanged) and preparation_vectors "recovery service for a mixed pair" (can_recover false) |
+| a mixed pair is read-only recovery | gap closed (G-REC-7) | Closed by session desktop-update-recovery-mixed (desktop contexts 0.4.2 and 0.4.0 beside the owner: recovery only, ordinary and Builder methods refused, data unchanged) and preparation_vectors "recovery service for a mixed pair" (can_recover false) |
+| recovery request size bounded before JSON decode | gap closed (G-REC-11) | Closed by small_vectors recovery_reads (64 KiB with its newline accepted; one byte over, the test's line and no newline refused before decoding) |
 
 ### test_desktop_update_retry.py
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| explicit retry keeps previous records and needs a new acknowledgement (×n phases) | gap open (G-REC-9) | two phases: helper "portable: recovery keeps data, restarts, then retries", preparation "recovery restart retried"; not every phase the test lists |
-| a failed retry keeps the new pending generation | gap open (G-REC-10) |  |
+| explicit retry keeps previous records and needs a new acknowledgement (×n phases) | gap closed (G-REC-9) | Closed by helper_vectors "portable: an explicit retry after a recovery start ..." for launch_failed, launching and launched (a new generation, its own acknowledgement, the earlier records kept, the old nonce refused) |
+| a failed retry keeps the new pending generation | gap closed (G-REC-10) | Closed by helper_vectors "portable: a failed retry keeps its new generation" (restart_failed, the old nonce stale_restart, the new generation retried) |
 | the real owner refuses a retry (OwnerConflict) | gap open (G-ADM-1) |  |
 | a stale authorized recovery is rejected under the owner lock before migration | gap open (G-ADM-2) |  |
 | partial generation creation never replaces the selected intent | gap open (G-FLT-25) |  |
 | the reviewed restart nonce is required by the recovery handoff | covered | helper "main: recovery" (nonce None and a wrong nonce) |
-| retention limit visible before handoff | gap open (G-REC-6) |  |
+| retention limit visible before handoff | gap closed (G-REC-6) | Closed by preparation_vectors "the recovery start limit is visible before a handoff" (restart_capacity false and the repair-review message; the handoff refused and the selected start kept). Packaged recovery is still unqualified, so the handoff is refused for that reason first |
 
 ### test_webui.py
 
@@ -556,14 +579,14 @@ that allows a non-archive only under `tests/vectors/`.
 | wrong owner command rejected; snapshot projection read-only | covered | tests/protocol.rs (unknown method), every session's reads |
 | emitted tokens fan out to the live listener | covered | stop-redirect (late reply read while running), stream-leases |
 | a dead listener arms the disconnect grace | covered | stream-leases (disconnected: stale, then the grace deadline) |
-| slow local prefill gets the initial attachment window | gap open (G-LEASE-1) | the claimed lease before the first heartbeat: stream-leases; the window's timing is not recorded |
-| missing heartbeat arms grace and cancels | gap open (G-LEASE-1) | the grace expiring into a cancel is not recorded (deadline only) |
+| slow local prefill gets the initial attachment window | gap closed (G-LEASE-1) | Closed by session lease-grace (real timers: the initial attachment window outlives the 15 s lease; a quiet renderer is disconnected, then cancelled after the 30 s grace; a disconnected one is cancelled and a reconnect after it refused; a Builder provider stream cancelled after its grace) |
+| missing heartbeat arms grace and cancels | gap closed (G-LEASE-1) | Closed by session lease-grace (real timers: the initial attachment window outlives the 15 s lease; a quiet renderer is disconnected, then cancelled after the 30 s grace; a disconnected one is cancelled and a reconnect after it refused; a Builder provider stream cancelled after its grace) |
 | fast reattach replays while active | covered | stream-leases (reconnected: replay, generation 2) |
-| a stale grace timer cannot cancel after a reconnect | gap open (G-LEASE-2) | timer race |
+| a stale grace timer cannot cancel after a reconnect | gap closed (G-LEASE-2) | Closed by session lease-grace (a disconnect and a quick reconnect; the first grace timer runs out without cancelling the attempt) |
 | reconnect replays canonical and provisional | covered | stream-leases reconnect replay; stop-redirect |
 | Stop cancels and keeps committed mechanics | covered | stop-redirect, reopen |
-| grace expiry cancels narration | gap open (G-LEASE-1) |  |
-| reconnect after the grace elapsed rejected | gap open (G-LEASE-1) |  |
+| grace expiry cancels narration | gap closed (G-LEASE-1) | Closed by session lease-grace (real timers: the initial attachment window outlives the 15 s lease; a quiet renderer is disconnected, then cancelled after the 30 s grace; a disconnected one is cancelled and a reconnect after it refused; a Builder provider stream cancelled after its grace) |
+| reconnect after the grace elapsed rejected | gap closed (G-LEASE-1) | Closed by session lease-grace (real timers: the initial attachment window outlives the 15 s lease; a quiet renderer is disconnected, then cancelled after the 30 s grace; a disconnected one is cancelled and a reconnect after it refused; a Builder provider stream cancelled after its grace) |
 | a stale disconnect cannot cancel a reconnected attachment | covered | stream-leases (disconnect stale after reconnect) |
 | retryable interruption projected after Stop | covered | stop-redirect (Retry offer), reopen |
 | supervisor shutdown cancels pending narration | covered | reopen (shutdown with a held reply, then restart) |
@@ -599,12 +622,12 @@ that allows a non-archive only under `tests/vectors/`.
 | defaults, saved and next-reply selections are distinct | covered | session-switches; session_reasoning_vectors |
 | invalid selection and model switch keep the saved chat | covered | session-switches refusals |
 | stale saved and once preferences cleared independently (×2) | covered | session-switches ("cleared") |
-| one-reply model validates its effective effort, keeps defaults | gap open (G-RSN-3) | the stand-in offers no efforts, so a one-reply model's effort is never validated |
+| one-reply model validates its effective effort, keeps defaults | gap, Friday check (G-RSN-3) | the stand-in offers no efforts, so a one-reply model's effort is never validated; left to the Friday installed-app check (see that section) |
 | mode default and unknown capabilities honest | covered | session_reasoning_vectors |
-| effort change rejected during active generation | gap open (G-RSN-2) | no live generation in session-switches |
-| Builder turn keeps effort through tools, consumes the override (×2) | gap open (G-RSN-2) | the stand-in offers no efforts |
-| GM failed once consumed; manual retry uses current selection | gap open (G-RSN-2) | the retry: fail-retry; the effort it uses is not recorded |
-| preparing request rejects setting changes, cleans up once (×n) | gap open (G-RSN-2) |  |
+| effort change rejected during active generation | gap, Friday check (G-RSN-2) | no live generation in session-switches; left to the Friday installed-app check (see that section) |
+| Builder turn keeps effort through tools, consumes the override (×2) | gap, Friday check (G-RSN-2) | the stand-in offers no efforts; left to the Friday installed-app check (see that section) |
+| GM failed once consumed; manual retry uses current selection | gap, Friday check (G-RSN-2) | the retry: fail-retry; the effort it uses is not recorded; left to the Friday installed-app check (see that section) |
+| preparing request rejects setting changes, cleans up once (×n) | gap, Friday check (G-RSN-2) | left to the Friday installed-app check (see that section) |
 
 ### test_alpha_f6c_canonical_frontend.py
 
@@ -630,8 +653,8 @@ that allows a non-archive only under `tests/vectors/`.
 | 2 display cancel skips queued and late reads, finishes admitted | covered | local-services (display-load cancellation) |
 | 3 testing startup enables current-process full audit (SYLVIA_GM_TEST_FULL_AUDIT) | gap closed (G-AUD-1) | Closed by session full-audit-launch; **Rust fixed** (SYLVIA_GM_TEST_FULL_AUDIT=1 was ignored) |
 | 4 model switch current, once, global, restart exact | covered | submit-refusals (/model: by name, by id, next reply only, Settings too) |
-| 5 once model consumed when the provider fails | gap open (G-RSN-3) |  |
-| 6 model switch rejected during active Builder generation | gap open (G-RSN-2) |  |
+| 5 once model consumed when the provider fails | gap, Friday check (G-RSN-3) | left to the Friday installed-app check (see that section) |
+| 6 model switch rejected during active Builder generation | gap, Friday check (G-RSN-2) | left to the Friday installed-app check (see that section) |
 | 7 direct DM creation without a Builder artifact rejected | covered | turn-refusals / campaign-construction |
 | 8 lists safe models, persists selected identity | covered | provider-settings, account-connections |
 | 9 loads exact models from its data folder config | covered | provider-settings (resolver reloads) |
@@ -639,19 +662,19 @@ that allows a non-archive only under `tests/vectors/`.
 | 11 LM Studio discovery uses the explicit local endpoint | covered | sylvia-provider discovery_vectors.json and config_vectors.json (the LM Studio preset's local endpoint) |
 | 12 submission persists provider talk through the canonical session | covered | ruleless-turn, stop-redirect |
 | 13 Builder provider stream interrupt and reconnect do not stop the session | covered | stream-leases (provider stream) |
-| 14 Builder provider disconnect grace cancels unfinished work | gap open (G-LEASE-1) |  |
+| 14 Builder provider disconnect grace cancels unfinished work | gap closed (G-LEASE-1) | Closed by session lease-grace (real timers: the initial attachment window outlives the 15 s lease; a quiet renderer is disconnected, then cancelled after the 30 s grace; a disconnected one is cancelled and a reconnect after it refused; a Builder provider stream cancelled after its grace) |
 | 15 Builder provider reattach before its first heartbeat | covered | stream-leases |
 | 16 exact generation after attachment claim | covered | stream-leases (generation required, stale) |
-| 17 initial attachment window before first heartbeat | gap open (G-LEASE-1) |  |
-| 18 campaign start keeps transport available for stream heartbeat | gap open (G-LEASE-3) |  |
-| 19 stop_agent_session cancels a live Builder provider and fences output | gap open (G-STOP-1) | no held Builder reply in sessions |
-| 20 Stop after Builder segment completion keeps completed talk | gap open (G-STOP-1) |  |
-| 21 owner shutdown cancels a live Builder provider, fences output | gap open (G-STOP-1) |  |
-| 22 owner shutdown cancels a blocked provider before closing | gap open (G-STOP-2) | reopen stops the held reply before shutting down; shutdown with a blocked provider is not recorded |
+| 17 initial attachment window before first heartbeat | gap closed (G-LEASE-1) | Closed by session lease-grace (real timers: the initial attachment window outlives the 15 s lease; a quiet renderer is disconnected, then cancelled after the 30 s grace; a disconnected one is cancelled and a reconnect after it refused; a Builder provider stream cancelled after its grace) |
+| 18 campaign start keeps transport available for stream heartbeat | gap closed (G-LEASE-3) | Closed by session start-heartbeat (an opening held by the stand-in's new [hold-opening] marker; heartbeats, status and the index answer while start_dm_session waits; Stop then interrupts it) |
+| 19 stop_agent_session cancels a live Builder provider and fences output | gap closed (G-STOP-1) | Closed by sessions builder-stops (stop_agent_session and owner shutdown against a held Builder reply: cancelled, nothing kept, the chat still usable after relaunch), gm-stops (stop_agent_session against a held GM reply) and retry-stop (Stop overtakes a blocked manual Retry, its prose discarded, the Retry offer still redirects); the stand-in's new [fail-hold] marker |
+| 20 Stop after Builder segment completion keeps completed talk | gap open (G-STOP-3) | needs the Builder held after one completed segment and before the next, which the stand-in cannot do (it holds a whole reply); planned with the G-FLT fault plan |
+| 21 owner shutdown cancels a live Builder provider, fences output | gap closed (G-STOP-1) | Closed by sessions builder-stops (stop_agent_session and owner shutdown against a held Builder reply: cancelled, nothing kept, the chat still usable after relaunch), gm-stops (stop_agent_session against a held GM reply) and retry-stop (Stop overtakes a blocked manual Retry, its prose discarded, the Retry offer still redirects); the stand-in's new [fail-hold] marker |
+| 22 owner shutdown cancels a blocked provider before closing | gap closed (G-STOP-2) | Closed by session builder-stops (shutdown while the Builder's provider is held: the reply is cancelled and the owner closes) |
 | 23 shutdown overtakes a DM attempt before lease publication | gap open (G-GATE-2) | timing |
-| 24 stop_agent_session cancels a live provider before marking stopped | gap open (G-STOP-1) | stop_agent_session's refusals: turn-refusals; a live provider is not stopped this way in any session |
-| 25 Stop overtakes a pending owner submission and cancels the provider | gap open (G-STOP-1) |  |
-| 26 Stop overtakes a blocked manual retry, discards retry prose | gap open (G-STOP-1) |  |
+| 24 stop_agent_session cancels a live provider before marking stopped | gap closed (G-STOP-1) | Closed by sessions builder-stops (stop_agent_session and owner shutdown against a held Builder reply: cancelled, nothing kept, the chat still usable after relaunch), gm-stops (stop_agent_session against a held GM reply) and retry-stop (Stop overtakes a blocked manual Retry, its prose discarded, the Retry offer still redirects); the stand-in's new [fail-hold] marker |
+| 25 Stop overtakes a pending owner submission and cancels the provider | gap closed (G-STOP-1) | Closed by sessions builder-stops (stop_agent_session and owner shutdown against a held Builder reply: cancelled, nothing kept, the chat still usable after relaunch), gm-stops (stop_agent_session against a held GM reply) and retry-stop (Stop overtakes a blocked manual Retry, its prose discarded, the Retry offer still redirects); the stand-in's new [fail-hold] marker |
+| 26 Stop overtakes a blocked manual retry, discards retry prose | gap closed (G-STOP-1) | Closed by sessions builder-stops (stop_agent_session and owner shutdown against a held Builder reply: cancelled, nothing kept, the chat still usable after relaunch), gm-stops (stop_agent_session against a held GM reply) and retry-stop (Stop overtakes a blocked manual Retry, its prose discarded, the Retry offer still redirects); the stand-in's new [fail-hold] marker |
 
 ### test_desktop_update_owner_lifecycle.py
 
@@ -702,6 +725,27 @@ that allows a non-archive only under `tests/vectors/`.
 | Linux error boxes cannot wait for the loop that draws them | gap open (G-LNX-1) | as above |
 | a missing Codex runtime says what to do on each platform | covered | sylvia-provider runtime_vectors.json and runtime_process.rs (missing_runtime_message) |
 | the desktop shell names the owner and private data folder per platform (0o700) | gap open (G-LNX-1) | as above |
+
+### test_chatgpt_kept_thread_rules.py
+
+| Group | Classification | Evidence |
+| --- | --- | --- |
+| nothing is left kept once nothing could continue it (owner releases on a model switch and a reload without the model) (×5) | gap, Friday check (G-KEEP-1) | provider side: lane 4's pools generation/close-all/release-by-model; left to the Friday installed-app check (see that section) |
+| a reload that still offers the model keeps its thread | gap, Friday check (G-KEEP-1) | left to the Friday installed-app check (see that section) |
+| a completed sign-in closes threads kept during the consent | gap, Friday check (G-KEEP-1) | provider side: lane 4's chatgpt_vectors accounts; left to the Friday installed-app check (see that section) |
+
+### test_claude_persistent_process.py
+
+| Group | Classification | Evidence |
+| --- | --- | --- |
+| nothing is left kept once nothing could continue it (owner releases) (×5) | gap, Friday check (G-KEEP-2) | provider side: lane 4's kept_vectors pools release-model/release-all/other-home-closes; left to the Friday installed-app check (see that section) |
+| a reload that still offers the model keeps its process | gap, Friday check (G-KEEP-2) | provider side: settings logout/login; left to the Friday installed-app check (see that section) |
+
+### test_pes82_chatgpt_failures.py
+
+| Group | Classification | Evidence |
+| --- | --- | --- |
+| Builder capacity notice survives the owner transport, manual continuation works | gap, Friday check (G-KEEP-3) | provider side: lane 4's failed-serverOverloaded (ModelCapacityError); fail-retry covers a generic GM mid-stream failure only; left to the Friday installed-app check (see that section) |
 
 ## Tooling (not applicable)
 
@@ -754,6 +798,18 @@ These check what a release ships. They test the Python release build; **the Rust
 | test_local_dictation.py (one case) | 1 | the packaged speech runtime and its notices |
 | test_linux_desktop_build.py (three cases) | 3 | PyInstaller exclusions, the sidecar command and codec inputs |
 
+## Left to the Friday installed-app check (flagged)
+
+These need a real account and cannot be made deterministic here. Each is listed for the project manager with what to check.
+
+| Gap | Groups | Why, and what to check |
+| --- | --- | --- |
+| G-RSN-2 | effort change rejected during active generation; Builder turn keeps effort through tools, consumes the override (×2); GM failed once consumed; manual retry uses current selection; preparing request rejects setting changes, cleans up once (×n); 6 model switch rejected during active Builder generation | Reasoning efforts are offered only for real HTTPS provider endpoints (configure_reasoning) or by the ChatGPT runtime's own model/list; the loopback stand-in gets none, and no owner-level Codex stand-in exists (lane 4's harness is provider-level). Check with a real ChatGPT sign-in: change the effort during a live reply (refused) and after it (used by the next reply), in the GM and the Builder. |
+| G-KEEP-1 | nothing is left kept once nothing could continue it (owner releases on a model switch and a reload without the model) (×5); a reload that still offers the model keeps its thread; a completed sign-in closes threads kept during the consent | Owner side of ChatGPT kept threads (handed over by lane 4): the owner's releases need a real ChatGPT runtime behind the owner, and no owner-level Codex stand-in exists. Check with a real ChatGPT sign-in: switch model and reload settings without that model (the kept thread is released), reload with it still offered (kept), and complete a sign-in while a consent is open (threads kept meanwhile are closed). |
+| G-KEEP-2 | nothing is left kept once nothing could continue it (owner releases) (×5); a reload that still offers the model keeps its process | Owner side of Claude Code's kept process (handed over by lane 4), as G-KEEP-1 with a real Claude Code login: the owner releases the kept process when nothing could continue it, and keeps it on a reload that still offers the model. |
+| G-KEEP-3 | Builder capacity notice survives the owner transport, manual continuation works | Builder capacity notice through the owner (handed over by lane 4): ModelCapacityError is raised only by the ChatGPT provider, so it needs a real ChatGPT runtime that reports serverOverloaded. Check, if it can be met, that the Builder shows the capacity notice and a manual continuation then succeeds. |
+| G-RSN-3 | one-reply model validates its effective effort, keeps defaults; 5 once model consumed when the provider fails | As G-RSN-2: choose a one-reply model and effort with a real ChatGPT sign-in, check the next reply uses them and the saved defaults stay; the once model consumed on a provider failure is covered by fail-retry. |
+
 ## Browser tests (tests/*.cjs)
 
 | File | Tests | Classification | Evidence |
@@ -768,7 +824,7 @@ These check what a release ships. They test the Python release build; **the Rust
 | frontend_campaign_endings.test.cjs | 3 | covered by itself | frontend only; passes on main |
 | frontend_campaign_party.test.cjs | 53 | covered by itself | frontend only; passes on main |
 | frontend_campaign_plan_browser.browser.cjs | 1 | covered by itself | frontend only; passes on main |
-| frontend_campaign_rules_update.browser.cjs | 1 | gap open | G-CJS-2: drives Python's in-process fixture server (tests/rules_update_ui_owner.py) |
+| frontend_campaign_rules_update.browser.cjs | 1 | reassigned to lane 1 | G-CJS-2 (drives Python's in-process fixture server): reassigned to lane 1, see `lane-1.md` |
 | frontend_campaign_sequel.browser.cjs | 1 | covered by itself | frontend only; passes on main |
 | frontend_campaign_start.test.cjs | 2 | covered by itself | frontend only; passes on main |
 | frontend_character_card_import.browser.cjs | 2 | covered by itself | frontend only; passes on main |
@@ -819,10 +875,10 @@ These check what a release ships. They test the Python release build; **the Rust
 | frontend_result_migration.browser.cjs | 1 | covered by itself | frontend only; passes on main |
 | frontend_result_migration.test.cjs | 10 | covered by itself | frontend only; passes on main |
 | frontend_rig_motion.browser.cjs | 9 | covered by itself | frontend only; passes on main |
-| frontend_saved_choice_commit.test.cjs | 1 | gap open | G-CJS-3: its projections come from Python's authority fixture (tests/frontend_saved_choice_fixture.py) |
+| frontend_saved_choice_commit.test.cjs | 1 | reassigned to lane 1 | G-CJS-3 (projections from Python's authority fixture): reassigned to lane 1, see `lane-1.md` |
 | frontend_saved_equipment.browser.cjs | 1 | covered by itself | frontend only; passes on main |
 | frontend_saved_sessions.test.cjs | 98 | covered by itself | frontend only; passes on main |
-| frontend_settings_layout.browser.cjs | 15 | gap open | 24 of 26 pass by themselves; G-CJS-4: two subtests read host receipts from a broken owner pipe (needs the scripted owner, as G-WEB-2) |
+| frontend_settings_layout.browser.cjs | 15 | covered: runs against the Rust host | 24 of 26 pass by themselves; the two receipt subtests run on the Rust host's envelope in browser session webui-owner-eof (SYLVIA_TEST_HOST_RECEIPT); G-CJS-4 closed |
 | frontend_shared_queue.test.cjs | 21 | covered by itself | frontend only; passes on main |
 | frontend_shell.browser.cjs | 1 | covered by itself | frontend only; passes on main |
 | frontend_shell_layout.browser.cjs | 15 | covered by itself | frontend only; passes on main |
@@ -913,20 +969,6 @@ Needs a vector that holds the real owner lock while recovery runs.
 - **G-ADM-1**: test_desktop_update_checkpoint.py: live owner lock refuses restore even if the caller claims exit; test_desktop_update_atomic_admission.py: the real authority owner's lock excludes apply, restore and rollback (OwnerConflict); test_desktop_update_recovery.py: one data lock spans restore and application rollback; test_desktop_update_retry.py: the real owner refuses a retry (OwnerConflict)
 - **G-ADM-2**: test_desktop_update_atomic_admission.py: before-migration validation holds the owner lock and releases it on rejection (stale_restart); test_desktop_update_atomic_admission.py: the owner revalidates the selection before migration (update_recovery_required), data unchanged (×2); test_desktop_update_retry.py: a stale authorized recovery is rejected under the owner lock before migration
 
-### G-REC: recovery decisions and generations
-
-Recovery-only mixed pairs, a changed restored payload, an old receipt, a failed retry, and the size bound of the recovery pipe.
-
-- **G-REC-10**: test_desktop_update_retry.py: a failed retry keeps the new pending generation
-- **G-REC-11**: test_desktop_update_recovery_service.py: recovery request size bounded before JSON decode
-- **G-REC-2**: test_desktop_update_recovery.py: ordinary boot fenced before migration in every recovery phase (×n)
-- **G-REC-3**: test_desktop_update_recovery.py: a changed restored payload cannot acknowledge or start the owner
-- **G-REC-4**: test_desktop_update_recovery.py: an old success receipt cannot reverse an explicit recovery decision
-- **G-REC-5**: test_desktop_update_recovery_service.py: a newer recovery reader cannot apply an old checkpoint without its old helper
-- **G-REC-6**: test_desktop_update_retry.py: retention limit visible before handoff
-- **G-REC-7**: test_desktop_update_recovery_service.py: the real owner uses the recovery-only pipe without authority, migration or provider (×3 pairs); test_desktop_update_recovery_service.py: a mixed pair is read-only recovery
-- **G-REC-9**: test_desktop_update_retry.py: explicit retry keeps previous records and needs a new acknowledgement (×n phases)
-
 ### G-CTL: held timing in the controller and service
 
 A held checkpoint, initialisation races and late projections; the transport's new hold step can drive some of them.
@@ -937,17 +979,18 @@ A held checkpoint, initialisation races and late projections; the transport's ne
 
 ### G-WEB: the WebUI host
 
-Owner faults behind the host (EOF after dispatch, a failed drain, a reply without an id, abnormal exit) need a scripted owner the Rust host can launch. Private-mode header and budget cases (a wrong Origin, forwarded headers, an oversized sign-in body, session capacity) are plain session steps.
+Owner faults behind the host are closed by the scripted owner (G-WEB-2, G-WEB-5); its remaining cases are G-WEB-14 to G-WEB-16. Private-mode header and budget cases (a wrong Origin, forwarded headers, an oversized sign-in body, session capacity) are plain session steps, planned for part 3.
 
 - **G-WEB-1**: test_webui_delivery_boundaries.py: cancelled launch reaps the spawned child
 - **G-WEB-10**: test_webui_private_proxy.py: sign-out, expiry, session capacity
 - **G-WEB-11**: test_webui_private_proxy.py: login body budget 413; attempt budget ignores forwarded IPs (429, Retry-After 60)
 - **G-WEB-12**: test_webui_delivery_boundaries.py: browser snapshot exposes metadata without raw game state
 - **G-WEB-13**: test_webui_upload_bounds.py: params after a file count toward the aggregate
-- **G-WEB-2**: test_webui_owner_outcomes.py: dispatched save then owner EOF → outcome_unknown (×2); test_webui_owner_outcomes.py: waiting request not dispatched after the reader disconnects; test_webui_owner_outcomes.py: drain failure after write → outcome_unknown; test_webui_owner_outcomes.py: pre-dispatch refusals definite without writes (request_too_large, stopped); test_webui_owner_outcomes.py: reply without request id → outcome_unknown, next request succeeds
+- **G-WEB-14**: test_webui_owner_outcomes.py: waiting request not dispatched after the reader disconnects
+- **G-WEB-15**: test_webui_owner_outcomes.py: drain failure after write → outcome_unknown
+- **G-WEB-16**: test_webui_shutdown.py: cleanup releases receipts and downloads after an abnormal exit
 - **G-WEB-3**: test_webui_private_proxy.py: parallel login requests share the budget
 - **G-WEB-4**: test_webui_private_proxy.py: CLI rejects incomplete remote configuration (exit 2); test_webui_private_proxy.py: empty remote origin cannot select local mode; test_webui_private_proxy.py: selected key file and fixed loopback port
-- **G-WEB-5**: test_webui_shutdown.py: Stop needs a clean exit and replays its result (×n); test_webui_shutdown.py: cleanup releases receipts and downloads after an abnormal exit
 - **G-WEB-6**: test_webui_upload_bounds.py: cancelled handler keeps uploaded bytes until the owner finishes
 - **G-WEB-7**: test_webui.py: stream reconnect, Stop and a saved manual retry through the host
 - **G-WEB-8**: test_webui_private_proxy.py: wrong Host/Origin/cross-site rejected, no cookie (×n)
@@ -968,28 +1011,17 @@ Writer faults (disk full, a stalled writer, an interrupted replace, a failed sta
 - **G-DIA-8**: test_local_diagnostics.py: abrupt process death categorised on restart (owner_interrupted)
 - **G-DIA-9**: test_local_diagnostics_owner.py: unexpected startup failure prints only "Sylvia GM owner startup failed"
 
-### G-LEASE: stream lease timing
-
-The grace expiring into a cancel, a stale grace timer, and campaign start beside a heartbeat.
-
-- **G-LEASE-1**: test_alpha_f6_local_transport.py: slow local prefill gets the initial attachment window; test_alpha_f6_local_transport.py: missing heartbeat arms grace and cancels; test_alpha_f6_local_transport.py: grace expiry cancels narration; test_alpha_f6_local_transport.py: reconnect after the grace elapsed rejected; test_alpha_f6e_owner_session_transport.py: 14 Builder provider disconnect grace cancels unfinished work; test_alpha_f6e_owner_session_transport.py: 17 initial attachment window before first heartbeat
-- **G-LEASE-2**: test_alpha_f6_local_transport.py: a stale grace timer cannot cancel after a reconnect
-- **G-LEASE-3**: test_alpha_f6e_owner_session_transport.py: 18 campaign start keeps transport available for stream heartbeat
-
 ### G-STOP: stopping live Builder and provider work
 
-stop_agent_session and owner shutdown against a live Builder reply or a blocked provider; needs a held Builder reply from the stand-in.
+G-STOP-1 and G-STOP-2 are closed. G-STOP-3 needs the Builder held between two segments of one reply; planned with the G-FLT fault plan.
 
-- **G-STOP-1**: test_alpha_f6e_owner_session_transport.py: 19 stop_agent_session cancels a live Builder provider and fences output; test_alpha_f6e_owner_session_transport.py: 20 Stop after Builder segment completion keeps completed talk; test_alpha_f6e_owner_session_transport.py: 21 owner shutdown cancels a live Builder provider, fences output; test_alpha_f6e_owner_session_transport.py: 24 stop_agent_session cancels a live provider before marking stopped; test_alpha_f6e_owner_session_transport.py: 25 Stop overtakes a pending owner submission and cancels the provider; test_alpha_f6e_owner_session_transport.py: 26 Stop overtakes a blocked manual retry, discards retry prose
-- **G-STOP-2**: test_alpha_f6e_owner_session_transport.py: 22 owner shutdown cancels a blocked provider before closing
+- **G-STOP-3**: test_alpha_f6e_owner_session_transport.py: 20 Stop after Builder segment completion keeps completed talk
 
 ### G-RSN: reasoning effort on real transports
 
-The stand-in offers no efforts; needs a stand-in model that advertises them, and the other transports' projections.
+G-RSN-2 and G-RSN-3 are left to the Friday installed-app check (see that section). G-RSN-1: the other transports' saved-session projections, not yet recorded.
 
 - **G-RSN-1**: test_provider_session_transport_projection.py: each admitted transport has a safe saved-session projection (×transports ×roles); test_provider_session_transport_projection.py: native Gemini invents no reasoning capability; test_provider_session_transport_projection.py: native Gemini Builder history survives reopen
-- **G-RSN-2**: test_owner_reasoning_selection.py: effort change rejected during active generation; test_owner_reasoning_selection.py: Builder turn keeps effort through tools, consumes the override (×2); test_owner_reasoning_selection.py: GM failed once consumed; manual retry uses current selection; test_owner_reasoning_selection.py: preparing request rejects setting changes, cleans up once (×n); test_alpha_f6e_owner_session_transport.py: 6 model switch rejected during active Builder generation
-- **G-RSN-3**: test_owner_reasoning_selection.py: one-reply model validates its effective effort, keeps defaults; test_alpha_f6e_owner_session_transport.py: 5 once model consumed when the provider fails
 
 ### G-CDX: the Codex RPC connection
 

@@ -30,6 +30,16 @@ pub struct Session {
     /// Start the WebUI host in private HTTPS mode with this origin and access key.
     #[serde(default)]
     pub webui_remote: Option<crate::webui::Remote>,
+    /// WebUI sessions only: the host's owner is this tool as a scripted owner following these
+    /// rules (`{"rules": [...]}`, see `scripted_owner.rs`) instead of a real owner. Such a session
+    /// has no Python reference and runs with `browse` only. `${owner_log}` names the file of
+    /// requests the owner received.
+    #[serde(default)]
+    pub scripted_owner: Option<Json>,
+    /// WebUI sessions: the host must still be serving after the last step (for example after a
+    /// Stop that failed); the tool then ends it, and an exited host is a problem.
+    #[serde(default)]
+    pub host_stays_up: bool,
     /// Record a WebUI response that serves a checkout frontend file against that file instead
     /// of by its bytes (see `webui::frontend_response`): both hosts serve the checkout's
     /// `src-tauri/frontend`, so its content is not port behaviour, and a frontend change must
@@ -116,12 +126,28 @@ pub struct Step {
     /// Keep the cookies this response sets as `${cookie}`.
     #[serde(default)]
     pub save_cookie: bool,
+    /// WebUI sessions: what the response must hold, as JSON pointers into the recorded response
+    /// (`/status`, `/json/error/code`, ...) and their values. A mismatch is recorded as
+    /// `expect_failed`, which fails `browse`.
+    #[serde(default)]
+    pub expect: std::collections::BTreeMap<String, Json>,
+    /// WebUI sessions: the response's `json` must equal that of the step with this id.
+    #[serde(default)]
+    pub expect_same_as: Option<String>,
+    /// WebUI sessions: write the response body to this file (placeholders allowed), for a
+    /// browser test to read.
+    #[serde(default)]
+    pub save_body: Option<String>,
+    /// Scripted-owner sessions: `{"method": m, "count": n}`, the number of requests for `m` the
+    /// scripted owner has received so far must be `n`.
+    #[serde(default)]
+    pub owner_log: Option<Json>,
     /// Run a program against the live WebUI host (WebUI sessions only); see [`RunStep`]. Its
     /// exit code is recorded, and `browse` fails when it is not zero.
     #[serde(default)]
     pub run: Option<RunStep>,
-    /// Wait this many seconds (WebUI sessions only), for example for the private sign-in
-    /// budget's minute to pass after a browser test signed in.
+    /// Wait this many seconds, for example for the private sign-in budget's minute to pass
+    /// after a browser test signed in, or for a stream lease's real timer to run out.
     #[serde(default)]
     pub sleep_s: Option<u64>,
     /// Start the owner again on the same data folder. Must follow a `shutdown` step or a
@@ -445,6 +471,12 @@ fn run_steps(
             recorded.push(Json::Object(entry));
             continue;
         }
+        if let Some(seconds) = step.sleep_s {
+            std::thread::sleep(Duration::from_secs(seconds));
+            entry.insert("sleep_s".into(), seconds.into());
+            recorded.push(Json::Object(entry));
+            continue;
+        }
         let Some(owner) = owner.as_mut() else {
             return Err(format!("step {index} needs a running owner, but its launch was refused"));
         };
@@ -604,6 +636,23 @@ fn run_webui_steps(
     data_root: &Path,
     variables: &mut HashMap<String, Json>,
 ) -> Result<StepsOutcome, String> {
+    let mut scripted = command.clone();
+    let owner_log = data_root.parent().unwrap_or(data_root).join("scripted-owner.log");
+    if let Some(rules) = &session.scripted_owner {
+        let rules_file = data_root.parent().unwrap_or(data_root).join("scripted-owner.json");
+        std::fs::write(&rules_file, rules.to_string())
+            .map_err(|error| format!("could not write the scripted owner's rules: {error}"))?;
+        let program = std::env::current_exe().map_err(|error| error.to_string())?;
+        for (name, value) in [
+            ("SYLVIA_GM_OWNER_EXECUTABLE", plain_path(&program)),
+            (crate::scripted_owner::RULES_VARIABLE, plain_path(&rules_file)),
+            (crate::scripted_owner::LOG_VARIABLE, plain_path(&owner_log)),
+        ] {
+            scripted.env.push((name.to_owned(), value));
+        }
+        variables.insert("owner_log".into(), plain_path(&owner_log).into());
+    }
+    let command = &scripted;
     let host = crate::webui::Host::launch(
         command,
         data_root,
@@ -627,6 +676,31 @@ fn run_webui_steps(
         if let Some(seconds) = step.sleep_s {
             std::thread::sleep(Duration::from_secs(seconds));
             recorded.push(serde_json::json!({"id": id, "sleep_s": seconds}));
+            continue;
+        }
+        if let Some(check) = &step.owner_log {
+            let method = check["method"].as_str().unwrap_or_default();
+            let count = std::fs::read_to_string(&owner_log)
+                .unwrap_or_default()
+                .lines()
+                .filter(|line| {
+                    serde_json::from_str::<Json>(line)
+                        .ok()
+                        .and_then(|row| row["method"].as_str().map(str::to_owned))
+                        == Some(method.to_owned())
+                })
+                .count();
+            let mut entry = JsonMap::new();
+            entry.insert("id".into(), id.clone().into());
+            entry.insert("owner_log".into(), serde_json::json!({"method": method, "count": count}));
+            if Some(count as u64) != check["count"].as_u64() {
+                entry.insert(
+                    "expect_failed".into(),
+                    format!("the owner received {count} {method} request(s), expected {}", check["count"])
+                        .into(),
+                );
+            }
+            recorded.push(Json::Object(entry));
             continue;
         }
         let Some(raw) = &step.http else {
@@ -694,6 +768,34 @@ fn run_webui_steps(
                 None => stop = Some(format!("step {index} has nothing at {pointer} to save")),
             }
         }
+        let mut problems = Vec::new();
+        for (pointer, want) in &step.expect {
+            let got = recorded_response.pointer(pointer);
+            if got != Some(want) {
+                problems.push(format!(
+                    "{pointer} is {}, expected {want}",
+                    got.map_or("missing".into(), Json::to_string)
+                ));
+            }
+        }
+        if let Some(other) = &step.expect_same_as {
+            let earlier = recorded
+                .iter()
+                .find(|row| row["id"].as_str() == Some(other.as_str()))
+                .map(|row| row["response"]["json"].clone());
+            if earlier.as_ref() != Some(&recorded_response["json"]) {
+                problems.push(format!("the body differs from step {other}'s"));
+            }
+        }
+        if !problems.is_empty() {
+            entry.insert("expect_failed".into(), problems.join("; ").into());
+        }
+        if let Some(target) = &step.save_body {
+            let target = substitute(&Json::String(target.clone()), variables)?;
+            let target = target.as_str().unwrap_or_default();
+            std::fs::write(target, &response.body)
+                .map_err(|error| format!("step {index}: could not save the body: {error}"))?;
+        }
         entry.insert("response".into(), recorded_response);
         recorded.push(Json::Object(entry));
         if let Some(reason) = stop {
@@ -701,7 +803,11 @@ fn run_webui_steps(
             break;
         }
     }
-    let (exit_code, output, problem) = host.finish(Duration::from_secs(60));
+    let (exit_code, output, problem) = if session.host_stays_up {
+        host.end_running(Duration::from_secs(2))
+    } else {
+        host.finish(Duration::from_secs(60))
+    };
     if let (Some(problem), true) = (problem, stopped.is_null()) {
         stopped = Json::String(problem);
     }
