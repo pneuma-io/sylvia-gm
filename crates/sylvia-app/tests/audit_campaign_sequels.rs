@@ -25,14 +25,18 @@ use sylvia_app::authority::campaign_sequels::{
 };
 use sylvia_app::authority::content_reads::campaign_knowledge_catalog;
 use sylvia_app::authority::narration_attempts::{
-    emit_narration_token, interrupt_narration, start_narration_attempt, NarrationStart,
+    complete_narration_attempt, emit_narration_token, interrupt_narration, start_narration_attempt,
+    NarrationStart,
 };
+use sylvia_app::authority::portable::{export_campaign, recover_campaign};
+use sylvia_app::authority::snapshots::snapshot;
 use sylvia_app::authority::turn_reads::campaign_narrative_options;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
 use sylvia_domain::authority::ProseChannel;
 use sylvia_domain::session::SessionMessageKind;
+use sylvia_store::StoreThread;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
 /// The generator's owner identity.
@@ -254,7 +258,7 @@ impl Scenario<'_> {
                         .iter()
                         .map(|item| item.as_str().unwrap().to_owned())
                         .collect(),
-                    turn_id: None,
+                    turn_id: step["turn"].as_str().map(str::to_owned),
                 };
                 update_campaign_file(self.store, OWNER, &update)
                     .await
@@ -499,4 +503,171 @@ async fn two_concurrent_appends_admit_one_adventure() {
         )
         .unwrap();
     assert_eq!(appended, 1, "one appended adventure: {context:?}");
+}
+
+/// The reads `test_export_recovery_and_backup_retain_both_adventures_without_library` compares:
+/// the snapshot, the stored adventures and the session's campaign endings.
+async fn portable_reads(
+    store: &StoreHandle,
+    campaign: &str,
+    session: &str,
+) -> (
+    sylvia_domain::authority::CampaignSnapshot,
+    Vec<sylvia_domain::session::CampaignPlan>,
+    sylvia_domain::session::SessionHistoryPage,
+) {
+    let taken = snapshot(store, campaign).await.unwrap();
+    let id = campaign.to_owned();
+    let adventures = store.call(move |store| store.campaign_adventures(&id)).await.unwrap();
+    let id = session.to_owned();
+    let page = store.call(move |store| store.session_history_page(&id, None, 50)).await.unwrap();
+    (taken, adventures, page)
+}
+
+fn open_store(path: &Path) -> (StoreHandle, StoreThread) {
+    let path = path.to_path_buf();
+    StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap()
+}
+
+/// `test_export_recovery_and_backup_retain_both_adventures_without_library` against Python
+/// (`audit_sequels/portable_runs.json`, written by `generate_audit_sequel_portable_runs.py`): the
+/// second adventure appended and the first finished as the test earns its ending, then Rust's own
+/// export and backup; a fresh database recovers the export with the same snapshot, adventures and
+/// endings, and the append replays to the same receipt; the backup opens with the same snapshot and
+/// adventures. Each answer must be Python's, and the recovered and backed-up databases Python's, row
+/// for row.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_two_adventure_campaign_survives_export_backup_and_recovery() {
+    let record: Json =
+        serde_json::from_str(&std::fs::read_to_string(vectors().join("portable_runs.json")).unwrap())
+            .unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
+    let campaign = record["facts"]["campaign"].as_str().unwrap().to_owned();
+    let session = record["facts"]["session"].as_str().unwrap().to_owned();
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join("audit-sequels-portable");
+    if let Err(error) = std::fs::remove_dir_all(&folder) {
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}: {error}", folder.display());
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    copy_library(&vectors().join("base"), &folder);
+    let database = folder.join("campaigns.sqlite3");
+    std::fs::write(&database, gunzip(&vectors().join("base/campaigns.sqlite3.gz"))).unwrap();
+    let (archive, backup) = (folder.join("expanded.sylvia-gm-campaign"), folder.join("backup.sqlite3"));
+    let recovered = folder.join("clean").join("recovered.sqlite3");
+    std::fs::create_dir_all(recovered.parent().unwrap()).unwrap();
+    let (mut handle, mut thread) = open_store(&database);
+    handle.narration().set_disconnect_grace(1.0).unwrap();
+    let mut current = database.clone();
+    let mut preview: Option<Json> = None;
+    let mut remembered = None;
+    let mut failures = Vec::new();
+    for (index, item) in record["steps"].as_array().unwrap().iter().enumerate() {
+        let step = &item["step"];
+        let text = |key: &str| step[key].as_str().unwrap().to_owned();
+        let got = match step["op"].as_str().unwrap() {
+            "open_turn" => {
+                sylvia_app::authority::turns::open_turn(&handle, &text("campaign"), &text("turn"))
+                    .await
+                    .unwrap();
+                json!({"ok": null})
+            }
+            "narrate" => {
+                start_narration_attempt(
+                    &handle,
+                    NarrationStart {
+                        campaign_id: text("campaign"),
+                        attempt_id: text("attempt"),
+                        turn_id: text("turn"),
+                        cancel: Box::new(|| {}),
+                        last_action_id: None,
+                        interruption_id: None,
+                    },
+                )
+                .await
+                .unwrap();
+                emit_narration_token(
+                    &handle,
+                    &text("campaign"),
+                    &text("attempt"),
+                    ProseChannel::Talk,
+                    &text("text"),
+                    None,
+                )
+                .await
+                .unwrap();
+                let events =
+                    complete_narration_attempt(&handle, &text("campaign"), &text("attempt")).await.unwrap();
+                handle.append_session_canonical_references(&text("session"), &events).await.unwrap();
+                remembered = Some(portable_reads(&handle, &campaign, &session).await);
+                json!({"ok": events.len()})
+            }
+            "export" => {
+                export_campaign(&handle, &text("operation"), &text("campaign"), &archive, false)
+                    .await
+                    .unwrap();
+                json!({"ok": null})
+            }
+            "backup" => {
+                let target = backup.clone();
+                handle.call(move |store| store.backup_database(&target)).await.unwrap();
+                json!({"ok": null})
+            }
+            "recover" | "open_backup" => {
+                drop(handle);
+                tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+                current = if step["op"] == "recover" { recovered.clone() } else { backup.clone() };
+                (handle, thread) = open_store(&current);
+                if step["op"] == "recover" {
+                    recover_campaign(&handle, &text("recovery"), &archive).await.unwrap();
+                }
+                json!({"ok": null})
+            }
+            op @ ("same_snapshot" | "same_adventures" | "same_endings") => {
+                let (taken, adventures, page) = portable_reads(&handle, &campaign, &session).await;
+                let (was_taken, was_adventures, was_page) =
+                    remembered.as_ref().expect("reads before the export");
+                json!({"ok": match op {
+                    "same_snapshot" => &taken == was_taken,
+                    "same_adventures" => &adventures == was_adventures,
+                    _ => page.campaign_endings == was_page.campaign_endings,
+                }})
+            }
+            _ => {
+                let mut scenario = Scenario {
+                    store: &handle,
+                    bundled: &bundled,
+                    database: &current,
+                    facts: &record["facts"],
+                    preview: preview.take(),
+                    name: "portable",
+                };
+                let answer = scenario.run(step).await;
+                preview = scenario.preview.take();
+                answer
+            }
+        };
+        if let Some(difference) = json_difference(&got, &item["outcome"]) {
+            let shown: String = got.to_string().chars().take(300).collect();
+            failures.push(format!("#{index} {step}: {difference} (Rust: {shown})"));
+        }
+    }
+    drop(handle);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    for (rust, python) in
+        [(&recovered, "portable.recovered.sqlite3.gz"), (&backup, "portable.backup.sqlite3.gz")]
+    {
+        let reference = folder.join(format!("python-{python}.sqlite3"));
+        std::fs::write(&reference, gunzip(&vectors().join(python))).unwrap();
+        let (rust_rows, python_rows) = (table_rows(rust), table_rows(&reference));
+        if rust_rows.keys().ne(python_rows.keys()) {
+            failures.push(format!("{python}: the tables differ from Python's"));
+        }
+        for (table, rows) in &python_rows {
+            if rust_rows.get(table) != Some(rows) {
+                failures.push(format!("{python}: the {table} rows differ from Python's"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} portable steps differ:\n{}", failures.len(), failures.join("\n"));
 }
