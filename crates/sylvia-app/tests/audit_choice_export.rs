@@ -237,13 +237,5 @@ async fn pending_choices_survive_reopen_export_and_recovery_as_in_python() {
             ));
         }
     }
-    assert!(
-        failures.is_empty(),
-        "{} differ:\n{}",
-        failures.len(),
-        failures.join(
-            "
-"
-        )
-    );
+    assert!(failures.is_empty(), "{} differ:\n{}", failures.len(), failures.join("\n"));
 }
