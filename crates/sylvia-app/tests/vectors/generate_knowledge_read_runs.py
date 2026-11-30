@@ -15,7 +15,13 @@ Run with the snapshot's own interpreter, from the repository root:
 - `knowledge_read/srd_runs.json`: the bundled SRD Lite package with
   `tests/test_gm_reference_bounds.py`'s campaign, plus a Fighter chosen at setup with an
   authored Character File. The steps: the participant read with its current bookkeeping state,
-  inventory, the large `classes.json` read in excerpts and searched.
+  inventory, the large `classes.json` read in excerpts and searched;
+- `knowledge_read/crowded_runs.json`: `tests/test_gm_reference_bounds.py`'s crowded package (the
+  Signal and Static Ruleset with 2,050 lore entries, a late needle in `entry-2049` and one file
+  that is not UTF-8, linked in inclusions of 256) and that test's campaign. Its archive is kept
+  as `knowledge_read/crowded.archive` for the Rust test to install. The steps: the late needle
+  found past the 2,048-file index with the unavailable file counted and named, read back; the
+  unreadable file read; and a wide search paged.
 
 Each record holds the install identity, the installed tables' digests, the rows setup wrote and
 each step's arguments (exactly as a caller passes them) with its answer or failure. Reads write
@@ -25,6 +31,7 @@ campaign identities above all) is reproducible. Reference tooling only.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import enum
 import io
@@ -53,6 +60,12 @@ from sylvia_gm.application.bundled_packages import bundled_rift_archive, bundled
 from sylvia_gm.domain.authority import PackageRole, StateValue  # noqa: E402
 from sylvia_gm.domain.campaign_plan import CAMPAIGN_PLAN_FORMAT_VERSION  # noqa: E402
 from sylvia_gm.domain.session import SessionMessageKind  # noqa: E402
+from sylvia_gm.application.package_materialization import (  # noqa: E402
+    NormalizedPackageDraft,
+    materialize_package_archive,
+)
+from sylvia_gm.domain.package_library import canonical_json_bytes  # noqa: E402
+from tests.test_gm_reference_bounds import _start_reference_campaign  # noqa: E402
 from tests.test_srd_second_wind import PACKAGE_ID as SRD_ID  # noqa: E402
 from tests.test_srd_second_wind import _installed_fighter  # noqa: E402
 
@@ -233,6 +246,46 @@ def srd_steps(runs: Runs) -> None:
     runs.read("the Setting with no binding", source="campaign_setting", path="locations/waystation.md")
 
 
+def crowded_steps(runs: Runs) -> None:
+    runs.search("the late needle", read_back=True, query="Lateindexneedle", sources=["ruleset"], limit=8, offset=0)
+    runs.read("the late entry", source="ruleset", path="lore/entry-2049.txt")
+    runs.read("the file that is not UTF-8", source="ruleset", path="lore/binary.txt")
+    runs.search("every entry, first page", query="Reference", sources=["ruleset"], limit=8, offset=0)
+    runs.search("every entry, a later page", query="Reference", sources=["ruleset"], limit=8, offset=2040)
+    runs.search("every source", query="Lateindexneedle", sources=None, limit=8, offset=0)
+
+
+def crowded_archive() -> bytes:
+    """`test_admitted_index_over_2048_files_is_searchable_with_explicit_unavailable_sources`' package."""
+    source = REPOSITORY / "tests/fixtures/rulesets/signal-and-static"
+    record = json.loads((source / "package-record.json").read_text())
+    payloads = {path.relative_to(source).as_posix(): path.read_bytes()
+                for path in sorted(source.rglob("*")) if path.is_file() and path.name != "package-record.json"}
+    payloads.update({f"lore/entry-{index:04}.txt": b"Reference" for index in range(2050)})
+    payloads["lore/entry-2049.txt"] = b"Lateindexneedle"
+    payloads["lore/binary.txt"] = b"\xff"
+    declaration_path = record["content_declarations"]
+    declarations = json.loads(payloads[declaration_path])
+    paths = sorted(path for path in payloads if path.startswith("lore/"))
+    for offset in range(0, len(paths), 256):
+        inclusion = copy.deepcopy(declarations["inclusions"][0])
+        inclusion["id"] = f"index-reference-{offset}"
+        inclusion["links"] = {key: [] for key in inclusion["links"]}
+        inclusion["links"]["artifacts"] = paths[offset: offset + 256]
+        declarations["inclusions"].append(inclusion)
+    declarations["inclusions"].sort(key=lambda item: item["id"])
+    payloads[declaration_path] = canonical_json_bytes(declarations)
+    with materialize_package_archive((NormalizedPackageDraft(record, payloads),)) as archive:
+        archive.archive.seek(0)
+        return archive.archive.read()
+
+
+def crowded_setup(owner: AuthorityOwner) -> str:
+    candidate = owner.package_candidates()[0]
+    primary = next(entry for entry in candidate.package_lock.entries if entry.role is PackageRole.PRIMARY)
+    return _start_reference_campaign(owner, candidate, {}, primary.package_id)
+
+
 def build(scratch: Path, name: str, archive: bytes, install_id: str, setup, steps) -> None:  # noqa: ANN001
     database = scratch / f"{name}.sqlite3"
     installed_base.seed_copy(database)
@@ -292,6 +345,10 @@ def main() -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
         build(Path(scratch), "rift", bundled_rift_archive(), "search", rift_setup, rift_steps)
         build(Path(scratch), "srd", bundled_srd_archive(), "lite", srd_setup, srd_steps)
+        crowded = crowded_archive()
+        # Not `.zip` or `.sylvia-gm-package`: `.gitignore` ignores both.
+        (OUT / "crowded.archive").write_bytes(crowded)
+        build(Path(scratch), "crowded", crowded, "crowded", crowded_setup, crowded_steps)
 
 
 if __name__ == "__main__":

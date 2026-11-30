@@ -1,8 +1,9 @@
 //! The GM's campaign knowledge reads against Python (`tests/vectors/knowledge_read/*_runs.json`,
 //! written by `generate_knowledge_read_runs.py`): each base built at test time from the bundled
-//! Rift closure or SRD Lite package (`installed_base`, every installed table's digest checked),
-//! then every search and read replayed through `sylvia_app::authority::knowledge` with the
-//! arguments Python's owner took, each answer or failure compared exactly.
+//! Rift closure, the SRD Lite package or the kept crowded package (`installed_base`, every
+//! installed table's digest checked), then every search and read replayed through
+//! `sylvia_app::authority::knowledge` with the arguments Python's owner took, each answer or
+//! failure compared exactly.
 
 mod installed_base;
 
@@ -115,5 +116,22 @@ async fn srd_knowledge_reads_answer_as_pythons_owner() {
     replay("srd", |bundled| bundled.bundled_srd_archive().unwrap(), SRD_STEPS).await;
 }
 
+/// `test_gm_reference_bounds`' crowded package: an index past 2,048 files with one unreadable file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn crowded_knowledge_reads_answer_as_pythons_owner() {
+    replay(
+        "crowded",
+        |_| {
+            std::fs::read(
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/knowledge_read/crowded.archive"),
+            )
+            .unwrap()
+        },
+        CROWDED_STEPS,
+    )
+    .await;
+}
+
 const RIFT_STEPS: usize = 188;
 const SRD_STEPS: usize = 16;
+const CROWDED_STEPS: usize = 7;

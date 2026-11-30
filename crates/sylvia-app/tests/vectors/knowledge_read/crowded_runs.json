@@ -1,0 +1,784 @@
+{
+ "python": "3.12.11",
+ "owner_id": "knowledge-owner",
+ "install_id": "crowded",
+ "campaign_id": "00000000-0000-4000-8000-000000000010",
+ "installed_table_digests": {
+  "actions": "4ccf3e45ae2e92700347988454a37a6682f2fbe55261abcaa173b712e0d1e1bb",
+  "agent_session_messages": "4cbb69dcd50bde37648dd50694f8459344993142da92d3123da891b07cf0ae24",
+  "agent_sessions": "42928b9b2f1a8fee5895850fb497cd15c19bdc42fe26f22831dcb5b848acecd2",
+  "authority_schema_extensions": "df5f2da317d38641e651d763fb7617769a78ff3b30b6be9d91a71f7656520ab1",
+  "builder_dm_handoffs": "3fc603377960eb5d60e1709197bb9082410a7433b8dd976ca64acd1702997bf2",
+  "campaign_constructions": "6f1fbae78bb1871bd3cad96c4a0f58a0acb2546cccf36f564d70cc7f991df289",
+  "campaign_continuity_records": "d9887bdf0414cd1a0be98ea275e7e3d84f7d93362481c2426f5da6e1d6b1aeac",
+  "campaign_lifecycle_state": "83c57246ff89e248f2b92a39fc9678231b2043892b17e32beea036b6144ef5ec",
+  "campaign_lifecycle_transitions": "0675b56f0184c2f4e0b2745d23664fe337dc9fa99b3d181f77b617945aa2666c",
+  "campaign_lock_memberships": "12fa96a51131f0c07af6caf124c2acbba934fcdfb330f3dc24f29c9e2ab97fbf",
+  "campaign_locks": "27ef9a07d4564c6b690ffbf7457e4061b2508d4f553838ea7d20c7962bc9466f",
+  "campaign_operations": "593af76585c0cee3ae66622019f1bbad8eb94571484d5af8b5a313416d226f22",
+  "campaign_package_memberships": "4537d5083444bc70b0c53db1d477bf8c1e2d0f6dbfed1bcb4ea4d9f9e1e2f0f9",
+  "campaign_plans": "0b81a18d0d8d918b15b8b6f811b8919533401fa9263ca0c63dea756349ece824",
+  "campaign_recovery_receipts": "349b99343313ac4811777d6dd059edfea0197a02277c6549dc6db2d7414df3b3",
+  "campaign_revisions": "1f6aecfe016a4fe07f663f6e46a613eaf7529b584afbb1e2ee64af6a739dbba4",
+  "campaign_state": "a9f35e1ecc7a235bce89c0b33b5392bc9130e26bed5148ff1657a4846563631f",
+  "campaign_state_namespace_owners": "e138a843d801fcff81057c0dbcbda02bfeafcb0e68d8ca2051204c72922a3be7",
+  "campaigns": "e922b2928dad4b62655b8a0aa9163410399352d00167e49f49fbb61f445631a5",
+  "canonical_events": "666893f9e3a73ff3b089440d1edd50d9636ab93312e181926510e454dfa65ac2",
+  "consequences": "ebb0ffabdfabc90d94fd1bda912767c23051647a6a80b83c7fd6ac5ceae467e3",
+  "idempotency_records": "388da8625e74cf54548bf729f81896d7002e72367d1f713d3982f40e1f3d2de3",
+  "mechanics_choice_resolutions": "f1a1c422ab1aaee2b6a464d6cdfa5fef423431f49c2d33002049a0c390626c05",
+  "mutations": "41dc725b1d89aa25d37557f4dad86d6bff38ddb9eddbc2ae8eeac1c1bc496a43",
+  "narration_interruptions": "f777ce375196608f570ce0449fd7a085463c4bed9838fff8c9473493e981d3b3",
+  "package_activations": "63dc5cd64766d956bc42563985e874037cb0660c0b234a3127a54aa1ee7f3a23",
+  "package_blob_chunks": "63d050f85e34ab04d7c8fccfc6ac2daf9d155c8214576417fa15de46c0c43cfd",
+  "package_blobs": "ebb9e4beb74f5fec2a29e3b7c9a4a477860284f6ecff88f850faaa2e3cd2bff7",
+  "package_candidate_memberships": "dcac158c47ebcdc2f1c0a182262c11feaec36939d44345689a215849a76c0428",
+  "package_candidates": "db3a39e6d1c74bb3d1bb7fe0f15c1d75970d8831c48f1db5d77b682b2080996b",
+  "package_capabilities": "3ed81c6de12c9414800cac3c2b750be0a5e2e83c327e88e624bd4700e6005618",
+  "package_dependencies": "5fb8c84f4b3f45007a0bcbe6a8c9e6aadf5887896a0522c1d2d5f1b9dc65725b",
+  "package_exact_dependencies": "0a23ee4aea922cefc4b1d181acdda782ba401b18427c1c3c384768e24b0a6ac5",
+  "package_manifest_files": "476e3e44bea226391ec81ff793907a059cab89481f573d21ef6c417e6edb184b",
+  "package_manifests": "bfb787f63e005015901000b3d1d22cc05870e6347d05f62032bed6fb4430bb0c",
+  "package_participant_artifacts": "35f9cb89b901c5668371649e072dda6803d0b336e3c6599e9eff15056684790e",
+  "package_prompt_fragments": "22b2b92a50a348b4966a5797833f9561ae524bf79ec3dbbd03bb9f826a523192",
+  "package_read_leases": "ce0db56e413dbb832900e49550e689e395ce2ee7ce5a7247fee351f84edb74c3",
+  "package_recovery_roots": "eb62bbc0ad76033aabb9e19f67a2925d20142215f359ef4394803da2987fa28d",
+  "package_staging": "7c23866f22a8cb8d1add08254d7721ccc86ccf3d49294d3bc147f8dfa2ad7aec",
+  "package_staging_chunks": "98c52e6ddaeb7e03b2fe7527caa15c778ccb57820f272f80c1efb3f4870f01dd",
+  "package_tools": "c86c4a083d640fad98925ae620306d360dcced641add273708970a1ad6fa1655",
+  "package_ui_surfaces": "109941620c26d128be51e525e23513f987f76a90b181a8c25fb9c7019a09a4de",
+  "packages": "6e48296f05bfc26da9371a2a0400831310a1c59a7147f793cc32035a06441e56",
+  "participant_adaptations": "29e76e392e99d5d53275ae4d7617c0293f648a8ed29d040d8215ffa102d38cd0",
+  "participant_quarantines": "0b98c6b8e7315cfb3936a0bef17c27590175c2a545c6d86668e7ba62bf5c1d4f",
+  "participants": "fe0835fffa4fea2c55ff7c4374d48052a63a03757d85cddf18189ca10e3b3f85",
+  "pending_mechanics_action_aliases": "dcc6f9ba94ad104c8c7cfa2a155a16c24c061e1d898936dc59089f127e3d78f0",
+  "pending_mechanics_actions": "0130bef94a2ee85a466a70ea4db961e1ae5676195d2cff0bfcd94cb5134e8aee",
+  "provider_private_records": "6806a5c81023affb500b98be942f4fde936e3dcacde1123f56830c1eff97d329",
+  "schema_migrations": "eab2e4f83d92816a4b12d942f326f53f4fbf761f2c352e22702f92ff78dd91e8",
+  "standalone_builder_chat_messages": "b7c8fa65741004b5952e27198025d575db2351fecb89673074055e7e289264ed",
+  "standalone_builder_chats": "82a2087898d7be3219639d5ff6a2277eb13bf10f156f4780bb59b1053e511485",
+  "turns": "adc9b26690a856f57073b5299b6615b192982e468da0ff0b846b579377c8b62e"
+ },
+ "setup_tables": {
+  "agent_session_messages": [
+   [
+    "builder",
+    1,
+    "construction-evidence-85d027de606172deef38fa5a",
+    "evidence",
+    "{\"claims\":[\"construction-input\",\"package-lock\",\"participant-artifacts\"],\"content_sha256\":\"1f77d30425709a95de95646956b7aa7b84a72c2b726872b805c597eebbf6e926\",\"evidence_id\":\"construction-evidence-85d027de606172deef38fa5a\",\"safe_excerpt\":\"Builder-authored campaign plan file.\",\"source_kind\":\"user_provided\",\"source_locator\":null}",
+    null
+   ]
+  ],
+  "agent_sessions": [
+   [
+    "builder",
+    "00000000-0000-4000-8000-000000000010",
+    "builder",
+    "fixture",
+    "fixture",
+    "active",
+    null,
+    "BUILD CAMPAIGN PLAN",
+    "[]",
+    "5ef45c2c30c47ef6c01560bb986b5d369ef38eca2129fae1cedb8185a8e66c29",
+    null,
+    null
+   ],
+   [
+    "session-dm-85d027de606172deef38fa5a",
+    "00000000-0000-4000-8000-000000000010",
+    "dm",
+    "fixture",
+    "fixture",
+    "active",
+    null,
+    null,
+    "[]",
+    "beb1ea5a1379aac254bb622bc1ac6fb6baa3785732b7c3daf5b1a77c50d31f49",
+    null,
+    null
+   ]
+  ],
+  "builder_dm_handoffs": [
+   [
+    "builder-dm-handoff-85d027de606172deef38fa5a",
+    "00000000-0000-4000-8000-000000000010",
+    "5545599ee4aee4d4096b4b4b33d22adda41777f317a3f0fabf0645cdeb3c3b68",
+    "builder",
+    "session-dm-85d027de606172deef38fa5a",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    "candidate-crowded",
+    "campaign-plan-85d027de606172deef38fa5a",
+    1,
+    "1f77d30425709a95de95646956b7aa7b84a72c2b726872b805c597eebbf6e926",
+    3,
+    4,
+    1,
+    "construction",
+    "{\"builder_session_id\":\"builder\",\"campaign_id\":\"00000000-0000-4000-8000-000000000010\",\"completed_turn_id\":\"construction\",\"dm_provider_id\":\"fixture\",\"dm_session_id\":\"session-dm-85d027de606172deef38fa5a\",\"model_guidance\":{\"minimum_tier_id\":\"sylvia.capability.t02\",\"model_id\":\"fixture\",\"override_accepted\":true,\"placement_evidence_sha256\":null,\"placement_tier_id\":null,\"registry_version\":\"sylvia.capability.registry.v1\",\"status\":\"unrated\",\"warning_code\":\"model_capability_unrated\"},\"package_candidate_id\":\"candidate-crowded\",\"package_lock_id\":\"lock-06215e87d7001cf112920bb26da57482e3755d7d\",\"plan_id\":\"campaign-plan-85d027de606172deef38fa5a\",\"resulting_campaign_revision\":4}"
+   ]
+  ],
+  "campaign_constructions": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "confirm",
+    "construction",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    0,
+    "quick_start",
+    "{\"premise\":\"Reference QA\"}",
+    "begin",
+    1,
+    "{\"artifact_content_sha256\":\"f6c57094340df08892bd578899ea3a4d7b12ad147528d14d71c0f7d6113c44d3\",\"campaign_plan\":{\"bindings\":{\"campaign_setting\":null,\"package_closure_sha256\":\"21ef2ca63d7199cf28925913fe9c484ab87e4f95ea0c54c01bfa4836ad0cd910\",\"ruleset\":{\"content_sha256\":\"1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d\",\"id\":\"sylvia-gm.conformance.signal-static\",\"version\":\"0.1.0\"}},\"format_id\":\"sylvia-gm-campaign-plan\",\"format_version\":2,\"initial_state\":{\"mechanics\":[{\"key\":\"state\",\"namespace\":\"sylvia-gm.conformance.signal-static\",\"value\":{}}]}},\"campaign_plan_markdown\":\"Reference QA\",\"package_lock_id\":\"lock-06215e87d7001cf112920bb26da57482e3755d7d\"}",
+    "construction-complete-85d027de606172deef38fa5a",
+    2,
+    "0aa6e30c091891e06015b8d561b9b282238f95a0fc9e39e80af4cc8a7da6091f"
+   ]
+  ],
+  "campaign_lifecycle_state": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "dm",
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "campaign_lock_memberships": [
+   [
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    0,
+    "sylvia-gm.conformance.signal-static",
+    "0.1.0",
+    "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+    "primary"
+   ]
+  ],
+  "campaign_locks": [
+   [
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    "00000000-0000-4000-8000-000000000010",
+    "21ef2ca63d7199cf28925913fe9c484ab87e4f95ea0c54c01bfa4836ad0cd910",
+    "available",
+    null,
+    0
+   ]
+  ],
+  "campaign_operations": [
+   [
+    "confirm",
+    "confirm_new_campaign",
+    "00000000-0000-4000-8000-000000000010",
+    "{\"builder_session\":{\"model_id\":\"fixture\",\"provider_id\":\"fixture\",\"selected_skill\":\"BUILD CAMPAIGN PLAN\",\"session_id\":\"builder\"},\"display_name\":\"Reference QA\",\"initial_state\":[{\"key\":\"state\",\"namespace\":\"sylvia-gm.conformance.signal-static\",\"value\":{}}],\"operation_id\":\"confirm\",\"operation_kind\":\"confirm_new_campaign\",\"package_candidate_id\":\"candidate-crowded\",\"package_lock\":[{\"capabilities\":[\"signal-static.consequence\",\"signal-static.programs\",\"signal-static.resolve\"],\"dependencies\":[],\"load_order\":0,\"package_id\":\"sylvia-gm.conformance.signal-static\",\"role\":\"primary\",\"sha256\":\"1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d\",\"version\":\"0.1.0\"}],\"turn_id\":\"construction\"}",
+    "656c43cf0f9c68a05d5574156980c0f8de5f94f9fb346b4e4032d6c141de179c",
+    "{\"campaign_id\":\"00000000-0000-4000-8000-000000000010\",\"resulting_revision\":0}",
+    "construction",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    0,
+    0
+   ],
+   [
+    "begin",
+    "begin_campaign_construction",
+    "00000000-0000-4000-8000-000000000010",
+    "{\"campaign_id\":\"00000000-0000-4000-8000-000000000010\",\"canonical_input\":{\"premise\":\"Reference QA\"},\"lane\":\"quick_start\",\"operation_id\":\"begin\",\"operation_kind\":\"begin_campaign_construction\"}",
+    "a2f01c8d41a98d8995af919053f2c497d6db264395cfcccad8276350a9f6f4eb",
+    "{\"campaign_id\":\"00000000-0000-4000-8000-000000000010\",\"lane\":\"quick_start\",\"resulting_revision\":1}",
+    "construction",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    0,
+    1
+   ],
+   [
+    "construction-complete-85d027de606172deef38fa5a",
+    "complete_campaign_construction",
+    "00000000-0000-4000-8000-000000000010",
+    "{\"campaign_id\":\"00000000-0000-4000-8000-000000000010\",\"canonical_plan\":{\"artifact_content_sha256\":\"f6c57094340df08892bd578899ea3a4d7b12ad147528d14d71c0f7d6113c44d3\",\"campaign_plan\":{\"bindings\":{\"campaign_setting\":null,\"package_closure_sha256\":\"21ef2ca63d7199cf28925913fe9c484ab87e4f95ea0c54c01bfa4836ad0cd910\",\"ruleset\":{\"content_sha256\":\"1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d\",\"id\":\"sylvia-gm.conformance.signal-static\",\"version\":\"0.1.0\"}},\"format_id\":\"sylvia-gm-campaign-plan\",\"format_version\":2,\"initial_state\":{\"mechanics\":[{\"key\":\"state\",\"namespace\":\"sylvia-gm.conformance.signal-static\",\"value\":{}}]}},\"campaign_plan_markdown\":\"Reference QA\",\"package_lock_id\":\"lock-06215e87d7001cf112920bb26da57482e3755d7d\"},\"operation_id\":\"construction-complete-85d027de606172deef38fa5a\",\"operation_kind\":\"complete_campaign_construction\"}",
+    "1d26fc503d1d029bcec09b42aba245377da7598012f219af911afde6594afa40",
+    "{\"campaign_id\":\"00000000-0000-4000-8000-000000000010\",\"canonical_representation_sha256\":\"0aa6e30c091891e06015b8d561b9b282238f95a0fc9e39e80af4cc8a7da6091f\",\"lane\":\"quick_start\",\"resulting_revision\":2}",
+    "construction",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    1,
+    2
+   ]
+  ],
+  "campaign_package_memberships": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "sylvia-gm.conformance.signal-static",
+    "0.1.0",
+    "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+    "primary",
+    0
+   ]
+  ],
+  "campaign_plans": [
+   [
+    "campaign-plan-85d027de606172deef38fa5a",
+    "00000000-0000-4000-8000-000000000010",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d",
+    "builder",
+    "1f77d30425709a95de95646956b7aa7b84a72c2b726872b805c597eebbf6e926",
+    "{\"artifact_content_sha256\":\"f6c57094340df08892bd578899ea3a4d7b12ad147528d14d71c0f7d6113c44d3\",\"campaign_plan\":{\"bindings\":{\"campaign_setting\":null,\"package_closure_sha256\":\"21ef2ca63d7199cf28925913fe9c484ab87e4f95ea0c54c01bfa4836ad0cd910\",\"ruleset\":{\"content_sha256\":\"1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d\",\"id\":\"sylvia-gm.conformance.signal-static\",\"version\":\"0.1.0\"}},\"format_id\":\"sylvia-gm-campaign-plan\",\"format_version\":2,\"initial_state\":{\"mechanics\":[{\"key\":\"state\",\"namespace\":\"sylvia-gm.conformance.signal-static\",\"value\":{}}]}},\"campaign_plan_markdown\":\"Reference QA\",\"package_lock_id\":\"lock-06215e87d7001cf112920bb26da57482e3755d7d\"}",
+    "[\"construction-evidence-85d027de606172deef38fa5a\"]",
+    "valid",
+    "accepted",
+    1,
+    3,
+    "529ef8b2e602e755bc2b573541839cd648d11178073e9ba90991a7c9227253f7"
+   ]
+  ],
+  "campaign_revisions": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "00000000-0000-4000-8000-000000000010",
+    1,
+    null,
+    null,
+    null,
+    null,
+    "begin",
+    null,
+    null
+   ],
+   [
+    "00000000-0000-4000-8000-000000000010",
+    2,
+    null,
+    null,
+    null,
+    null,
+    "construction-complete-85d027de606172deef38fa5a",
+    null,
+    null
+   ],
+   [
+    "00000000-0000-4000-8000-000000000010",
+    3,
+    null,
+    null,
+    "campaign-plan-85d027de606172deef38fa5a",
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "00000000-0000-4000-8000-000000000010",
+    4,
+    null,
+    null,
+    null,
+    "builder-dm-handoff-85d027de606172deef38fa5a",
+    null,
+    null,
+    null
+   ]
+  ],
+  "campaign_state": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "sylvia-gm.conformance.signal-static",
+    "state",
+    "{}"
+   ]
+  ],
+  "campaign_state_namespace_owners": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "sylvia-gm.conformance.signal-static",
+    "sylvia-gm.conformance.signal-static"
+   ]
+  ],
+  "campaigns": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "Reference QA",
+    "active",
+    "dm",
+    4,
+    "[{\"id\":\"sylvia-gm.conformance.signal-static\",\"load_order\":0,\"role\":\"primary\",\"sha256\":\"1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d\",\"version\":\"0.1.0\"}]",
+    "lock-06215e87d7001cf112920bb26da57482e3755d7d"
+   ]
+  ],
+  "turns": [
+   [
+    "00000000-0000-4000-8000-000000000010",
+    "construction",
+    "completed",
+    0
+   ]
+  ]
+ },
+ "runs": [
+  {
+   "name": "the late needle",
+   "call": "search",
+   "arguments": {
+    "query": "Lateindexneedle",
+    "sources": [
+     "ruleset"
+    ],
+    "limit": 8,
+    "offset": 0
+   },
+   "outcome": {
+    "ok": {
+     "query": "Lateindexneedle",
+     "sources": [
+      "ruleset"
+     ],
+     "campaign_revision": 4,
+     "unavailable_count": 1,
+     "unavailable_references": [
+      {
+       "source": "ruleset",
+       "path": "lore/binary.txt",
+       "code": "campaign_reference_not_utf8"
+      }
+     ],
+     "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+     "offset": 0,
+     "limit": 8,
+     "matches": [
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2049.txt",
+       "kind": "package_reference",
+       "label": "Entry 2049",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2049.txt"
+       }
+      }
+     ],
+     "truncated": false,
+     "next_offset": null
+    }
+   }
+  },
+  {
+   "name": "the late needle: read lore/entry-2049.txt",
+   "call": "read",
+   "arguments": {
+    "source": "ruleset",
+    "path": "lore/entry-2049.txt"
+   },
+   "outcome": {
+    "ok": {
+     "source": "ruleset",
+     "path": "lore/entry-2049.txt",
+     "campaign_id": "00000000-0000-4000-8000-000000000010",
+     "package": {
+      "id": "sylvia-gm.conformance.signal-static",
+      "version": "0.1.0",
+      "content_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d"
+     },
+     "content": "Lateindexneedle",
+     "visibility": "campaign_reference",
+     "precedence": "MCP mechanics and committed state override Ruleset prose"
+    }
+   }
+  },
+  {
+   "name": "the late entry",
+   "call": "read",
+   "arguments": {
+    "source": "ruleset",
+    "path": "lore/entry-2049.txt"
+   },
+   "outcome": {
+    "ok": {
+     "source": "ruleset",
+     "path": "lore/entry-2049.txt",
+     "campaign_id": "00000000-0000-4000-8000-000000000010",
+     "package": {
+      "id": "sylvia-gm.conformance.signal-static",
+      "version": "0.1.0",
+      "content_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d"
+     },
+     "content": "Lateindexneedle",
+     "visibility": "campaign_reference",
+     "precedence": "MCP mechanics and committed state override Ruleset prose"
+    }
+   }
+  },
+  {
+   "name": "the file that is not UTF-8",
+   "call": "read",
+   "arguments": {
+    "source": "ruleset",
+    "path": "lore/binary.txt"
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "command_rejected",
+    "message": "Campaign package reference is not UTF-8"
+   }
+  },
+  {
+   "name": "every entry, first page",
+   "call": "search",
+   "arguments": {
+    "query": "Reference",
+    "sources": [
+     "ruleset"
+    ],
+    "limit": 8,
+    "offset": 0
+   },
+   "outcome": {
+    "ok": {
+     "query": "Reference",
+     "sources": [
+      "ruleset"
+     ],
+     "campaign_revision": 4,
+     "unavailable_count": 1,
+     "unavailable_references": [
+      {
+       "source": "ruleset",
+       "path": "lore/binary.txt",
+       "code": "campaign_reference_not_utf8"
+      }
+     ],
+     "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+     "offset": 0,
+     "limit": 8,
+     "matches": [
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0000.txt",
+       "kind": "package_reference",
+       "label": "Entry 0000",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0000.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0001.txt",
+       "kind": "package_reference",
+       "label": "Entry 0001",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0001.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0002.txt",
+       "kind": "package_reference",
+       "label": "Entry 0002",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0002.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0003.txt",
+       "kind": "package_reference",
+       "label": "Entry 0003",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0003.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0004.txt",
+       "kind": "package_reference",
+       "label": "Entry 0004",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0004.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0005.txt",
+       "kind": "package_reference",
+       "label": "Entry 0005",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0005.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0006.txt",
+       "kind": "package_reference",
+       "label": "Entry 0006",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0006.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-0007.txt",
+       "kind": "package_reference",
+       "label": "Entry 0007",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-0007.txt"
+       }
+      }
+     ],
+     "truncated": true,
+     "next_offset": 8
+    }
+   }
+  },
+  {
+   "name": "every entry, a later page",
+   "call": "search",
+   "arguments": {
+    "query": "Reference",
+    "sources": [
+     "ruleset"
+    ],
+    "limit": 8,
+    "offset": 2040
+   },
+   "outcome": {
+    "ok": {
+     "query": "Reference",
+     "sources": [
+      "ruleset"
+     ],
+     "campaign_revision": 4,
+     "unavailable_count": 1,
+     "unavailable_references": [
+      {
+       "source": "ruleset",
+       "path": "lore/binary.txt",
+       "code": "campaign_reference_not_utf8"
+      }
+     ],
+     "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+     "offset": 2040,
+     "limit": 8,
+     "matches": [
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2040.txt",
+       "kind": "package_reference",
+       "label": "Entry 2040",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2040.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2041.txt",
+       "kind": "package_reference",
+       "label": "Entry 2041",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2041.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2042.txt",
+       "kind": "package_reference",
+       "label": "Entry 2042",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2042.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2043.txt",
+       "kind": "package_reference",
+       "label": "Entry 2043",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2043.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2044.txt",
+       "kind": "package_reference",
+       "label": "Entry 2044",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2044.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2045.txt",
+       "kind": "package_reference",
+       "label": "Entry 2045",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2045.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2046.txt",
+       "kind": "package_reference",
+       "label": "Entry 2046",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2046.txt"
+       }
+      },
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2047.txt",
+       "kind": "package_reference",
+       "label": "Entry 2047",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2047.txt"
+       }
+      }
+     ],
+     "truncated": true,
+     "next_offset": 2048
+    }
+   }
+  },
+  {
+   "name": "every source",
+   "call": "search",
+   "arguments": {
+    "query": "Lateindexneedle",
+    "sources": null,
+    "limit": 8,
+    "offset": 0
+   },
+   "outcome": {
+    "ok": {
+     "query": "Lateindexneedle",
+     "sources": [
+      "campaign_plan",
+      "campaign_setting",
+      "campaign_state",
+      "participant",
+      "ruleset"
+     ],
+     "campaign_revision": 4,
+     "unavailable_count": 1,
+     "unavailable_references": [
+      {
+       "source": "ruleset",
+       "path": "lore/binary.txt",
+       "code": "campaign_reference_not_utf8"
+      }
+     ],
+     "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+     "offset": 0,
+     "limit": 8,
+     "matches": [
+      {
+       "source": "ruleset",
+       "path": "lore/entry-2049.txt",
+       "kind": "package_reference",
+       "label": "Entry 2049",
+       "visibility": "campaign_reference",
+       "provenance": {
+        "campaign_id": "00000000-0000-4000-8000-000000000010",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "package_sha256": "1a2d30d6465bd759babb323f2f0186eea51a3a93371c2ab761b73d1d6bf8865d",
+        "source_path": "lore/entry-2049.txt"
+       }
+      }
+     ],
+     "truncated": false,
+     "next_offset": null
+    }
+   }
+  }
+ ]
+}
