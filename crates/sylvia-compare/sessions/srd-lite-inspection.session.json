@@ -1,0 +1,35 @@
+{
+  "name": "srd-lite-inspection",
+  "description": "The bundled SRD Lite candidate's complete inspection on a fresh profile (test_package_inspector_runtime): the candidates listed, SRD Lite inspected, shut down.",
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "steps": [
+    {
+      "method": "package_candidates",
+      "expect_ok": true,
+      "save": {
+        "srd": "/result/1/candidate_id"
+      }
+    },
+    {
+      "method": "inspect_package_candidate",
+      "expect_ok": true,
+      "params": {
+        "candidate_id": "${srd}"
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ],
+  "rules": {
+    "ignore_keys": [
+      "diagnostic_id"
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ]
+  }
+}
