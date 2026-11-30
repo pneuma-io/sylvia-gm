@@ -330,6 +330,9 @@ def run(scenario):
             name = op["op"]
             recorder.events = []
             extra = {}
+            if name == "files":
+                results.append({"op": name, "result": {"ok": prep.listing(folder)}, "events": []})
+                continue
             if name in ("fault", "clear_faults"):
                 disarm()
                 if name == "fault":
@@ -466,6 +469,38 @@ def scenarios():
            "ops": [*armed, {"op": "helper_apply", "launch": "exit"},
                    {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY},
                    {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY}]}
+    # The test audit's retirement faults (test_desktop_update_installed_retirement.py): the installed
+    # copy's old-only file is retired into the attempt folder by a verified copy, then unlinked.
+    stage = f"data/.application-updates/{OP}/attempts/{prep.ATTEMPT}"
+    old_only = f"{LIVE_NAME}/licenses/OLD-ONLY.md"
+    retained = f"{stage}/retired/licenses/OLD-ONLY.md"
+    keep = {"op": "recovery_rollback", "choice": "Keep current data"}
+    def retirement(name, faults, ops):
+        return {"name": f"installed fault: {name}", "distribution": "installed", "tree": encoded(installed_tree()),
+                "ops": [{"op": "new"}, {"op": "prepare"}, *([{"op": "fault", "faults": faults}] if faults else []),
+                        *ops]}
+    # Another volume: a rename from the installed copy into the attempt folder would fail with EXDEV.
+    yield retirement("retirement and rollback across volumes",
+                     [{"point": "installed.replace", "source": LIVE_NAME, "target": stage, "error": "exdev"}],
+                     [{"op": "apply"}, {"op": "apply"}, keep, keep, {"op": "recovery_verify"}, {"op": "files"}])
+    yield retirement("the source unlink fails once after the retained copy",
+                     [{"point": "installed.unlink", "target": old_only, "exact": True, "times": 1,
+                       "error": "permission"}],
+                     [{"op": "apply"}, {"op": "files"}, {"op": "apply"}, {"op": "files"}])
+    yield retirement("the source changes right after the verified copy",
+                     [{"point": "installed.replace", "target": retained, "exact": True,
+                       "after_write": [old_only, "manual change after verified copy"]}],
+                     [{"op": "apply"}, {"op": "files"}])
+    yield retirement("an existing retained manual file is kept", [],
+                     [{"op": "write", "path": retained, "b64": prep.b64(b"manual retained file")},
+                      {"op": "apply"}, {"op": "files"}])
+    yield retirement("no recovery space before the retirement copy",
+                     [{"point": "installed.disk_free", "target": stage, "exact": True, "free": 0}],
+                     [{"op": "apply"}, {"op": "files"}])
+    yield retirement("the retirement copy is interrupted once",
+                     [{"point": "installed.copy", "source": old_only, "exact": True, "times": 1,
+                       "partial": "partial copy"}],
+                     [{"op": "apply"}, {"op": "files"}, {"op": "clear_faults"}, {"op": "apply"}, {"op": "files"}])
     for field, value in [("Publisher", "another publisher"), ("InstallLocation", "C:/another-copy"),
                          ("ProductLocation", "C:/another-copy"), ("DisplayVersion", "0.4.1-99"),
                          ("UninstallString", "msiexec /x unrelated"), ("MainBinaryName", "another.exe"),

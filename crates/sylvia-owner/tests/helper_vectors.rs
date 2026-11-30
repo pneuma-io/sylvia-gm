@@ -397,6 +397,7 @@ fn run(scenario: &J, index: usize) -> J {
         let result = match name {
             "fault" => faults.arm(op, &root),
             "clear_faults" => faults.clear(),
+            "files" => json!({"ok": listing(&root)}),
             "new" => outcome(
                 PreparedUpdate::new(&data, &live, OP, ATTEMPT, &current, TARGET, &distribution, &ring).map(
                     |made| {
