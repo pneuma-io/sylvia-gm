@@ -737,6 +737,42 @@ def scenarios():
                        {"op": "recovery_rollback", "choice": "Keep current data"}, restore, {"op": "recovery_inspect"},
                        {"op": "files"}]}
 
+    # test_desktop_update_crash_recovery.py: an interruption at each publication point of an apply or a
+    # rollback, then a fresh process resumes. Python's test ends a child process there (os._exit); here a
+    # failure at the same point stands in for it, and the fresh objects resume from the files left.
+    journal = f"{stage}/replacement.json"
+    def publication(target, *, late, phase=None, point="replacement.replace"):
+        fault = {"point": point, "target": target, "exact": True, "late": late}
+        if phase:
+            fault["phase"] = phase
+        return fault
+    crash_points = [
+        ("apply", "the live executable, before", publication("app/Sylvia GM.exe", late=False)),
+        ("apply", "the live executable, after", publication("app/Sylvia GM.exe", late=True)),
+        ("apply", "a new-only file, after", publication("app/new/nested.lib", late=True)),
+        ("apply", "the retired old-only file, after",
+         publication(f"{stage}/retired/licenses/OLD-NOTICE.md", late=True)),
+        ("apply", "the journal, before", publication(journal, late=False, phase="awaiting_restart",
+                                                     point="replacement.atomic_receipt")),
+        ("apply", "the journal, after", publication(journal, late=True, phase="awaiting_restart",
+                                                    point="replacement.atomic_receipt")),
+        ("rollback", "the live executable, after", publication("app/Sylvia GM.exe", late=True)),
+        ("rollback", "a retained new-only file, after",
+         publication(f"{stage}/failed-new/new/nested.lib", late=True)),
+        ("rollback", "the journal, before", publication(journal, late=False, phase="rolled_back",
+                                                        point="replacement.atomic_receipt")),
+        ("rollback", "the journal, after", publication(journal, late=True, phase="rolled_back",
+                                                       point="replacement.atomic_receipt")),
+    ]
+    resume_rollback = [{"op": "new"}, {"op": "recovery_new"}, keep, keep, {"op": "files"}]
+    for action, where, fault in crash_points:
+        interrupted = ([{"op": "fault", "faults": [fault]}, {"op": "apply"}] if action == "apply" else
+                       [{"op": "apply"}, {"op": "recovery_new"}, {"op": "fault", "faults": [fault]}, keep])
+        resumed = ([{"op": "new"}, {"op": "apply"}, {"op": "apply"}, {"op": "files"}] if action == "apply" else [])
+        yield {"name": f"fault: {action} interrupted at {where}, then resumed", "tree": mixed,
+               "ops": [{"op": "new"}, {"op": "prepare"}, *interrupted, {"op": "files"}, {"op": "clear_faults"},
+                       *resumed, *resume_rollback]}
+
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))
 

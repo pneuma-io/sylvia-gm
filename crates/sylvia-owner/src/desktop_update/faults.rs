@@ -51,8 +51,12 @@ pub fn free_space(point: &str, path: &Path, actual: u64) -> u64 {
 
 /// `atomic_receipt(path, value)` behind the named check.
 pub fn receipt(point: &str, path: &Path, value: &sylvia_base::Json) -> sylvia_base::CodedResult<()> {
+    // A fault may name the phase of the receipt being written (the journal's `phase`).
+    #[cfg(feature = "fault-plan")]
+    let _phase = plan::Phase::set(value.get("phase").and_then(sylvia_base::Json::as_str));
     before(point, None, path).map_err(|error| super::storage::os_error(&error))?;
-    super::storage::atomic_receipt(path, value)
+    super::storage::atomic_receipt(path, value)?;
+    after(point, None, path).map_err(|error| super::storage::os_error(&error))
 }
 
 /// `os.replace(source, target)` behind the named check.
@@ -125,6 +129,9 @@ mod plan {
         /// Fail after the primitive has done its work (a lost acknowledgement).
         #[serde(default)]
         pub late: bool,
+        /// For a receipt point: match only a receipt whose `phase` is this.
+        #[serde(default)]
+        pub phase: Option<String>,
     }
 
     struct Entry {
@@ -134,6 +141,24 @@ mod plan {
     }
 
     static PLAN: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
+    /// The phase of the receipt being written, while its checks run.
+    static PHASE: Mutex<Option<String>> = Mutex::new(None);
+
+    /// Sets the receipt phase for its checks; dropping it clears the phase.
+    pub struct Phase;
+
+    impl Phase {
+        pub fn set(phase: Option<&str>) -> Self {
+            *PHASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = phase.map(str::to_owned);
+            Phase
+        }
+    }
+
+    impl Drop for Phase {
+        fn drop(&mut self) {
+            *PHASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        }
+    }
     static ARMED: Mutex<()> = Mutex::new(());
 
     /// An armed plan; dropping it clears the plan and lets the next test arm one.
@@ -185,7 +210,11 @@ mod plan {
                 }
             }
         };
-        fault.point == point && fits(&fault.source, source) && fits(&fault.target, Some(target))
+        let phase = fault.phase.as_ref().is_none_or(|wanted| {
+            PHASE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_deref()
+                == Some(wanted.as_str())
+        });
+        fault.point == point && phase && fits(&fault.source, source) && fits(&fault.target, Some(target))
     }
 
     fn error(kind: Option<&str>, point: &str) -> std::io::Error {

@@ -13,7 +13,8 @@ calls it, so it counts exactly the calls the Rust check of the same name sees:
 
 A fault is a dict with the same fields as `faults::Fault`: point, source/target (absolute paths,
 under the scenario's folder), exact, pass, times, error ("os", "permission", "exdev"), partial,
-after_write ([path, text]), free and late (fail after the primitive did its work). `arm(faults)` installs the plan and returns a function that
+after_write ([path, text]), free, late (fail after the primitive did its work) and phase (a
+receipt point matches only a receipt whose `phase` is this). `arm(faults)` installs the plan and returns a function that
 disarms it. This script is reference tooling for the port and is retired with the Python source.
 """
 
@@ -27,6 +28,7 @@ from pathlib import Path
 from sylvia_gm.application.desktop_update import checkpoint, drafts, installed, replacement, restart, storage
 
 _PLAN: list[dict] = []
+_PHASE: list = [None]  # the phase of the receipt being written, while its checks run
 
 
 def _plain(path) -> Path:
@@ -42,7 +44,9 @@ def _matches(fault, point, source, target) -> bool:
         filter_, path = _plain(filter_), _plain(path)
         return path == filter_ if fault.get("exact") else path.is_relative_to(filter_)
 
-    return fault["point"] == point and fits(fault.get("source"), source) and fits(fault.get("target"), target)
+    phase = fault.get("phase") is None or _PHASE[0] == fault["phase"]
+    return (fault["point"] == point and phase and fits(fault.get("source"), source)
+            and fits(fault.get("target"), target))
 
 
 def _error(kind, point):
@@ -135,8 +139,13 @@ def _wrap_receipt(module, point):
     original = module.atomic_receipt
 
     def receipt(path, value):
-        _before(point, None, path)
-        return original(path, value)
+        _PHASE[0] = value.get("phase") if isinstance(value, dict) else None
+        try:
+            _before(point, None, path)
+            original(path, value)
+            _after(point, None, path)
+        finally:
+            _PHASE[0] = None
 
     return original, receipt
 
