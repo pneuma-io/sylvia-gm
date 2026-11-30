@@ -16,6 +16,11 @@ Sections:
 - `large_installs`: the 24 other large repository archives, installed the same way by
   `large_package_archives_match_python` (ignored: run with --release -- --ignored).
 - `predicates`, `admissions`, `surfaces`, `rebinds`, `migrations`: the module's pure functions.
+  `publication` (lane 1 test audit, from lane 3): `tests/test_alpha_f3_package_publication.py`'s own
+  archives, installed: the canonical root across stored and deflated, reordered archives; duplicate,
+  non-finite, missing, extra, mismatched and aliased members refused; five invalid closures refused;
+  a four-package closure ordered deterministically; a manifest-governed synthetic identity. Each
+  records the archive's bytes and the install outcome with the candidate's lock.
   `surfaces` ends with `projected` cases: `test_surface_keyed_values`' tactical surface with a
   nested `keyed_values` query, admitted by `manifest_from_record` and projected in full.
 This script is reference tooling for the port and is retired with the Python source.
@@ -246,6 +251,86 @@ def install_outcome(archive: bytes) -> list:
     return ["ok", store.calls, candidate.closure_sha256]
 
 
+def publication_cases() -> list:
+    """`tests/test_alpha_f3_package_publication.py`'s archives (lane 1 test audit, from lane 3)."""
+    import unicodedata
+    import zipfile
+
+    sys.path.insert(0, str(ROOT))
+    from tests import test_alpha_f3_package_publication as f3
+
+    package = f3._clockwork()
+    record, files = package
+    canonical = canonical_json_bytes({"format": 1, "packages": [record]})
+    mismatched = json.loads(canonical)["packages"][0]
+    mismatched["files"][0]["sha256"] = "0" * 64
+    archives = {
+        "root-stored": f3._archive((package,), compression=zipfile.ZIP_STORED),
+        "root-deflated-reversed": f3._archive((package,), compression=zipfile.ZIP_DEFLATED, reverse_members=True),
+        "duplicate": f3._archive((package,), manifest_bytes=canonical.replace(b'{"format":1', b'{"format":1,"format":1', 1)),
+        "nonfinite": f3._archive((package,), manifest_bytes=canonical.replace(b'"format":1', b'"format":NaN', 1)),
+        "missing": f3._archive(((record, {}),)),
+        "extra": f3._archive((package,), extras=(("unindexed.bin", b"x"),)),
+        "mismatch": f3._archive(((mismatched, files),)),
+    }
+    for index, name in enumerate(("packages/synthetic.clockwork/../escape", "PACKAGES/SYNTHETIC.CLOCKWORK/data/clock.json",
+                                  "C:/private", "packages\\alias",
+                                  unicodedata.normalize("NFD", "packages/caf" + chr(9) + "/data"))):
+        archives[f"alias-{index}"] = f3._archive((package,), extras=((name, b"x"),))
+    dep_files = {"data/dep.json": b"{}"}
+    dep = f3._package_record("synthetic.dep", "1", dep_files, role="dependency")
+    missing = f3._clockwork(dependencies=({"namespace": "missing", "kind": "declarative-library",
+                                            "id": "synthetic.missing", "version": "1", "content_sha256": "f" * 64},))
+    cyclic = dict(dep)
+    cyclic["dependencies"] = [f3._dependency(cyclic, "self")]
+    cyclic["content_sha256"] = f3.content_root_for_record(cyclic)
+    peer = f3._package_record("synthetic.peer", "1", dep_files, role="primary")
+    zero_record, zero_files = f3._zero_capability_primary()
+    doubled = f3._clockwork(dependencies=(f3._dependency(dep, "same"), f3._dependency(dep, "same")))
+    for index, packages in enumerate(((missing,), ((cyclic, dep_files),), ((peer, dep_files), f3._clockwork()),
+                                      ((zero_record, zero_files), (dep, dep_files)), ((dep, dep_files), doubled))):
+        archives[f"closure-invalid-{index}"] = f3._archive(packages)
+    shared_files = {"data/shared.json": b'{"shared":true}'}
+    shared = f3._package_record("synthetic.shared", "1", shared_files, role="dependency")
+    left_files = {"data/left.json": b'{"left":true}'}
+    left = f3._package_record("synthetic.left", "1", left_files, role="dependency",
+                              dependencies=(f3._dependency(shared, "shared"),))
+    right_files = {"data/right.json": b'{"right":true}'}
+    right = f3._package_record("synthetic.right", "1", right_files, role="dependency",
+                               dependencies=(f3._dependency(shared, "shared"),))
+    primary_files = {"data/root.json": b'{"root":true}'}
+    primary = f3._package_record("synthetic.primary", "1", primary_files,
+                                 dependencies=(f3._dependency(left, "left"), f3._dependency(right, "right")))
+    archives["closure-ordered"] = f3._archive(((right, right_files), (shared, shared_files),
+                                               (primary, primary_files), (left, left_files)))
+    governed, governed_files = f3._clockwork()
+    governed["id"] = "synthetic.manifest-governed"
+    governed["content_sha256"] = f3.content_root_for_record({k: v for k, v in governed.items() if k != "content_sha256"})
+    archives["manifest-governed"] = f3._archive(((governed, governed_files),))
+
+    def outcome(archive: bytes) -> list:
+        store = Store()
+        try:
+            import io
+            candidate = install_package_archive(store, io.BytesIO(archive), install_id="install-1")
+        except Exception as error:  # every class is behaviour
+            return [*error_outcome(error), store.calls]
+        lock = [[e.package_id, e.version, e.sha256, e.role.value, e.load_order,
+                 [d.namespace for d in e.dependencies], list(e.capabilities)] for e in candidate.package_lock.entries]
+        return ["ok", store.calls, candidate.closure_sha256, lock]
+
+    cases = [{"label": label, "archive_hex": archive.hex(), "outcome": outcome(archive)} for label, archive in archives.items()]
+    by = {case["label"]: case["outcome"] for case in cases}
+    assert by["root-stored"][0] == "ok" and by["root-stored"][2:] == by["root-deflated-reversed"][2:]
+    assert all(by[label][0] != "ok" for label in by if label.startswith(("duplicate", "nonfinite", "missing", "extra",
+                                                                         "mismatch", "alias", "closure-invalid")))
+    assert [row[0] for row in by["closure-ordered"][3]] == ["synthetic.primary", "synthetic.left", "synthetic.shared",
+                                                             "synthetic.right"]
+    assert by["manifest-governed"][3][0][0] == "synthetic.manifest-governed"
+    assert by["manifest-governed"][3][0][6] == ["clockwork.counter"]
+    return cases
+
+
 def install_cases() -> list:
     cases = []
     for path in sorted(str(Path(p).relative_to(ROOT)).replace(chr(92), "/")
@@ -331,7 +416,7 @@ def projected_surface_cases() -> list:
     import dataclasses
 
     from sylvia_gm.domain.authority import thaw_json_value
-    from sylvia_gm.domain.package_library import manifest_from_record
+    from sylvia_gm.domain.package_library import content_root_for_record, manifest_from_record
 
     sys.path.insert(0, str(ROOT))
     from tests.test_surface_keyed_values import _source
@@ -345,6 +430,22 @@ def projected_surface_cases() -> list:
     names = ["identity", "capability", "title", "icon", "renderer", "source", "group", "order", "default_size",
              "minimum_size", "default_placement", "allowed_placements", "actions"]
     cases = []
+    # test_alpha_f3_package_publication: a surface sourced from the private campaign Plan is never
+    # projected to the player.
+    from tests.test_alpha_f3_package_publication import _clockwork
+    private, _ = _clockwork()
+    surface = dict(private["ui_surfaces"][0])
+    surface["source"] = {"kind": "campaign_plan", "path": ["campaign_plan", "objectives"]}
+    private["ui_surfaces"] = [surface]
+    private["content_sha256"] = content_root_for_record(private)
+    plan_manifest = manifest_from_record(private)
+    plan_spec = {name: plain(getattr(plan_manifest.ui_surfaces[0], name)) for name in names}
+    plan_projection = project_surfaces((), (surface_from(plan_spec),),
+                                       active_capabilities=frozenset(plan_manifest.capabilities))
+    assert plan_projection.ui_surfaces == () and plan_projection.ui_surface_ids == ()
+    cases.append({"active": sorted(plan_manifest.capabilities), "projected": plan_spec,
+                  "outcome": attempt(lambda: {"prompt_fragment_ids": [], "ui_surface_ids": [],
+                                              "bytes": projection_bytes(plan_projection).decode("utf-8")})})
     for nested in (False, True):
         surface = _surface()
         if nested:
@@ -418,7 +519,8 @@ def main() -> None:
     vectors = {"python": ".".join(sys.version.split()[0].split(".")[:2]), "srd": SRD, "small": SMALL,
                "installable": INSTALLABLE, "contracts": contract_cases(base), "installs": install_cases(), "predicates": predicates,
                "admissions": admissions, "surfaces": surfaces, "rebinds": rebinds, "migrations": migrations,
-               "predicate_specs": PREDICATES, "surface_specs": SURFACES, "large_installs": LARGE_INSTALLS}
+               "predicate_specs": PREDICATES, "surface_specs": SURFACES, "large_installs": LARGE_INSTALLS,
+               "publication": publication_cases()}
     OUTPUT.write_text(json.dumps(vectors, ensure_ascii=True, separators=(",", ":")) + NEWLINE, encoding="utf-8",
                       newline=NEWLINE)
     for section in ("contracts", "installs"):
