@@ -1,6 +1,6 @@
 # Python test-suite audit: lane 1
 
-Lane 1's share of the audit of Python's test suite against the Rust port (128 test files). The question for each file: does a Rust test, vector or comparison session reach every situation the Python tests reach? Where nothing did, the gap was closed with evidence generated from Python, and Rust was fixed wherever it answered differently.
+Lane 1's share of the audit of Python's test suite against the Rust port (130 test files). The question for each file: does a Rust test, vector or comparison session reach every situation the Python tests reach? Where nothing did, the gap was closed with evidence generated from Python, and Rust was fixed wherever it answered differently.
 
 ## Method
 
@@ -26,12 +26,12 @@ Lane 1's share of the audit of Python's test suite against the Rust port (128 te
 
 | Measure | Count |
 | --- | --- |
-| Groups covered | 263 |
+| Groups covered | 264 |
 | Groups not applicable | 10 |
 | Groups whose subject is another lane's | 4 |
-| Groups that were gaps | 59 |
-| Gaps found | 32 |
-| Gaps closed | 28 |
+| Groups that were gaps | 61 |
+| Gaps found | 34 |
+| Gaps closed | 30 |
 | Gaps partly closed (open parts named below) | 3 |
 | Gaps handed to another lane | 1 |
 | Gaps open | 0 |
@@ -74,8 +74,17 @@ Lane 1's share of the audit of Python's test suite against the Rust port (128 te
 | AE | closed | `test_required_character_completion` | The edited file's mistakes (`plan_snapshot_draft_vectors`, `reusable_participant_vectors` parses) and the completion publish from the launch context (session `required-completion-publish`). |
 | AF | closed | `test_reusable_library_deletion` | A scanner-held file during deletion restores the entry for an exact retry: `audit_library_files.rs` (Windows, real lock). |
 | AG | closed | `test_srd_starting_grants` | Second Wind bands, multiclass, Alert, schema bounds and duplicates: `character_state_vectors` `direct` and `schema` sets. |
-| AH | closed | `test_weekend_candidate` | `tests/weekend_candidate_lite.cjs` passes against the Rust `sylvia-gm --webui`, local and private HTTPS: `docs/rust-port/test-audit/run_weekend_candidate_rust.py` (run on Windows, 30 Nov). |
+| AH | closed | `test_weekend_candidate` | `tests/weekend_candidate_lite.cjs` runs against the Rust host, local and private HTTPS, in lane 5's browser sessions `weekend-candidate-local` and `weekend-candidate-private` (`crates/sylvia-compare/browser`, run by `check.sh`). It also passed in a separate run against `sylvia-gm --webui` on Windows, 30 Nov. |
 | AJ | closed | `test_alpha_manual_campaign_plan` | CRLF text gives the same SRD archive, the byte-exact MIT grant is refused against its descriptor (`audit_library_files.rs`), and `package_payload` keeps non-text bytes (`bundled_packages` unit test). |
+| AK | closed | `test_alpha_04_srd_source_authority` | The SRD Lite package record's identity, SRD 5.2.1 PDF hash and declarations path, with no legacy SRD path: `audit_bundled_content.rs`. |
+| AL | closed | `test_bundled_catalog_reuse` | A second library read answers from the first read's validated packages with the copied bundled sources deleted in between; caller edits to nested choices leave later reads and the Rift authority unchanged: `audit_bundled_content.rs`. |
+
+## Taken from lane 5
+
+At the manager's request (30 Nov), lane 1 took two owner-driving browser tests from lane 5's list. They still run only against Python's in-process fixtures; they will run against the Rust host as browser sessions in `crates/sylvia-compare/browser`:
+
+- **G-CJS-2**, `tests/frontend_campaign_rules_update.browser.cjs`: open.
+- **G-CJS-3**, `tests/frontend_saved_choice_commit.test.cjs`: open.
 
 ## Files
 
@@ -1032,3 +1041,16 @@ Owner-transport journeys; covered by composition, each piece proven separately:
 | Admitted reads stream bounded chunks (<= 64 KiB) with exact bytes and hash; changed archive bytes still need admission ("admission failed") | C | `sylvia-domain/tests/archive_vectors.rs` (chunked reads), `archive_handler_vectors` |
 | Many reads do not reparse the ZIP directory | NA | Python's shared parsed-directory cache (performance); no observable output |
 | Interleaved and concurrent streams stay independent; a closed stream refuses | NA | Python exposes open stream objects over one archive; Rust reads a member through one `read_chunks` call with no open handle to interleave |
+
+### test_alpha_04_srd_source_authority.py (1 test; from lane 5, 30 Nov)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| The shipped SRD Lite package record names SRD 5.2.1 by its PDF hash (`sylvia.srd-lite.bg3`, `source_sha256`, `content_declarations`) with no legacy `dnd-5e-srd` path | Gap AK (closed) | Found: Rust replays read the record's hash (`knowledge_read` `srd_runs`), but a regenerated vector would follow an edited record; nothing pinned the provenance itself. Closed by: see gap AK above. |
+
+### test_bundled_catalog_reuse.py (1 test; from lane 5, 30 Nov)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Each read returns caller-owned rows: editing a returned row, top-level or nested, leaves the next read unchanged | C | `content_catalog_vectors.rs` `run` edits the first row and clears the last, then compares the next read with the first, on all 7 cases |
+| Repeated reads reuse the bundled packages the first read validated (no rebuild), and the Rift authority is unchanged | Gap AL (closed) | Found: `BundledPackages` keeps them in `OnceLock`s, but no test showed a second read needing nothing rebuilt. Closed by: see gap AL above. |
