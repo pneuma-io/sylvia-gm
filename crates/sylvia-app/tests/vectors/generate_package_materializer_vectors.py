@@ -15,6 +15,10 @@ recorded by its SHA-256, length and closure; a failure by its class, text, diagn
 The `state_*` descriptor cases are `test_plan_state_admission`'s host contract: a required state
 declaration with and without `required_starting_state.v1`, a required one weakened to any object,
 a declaration without `starting_state_validation.v1`, and one whose schema is an external `$ref`.
+The `layout_*` scripts are `test_panel_starting_layout`'s authored panel layout: its compiled
+package written as a descriptor and files, admitted as authored, then with an invalid layout
+(a foreign panel, a panel twice, code, a ratio that is not a number), a surface that does not
+allow window placement, and no `panel_workspaces.v1` host feature, each refused at admission.
 File contents are written from `bases`: the small Ruleset source of the ruleset-source vectors,
 its compiled descriptor, and its compiled payloads.
 This script is reference tooling for the port and is retired with the Python source.
@@ -34,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(ROOT))
 
 from generate_ruleset_source_vectors import RIICHI, SMALL  # noqa: E402
 
@@ -43,6 +48,9 @@ from sylvia_gm.builder._package_materializer import (  # noqa: E402
     ruleset_install_id,
 )
 from sylvia_gm.builder._ruleset_source import compile_ruleset_source  # noqa: E402
+from sylvia_gm.domain.package_library import canonical_json_bytes  # noqa: E402
+from sylvia_gm.domain.panel_layout import PANEL_LAYOUT_PATH  # noqa: E402
+from tests.test_panel_starting_layout import compile_layout, starting_layout  # noqa: E402
 
 OUTPUT = Path(__file__).with_name("package_materializer_vectors.json")
 NEWLINE = chr(10)
@@ -152,6 +160,41 @@ def run(base: Path, steps: list) -> list:
     return recorded
 
 
+def layout_cases() -> dict:
+    """`test_panel_starting_layout`'s admission cases, as package-format drafts."""
+    draft = compile_layout(starting_layout()).draft
+
+    def case(record_change=None, layout_change=None):
+        record = json.loads(canonical_json_bytes(draft.record))
+        del record["content_kind"]
+        if record_change:
+            record_change(record)
+        payloads = {path: data.decode("utf-8") for path, data in draft.payloads.items()}
+        if layout_change:
+            layout = starting_layout()
+            layout_change(layout)
+            payloads[PANEL_LAYOUT_PATH] = canonical_json_bytes(layout).decode("utf-8")
+        steps = [{"op": "write", "path": f"{DRAFT}/package.json", "content": {"text": json.dumps(record)}}]
+        steps += [{"op": "write", "path": f"{DRAFT}/files/{path}", "content": {"text": text}}
+                  for path, text in payloads.items()]
+        return [*steps, {"op": "materialize"}]
+
+    def first(layout):
+        return layout["windows"][0]["tree"]["first"]
+
+    return {
+        "layout_admitted": case(),
+        "layout_foreign_panel": case(layout_change=lambda layout: first(layout).update(
+            panels=["campaign-settings"], active="campaign-settings")),
+        "layout_duplicate_panel": case(layout_change=lambda layout: layout.update(hidden=["map"])),
+        "layout_code": case(layout_change=lambda layout: first(layout).update(script="executeSomething()")),
+        "layout_bad_ratio": case(layout_change=lambda layout: layout["windows"][0]["tree"].update(ratio=True)),
+        "layout_docked_only": case(record_change=lambda record: record["ui_surfaces"][0].update(
+            allowed_placements=["docked"])),
+        "layout_no_host_feature": case(record_change=lambda record: record["compatibility"].update(requires=[])),
+    }
+
+
 def state_cases(descriptor_case) -> dict:
     """The required-state host contract on the small descriptor (lane 1 test audit, gap AC)."""
     requires = DESCRIPTOR["compatibility"]["requires"]
@@ -212,6 +255,7 @@ def scripts() -> dict:
         "descriptor_missing": descriptor_case([["delete", ["tools"], None]]),
         "descriptor_no_state": descriptor_case([["delete", ["state_schemas"], None]]),
         **state_cases(descriptor_case),
+        **layout_cases(),
         "descriptor_schema_hash": descriptor_case([["set", ["participant_artifacts", 0, "schema_sha256"], "0" * 64]]),
         "descriptor_list": [{"op": "write", "path": descriptor, "content": {"text": "[]"}}, {"op": "payloads", "path": files},
                             {"op": "materialize"}],
