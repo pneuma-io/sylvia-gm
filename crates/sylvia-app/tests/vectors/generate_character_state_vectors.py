@@ -14,7 +14,17 @@ Inputs:
   verified as placed, and verified after tampering; then mutations of its authored inputs;
 - a small synthetic declaration for edges SRD Lite does not reach (missing and null inputs,
   `rules` reads, parents, limits, arithmetic, rejections). One case is differences row 41
-  (merge results in creation calculations).
+  (merge results in creation calculations);
+- `direct` (SRD Lite's declaration on `test_srd_starting_grants`' own characters): Second Wind
+  across Fighter levels, a Fighter later in a multiclass list, a non-fighter, an authored
+  Second Wind and the Alert origin feat's initiative;
+- `schema` (`validate_parameters` on SRD Lite's participant schema): choices outside the
+  canonical bounds, duplicate proficiencies, repeatable and unsupported origin feats;
+- `contract` (`test_character_rules`' own contracts): read-only rule results projected into
+  creation and rechecked, and a false condition that skips its `rules` read;
+- `prepared` (`prepare_character_rules`): one admitted program checking changing states with
+  fresh table data (a caller's change to a result does not reach the next check), and an
+  effectful program refused before it runs.
 Outcomes are ["ok", value] or [class, message, code, diagnostics].
 This script is reference tooling for the port and is retired with the Python source.
 """
@@ -30,8 +40,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 
-from sylvia_gm.application.character_rules import campaign_character_state, verify_character_rules  # noqa: E402
+from sylvia_gm.application.bundled_packages import bundled_rift_participant_declaration  # noqa: E402
+from sylvia_gm.application.character_rules import (  # noqa: E402
+    campaign_character_state,
+    prepare_character_rules,
+    verify_character_rules,
+)
+from sylvia_gm.application.schema_admission import validate_parameters  # noqa: E402
 from sylvia_gm.application.initial_character_state import (  # noqa: E402
     initialize_campaign_character_state,
     materialize_initial_character_state,
@@ -40,6 +57,7 @@ from sylvia_gm.application.initial_character_state import (  # noqa: E402
 )
 from sylvia_gm.domain.authority import thaw_json_value  # noqa: E402
 from sylvia_gm.domain.package_library import ParticipantArtifactDeclaration, manifest_from_record  # noqa: E402
+from tests.test_reusable_participants import _participant, _starting_state  # noqa: E402
 
 OUTPUT = Path(__file__).with_name("character_state_vectors.json")
 SRD = "rulesets/srd-lite/package-record.json"
@@ -172,6 +190,143 @@ SYNTHETIC_INPUTS = [
 ]
 
 
+def schema_outcome(call):
+    """`outcome` with the validation issues a schema refusal carries."""
+    result = outcome(call)
+    if result[0] == "ok":
+        return result
+    try:
+        call()
+    except Exception as error:  # the same refusal again, for its issues
+        return [*result, [item.as_payload() for item in getattr(error, "validation_issues", ())]]
+
+
+def srd_character(name, **changes):
+    """`test_srd_starting_grants._complete`'s inputs: subclasses at level 3, a Champion's second
+    fighting style at Fighter 7, and the authored state without the Ruleset-owned Second Wind."""
+    participant = {**_participant(name), **changes}
+    if participant.get("fighting_styles") is None:
+        participant.pop("fighting_styles", None)
+    participant["subclasses"] = {row["id"]: {"fighter": "champion", "rogue": "thief"}[row["id"]]
+                                 for row in participant["classes"] if row["level"] >= 3}
+    if any(row["id"] == "fighter" and row["level"] >= 7 for row in participant["classes"]):
+        participant["fighting_styles"] = [*participant["fighting_styles"],
+                                          {"source": "champion", "style": "great_weapon_fighting"}]
+    authored = _starting_state()
+    authored["resources"].pop("second_wind", None)
+    authored["resource_maxima"].pop("second_wind", None)
+    return participant, authored
+
+
+def direct_inputs():
+    inputs = []
+    for level in (1, 4, 10, 20):
+        inputs.append((f"fighter {level}", *srd_character(
+            "Custom Fighter", level=level, classes=[{"id": "fighter", "level": level}])))
+    inputs.append(("multiclass", *srd_character(
+        "Multiclass Fighter", level=10, classes=[{"id": "rogue", "level": 6}, {"id": "fighter", "level": 4}])))
+    inputs.append(("rogue", *srd_character("Custom Rogue", fighting_styles=None, classes=[{"id": "rogue", "level": 1}])))
+    participant, authored = srd_character("Custom Fighter")
+    authored["resources"]["second_wind"] = 1
+    inputs.append(("authored second wind", participant, authored))
+    for level in (1, 5, 20):
+        inputs.append((f"alert {level}", *srd_character(
+            "Synthetic Alert character", level=level, classes=[{"id": "fighter", "level": level}],
+            origin_feats=["alert"])))
+    return inputs
+
+
+def schema_inputs():
+    inputs = [("valid", _participant("Custom Fighter"))]
+    for label, change in [("level 21", {"level": 21}), ("no classes", {"classes": []}),
+                          ("21 classes", {"classes": [{"id": "fighter", "level": 1}] * 21}),
+                          ("class level 21", {"classes": [{"id": "fighter", "level": 21}]})]:
+        inputs.append((label, {**_participant("Custom Fighter"), **change}))
+    for field, value in [("skill_proficiencies", "perception"), ("tool_proficiencies", "smiths_tools"),
+                         ("weapon_proficiencies", "martial_weapons"), ("weapon_masteries", "longsword"),
+                         ("saving_throw_proficiencies", "strength")]:
+        inputs.append((f"duplicate {field}", {**_participant("Synthetic duplicate grant"), field: [value, value]}))
+    inputs.append(("repeatable feat", {**_participant("Synthetic repeatable feat"), "origin_feats": ["skilled", "skilled"]}))
+    for label, feats in [("no feat", None), ("empty feats", []), ("unknown feat", ["not_an_srd_origin_feat"])]:
+        participant = _participant("Synthetic unknown feat")
+        if feats is None:
+            participant.pop("origin_feats")
+        else:
+            participant["origin_feats"] = feats
+        inputs.append((label, participant))
+    return inputs
+
+
+def rank_program():
+    return {
+        "description": "Choose a rank no greater than the declared maximum.",
+        "definitions": {"limits": {"rank": {"maximum": 3}}},
+        "effects": [
+            {"table_lookup": {"table": "definitions.limits", "key": "'rank'", "required": True}, "store_as": "_limit"},
+            {"require": {"condition": "participant.rank <= _limit.maximum",
+                         "error": "Choose a rank at or below the maximum."}},
+        ],
+    }
+
+
+def contract_specs():
+    projected = rank_program()
+    projected["effects"].append({"set": {"field": "_charge", "value": "participant.rank * 2"}})
+    base = {"kind": "player_character", "schema_id": "pneuma.rules.character.v1", "schema_sha256": "0" * 64,
+            "schema": {"type": "object"}}
+    return [
+        ("projected", {**base, "entity_state_schema": {
+            "type": "object", "properties": {"charge": {"type": "integer"}}, "required": ["charge"],
+            "additionalProperties": False},
+            "initial_state_calculations": [{"set": {"field": "charge", "value": "rules._charge"}}],
+            "initial_state_validation": projected}, [({"rank": 3}, {}), ({"rank": 4}, {})]),
+        ("false condition", {**base, "entity_state_schema": {
+            "type": "object", "properties": {"charge": {"type": "integer"}, "optional": {"type": "integer"}},
+            "required": ["charge"], "additionalProperties": False},
+            "initial_state_calculations": [
+                {"condition": "false", "set": {"field": "optional", "value": "rules._missing"}},
+                {"set": {"field": "charge", "value": "6"}}],
+            "initial_state_validation": {
+                "description": "Validate after the ordinary charge calculation.", "definitions": {},
+                "effects": [{"require": {"condition": "state.charge == 6", "error": "Charge required."}}]}},
+         [({}, {})]),
+    ]
+
+
+def prepared_cases():
+    aliased = {
+        "description": "Check every state using fresh local table data.",
+        "definitions": {"lists": {"seed": [0]}},
+        "effects": [
+            {"table_lookup": {"table": "definitions.lists", "key": "'seed'", "required": True}, "store_as": "_items"},
+            {"list_push": {"list": "_items", "value": "state.charge"}},
+            {"require": {"condition": "state.charge <= participant.rank", "error": "Charge exceeds rank."}},
+            {"set": {"field": "_charge", "value": "state.charge * 2"}},
+        ],
+    }
+    effectful = rank_program()
+    effectful["effects"].append({"set": {"field": "state.charge", "value": "99"}})
+    cases = []
+    for name, program, states in [("aliased tables", aliased, [{"charge": 1}, {"charge": 2}, {"charge": 1}, {"charge": 4}]),
+                                  ("effectful", effectful, [{"charge": 1}])]:
+        before = copy.deepcopy(program)
+        prepared = outcome(lambda: prepare_character_rules({"rank": 3}, program) and None)
+        checks = []
+        if prepared[0] == "ok":
+            check = prepare_character_rules({"rank": 3}, program)
+            for state in states:
+                checks.append(outcome(lambda: check(state)))
+                try:
+                    # A caller's change to a returned list must not reach the next check.
+                    check(state)["_items"].append(99)
+                except Exception:  # a refused state returns nothing to change
+                    pass
+        assert program == before
+        cases.append({"set": "prepared", "name": name, "participant": {"rank": 3}, "program": program,
+                      "states": states, "prepare": prepared, "checks": checks})
+    return cases
+
+
 def declaration_of(spec):
     return ParticipantArtifactDeclaration(
         kind=spec["kind"], schema_id=spec["schema_id"], schema_sha256=spec["schema_sha256"], schema=spec["schema"],
@@ -245,6 +400,20 @@ def main() -> None:
             if name == "merge":
                 case["row"] = "NEXT"
             cases.append(case)
+    # The bundled Rift declaration is SRD Lite's own player-character declaration.
+    assert bundled_rift_participant_declaration() == declaration
+    for label, participant, authored in direct_inputs():
+        cases.append({"set": "direct", "label": label, "participant": participant, "authored": authored,
+                      **run_set(declaration, participant, authored, campaign_states)})
+    schema = thaw_json_value(declaration.schema)
+    for label, participant in schema_inputs():
+        cases.append({"set": "schema", "label": label, "participant": participant,
+                      "outcome": schema_outcome(lambda: validate_parameters(participant, schema))})
+    for name, spec, inputs in contract_specs():
+        for index, (participant, authored) in enumerate(inputs):
+            cases.append({"set": "contract", "name": name, "spec": spec, "participant": participant,
+                          "authored": authored, **run_set(declaration_of(spec), participant, authored, [{}])})
+    cases.extend(prepared_cases())
     vectors = {"python": ".".join(sys.version.split()[0].split(".")[:2]), "srd": SRD, "starters": STARTERS,
                "campaign_states": campaign_states, "synthetic": SYNTHETIC, "synthetic_edits": SYNTHETIC_EDITS,
                "synthetic_inputs": [[participant, authored] for participant, authored in SYNTHETIC_INPUTS],
@@ -253,7 +422,7 @@ def main() -> None:
     OUTPUT.write_text(text, encoding="utf-8", newline=chr(10))
     kinds = {}
     for case in cases:
-        for key in ("materialize", "verify", "rules", "placed"):
+        for key in ("materialize", "verify", "rules", "placed", "outcome", "prepare"):
             if key in case:
                 result = case[key]
                 label = key + ": " + ("ok" if result[0] == "ok" else f"{result[0]} {result[2]}")
