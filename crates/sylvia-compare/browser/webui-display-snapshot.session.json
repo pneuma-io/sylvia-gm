@@ -1,0 +1,168 @@
+{
+  "name": "webui-display-snapshot",
+  "description": "The browser's display snapshot (test_webui_delivery_boundaries.py): the scripted owner returns a full snapshot with game state, participants, actions, events and turns; the host passes on only the campaign metadata, and asks the owner once. Python's WebUI host cannot start another owner, so the expected values are Python's tests'.",
+  "webui": true,
+  "scripted_owner": {
+    "rules": [
+      {
+        "method": "display_snapshot",
+        "do": "answer",
+        "result": {
+          "campaign_id": "synthetic",
+          "display_name": "Synthetic",
+          "lifecycle": "active",
+          "writer": "dm",
+          "revision": 7,
+          "package_lock": {
+            "entries": []
+          },
+          "state": {
+            "example.world": {
+              "hidden_node": "private-awareness"
+            }
+          },
+          "participants": [
+            {
+              "data": {
+                "secret": "private-awareness"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "parameters": {
+                "node": "hidden_node"
+              }
+            }
+          ],
+          "events": [
+            {
+              "safe_payload": {
+                "parameters": {
+                  "node": "hidden_node"
+                }
+              }
+            }
+          ],
+          "turns": [
+            {
+              "private": "private-awareness"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Sec-Fetch-Site",
+            "none"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "navigate"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "document"
+          ]
+        ]
+      },
+      "save_cookie": true
+    },
+    {
+      "id": "snapshot",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "snapshot",
+          "method": "display_snapshot",
+          "params": {
+            "campaignId": "synthetic"
+          }
+        }
+      },
+      "expect": {
+        "/status": 200,
+        "/json": {
+          "ok": true,
+          "result": {
+            "campaign_id": "synthetic",
+            "display_name": "Synthetic",
+            "lifecycle": "active",
+            "writer": "dm",
+            "revision": 7,
+            "package_lock": {
+              "entries": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "owner_log": {
+        "method": "display_snapshot",
+        "count": 1
+      }
+    },
+    {
+      "id": "stop",
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {}
+      },
+      "expect": {
+        "/status": 200,
+        "/json": {
+          "ok": true,
+          "result": {
+            "status": "closed"
+          }
+        }
+      }
+    }
+  ]
+}
