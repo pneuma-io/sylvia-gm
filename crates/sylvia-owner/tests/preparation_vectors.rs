@@ -133,6 +133,13 @@ fn run(scenario: &J, index: usize) -> J {
                     .and_then(|store| store.save(OP, op["phase"].as_str().unwrap(), Some(NEW), None))
                     .map(|()| J::Null),
             ),
+            "write_fill" => {
+                let path = root.join(op["path"].as_str().unwrap());
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                let byte = hex::decode(op["byte"].as_str().unwrap()).unwrap()[0];
+                std::fs::write(path, vec![byte; op["count"].as_u64().unwrap() as usize]).unwrap();
+                json!({"ok": null})
+            }
             "write" => {
                 let path = root.join(op["path"].as_str().unwrap());
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
