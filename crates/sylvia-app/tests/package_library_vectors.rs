@@ -304,9 +304,18 @@ fn package_library_matches_python() {
         vectors["surface_specs"].as_array().unwrap().iter().map(surface).collect();
     for case in vectors["surfaces"].as_array().unwrap() {
         let active = strings(&case["active"]);
-        let result = match case.get("extra") {
-            Some(extra) => project_surfaces(&[], &[surface(extra)], &active).map(|_| Json::Null),
-            None => project_surfaces(&specs[..3], &specs, &active).map(|projection| {
+        let result = match (case.get("extra"), case.get("projected")) {
+            (Some(extra), _) => project_surfaces(&[], &[surface(extra)], &active).map(|_| Json::Null),
+            (None, Some(projected)) => {
+                project_surfaces(&[], &[surface(projected)], &active).map(|projection| {
+                    json!({
+                        "prompt_fragment_ids": projection.prompt_fragment_ids,
+                        "ui_surface_ids": projection.ui_surface_ids,
+                        "bytes": String::from_utf8(projection_bytes(&projection)).unwrap(),
+                    })
+                })
+            }
+            (None, None) => project_surfaces(&specs[..3], &specs, &active).map(|projection| {
                 json!({
                     "prompt_fragment_ids": projection.prompt_fragment_ids,
                     "ui_surface_ids": projection.ui_surface_ids,
