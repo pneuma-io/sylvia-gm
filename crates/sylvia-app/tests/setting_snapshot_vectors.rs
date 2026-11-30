@@ -102,6 +102,8 @@ fn snapshots_and_setting_drafts_match_python() {
     }
     let original = record["ids"]["original"].as_str().unwrap();
     let riichi = record["ids"]["riichi"].as_str().unwrap();
+    // Candidates the later steps install, by install id.
+    let mut late = std::collections::BTreeMap::new();
     let mut failures = Vec::new();
     for (index, step) in record["snapshots"].as_array().unwrap().iter().enumerate() {
         let name = step["name"].as_str().unwrap();
@@ -131,6 +133,44 @@ fn snapshots_and_setting_drafts_match_python() {
                     .map(|materialized| materialized_payload(&materialized)),
                 )
             }
+            "install" => {
+                let install_id = step["install_id"].as_str().unwrap();
+                let archive = std::fs::read(kept.join(format!("{install_id}.archive"))).unwrap();
+                let candidate =
+                    sylvia_app::package_library::install_package_archive(&store, &archive, install_id)
+                        .unwrap();
+                let installed = serde_json::json!([candidate.candidate_id(), candidate.closure_sha256()]);
+                late.insert(install_id.to_owned(), candidate.candidate_id().to_owned());
+                serde_json::json!({ "ok": installed })
+            }
+            "select_revised" => {
+                // `test_rules_update_retains_shared_world_dependency_once`: the Setting also names
+                // the update's support package; `conflicting` changes that support's local copy.
+                write_files(&workspace, &step["files"]);
+                let candidate = &late[step["install_id"].as_str().unwrap()];
+                let mut drafts = retained_package_drafts(&store, candidate, true).unwrap();
+                let support =
+                    drafts.iter().position(|draft| draft.record["content_kind"] == "support").unwrap();
+                let dependency = serde_json::json!({
+                    "id": drafts[support].record["id"],
+                    "version": drafts[support].record["version"],
+                    "namespace": "world_manual",
+                    "kind": "reference",
+                });
+                for draft in &mut drafts {
+                    if draft.record["content_kind"] == "campaign_setting" {
+                        draft.record["dependencies"].as_array_mut().unwrap().push(dependency.clone());
+                    }
+                }
+                if step["conflicting"] == true {
+                    drafts[support].payloads =
+                        vec![("manual.md".into(), b"A conflicting local world manual.".to_vec())];
+                }
+                outcome(
+                    select_snapshot_sources(&store, &workspace, &workspace.join("draft"), drafts)
+                        .map(|drafts| drafts_payload(&drafts)),
+                )
+            }
             "check" => {
                 write_files(&workspace, &step["files"]);
                 outcome(
@@ -145,7 +185,7 @@ fn snapshots_and_setting_drafts_match_python() {
                     .map(Json::Object),
                 )
             }
-            _ => {
+            "select" => {
                 write_files(&workspace, &step["files"]);
                 let with_setting = retained_package_drafts(&store, original, true).unwrap();
                 outcome(
@@ -153,6 +193,7 @@ fn snapshots_and_setting_drafts_match_python() {
                         .map(|drafts| drafts_payload(&drafts)),
                 )
             }
+            other => panic!("no snapshot op {other}"),
         };
         if let Some(difference) = json_difference(&got, &step["outcome"]) {
             failures.push(format!("{name}: {difference}"));

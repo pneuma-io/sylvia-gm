@@ -2478,6 +2478,1142 @@
      }
     ]
    }
+  },
+  {
+   "name": "install new-source-ruleset",
+   "op": "install",
+   "install_id": "new-source-ruleset",
+   "outcome": {
+    "ok": [
+     "candidate-new-source-ruleset",
+     "0029f61e9ba36be6a1f8a0aa94181070d4b3fa1b776c039111c31e77bbcfe82c"
+    ]
+   }
+  },
+  {
+   "name": "install new-source-setting",
+   "op": "install",
+   "install_id": "new-source-setting",
+   "outcome": {
+    "ok": [
+     "candidate-new-source-setting",
+     "ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d"
+    ]
+   }
+  },
+  {
+   "name": "install different-setting-source",
+   "op": "install",
+   "install_id": "different-setting-source",
+   "outcome": {
+    "ok": [
+     "candidate-different-setting-source",
+     "39bd43853222d9937d8fe054fa939be1836a439ee496111e639dd810aae30f6d"
+    ]
+   }
+  },
+  {
+   "name": "adopt ruleset from foreign candidate",
+   "op": "select",
+   "files": {
+    "draft/ruleset-source.json": "{\"candidate_id\": \"candidate-different-setting-source\", \"expected_closure_sha256\": \"39bd43853222d9937d8fe054fa939be1836a439ee496111e639dd810aae30f6d\"}"
+   },
+   "outcome": {
+    "ok": [
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.consequence",
+        "signal-static.programs",
+        "signal-static.resolve"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "ruleset",
+       "dependencies": [
+        {
+         "id": "local.signal-manual",
+         "kind": "reference",
+         "namespace": "manual",
+         "version": "1.0.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-static",
+       "metadata": {
+        "label": "Signal and Static RULE-005 Conformance"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [
+        {
+         "entity_state_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "stress": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress"
+          ],
+          "type": "object"
+         },
+         "initial_state_calculations": [],
+         "kind": "operator",
+         "schema": {
+          "$id": "signal.operator.v1",
+          "additionalProperties": false,
+          "properties": {
+           "callsign": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "rank": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "callsign"
+          ],
+          "type": "object"
+         },
+         "schema_id": "signal.operator.v1",
+         "schema_sha256": "d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e"
+        }
+       ],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c"
+       },
+       "role": "primary",
+       "tools": [
+        {
+         "capability": "signal-static.resolve",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "pressure": {
+            "type": "integer"
+           },
+           "skill": {
+            "enum": [
+             "intrusion",
+             "field_medicine"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "skill",
+           "pressure"
+          ],
+          "type": "object"
+         },
+         "name": "resolve_intrusion",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "charge_spent": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "progress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "stress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "wounds": {
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress",
+           "wounds",
+           "charge_spent",
+           "progress"
+          ],
+          "type": "object"
+         },
+         "name": "apply_operation_cost",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.programs",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "amount": {
+            "minimum": 1,
+            "type": "integer"
+           },
+           "program": {
+            "enum": [
+             "ghost_route",
+             "signal_boost"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "program",
+           "amount"
+          ],
+          "type": "object"
+         },
+         "name": "run_program",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         },
+         "name": "source_ping",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        }
+       ],
+       "ui_surfaces": [
+        {
+         "actions": [
+          {
+           "id": "boost-signal",
+           "intent": "run_program",
+           "label": "Boost signal",
+           "params": {
+            "amount": 1,
+            "program": "signal_boost"
+           }
+          }
+         ],
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "capability": "signal-static.consequence",
+         "default_placement": "docked",
+         "default_size": 180,
+         "group": null,
+         "icon": "\u00e2\u2014\u2021",
+         "id": "signal-static-status",
+         "minimum_size": 96,
+         "order": 10,
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "sylvia-gm.conformance.signal-static"
+         },
+         "title": "Operation status"
+        }
+       ],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "9d7d9bb81d97b20f64d07037666143c6835f75f6f669513f4a5bc8efed8b6895"
+       ],
+       [
+        "runtime/ruleset.yaml",
+        "704f307e02884546685436f1239b5729d4571e920aad04f8d4d2b4380335d4c6"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "support",
+       "dependencies": [],
+       "id": "local.signal-manual",
+       "metadata": {
+        "label": "Signal Manual"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "Local Builder",
+        "source_sha256": "30d71103091a03aabd4ce7ad863f3c9ae042ee2cb373b66a069585e5fc997585"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "1.0.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "db9468578e85e75c8d0715fd5e229cdb8d920063f096acbb4988188fd24d0421"
+       ],
+       [
+        "manual.md",
+        "61562788c7afaa5e2ebc5b92cc141511af4aa13fc1b98c9afaa9a9ae1c4cc1a1"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.setting"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "dependencies": [
+        {
+         "namespace": "ruleset_snapshot",
+         "kind": "ruleset_snapshot",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.2.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-setting",
+       "metadata": {
+        "label": "Signal and Static Conformance Setting"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "0.1.0",
+       "content_kind": "campaign_setting"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "characters/operator.md",
+        "f41e598a280a51e3d72b8025dbe619152792fc9ece32b494635ae0eda8b672a8"
+       ],
+       [
+        "content/content-declarations.json",
+        "be3efe65541a73f55e12f085c576753e71eeccfb81065941cdb3bc4d9baf37b6"
+       ],
+       [
+        "locations/relay.md",
+        "fce594800fab94fd94543cc8ba57fe731db66e2557a15feb646f79f5bd1a772f"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "foreign candidate as setting source",
+   "op": "select",
+   "files": {
+    "draft/setting-source.json": "{\"candidate_id\": \"candidate-different-setting-source\", \"expected_closure_sha256\": \"39bd43853222d9937d8fe054fa939be1836a439ee496111e639dd810aae30f6d\"}"
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Source update must retain the logical Setting",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "setting source update",
+   "op": "select",
+   "files": {
+    "draft/setting-source.json": "{\"candidate_id\": \"candidate-new-source-setting\", \"expected_closure_sha256\": \"ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d\"}"
+   },
+   "outcome": {
+    "ok": [
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.consequence",
+        "signal-static.programs",
+        "signal-static.resolve"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "ruleset",
+       "dependencies": [
+        {
+         "id": "local.signal-manual",
+         "kind": "reference",
+         "namespace": "manual",
+         "version": "1.0.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-static",
+       "metadata": {
+        "label": "Signal and Static RULE-005 Conformance"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [
+        {
+         "entity_state_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "stress": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress"
+          ],
+          "type": "object"
+         },
+         "initial_state_calculations": [],
+         "kind": "operator",
+         "schema": {
+          "$id": "signal.operator.v1",
+          "additionalProperties": false,
+          "properties": {
+           "callsign": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "rank": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "callsign"
+          ],
+          "type": "object"
+         },
+         "schema_id": "signal.operator.v1",
+         "schema_sha256": "d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e"
+        }
+       ],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c"
+       },
+       "role": "primary",
+       "tools": [
+        {
+         "capability": "signal-static.resolve",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "pressure": {
+            "type": "integer"
+           },
+           "skill": {
+            "enum": [
+             "intrusion",
+             "field_medicine"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "skill",
+           "pressure"
+          ],
+          "type": "object"
+         },
+         "name": "resolve_intrusion",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "charge_spent": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "progress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "stress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "wounds": {
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress",
+           "wounds",
+           "charge_spent",
+           "progress"
+          ],
+          "type": "object"
+         },
+         "name": "apply_operation_cost",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.programs",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "amount": {
+            "minimum": 1,
+            "type": "integer"
+           },
+           "program": {
+            "enum": [
+             "ghost_route",
+             "signal_boost"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "program",
+           "amount"
+          ],
+          "type": "object"
+         },
+         "name": "run_program",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         },
+         "name": "source_ping",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        }
+       ],
+       "ui_surfaces": [
+        {
+         "actions": [
+          {
+           "id": "boost-signal",
+           "intent": "run_program",
+           "label": "Boost signal",
+           "params": {
+            "amount": 1,
+            "program": "signal_boost"
+           }
+          }
+         ],
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "capability": "signal-static.consequence",
+         "default_placement": "docked",
+         "default_size": 180,
+         "group": null,
+         "icon": "\u00e2\u2014\u2021",
+         "id": "signal-static-status",
+         "minimum_size": 96,
+         "order": 10,
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "sylvia-gm.conformance.signal-static"
+         },
+         "title": "Operation status"
+        }
+       ],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "9d7d9bb81d97b20f64d07037666143c6835f75f6f669513f4a5bc8efed8b6895"
+       ],
+       [
+        "runtime/ruleset.yaml",
+        "704f307e02884546685436f1239b5729d4571e920aad04f8d4d2b4380335d4c6"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "support",
+       "dependencies": [],
+       "id": "local.signal-manual",
+       "metadata": {
+        "label": "Signal Manual"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "Local Builder",
+        "source_sha256": "30d71103091a03aabd4ce7ad863f3c9ae042ee2cb373b66a069585e5fc997585"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "1.0.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "db9468578e85e75c8d0715fd5e229cdb8d920063f096acbb4988188fd24d0421"
+       ],
+       [
+        "manual.md",
+        "61562788c7afaa5e2ebc5b92cc141511af4aa13fc1b98c9afaa9a9ae1c4cc1a1"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.setting"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "campaign_setting",
+       "dependencies": [
+        {
+         "id": "sylvia-gm.conformance.signal-static",
+         "kind": "ruleset_snapshot",
+         "namespace": "ruleset_snapshot",
+         "version": "0.2.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-setting",
+       "metadata": {
+        "label": "Signal and Static Conformance Setting"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "characters/operator.md",
+        "f41e598a280a51e3d72b8025dbe619152792fc9ece32b494635ae0eda8b672a8"
+       ],
+       [
+        "content/content-declarations.json",
+        "be3efe65541a73f55e12f085c576753e71eeccfb81065941cdb3bc4d9baf37b6"
+       ],
+       [
+        "locations/relay.md",
+        "a86db68ec3ed5a55e4b8e71af08143996e03b5530ec83636c44a37df3e4a7e0b"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "shared dependency once",
+   "op": "select_revised",
+   "install_id": "new-source-setting",
+   "conflicting": false,
+   "files": {
+    "draft/ruleset-source.json": "{\"candidate_id\": \"candidate-new-source-setting\", \"expected_closure_sha256\": \"ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d\"}"
+   },
+   "outcome": {
+    "ok": [
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.consequence",
+        "signal-static.programs",
+        "signal-static.resolve"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "ruleset",
+       "dependencies": [
+        {
+         "id": "local.signal-manual",
+         "kind": "reference",
+         "namespace": "manual",
+         "version": "1.0.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-static",
+       "metadata": {
+        "label": "Signal and Static RULE-005 Conformance"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [
+        {
+         "entity_state_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "stress": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress"
+          ],
+          "type": "object"
+         },
+         "initial_state_calculations": [],
+         "kind": "operator",
+         "schema": {
+          "$id": "signal.operator.v1",
+          "additionalProperties": false,
+          "properties": {
+           "callsign": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "rank": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "callsign"
+          ],
+          "type": "object"
+         },
+         "schema_id": "signal.operator.v1",
+         "schema_sha256": "d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e"
+        }
+       ],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c"
+       },
+       "role": "primary",
+       "tools": [
+        {
+         "capability": "signal-static.resolve",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "pressure": {
+            "type": "integer"
+           },
+           "skill": {
+            "enum": [
+             "intrusion",
+             "field_medicine"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "skill",
+           "pressure"
+          ],
+          "type": "object"
+         },
+         "name": "resolve_intrusion",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "charge_spent": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "progress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "stress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "wounds": {
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress",
+           "wounds",
+           "charge_spent",
+           "progress"
+          ],
+          "type": "object"
+         },
+         "name": "apply_operation_cost",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.programs",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "amount": {
+            "minimum": 1,
+            "type": "integer"
+           },
+           "program": {
+            "enum": [
+             "ghost_route",
+             "signal_boost"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "program",
+           "amount"
+          ],
+          "type": "object"
+         },
+         "name": "run_program",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         },
+         "name": "source_ping",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        }
+       ],
+       "ui_surfaces": [
+        {
+         "actions": [
+          {
+           "id": "boost-signal",
+           "intent": "run_program",
+           "label": "Boost signal",
+           "params": {
+            "amount": 1,
+            "program": "signal_boost"
+           }
+          }
+         ],
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "capability": "signal-static.consequence",
+         "default_placement": "docked",
+         "default_size": 180,
+         "group": null,
+         "icon": "\u00e2\u2014\u2021",
+         "id": "signal-static-status",
+         "minimum_size": 96,
+         "order": 10,
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "sylvia-gm.conformance.signal-static"
+         },
+         "title": "Operation status"
+        }
+       ],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "9d7d9bb81d97b20f64d07037666143c6835f75f6f669513f4a5bc8efed8b6895"
+       ],
+       [
+        "runtime/ruleset.yaml",
+        "704f307e02884546685436f1239b5729d4571e920aad04f8d4d2b4380335d4c6"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "support",
+       "dependencies": [],
+       "id": "local.signal-manual",
+       "metadata": {
+        "label": "Signal Manual"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "Local Builder",
+        "source_sha256": "30d71103091a03aabd4ce7ad863f3c9ae042ee2cb373b66a069585e5fc997585"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "1.0.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "db9468578e85e75c8d0715fd5e229cdb8d920063f096acbb4988188fd24d0421"
+       ],
+       [
+        "manual.md",
+        "61562788c7afaa5e2ebc5b92cc141511af4aa13fc1b98c9afaa9a9ae1c4cc1a1"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.setting"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "campaign_setting",
+       "dependencies": [
+        {
+         "id": "sylvia-gm.conformance.signal-static",
+         "kind": "ruleset_snapshot",
+         "namespace": "ruleset_snapshot",
+         "version": "0.2.0"
+        },
+        {
+         "id": "local.signal-manual",
+         "version": "1.0.0",
+         "namespace": "world_manual",
+         "kind": "reference"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-setting",
+       "metadata": {
+        "label": "Signal and Static Conformance Setting"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "characters/operator.md",
+        "f41e598a280a51e3d72b8025dbe619152792fc9ece32b494635ae0eda8b672a8"
+       ],
+       [
+        "content/content-declarations.json",
+        "be3efe65541a73f55e12f085c576753e71eeccfb81065941cdb3bc4d9baf37b6"
+       ],
+       [
+        "locations/relay.md",
+        "a86db68ec3ed5a55e4b8e71af08143996e03b5530ec83636c44a37df3e4a7e0b"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "conflicting shared dependency",
+   "op": "select_revised",
+   "install_id": "new-source-setting",
+   "conflicting": true,
+   "files": {
+    "draft/ruleset-source.json": "{\"candidate_id\": \"candidate-new-source-setting\", \"expected_closure_sha256\": \"ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d\"}"
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Incoming rules conflict with a Setting-owned dependency",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "new setting owns updated rules",
+   "op": "setting",
+   "files": {
+    "setting-draft/files/world.md": "# Island\nA new world with updated signal rules.",
+    "setting-draft/ruleset-source.json": "{\"candidate_id\": \"candidate-new-source-ruleset\", \"expected_closure_sha256\": \"0029f61e9ba36be6a1f8a0aa94181070d4b3fa1b776c039111c31e77bbcfe82c\"}",
+    "setting-draft/package-records/sylvia-gm.conformance.signal-static.json": "{\"capabilities\": [\"signal-static.consequence\", \"signal-static.programs\", \"signal-static.resolve\"], \"compatibility\": {\"host_contract\": 1, \"requires\": [], \"runtime_format\": 1}, \"content_declarations\": \"content/content-declarations.json\", \"content_kind\": \"ruleset\", \"dependencies\": [{\"id\": \"local.signal-manual\", \"kind\": \"reference\", \"namespace\": \"manual\", \"version\": \"1.0.0\"}], \"id\": \"sylvia-gm.conformance.signal-static\", \"metadata\": {\"label\": \"Signal and Static RULE-005 Conformance\"}, \"minimum_model_capability_tier\": \"sylvia.capability.t02\", \"participant_artifacts\": [{\"entity_state_schema\": {\"additionalProperties\": false, \"properties\": {\"stress\": {\"type\": \"integer\"}}, \"required\": [\"stress\"], \"type\": \"object\"}, \"initial_state_calculations\": [], \"kind\": \"operator\", \"schema\": {\"$id\": \"signal.operator.v1\", \"additionalProperties\": false, \"properties\": {\"callsign\": {\"type\": \"string\"}, \"name\": {\"type\": \"string\"}, \"rank\": {\"type\": \"string\"}}, \"required\": [\"name\", \"callsign\"], \"type\": \"object\"}, \"schema_id\": \"signal.operator.v1\", \"schema_sha256\": \"d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e\"}], \"prompt_fragments\": [], \"provenance\": {\"publisher\": \"sylvia-gm-conformance\", \"source_sha256\": \"37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c\"}, \"role\": \"primary\", \"tools\": [{\"capability\": \"signal-static.resolve\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {\"pressure\": {\"type\": \"integer\"}, \"skill\": {\"enum\": [\"intrusion\", \"field_medicine\"], \"type\": \"string\"}}, \"required\": [\"skill\", \"pressure\"], \"type\": \"object\"}, \"name\": \"resolve_intrusion\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}, {\"capability\": \"signal-static.consequence\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {\"charge_spent\": {\"minimum\": 0, \"type\": \"integer\"}, \"progress\": {\"minimum\": 0, \"type\": \"integer\"}, \"stress\": {\"minimum\": 0, \"type\": \"integer\"}, \"wounds\": {\"minimum\": 0, \"type\": \"integer\"}}, \"required\": [\"stress\", \"wounds\", \"charge_spent\", \"progress\"], \"type\": \"object\"}, \"name\": \"apply_operation_cost\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}, {\"capability\": \"signal-static.programs\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {\"amount\": {\"minimum\": 1, \"type\": \"integer\"}, \"program\": {\"enum\": [\"ghost_route\", \"signal_boost\"], \"type\": \"string\"}}, \"required\": [\"program\", \"amount\"], \"type\": \"object\"}, \"name\": \"run_program\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}, {\"capability\": \"signal-static.consequence\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {}, \"required\": [], \"type\": \"object\"}, \"name\": \"source_ping\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}], \"ui_surfaces\": [{\"actions\": [{\"id\": \"boost-signal\", \"intent\": \"run_program\", \"label\": \"Boost signal\", \"params\": {\"amount\": 1, \"program\": \"signal_boost\"}}], \"allowed_placements\": [\"docked\", \"floating\", \"window\"], \"capability\": \"signal-static.consequence\", \"default_placement\": \"docked\", \"default_size\": 180, \"group\": null, \"icon\": \"\\u00e2\\u2014\\u2021\", \"id\": \"signal-static-status\", \"minimum_size\": 96, \"order\": 10, \"renderer\": \"key_value\", \"source\": {\"key\": \"state\", \"kind\": \"state\", \"namespace\": \"sylvia-gm.conformance.signal-static\"}, \"title\": \"Operation status\"}], \"version\": \"0.2.0-island\"}"
+   },
+   "outcome": {
+    "ok": {
+     "closure_sha256": "a245c8bdbe3f679833090724446468589f613477f3098d5b9f479ad8f21fda88",
+     "archive_sha256": "496368d260457bfb5dbdc3ca362702c54c8a35114177bc365f952c10672bb682",
+     "lock": [
+      [
+       "sylvia-gm.conformance.signal-static",
+       "0.2.0-island",
+       "aa0598515a0a46d7b361b045e849c91ac083c4ffc04cf02c9a7fd26ba8ec486d"
+      ],
+      [
+       "local.relay-island",
+       "1.0.0",
+       "738c1a43adc124d2f43a1f51ae7fd107f7494bba125ba6e2f76e32d377b9d797"
+      ],
+      [
+       "local.signal-manual",
+       "1.0.0",
+       "eaa4a62c06e05991bc84307d03020c19f26e5e31ad91b6532d862eea7500fdea"
+      ]
+     ]
+    }
+   }
   }
  ],
  "catalog": [
