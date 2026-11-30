@@ -9,10 +9,12 @@ calls it, so it counts exactly the calls the Rust check of the same name sees:
 - `installed.unlink`: `Path.unlink` (the only Rust removal behind that point is installed's);
 - `<module>.disk_free`: that module's `shutil.disk_usage(path).free`;
 - `storage.save`: `UpdateStore.save`, at its `current.json`;
-- `replacement.rollback`: either replacement's `rollback`, at the live copy.
+- `replacement.rollback`: either replacement's `rollback`, at the live copy;
+- `diagnostics.replace`, `diagnostics.write`, `diagnostics.writer_start`: local diagnostics' renames,
+  its snapshot write and its writer thread's start.
 
 A fault is a dict with the same fields as `faults::Fault`: point, source/target (absolute paths,
-under the scenario's folder), exact, pass, times, error ("os", "permission", "exdev", or "update"
+under the scenario's folder), exact, pass, times, error ("os", "permission", "exdev", "runtime", or "update"
 with its code and message), partial,
 after_write ([path, text]), free, late (fail after the primitive did its work) and phase (a
 receipt point matches only a receipt whose `phase` is this). `arm(faults)` installs the plan and returns a function that
@@ -26,7 +28,10 @@ import os
 import shutil
 from pathlib import Path
 
+import threading
+
 from sylvia_gm.application.desktop_update import checkpoint, drafts, installed, replacement, restart, storage
+from sylvia_gm.interfaces import _local_diagnostics as diagnostics
 
 _PLAN: list[dict] = []
 _PHASE: list = [None]  # the phase of the receipt being written, while its checks run
@@ -57,6 +62,8 @@ def _error(fault, point):
         return UpdateError(fault.get("code", ""), fault.get("message") or f"fault plan: {point}")
     if kind == "permission":
         return PermissionError(f"fault plan: {point}")
+    if kind == "runtime":
+        return RuntimeError(f"fault plan: {point}")
     if kind == "exdev":
         return OSError(errno.EXDEV, f"fault plan: {point}")
     return OSError(f"fault plan: {point}")
@@ -193,6 +200,25 @@ def _install() -> None:
         return save(self, identity, phase, *args, **kwargs)
 
     put(storage.UpdateStore, "save", guarded_save)
+    # Local diagnostics: its os.replace (the snapshot and a saved report), its snapshot write, and
+    # its writer thread's start.
+    put(diagnostics, "os", _OsProxy("diagnostics.replace"))
+    write_snapshot = diagnostics.LocalDiagnostics._write_snapshot
+
+    def guarded_write_snapshot(self, rows):
+        _before("diagnostics.write", None, self.path)
+        return write_snapshot(self, rows)
+
+    put(diagnostics.LocalDiagnostics, "_write_snapshot", guarded_write_snapshot)
+    thread_start = threading.Thread.start
+
+    def guarded_start(self):
+        owner = getattr(getattr(self, "_target", None), "__self__", None)
+        if self.name == "local-diagnostics" and isinstance(owner, diagnostics.LocalDiagnostics):
+            _before("diagnostics.writer_start", None, owner.path)
+        return thread_start(self)
+
+    put(threading.Thread, "start", guarded_start)
     for cls in (replacement.PortableReplacement, installed.InstalledReplacement):
         def guarded_rollback(self, *args, _original=cls.rollback, **kwargs):
             _before("replacement.rollback", None, self.live)
