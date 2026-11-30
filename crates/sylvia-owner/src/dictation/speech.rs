@@ -160,6 +160,12 @@ impl SpeechRuntime {
         if let Some(folder) = std::env::var_os("SYLVIA_DICTATION_NATIVE_DIR") {
             return Some(PathBuf::from(folder));
         }
+        // A packaged build stages the libraries in `native` of its resources folder.
+        if let Some(folder) = sylvia_base::resources::packaged_root().map(|root| root.join("native")) {
+            if folder.is_dir() {
+                return Some(folder);
+            }
+        }
         std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
     }
 }

@@ -332,18 +332,33 @@ fn assign(pairs: &mut Vec<(Data, Data)>, name: &str, value: Data) {
 }
 
 /// `_DEFAULT_CONFIG_PATH`: the shipped defaults. A packaged app keeps them in
-/// `config/config.yaml` beside the executable (Python's bundle folder); a checkout has them at
-/// its root.
+/// `config/config.yaml` of its staged resources folder ([`sylvia_base::resources`], Python's
+/// bundle folder), or beside the executable; a checkout has them at its root.
 pub fn default_config_path() -> PathBuf {
-    let packaged = std::env::current_exe()
-        .ok()
-        .and_then(|exe| Some(exe.parent()?.join("config").join("config.yaml")))
+    let staged = sylvia_base::resources::packaged_root()
+        .map(|root| root.join("config").join("config.yaml"))
         .filter(|path| path.is_file());
-    packaged.unwrap_or_else(|| {
-        let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let root = crate_folder.parent().and_then(Path::parent).unwrap_or(crate_folder);
-        root.join("config").join("config.yaml")
-    })
+    let packaged = staged.or_else(|| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| Some(exe.parent()?.join("config").join("config.yaml")))
+            .filter(|path| path.is_file())
+    });
+    packaged.unwrap_or_else(unstaged_config_path)
+}
+
+/// A development build's shipped defaults: the source checkout's `config/config.yaml`.
+#[cfg(debug_assertions)]
+fn unstaged_config_path() -> PathBuf {
+    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = crate_folder.parent().and_then(Path::parent).unwrap_or(crate_folder);
+    root.join("config").join("config.yaml")
+}
+
+/// A release build expects its staged defaults, and compiles in no build-machine path.
+#[cfg(not(debug_assertions))]
+fn unstaged_config_path() -> PathBuf {
+    sylvia_base::resources::expected_root().join("config").join("config.yaml")
 }
 
 /// `load_config(user_config_path, load_dotenv_file=False, decrypt_credentials=False)`.

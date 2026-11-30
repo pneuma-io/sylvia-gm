@@ -1018,7 +1018,7 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
         session_loop: None,
         campaign_loop: Some(campaign_loop),
         bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
+            sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::bundled_root()),
         )),
         record_provider_warning: Arc::new(|_: &str| {}),
     };

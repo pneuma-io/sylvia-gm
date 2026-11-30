@@ -5,6 +5,7 @@
 //! serves the unchanged frontend plus a JSON command endpoint ([`host`]). The child keeps all
 //! campaign admission, stream leases, recovery and persistence.
 
+pub mod cli;
 pub mod file_response;
 pub mod host;
 pub mod owner;

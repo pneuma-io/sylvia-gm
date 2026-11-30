@@ -37,6 +37,7 @@ target/
 dist/
 build/
 src-tauri/binaries/
+src-tauri/owner-resources/
 src-tauri/gen/
 *.spec
 *.exe
