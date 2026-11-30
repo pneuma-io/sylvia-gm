@@ -13,6 +13,8 @@
 //! - `[fail]` sends a partial chunk and drops the connection mid-stream, the first time a given
 //!   player message is seen; the owner sees a lost connection. Later requests are answered.
 //! - `[late]` holds before answering until the session releases it, then answers.
+//! - `[fail-hold]` fails the first request for the message, like `[fail]`, then holds every
+//!   later one like `[hold]` (a manual Retry that blocks until Stop).
 //! - `[fail-opening]` fails like `[fail]`, but is looked for in the whole request, once: put in
 //!   a campaign's name, it reaches the opening (whose only user message is "Ready to Begin"), so
 //!   a session can fail an opening and retry it. Every later request is answered.
@@ -66,6 +68,9 @@ const CREATED: u64 = 1_700_000_000;
 const HOLD: &str = "[hold]";
 const FAIL: &str = "[fail]";
 const FAIL_OPENING: &str = "[fail-opening]";
+/// Fails the first request for the message, then holds every later one (a manual Retry that
+/// blocks until Stop).
+const FAIL_HOLD: &str = "[fail-hold]";
 const LATE: &str = "[late]";
 /// `PARTIAL` in the fixture: what a held or failed reply streams before stopping.
 const PARTIAL: &str = "Partial narration that Stop must discard.";
@@ -376,6 +381,13 @@ enum Script {
 
 /// JourneyGM's order: hold first, then fail once per message.
 fn script(player: &str, state: &State) -> Script {
+    if player.contains(FAIL_HOLD) {
+        return if state.failed.lock().expect("failed lock").insert(player.to_owned()) {
+            Script::Fail
+        } else {
+            Script::Hold
+        };
+    }
     if player.contains(HOLD) {
         Script::Hold
     } else if player.contains(FAIL) && state.failed.lock().expect("failed lock").insert(player.to_owned()) {
