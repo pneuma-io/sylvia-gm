@@ -17,7 +17,7 @@ use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::{
     protect_credentials, unprotect_credentials, Seal, PROTECTION, UNAVAILABLE_MESSAGE, VERIFY_FAILED,
 };
-use sylvia_provider::config::user_settings::{read_user_settings, write_user_settings, MIGRATION_RETRY};
+use sylvia_provider::config::user_settings::{read_user_settings, MIGRATION_RETRY};
 use sylvia_provider::config::{ConfigFailure, Data};
 
 /// A reversible stand-in seal: `FAKE` and the bytes reversed.
@@ -177,17 +177,24 @@ fn a_failed_replace_keeps_the_previous_settings_and_leaves_no_temporary() {
             )]),
         )])
     };
-    write_user_settings(&FakeSeal, &path, &document("synthetic-key")).unwrap();
+    sylvia_provider::config::user_settings::write_user_settings(&FakeSeal, &path, &document("synthetic-key"))
+        .unwrap();
     let before = std::fs::read(&path).unwrap();
     {
         let _held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
-        let refused =
-            write_user_settings(&FakeSeal, &path, &document("synthetic-new")).unwrap_err().to_string();
+        let refused = sylvia_provider::config::user_settings::write_user_settings(
+            &FakeSeal,
+            &path,
+            &document("synthetic-new"),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(refused.contains("previous file is unchanged"), "{refused}");
     }
     assert_eq!(std::fs::read(&path).unwrap(), before);
     assert!(temporaries(&root).is_empty(), "no temporary file is left");
-    write_user_settings(&FakeSeal, &path, &document("synthetic-new")).unwrap();
+    sylvia_provider::config::user_settings::write_user_settings(&FakeSeal, &path, &document("synthetic-new"))
+        .unwrap();
     assert_ne!(std::fs::read(&path).unwrap(), before);
     std::fs::remove_dir_all(&root).unwrap();
 }
