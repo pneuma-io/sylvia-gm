@@ -5,7 +5,10 @@
 //! steps, plus `append`, one evidence message), each answer compared, then each final database
 //! row for row: only an initial literal false retires a contract, a saved pending queue makes
 //! the update incompatible without being rewritten, and string choices or guidance in a tool's
-//! input are reviewed changes while other input changes conflict.
+//! input are reviewed changes while other input changes conflict. The eight `published-*`
+//! scenarios (a `panels` step reads the campaign's panels) take a starter Cleric's save on each
+//! published Lite closure, Alpha4 to 0.3.28, through the review, adoption and its replay, the
+//! refused reverse review and the projected panels.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -112,6 +115,9 @@ async fn run(store: &StoreHandle, bundled: &Arc<BundledPackages>, step: &Json) -
         "preview" => Ok(Json::Object(
             preview_campaign_rules_update(store, &text("campaign"), &text("candidate")).await?,
         )),
+        "panels" => Ok(Json::Object(
+            sylvia_app::authority::campaign_panels::campaign_panels(store, &text("campaign"), None).await?,
+        )),
         "open_turn" => {
             sylvia_app::authority::turns::open_turn(store, &text("campaign"), &text("turn")).await?;
             Ok(Json::Null)
@@ -194,7 +200,8 @@ async fn hotfix_rules_updates_answer_as_pythons_owner() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
     let scenarios = record["scenarios"].as_array().unwrap();
-    assert_eq!(scenarios.len(), 6);
+    // Six hotfix scenarios, then the eight published Lite closures (gap U).
+    assert_eq!(scenarios.len(), 14);
     let mut failures = Vec::new();
     for scenario in scenarios {
         let name = scenario["name"].as_str().unwrap();

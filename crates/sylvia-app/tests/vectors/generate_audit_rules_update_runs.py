@@ -22,7 +22,14 @@ Each scenario has its own base (`audit_rules_update/<scenario>/base.sqlite3.gz`)
   model-required enum, and one with the enum on offered a version without it, each
   `changed_input_choices`.
 
-An `append` step appends one evidence message to a session. Each step records its answer or
+- `published-<origin>` (`tests/test_gm_hotfix_upgrade.py::
+  test_retained_campaign_reviews_adopts_heals_and_reopens_without_losing_state`): the starter
+  Cleric's save on each published Lite closure (Alpha4, Alpha5, the integration build, 0.3.23 to
+  0.3.26 and 0.3.28, the public fixtures under `tests/fixtures/`), with a Campaign File memory and
+  scene and its turn completed, and the current bundled Lite installed: the options, the preview,
+  the adoption and its replay, the options again, the reverse preview (refused), and the panels.
+An `append` step appends one evidence message to a session; a `panels` step reads the campaign's
+panels. Each step records its answer or
 failure; `final.sqlite3.gz` is each database after its steps. Reference tooling only.
 """
 
@@ -141,6 +148,44 @@ def append(message_id: str, content: dict) -> dict[str, object]:
     return {"op": "append", "session": "queue-gm", "message_id": message_id, "content": content}
 
 
+PUBLISHED = ["alpha4", "alpha5", "integration", "lite-0.3.23", "lite-0.3.24", "lite-0.3.25", "lite-0.3.26",
+             "lite-0.3.28"]
+
+
+def published(origin: str):
+    """The test's save on a published closure, then the current bundled Lite installed."""
+    from sylvia_gm.application.bundled_packages import bundled_srd_archive
+    from tests.test_gm_memory_casting_hotfix import create_cleric_save
+
+    filename = origin if origin.startswith("lite-") else f"{origin}-lite"
+    archive = (base.REPOSITORY / f"tests/fixtures/{filename}.sylvia-gm-package").read_bytes()
+
+    def setup(owner: AuthorityOwner) -> dict[str, str]:
+        owner.append_agent_message(session_id="gm", message_id="upgrade-basis", kind=SessionMessageKind.USER,
+                                   content={"text": "Remember the established scene."})
+        owner.update_campaign_file(
+            session_id="gm", update_id="saved-before-upgrade", turn_id="casting-turn",
+            basis_message_ids=("upgrade-basis",),
+            updates=({"operation": "record_memory", "fact_id": "retained", "category": "continuity",
+                      "text": "The north bell rings in pairs.", "visibility": "player_known", "known_by": ["hero"]},
+                     {"operation": "update_scene", "location_id": "north-belfry",
+                      "summary": "Waiting under the bronze bell."}))
+        owner.complete_turn("casting", "casting-turn")
+        # As the test: the current Lite is installed for the origins it names, and the update
+        # reviewed is the first candidate the owner offers.
+        if origin in {"integration", "lite-0.3.23", "lite-0.3.24", "lite-0.3.25", "lite-0.3.26", "lite-0.3.28"}:
+            owner.install_package_archive(io.BytesIO(bundled_srd_archive()), install_id="startup-current")
+        offered = owner.campaign_rules_update_options("casting")["candidates"][0]["candidate_id"]
+        return {"current": offered, "old": "candidate-starter"}
+
+    setup.prepare = lambda database: create_cleric_save(database, archive)  # type: ignore[attr-defined]
+    return setup
+
+
+def panels(campaign: str) -> dict[str, object]:
+    return {"op": "panels", "campaign": campaign}
+
+
 SCENARIOS = {
     **{f"retire-{refusal}": (retirement(refusal), [base.preview("retained", "new", "review"),
                                                    base.adopt("review", "adopt-retire")])
@@ -157,6 +202,15 @@ SCENARIOS = {
     "input-choices": (input_choices, [base.preview("running", "chosen", "chosen"),
                                       base.preview("chosen", "later", "later")]),
     "input-changes": (input_changes, [base.preview("running", name, name) for name in [*INPUT_CHANGES, "optional"]]),
+    **{f"published-{origin}": (published(origin), [
+        {"op": "options", "campaign": "casting"},
+        base.preview("casting", "current", "hotfix"),
+        base.adopt("hotfix", "adopt-hotfix"),
+        base.adopt("hotfix", "adopt-hotfix"),
+        {"op": "options", "campaign": "casting"},
+        base.preview("casting", "old"),
+        panels("casting"),
+    ]) for origin in PUBLISHED},
 }
 
 
@@ -168,6 +222,11 @@ def run(owner: AuthorityOwner, step: dict, candidates: dict[str, str], previews:
         except Exception as error:  # noqa: BLE001 - the failure is the recorded behaviour
             return {"error": type(error).__name__, "code": getattr(error, "code", None), "message": str(error)}
         return {"ok": None}
+    if step["op"] == "panels":
+        try:
+            return {"ok": base.plain(owner.campaign_panels(step["campaign"]))}
+        except Exception as error:  # noqa: BLE001 - the failure is the recorded behaviour
+            return {"error": type(error).__name__, "code": getattr(error, "code", None), "message": str(error)}
     return base.run(owner, step, candidates, previews)
 
 
@@ -180,6 +239,8 @@ def main() -> None:
         steps = [dict(step) for step in steps]
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
             database = Path(scratch) / "authority.sqlite3"
+            if hasattr(setup, "prepare"):
+                setup.prepare(database)
             with AuthorityOwner.open(database, base.OWNER) as owner:
                 candidates = setup(owner)
             base.checkpoint(database)
