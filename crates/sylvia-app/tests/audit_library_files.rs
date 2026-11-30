@@ -7,6 +7,8 @@
 //!   (`test_bundled_metadata_reuse`, gap F);
 //! - bundled package text is independent of the checkout's line endings: CRLF text files give
 //!   the same archive, other files keep their bytes (`test_alpha_manual_campaign_plan`, gap AJ).
+//! - a library entry whose cleanup fails is restored for an exact retry
+//!   (`test_reusable_library_deletion`, gap AF).
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -142,4 +144,126 @@ fn bundled_text_ignores_checkout_line_endings() {
         refused.message(),
         "Bundled SRD payload descriptor does not match source: MIT-PREVIOUS-GRANT.txt"
     );
+}
+
+/// A file opened as a virus scanner opens it: shared for reading and writing, not deleting.
+#[cfg(windows)]
+fn hold(path: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).share_mode(0x1 | 0x2).open(path).unwrap()
+}
+
+#[cfg(windows)]
+fn file_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// `test_reusable_library_deletion`'s cleanup failures (gap AF), with a real lock where Python's
+/// tests replace `Path.unlink`: a held `profile.md` or `plan.md` cannot be removed, the files
+/// already removed are restored, the entry lists again, and an exact retry deletes it. Python
+/// with the same lock answers `OSError: Some saved content could not be removed; the original
+/// entry was restored for retry` for both, and the retry `True`.
+#[cfg(windows)]
+#[test]
+fn a_held_library_file_restores_the_entry_for_an_exact_retry() {
+    use sylvia_app::reusable_participants::{delete_reusable_participant, save_reusable_participant};
+    use sylvia_app::reusable_plans::{
+        delete_reusable_campaign_plan, reusable_campaign_plan_catalog, save_reusable_rift_plan,
+    };
+    const RESTORED: &str =
+        "Some saved content could not be removed; the original entry was restored for retry";
+    let storage = work_folder("deletion");
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository_root()));
+    let authority = bundled.bundled_rift_authority().unwrap();
+    let package = PackageLockEntry::new(
+        &authority.ruleset.package_id,
+        &authority.ruleset.version,
+        &authority.ruleset.content_sha256,
+        PackageRole::Primary,
+        0,
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let declaration = bundled.bundled_rift_participant_declaration().unwrap();
+    let starters: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(repository_root().join("src/sylvia_gm/campaign/srd-starters.json")).unwrap(),
+    )
+    .unwrap();
+    let row = &starters[0];
+    let saved = save_reusable_participant(
+        &storage,
+        "retry",
+        "player_character",
+        row["summary"].as_str().unwrap(),
+        &row["authored_profile"],
+        &row["participant"],
+        &row["entity_state"],
+        &package,
+        &declaration,
+        &authority.setting,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let entry = storage.join("participants").join(&saved.artifact_id);
+    let confirmation = format!("permanently delete {}", saved.artifact_id);
+    let file = hold(&entry.join("profile.md"));
+    let failed =
+        delete_reusable_participant(&storage, &saved.artifact_id, &saved.content_sha256, &confirmation);
+    drop(file);
+    let error = failed.unwrap_err();
+    assert_eq!((error.python_class(), error.message()), ("OSError", RESTORED));
+    assert_eq!(file_names(&entry), ["payload.json", "profile.md", "record.json"]);
+    let listed = compatible_reusable_participants(
+        &storage,
+        &package,
+        &declaration,
+        &authority.setting,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        listed.iter().map(|item| item.artifact_id.as_str()).collect::<Vec<_>>(),
+        [saved.artifact_id.as_str()]
+    );
+    assert!(delete_reusable_participant(&storage, &saved.artifact_id, &saved.content_sha256, &confirmation)
+        .unwrap());
+
+    let rift = bundled.bundled_rift_campaign_plan().unwrap();
+    let plan = save_reusable_rift_plan(
+        &storage,
+        &bundled,
+        "plan",
+        "Retry Rift",
+        &rift.payload,
+        &rift.readable_markdown,
+        None,
+    )
+    .unwrap();
+    let entry = storage.join("campaign-plans").join(&plan.artifact_id);
+    let confirmation = format!("permanently delete {}", plan.artifact_id);
+    let file = hold(&entry.join("plan.md"));
+    let failed =
+        delete_reusable_campaign_plan(&storage, &plan.artifact_id, &plan.content_sha256, &confirmation);
+    drop(file);
+    let error = failed.unwrap_err();
+    assert_eq!((error.python_class(), error.message()), ("OSError", RESTORED));
+    assert_eq!(file_names(&entry), ["plan.json", "plan.md", "record.json"]);
+    let catalog = reusable_campaign_plan_catalog(&storage, None, None, &bundled).unwrap();
+    assert_eq!(
+        catalog.iter().map(|item| item.artifact_id.as_str()).collect::<Vec<_>>(),
+        [plan.artifact_id.as_str()]
+    );
+    assert!(delete_reusable_campaign_plan(&storage, &plan.artifact_id, &plan.content_sha256, &confirmation)
+        .unwrap());
+    let _ = std::fs::remove_dir_all(&storage);
 }
