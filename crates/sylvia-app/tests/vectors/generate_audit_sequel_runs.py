@@ -160,7 +160,8 @@ def run(owner: AuthorityOwner, database: Path, facts: dict[str, str], state: dic
             return {"ok": answer(owner.adopt_campaign_rules_update(**arguments, activation_id=step["activation_id"]))}
         if op == "campaign_file":
             result = owner.update_campaign_file(session_id=step["session"], update_id=step["update_id"],
-                                                basis_message_ids=tuple(step["basis"]), updates=tuple(step["updates"]))
+                                                basis_message_ids=tuple(step["basis"]), updates=tuple(step["updates"]),
+                                                turn_id=step.get("turn"))
             return {"ok": base.plain(result)}
     except Exception as error:  # noqa: BLE001 - the failure is the recorded behaviour
         return {"error": type(error).__name__, "code": getattr(error, "code", None), "message": str(error)}

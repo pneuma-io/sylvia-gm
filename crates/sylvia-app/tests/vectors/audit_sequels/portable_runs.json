@@ -1,0 +1,429 @@
+{
+ "python": "3.12.11",
+ "owner_id": "sequel-test",
+ "facts": {
+  "campaign": "campaign-sequel",
+  "session": "session-sequel",
+  "source:Repeated Fact": "campaign-plan-reusable-051ad843dce5469177fb0b03-9b60864b147a4021",
+  "source:Missing Closure": "campaign-plan-reusable-1f01680f779c2242c8f1c21a-3d611ef4e9d2855b",
+  "source:Second Signal": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502"
+ },
+ "steps": [
+  {
+   "step": {
+    "op": "preview",
+    "campaign": "campaign-sequel",
+    "session": "session-sequel",
+    "source": "Second Signal"
+   },
+   "outcome": {
+    "ok": {
+     "basis": {
+      "campaign_id": "campaign-sequel",
+      "session_id": "session-sequel",
+      "expected_revision": 5,
+      "latest_message_sequence": 2,
+      "previous_plan_id": "campaign-plan-5c2fa266c908f1d1f431c91c",
+      "previous_plan_sha256": "6124aea3fa2272c76eb4d7dcdc22d7f736f89b8d1764701945ca499908618dac",
+      "source_id": "campaign-plan-reusable-974f86dc78de8e9bb9d0fb0e-88506cb795cb5502",
+      "source_sha256": "88506cb795cb5502c6a24a8e37645e328db73f720413b4166e37a81a5b5eea02",
+      "source_plan_sha256": "40e1e1845bce97e913fc7a8884c273bc46cfa9f80820a660769107b77bfeefba",
+      "source_markdown_sha256": "527cb30014477b6b06de7600ecd0a5ad5d212914e975b470eda613bae485967e",
+      "number": 2
+     },
+     "preview_sha256": "2df47199e6e4b4a9c76cfad1f55714d7c8d3482c71237af5b99a6a633c89729e",
+     "title": "Second Signal",
+     "summary": "A relay begins returning a signal that nobody transmitted.",
+     "identity_mapping": {
+      "act-1": "adventure-2-40e1e184:act-1",
+      "understand-signal": "adventure-2-40e1e184:understand-signal",
+      "signal-settled": "adventure-2-40e1e184:signal-settled"
+     },
+     "acts": [
+      {
+       "id": "adventure-2-40e1e184:act-1",
+       "number": 2,
+       "title": "The reply"
+      }
+     ],
+     "participants": [
+      {
+       "id": "iona",
+       "name": "Iona"
+      }
+     ],
+     "current_scene": {
+      "act_id": "act-1",
+      "location_id": "relay",
+      "origin": "accepted_initial_state",
+      "starting_location": {
+       "id": "relay",
+       "path": "locations/relay.md"
+      },
+      "summary": null
+     },
+     "retained_facts": [
+      {
+       "category": "continuity",
+       "known_by": [
+        "player"
+       ],
+       "origin": "accepted_initial_state",
+       "subjects": [],
+       "text": "The relay has just received an impossible reply.",
+       "visibility": "player_known",
+       "record_id": "initial-fact-0",
+       "record_kind": "fact",
+       "admitted_revision": 2
+      }
+     ],
+     "ending": {
+      "ending_id": "signal-settled",
+      "after_message_id": "canonical-1",
+      "act_number": 1,
+      "plan_title": "Signal Relay",
+      "open_world": true,
+      "has_after_story": false,
+      "choice": null
+     },
+     "boundaries": [],
+     "source_plan": {
+      "bindings": {
+       "campaign_setting": {
+        "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+        "id": "sylvia-gm.conformance.signal-setting",
+        "version": "0.1.0"
+       },
+       "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+       "ruleset": {
+        "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+        "id": "sylvia-gm.conformance.signal-static",
+        "version": "0.1.0"
+       }
+      },
+      "boundaries": [],
+      "completion_conditions": [
+       "The signal source, recording date and actual control decision are established; the duty operator has acknowledged the report."
+      ],
+      "continuation_conditions": [
+       "Consequences of the response can support later play."
+      ],
+      "ending": {
+       "mode": "finite",
+       "outcomes": [
+        {
+         "after_story": null,
+         "conditions": [
+          "The beacon's source and chosen control state are established and the duty operator has acknowledged the report."
+         ],
+         "id": "signal-settled",
+         "immediate_aftermath": [
+          "The operator acknowledges the player's actual control decision and records who will maintain the beacon, or that it remains isolated."
+         ],
+         "open_world": true,
+         "outcome": "The false distress call is understood and its operation is settled.",
+         "requires_all_acts": true
+        }
+       ]
+      },
+      "failure_conditions": [],
+      "format_id": "sylvia-gm-campaign-plan",
+      "format_version": 2,
+      "gm_guidance": {
+       "instructions": "Treat the Setting as world authority and the Ruleset as mechanical authority.",
+       "player_freedom": "Let the player's response determine the campaign's direction.",
+       "preparation_detail": "Retrieve only the Setting entries needed for the current situation.",
+       "railroading": "Preserve the premise without forcing a particular answer."
+      },
+      "id": "second-signal",
+      "initial_state": {
+       "entities": [],
+       "facts": [
+        "The relay has just received an impossible reply."
+       ]
+      },
+      "intended_player_experience": "Investigate an uncertain situation and choose what it becomes.",
+      "objectives": [
+       {
+        "completion_conditions": [
+         "The recorder and timestamps establish the disconnected rescue beacon as the source and the message as an old recording, not a live survivor.",
+         "The player reconnects or isolates the beacon, or explicitly leaves its current setting unchanged; the actual control state is recorded.",
+         "Closing event: the duty operator receives the comparison and the chosen control state, and acknowledges the report."
+        ],
+        "description": "Identify the repeated distress call and settle the beacon's operation.",
+        "id": "understand-signal",
+        "title": "Understand the signal"
+       }
+      ],
+      "premise": "A relay begins returning a signal that nobody transmitted.",
+      "revision": 1,
+      "secrets": [],
+      "setting_references": {
+       "creatures": [],
+       "factions": [],
+       "items": [],
+       "locations": [],
+       "lore": [],
+       "npcs": []
+      },
+      "side_content": [],
+      "starting_location": {
+       "id": "relay",
+       "path": "locations/relay.md"
+      },
+      "starting_party": {
+       "custom_companions": {
+        "maximum": 0,
+        "minimum": 0
+       },
+       "player_character": {
+        "mode": "compatible"
+       },
+       "required_companions": []
+      },
+      "structure": [
+       {
+        "branches": [
+         "Answer, isolate the relay, or leave it broadcasting."
+        ],
+        "consequences": [
+         "The chosen response changes who can detect the relay."
+        ],
+        "dynamic_encounter_guidance": [
+         "Use only operations exposed by the bound Ruleset."
+        ],
+        "id": "act-1",
+        "objectives": [
+         "understand-signal"
+        ],
+        "planned_encounters": [],
+        "setting_refs": [
+         "locations/relay.md"
+        ],
+        "situations": [
+         "The reply repeats with one changed word. The local recorder identifies its source as the station's disconnected rescue beacon; comparing timestamps shows it is replaying an old distress call, not a live survivor.",
+         "The player can reconnect the beacon, isolate it, or leave it unchanged. The duty operator can witness the controls and receive the recorder comparison."
+        ],
+        "summary": "The player investigates the signal and decides whether to answer.",
+        "title": "The reply"
+       }
+      ],
+      "title": "Second Signal",
+      "tone": "Quiet science fiction mystery",
+      "unsupported_mechanics": []
+     },
+     "source_markdown": "# Second Signal\nThe crew returns for another investigation.",
+     "source_initial_state": {
+      "entities": [],
+      "facts": [
+       "The relay has just received an impossible reply."
+      ]
+     },
+     "source_bindings": {
+      "campaign_setting": {
+       "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+       "id": "sylvia-gm.conformance.signal-setting",
+       "version": "0.1.0"
+      },
+      "package_closure_sha256": "2ab7a9f76106deda858044f78855c284fb969264a1ddadebf9213d1af5050fc8",
+      "ruleset": {
+       "content_sha256": "b584803dae6262be64084ecd7b1dd1069d0497803f58e5bfc5c7700a57d0755d",
+       "id": "sylvia-gm.conformance.signal-static",
+       "version": "0.1.0"
+      }
+     },
+     "warning": "Starting characters, location, facts and mechanical setup are preparation only. They will not reset this campaign. Review contradictions in Builder before appending. Already narrated events and futures must remain true."
+    }
+   }
+  },
+  {
+   "step": {
+    "op": "append"
+   },
+   "outcome": {
+    "ok": {
+     "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+     "campaign_id": "campaign-sequel",
+     "resulting_revision": 6,
+     "adventure_number": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "op": "user_message",
+    "session": "session-sequel",
+    "message": "next-input",
+    "content": {
+     "text": "Return the report."
+    }
+   },
+   "outcome": {
+    "ok": {
+     "message_id": "next-input",
+     "sequence": 4
+    }
+   }
+  },
+  {
+   "step": {
+    "op": "campaign_file",
+    "session": "session-sequel",
+    "update_id": "next-progress",
+    "basis": [
+     "next-input"
+    ],
+    "turn": "first-turn",
+    "updates": [
+     {
+      "operation": "update_plan_progress",
+      "plan_item_id": "adventure-2-40e1e184:act-1",
+      "progress_status": "resolved",
+      "progress_summary": "The report was delivered."
+     },
+     {
+      "operation": "update_plan_progress",
+      "plan_item_id": "adventure-2-40e1e184:understand-signal",
+      "progress_status": "resolved",
+      "progress_summary": "The report was delivered."
+     },
+     {
+      "operation": "update_plan_progress",
+      "plan_item_id": "ending:adventure-2-40e1e184:signal-settled",
+      "progress_status": "resolved",
+      "progress_summary": "The report was delivered."
+     }
+    ]
+   },
+   "outcome": {
+    "ok": {
+     "status": "campaign_file_updated",
+     "operation_id": "next-progress",
+     "change_count": 3,
+     "changes": [
+      {
+       "operation_id": "next-progress-1",
+       "record_id": "adventure-2-40e1e184:act-1",
+       "kind": "plan_progress",
+       "resulting_revision": 7
+      },
+      {
+       "operation_id": "next-progress-2",
+       "record_id": "adventure-2-40e1e184:understand-signal",
+       "kind": "plan_progress",
+       "resulting_revision": 8
+      },
+      {
+       "operation_id": "next-progress-3",
+       "record_id": "ending:adventure-2-40e1e184:signal-settled",
+       "kind": "plan_progress",
+       "resulting_revision": 9
+      }
+     ],
+     "resulting_revision": 9
+    }
+   }
+  },
+  {
+   "step": {
+    "op": "narrate",
+    "campaign": "campaign-sequel",
+    "session": "session-sequel",
+    "attempt": "next-reply",
+    "turn": "first-turn",
+    "text": "The report is delivered. The crew retains its promise to the operator."
+   },
+   "outcome": {
+    "ok": 1
+   }
+  },
+  {
+   "step": {
+    "op": "export",
+    "operation": "export-expanded",
+    "campaign": "campaign-sequel"
+   },
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "step": {
+    "op": "backup"
+   },
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "step": {
+    "op": "recover",
+    "recovery": "recover-expanded"
+   },
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "step": {
+    "op": "same_snapshot"
+   },
+   "outcome": {
+    "ok": true
+   }
+  },
+  {
+   "step": {
+    "op": "same_adventures"
+   },
+   "outcome": {
+    "ok": true
+   }
+  },
+  {
+   "step": {
+    "op": "same_endings"
+   },
+   "outcome": {
+    "ok": true
+   }
+  },
+  {
+   "step": {
+    "op": "append"
+   },
+   "outcome": {
+    "ok": {
+     "plan_id": "campaign-sequel-97d6d311c8d9381710bf001aaced6374",
+     "campaign_id": "campaign-sequel",
+     "resulting_revision": 6,
+     "adventure_number": 2
+    }
+   }
+  },
+  {
+   "step": {
+    "op": "open_backup"
+   },
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "step": {
+    "op": "same_snapshot"
+   },
+   "outcome": {
+    "ok": true
+   }
+  },
+  {
+   "step": {
+    "op": "same_adventures"
+   },
+   "outcome": {
+    "ok": true
+   }
+  }
+ ]
+}

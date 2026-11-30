@@ -1,0 +1,140 @@
+{
+ "name": "campaign-rules-update",
+ "description": "tests/frontend_campaign_rules_update.browser.cjs against the Rust host and owner (lane 1 test audit, G-CJS-2): the profile tests/rules_update_ui_owner.py sets up (crates/sylvia-compare/fixtures/rules-update), the rendered rules-update card's review, cancel, conflict and adopt through the host's own commands, the saved state and panel workspace checked through public reads; then the host stopped and started again on the same profile and the saved state and re-selected workspace checked once more.",
+ "webui": true,
+ "seed_files": [
+  {
+   "path": "data/authority.sqlite3",
+   "copy_from": "crates/sylvia-compare/fixtures/rules-update/rules-update.sqlite3"
+  }
+ ],
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "adopt",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/frontend_campaign_rules_update.browser.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_RULES_UPDATE_PHASE": "adopt",
+     "SYLVIA_TEST_RULES_UPDATE_STATE": "${work}/rules-update-state.json"
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  },
+  {
+   "relaunch": true
+  },
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "id": "reopened",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/frontend_campaign_rules_update.browser.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_ORIGIN": "${origin}",
+     "SYLVIA_TEST_RULES_UPDATE_PHASE": "reopened",
+     "SYLVIA_TEST_RULES_UPDATE_STATE": "${work}/rules-update-state.json"
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

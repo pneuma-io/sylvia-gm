@@ -264,6 +264,11 @@ browser session.
   pointer into the recorded response must hold that value. `"expect_same_as": "<step id>"`: the
   response's `json` must equal that earlier step's. `"save_body": "${work}/file.json"` writes the
   response body to a file, for a browser test to read.
+- `{"relaunch": true}` after an `/api/stop` step waits for the host to exit and starts it again
+  with the same command on the same data folder, so a browser test can check what survives a
+  restart (`campaign-rules-update`). `${origin}`, `${authority}`, `${address}` and `${owner_log}`
+  are refreshed and `${cookie}` is reset, so the next step usually opens `/app.html` again with
+  `save_cookie`. A host that does not exit within 60 seconds records `expect_failed`.
 
 A browser session with `"scripted_owner": {"rules": [...]}` gives the host a misbehaving owner:
 the tool points the Rust host's `SYLVIA_GM_OWNER_EXECUTABLE` at itself, and runs as an owner

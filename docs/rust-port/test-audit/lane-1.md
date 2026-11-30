@@ -31,8 +31,8 @@ Lane 1's share of the audit of Python's test suite against the Rust port (130 te
 | Groups whose subject is another lane's | 4 |
 | Groups that were gaps | 61 |
 | Gaps found | 34 |
-| Gaps closed | 30 |
-| Gaps partly closed (open parts named below) | 3 |
+| Gaps closed | 33 |
+| Gaps partly closed (open parts named below) | 0 |
 | Gaps handed to another lane | 1 |
 | Gaps open | 0 |
 
@@ -53,15 +53,15 @@ Lane 1's share of the audit of Python's test suite against the Rust port (130 te
 | G | other lane | `test_bundled_riichi` (preinstall) | Startup on a profile with an edited Riichi candidate: sent to lane 5, who took it (`sylvia-owner` preinstall). |
 | I | closed | `test_campaign_character_updates`, `test_campaign_inventory` | Campaign File save failures roll back (`campaign_file_save_failed`), made by a real SQLite trigger: `generate_audit_campaign_file_runs.py` / `tests/audit_campaign_file.rs`. |
 | J | closed | `test_campaign_library_selection` | Guided start: exact repeat, resumed start, changed intent, premise or name refused ("basis differs"): session `guided-start-repeats`. |
-| L | partly closed | `test_campaign_rules_update_knowledge`, `test_campaign_rules_update_bindings` | Closed: knowledge collision with the Plan (with and without a retained adventure) and additive knowledge adopted (`generate_audit_sequel_runs.py` / `tests/audit_campaign_sequels.rs`). Open: an actual Lite level-up after an update, then recovery; owner-stamped compatible authority through backup, export and recovery. |
-| M | partly closed | `test_campaign_sequels` | Closed: append refused while GM work runs; reads after an append (narrative options, knowledge catalog, resolving carried preparation); two concurrent appends admit one (`tests/audit_campaign_sequels.rs`); overlapping story ids refused (`domain_records_vectors`). Open: export, backup and recovery with two adventures; the next GM turn playing the new act. |
+| L | closed | `test_campaign_rules_update_knowledge`, `test_campaign_rules_update_bindings` | Knowledge collisions with the Plan and retained adventures, and additive knowledge adopted (`generate_audit_sequel_runs.py` / `tests/audit_campaign_sequels.rs`); an SRD Lite level-up earned after an adopted update and kept when the original rules are adopted back, and a compatible update's Plan consumers read the same before, from a backup and after a recovery, the adoption replaying (`generate_audit_rules_update_portable_runs.py` / `tests/audit_rules_update.rs`, Rust's own export, backup and recovery; databases compared row for row). |
+| M | closed | `test_campaign_sequels` | Append refused while GM work runs; reads after an append; two concurrent appends admit one; overlapping story ids refused (`domain_records_vectors`); a two-adventure campaign exported, backed up and recovered with the same snapshot, adventures and endings, the append replaying (`generate_audit_sequel_portable_runs.py`, Rust's own export, backup and recovery). The next GM turn playing the new act through the real transport is lane 4's (provider transport). |
 | N | closed | `test_character_card_import_lifecycle` | 80 completed imports, failed save and retry, a held pending preview (Windows), tamper retries, unknown and linked entries, linked preview folder, 256-profile limit, missing profile, legacy tamper: `card_vectors.json` `scripts`; 70 concurrent stages keep 64: `character_card_vectors.rs`. |
 | O | closed | `test_character_chat` | Unsaveable text, long greetings, a scanner-locked file retried and a held one failing, reads beside saves: `character_chat_vectors` `unsaveable`, `audit_character_chat.rs`. One Rust fix (sharing violation read as `PermissionError`). Lone surrogates: not applicable, Rust strings cannot hold one and the protocol refuses it first. |
 | P | closed | `test_character_rules` | Prepared rules rechecked with fresh table data, effectful programs refused, rule results projected, false conditions: `character_state_vectors` `contract` and `prepared` sets. |
 | Q | closed | `test_character_first_run_references` | References over 16 MiB and 600 paths: `source_tool_vectors` large references case. |
 | R | closed | `test_reusable_participants`, `test_character_profiles` | Genuine participant record formats 4, 3, 2 and 1, format 5 provenance hashed: `reusable_participant_vectors`. |
 | T | closed | `test_alpha_f6c_canonical_frontend`, `test_gcs_message_presentation`, `test_sylvia_gm_identity` | 36 behaviour, safety and product-decision checks ported to `tests/frontend_python_hosted.test.cjs` (in `UI_JOURNEY`). The owner-side "no D&D terms" checks: session `ruleless-turn` compares the index and projection of a No Ruleset campaign. |
-| U | partly closed | `test_gm_hotfix_upgrade` | Closed: retirement by an initial literal false only, a saved pending queue, string choices and guidance as reviewed changes (`generate_audit_rules_update_runs.py` / `tests/audit_rules_update.rs`). Open: upgrading the actual published Lite closures (Alpha4 to 0.3.28) with their custom Setting files. |
+| U | closed | `test_gm_hotfix_upgrade` | Retirement by an initial literal false only, a saved pending queue, string choices and guidance as reviewed changes; the starter Cleric's save on each published Lite closure (Alpha4, Alpha5, the integration build, 0.3.23 to 0.3.26, 0.3.28) reviewed, adopted, replayed and refused in reverse, with its panels (`generate_audit_rules_update_runs.py` / `tests/audit_rules_update.rs`). The GM turn after the upgrade and the provider's tool aliases are lane 4's. |
 | V | closed | `test_gm_reference_bounds` | An index past 2,048 files with an unreadable file: `knowledge_read` `crowded` base. |
 | W | closed | `test_guided_campaign_draft` | A reviewed derived Plan saved as a reusable sibling without private content (`reusable_plan_vectors`), and through the owner's handler after a used customization subflow, the draft left unbound (`sylvia-owner/tests/audit_derived_plan_save.rs`). |
 | X | closed | `test_inventory`, `test_campaign_inventory` | Projections with hidden owners, owned storage and visibility independent of knowledge (`domain_records_vectors`); inventory binding shapes (`manifest_vectors`). |
@@ -83,7 +83,7 @@ Lane 1's share of the audit of Python's test suite against the Rust port (130 te
 
 At the manager's request (30 Nov), lane 1 took two owner-driving browser tests from lane 5's list. They still run only against Python's in-process fixtures; they will run against the Rust host as browser sessions in `crates/sylvia-compare/browser`:
 
-- **G-CJS-2**, `tests/frontend_campaign_rules_update.browser.cjs`: in progress. The test now runs against a WebUI host through public commands only (its own `/api/command`, `display_snapshot`, `campaign_panels`), from a profile Python's own install path builds (`crates/sylvia-compare/fixtures/rules-update`). Its review, cancel, conflict and adopt phase passes against the Rust host; the browser session, with the host restart the reopen check needs, follows.
+- **G-CJS-2**, `tests/frontend_campaign_rules_update.browser.cjs`: closed. It runs against the Rust host in the browser session `campaign-rules-update` (`crates/sylvia-compare/browser`), from a profile Python's own install path builds (`crates/sylvia-compare/fixtures/rules-update`), through public commands only: review, cancel, conflict and adopt, then the host relaunched (a new `relaunch` step for WebUI sessions) and the saved state, lock and re-selected workspace checked again.
 - **G-CJS-3**, `tests/frontend_saved_choice_commit.test.cjs`: closed. Its projections are recorded from Python's owner and replayed by Rust (`audit_saved_choice.rs`): the saved choice, the commit and its retry, both narrations and a reopen, each projection and the final database equal to Python's, so the test's rendering checks hold on the Rust owner's projections.
 
 ## Files
@@ -361,17 +361,17 @@ Owner-transport journeys; covered by composition, each piece proven separately:
 | Group | Class | Evidence |
 | --- | --- | --- |
 | Accepted Plan reads survive adoption, play, recovery and reopen; structured removals are conflicts | C | `rules_update_runs` scenario `plan` (each removal previewed and refused, the update adopted and replayed), `content_read_runs` |
-| Lite level-up after an update keeps earned progress on recovery | Gap L (partly closed) | Found: `srd_runs.json` adopts on SRD Lite but plays nothing after it; no recovery preview after progress. Closed by: see gap L above. |
+| Lite level-up after an update keeps earned progress on recovery | Gap L (closed) | Found: `srd_runs.json` adopts on SRD Lite but plays nothing after it; no recovery preview after progress. Closed by: see gap L above. |
 | Generic activation or another campaign's history confers no compatible authority ("binding is stale"); marker-only legacy receipt never does | C | `content_read_runs` ("Campaign Setting knowledge binding is stale", 12 reads) |
 | Generic activation cannot spoof the compatible-update marker ("reserved") | C | `activation_runs` (`reserved_migration_identity`) |
-| Owner-stamped compatible authority survives backup, export and recovery | Gap L (partly closed) | Found: the export, recovery and backup vectors compare rows byte for byte, but none uses a profile with a compatible update adopted. Closed by: see gap L above. |
+| Owner-stamped compatible authority survives backup, export and recovery | Gap L (closed) | Found: the export, recovery and backup vectors compare rows byte for byte, but none uses a profile with a compatible update adopted. Closed by: see gap L above. |
 
 ### test_campaign_rules_update_knowledge.py (2 tests)
 
 | Group | Class | Evidence |
 | --- | --- | --- |
-| Candidate knowledge colliding with the accepted Plan or a retained adventure is a conflict ("Accepted Plan or retained adventure knowledge conflicts"), nothing changes | Gap L (partly closed) | Found: Rust has it (`campaign_rules_update.rs:1105`) but no run records it. Closed by: see gap L above. |
-| Safe additive knowledge composes with retained adventures and reopens | Gap L (partly closed) | Found: no run adopts a knowledge update on a campaign with a retained adventure. Closed by: see gap L above. |
+| Candidate knowledge colliding with the accepted Plan or a retained adventure is a conflict ("Accepted Plan or retained adventure knowledge conflicts"), nothing changes | Gap L (closed) | Found: Rust has it (`campaign_rules_update.rs:1105`) but no run records it. Closed by: see gap L above. |
+| Safe additive knowledge composes with retained adventures and reopens | Gap L (closed) | Found: no run adopts a knowledge update on a campaign with a retained adventure. Closed by: see gap L above. |
 
 ### test_campaign_sequels.py (16 tests)
 
@@ -382,12 +382,12 @@ Owner-transport journeys; covered by composition, each piece proven separately:
 | Failure rolls back evidence, Plan and revision; retry; idempotency conflict | C | scenario `rollback` |
 | Incompatible or unreviewed additions change nothing; repeated private fact; missing contained source after review; interrupted reply must be resolved; other campaign and library bytes unchanged | C | scenario `append` (Repeated Fact, Missing Closure, campaign-other, review checks), `interrupted` |
 | Source adventure ids mapped without changing world or prose | C | scenario `append` (preview mapping) |
-| Two concurrent requests admit one adventure | Gap M (partly closed) | Found: no concurrent append. Closed by: see gap M above. |
-| Active GM work blocks append ("work is running") | Gap M (partly closed) | Found: . Closed by: see gap M above. |
-| Export, recovery and backup keep both adventures | Gap M (partly closed) | Found: . Closed by: see gap M above. |
-| Unresolved preparation usable next adventure; early old ending does not gate unplayed acts | Gap M (partly closed) | Found: no read after append in the runs. Closed by: see gap M above. |
-| Overlapping act/objective ids need author repair ("identities overlap") | Gap M (partly closed) | Found: not recorded. Closed by: see gap M above. |
-| App transport: the next GM turn sees the continuation instructions and plays the new act | Gap M (partly closed) | Found: `campaign-sequels` stops at the append. Closed by: see gap M above. |
+| Two concurrent requests admit one adventure | Gap M (closed) | Found: no concurrent append. Closed by: see gap M above. |
+| Active GM work blocks append ("work is running") | Gap M (closed) | Found: . Closed by: see gap M above. |
+| Export, recovery and backup keep both adventures | Gap M (closed) | Found: . Closed by: see gap M above. |
+| Unresolved preparation usable next adventure; early old ending does not gate unplayed acts | Gap M (closed) | Found: no read after append in the runs. Closed by: see gap M above. |
+| Overlapping act/objective ids need author repair ("identities overlap") | Gap M (closed) | Found: not recorded. Closed by: see gap M above. |
+| App transport: the next GM turn sees the continuation instructions and plays the new act | Gap M (closed) | Found: `campaign-sequels` stops at the append. Closed by: see gap M above. |
 
 ### test_canonical_json.py (6 tests)
 
@@ -553,8 +553,8 @@ Owner-transport journeys; covered by composition, each piece proven separately:
 | Group | Class | Evidence |
 | --- | --- | --- |
 | Recovery wording ("Treat this update as one-way", "Export the campaign first", no "keeps your current progress") | C | rules_update `srd_runs.json`, `rift_runs.json` |
-| Reviewed input changes keep authority fences (`changed_input_choices`, `changed_model_guidance`); only an initial literal false retires an admitted contract (`retired_unavailable_actions`); a saved pending queue invalidates review without rewriting it | Gap U (partly closed) | Found: `changed_model_guidance` recorded once; `changed_input_choices`, `retired_unavailable_actions` and the pending-queue conflict are not. Closed by: see gap U above. |
-| Upgrading the actual published Alpha4 Lite closures: custom Setting files kept, invalid manifest fields healed on review and adoption, reopen | Gap U (partly closed) | Found: `srd_runs.json` upgrades a synthetic 0.3.13-test closure, not the published Alpha4 ones. Closed by: see gap U above. |
+| Reviewed input changes keep authority fences (`changed_input_choices`, `changed_model_guidance`); only an initial literal false retires an admitted contract (`retired_unavailable_actions`); a saved pending queue invalidates review without rewriting it | Gap U (closed) | Found: `changed_model_guidance` recorded once; `changed_input_choices`, `retired_unavailable_actions` and the pending-queue conflict are not. Closed by: see gap U above. |
+| Upgrading the actual published Alpha4 Lite closures: custom Setting files kept, invalid manifest fields healed on review and adoption, reopen | Gap U (closed) | Found: `srd_runs.json` upgrades a synthetic 0.3.13-test closure, not the published Alpha4 ones. Closed by: see gap U above. |
 
 ### test_gm_reference_bounds.py (6 tests)
 
@@ -1061,13 +1061,13 @@ Lane 1's 77 rules files (`test-audit/lane-2.txt` lines 107 to 183), classified w
 
 | Rows (situation groups) | Count |
 | --- | --- |
-| covered | 61 |
+| covered | 62 |
 | not applicable | 7 |
 | content ported | 2 |
 | another lane | 2 |
 | gap, closed here | 10 |
 | gap, closed in a follow-up | 1 |
-| gap, open | 1 |
+| gap, open | 0 |
 
 Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provenance/lane-1-files.md).
 
@@ -1116,7 +1116,7 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 | Missing derivation source names the input; spell display names and exact participant fill keep authorization (2) | C (lane 4) | `sylvia-agent/tests/tool_batch_vectors.rs` arguments cases (`mechanics_derivation_source_missing`; "spell by name", "spell with dashes", "caster from its state", "caster already given", "caster state unknown"). |
 | Permanent refusal = a first unconditional literal-false require only (1) | C part / GAP P2 (closed) | CAT "permanently refused" (first require false, with a tail); `audit_rules_update` retire-conditional, retire-later. Not reached: the bare stub and the nested `if`: add to the catalog-tool generator. |
 | The GM's provider catalog on a Lite save excludes permanent refusals and keeps the lock (95 tools, under 290 kB, contingency fact hidden but kept by authority) (2) | lane 4 (with LIST) | The provider tool list; LIST compares the SRD session's listing byte for byte. |
-| A retained Alpha4 (0.3.15) catalog filters stubs without upgrading the saved pin (1) | GAP (with U) | No retained 0.3.15 Lite profile in any base; joins gap U's open part (published Lite closures). |
+| A retained Alpha4 (0.3.15) catalog filters stubs without upgrading the saved pin (1) | C (owner) / lane 4 (provider catalog) | The saved pin: `audit_rules_update` `published-alpha4` (the Alpha4 save keeps its lock until the update is adopted). The GM's provider tool list on it is lane 4's. |
 | Out-of-roster spell refusal tells the GM what it can cast; schema-minimal provider-only tools explain themselves (2) | C (lane 4) / lane 4 | `tool_batch_vectors` `spell_unavailable` with allowed values; the provider-only tools' feedback is the provider session's. |
 | Saved memory reaches the provider after a reopen without history answers; the real transport restores act progress and secret audiences (2) | lane 4 / lane 3 | Provider transport and session memory. |
 
@@ -1312,6 +1312,6 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 - P8 closed (297863a2): `character_state_vectors` `direct` gains 16 creation-time cases.
 - P10 closed (209a97e2): `audit_preflight_path.rs` 12 cases.
 - P9 closed in a separate follow-up change (not in this PR): the TD native panel controls executed by the Rust owner.
-- Retained Alpha4 (0.3.15) catalog: with gap U.
+- Retained Alpha4 (0.3.15) catalog: the pin covered by gap U's published scenarios; the provider catalog lane 4's.
 - Lane 4's subjects: sent to lane 4 with the exact test names.
 - Skipped contexts: none left. Lane 2's package_mechanic_runs (5,760 cases) keeps every context, test-edited runtimes over 2 MiB as line patches of the shipped runtime, all replayed identically in Rust; test_native_followups' execution skips are a duplicate view of kept mechanic calls.
