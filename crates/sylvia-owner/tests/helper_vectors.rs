@@ -756,6 +756,8 @@ fn walk(root: &Path) -> Vec<PathBuf> {
 
 /// `run_nsis`'s child: the verified installer itself, run from its own folder with only the
 /// listed variables and its own temporary folder (Python's `env`, `cwd` and `executable`).
+/// Windows only: NSIS updating is, and `C:\app` is not an absolute destination elsewhere.
+#[cfg(windows)]
 #[test]
 fn the_installer_child_has_only_the_listed_environment() {
     let folder = temporary_folder("installer-command");
