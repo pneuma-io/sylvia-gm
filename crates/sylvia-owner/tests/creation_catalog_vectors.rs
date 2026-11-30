@@ -113,6 +113,17 @@ fn creation_catalog_matches_python() {
             root
         });
         prepare(&root, base, &bases, &extra);
+        if let Some(database) = case.get("database").and_then(Value::as_str) {
+            // The base with candidates installed (the archived Full ruleset beside an ordinary one).
+            let mut bytes = Vec::new();
+            GzDecoder::new(
+                std::fs::File::open(repository().join("crates/sylvia-owner/tests/vectors").join(database))
+                    .unwrap(),
+            )
+            .read_to_end(&mut bytes)
+            .unwrap();
+            std::fs::write(root.join("authority.sqlite3"), bytes).unwrap();
+        }
         let store =
             AuthorityStore::open_for_application_owner(&root.join("authority.sqlite3"), None).unwrap();
         if junk == "saved-participant" {
