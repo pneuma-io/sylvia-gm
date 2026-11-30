@@ -1,0 +1,942 @@
+//! `interfaces/local_owner.py`: the supervisor's lease tracking. One narration lease per live
+//! GM narration attempt and one provider-work lease per live Builder, compaction or other
+//! provider stream, each keyed by `(campaign_id, attempt_id)`, with the renderer attachment
+//! timer and the disconnect-grace timer Python arms with `threading.Timer`.
+//!
+//! The loop's lifecycle hooks track and release them (`on_narration_started=supervisor.
+//! track_narration_attempt`, ...); the stream commands heartbeat, disconnect and reconnect
+//! them; a desktop update reservation is refused while any is held; shutdown cancels them.
+//!
+//! Python holds `_leases_lock` across the owner calls of a narration operation. Here the leases
+//! live behind a plain mutex that is never held across an `await`, and a separate async mutex
+//! (`narration_ops`) runs the narration operations one at a time, as the held lock does. The
+//! hooks only take the plain mutex, as Python's `track` and `release` only hold the lock
+//! briefly; a lease a hook replaced while an operation awaited the owner is noticed by its
+//! identity, as Python's timers notice `current is not lease`.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+use std::time::{Duration, Instant};
+
+use sylvia_app::authority::actions::ActionError;
+use sylvia_app::authority::narration_attempts as narration;
+use sylvia_base::{CodedError, CodedResult};
+use sylvia_domain::authority::{CanonicalReplay, NarrationInterruption};
+use sylvia_store::StoreHandle;
+use tokio::task::JoinHandle;
+
+/// `DEFAULT_ATTACHMENT_LEASE_SECONDS`: the renderer heartbeats every two seconds, but a busy
+/// WebView can delay a beat by several; page unload still disconnects at once.
+pub const DEFAULT_ATTACHMENT_LEASE_SECONDS: f64 = 15.0;
+/// `DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS`: a fresh local inference can take long over its
+/// first token, so the renderer gets this long to win the first attachment.
+pub const DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS: f64 = 120.0;
+
+/// A provider or stream cancellation handle (`cancel: Callable[[], None]`).
+pub type Cancel = Arc<dyn Fn() + Send + Sync>;
+
+/// `time.monotonic`, in seconds, shared by every lease and every owner call made with `now`.
+pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
+
+/// The owner's monotonic clock: seconds since the first reading in this process.
+pub fn monotonic() -> Clock {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let start = *START.get_or_init(Instant::now);
+    Arc::new(move || start.elapsed().as_secs_f64())
+}
+
+type Key = (String, String);
+
+fn key(campaign_id: &str, attempt_id: &str) -> Key {
+    (campaign_id.to_owned(), attempt_id.to_owned())
+}
+
+/// `NarrationLease` and `ProviderWorkLease` (the narration one also keeps its `turn_id`).
+struct Lease {
+    /// Python compares lease objects (`current is not lease`); this is that identity.
+    id: u64,
+    cancel: Cancel,
+    deadline: Option<f64>,
+    timer: Option<JoinHandle<()>>,
+    attachment_deadline: Option<f64>,
+    attachment_timer: Option<JoinHandle<()>>,
+    attachment_generation: i64,
+    attachment_claimed: bool,
+}
+
+impl Lease {
+    fn stop_timers(&mut self) {
+        if let Some(timer) = self.timer.take() {
+            timer.abort();
+        }
+        if let Some(timer) = self.attachment_timer.take() {
+            timer.abort();
+        }
+    }
+}
+
+/// The supervisor's lifecycle state behind `_lifecycle_lock`.
+#[derive(Default)]
+struct Lifecycle {
+    /// `_desktop_update_operation`.
+    update_operation: Option<String>,
+}
+
+struct Inner {
+    store: StoreHandle,
+    clock: Clock,
+    disconnect_grace: f64,
+    attachment_lease: f64,
+    initial_attachment_lease: f64,
+    lifecycle: Mutex<Lifecycle>,
+    shutdown: AtomicBool,
+    narration: Mutex<HashMap<Key, Lease>>,
+    provider: Mutex<HashMap<Key, Lease>>,
+    narration_ops: tokio::sync::Mutex<()>,
+    next_id: AtomicU64,
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn rejected(message: &str) -> CodedError {
+    CodedError::rejected(message).with_error_type("CommandRejected")
+}
+
+/// `except CommandRejected`: an owner refusal, as opposed to an internal failure.
+fn is_rejection(error: &ActionError) -> bool {
+    match error {
+        ActionError::Domain(error) => error.rejection().is_some(),
+        ActionError::Store(error) => error.rejection().is_some(),
+    }
+}
+
+/// The supervisor's narration and provider-work leases.
+#[derive(Clone)]
+pub struct Leases {
+    inner: Arc<Inner>,
+}
+
+impl std::fmt::Debug for Leases {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Leases").finish_non_exhaustive()
+    }
+}
+
+impl Leases {
+    /// `LocalOwnerSupervisor(disconnect_grace_seconds=..., attachment_lease_seconds=...,
+    /// initial_attachment_lease_seconds=..., clock=...)`, over the owner's store. The
+    /// durations are the owner's own constants, so Python's argument checks have nothing to refuse
+    /// beyond these assertions.
+    pub fn new(
+        store: StoreHandle,
+        disconnect_grace: f64,
+        attachment_lease: f64,
+        initial_attachment_lease: f64,
+        clock: Clock,
+    ) -> Self {
+        assert!(
+            disconnect_grace.is_finite() && disconnect_grace > 0.0,
+            "Disconnect grace must be positive and finite"
+        );
+        assert!(
+            attachment_lease.is_finite() && attachment_lease > 0.0,
+            "Attachment lease must be positive and finite"
+        );
+        assert!(
+            initial_attachment_lease.is_finite() && initial_attachment_lease >= attachment_lease,
+            "Initial attachment lease must be finite and at least the renewal lease"
+        );
+        Self {
+            inner: Arc::new(Inner {
+                store,
+                clock,
+                disconnect_grace,
+                attachment_lease,
+                initial_attachment_lease,
+                lifecycle: Mutex::new(Lifecycle::default()),
+                shutdown: AtomicBool::new(false),
+                narration: Mutex::new(HashMap::new()),
+                provider: Mutex::new(HashMap::new()),
+                narration_ops: tokio::sync::Mutex::new(()),
+                next_id: AtomicU64::new(1),
+            }),
+        }
+    }
+
+    /// The owner's defaults: `DEFAULT_DISCONNECT_GRACE_SECONDS`, the two attachment leases and
+    /// [`monotonic`].
+    pub fn with_defaults(store: StoreHandle) -> Self {
+        Self::new(
+            store,
+            crate::run::DEFAULT_DISCONNECT_GRACE_SECONDS,
+            DEFAULT_ATTACHMENT_LEASE_SECONDS,
+            DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS,
+            monotonic(),
+        )
+    }
+
+    fn now(&self) -> f64 {
+        (self.inner.clock)()
+    }
+
+    fn new_lease(&self, cancel: Cancel) -> Lease {
+        Lease {
+            id: self.inner.next_id.fetch_add(1, Ordering::Relaxed),
+            cancel,
+            deadline: None,
+            timer: None,
+            attachment_deadline: None,
+            attachment_timer: None,
+            attachment_generation: 1,
+            attachment_claimed: false,
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Narration
+    // ------------------------------------------------------------------
+
+    /// `track_narration_attempt(campaign_id, attempt_id, cancel)`: the loop's
+    /// `on_narration_started`. A shutdown or an update reservation refuses it, after calling
+    /// `cancel`.
+    pub fn track_narration(&self, campaign_id: &str, attempt_id: &str, cancel: Cancel) -> CodedResult<()> {
+        let blocked_for_update = {
+            let lifecycle = locked(&self.inner.lifecycle);
+            let blocked_for_update = lifecycle.update_operation.is_some();
+            if !self.inner.shutdown.load(Ordering::SeqCst) && !blocked_for_update {
+                let mut lease = self.new_lease(Arc::clone(&cancel));
+                let mut leases = locked(&self.inner.narration);
+                if let Some(mut previous) = leases.remove(&key(campaign_id, attempt_id)) {
+                    previous.stop_timers();
+                }
+                self.arm_narration_attachment(campaign_id, attempt_id, &mut lease);
+                leases.insert(key(campaign_id, attempt_id), lease);
+                return Ok(());
+            }
+            blocked_for_update
+        };
+        // `except Exception: logger.warning(...)`: a Rust callback cannot raise.
+        cancel();
+        if blocked_for_update {
+            return Err(CodedError::new(
+                "update_in_progress",
+                "Update preparation blocks narration-work admission",
+            )
+            .with_error_type("CommandRejected"));
+        }
+        Err(rejected("Owner shutdown blocks narration-work admission"))
+    }
+
+    /// `release_narration_attempt(campaign_id, attempt_id)`: the loop's `on_narration_finished`.
+    pub fn release_narration(&self, campaign_id: &str, attempt_id: &str) {
+        if let Some(mut lease) = locked(&self.inner.narration).remove(&key(campaign_id, attempt_id)) {
+            lease.stop_timers();
+        }
+    }
+
+    /// `_arm_attachment_timer(lease)`: arm or renew the renderer attachment deadline.
+    fn arm_narration_attachment(&self, campaign_id: &str, attempt_id: &str, lease: &mut Lease) {
+        if let Some(timer) = lease.attachment_timer.take() {
+            timer.abort();
+        }
+        let duration = if lease.attachment_claimed {
+            self.inner.attachment_lease
+        } else {
+            self.inner.initial_attachment_lease
+        };
+        let deadline = self.now() + duration;
+        lease.attachment_deadline = Some(deadline);
+        let (weak, key) = (Arc::downgrade(&self.inner), key(campaign_id, attempt_id));
+        lease.attachment_timer = Some(after(duration, weak, move |leases| async move {
+            leases.on_narration_attachment_expired(key, deadline).await;
+        }));
+    }
+
+    /// `_on_attachment_expired`: a missed renderer heartbeat becomes the normal disconnect grace.
+    async fn on_narration_attachment_expired(&self, key: Key, expected_deadline: f64) {
+        let _ops = self.inner.narration_ops.lock().await;
+        let id = {
+            let mut leases = locked(&self.inner.narration);
+            let Some(lease) = leases.get_mut(&key) else { return };
+            if lease.attachment_deadline != Some(expected_deadline) {
+                return;
+            }
+            lease.attachment_deadline = None;
+            lease.attachment_timer = None;
+            if lease.deadline.is_some() {
+                return;
+            }
+            lease.id
+        };
+        let disconnected =
+            narration::disconnect_narration(&self.inner.store, &key.0, &key.1, self.now()).await;
+        let mut leases = locked(&self.inner.narration);
+        match disconnected {
+            Err(error) if is_rejection(&error) => {
+                leases.remove(&key);
+            }
+            // Python lets any other exception end the timer thread, leaving the lease as it is.
+            Err(_) => {}
+            Ok(deadline) => {
+                if let Some(lease) = leases.get_mut(&key).filter(|lease| lease.id == id) {
+                    lease.deadline = Some(deadline);
+                    self.arm_narration_grace(&key, lease);
+                }
+            }
+        }
+    }
+
+    /// `_arm_grace_timer(lease)`: the cancellation timer for one disconnected lease.
+    fn arm_narration_grace(&self, key: &Key, lease: &mut Lease) {
+        if let Some(timer) = lease.timer.take() {
+            timer.abort();
+        }
+        let delay = (lease.deadline.unwrap_or(0.0) - self.now()).max(0.0);
+        let (weak, key, id) = (Arc::downgrade(&self.inner), key.clone(), lease.id);
+        lease.timer = Some(after(delay, weak, move |leases| async move {
+            leases.on_narration_grace_expired(key, id).await;
+        }));
+    }
+
+    /// `_on_grace_expired`: expire the lease's attempt through the owner, once.
+    async fn on_narration_grace_expired(&self, key: Key, id: u64) {
+        let _ops = self.inner.narration_ops.lock().await;
+        {
+            let mut leases = locked(&self.inner.narration);
+            let Some(lease) = leases.get_mut(&key).filter(|lease| lease.id == id) else { return };
+            if lease.deadline.is_none() {
+                return;
+            }
+            lease.timer = None;
+        }
+        // `except Exception: logger.debug(...)`: the expiry is idempotent.
+        let _ = narration::expire_narration(&self.inner.store, &key.0, &key.1, self.now()).await;
+    }
+
+    /// `heartbeat_narration(campaign_id, attempt_id, expected_generation=...)`: renew a tracked
+    /// renderer attachment; `(attachment_deadline, attachment_generation)`.
+    pub async fn heartbeat_narration(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        expected_generation: Option<i64>,
+    ) -> CodedResult<(f64, i64)> {
+        let _ops = self.inner.narration_ops.lock().await;
+        let key = key(campaign_id, attempt_id);
+        let (id, generation) = {
+            let mut leases = locked(&self.inner.narration);
+            let lease = match leases.get_mut(&key) {
+                Some(lease) if lease.deadline.is_none() => lease,
+                _ => return Err(rejected("Narration attachment is unavailable")),
+            };
+            match expected_generation {
+                None if lease.attachment_claimed => {
+                    return Err(rejected("Narration attachment generation is required"))
+                }
+                Some(generation) if generation != lease.attachment_generation => {
+                    return Err(rejected("Narration attachment generation is stale"))
+                }
+                _ => lease.attachment_claimed = true,
+            }
+            (lease.id, lease.attachment_generation)
+        };
+        let status = narration::narration_attempt_status(&self.inner.store, campaign_id, attempt_id)
+            .await
+            .map_err(ActionError::into_coded)?;
+        if status != "active" {
+            return Err(rejected("Narration attempt is not actively attached"));
+        }
+        let mut leases = locked(&self.inner.narration);
+        match leases.get_mut(&key).filter(|lease| lease.id == id) {
+            Some(lease) => {
+                self.arm_narration_attachment(campaign_id, attempt_id, lease);
+                Ok((lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation))
+            }
+            // Replaced while the owner answered: Python renews the detached lease, whose timer
+            // then finds another lease and does nothing.
+            None => Ok((self.now() + self.inner.attachment_lease, generation)),
+        }
+    }
+
+    /// `signal_disconnect(campaign_id, attempt_id, expected_generation=...)`: a client stream
+    /// dropped, so the grace window starts; its deadline.
+    pub async fn signal_disconnect(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        expected_generation: Option<i64>,
+    ) -> CodedResult<f64> {
+        let _ops = self.inner.narration_ops.lock().await;
+        let key = key(campaign_id, attempt_id);
+        if let Some(generation) = expected_generation {
+            let mut leases = locked(&self.inner.narration);
+            match leases.get_mut(&key) {
+                Some(lease) if lease.attachment_generation == generation => lease.attachment_claimed = true,
+                _ => return Err(rejected("Narration attachment generation is stale")),
+            }
+        }
+        let deadline =
+            narration::disconnect_narration(&self.inner.store, campaign_id, attempt_id, self.now())
+                .await
+                .map_err(ActionError::into_coded)?;
+        let mut leases = locked(&self.inner.narration);
+        if !leases.contains_key(&key) {
+            let noop: Cancel = Arc::new(|| {});
+            leases.insert(key.clone(), self.new_lease(noop));
+        }
+        let lease = leases.get_mut(&key).expect("the lease was just ensured");
+        lease.deadline = Some(deadline);
+        lease.attachment_deadline = None;
+        if let Some(timer) = lease.attachment_timer.take() {
+            timer.abort();
+        }
+        self.arm_narration_grace(&key, lease);
+        Ok(deadline)
+    }
+
+    /// `reconnect_narration(campaign_id, attempt_id, acknowledged_sequence=...,
+    /// expected_generation=...)`: reattach within the grace window; the owner's replay and the
+    /// next attachment generation.
+    pub async fn reconnect_narration(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        acknowledged_sequence: i64,
+        expected_generation: Option<i64>,
+    ) -> CodedResult<(CanonicalReplay, i64)> {
+        let _ops = self.inner.narration_ops.lock().await;
+        let key = key(campaign_id, attempt_id);
+        let (id, generation) = {
+            let leases = locked(&self.inner.narration);
+            let Some(lease) = leases.get(&key) else {
+                return Err(rejected("Narration attachment lease is unavailable"));
+            };
+            if expected_generation.is_some_and(|generation| {
+                !lease.attachment_claimed || generation != lease.attachment_generation
+            }) {
+                return Err(rejected("Narration attachment generation is stale"));
+            }
+            (lease.id, lease.attachment_generation)
+        };
+        let replay = narration::reconnect_narration(
+            &self.inner.store,
+            campaign_id,
+            attempt_id,
+            self.now(),
+            acknowledged_sequence,
+        )
+        .await
+        .map_err(ActionError::into_coded)?;
+        let mut leases = locked(&self.inner.narration);
+        let generation = match leases.get_mut(&key).filter(|lease| lease.id == id) {
+            Some(lease) => {
+                lease.deadline = None;
+                if let Some(timer) = lease.timer.take() {
+                    timer.abort();
+                }
+                lease.attachment_generation += 1;
+                lease.attachment_claimed = false;
+                self.arm_narration_attachment(campaign_id, attempt_id, lease);
+                lease.attachment_generation
+            }
+            // Replaced while the owner replayed: Python advances the detached lease.
+            None => generation + 1,
+        };
+        Ok((replay, generation))
+    }
+
+    /// `interrupt_narration(campaign_id, attempt_id)`: Stop. The owner interrupts the attempt,
+    /// then the lease and its timers are dropped.
+    pub async fn interrupt_narration(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+    ) -> CodedResult<NarrationInterruption> {
+        let interruption = narration::interrupt_narration(&self.inner.store, campaign_id, attempt_id)
+            .await
+            .map_err(ActionError::into_coded)?;
+        self.release_narration(campaign_id, attempt_id);
+        Ok(interruption)
+    }
+
+    // ------------------------------------------------------------------
+    // Provider work
+    // ------------------------------------------------------------------
+
+    /// `track_provider_work(campaign_id, attempt_id, cancel)`: the loop's
+    /// `on_provider_work_started`. A shutdown or an update reservation refuses it.
+    pub fn track_provider_work(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        cancel: Cancel,
+    ) -> CodedResult<()> {
+        let lifecycle = locked(&self.inner.lifecycle);
+        if self.inner.shutdown.load(Ordering::SeqCst) {
+            return Err(rejected("Owner shutdown blocks provider-work admission"));
+        }
+        if lifecycle.update_operation.is_some() {
+            return Err(CodedError::new(
+                "update_in_progress",
+                "Update preparation blocks provider-work admission",
+            )
+            .with_error_type("CommandRejected"));
+        }
+        let mut lease = self.new_lease(cancel);
+        let mut leases = locked(&self.inner.provider);
+        let key = key(campaign_id, attempt_id);
+        self.arm_provider_attachment(&key, &mut lease);
+        // Python replaces the earlier lease; its timers then find another lease and do nothing.
+        if let Some(mut previous) = leases.insert(key, lease) {
+            previous.stop_timers();
+        }
+        Ok(())
+    }
+
+    /// `release_provider_work(campaign_id, attempt_id)`: the loop's `on_provider_work_finished`.
+    pub fn release_provider_work(&self, campaign_id: &str, attempt_id: &str) {
+        if let Some(mut lease) = locked(&self.inner.provider).remove(&key(campaign_id, attempt_id)) {
+            lease.stop_timers();
+        }
+    }
+
+    /// `_arm_provider_attachment_timer(lease)`.
+    fn arm_provider_attachment(&self, key: &Key, lease: &mut Lease) {
+        if let Some(timer) = lease.attachment_timer.take() {
+            timer.abort();
+        }
+        let duration = if lease.attachment_claimed {
+            self.inner.attachment_lease
+        } else {
+            self.inner.initial_attachment_lease
+        };
+        let deadline = self.now() + duration;
+        lease.attachment_deadline = Some(deadline);
+        let (weak, key) = (Arc::downgrade(&self.inner), key.clone());
+        lease.attachment_timer = Some(after(duration, weak, move |leases| async move {
+            leases.on_provider_attachment_expired(&key, deadline);
+        }));
+    }
+
+    /// `_on_provider_attachment_expired`: a missed heartbeat starts the disconnect grace.
+    fn on_provider_attachment_expired(&self, key: &Key, expected_deadline: f64) {
+        let mut leases = locked(&self.inner.provider);
+        let Some(lease) = leases.get_mut(key) else { return };
+        if lease.attachment_deadline != Some(expected_deadline) {
+            return;
+        }
+        lease.attachment_deadline = None;
+        lease.attachment_timer = None;
+        if lease.deadline.is_some() {
+            return;
+        }
+        lease.deadline = Some(self.now() + self.inner.disconnect_grace);
+        self.arm_provider_grace(key, lease);
+    }
+
+    /// `_arm_provider_grace_timer(lease)`.
+    fn arm_provider_grace(&self, key: &Key, lease: &mut Lease) {
+        if let Some(timer) = lease.timer.take() {
+            timer.abort();
+        }
+        let delay = (lease.deadline.unwrap_or(0.0) - self.now()).max(0.0);
+        let (weak, key, id) = (Arc::downgrade(&self.inner), key.clone(), lease.id);
+        lease.timer = Some(after(delay, weak, move |leases| async move {
+            leases.on_provider_grace_expired(&key, id);
+        }));
+    }
+
+    /// `_on_provider_grace_expired`: cancel the stream once its grace has passed.
+    fn on_provider_grace_expired(&self, key: &Key, id: u64) {
+        let mut leases = locked(&self.inner.provider);
+        let Some(lease) = leases.get_mut(key).filter(|lease| lease.id == id) else { return };
+        if lease.deadline.is_none() {
+            return;
+        }
+        lease.timer = None;
+        (lease.cancel)();
+    }
+
+    /// `_require_provider_generation(lease, expected_generation)`.
+    fn require_provider_generation(lease: &Lease, expected_generation: Option<i64>) -> CodedResult<()> {
+        match expected_generation {
+            None if lease.attachment_generation != 1 || lease.attachment_claimed => {
+                Err(rejected("Provider attachment generation is required"))
+            }
+            Some(generation) if generation != lease.attachment_generation => {
+                Err(rejected("Provider attachment generation is stale"))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// `heartbeat_provider_work(...)`: `(attachment_deadline, attachment_generation)`.
+    pub fn heartbeat_provider_work(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        expected_generation: Option<i64>,
+    ) -> CodedResult<(f64, i64)> {
+        let mut leases = locked(&self.inner.provider);
+        let key = key(campaign_id, attempt_id);
+        let lease =
+            leases.get_mut(&key).ok_or_else(|| rejected("Provider stream attachment is unavailable"))?;
+        if lease.deadline.is_some() {
+            return Err(rejected("Provider stream is disconnected"));
+        }
+        Self::require_provider_generation(lease, expected_generation)?;
+        lease.attachment_claimed = true;
+        self.arm_provider_attachment(&key, lease);
+        Ok((lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation))
+    }
+
+    /// `disconnect_provider_work(...)`: the grace deadline.
+    pub fn disconnect_provider_work(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        expected_generation: Option<i64>,
+    ) -> CodedResult<f64> {
+        let mut leases = locked(&self.inner.provider);
+        let key = key(campaign_id, attempt_id);
+        let lease =
+            leases.get_mut(&key).ok_or_else(|| rejected("Provider stream attachment is unavailable"))?;
+        Self::require_provider_generation(lease, expected_generation)?;
+        let deadline = self.now() + self.inner.disconnect_grace;
+        lease.deadline = Some(deadline);
+        lease.attachment_deadline = None;
+        if let Some(timer) = lease.attachment_timer.take() {
+            timer.abort();
+        }
+        self.arm_provider_grace(&key, lease);
+        Ok(deadline)
+    }
+
+    /// `reconnect_provider_work(...)`: the next attachment generation.
+    pub fn reconnect_provider_work(
+        &self,
+        campaign_id: &str,
+        attempt_id: &str,
+        expected_generation: Option<i64>,
+    ) -> CodedResult<i64> {
+        let mut leases = locked(&self.inner.provider);
+        let key = key(campaign_id, attempt_id);
+        let lease =
+            leases.get_mut(&key).ok_or_else(|| rejected("Provider stream attachment is unavailable"))?;
+        Self::require_provider_generation(lease, expected_generation)?;
+        match lease.deadline {
+            Some(deadline) if self.now() <= deadline => {}
+            _ => return Err(rejected("Provider stream reconnect grace has elapsed")),
+        }
+        lease.deadline = None;
+        if let Some(timer) = lease.timer.take() {
+            timer.abort();
+        }
+        lease.attachment_generation += 1;
+        lease.attachment_claimed = false;
+        self.arm_provider_attachment(&key, lease);
+        Ok(lease.attachment_generation)
+    }
+
+    /// `provider_work_status(...)`: `completed` without a lease, else `disconnected` or `active`.
+    pub fn provider_work_status(&self, campaign_id: &str, attempt_id: &str) -> &'static str {
+        match locked(&self.inner.provider).get(&key(campaign_id, attempt_id)) {
+            None => "completed",
+            Some(lease) if lease.deadline.is_some() => "disconnected",
+            Some(_) => "active",
+        }
+    }
+
+    /// `interrupt_provider_work(...)`: cancel the live stream, keeping its lease until the loop
+    /// releases it.
+    pub fn interrupt_provider_work(&self, campaign_id: &str, attempt_id: &str) -> CodedResult<()> {
+        let leases = locked(&self.inner.provider);
+        let lease = leases
+            .get(&key(campaign_id, attempt_id))
+            .ok_or_else(|| rejected("Provider stream attachment is unavailable"))?;
+        (lease.cancel)();
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------
+    // Update reservation and shutdown
+    // ------------------------------------------------------------------
+
+    /// `begin_desktop_update(operation_id)` after its identity check: reserve an idle owner.
+    pub fn begin_desktop_update(&self, identity: &str) -> CodedResult<()> {
+        let mut lifecycle = locked(&self.inner.lifecycle);
+        match lifecycle.update_operation.as_deref() {
+            Some(existing) if existing == identity => return Ok(()),
+            Some(_) => return Err(CodedError::new("update_in_progress", "Another update is preparing")),
+            None => {}
+        }
+        let busy = !locked(&self.inner.narration).is_empty() || !locked(&self.inner.provider).is_empty();
+        if busy {
+            return Err(CodedError::new(
+                "update_busy",
+                "Finish or explicitly stop active GM and Builder work before updating",
+            ));
+        }
+        lifecycle.update_operation = Some(identity.to_owned());
+        Ok(())
+    }
+
+    /// `desktop_update_operation()`.
+    pub fn desktop_update_operation(&self) -> Option<String> {
+        locked(&self.inner.lifecycle).update_operation.clone()
+    }
+
+    /// `abort_desktop_update(operation_id)`: release only the selected reservation.
+    pub fn abort_desktop_update(&self, identity: &str) -> CodedResult<()> {
+        let mut lifecycle = locked(&self.inner.lifecycle);
+        if lifecycle.update_operation.as_deref() != Some(identity) {
+            return Err(CodedError::new("stale_update_operation", "This update reservation is stale"));
+        }
+        lifecycle.update_operation = None;
+        Ok(())
+    }
+
+    /// `shutdown()`'s lease half, before `owner.close()`: refuse new work, stop every timer,
+    /// cancel each provider stream, then interrupt each narration through the owner.
+    pub async fn shutdown(&self) {
+        {
+            let _lifecycle = locked(&self.inner.lifecycle);
+            if self.inner.shutdown.swap(true, Ordering::SeqCst) {
+                return;
+            }
+        }
+        let narrations: Vec<(Key, Lease)> = locked(&self.inner.narration).drain().collect();
+        let provider_work: Vec<(Key, Lease)> = locked(&self.inner.provider).drain().collect();
+        let mut narration_keys = Vec::with_capacity(narrations.len());
+        for (key, mut lease) in narrations {
+            lease.stop_timers();
+            narration_keys.push(key);
+        }
+        for (_, mut lease) in provider_work {
+            lease.stop_timers();
+            (lease.cancel)();
+        }
+        for (campaign_id, attempt_id) in narration_keys {
+            // A completion that won after the snapshot needs no cancellation; any other failure
+            // is logged and the close continues.
+            let _ = narration::interrupt_narration(&self.inner.store, &campaign_id, &attempt_id).await;
+        }
+    }
+
+    /// The loop's lifecycle hooks: `on_narration_started=supervisor.track_narration_attempt`,
+    /// `on_narration_finished=supervisor.release_narration_attempt`, and the provider-work pair.
+    pub fn loop_hooks(&self) -> sylvia_agent::session_loop::campaign::LoopHooks {
+        let (started, finished, work_started, work_finished) =
+            (self.clone(), self.clone(), self.clone(), self.clone());
+        sylvia_agent::session_loop::campaign::LoopHooks {
+            on_narration_started: Some(Arc::new(
+                move |campaign_id: &str, attempt_id: &str, cancel: Cancel| {
+                    started.track_narration(campaign_id, attempt_id, cancel)
+                },
+            )),
+            on_narration_finished: Some(Arc::new(move |campaign_id: &str, attempt_id: &str| {
+                finished.release_narration(campaign_id, attempt_id);
+            })),
+            on_provider_work_started: Some(Arc::new(
+                move |campaign_id: &str, attempt_id: &str, cancel: Cancel| {
+                    work_started.track_provider_work(campaign_id, attempt_id, cancel)
+                },
+            )),
+            on_provider_work_finished: Some(Arc::new(move |campaign_id: &str, attempt_id: &str| {
+                work_finished.release_provider_work(campaign_id, attempt_id);
+            })),
+        }
+    }
+}
+
+/// `threading.Timer(delay, callback)`: after `delay` seconds, run `callback` on a task of its
+/// own, so aborting the timer (`timer.cancel()`) only ever stops the wait, never a callback that
+/// has started, as Python's `Timer.cancel` cannot stop one either. A dropped supervisor ends it.
+fn after<F, Fut>(delay: f64, inner: Weak<Inner>, callback: F) -> JoinHandle<()>
+where
+    F: FnOnce(Leases) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs_f64(delay.max(0.0))).await;
+        if let Some(inner) = inner.upgrade() {
+            tokio::spawn(callback(Leases { inner }));
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    /// A fresh owner store in a temporary folder, and its thread.
+    fn store(name: &str) -> (StoreHandle, sylvia_store::StoreThread, std::path::PathBuf) {
+        let folder = std::env::temp_dir().join(format!("sylvia-owner-leases-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("authority.sqlite3");
+        let (store, thread) =
+            StoreHandle::spawn(move || sylvia_store::AuthorityStore::open_for_application_owner(&path, None))
+                .unwrap();
+        (store, thread, folder)
+    }
+
+    /// Leases on tokio's clock, so a paused runtime's time drives the timers and deadlines.
+    fn leases(store: StoreHandle) -> Leases {
+        let start = tokio::time::Instant::now();
+        Leases::new(store, 30.0, 15.0, 120.0, Arc::new(move || start.elapsed().as_secs_f64()))
+    }
+
+    fn counter() -> (Arc<AtomicUsize>, Cancel) {
+        let count = Arc::new(AtomicUsize::new(0));
+        let cancel_count = Arc::clone(&count);
+        (
+            count,
+            Arc::new(move || {
+                cancel_count.fetch_add(1, Ordering::SeqCst);
+            }),
+        )
+    }
+
+    fn message<T: std::fmt::Debug>(result: CodedResult<T>) -> String {
+        result.expect_err("a refusal").message
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn provider_work_is_heartbeated_disconnected_and_reconnected_as_python_does() {
+        let (store, thread, folder) = store("provider");
+        let leases = leases(store);
+        assert_eq!(leases.provider_work_status("s", "a"), "completed");
+        assert_eq!(
+            message(leases.heartbeat_provider_work("s", "a", None)),
+            "Provider stream attachment is unavailable"
+        );
+        let (cancelled, cancel) = counter();
+        leases.track_provider_work("s", "a", cancel).unwrap();
+        assert_eq!(leases.provider_work_status("s", "a"), "active");
+        // The first heartbeat claims generation 1 and the renewal lease replaces the initial one.
+        assert_eq!(leases.heartbeat_provider_work("s", "a", None).unwrap(), (15.0, 1));
+        assert_eq!(
+            message(leases.heartbeat_provider_work("s", "a", None)),
+            "Provider attachment generation is required"
+        );
+        assert_eq!(
+            message(leases.heartbeat_provider_work("s", "a", Some(2))),
+            "Provider attachment generation is stale"
+        );
+        assert_eq!(leases.heartbeat_provider_work("s", "a", Some(1)).unwrap(), (15.0, 1));
+        assert!((leases.disconnect_provider_work("s", "a", Some(1)).unwrap() - 30.0).abs() < f64::EPSILON);
+        assert_eq!(leases.provider_work_status("s", "a"), "disconnected");
+        assert_eq!(
+            message(leases.heartbeat_provider_work("s", "a", Some(1))),
+            "Provider stream is disconnected"
+        );
+        assert_eq!(leases.reconnect_provider_work("s", "a", Some(1)).unwrap(), 2);
+        assert_eq!(leases.provider_work_status("s", "a"), "active");
+        assert_eq!(
+            message(leases.reconnect_provider_work("s", "a", Some(2))),
+            "Provider stream reconnect grace has elapsed"
+        );
+        leases.interrupt_provider_work("s", "a").unwrap();
+        assert_eq!(cancelled.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            leases.provider_work_status("s", "a"),
+            "active",
+            "Stop keeps the lease until the loop releases it"
+        );
+        leases.release_provider_work("s", "a");
+        assert_eq!(leases.provider_work_status("s", "a"), "completed");
+        assert_eq!(
+            message(leases.interrupt_provider_work("s", "a")),
+            "Provider stream attachment is unavailable"
+        );
+        drop(leases);
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_missed_provider_heartbeat_starts_the_grace_and_the_grace_cancels() {
+        let (store, thread, folder) = store("provider-timers");
+        let leases = leases(store);
+        let (cancelled, cancel) = counter();
+        leases.track_provider_work("s", "a", cancel).unwrap();
+        // The initial attachment lease is 120 s.
+        tokio::time::sleep(Duration::from_secs_f64(119.5)).await;
+        assert_eq!(leases.provider_work_status("s", "a"), "active");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(leases.provider_work_status("s", "a"), "disconnected");
+        // A reconnect within the grace clears it; the claimed lease is then 15 s.
+        assert_eq!(leases.reconnect_provider_work("s", "a", Some(1)).unwrap(), 2);
+        leases.heartbeat_provider_work("s", "a", Some(2)).unwrap();
+        tokio::time::sleep(Duration::from_secs_f64(15.5)).await;
+        assert_eq!(leases.provider_work_status("s", "a"), "disconnected");
+        assert_eq!(cancelled.load(Ordering::SeqCst), 0);
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        assert_eq!(cancelled.load(Ordering::SeqCst), 1, "the grace cancelled the stream once");
+        // A release stops the timers of a fresh lease.
+        let (again, cancel) = counter();
+        leases.track_provider_work("s", "b", cancel).unwrap();
+        leases.release_provider_work("s", "b");
+        tokio::time::sleep(Duration::from_secs(200)).await;
+        assert_eq!(again.load(Ordering::SeqCst), 0);
+        drop(leases);
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_update_reservation_and_shutdown_refuse_new_work() {
+        let (store, thread, folder) = store("lifecycle");
+        let leases = leases(store);
+        let identity = "0123456789abcdef0123456789abcdef";
+        let other = "f".repeat(32);
+        let (_, cancel) = counter();
+        leases.track_provider_work("s", "a", cancel).unwrap();
+        let busy = leases.begin_desktop_update(identity).unwrap_err();
+        assert_eq!(
+            (busy.code.as_str(), busy.message.as_str()),
+            ("update_busy", "Finish or explicitly stop active GM and Builder work before updating")
+        );
+        leases.release_provider_work("s", "a");
+        leases.begin_desktop_update(identity).unwrap();
+        leases.begin_desktop_update(identity).unwrap();
+        assert_eq!(leases.begin_desktop_update(&other).unwrap_err().code, "update_in_progress");
+        let (narration_cancelled, cancel) = counter();
+        let refused = leases.track_narration("c", "n", cancel).unwrap_err();
+        assert_eq!(
+            (refused.code.as_str(), refused.message.as_str()),
+            ("update_in_progress", "Update preparation blocks narration-work admission")
+        );
+        assert_eq!(narration_cancelled.load(Ordering::SeqCst), 1, "a refused narration is cancelled");
+        let (_, cancel) = counter();
+        assert_eq!(leases.track_provider_work("s", "a", cancel).unwrap_err().code, "update_in_progress");
+        assert_eq!(leases.abort_desktop_update(&other).unwrap_err().code, "stale_update_operation");
+        leases.abort_desktop_update(identity).unwrap();
+        assert_eq!(leases.desktop_update_operation(), None);
+        // Shutdown cancels the live provider stream and refuses anything new.
+        let (live, cancel) = counter();
+        leases.track_provider_work("s", "live", cancel).unwrap();
+        leases.shutdown().await;
+        assert_eq!(live.load(Ordering::SeqCst), 1);
+        assert_eq!(leases.provider_work_status("s", "live"), "completed");
+        let (_, cancel) = counter();
+        assert_eq!(
+            message(leases.track_provider_work("s", "a", cancel)),
+            "Owner shutdown blocks provider-work admission"
+        );
+        let (shut, cancel) = counter();
+        assert_eq!(
+            message(leases.track_narration("c", "n", cancel)),
+            "Owner shutdown blocks narration-work admission"
+        );
+        assert_eq!(shut.load(Ordering::SeqCst), 1);
+        drop(leases);
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}

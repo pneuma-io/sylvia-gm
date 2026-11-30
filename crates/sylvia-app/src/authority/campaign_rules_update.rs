@@ -1,0 +1,1254 @@
+//! `application/campaign_rules_update.py`: explicit, value-preserving adoption of an installed
+//! campaign snapshot. `options`, `preview` and `adopt` are `AuthorityOwner`'s
+//! `campaign_rules_update_options`, `preview_campaign_rules_update` and
+//! `adopt_campaign_rules_update`.
+//!
+//! This path never transforms saved values or resolves conflicts: `adopt` re-runs the preview
+//! inside the activation (its migration), refuses on any conflict or a changed preview, and
+//! otherwise returns the state unchanged through `activate_package_reviewed`.
+//!
+//! Python's equality of frozen JSON (`1 == 1.0 == True`) is kept with `py_eq` where the module
+//! compares JSON (schemas, panel sources and actions); declarations without JSON compare by
+//! their own fields.
+
+use super::actions::ActionError;
+use super::guided::rejected;
+use crate::bundled_packages::BundledPackages;
+use crate::interview_content::ARCHIVED_RULESET_IDS;
+use crate::package_runtime::{
+    load_bounded_runtime_yaml, package_tool_permanently_refused, PackageRuntimeFailure,
+    PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use sylvia_base::hash::sha256_hex;
+use sylvia_base::pyyaml::{data_key_eq, Data};
+use sylvia_base::{Json, JsonMap};
+use sylvia_domain::authority::{
+    owned_payload, LifecycleState, MechanicOutcome, PackageLock, PackageRole, ParticipantMutation,
+    TurnStatus, WriterRole,
+};
+use sylvia_domain::package_library::{
+    campaign_setting_entries, canonical_json_bytes, ActivationCommand, ActivationResult, PackageManifest,
+    SurfaceDeclaration, ToolDeclaration,
+};
+use sylvia_domain::package_library::{
+    parse_campaign_setting_knowledge_bytes, parse_content_declarations_bytes, parse_gameplay_support_bytes,
+    CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT,
+    GAMEPLAY_SUPPORT_PATH,
+};
+use sylvia_domain::pyops::py_eq;
+use sylvia_domain::session::SessionMessageKind;
+use sylvia_domain::DomainError;
+use sylvia_store::{AuthorityStore, StoreHandle};
+
+type Outcome<T> = Result<T, ActionError>;
+
+/// The rules a preview reports (`path`, `message`), at most 32 of them.
+#[derive(Default)]
+struct Conflicts(Vec<JsonMap>);
+
+impl Conflicts {
+    fn report(&mut self, path: &str, message: &str) {
+        if self.0.len() < 32 {
+            let mut conflict = JsonMap::new();
+            conflict.insert("path".into(), path.into());
+            conflict.insert("message".into(), message.into());
+            self.0.push(conflict);
+        }
+    }
+}
+
+fn runtime_failure(error: PackageRuntimeFailure) -> ActionError {
+    match error {
+        PackageRuntimeFailure::Rejected(error) => {
+            DomainError::uncaught("PackageRuntimeError", error.message).into()
+        }
+        PackageRuntimeFailure::Uncaught { class, message } => DomainError::uncaught(class, message).into(),
+    }
+}
+
+/// `_ownership(lock)`: the primary package and the sorted Campaign Setting packages.
+fn ownership(lock: &PackageLock) -> (Option<String>, Vec<String>) {
+    let primary = lock
+        .entries()
+        .iter()
+        .find(|entry| entry.role() == PackageRole::Primary)
+        .map(|e| e.package_id().to_owned());
+    let mut settings: Vec<String> =
+        campaign_setting_entries(lock).iter().map(|e| e.package_id().to_owned()).collect();
+    settings.sort();
+    (primary, settings)
+}
+
+/// `_manifests(owner, lock)`: each locked package's exact manifest, in lock order.
+fn manifests(store: &AuthorityStore, lock: &PackageLock) -> Outcome<Vec<(String, PackageManifest)>> {
+    lock.entries()
+        .iter()
+        .map(|entry| {
+            let manifest =
+                store.exact_package_manifest(entry.package_id(), entry.version(), entry.sha256())?;
+            Ok((entry.package_id().to_owned(), manifest))
+        })
+        .collect()
+}
+
+fn find<'a>(manifests: &'a [(String, PackageManifest)], package_id: &str) -> Option<&'a PackageManifest> {
+    manifests.iter().find(|(id, _)| id == package_id).map(|(_, manifest)| manifest)
+}
+
+/// `_label(manifests)`: the primary and every Ruleset snapshot, `label version`, joined by " / ".
+fn label(manifests: &[(String, PackageManifest)]) -> String {
+    manifests
+        .iter()
+        .map(|(_, manifest)| manifest)
+        .filter(|manifest| {
+            manifest.role == PackageRole::Primary
+                || manifest.dependencies.iter().any(|e| e.kind() == "ruleset_snapshot")
+        })
+        .map(|manifest| {
+            let name = match manifest.metadata.get("label") {
+                Some(label) => sylvia_domain::pyops::py_str(label),
+                None => manifest.package_id.clone(),
+            };
+            format!("{name} {}", manifest.version)
+        })
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
+/// The `manifest.json` package records of a shipped archive.
+fn archive_records(raw: &[u8]) -> Outcome<Vec<JsonMap>> {
+    use sylvia_domain::package_archive::zipfile::ZipArchive;
+    let archive = ZipArchive::open(raw).map_err(crate::plan_bundle::zip_error)?;
+    let info = archive.infos().iter().find(|info| info.filename == "manifest.json").ok_or_else(|| {
+        DomainError::uncaught("KeyError", "There is no item named 'manifest.json' in the archive")
+    })?;
+    let mut bytes = Vec::new();
+    archive
+        .read_chunks(info, 64 * 1024, |chunk| -> Result<(), ()> {
+            bytes.extend_from_slice(chunk);
+            Ok(())
+        })
+        .map_err(|error| match error {
+            sylvia_domain::package_archive::zipfile::ReadError::Zip(error) => {
+                crate::plan_bundle::zip_error(error)
+            }
+            sylvia_domain::package_archive::zipfile::ReadError::Caller(()) => {
+                unreachable!("the sink never fails")
+            }
+        })?;
+    let manifest: Json = serde_json::from_slice(&bytes)
+        .map_err(|error| DomainError::uncaught("JSONDecodeError", error.to_string()))?;
+    Ok(manifest["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| record.as_object().cloned())
+        .collect())
+}
+
+fn record_identity(record: &JsonMap) -> (String, String, String) {
+    let text = |key: &str| record.get(key).map(sylvia_domain::pyops::py_str).unwrap_or_default();
+    (text("id"), text("version"), text("content_sha256"))
+}
+
+/// `_offer_bundled_update(owner, campaign_id)`: offer shipped rules with the campaign's own exact
+/// Setting files, without activating.
+fn offer_bundled_update(store: &AuthorityStore, bundled: &BundledPackages, campaign_id: &str) -> Outcome<()> {
+    use crate::builder_references::ReferenceOwner;
+    let current = store.current_package_lock(campaign_id)?;
+    let (primary, settings) = ownership(&current.package_lock);
+    let Some(primary) = primary else { return Ok(()) };
+    let Some(raw) = bundled.bundled_ruleset_update_archive(&primary)? else { return Ok(()) };
+    let old = manifests(store, &current.package_lock)?;
+    let records = archive_records(&raw)?;
+    let incoming = records
+        .iter()
+        .find(|record| record.get("role") == Some(&Json::from("primary")))
+        .ok_or_else(|| DomainError::uncaught("StopIteration", ""))?;
+    let old_primary = find(&old, &primary).expect("the primary is locked");
+    let old_identity = old_primary.identity();
+    if record_identity(incoming)
+        == (old_identity.0.to_owned(), old_identity.1.to_owned(), old_identity.2.to_owned())
+    {
+        return Ok(());
+    }
+    let candidates = store.package_candidates()?;
+    let identities: BTreeSet<(String, String, String)> = records.iter().map(record_identity).collect();
+    let found = candidates.iter().find(|candidate| {
+        candidate
+            .package_lock()
+            .entries()
+            .iter()
+            .map(|e| (e.package_id().to_owned(), e.version().to_owned(), e.sha256().to_owned()))
+            .collect::<BTreeSet<_>>()
+            == identities
+    });
+    let bundled_candidate = match found {
+        Some(candidate) => candidate.clone(),
+        None => ReferenceOwner::install_package_archive(
+            store,
+            &raw,
+            &format!("bundled-update-{}", sha256_hex(&raw)),
+        )?,
+    };
+    if settings.is_empty() {
+        return Ok(());
+    }
+    let install_id = format!(
+        "rules-update-{}",
+        sha256_hex(format!("{}:{}", current.closure_sha256, bundled_candidate.closure_sha256()).as_bytes())
+    );
+    if candidates.iter().any(|candidate| candidate.install_id() == install_id) {
+        return Ok(());
+    }
+    let Some(source) =
+        candidates.iter().find(|candidate| candidate.closure_sha256() == current.closure_sha256)
+    else {
+        return Err(
+            rejected("The campaign's retained package source is unavailable", "command_rejected").into()
+        );
+    };
+    let original = crate::package_snapshots::retained_package_drafts(store, source.candidate_id(), true)?;
+    let rules =
+        crate::package_snapshots::retained_package_drafts(store, bundled_candidate.candidate_id(), false)?;
+    let drafts = crate::package_snapshots::rebind_ruleset_snapshot(&original, rules)?;
+    let result = crate::package_materialization::materialize_package_archive(&drafts)?;
+    for identity in &settings {
+        let retained = find(&old, identity).expect("a Setting is locked");
+        let replacement = result
+            .manifests
+            .iter()
+            .find(|manifest| &manifest.package_id == identity)
+            .ok_or_else(|| DomainError::uncaught("StopIteration", ""))?;
+        let files = |manifest: &PackageManifest| -> BTreeMap<String, String> {
+            manifest.files.iter().map(|file| (file.path().to_owned(), file.sha256().to_owned())).collect()
+        };
+        if files(retained) != files(replacement) {
+            return Err(
+                rejected("The update must preserve every owned Setting file", "command_rejected").into()
+            );
+        }
+    }
+    ReferenceOwner::install_package_archive(store, &result.archive, &install_id)?;
+    Ok(())
+}
+
+/// `options` under its lane: installed exact closures with the same Ruleset and Setting
+/// ownership.
+fn options_on(store: &AuthorityStore, campaign_id: &str) -> Outcome<JsonMap> {
+    let current = store.current_package_lock(campaign_id)?;
+    let current_manifests = manifests(store, &current.package_lock)?;
+    let identity = ownership(&current.package_lock);
+    let mut candidates = Vec::new();
+    let mut seen: BTreeSet<String> = BTreeSet::from([current.closure_sha256.clone()]);
+    for candidate in store.package_candidates()? {
+        let refused = match &identity.0 {
+            None => true,
+            Some(primary) => ARCHIVED_RULESET_IDS.contains(&primary.as_str()),
+        };
+        if refused
+            || ownership(candidate.package_lock()) != identity
+            || seen.contains(candidate.closure_sha256())
+        {
+            continue;
+        }
+        seen.insert(candidate.closure_sha256().to_owned());
+        let candidate_manifests = manifests(store, candidate.package_lock())?;
+        let changed_format = current_manifests.iter().any(|(package_id, manifest)| {
+            find(&candidate_manifests, package_id).is_some_and(|other| {
+                (manifest.role, manifest.format_version) != (other.role, other.format_version)
+            })
+        });
+        if changed_format {
+            continue;
+        }
+        let mut item = JsonMap::new();
+        item.insert("candidate_id".into(), candidate.candidate_id().into());
+        item.insert("label".into(), label(&candidate_manifests).into());
+        item.insert("closure_sha256".into(), candidate.closure_sha256().into());
+        candidates.push(Json::Object(item));
+    }
+    let mut result = JsonMap::new();
+    result.insert("campaign_id".into(), campaign_id.into());
+    result.insert("candidates".into(), Json::Array(candidates));
+    result.insert("current_label".into(), label(&current_manifests).into());
+    result.insert("current_closure_sha256".into(), current.closure_sha256.clone().into());
+    result.insert("retained_versions".into(), store.package_lock_lineage(campaign_id)?.len().into());
+    Ok(owned_payload(&Json::Object(result))?)
+}
+
+/// `AuthorityOwner.campaign_rules_update_options(campaign_id)`.
+pub async fn campaign_rules_update_options(
+    store: &StoreHandle,
+    bundled: &Arc<BundledPackages>,
+    campaign_id: &str,
+) -> Outcome<JsonMap> {
+    {
+        let _operation = store.operation()?;
+        let (bundled, id) = (Arc::clone(bundled), campaign_id.to_owned());
+        store.call(move |store| Ok(offer_bundled_update(store, &bundled, &id))).await??;
+    }
+    let _operation = store.operation()?;
+    let _lane = store.lanes().owner.acquire(campaign_id).await;
+    let id = campaign_id.to_owned();
+    store.call(move |store| Ok(options_on(store, &id))).await?
+}
+
+// ---- `_removed_keys`, over loaded YAML (`Data`); structured content converts its JSON. ----
+
+fn data_from_json(value: &Json) -> Data {
+    match value {
+        Json::Null => Data::None,
+        Json::Bool(flag) => Data::Bool(*flag),
+        Json::Number(number) => match number.as_i64() {
+            Some(integer) => Data::Int(integer),
+            None => Data::Float(number.as_f64().unwrap_or(f64::NAN)),
+        },
+        Json::String(text) => Data::Str(text.clone()),
+        Json::Array(items) => Data::List(items.iter().map(data_from_json).collect()),
+        Json::Object(map) => {
+            Data::Dict(map.iter().map(|(key, item)| (Data::Str(key.clone()), data_from_json(item))).collect())
+        }
+    }
+}
+
+/// `str(key)` for a dict key.
+fn key_text(key: &Data) -> String {
+    match key {
+        Data::None => "None".into(),
+        Data::Bool(flag) => if *flag { "True" } else { "False" }.into(),
+        Data::Int(number) => number.to_string(),
+        Data::Float(number) => sylvia_base::pyjson::float_repr(*number),
+        Data::Str(text) => text.clone(),
+        other => format!("{other:?}"),
+    }
+}
+
+fn sequence(data: &Data) -> Option<&[Data]> {
+    match data {
+        Data::List(items) | Data::Tuple(items) => Some(items),
+        _ => None,
+    }
+}
+
+/// `set(items)`: a `TypeError` for an unhashable item.
+fn hashable_set(items: &[Data]) -> Outcome<Vec<&Data>> {
+    if let Some(item) = items.iter().find(|item| !item.hashable()) {
+        let name = match item {
+            Data::List(_) => "list",
+            Data::Dict(_) => "dict",
+            Data::Set(_) => "set",
+            _ => "tuple",
+        };
+        return Err(DomainError::type_error(format!("unhashable type: '{name}'")).into());
+    }
+    Ok(items.iter().collect())
+}
+
+#[derive(Clone, Copy)]
+struct Removal<'a> {
+    retain_references: bool,
+    retired_tools: &'a BTreeSet<String>,
+}
+
+/// `_removed_keys(old, new, path, report, ...)`: conservatively flag removed runtime records and
+/// fields, without exposing their values.
+fn removed_keys(
+    old: &Data,
+    new: &Data,
+    path: &str,
+    report: &mut Conflicts,
+    options: Removal<'_>,
+) -> Outcome<()> {
+    if let Some(items) = sequence(old) {
+        for field in ["id", "identity"] {
+            let keyed = !items.is_empty()
+                && items.iter().all(|item| {
+                    matches!(item, Data::Dict(_)) && matches!(item.get_str(field), Some(Data::Str(_)))
+                });
+            if keyed {
+                let incoming: Vec<(Data, Data)> = match sequence(new) {
+                    Some(new_items) => {
+                        let mut map: Vec<(Data, Data)> = Vec::new();
+                        for item in new_items {
+                            if let (Data::Dict(_), Some(key @ Data::Str(_))) = (item, item.get_str(field)) {
+                                match map.iter_mut().find(|(existing, _)| data_key_eq(existing, key)) {
+                                    Some(slot) => slot.1 = item.clone(),
+                                    None => map.push((key.clone(), item.clone())),
+                                }
+                            }
+                        }
+                        map
+                    }
+                    None => Vec::new(),
+                };
+                let mut prior: Vec<(Data, Data)> = Vec::new();
+                for item in items {
+                    let key = item.get_str(field).expect("checked").clone();
+                    match prior.iter_mut().find(|(existing, _)| data_key_eq(existing, &key)) {
+                        Some(slot) => slot.1 = item.clone(),
+                        None => prior.push((key, item.clone())),
+                    }
+                }
+                return removed_keys(&Data::Dict(prior), &Data::Dict(incoming), path, report, options);
+            }
+        }
+        let all_strings = items.iter().all(|item| matches!(item, Data::Str(_)));
+        let mut references: Vec<&str> =
+            if all_strings { items.iter().filter_map(Data::as_str).collect() } else { Vec::new() };
+        references.sort_unstable();
+        references.dedup();
+        if path.ends_with(".links.tools") {
+            references.retain(|reference| !options.retired_tools.contains(*reference));
+        }
+        if options.retain_references && all_strings && !references.is_empty() {
+            // `isinstance(new, Sequence)`: a string is one too, and `set(new)` its characters.
+            let characters: Vec<Data>;
+            let new_items = match new {
+                Data::Str(text) => {
+                    characters = text.chars().map(|c| Data::Str(c.to_string())).collect();
+                    Some(characters.as_slice())
+                }
+                other => sequence(other),
+            };
+            let kept = match new_items {
+                None => false,
+                Some(new_items) => {
+                    let incoming = hashable_set(new_items)?;
+                    references.iter().all(|reference| {
+                        incoming.iter().any(|item| data_key_eq(item, &Data::Str((*reference).to_owned())))
+                    })
+                }
+            };
+            if !kept {
+                report.report(path, "An existing structured content reference is removed.");
+            }
+        }
+        return Ok(());
+    }
+    let Data::Dict(old_items) = old else { return Ok(()) };
+    if !matches!(new, Data::Dict(_)) {
+        report.report(path, "An existing runtime collection changes representation.");
+        return Ok(());
+    }
+    for (key, value) in old_items {
+        let child = format!("{path}.{}", key_text(key));
+        match new.get(key) {
+            None => report.report(&child, "An existing content record or field is removed."),
+            Some(other) if matches!(value, Data::Dict(_) | Data::List(_)) => {
+                removed_keys(value, other, &child, report, options)?;
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// Whether an error is a `ValueError` or `TypeError` (or a subclass Python's handler catches).
+fn value_or_type_error(error: &ActionError) -> Option<String> {
+    let class = match error {
+        ActionError::Domain(error) => error.python_class().to_owned(),
+        ActionError::Store(sylvia_store::StoreError::Coded(coded)) => {
+            coded.error_type.unwrap_or("CommandRejected").to_owned()
+        }
+        ActionError::Store(_) => return None,
+    };
+    matches!(
+        class.as_str(),
+        "ValueError" | "TypeError" | "JSONDecodeError" | "UnicodeDecodeError" | "ContentShapeError"
+    )
+    .then_some(class)
+}
+
+/// `_compare_structured(owner, old, new, report, retired_tools=...)`: retain declared content
+/// identities, knowledge audiences and reference edges.
+fn compare_structured(
+    store: &AuthorityStore,
+    old: &PackageManifest,
+    new: &PackageManifest,
+    report: &mut Conflicts,
+    retired: &BTreeSet<String>,
+) -> Outcome<()> {
+    if old.content_declarations_path != new.content_declarations_path {
+        report.report(&old.package_id, "The existing content declaration binding changes.");
+    }
+    #[derive(Clone, Copy)]
+    enum Contract {
+        Knowledge,
+        Declarations,
+        Support,
+    }
+    let contracts = [
+        (
+            Some(CAMPAIGN_SETTING_KNOWLEDGE_PATH.to_owned()),
+            CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT,
+            Contract::Knowledge,
+        ),
+        (old.content_declarations_path.clone(), CONTENT_DECLARATION_BYTE_LIMIT, Contract::Declarations),
+        (Some(GAMEPLAY_SUPPORT_PATH.to_owned()), CONTENT_DECLARATION_BYTE_LIMIT, Contract::Support),
+    ];
+    let old_files: BTreeMap<&str, &str> = old.files.iter().map(|f| (f.path(), f.sha256())).collect();
+    let new_files: BTreeMap<&str, &str> = new.files.iter().map(|f| (f.path(), f.sha256())).collect();
+    for (path, bound, contract) in contracts {
+        let Some(path) = path else { continue };
+        let Some(old_sha) = old_files.get(path.as_str()) else { continue };
+        if Some(old_sha) == new_files.get(path.as_str()) {
+            continue;
+        }
+        if !new_files.contains_key(path.as_str()) {
+            continue; // The ordinary manifest comparison already reports this removal.
+        }
+        let label = format!("{}.{path}", old.package_id);
+        let compared = (|| -> Outcome<()> {
+            let (a, b, c) = old.identity();
+            let before = store.package_file_bytes(a, b, c, &path, bound as i64)?;
+            let (a, b, c) = new.identity();
+            let after = store.package_file_bytes(a, b, c, &path, bound as i64)?;
+            let (Some(before), Some(after)) = (before, after) else {
+                return Err(DomainError::value("Declared structured content is unavailable").into());
+            };
+            let removal = Removal { retain_references: true, retired_tools: retired };
+            let canonical = |text: &str| -> Outcome<Data> {
+                let value: Json =
+                    serde_json::from_str(text).map_err(|e| DomainError::value(e.to_string()))?;
+                Ok(data_from_json(&value))
+            };
+            match contract {
+                Contract::Knowledge => {
+                    let (prior, incoming) = (
+                        parse_campaign_setting_knowledge_bytes(&before)?,
+                        parse_campaign_setting_knowledge_bytes(&after)?,
+                    );
+                    removed_keys(
+                        &canonical(&prior.canonical_json)?,
+                        &canonical(&incoming.canonical_json)?,
+                        &label,
+                        report,
+                        removal,
+                    )?;
+                    for fact in &prior.facts {
+                        if let Some(other) = incoming.facts.iter().find(|item| item.identity == fact.identity)
+                        {
+                            if (&fact.known_by, &fact.source_path) != (&other.known_by, &other.source_path) {
+                                report.report(
+                                    &format!("{label}.{}", fact.identity),
+                                    "An existing fact changes audience or source binding.",
+                                );
+                            }
+                        }
+                    }
+                    let added =
+                        incoming.private_references.iter().filter(|r| !prior.private_references.contains(r));
+                    if added.clone().any(|reference| old_files.contains_key(reference.as_str())) {
+                        report.report(&label, "An existing reference changes knowledge visibility.");
+                    }
+                }
+                Contract::Declarations => {
+                    let (prior, incoming) = (
+                        parse_content_declarations_bytes(&before)?,
+                        parse_content_declarations_bytes(&after)?,
+                    );
+                    removed_keys(
+                        &canonical(&prior.canonical_json)?,
+                        &canonical(&incoming.canonical_json)?,
+                        &label,
+                        report,
+                        removal,
+                    )?;
+                    if (&prior.scope_id, &prior.scope_kind) != (&incoming.scope_id, &incoming.scope_kind) {
+                        report.report(&label, "Existing content scope changes identity.");
+                    }
+                    fn subset<T: PartialEq>(a: &[T], b: &[T]) -> bool {
+                        a.iter().all(|item| b.contains(item))
+                    }
+                    if !subset(&prior.source_authorities, &incoming.source_authorities)
+                        || !subset(&prior.source_boundary_refs, &incoming.source_boundary_refs)
+                    {
+                        report.report(
+                            &label,
+                            "An existing content source authority or boundary reference changes.",
+                        );
+                    }
+                    for item in &prior.inclusions {
+                        if let Some(other) = incoming.inclusions.iter().find(|x| x.identity == item.identity)
+                        {
+                            if (&item.kind, &item.family, &item.disposition)
+                                != (&other.kind, &other.family, &other.disposition)
+                                || !item.sources.iter().all(|source| other.sources.contains(source))
+                            {
+                                report.report(
+                                    &format!("{label}.{}", item.identity),
+                                    "An existing content identity or source reference changes.",
+                                );
+                            }
+                        }
+                    }
+                }
+                Contract::Support => {
+                    let (prior, incoming) =
+                        (parse_gameplay_support_bytes(&before)?, parse_gameplay_support_bytes(&after)?);
+                    removed_keys(
+                        &canonical(&prior.canonical_json)?,
+                        &canonical(&incoming.canonical_json)?,
+                        &label,
+                        report,
+                        removal,
+                    )?;
+                }
+            }
+            Ok(())
+        })();
+        if let Err(error) = compared {
+            match value_or_type_error(&error) {
+                Some(class) => {
+                    report.report(&label, &format!("Structured content cannot be compared safely: {class}."));
+                }
+                None => return Err(error),
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `_tool_input_change(prior, incoming)`: a reviewed model-guidance or string-choice change, or
+/// `None` when anything else changed.
+fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<&'static str> {
+    if (
+        &incoming.name,
+        &incoming.capability,
+        &incoming.state_predicates,
+        &incoming.turn_statuses,
+        &incoming.writers,
+    ) != (&prior.name, &prior.capability, &prior.state_predicates, &prior.turn_statuses, &prior.writers)
+    {
+        return None;
+    }
+    let (mut before, mut after) = (prior.input_schema.clone(), incoming.input_schema.clone());
+    const METADATA: [&str; 3] =
+        ["x-sylvia-gm-model-required", "x-sylvia-gm-castable-spells", "x-sylvia-gm-value-aliases"];
+    let names: Vec<String> = match (before.get("properties"), after.get("properties")) {
+        (Some(Json::Object(old)), Some(Json::Object(new)))
+            if old.keys().collect::<BTreeSet<_>>() == new.keys().collect::<BTreeSet<_>>() =>
+        {
+            old.keys().cloned().collect()
+        }
+        _ => return None,
+    };
+    let mut choices_changed = false;
+    for name in &names {
+        let (Some(Json::Object(mut left)), Some(Json::Object(mut right))) =
+            (before["properties"].get(name).cloned(), after["properties"].get(name).cloned())
+        else {
+            return None;
+        };
+        for child in [&mut left, &mut right] {
+            if let Some(description) = child.shift_remove("description") {
+                if !description.is_string() {
+                    return None;
+                }
+            }
+            for key in METADATA {
+                let value = child.shift_remove(key);
+                if let Some(value) = value.filter(|value| !value.is_null()) {
+                    let valid = if key.ends_with("value-aliases") {
+                        value.as_object().is_some_and(|aliases| aliases.values().all(Json::is_string))
+                    } else {
+                        value.is_boolean()
+                    };
+                    if !valid {
+                        return None;
+                    }
+                }
+            }
+            if let Some(scope) =
+                child.shift_remove("x-sylvia-gm-spell-scope").filter(|scope| !scope.is_null())
+            {
+                if !scope.as_array().is_some_and(|items| items.iter().all(Json::is_string)) {
+                    return None;
+                }
+            }
+        }
+        let (left_enum, right_enum) = (left.get("enum").cloned(), right.get("enum").cloned());
+        let enums_equal = match (&left_enum, &right_enum) {
+            (None, None) => true,
+            (Some(a), Some(b)) => py_eq(a, b),
+            _ => false,
+        };
+        if !enums_equal {
+            let string = Json::from("string");
+            if left.get("type") != Some(&string) || right.get("type") != Some(&string) {
+                return None;
+            }
+            let mut choices: Vec<Option<BTreeSet<String>>> = Vec::new();
+            for child in [&mut left, &mut right] {
+                match child.shift_remove("enum") {
+                    None | Some(Json::Null) => choices.push(None),
+                    Some(Json::Array(values)) if !values.is_empty() && values.iter().all(Json::is_string) => {
+                        choices
+                            .push(Some(values.iter().filter_map(Json::as_str).map(str::to_owned).collect()));
+                    }
+                    Some(_) => return None,
+                }
+            }
+            if let (Some(first), Some(second)) = (&choices[0], &choices[1]) {
+                if !(first.is_subset(second) || second.is_subset(first)) {
+                    return None;
+                }
+            }
+            choices_changed = true;
+        }
+        let write = |schema: &mut JsonMap, value: JsonMap| {
+            if let Some(Json::Object(properties)) = schema.get_mut("properties") {
+                properties.insert(name.clone(), Json::Object(value));
+            }
+        };
+        write(&mut before, left);
+        write(&mut after, right);
+    }
+    for schema in [&mut before, &mut after] {
+        if let Some(exposure) = schema.shift_remove("x-sylvia-gm-exposure").filter(|value| !value.is_null()) {
+            if !exposure.is_object() {
+                return None;
+            }
+        }
+        if let Some(contract) =
+            schema.shift_remove("x-sylvia-gm-argument-contracts").filter(|value| !value.is_null())
+        {
+            if !contract.is_object() {
+                return None;
+            }
+        }
+    }
+    if !py_eq(&Json::Object(before), &Json::Object(after)) {
+        return None;
+    }
+    Some(if choices_changed { "changed_input_choices" } else { "changed_model_guidance" })
+}
+
+/// `_panel_source_adds_fields(prior, incoming)`: an object source that keeps every earlier field
+/// exactly and only adds fields.
+fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>) -> bool {
+    let (Some(before), Some(after)) = (prior, incoming) else { return false };
+    let without = |map: &JsonMap| -> Json {
+        Json::Object(
+            map.iter().filter(|(key, _)| *key != "fields").map(|(k, v)| (k.clone(), v.clone())).collect(),
+        )
+    };
+    if !py_eq(&without(before), &without(after)) {
+        return false;
+    }
+    match (before.get("fields"), after.get("fields")) {
+        (Some(Json::Object(old)), Some(Json::Object(new))) => {
+            old.iter().all(|(name, value)| new.get(name).is_some_and(|other| py_eq(other, value)))
+        }
+        _ => false,
+    }
+}
+
+fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
+    (&a.name, &a.capability, &a.state_predicates, &a.turn_statuses, &a.writers)
+        == (&b.name, &b.capability, &b.state_predicates, &b.turn_statuses, &b.writers)
+        && py_eq(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
+}
+
+fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
+    let actions = |surface: &SurfaceDeclaration| {
+        Json::Array(surface.actions.iter().cloned().map(Json::Object).collect())
+    };
+    (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
+        && py_eq(&actions(a), &actions(b))
+}
+
+fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => py_eq(&Json::Object(a.clone()), &Json::Object(b.clone())),
+        _ => false,
+    }
+}
+
+/// `_compare(old, new, report, retired_tools=...)`: keep ownership, state and character
+/// contracts and panel bindings intact; the reviewed changes it accepted.
+fn compare(
+    old: &PackageManifest,
+    new: &PackageManifest,
+    report: &mut Conflicts,
+    retired: &BTreeSet<String>,
+) -> Vec<&'static str> {
+    let path = &old.package_id;
+    let mut reviewed = Vec::new();
+    if old.role != new.role || old.format_version != new.format_version {
+        report.report(path, "Package role or snapshot format changes.");
+    }
+    let edges = |manifest: &PackageManifest| -> BTreeSet<(String, String, String)> {
+        manifest
+            .dependencies
+            .iter()
+            .map(|e| (e.package_id().to_owned(), e.kind().to_owned(), e.namespace().to_owned()))
+            .collect()
+    };
+    if !edges(old).is_subset(&edges(new)) {
+        report.report(path, "An inherited dependency is removed or changes ownership.");
+    }
+    let contract_changed = "An existing contract changes or is removed; explicit adaptation is required.";
+    for prior in &old.tools {
+        let other = new.tools.iter().rev().find(|tool| tool.name == prior.name);
+        if other.is_some_and(|other| tool_equal(other, prior)) {
+            continue;
+        }
+        if retired.contains(&prior.name) && other.is_none() {
+            reviewed.push("retired_unavailable_actions");
+            continue;
+        }
+        if let Some(change) = other.and_then(|other| tool_input_change(prior, other)) {
+            reviewed.push(change);
+            continue;
+        }
+        report.report(&format!("{path}.tools.{}", prior.name), contract_changed);
+    }
+    for prior in &old.state_schemas {
+        if new.state_schemas.iter().rev().find(|item| item.key == prior.key) != Some(prior) {
+            report.report(&format!("{path}.state_schemas.{}", prior.key), contract_changed);
+        }
+    }
+    for prior in &old.participant_artifacts {
+        if new.participant_artifacts.iter().rev().find(|item| item.kind == prior.kind) != Some(prior) {
+            report.report(&format!("{path}.participant_artifacts.{}", prior.kind), contract_changed);
+        }
+    }
+    let subset = |a: Vec<&str>, b: Vec<&str>| a.iter().all(|item| b.contains(item));
+    if !subset(
+        old.capabilities.iter().map(String::as_str).collect(),
+        new.capabilities.iter().map(String::as_str).collect(),
+    ) {
+        report.report(&format!("{path}.capabilities"), "Existing content is removed.");
+    }
+    if !subset(
+        old.prompt_fragments.iter().map(|x| x.identity.as_str()).collect(),
+        new.prompt_fragments.iter().map(|x| x.identity.as_str()).collect(),
+    ) {
+        report.report(&format!("{path}.prompt_fragments"), "Existing content is removed.");
+    }
+    if !subset(old.files.iter().map(|x| x.path()).collect(), new.files.iter().map(|x| x.path()).collect()) {
+        report.report(&format!("{path}.files"), "Existing content is removed.");
+    }
+    for surface in &old.ui_surfaces {
+        let other = new.ui_surfaces.iter().rev().find(|item| item.identity == surface.identity);
+        if let Some(other) = other {
+            if surface_presentation_equal(surface, other)
+                && surface
+                    .allowed_placements
+                    .iter()
+                    .all(|placement| other.allowed_placements.contains(placement))
+            {
+                if source_equal(&surface.source, &other.source) {
+                    continue;
+                }
+                if panel_source_adds_fields(&surface.source, &other.source) {
+                    reviewed.push("added_panel_data");
+                    continue;
+                }
+            }
+        }
+        report.report(
+            &format!("{path}.panels.{}", surface.identity),
+            "An existing panel is removed or its saved view/binding becomes incompatible.",
+        );
+    }
+    let inventory = |manifest: &PackageManifest| {
+        manifest.ui_surfaces.iter().any(|s| s.renderer.as_deref() == Some("inventory"))
+    };
+    if inventory(old) != inventory(new) {
+        report.report(
+            &format!("{path}.panels.inventory"),
+            "Changing the inventory panel representation requires adaptation.",
+        );
+    }
+    for surface in &new.ui_surfaces {
+        if surface.renderer.is_some()
+            && !old.ui_surfaces.iter().any(|prior| prior.identity == surface.identity)
+            && !surface.allowed_placements.iter().any(|placement| placement == "docked")
+        {
+            report.report(
+                &format!("{path}.panels.{}", surface.identity),
+                "A new panel must allow sidebar placement.",
+            );
+        }
+    }
+    reviewed
+}
+
+/// `_preview(owner, campaign_id, candidate_id)`, under the caller's lane.
+fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> Outcome<JsonMap> {
+    let snapshot = store.snapshot(campaign_id)?;
+    let current = store.current_package_lock(campaign_id)?;
+    let candidate = store.package_candidate(candidate_id)?;
+    let (old, new) = (manifests(store, &current.package_lock)?, manifests(store, candidate.package_lock())?);
+    let mut report = Conflicts::default();
+    let state = &snapshot.state;
+    if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
+        report.report("campaign", "Select an active, playable campaign.");
+    }
+    if store.current_open_turn(campaign_id)?.is_some()
+        || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
+    {
+        report
+            .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
+    }
+    if store.pending_mechanics_action(campaign_id)?.is_some() {
+        report.report("session", "Resolve the pending rules decision before updating.");
+    }
+    for context in store.campaign_session_contexts(campaign_id, &[])? {
+        let queue = context.messages.iter().rev().find(|message| {
+            message.kind() == SessionMessageKind::Evidence
+                && message.content().get("kind") == Some(&Json::from("action_sequence"))
+        });
+        if let Some(queue) = queue {
+            let unfinished = match queue.content().get("steps") {
+                Some(Json::Array(steps)) => steps.iter().any(|step| {
+                    step.as_object().is_none_or(|step| step.get("status") != Some(&Json::from("committed")))
+                }),
+                _ => true,
+            };
+            if unfinished {
+                report.report("session", "Clear or finish the current action sequence before updating.");
+                break;
+            }
+        }
+    }
+    if ownership(&current.package_lock) != ownership(candidate.package_lock()) {
+        report.report("snapshot", "Select a snapshot of this campaign's Ruleset and Campaign Setting.");
+    }
+    if candidate.package_lock().entries().iter().any(|e| ARCHIVED_RULESET_IDS.contains(&e.package_id())) {
+        report.report("snapshot", "An archived executable Ruleset cannot be adopted.");
+    }
+    if current.closure_sha256 == candidate.closure_sha256() {
+        report.report("snapshot", "This campaign already uses the selected exact version.");
+    }
+    let mut changes = Vec::new();
+    let mut tool_changes = Vec::new();
+    let mut added_panels: Vec<Json> = Vec::new();
+    let runtime_of = |manifest: &PackageManifest| -> Outcome<Option<Vec<u8>>> {
+        let (a, b, c) = manifest.identity();
+        Ok(store.package_file_bytes(a, b, c, PACKAGE_RUNTIME_PATH, PACKAGE_RUNTIME_BYTE_LIMIT as i64)?)
+    };
+    for (package_id, prior) in &old {
+        let Some(incoming) = find(&new, package_id) else {
+            report.report(package_id, "An existing package is removed.");
+            continue;
+        };
+        let old_raw = if prior.files.iter().any(|file| file.path() == PACKAGE_RUNTIME_PATH) {
+            runtime_of(prior)?
+        } else {
+            None
+        };
+        let mut retired: BTreeSet<String> = BTreeSet::new();
+        for tool in &prior.tools {
+            if incoming.tools.iter().any(|other| other.name == tool.name) {
+                continue;
+            }
+            if let Some(raw) = &old_raw {
+                if package_tool_permanently_refused(package_id, tool, raw).map_err(runtime_failure)? {
+                    retired.insert(tool.name.clone());
+                }
+            }
+        }
+        let reviewed = compare(prior, incoming, &mut report, &retired);
+        if !reviewed.is_empty() {
+            // `{"package_id": ..., **Counter(reviewed)}`: each kind in first-seen order.
+            let mut item = JsonMap::new();
+            item.insert("package_id".into(), package_id.as_str().into());
+            for kind in &reviewed {
+                let count = reviewed.iter().filter(|other| *other == kind).count();
+                item.entry(*kind).or_insert_with(|| count.into());
+            }
+            tool_changes.push(item);
+        }
+        compare_structured(store, prior, incoming, &mut report, &retired)?;
+        let before: BTreeMap<&str, &str> = prior.files.iter().map(|f| (f.path(), f.sha256())).collect();
+        let after: BTreeMap<&str, &str> = incoming.files.iter().map(|f| (f.path(), f.sha256())).collect();
+        if prior.content_sha256 != incoming.content_sha256 {
+            let paths: BTreeSet<&str> = before.keys().chain(after.keys()).copied().collect();
+            let changed: Vec<Json> = paths
+                .into_iter()
+                .filter(|path| before.get(path) != after.get(path))
+                .map(Json::from)
+                .collect();
+            let mut change = JsonMap::new();
+            change.insert("package_id".into(), package_id.as_str().into());
+            change.insert("from_version".into(), prior.version.as_str().into());
+            change.insert("to_version".into(), incoming.version.as_str().into());
+            change.insert("changed_files".into(), Json::Array(changed));
+            changes.push(Json::Object(change));
+        }
+        for surface in &incoming.ui_surfaces {
+            if surface.renderer.is_some() && !prior.ui_surfaces.iter().any(|x| x.identity == surface.identity)
+            {
+                let title = surface
+                    .title
+                    .clone()
+                    .filter(|title| !title.is_empty())
+                    .unwrap_or_else(|| surface.identity.clone());
+                added_panels.push(title.into());
+            }
+        }
+        if before.get(PACKAGE_RUNTIME_PATH) != after.get(PACKAGE_RUNTIME_PATH) {
+            let runtime = |manifest: &PackageManifest| -> Outcome<Data> {
+                match runtime_of(manifest)? {
+                    Some(raw) if !raw.is_empty() => load_bounded_runtime_yaml(&raw).map_err(runtime_failure),
+                    _ => Ok(Data::Dict(Vec::new())),
+                }
+            };
+            let mut previous = runtime(prior)?;
+            if let Data::Dict(items) = &mut previous {
+                for (key, value) in items.iter_mut() {
+                    if key.as_str() == Some("tools") {
+                        if let Data::Dict(tools) = value {
+                            tools
+                                .retain(|(name, _)| name.as_str().is_none_or(|name| !retired.contains(name)));
+                        }
+                    }
+                }
+            }
+            let empty = BTreeSet::new();
+            removed_keys(
+                &previous,
+                &runtime(incoming)?,
+                &format!("{package_id}.runtime"),
+                &mut report,
+                Removal { retain_references: false, retired_tools: &empty },
+            )?;
+        }
+    }
+    // `for package_id in new.keys() - old.keys()`: a set of strings, whose order follows the
+    // hash seed; sorted here (differences row NEXT).
+    let mut added: Vec<&String> =
+        new.iter().map(|(id, _)| id).filter(|id| find(&old, id).is_none()).collect();
+    added.sort();
+    for package_id in added {
+        report.report(package_id, "Adding a package requires an explicit ownership migration.");
+    }
+    for participant in &state.participants {
+        let owned = match find(&old, participant.package_id()) {
+            None => false,
+            Some(manifest) => store.mechanic_mutations_are_owned(
+                campaign_id,
+                &manifest.package_id,
+                &manifest.version,
+                &manifest.content_sha256,
+                &MechanicOutcome {
+                    result: JsonMap::new(),
+                    mutations: Vec::new(),
+                    consequences: Vec::new(),
+                    choice: None,
+                    participant_mutations: vec![ParticipantMutation {
+                        participant_id: participant.participant_id().to_owned(),
+                        data: participant.data().clone(),
+                    }],
+                },
+            )?,
+        };
+        if !owned {
+            report.report(
+                &format!("characters.{}", participant.participant_id()),
+                "Existing character ownership or saved data requires explicit adaptation.",
+            );
+        }
+    }
+    if let Some(accepted) = store.accepted_campaign_plan(campaign_id)? {
+        if let Some(Json::Object(plan)) = accepted.content().get("campaign_plan") {
+            let setting_id = plan
+                .get("bindings")
+                .and_then(Json::as_object)
+                .and_then(|b| b.get("campaign_setting"))
+                .and_then(Json::as_object)
+                .and_then(|b| b.get("id"))
+                .cloned();
+            let selected = campaign_setting_entries(candidate.package_lock())
+                .into_iter()
+                .find(|entry| {
+                    setting_id.as_ref().is_some_and(|id| py_eq(id, &Json::from(entry.package_id())))
+                })
+                .cloned();
+            let checked = (|| -> Outcome<()> {
+                super::content_reads::campaign_secret_catalog_with(store, campaign_id, plan, None)?;
+                let facts = match &selected {
+                    None => Vec::new(),
+                    Some(entry) => {
+                        super::content_reads::exact_setting_knowledge(
+                            store,
+                            (entry.package_id(), entry.version(), entry.sha256()),
+                        )?
+                        .0
+                    }
+                };
+                super::content_reads::campaign_secret_catalog_with(store, campaign_id, plan, Some(facts))?;
+                Ok(())
+            })();
+            if let Err(error) = checked {
+                let rejection = match &error {
+                    ActionError::Store(sylvia_store::StoreError::Coded(coded))
+                        if coded.error_type.unwrap_or("CommandRejected") == "CommandRejected" =>
+                    {
+                        Some(coded.message.clone())
+                    }
+                    ActionError::Domain(domain) if domain.python_class() == "CommandRejected" => {
+                        Some(domain.message().to_owned())
+                    }
+                    _ => None,
+                };
+                match rejection {
+                    Some(message) => report.report(
+                        "campaign.knowledge",
+                        &format!("Accepted Plan or retained adventure knowledge conflicts: {message}"),
+                    ),
+                    None => return Err(error),
+                }
+            }
+        }
+    }
+    // Validate current values and references without recalculating creation-time outputs.
+    for (_, manifest) in &new {
+        let mechanics: Vec<Json> = manifest
+            .state_schemas
+            .iter()
+            .filter_map(|declaration| {
+                let identity = format!("{}.{}", manifest.package_id, declaration.key);
+                state.state.get(&identity).map(|value| {
+                    serde_json::json!({"namespace": manifest.package_id, "key": declaration.key, "value": value})
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({"initial_state": {"mechanics": mechanics}});
+        let Json::Object(payload) = payload else { unreachable!() };
+        match crate::plan_state_admission::validate_starting_declarations(
+            &payload,
+            &manifest.package_id,
+            &manifest.version,
+            &manifest.state_schemas,
+        ) {
+            Ok(()) => {}
+            Err(DomainError::Diagnosed { error_type: "ContentShapeError", diagnostics, .. }) => {
+                for diagnostic in diagnostics {
+                    let path = diagnostic.path.clone().unwrap_or_else(|| "None".into());
+                    report.report(
+                        &format!("{}:{path}", manifest.package_id),
+                        &diagnostic.message.replace("Starting field", "Saved field"),
+                    );
+                }
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    let flag = |key: &str| {
+        tool_changes.iter().any(|change| change.get(key).is_some_and(|count| count != &Json::from(0)))
+    };
+    let mut notice = String::new();
+    if flag("changed_input_choices") || flag("changed_model_guidance") {
+        notice.push_str("Action input guidance is updated. ");
+    }
+    if flag("retired_unavailable_actions") {
+        notice.push_str("Actions that always refused are removed. ");
+    }
+    if flag("added_panel_data") {
+        notice.push_str("Panels show additional information. ");
+    }
+    let compatible = report.0.is_empty();
+    let mut result = JsonMap::new();
+    result.insert("campaign_id".into(), campaign_id.into());
+    result.insert("campaign_name".into(), state.display_name.clone().into());
+    result.insert("candidate_id".into(), candidate_id.into());
+    result.insert("expected_revision".into(), state.revision.into());
+    result.insert("expected_lock_id".into(), current.lock_id.clone().into());
+    result.insert("current_label".into(), label(&old).into());
+    result.insert("selected_label".into(), label(&new).into());
+    result.insert("closure_sha256".into(), candidate.closure_sha256().into());
+    result.insert("changes".into(), Json::Array(changes));
+    result.insert("tool_changes".into(), Json::Array(tool_changes.into_iter().map(Json::Object).collect()));
+    result.insert("added_panels".into(), Json::Array(added_panels));
+    result.insert("conflicts".into(), Json::Array(report.0.into_iter().map(Json::Object).collect()));
+    result.insert("compatible".into(), compatible.into());
+    result.insert(
+        "recovery".into(),
+        format!(
+            "{notice}Treat this update as one-way. Previous versions stay retained, but a return to one needs its \
+             own compatibility preview, and that preview is usually blocked. Export the campaign first if you \
+             may want the earlier rules back."
+        )
+        .into(),
+    );
+    let confirmation = sha256_hex(canonical_json_bytes(&Json::Object(result.clone())));
+    result.insert("confirmation".into(), confirmation.into());
+    Ok(owned_payload(&Json::Object(result))?)
+}
+
+/// `AuthorityOwner.preview_campaign_rules_update(campaign_id, candidate_id)`: the reviewed
+/// changes and conflicts, under the campaign's transition reservation and lane, changing
+/// nothing.
+pub async fn preview_campaign_rules_update(
+    store: &StoreHandle,
+    campaign_id: &str,
+    candidate_id: &str,
+) -> Outcome<JsonMap> {
+    let _operation = store.operation()?;
+    let _transition = store.lanes().work.reserve_transition(campaign_id).await?;
+    let _lane = store.lanes().owner.acquire(campaign_id).await;
+    let (campaign, candidate) = (campaign_id.to_owned(), candidate_id.to_owned());
+    store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await?
+}
+
+/// `adopt_campaign_rules_update(...)`'s arguments.
+#[derive(Debug, Clone)]
+pub struct RulesUpdateAdoption<'a> {
+    pub campaign_id: &'a str,
+    pub candidate_id: &'a str,
+    pub activation_id: &'a str,
+    pub expected_revision: i64,
+    pub expected_lock_id: &'a str,
+    pub confirmation: &'a str,
+}
+
+/// `AuthorityOwner.adopt_campaign_rules_update(...)`: the exactly reviewed selection,
+/// revalidated inside the activation reservation.
+pub async fn adopt_campaign_rules_update(
+    store: &StoreHandle,
+    adoption: &RulesUpdateAdoption<'_>,
+) -> Outcome<ActivationResult> {
+    let confirmation = adoption.confirmation;
+    if confirmation.chars().count() != 64 || confirmation.chars().any(|c| !"0123456789abcdef".contains(c)) {
+        return Err(
+            rejected("Preview the selected rules update before adopting it.", "command_rejected").into()
+        );
+    }
+    let command = ActivationCommand::new(
+        adoption.campaign_id,
+        adoption.candidate_id,
+        adoption.activation_id,
+        adoption.expected_revision,
+        adoption.expected_lock_id,
+        format!("compatible-update-{confirmation}"),
+    )?;
+    let (campaign, candidate, reviewed_confirmation) =
+        (adoption.campaign_id.to_owned(), adoption.candidate_id.to_owned(), confirmation.to_owned());
+    let preserve = move |state: JsonMap| async move {
+        let reviewed = store.call(move |store| Ok(preview_on(store, &campaign, &candidate))).await??;
+        if reviewed.get("compatible") != Some(&Json::Bool(true)) {
+            return Err(rejected(
+                "This update has conflicts. Preview again; no rules changed.",
+                "rules_update_conflict",
+            )
+            .into());
+        }
+        if reviewed.get("confirmation") != Some(&Json::from(reviewed_confirmation)) {
+            return Err(rejected(
+                "The campaign changed. Preview the update again.",
+                "rules_update_stale_preview",
+            )
+            .into());
+        }
+        Ok(Json::Object(state))
+    };
+    super::activation::activate_package_reviewed(store, &command, preserve).await
+}

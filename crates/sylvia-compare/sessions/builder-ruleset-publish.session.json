@@ -1,0 +1,125 @@
+{
+  "name": "builder-ruleset-publish",
+  "description": "A standalone Builder chat on the stand-in model writes the example Ruleset (the coin rules) with its saved test as ruleset-draft/ruleset-source.yaml, runs test_ruleset_draft (the Ruleset test worker plays the saved scenario through the real campaign loop and it passes), then publish_ruleset_candidate, which tests it again and publishes the package candidate from the Builder session; then the package candidates, the history page and the chat index, then shut down. As in builder-chat-turn, activity_timing's revision and a refusal's diagnostic_id depend on Python's clock and threads and are not compared, and the stand-in's reply delay makes each model round one batch.",
+  "standin": true,
+  "standin_delay_ms": 200,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "elapsed_ms",
+      "quiet_ms",
+      "activity_timing/revision",
+      "error/diagnostic_id"
+    ],
+    "alias": [
+      {
+        "name": "inference",
+        "pattern": "inference-[0-9a-f]{32}",
+        "keys": [
+          "message_id",
+          "inference_id"
+        ]
+      },
+      {
+        "name": "provider-response",
+        "pattern": "provider-response-[0-9a-f]{32}",
+        "keys": [
+          "provider_response_id"
+        ]
+      }
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "set_default_model",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "create_builder_chat",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "chat-rules"
+      },
+      "save": {
+        "chat": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 900,
+      "params": {
+        "session_id": "${chat}",
+        "attempt_id": "attempt-rules-1",
+        "message_id": "message-rules-1",
+        "user_text": "Write the coin rules with their saved test, then test and publish them. [call:write_file {\"path\": \"ruleset-draft/ruleset-source.yaml\", \"content\": \"definitions: {}\\nformat: 1\\nid: example.coin-rules\\nlabel: Coin Rules\\nmechanic_families:\\n  flip:\\n    effects:\\n    - dice:\\n        expression: 1d2\\n      store_as: _result\\n    narrative: {}\\n    parameters: []\\n    pre_conditions: []\\noperating_guide: null\\nparticipant_artifacts: []\\nprivate_mechanics: []\\npublic_actions:\\n- capability: example.coin-rules.flip\\n  configure: {}\\n  description: Flip a coin.\\n  deterministic_part: null\\n  family: flip\\n  gameplay_resolution: engine_family\\n  gm_part: null\\n  name: flip_coin\\n  reference_availability: included\\n  state_predicates: []\\n  turn_statuses:\\n  - open\\n  writers:\\n  - dm\\npublisher: Example author\\ntests:\\n  format: 1\\n  scenarios:\\n  - covers:\\n    - flip_coin\\n    description: A controlled coin flip commits its result.\\n    id: coin-heads\\n    initial_state: []\\n    participants: []\\n    rolls:\\n    - sides: 2\\n      value: 2\\n    steps:\\n    - expect:\\n      - equals: committed\\n        path:\\n        - status\\n        subject: receipt\\n      - equals: 2\\n        path:\\n        - result\\n        - context\\n        - _result\\n        - total\\n        subject: receipt\\n      kind: gm_turn\\n      message: Flip the coin.\\n      replies:\\n      - arguments: {}\\n        kind: tool\\n        tool: flip_coin\\n      - kind: narration\\n        text: The coin lands heads.\\nversion: 1.0.0\\n\"}] [call:test_ruleset_draft {}] [call:publish_ruleset_candidate {}]",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false
+      }
+    },
+    {
+      "method": "package_candidates"
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${chat}",
+        "before_sequence": null,
+        "limit": 50
+      }
+    },
+    {
+      "method": "builder_chat_index"
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

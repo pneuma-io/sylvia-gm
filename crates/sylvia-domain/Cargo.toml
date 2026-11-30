@@ -1,0 +1,27 @@
+[package]
+name = "sylvia-domain"
+description = "Lane 1: identities, canonical formats, package locks, archive admission, content schemas"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish.workspace = true
+
+[dependencies]
+sylvia-base.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+fancy-regex.workspace = true
+unicode-normalization.workspace = true
+flate2.workspace = true
+# Enables libz-sys's `static` build, so flate2's zlib backend is madler zlib from source.
+libz-sys.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

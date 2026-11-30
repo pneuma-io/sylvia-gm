@@ -1,0 +1,856 @@
+//! Run one scripted session against an owner and record everything observable.
+
+use crate::owner::{Launch, Owner, OwnerCommand};
+use crate::standin::{self, Standin};
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::path::Path;
+use std::time::Duration;
+use sylvia_base::{Json, JsonMap};
+use sylvia_compare::dbdump;
+use sylvia_compare::diff::Rules;
+
+/// A scripted session: the same requests are sent to whichever owner is under test.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Session {
+    /// Short name, also the recording's file name.
+    pub name: String,
+    /// What the session covers, for people.
+    pub description: String,
+    /// Start the stand-in model service and expose `${standin_url}`, `${standin_key}` and
+    /// `${standin_model}` to the steps.
+    #[serde(default)]
+    pub standin: bool,
+    /// A WebUI host session: `--owner` is the host program, started with `--webui --data-root
+    /// <data> --port 0` appended, and the steps are `http` requests. `${origin}` and
+    /// `${authority}` name the host; `${cookie}` is what the last `save_cookie` step was set.
+    #[serde(default)]
+    pub webui: bool,
+    /// Start the WebUI host in private HTTPS mode with this origin and access key.
+    #[serde(default)]
+    pub webui_remote: Option<crate::webui::Remote>,
+    /// Record a WebUI response that serves a checkout frontend file against that file instead
+    /// of by its bytes (see `webui::frontend_response`): both hosts serve the checkout's
+    /// `src-tauri/frontend`, so its content is not port behaviour, and a frontend change must
+    /// not make every WebUI recording stale. The host's own edits to `app.html` are still
+    /// recorded exactly.
+    #[serde(default)]
+    pub frontend_files: bool,
+    /// What the stand-in narrates: `fixed` (default) or `journey`, which answers "The Game
+    /// Master answers: " and the player's message, as the Stop and resume fixtures do.
+    #[serde(default)]
+    pub standin_narration: standin::Narration,
+    /// Milliseconds the stand-in waits before each answer (0, the default, answers at once).
+    #[serde(default)]
+    pub standin_delay_ms: u64,
+    /// Seconds to wait for the owner to report ready. A first start installs the bundled
+    /// packages, which takes the Python owner well over a minute.
+    #[serde(default = "default_ready_timeout")]
+    pub ready_timeout_s: u64,
+    /// Regular expressions for tables recorded as a row count and one hash of their rows
+    /// instead of every row. Use it for bulk content another session already records in
+    /// full (the installed packages), and only for tables without run-specific values.
+    #[serde(default)]
+    pub summarise_tables: Vec<String>,
+    /// Files and folders written under the work folder before the first launch, so a session
+    /// can start from state a desktop would leave behind (an interrupted update's receipt, for
+    /// example). Placeholders are replaced first.
+    #[serde(default)]
+    pub seed_files: Vec<SeedFile>,
+    /// Extra fields for the launch envelope (the desktop's `desktop_update_context`, for
+    /// example). Placeholders are replaced first. A relaunch step may give its own.
+    #[serde(default)]
+    pub launch: JsonMap,
+    /// Environment variables for the owner under test, Python's and Rust's alike (a forced
+    /// context mode, for example). Text keys and values; set after the profile folders, which a
+    /// session may not replace, and refused when `--env` names the same variable. A non-empty
+    /// map is recorded as the recording's `env`, so a check against a recording made with other
+    /// values fails.
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
+    /// The requests, in order.
+    pub steps: Vec<Step>,
+    /// What may differ between runs of this session, on top of the built-in defaults.
+    #[serde(default)]
+    pub rules: Rules,
+}
+
+fn default_ready_timeout() -> u64 {
+    600
+}
+
+fn default_step_timeout() -> u64 {
+    300
+}
+
+/// One request, a wait for an earlier background request, a stand-in control, or a fresh
+/// launch of the owner on the same data folder.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    /// Owner method. Omit when `await` is used.
+    #[serde(default)]
+    pub method: Option<String>,
+    /// Parameters. `${name}` is replaced by a saved or built-in value.
+    #[serde(default)]
+    pub params: Json,
+    /// Request id; defaults to `s<index>`.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Send without waiting; a later step with `await` collects the reply.
+    #[serde(default)]
+    pub background: bool,
+    /// Wait for the reply to the background step with this id.
+    #[serde(default, rename = "await")]
+    pub await_id: Option<String>,
+    /// Control the stand-in: `wait_held` blocks until it holds one more request than earlier
+    /// `wait_held` steps waited for (the owner is then inside that model stream); `release`
+    /// lets every `[late]` request being held answer.
+    #[serde(default)]
+    pub standin: Option<StandinControl>,
+    /// An HTTP request to the WebUI host (WebUI sessions only); see [`crate::webui::HttpStep`].
+    /// Placeholders are replaced before it is read.
+    #[serde(default)]
+    pub http: Option<Json>,
+    /// Keep the cookies this response sets as `${cookie}`.
+    #[serde(default)]
+    pub save_cookie: bool,
+    /// Start the owner again on the same data folder. Must follow a `shutdown` step or a
+    /// refused launch. The recording keeps the previous launch's exit code and the new
+    /// launch's ready message. A launch the owner refuses is recorded with its reply and exit
+    /// code; only another relaunch may follow it.
+    #[serde(default)]
+    pub relaunch: bool,
+    /// With `relaunch`: files written before the owner starts again.
+    #[serde(default)]
+    pub seed: Vec<SeedFile>,
+    /// With `relaunch`: the extra launch-envelope fields for this launch, instead of the
+    /// session's `launch`.
+    #[serde(default, rename = "launch")]
+    pub relaunch_envelope: Option<JsonMap>,
+    /// Values to keep from the reply: variable name to JSON pointer into the reply.
+    #[serde(default)]
+    pub save: HashMap<String, String>,
+    /// Stop the session unless the reply's `ok` equals this. Unset records either outcome.
+    #[serde(default)]
+    pub expect_ok: Option<bool>,
+    /// Seconds to wait for the reply.
+    #[serde(default = "default_step_timeout")]
+    pub timeout_s: u64,
+}
+
+/// One file or folder a session writes under its work folder.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeedFile {
+    /// Path relative to the work folder (`data/...` is inside the owner's data folder).
+    pub path: String,
+    /// Write this text.
+    #[serde(default)]
+    pub text: Option<String>,
+    /// Write this value in Python's canonical encoding (sorted keys, compact, UTF-8), as the
+    /// updater writes its receipts.
+    #[serde(default)]
+    pub json: Option<Json>,
+    /// Create a folder (and its parents) instead of a file.
+    #[serde(default)]
+    pub directory: bool,
+    /// Copy this checkout file (relative to the checkout root), byte for byte.
+    #[serde(default)]
+    pub copy_from: Option<String>,
+    /// With `copy_from`: also keep the file's bytes as `${<name>}`, in standard base64 without
+    /// a newline, so a step can send the archive inline.
+    #[serde(default)]
+    pub base64_into: Option<String>,
+}
+
+/// A checkout file a session names: relative, inside the checkout, read from the checkout root
+/// (the folder the tool runs from).
+pub(crate) fn checkout_file(relative: &str) -> Result<Vec<u8>, String> {
+    if Path::new(relative).is_absolute() || relative.split(['/', '\\']).any(|part| part == "..") {
+        return Err(format!("checkout file {relative} must be a relative path inside the checkout"));
+    }
+    std::fs::read(relative).map_err(|error| format!("could not read checkout file {relative}: {error}"))
+}
+
+/// Write `seeds` under `work`, replacing placeholders first.
+fn write_seeds(work: &Path, seeds: &[SeedFile], variables: &mut HashMap<String, Json>) -> Result<(), String> {
+    for seed in seeds {
+        let relative = match substitute(&Json::String(seed.path.clone()), variables)? {
+            Json::String(text) => text,
+            other => return Err(format!("seed path {} is not text: {other}", seed.path)),
+        };
+        if Path::new(&relative).is_absolute() || relative.split(['/', '\\']).any(|part| part == "..") {
+            return Err(format!("seed path {relative} must stay inside the work folder"));
+        }
+        let path = work.join(&relative);
+        if seed.directory {
+            std::fs::create_dir_all(&path)
+                .map_err(|error| format!("could not create {relative}: {error}"))?;
+            continue;
+        }
+        let bytes = match (&seed.text, &seed.json, &seed.copy_from) {
+            (Some(text), None, None) => substitute(&Json::String(text.clone()), variables)?
+                .as_str()
+                .map(|text| text.as_bytes().to_vec())
+                .unwrap_or_default(),
+            (None, Some(value), None) => sylvia_base::pyjson::canonical_bytes(&substitute(value, variables)?),
+            (None, None, Some(source)) => checkout_file(source)?,
+            _ => {
+                return Err(format!(
+                    "seed {relative} needs exactly one of text, json, copy_from or directory"
+                ))
+            }
+        };
+        match (&seed.base64_into, &seed.copy_from) {
+            (Some(name), Some(_)) => {
+                variables.insert(name.clone(), sylvia_base::pybase64::b2a_base64(&bytes, false).into());
+            }
+            (Some(_), None) => return Err(format!("seed {relative} has base64_into without copy_from")),
+            (None, _) => {}
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| format!("could not create {relative}'s folder: {error}"))?;
+        }
+        std::fs::write(&path, bytes).map_err(|error| format!("could not write {relative}: {error}"))?;
+    }
+    Ok(())
+}
+
+/// A stand-in control step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StandinControl {
+    /// Wait until the stand-in holds a new request.
+    WaitHeld,
+    /// Let held `[late]` requests answer.
+    Release,
+}
+
+/// Load a session file.
+pub fn load(path: &Path) -> Result<Session, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+    serde_json::from_str(&text).map_err(|error| format!("{} is not a valid session: {error}", path.display()))
+}
+
+/// Run `session` against `command` in a fresh data folder under `work` and return the
+/// recording. `work` must not exist yet; it is left in place for inspection.
+/// Recordings are per platform: paths inside `<work>` keep the platform's separators.
+pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<Json, String> {
+    if work.exists() {
+        return Err(format!("{} already exists; a recording needs a fresh folder", work.display()));
+    }
+    // The owner gets its own data folder and its own empty user profile, so a run never reads
+    // or writes the real profile and both owners start from the same nothing.
+    let data_root = work.join("data");
+    let home = work.join("home");
+    for folder in [&data_root, &home.join("AppData/Roaming"), &home.join("AppData/Local"), &home.join("xdg")]
+    {
+        std::fs::create_dir_all(folder)
+            .map_err(|error| format!("could not create {}: {error}", folder.display()))?;
+    }
+    // Without the `\\?\` prefix: the owner should see the path the desktop would give it.
+    let work = std::path::PathBuf::from(plain_path(&work.canonicalize().map_err(|error| error.to_string())?));
+    let (data_root, home) = (work.join("data"), work.join("home"));
+    let database = data_root.join("authority.sqlite3");
+    let mut command = command.clone();
+    let profile = |path: std::path::PathBuf| plain_path(&path);
+    for (key, value) in [
+        ("USERPROFILE", profile(home.clone())),
+        ("HOME", profile(home.clone())),
+        ("APPDATA", profile(home.join("AppData/Roaming"))),
+        ("LOCALAPPDATA", profile(home.join("AppData/Local"))),
+        ("XDG_STATE_HOME", profile(home.join("xdg/state"))),
+        ("XDG_CACHE_HOME", profile(home.join("xdg/cache"))),
+        ("XDG_CONFIG_HOME", profile(home.join("xdg/config"))),
+        ("XDG_DATA_HOME", profile(home.join("xdg/data"))),
+    ] {
+        // An explicit --env on the command line wins.
+        if !command.env.iter().any(|(existing, _)| existing == key) {
+            command.env.push((key.to_owned(), value));
+        }
+    }
+    apply_session_env(&session.env, &mut command)?;
+    let command = &command;
+
+    let standin = if session.standin {
+        Some(Standin::start(session.standin_narration, Duration::from_millis(session.standin_delay_ms))?)
+    } else {
+        None
+    };
+    let mut variables: HashMap<String, Json> = HashMap::new();
+    let plain_work = plain_path(&work);
+    variables.insert("data_root".into(), plain_path(&data_root).into());
+    // A folder outside the data folder that a session may name as the application copy.
+    let app_root = work.join("app");
+    std::fs::create_dir_all(&app_root)
+        .map_err(|error| format!("could not create {}: {error}", app_root.display()))?;
+    variables.insert("app_root".into(), plain_path(&app_root).into());
+    variables.insert("work".into(), plain_work.clone().into());
+    write_seeds(&work, &session.seed_files, &mut variables)?;
+    if let Some(standin) = &standin {
+        variables.insert("standin_url".into(), standin.url.clone().into());
+        variables.insert("standin_key".into(), standin::KEY.into());
+        variables.insert("standin_model".into(), standin::MODEL.into());
+    }
+
+    let outcome = if session.webui {
+        run_webui_steps(session, command, &data_root, &mut variables)
+    } else {
+        run_steps(session, command, &work, &database, &mut variables, standin.as_ref())
+    };
+    let model_requests = standin.map(Standin::finish).unwrap_or_default();
+    let (ready, steps, exit_code, stopped) = outcome?;
+
+    let mut recording = JsonMap::new();
+    recording.insert("session".into(), session.name.clone().into());
+    if let Some(env) = recorded_env(&session.env) {
+        recording.insert("env".into(), env);
+    }
+    // Present only when the session did not run to the end; a reference never has it.
+    if !stopped.is_null() {
+        recording.insert("stopped".into(), stopped);
+    }
+    recording.insert("ready".into(), ready);
+    recording.insert("steps".into(), Json::Array(steps));
+    recording.insert("exit_code".into(), exit_code.map_or(Json::Null, Json::from));
+    recording.insert("model_requests".into(), Json::Array(model_requests));
+    let mut dumped = if database.exists() { dbdump::dump(&database)? } else { Json::Null };
+    summarise_tables(&mut dumped, &session.summarise_tables)?;
+    recording.insert("database".into(), dumped);
+    recording.insert("files".into(), list_files(&data_root)?);
+
+    // Run-specific locations become fixed words so recordings from different machines and
+    // different owners line up.
+    let mut text = Json::Object(recording).to_string();
+    let escaped_work = serde_json::to_string(&plain_work).expect("a path is a string");
+    let escaped_work = &escaped_work[1..escaped_work.len() - 1];
+    text = text.replace(escaped_work, "<work>");
+    text = text.replace(&escaped_work.replace("\\\\", "/"), "<work>");
+    if let Some(Json::String(address)) = variables.get("address") {
+        // Only the loopback address varies between runs; a remote origin is the session's own.
+        text = text.replace(&format!("http://{address}"), "<webui_origin>");
+        text = text.replace(address.as_str(), "<webui_authority>");
+        // The local cookie is named after the port.
+        if let Some((_, port)) = address.rsplit_once(':') {
+            text = text.replace(&format!("sylvia_webui_{port}"), "sylvia_webui_<port>");
+        }
+    }
+    if let Some(Json::String(url)) = variables.get("standin_url") {
+        text = text.replace(url.as_str(), "<standin_url>");
+        text = text.replace(url.trim_end_matches("/v1"), "<standin_origin>");
+    }
+    serde_json::from_str(&text)
+        .map_err(|error| format!("recording is not valid JSON after cleaning: {error}"))
+}
+
+/// Replace the rows of matching tables with one hash over them.
+fn summarise_tables(database: &mut Json, patterns: &[String]) -> Result<(), String> {
+    let patterns = patterns
+        .iter()
+        .map(|pattern| {
+            regex::Regex::new(pattern).map_err(|error| format!("bad table pattern {pattern}: {error}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(tables) = database.get_mut("tables").and_then(Json::as_object_mut) else {
+        return Ok(());
+    };
+    for (name, table) in tables.iter_mut() {
+        if !patterns.iter().any(|pattern| pattern.is_match(name)) {
+            continue;
+        }
+        if let Some(entry) = table.as_object_mut() {
+            if let Some(rows) = entry.shift_remove("rows") {
+                entry.insert("rows_sha256".into(), sylvia_base::hash::sha256_hex(rows.to_string()).into());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The ready message, the recorded steps, the owner's exit code, and why the session stopped
+/// early (`null` when it ran to the end).
+type StepsOutcome = (Json, Vec<Json>, Option<i32>, Json);
+
+fn run_steps(
+    session: &Session,
+    command: &OwnerCommand,
+    work: &Path,
+    database: &Path,
+    variables: &mut HashMap<String, Json>,
+    standin: Option<&Standin>,
+) -> Result<StepsOutcome, String> {
+    let ready_timeout = Duration::from_secs(session.ready_timeout_s);
+    let first = launch_fields(&session.launch, variables)?;
+    // `owner` is `None` after a refused launch; its exit code is then in `refused_exit`.
+    let (mut owner, ready, mut refused_exit) =
+        match Owner::launch_with(command, database, "sylvia-compare", &first, ready_timeout)? {
+            Launch::Ready(owner) => {
+                let ready = owner.ready.clone();
+                (Some(owner), ready, None)
+            }
+            Launch::Refused { reply, exit_code } => (None, reply, Some(exit_code)),
+        };
+    let mut recorded = Vec::new();
+    let mut closed_by_shutdown = false;
+    let mut stopped = Json::Null;
+    for (index, step) in session.steps.iter().enumerate() {
+        let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
+        let mut entry = JsonMap::new();
+        if step.relaunch {
+            let exit_code = match (owner.take(), refused_exit.take()) {
+                (Some(running), _) if closed_by_shutdown => running.close(Duration::from_secs(60))?,
+                (None, Some(exit_code)) => exit_code,
+                _ => return Err(format!("step {index} relaunches the owner without a shutdown before it")),
+            };
+            write_seeds(work, &step.seed, variables)?;
+            let extra = launch_fields(step.relaunch_envelope.as_ref().unwrap_or(&session.launch), variables)?;
+            entry.insert("relaunch".into(), true.into());
+            entry.insert("exit_code".into(), exit_code.map_or(Json::Null, Json::from));
+            match Owner::launch_with(command, database, "sylvia-compare", &extra, ready_timeout)? {
+                Launch::Ready(started) => {
+                    entry.insert("ready".into(), started.ready.clone());
+                    owner = Some(started);
+                }
+                Launch::Refused { reply, exit_code } => {
+                    entry.insert("ready".into(), reply);
+                    refused_exit = Some(exit_code);
+                }
+            }
+            closed_by_shutdown = false;
+            recorded.push(Json::Object(entry));
+            continue;
+        }
+        let Some(owner) = owner.as_mut() else {
+            return Err(format!("step {index} needs a running owner, but its launch was refused"));
+        };
+        if let Some(control) = step.standin {
+            let standin =
+                standin.ok_or(format!("step {index} controls the stand-in, which is not started"))?;
+            let name = match control {
+                StandinControl::WaitHeld => "wait_held",
+                StandinControl::Release => "release",
+            };
+            entry.insert("standin".into(), name.into());
+            recorded.push(Json::Object(entry));
+            match control {
+                StandinControl::WaitHeld => {
+                    if let Err(reason) = standin.wait_held(Duration::from_secs(step.timeout_s)) {
+                        stopped = Json::String(format!(
+                            "step {index} (wait_held): {reason}; {} of {} steps ran",
+                            index + 1,
+                            session.steps.len()
+                        ));
+                        break;
+                    }
+                }
+                StandinControl::Release => standin.release(),
+            }
+            continue;
+        }
+        let reply = if let Some(await_id) = &step.await_id {
+            entry.insert("await".into(), await_id.clone().into());
+            Some(owner.reply(await_id, Duration::from_secs(step.timeout_s))?)
+        } else {
+            let method =
+                step.method.as_deref().ok_or(format!("step {index} has neither method nor await"))?;
+            let empty = Json::Object(JsonMap::new());
+            let params = substitute(if step.params.is_null() { &empty } else { &step.params }, variables)?;
+            entry.insert("id".into(), id.clone().into());
+            entry.insert("method".into(), method.into());
+            entry.insert("params".into(), params.clone());
+            owner.request(&id, method, &params)?;
+            if step.background {
+                // A background shutdown is taken as closing; its reply is collected later.
+                closed_by_shutdown |= method == "shutdown";
+                entry.insert("background".into(), true.into());
+                None
+            } else {
+                let reply = owner.reply(&id, Duration::from_secs(step.timeout_s))?;
+                // Only a shutdown the owner accepted closes it; a refused one (the recovery-only
+                // owner refuses one with parameters) leaves it running.
+                closed_by_shutdown |= method == "shutdown" && reply.get("ok") == Some(&Json::Bool(true));
+                Some(reply)
+            }
+        };
+        // A step the session depends on that goes wrong stops the session. What was recorded
+        // up to there is kept, so a check still shows how far an owner gets.
+        let mut stop = None;
+        if let Some(reply) = reply {
+            let ok = reply.get("ok").and_then(Json::as_bool);
+            let method = step.method.as_deref().unwrap_or("await");
+            if let Some(expected) = step.expect_ok.filter(|expected| ok != Some(*expected)) {
+                let code = reply.pointer("/error/code").and_then(Json::as_str).unwrap_or("no error code");
+                stop = Some(format!("step {index} ({method}) needed ok={expected} and got {code}"));
+            }
+            for (name, pointer) in &step.save {
+                match reply.pointer(pointer) {
+                    Some(value) => {
+                        variables.insert(name.clone(), value.clone());
+                    }
+                    None if stop.is_none() => {
+                        stop = Some(format!("step {index} ({method}) has nothing at {pointer} to save"));
+                    }
+                    None => {}
+                }
+            }
+            entry.insert("reply".into(), reply);
+        }
+        recorded.push(Json::Object(entry));
+        if let Some(reason) = stop {
+            stopped = Json::String(format!("{reason}; {} of {} steps ran", index + 1, session.steps.len()));
+            break;
+        }
+        // After a shutdown only a relaunch may follow; anything else ends the session.
+        if closed_by_shutdown && !session.steps.get(index + 1).is_some_and(|next| next.relaunch) {
+            break;
+        }
+    }
+    let exit_code = match owner {
+        Some(owner) => owner.close(Duration::from_secs(60))?,
+        None => refused_exit.flatten(),
+    };
+    Ok((ready, recorded, exit_code, stopped))
+}
+
+/// Extra launch-envelope fields with their placeholders replaced.
+fn launch_fields(extra: &JsonMap, variables: &HashMap<String, Json>) -> Result<JsonMap, String> {
+    match substitute(&Json::Object(extra.clone()), variables)? {
+        Json::Object(extra) => Ok(extra),
+        _ => unreachable!("an object stays an object"),
+    }
+}
+
+/// Run a WebUI session: start the host, send each request, then wait for the host to exit
+/// (a session ends with a request to `/api/stop`).
+fn run_webui_steps(
+    session: &Session,
+    command: &OwnerCommand,
+    data_root: &Path,
+    variables: &mut HashMap<String, Json>,
+) -> Result<StepsOutcome, String> {
+    let host = crate::webui::Host::launch(
+        command,
+        data_root,
+        session.webui_remote.as_ref(),
+        Duration::from_secs(session.ready_timeout_s),
+    )?;
+    variables.insert("origin".into(), host.origin.clone().into());
+    variables.insert("authority".into(), host.authority.clone().into());
+    variables.insert("address".into(), host.address.clone().into());
+    variables.insert("cookie".into(), "".into());
+    let mut recorded = Vec::new();
+    let mut stopped = Json::Null;
+    // Each response body by step id, for a later `content_from_step` upload.
+    let mut bodies: HashMap<String, Vec<u8>> = HashMap::new();
+    for (index, step) in session.steps.iter().enumerate() {
+        let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
+        let Some(raw) = &step.http else {
+            return Err(format!("step {index} of a WebUI session has no http request"));
+        };
+        let substituted = substitute(raw, variables)?;
+        let mut request: crate::webui::HttpStep = serde_json::from_value(substituted.clone())
+            .map_err(|error| format!("step {index} is not a valid http request: {error}"))?;
+        for part in request.multipart.iter_mut().flatten() {
+            part.content_bytes = match (&part.content_from_step, &part.content_from_file) {
+                (Some(source), None) => Some(
+                    bodies
+                        .get(source)
+                        .ok_or(format!("step {index} uploads the body of step {source}, which has not run"))?
+                        .clone(),
+                ),
+                (None, Some(file)) => Some(checkout_file(file)?),
+                (None, None) => None,
+                (Some(_), Some(_)) => {
+                    return Err(format!("step {index} names both content_from_step and content_from_file"));
+                }
+            };
+        }
+        let (response, sent) =
+            crate::webui::send(&request, &host.authority, &host.address, Duration::from_secs(step.timeout_s))
+                .map_err(|error| format!("step {index}: {error}"))?;
+        let mut entry = JsonMap::new();
+        entry.insert("id".into(), id.clone().into());
+        let mut http = JsonMap::new();
+        http.insert("method".into(), request.method.clone().into());
+        http.insert("path".into(), request.path.clone().into());
+        http.insert(
+            "headers".into(),
+            Json::Array(
+                sent.into_iter().map(|(name, value)| Json::Array(vec![name.into(), value.into()])).collect(),
+            ),
+        );
+        for key in ["json", "text", "repeat", "multipart", "chunked"] {
+            if let Some(value) = substituted.get(key) {
+                http.insert(key.into(), value.clone());
+            }
+        }
+        entry.insert("http".into(), Json::Object(http));
+        let mut recorded_response = crate::webui::record_response(&response);
+        if session.frontend_files {
+            crate::webui::frontend_response(
+                &mut recorded_response,
+                &request.method,
+                &request.path,
+                &response.body,
+                Path::new(crate::webui::FRONTEND),
+            )
+            .map_err(|error| format!("step {index}: {error}"))?;
+        }
+        bodies.insert(id.clone(), response.body.clone());
+        if step.save_cookie {
+            variables.insert("cookie".into(), crate::webui::cookies(&response).into());
+        }
+        let mut stop = None;
+        for (name, pointer) in &step.save {
+            match recorded_response.pointer(pointer) {
+                Some(value) => {
+                    variables.insert(name.clone(), value.clone());
+                }
+                None => stop = Some(format!("step {index} has nothing at {pointer} to save")),
+            }
+        }
+        entry.insert("response".into(), recorded_response);
+        recorded.push(Json::Object(entry));
+        if let Some(reason) = stop {
+            stopped = Json::String(format!("{reason}; {} of {} steps ran", index + 1, session.steps.len()));
+            break;
+        }
+    }
+    let (exit_code, output, problem) = host.finish(Duration::from_secs(60));
+    if let (Some(problem), true) = (problem, stopped.is_null()) {
+        stopped = Json::String(problem);
+    }
+    let mut ready = JsonMap::new();
+    ready.insert("output".into(), Json::Array(output.into_iter().map(Json::String).collect()));
+    Ok((Json::Object(ready), recorded, exit_code, stopped))
+}
+
+/// Replace `${name}` in every string of `value`. A string that is exactly one placeholder
+/// takes the saved value's own type; otherwise the value is spliced in as text.
+fn substitute(value: &Json, variables: &HashMap<String, Json>) -> Result<Json, String> {
+    Ok(match value {
+        Json::String(text) => {
+            if let Some(name) = text.strip_prefix("${").and_then(|rest| rest.strip_suffix('}')) {
+                if !name.contains("${") {
+                    return variables.get(name).cloned().ok_or(format!("no saved value named {name}"));
+                }
+            }
+            let mut out = String::new();
+            let mut rest = text.as_str();
+            while let Some(start) = rest.find("${") {
+                let end = rest[start..].find('}').ok_or(format!("unclosed placeholder in {text}"))? + start;
+                let name = &rest[start + 2..end];
+                out.push_str(&rest[..start]);
+                match variables.get(name).ok_or(format!("no saved value named {name}"))? {
+                    Json::String(found) => out.push_str(found),
+                    other => out.push_str(&other.to_string()),
+                }
+                rest = &rest[end + 1..];
+            }
+            out.push_str(rest);
+            Json::String(out)
+        }
+        Json::Array(items) => {
+            Json::Array(items.iter().map(|item| substitute(item, variables)).collect::<Result<_, _>>()?)
+        }
+        Json::Object(map) => {
+            let mut out = JsonMap::new();
+            for (key, item) in map {
+                out.insert(key.clone(), substitute(item, variables)?);
+            }
+            Json::Object(out)
+        }
+        other => other.clone(),
+    })
+}
+
+/// A path without Windows' `\\?\` prefix, as the owner itself would print it.
+fn plain_path(path: &Path) -> String {
+    let text = path.to_string_lossy().into_owned();
+    text.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(text)
+}
+
+/// Text files up to this size are recorded whole; larger files by hash.
+const INLINE_TEXT_BYTES: usize = 16 * 1024;
+
+/// Every file under the data folder, in path order.
+///
+/// Database files are listed by name only: their contents are in the dump and their sizes vary
+/// with page reuse. JSON-lines logs are recorded as parsed lines so rules can reach inside.
+/// Small text files are recorded whole and everything else by size and SHA-256, so a file the
+/// owner writes is compared byte for byte.
+fn list_files(root: &Path) -> Result<Json, String> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        let entries = std::fs::read_dir(&folder)
+            .map_err(|error| format!("could not list {}: {error}", folder.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|error| error.to_string())?;
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let relative = path.strip_prefix(root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+            let mut item = JsonMap::new();
+            item.insert("path".into(), relative.clone().into());
+            if relative.contains(".sqlite") {
+                found.push((relative, item));
+                continue;
+            }
+            let bytes = std::fs::read(&path)
+                .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+            let text = std::str::from_utf8(&bytes).ok();
+            if let (true, Some(text)) = (relative.ends_with(".jsonl"), text) {
+                let lines = text
+                    .lines()
+                    .map(|line| serde_json::from_str(line).unwrap_or_else(|_| Json::String(line.to_owned())))
+                    .collect();
+                item.insert("lines".into(), Json::Array(lines));
+            } else {
+                item.insert("bytes".into(), bytes.len().into());
+                // Inline text is compared character for character, and scrub rules can reach
+                // into it (a protected credential differs on every save); a hash could not.
+                match text {
+                    Some(text) if bytes.len() <= INLINE_TEXT_BYTES => {
+                        item.insert("text".into(), text.into());
+                    }
+                    _ => {
+                        item.insert("sha256".into(), sylvia_base::hash::sha256_hex(&bytes).into());
+                    }
+                }
+            }
+            found.push((relative, item));
+        }
+    }
+    found.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(found.into_iter().map(|(_, item)| Json::Object(item)).collect())
+}
+
+/// The variables `record` gives every owner its own empty profile with; a session may not
+/// replace them.
+const PROFILE_VARIABLES: [&str; 8] = [
+    "USERPROFILE",
+    "HOME",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+];
+
+/// Add a session's `env` to the owner's command, refusing a profile variable, an empty name or
+/// one with `=`, and a variable `--env` also sets (which would make the run differ from the
+/// session file without the recording showing it).
+fn apply_session_env(
+    env: &std::collections::BTreeMap<String, String>,
+    command: &mut OwnerCommand,
+) -> Result<(), String> {
+    for (key, value) in env {
+        if key.is_empty() || key.contains('=') || key.contains('\0') || value.contains('\0') {
+            return Err(format!("session env variable {key:?} is not a valid environment variable"));
+        }
+        if PROFILE_VARIABLES.iter().any(|reserved| reserved.eq_ignore_ascii_case(key)) {
+            return Err(format!(
+                "session env may not set {key}: the comparison tool owns the profile folders"
+            ));
+        }
+        if command.env.iter().any(|(existing, _)| existing.eq_ignore_ascii_case(key)) {
+            return Err(format!("{key} is set both by --env and by the session's env"));
+        }
+        command.env.push((key.clone(), value.clone()));
+    }
+    Ok(())
+}
+
+/// The recording's `env`: the session's variables in name order, or nothing when it sets none,
+/// so recordings of sessions without `env` stay as they were.
+fn recorded_env(env: &std::collections::BTreeMap<String, String>) -> Option<Json> {
+    (!env.is_empty()).then(|| {
+        Json::Object(env.iter().map(|(key, value)| (key.clone(), Json::String(value.clone()))).collect())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn session_with_env(env: Json) -> Result<Session, serde_json::Error> {
+        serde_json::from_value(json!({"name": "s", "description": "d", "steps": [], "env": env}))
+    }
+
+    #[test]
+    fn session_env_is_text_applied_to_the_owner_and_recorded() {
+        let session = session_with_env(json!({"SYLVIA_GM_CONTEXT_MODE": "ledger", "A_FLAG": "1"})).unwrap();
+        let mut command = OwnerCommand {
+            program: "owner".into(),
+            args: Vec::new(),
+            env: vec![("HOME".into(), "h".into())],
+        };
+        apply_session_env(&session.env, &mut command).unwrap();
+        assert_eq!(
+            command.env,
+            vec![
+                ("HOME".to_owned(), "h".to_owned()),
+                ("A_FLAG".to_owned(), "1".to_owned()),
+                ("SYLVIA_GM_CONTEXT_MODE".to_owned(), "ledger".to_owned()),
+            ]
+        );
+        // Recorded in name order, so a recording made with other values differs.
+        assert_eq!(
+            recorded_env(&session.env).map(|env| env.to_string()),
+            Some(r#"{"A_FLAG":"1","SYLVIA_GM_CONTEXT_MODE":"ledger"}"#.to_owned())
+        );
+        let other = session_with_env(json!({"SYLVIA_GM_CONTEXT_MODE": "full", "A_FLAG": "1"})).unwrap();
+        assert_ne!(recorded_env(&session.env), recorded_env(&other.env));
+        // A session without `env` records nothing, so existing recordings are unchanged.
+        let plain: Session =
+            serde_json::from_value(json!({"name": "s", "description": "d", "steps": []})).unwrap();
+        assert!(plain.env.is_empty());
+        assert_eq!(recorded_env(&plain.env), None);
+    }
+
+    #[test]
+    fn session_env_refuses_non_text_profile_and_conflicting_variables() {
+        assert!(session_with_env(json!({"FLAG": 1})).is_err());
+        assert!(session_with_env(json!({"FLAG": null})).is_err());
+        assert!(session_with_env(json!(["FLAG"])).is_err());
+        let command = || OwnerCommand {
+            program: "owner".into(),
+            args: Vec::new(),
+            env: vec![("FLAG".into(), "cli".into())],
+        };
+        for (env, message) in [
+            (json!({"HOME": "/elsewhere"}), "may not set HOME"),
+            (json!({"xdg_data_home": "/elsewhere"}), "may not set xdg_data_home"),
+            (json!({"flag": "session"}), "set both by --env"),
+            (json!({"": "x"}), "not a valid environment variable"),
+            (json!({"A=B": "x"}), "not a valid environment variable"),
+        ] {
+            let session = session_with_env(env).unwrap();
+            let error = apply_session_env(&session.env, &mut command()).unwrap_err();
+            assert!(error.contains(message), "{error}");
+        }
+    }
+
+    #[test]
+    fn placeholders_keep_types_or_splice_text() {
+        let mut variables = HashMap::new();
+        variables.insert("revision".to_owned(), json!(3));
+        variables.insert("name".to_owned(), json!("Rift"));
+        let value =
+            json!({"expected": "${revision}", "label": "${name}-draft-${revision}", "n": [1, "${name}"]});
+        assert_eq!(
+            substitute(&value, &variables).unwrap(),
+            json!({"expected": 3, "label": "Rift-draft-3", "n": [1, "Rift"]})
+        );
+        assert!(substitute(&json!("${missing}"), &variables).is_err());
+    }
+}

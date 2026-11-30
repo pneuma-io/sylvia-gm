@@ -1,0 +1,6645 @@
+{
+ "python": "3.12",
+ "checked_outcomes": [
+  {
+   "name": "state_covers_committed",
+   "assertions": [
+    {
+     "subject": "state",
+     "path": [
+      "x"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "attack",
+     "context": {
+      "roll": 4
+     }
+    }
+   },
+   "tool_results": [
+    {
+     "tool": "move",
+     "result": {
+      "status": "action_committed"
+     }
+    },
+    {
+     "tool": "look",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [
+     "attack",
+     "move"
+    ],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "state_without_path",
+   "assertions": [
+    {
+     "subject": "state",
+     "path": [],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "attack",
+     "context": {
+      "roll": 4
+     }
+    }
+   },
+   "tool_results": [
+    {
+     "tool": "move",
+     "result": {
+      "status": "action_committed"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "receipt_context",
+   "assertions": [
+    {
+     "subject": "receipt",
+     "path": [
+      "result",
+      "context",
+      "roll"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "attack",
+     "context": {
+      "roll": 4
+     }
+    }
+   },
+   "tool_results": [],
+   "expected": {
+    "actions": [
+     "attack"
+    ],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "receipt_context_too_short",
+   "assertions": [
+    {
+     "subject": "receipt",
+     "path": [
+      "result",
+      "context"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "attack",
+     "context": {
+      "roll": 4
+     }
+    }
+   },
+   "tool_results": [],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "receipt_not_committed",
+   "assertions": [
+    {
+     "subject": "receipt",
+     "path": [
+      "result",
+      "context",
+      "roll"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "rejected",
+    "result": {
+     "tool": "attack"
+    }
+   },
+   "tool_results": [],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "control_path",
+   "assertions": [
+    {
+     "subject": "control",
+     "path": [
+      "owner"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "attack",
+     "context": {
+      "roll": 4
+     }
+    }
+   },
+   "tool_results": [],
+   "expected": {
+    "actions": [
+     "attack"
+    ],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "control_empty_receipt",
+   "assertions": [
+    {
+     "subject": "control",
+     "path": [
+      "owner"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {},
+   "tool_results": [],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "control_no_receipt",
+   "assertions": [
+    {
+     "subject": "control",
+     "path": [
+      "owner"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "receipt_without_tool",
+   "assertions": [
+    {
+     "subject": "control",
+     "path": [
+      "owner"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {}
+   },
+   "tool_results": [],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_committed",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      0,
+      "result",
+      "result",
+      "total"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "roll",
+     "result": {
+      "status": "action_committed"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [
+     "roll"
+    ],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_committed_short",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      0,
+      "result",
+      "result"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "roll",
+     "result": {
+      "status": "action_committed"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_rejected",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      1,
+      "result",
+      "status"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "roll",
+     "result": {
+      "status": "action_committed"
+     }
+    },
+    {
+     "tool": "cast",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [
+     "cast"
+    ],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_precondition",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      0,
+      "result",
+      "code"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "cast",
+     "result": {
+      "status": "action_failed",
+      "code": "ruleset_precondition_failed"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [
+     "cast"
+    ],
+    "preconditions": [
+     "cast"
+    ]
+   }
+  },
+  {
+   "name": "tool_result_wrong_key",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      0,
+      "result",
+      "message"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "cast",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_out_of_range",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      3,
+      "result",
+      "status"
+     ],
+     "equals": null
+    },
+    {
+     "subject": "tool_results",
+     "path": [
+      -1,
+      "result",
+      "status"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "cast",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_not_result",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      0,
+      "tool",
+      "status"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "cast",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_bool_index",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      true,
+      "result",
+      "status"
+     ],
+     "equals": null
+    },
+    {
+     "subject": "tool_results",
+     "path": [
+      0.0,
+      "result",
+      "status"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "cast",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "tool_result_huge_index",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      9223372036854775808,
+      "result",
+      "status"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "cast",
+     "result": {
+      "status": "rejected"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "receipt_and_tool_committed",
+   "assertions": [
+    {
+     "subject": "state",
+     "path": [
+      "hp"
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "heal"
+    }
+   },
+   "tool_results": [
+    {
+     "tool": "heal",
+     "result": {
+      "status": "action_committed"
+     }
+    },
+    {
+     "tool": "bless",
+     "result": {
+      "status": "action_committed"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [
+     "bless",
+     "heal"
+    ],
+    "rejections": [],
+    "preconditions": []
+   }
+  },
+  {
+   "name": "mixed",
+   "assertions": [
+    {
+     "subject": "tool_results",
+     "path": [
+      0,
+      "result",
+      "status"
+     ],
+     "equals": null
+    },
+    {
+     "subject": "state",
+     "path": [
+      "hp"
+     ],
+     "equals": null
+    },
+    {
+     "subject": "available_tools",
+     "path": [
+      0
+     ],
+     "equals": null
+    }
+   ],
+   "receipt": null,
+   "tool_results": [
+    {
+     "tool": "b",
+     "result": {
+      "status": "rejected",
+      "code": "ruleset_precondition_failed"
+     }
+    },
+    {
+     "tool": "a",
+     "result": {
+      "status": "action_committed"
+     }
+    }
+   ],
+   "expected": {
+    "actions": [
+     "a"
+    ],
+    "rejections": [
+     "b"
+    ],
+    "preconditions": [
+     "b"
+    ]
+   }
+  }
+ ],
+ "summarize_coverage": [
+  {
+   "name": "empty",
+   "required": [
+    "a"
+   ],
+   "results": [],
+   "scenarios": [],
+   "required_rejections": null,
+   "required_preconditions": null,
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "a"
+    ],
+    "checked_actions": [],
+    "checked_rejections": [],
+    "missing_actions": [
+     "a"
+    ],
+    "unproven_claims": [],
+    "missing_rejections": [],
+    "interaction_scenarios": [],
+    "missing_interaction": false,
+    "missing_preconditions": [],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "one_checked",
+   "required": [
+    "a",
+    "b"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a"
+        ],
+        "rejections": []
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "covers": [
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": null,
+   "required_preconditions": null,
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "a",
+     "b"
+    ],
+    "checked_actions": [
+     "a"
+    ],
+    "checked_rejections": [],
+    "missing_actions": [
+     "b"
+    ],
+    "unproven_claims": [],
+    "missing_rejections": [],
+    "interaction_scenarios": [],
+    "missing_interaction": true,
+    "missing_preconditions": [],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "failed_scenario_counts_nothing",
+   "required": [
+    "a"
+   ],
+   "results": [
+    {
+     "status": "failed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a"
+        ],
+        "rejections": []
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "covers": [
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": null,
+   "required_preconditions": null,
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "a"
+    ],
+    "checked_actions": [],
+    "checked_rejections": [],
+    "missing_actions": [
+     "a"
+    ],
+    "unproven_claims": [
+     "a"
+    ],
+    "missing_rejections": [],
+    "interaction_scenarios": [],
+    "missing_interaction": false,
+    "missing_preconditions": [],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "unproven_claim",
+   "required": [
+    "a",
+    "b"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a"
+        ],
+        "rejections": []
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "covers": [
+      "a",
+      "b",
+      "c"
+     ]
+    }
+   ],
+   "required_rejections": [
+    "a"
+   ],
+   "required_preconditions": null,
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "a",
+     "b"
+    ],
+    "checked_actions": [
+     "a"
+    ],
+    "checked_rejections": [],
+    "missing_actions": [
+     "b"
+    ],
+    "unproven_claims": [
+     "b",
+     "c"
+    ],
+    "missing_rejections": [
+     "a"
+    ],
+    "interaction_scenarios": [],
+    "missing_interaction": true,
+    "missing_preconditions": [],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "interaction_and_rejections",
+   "required": [
+    "a",
+    "b",
+    "c"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a",
+         "b"
+        ],
+        "rejections": [
+         "c"
+        ],
+        "preconditions": [
+         "c",
+         "z"
+        ]
+       }
+      },
+      {
+       "coverage": {
+        "actions": [
+         "c"
+        ],
+        "rejections": []
+       }
+      }
+     ]
+    },
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "b"
+        ],
+        "rejections": [
+         "a"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "covers": [
+      "a",
+      "b",
+      "c"
+     ]
+    },
+    {
+     "id": "s2",
+     "covers": [
+      "b",
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": [
+    "a",
+    "c",
+    "d"
+   ],
+   "required_preconditions": [
+    "c",
+    "e"
+   ],
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "a",
+     "b",
+     "c"
+    ],
+    "checked_actions": [
+     "a",
+     "b",
+     "c"
+    ],
+    "checked_rejections": [
+     "a",
+     "c"
+    ],
+    "missing_actions": [],
+    "unproven_claims": [],
+    "missing_rejections": [
+     "d"
+    ],
+    "interaction_scenarios": [
+     "s1"
+    ],
+    "missing_interaction": false,
+    "missing_preconditions": [
+     "e"
+    ],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "handoff",
+   "required": [
+    "a"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a"
+        ],
+        "rejections": [],
+        "handoff_phases": [
+         "held"
+        ]
+       }
+      },
+      {
+       "coverage": {
+        "actions": [],
+        "rejections": [],
+        "handoff_phases": [
+         "released",
+         "held"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a"
+        ],
+        "rejections": [],
+        "handoff_phases": [
+         "held"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "h1",
+     "covers": [
+      "a"
+     ]
+    },
+    {
+     "id": "h2",
+     "covers": [
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": null,
+   "required_preconditions": null,
+   "requires_handoff": true,
+   "expected": {
+    "required_actions": [
+     "a"
+    ],
+    "checked_actions": [
+     "a"
+    ],
+    "checked_rejections": [],
+    "missing_actions": [],
+    "unproven_claims": [],
+    "missing_rejections": [],
+    "interaction_scenarios": [],
+    "missing_interaction": false,
+    "missing_preconditions": [],
+    "handoff_scenarios": [
+     "h1"
+    ],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "handoff_missing",
+   "required": [
+    "a"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a"
+        ],
+        "rejections": [],
+        "handoff_phases": [
+         "released"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "h1",
+     "covers": [
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": [],
+   "required_preconditions": [],
+   "requires_handoff": true,
+   "expected": {
+    "required_actions": [
+     "a"
+    ],
+    "checked_actions": [
+     "a"
+    ],
+    "checked_rejections": [],
+    "missing_actions": [],
+    "unproven_claims": [],
+    "missing_rejections": [],
+    "interaction_scenarios": [],
+    "missing_interaction": false,
+    "missing_preconditions": [],
+    "handoff_scenarios": [],
+    "missing_handoff": true
+   }
+  },
+  {
+   "name": "undeclared_observed",
+   "required": [
+    "a",
+    "b"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "a",
+         "b"
+        ],
+        "rejections": [
+         "b"
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "covers": [
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": [
+    "b"
+   ],
+   "required_preconditions": [
+    "a"
+   ],
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "a",
+     "b"
+    ],
+    "checked_actions": [
+     "a"
+    ],
+    "checked_rejections": [],
+    "missing_actions": [
+     "b"
+    ],
+    "unproven_claims": [],
+    "missing_rejections": [
+     "b"
+    ],
+    "interaction_scenarios": [],
+    "missing_interaction": true,
+    "missing_preconditions": [
+     "a"
+    ],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  },
+  {
+   "name": "unicode_order",
+   "required": [
+    "Z",
+    "a",
+    "z",
+    "\u00e9"
+   ],
+   "results": [
+    {
+     "status": "passed",
+     "steps": [
+      {
+       "coverage": {
+        "actions": [
+         "\u00e9",
+         "Z"
+        ],
+        "rejections": []
+       }
+      }
+     ]
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "covers": [
+      "\u00e9",
+      "Z",
+      "a"
+     ]
+    }
+   ],
+   "required_rejections": null,
+   "required_preconditions": null,
+   "requires_handoff": false,
+   "expected": {
+    "required_actions": [
+     "Z",
+     "a",
+     "z",
+     "\u00e9"
+    ],
+    "checked_actions": [
+     "Z",
+     "\u00e9"
+    ],
+    "checked_rejections": [],
+    "missing_actions": [
+     "a",
+     "z"
+    ],
+    "unproven_claims": [
+     "a"
+    ],
+    "missing_rejections": [],
+    "interaction_scenarios": [
+     "s1"
+    ],
+    "missing_interaction": false,
+    "missing_preconditions": [],
+    "handoff_scenarios": [],
+    "missing_handoff": false
+   }
+  }
+ ],
+ "assertions": {
+  "observations": {
+   "state": {
+    "hp": 3,
+    "ratio": 0.5,
+    "flag": true,
+    "items": [
+     1,
+     {
+      "k": "v"
+     }
+    ],
+    "none": null,
+    "one": 1,
+    "nested": {
+     "list": [
+      1,
+      true,
+      1.0
+     ]
+    }
+   },
+   "receipt": {
+    "status": "committed",
+    "result": {
+     "tool": "attack"
+    }
+   },
+   "tool_results": [
+    {
+     "tool": "roll",
+     "result": {
+      "status": "action_committed",
+      "result": {
+       "total": 7
+      }
+     }
+    }
+   ],
+   "control": null,
+   "available_tools": [
+    "attack",
+    "roll"
+   ]
+  },
+  "cases": [
+   {
+    "name": "exact",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "hp"
+      ],
+      "equals": 3
+     },
+     {
+      "subject": "state",
+      "path": [
+       "ratio"
+      ],
+      "equals": 0.5
+     }
+    ],
+    "failures": []
+   },
+   {
+    "name": "int_is_not_float",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "hp"
+      ],
+      "equals": 3.0
+     },
+     {
+      "subject": "state",
+      "path": [
+       "ratio"
+      ],
+      "equals": 0
+     }
+    ],
+    "failures": [
+     {
+      "subject": "state",
+      "path": [
+       "hp"
+      ],
+      "expected": 3.0,
+      "actual": 3,
+      "missing": false
+     },
+     {
+      "subject": "state",
+      "path": [
+       "ratio"
+      ],
+      "expected": 0,
+      "actual": 0.5,
+      "missing": false
+     }
+    ]
+   },
+   {
+    "name": "bool_is_not_int",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "flag"
+      ],
+      "equals": 1
+     },
+     {
+      "subject": "state",
+      "path": [
+       "one"
+      ],
+      "equals": true
+     }
+    ],
+    "failures": [
+     {
+      "subject": "state",
+      "path": [
+       "flag"
+      ],
+      "expected": 1,
+      "actual": true,
+      "missing": false
+     },
+     {
+      "subject": "state",
+      "path": [
+       "one"
+      ],
+      "expected": true,
+      "actual": 1,
+      "missing": false
+     }
+    ]
+   },
+   {
+    "name": "nested_python_equality",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "nested"
+      ],
+      "equals": {
+       "list": [
+        true,
+        1.0,
+        1
+       ]
+      }
+     },
+     {
+      "subject": "state",
+      "path": [
+       "items"
+      ],
+      "equals": [
+       1.0,
+       {
+        "k": "v"
+       }
+      ]
+     }
+    ],
+    "failures": []
+   },
+   {
+    "name": "missing_is_not_null",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "absent"
+      ],
+      "equals": null
+     },
+     {
+      "subject": "state",
+      "path": [
+       "none"
+      ],
+      "equals": null
+     }
+    ],
+    "failures": [
+     {
+      "subject": "state",
+      "path": [
+       "absent"
+      ],
+      "expected": null,
+      "actual": null,
+      "missing": true
+     }
+    ]
+   },
+   {
+    "name": "list_index",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       1,
+       "k"
+      ],
+      "equals": "v"
+     },
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       2
+      ],
+      "equals": 1
+     },
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       -1
+      ],
+      "equals": 1
+     },
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       true
+      ],
+      "equals": 1
+     }
+    ],
+    "failures": [
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       2
+      ],
+      "expected": 1,
+      "actual": null,
+      "missing": true
+     },
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       -1
+      ],
+      "expected": 1,
+      "actual": null,
+      "missing": true
+     },
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       true
+      ],
+      "expected": 1,
+      "actual": null,
+      "missing": true
+     }
+    ]
+   },
+   {
+    "name": "key_on_list_and_index_on_dict",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       "0"
+      ],
+      "equals": 1
+     },
+     {
+      "subject": "state",
+      "path": [
+       0
+      ],
+      "equals": 3
+     }
+    ],
+    "failures": [
+     {
+      "subject": "state",
+      "path": [
+       "items",
+       "0"
+      ],
+      "expected": 1,
+      "actual": null,
+      "missing": true
+     },
+     {
+      "subject": "state",
+      "path": [
+       0
+      ],
+      "expected": 3,
+      "actual": null,
+      "missing": true
+     }
+    ]
+   },
+   {
+    "name": "whole_subject",
+    "expected": [
+     {
+      "subject": "control",
+      "path": [],
+      "equals": null
+     },
+     {
+      "subject": "available_tools",
+      "path": [],
+      "equals": [
+       "attack",
+       "roll"
+      ]
+     },
+     {
+      "subject": "receipt",
+      "path": [
+       "result"
+      ],
+      "equals": {
+       "tool": "attack"
+      }
+     }
+    ],
+    "failures": []
+   },
+   {
+    "name": "tool_results",
+    "expected": [
+     {
+      "subject": "tool_results",
+      "path": [
+       0,
+       "result",
+       "result",
+       "total"
+      ],
+      "equals": 7
+     },
+     {
+      "subject": "tool_results",
+      "path": [
+       0,
+       "tool"
+      ],
+      "equals": "cast"
+     }
+    ],
+    "failures": [
+     {
+      "subject": "tool_results",
+      "path": [
+       0,
+       "tool"
+      ],
+      "expected": "cast",
+      "actual": "roll",
+      "missing": false
+     }
+    ]
+   },
+   {
+    "name": "through_scalar",
+    "expected": [
+     {
+      "subject": "state",
+      "path": [
+       "hp",
+       "x"
+      ],
+      "equals": 1
+     },
+     {
+      "subject": "control",
+      "path": [
+       "owner"
+      ],
+      "equals": "gm"
+     }
+    ],
+    "failures": [
+     {
+      "subject": "state",
+      "path": [
+       "hp",
+       "x"
+      ],
+      "expected": 1,
+      "actual": null,
+      "missing": true
+     },
+     {
+      "subject": "control",
+      "path": [
+       "owner"
+      ],
+      "expected": "gm",
+      "actual": null,
+      "missing": true
+     }
+    ]
+   }
+  ],
+  "unknown_subject": "KeyError"
+ },
+ "dice": [
+  {
+   "name": "exact",
+   "rolls": [
+    {
+     "sides": 20,
+     "value": 13
+    },
+    {
+     "sides": 6,
+     "value": 1
+    }
+   ],
+   "calls": [
+    [
+     1,
+     20
+    ],
+    [
+     1,
+     6
+    ]
+   ],
+   "outcomes": [
+    {
+     "value": 13
+    },
+    {
+     "value": 1
+    }
+   ],
+   "failure": null,
+   "finished": null
+  },
+  {
+   "name": "table_draw",
+   "rolls": [
+    {
+     "sides": 4,
+     "value": 4
+    }
+   ],
+   "calls": [
+    [
+     0,
+     3
+    ]
+   ],
+   "outcomes": [
+    {
+     "value": 3
+    }
+   ],
+   "failure": null,
+   "finished": null
+  },
+  {
+   "name": "too_many",
+   "rolls": [
+    {
+     "sides": 6,
+     "value": 2
+    }
+   ],
+   "calls": [
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     6
+    ]
+   ],
+   "outcomes": [
+    {
+     "value": 2
+    },
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The game requested more rolls than the scenario supplies."
+    },
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The game requested more rolls than the scenario supplies."
+    }
+   ],
+   "failure": "The game requested more rolls than the scenario supplies.",
+   "finished": {
+    "raised": "ScenarioScriptError",
+    "message": "The game requested more rolls than the scenario supplies."
+   }
+  },
+  {
+   "name": "wrong_size",
+   "rolls": [
+    {
+     "sides": 8,
+     "value": 2
+    },
+    {
+     "sides": 6,
+     "value": 3
+    }
+   ],
+   "calls": [
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     6
+    ]
+   ],
+   "outcomes": [
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The requested die size differs from the scripted roll."
+    },
+    {
+     "value": 3
+    }
+   ],
+   "failure": "The requested die size differs from the scripted roll.",
+   "finished": {
+    "raised": "ScenarioScriptError",
+    "message": "The requested die size differs from the scripted roll."
+   }
+  },
+  {
+   "name": "unused",
+   "rolls": [
+    {
+     "sides": 6,
+     "value": 2
+    },
+    {
+     "sides": 6,
+     "value": 5
+    }
+   ],
+   "calls": [
+    [
+     1,
+     6
+    ]
+   ],
+   "outcomes": [
+    {
+     "value": 2
+    }
+   ],
+   "failure": null,
+   "finished": {
+    "raised": "ScenarioScriptError",
+    "message": "The scenario finished with unused scripted rolls."
+   }
+  },
+  {
+   "name": "none",
+   "rolls": [],
+   "calls": [],
+   "outcomes": [],
+   "failure": null,
+   "finished": null
+  }
+ ],
+ "failure_message": {
+  "raised": [
+   {
+    "class": "CommandRejected",
+    "code": "command_rejected",
+    "message": "CommandRejected (command_rejected)"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "archive_invalid",
+    "message": "CommandRejected (archive_invalid)"
+   },
+   {
+    "class": "MechanicsRejected",
+    "code": "mechanics_rejected",
+    "message": "MechanicsRejected (mechanics_rejected)"
+   },
+   {
+    "class": "RulesetPreconditionRejected",
+    "code": "ruleset_precondition_failed",
+    "message": "RulesetPreconditionRejected (ruleset_precondition_failed)"
+   },
+   {
+    "class": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "SchemaIdentityError (schema_identity_mismatch)"
+   },
+   {
+    "class": "StaleRevision",
+    "code": "stale_revision",
+    "message": "StaleRevision (stale_revision)"
+   },
+   {
+    "class": "WrongOwner",
+    "code": "wrong_owner",
+    "message": "WrongOwner (wrong_owner)"
+   },
+   {
+    "class": "WrongWriter",
+    "code": "wrong_writer",
+    "message": "WrongWriter (wrong_writer)"
+   },
+   {
+    "class": "OwnerConflict",
+    "code": "owner_conflict",
+    "message": "OwnerConflict (owner_conflict)"
+   },
+   {
+    "class": "IdempotencyConflict",
+    "code": "idempotency_conflict",
+    "message": "IdempotencyConflict (idempotency_conflict)"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "Upper_case",
+    "message": "CommandRejected"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "9starts_with_digit",
+    "message": "CommandRejected"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "message": "CommandRejected (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "message": "CommandRejected"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "has-dash",
+    "message": "CommandRejected"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "\u00e9",
+    "message": "CommandRejected"
+   },
+   {
+    "class": "CommandRejected",
+    "code": "",
+    "message": "CommandRejected"
+   },
+   {
+    "class": "ValueError",
+    "code": "ignored_code",
+    "message": "ValueError"
+   },
+   {
+    "class": "KeyError",
+    "code": "ignored_code",
+    "message": "KeyError"
+   },
+   {
+    "class": "RuntimeError",
+    "code": null,
+    "message": "RuntimeError"
+   },
+   {
+    "class": "TypeError",
+    "code": null,
+    "message": "TypeError"
+   },
+   {
+    "class": "StopIteration",
+    "code": null,
+    "message": "StopIteration"
+   }
+  ],
+  "script": {
+   "message": "The scripted operation is not uniquely available.",
+   "expected": "The scripted operation is not uniquely available."
+  }
+ },
+ "provider": [
+  {
+   "name": "tool_reply",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "roll",
+     "arguments": {
+      "dice": "1d20",
+      "note": "\u00e9"
+     },
+     "expect_request": {
+      "decision_owner": "gm",
+      "available_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    [
+     {
+      "content": "",
+      "tool_call_delta": {
+       "index": 0,
+       "id": "scenario-call-1",
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "arguments": "{\"dice\": \"1d20\", \"note\": \"\\u00e9\"}"
+       }
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "finished"
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "cast",
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "before_discovery",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    }
+   ],
+   "owners": [
+    "none"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     {
+      "content": "The coin lands heads.",
+      "tool_call_delta": null,
+      "finish_reason": "stop"
+     }
+    ],
+    "finished"
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "none",
+     "available_tools": []
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "narration_without_disposition",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    }
+   ],
+   "owners": [
+    "none"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": null
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    [
+     {
+      "content": "The coin lands heads.",
+      "tool_call_delta": null,
+      "finish_reason": "stop"
+     }
+    ]
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "none",
+     "available_tools": []
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "narration_through_disposition",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    }
+   ],
+   "owners": [
+    "player"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "sylvia.narrative",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "update_campaign_file",
+     "capability": "narrative_state.update_campaign_file",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "update_campaign_file tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_a0ed2117acfa_update_campaign_file",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast",
+     "update_campaign_file"
+    ],
+    [
+     {
+      "content": "",
+      "tool_call_delta": {
+       "index": 0,
+       "id": "scenario-call-1",
+       "type": "function",
+       "function": {
+        "name": "tool_a0ed2117acfa_update_campaign_file",
+        "arguments": "{\"state_change\": \"unchanged\", \"state_change_summary\": \"The scenario adds no durable narrative facts.\", \"revised_player_facing_response\": [{\"kind\": \"narration\", \"text\": \"The coin lands heads.\"}]}"
+       }
+      },
+      "finish_reason": "tool_calls"
+     }
+    ]
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "player",
+     "available_tools": [
+      "cast",
+      "roll",
+      "update_campaign_file"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "ambiguous_disposition",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "sylvia.narrative",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "update_campaign_file",
+     "capability": "narrative_state.update_campaign_file",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "update_campaign_file tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "other.narrative",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "update_campaign_file",
+     "capability": "mechanics.update_campaign_file",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "update_campaign_file tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_a0ed2117acfa_update_campaign_file",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_d93644a3a154_update_campaign_file",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "update_campaign_file",
+     "update_campaign_file"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The narration disposition operation is ambiguous."
+    },
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The narration disposition operation is ambiguous."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll",
+      "update_campaign_file"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "The narration disposition operation is ambiguous."
+  },
+  {
+   "name": "not_uniquely_available",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "cast",
+     "arguments": {}
+    },
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    }
+   ],
+   "owners": [
+    "gm",
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The scripted operation is not uniquely available at this request."
+    },
+    [
+     {
+      "content": "The coin lands heads.",
+      "tool_call_delta": null,
+      "finish_reason": "stop"
+     }
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The scripted operation is not uniquely available at this request."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    },
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "cast",
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 2,
+   "failure": "The scripted operation is not uniquely available at this request."
+  },
+  {
+   "name": "owner_differs",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads.",
+     "expect_request": {
+      "decision_owner": "player"
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "Decision owner differs from the saved expectation."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "Decision owner differs from the saved expectation."
+  },
+  {
+   "name": "expected_unavailable",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads.",
+     "expect_request": {
+      "available_tools": [
+       "roll",
+       "cast"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "An expected operation is unavailable at this request."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "An expected operation is unavailable at this request."
+  },
+  {
+   "name": "withheld_available",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads.",
+     "expect_request": {
+      "unavailable_tools": [
+       "missing",
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "An operation expected to be withheld is available at this request."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "An operation expected to be withheld is available at this request."
+  },
+  {
+   "name": "script_ended",
+   "replies": [],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The game loop requested a reply after the saved script ended."
+    },
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The game loop requested a reply after the saved script ended."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 0,
+   "failure": "The game loop requested a reply after the saved script ended."
+  },
+  {
+   "name": "unused_replies",
+   "replies": [
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    },
+    {
+     "kind": "narration",
+     "text": "The coin lands heads."
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    },
+    {
+     "op": "finish"
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    [
+     {
+      "content": "The coin lands heads.",
+      "tool_call_delta": null,
+      "finish_reason": "stop"
+     }
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The game loop finished with unused scripted replies."
+    },
+    {
+     "raised": "ScenarioScriptError",
+     "message": "The game loop finished with unused scripted replies."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "The game loop finished with unused scripted replies."
+  },
+  {
+   "name": "record_none_callable",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "roll",
+     "arguments": {
+      "dice": "1d20",
+      "note": "\u00e9"
+     },
+     "expect_request": {
+      "decision_owner": "gm",
+      "available_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      },
+      {
+       "role": "user",
+       "content": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): no tool can be called at this step. Reply without a tool call; a tool call now is refused."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "An expected operation is unavailable at this request."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": []
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "An expected operation is unavailable at this request."
+  },
+  {
+   "name": "record_only",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "cast",
+     "arguments": {
+      "x": 1
+     },
+     "expect_request": {
+      "unavailable_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      },
+      {
+       "role": "user",
+       "content": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): at this step only these listed tools can be called: tool_6869d2d21616_cast. A call to any other tool is refused."
+      }
+     ],
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    [
+     {
+      "content": "",
+      "tool_call_delta": {
+       "index": 0,
+       "id": "scenario-call-1",
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "arguments": "{\"x\": 1}"
+       }
+      },
+      "finish_reason": "tool_calls"
+     }
+    ]
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "cast"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "record_except",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "roll",
+     "arguments": {
+      "dice": "1d20",
+      "note": "\u00e9"
+     },
+     "expect_request": {
+      "decision_owner": "gm",
+      "available_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_a0ed2117acfa_update_campaign_file",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      },
+      {
+       "role": "user",
+       "content": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): at this step every listed tool can be called except: tool_a0ed2117acfa_update_campaign_file. A call to one of those is refused."
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    [
+     {
+      "content": "",
+      "tool_call_delta": {
+       "index": 0,
+       "id": "scenario-call-1",
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "arguments": "{\"dice\": \"1d20\", \"note\": \"\\u00e9\"}"
+       }
+      },
+      "finish_reason": "tool_calls"
+     }
+    ]
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "cast",
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "record_every",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "roll",
+     "arguments": {
+      "dice": "1d20",
+      "note": "\u00e9"
+     },
+     "expect_request": {
+      "decision_owner": "gm",
+      "available_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      },
+      {
+       "role": "user",
+       "content": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): every tool listed in this request can be called at this step."
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    [
+     {
+      "content": "",
+      "tool_call_delta": {
+       "index": 0,
+       "id": "scenario-call-1",
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "arguments": "{\"dice\": \"1d20\", \"note\": \"\\u00e9\"}"
+       }
+      },
+      "finish_reason": "tool_calls"
+     }
+    ]
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "cast",
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "record_latest_applies",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "roll",
+     "arguments": {
+      "dice": "1d20",
+      "note": "\u00e9"
+     },
+     "expect_request": {
+      "decision_owner": "gm",
+      "available_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      },
+      {
+       "role": "user",
+       "content": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): at this step only these listed tools can be called: tool_ddd6f13103fb_roll. A call to any other tool is refused."
+      },
+      {
+       "role": "user",
+       "content": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): no tool can be called at this step. Reply without a tool call; a tool call now is refused."
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    {
+     "raised": "ScenarioScriptError",
+     "message": "An expected operation is unavailable at this request."
+    }
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": []
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": "An expected operation is unavailable at this request."
+  },
+  {
+   "name": "record_in_list_content",
+   "replies": [
+    {
+     "kind": "tool",
+     "tool": "roll",
+     "arguments": {
+      "dice": "1d20",
+      "note": "\u00e9"
+     },
+     "expect_request": {
+      "decision_owner": "gm",
+      "available_tools": [
+       "roll"
+      ]
+     }
+    }
+   ],
+   "owners": [
+    "gm"
+   ],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "stream",
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "tool_6869d2d21616_cast",
+        "description": "",
+        "parameters": {}
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "unknown_tool",
+        "description": "",
+        "parameters": {}
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "user",
+       "content": [
+        {
+         "type": "text",
+         "text": "SYLVIA_GM_CALLABLE_TOOLS (application control, not player speech; the latest record with this label applies): at this step only these listed tools can be called: tool_ddd6f13103fb_roll. A call to any other tool is refused."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    [
+     {
+      "content": "",
+      "tool_call_delta": {
+       "index": 0,
+       "id": "scenario-call-1",
+       "type": "function",
+       "function": {
+        "name": "tool_ddd6f13103fb_roll",
+        "arguments": "{\"dice\": \"1d20\", \"note\": \"\\u00e9\"}"
+       }
+      },
+      "finish_reason": "tool_calls"
+     }
+    ]
+   ],
+   "terminal": null,
+   "requests": [
+    {
+     "decision_owner": "gm",
+     "available_tools": [
+      "roll"
+     ]
+    }
+   ],
+   "tool_results": [],
+   "position": 1,
+   "failure": null
+  },
+  {
+   "name": "evidence",
+   "replies": [],
+   "owners": [],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    },
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "cast",
+     "capability": "mechanics.cast",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "cast tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "evidence",
+     "payload": {
+      "kind": "provider_tool_results",
+      "results": [
+       {
+        "name": "tool_ddd6f13103fb_roll",
+        "content": "{\"status\": \"action_committed\", \"action_id\": \"a1\"}"
+       },
+       {
+        "name": "unknown_tool",
+        "content": "[1, 2]"
+       }
+      ]
+     }
+    },
+    {
+     "op": "evidence",
+     "payload": {
+      "kind": "tool_calls",
+      "results": "ignored"
+     }
+    },
+    {
+     "op": "evidence",
+     "payload": {
+      "kind": "provider_tool_results",
+      "results": []
+     }
+    }
+   ],
+   "outputs": [
+    [
+     "roll",
+     "cast"
+    ],
+    "emitted",
+    "emitted",
+    "emitted"
+   ],
+   "terminal": null,
+   "requests": [],
+   "tool_results": [
+    {
+     "tool": "roll",
+     "result": {
+      "status": "action_committed",
+      "action_id": "a1"
+     }
+    },
+    {
+     "tool": "unknown_tool",
+     "result": [
+      1,
+      2
+     ]
+    }
+   ],
+   "position": 0,
+   "failure": null
+  },
+  {
+   "name": "evidence_invalid_json",
+   "replies": [],
+   "owners": [],
+   "catalog": [
+    {
+     "package_id": "example.rules",
+     "package_version": "1.0.0",
+     "package_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "name": "roll",
+     "capability": "mechanics.roll",
+     "input_schema": {
+      "type": "object"
+     },
+     "parameter_derivations": null,
+     "description": "roll tool",
+     "category": "mechanic",
+     "model_behavior": "optional"
+    }
+   ],
+   "ops": [
+    {
+     "op": "discover",
+     "id": "discovery-1"
+    },
+    {
+     "op": "evidence",
+     "payload": {
+      "kind": "provider_tool_results",
+      "results": [
+       {
+        "name": "tool_ddd6f13103fb_roll",
+        "content": "{"
+       }
+      ]
+     }
+    },
+    {
+     "op": "finish"
+    }
+   ],
+   "outputs": [
+    [
+     "roll"
+    ],
+    "emitted"
+   ],
+   "terminal": {
+    "raised": "JSONDecodeError",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   },
+   "requests": [],
+   "tool_results": [],
+   "position": 0,
+   "failure": null
+  },
+  {
+   "name": "generate",
+   "replies": [],
+   "owners": [],
+   "catalog": [],
+   "ops": [
+    {
+     "op": "generate",
+     "messages": [
+      {
+       "role": "system",
+       "content": "Play."
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    {
+     "raised": "ScenarioScriptError",
+     "message": "Scenario execution requires the ordinary streaming adapter."
+    }
+   ],
+   "terminal": null,
+   "requests": [],
+   "tool_results": [],
+   "position": 0,
+   "failure": null
+  }
+ ],
+ "archives": {
+  "plain": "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",
+  "with_visitor": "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",
+  "not_an_archive": "bm90IGEgcGFja2FnZQ==",
+  "reported_bonus": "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",
+  "gated": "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",
+  "handoff": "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",
+  "signal": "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"
+ },
+ "run_scenario": [
+  {
+   "name": "valid",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "undeclared_schema",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [
+     {
+      "id": "visitor",
+      "kind": "player_character",
+      "schema_id": "example.visitor",
+      "data": {
+       "name": "Visitor"
+      }
+     }
+    ],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [],
+    "failures": [
+     {
+      "message": "Participant schema is not declared by the tested Ruleset."
+     }
+    ]
+   },
+   "reached_campaign": false
+  },
+  {
+   "name": "declared_participant",
+   "archive": "with_visitor",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [
+     {
+      "id": "visitor",
+      "kind": "player_character",
+      "schema_id": "example.visitor",
+      "data": {
+       "name": "Visitor"
+      }
+     }
+    ],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "participant_bad_id",
+   "archive": "with_visitor",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [
+     {
+      "id": "Bad Id!",
+      "kind": "player_character",
+      "schema_id": "example.visitor",
+      "data": {
+       "name": "Visitor"
+      }
+     }
+    ],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "participant_data_not_object",
+   "archive": "with_visitor",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [
+     {
+      "id": "visitor",
+      "kind": "player_character",
+      "schema_id": "example.visitor",
+      "data": [
+       1
+      ]
+     }
+    ],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [],
+    "failures": [
+     {
+      "message": "TypeError"
+     }
+    ]
+   },
+   "reached_campaign": false
+  },
+  {
+   "name": "not_an_archive",
+   "archive": "not_an_archive",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [],
+    "failures": [
+     {
+      "message": "CommandRejected (archive_invalid)"
+     }
+    ]
+   },
+   "reached_campaign": false
+  },
+  {
+   "name": "two_turns",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     },
+     {
+      "sides": 2,
+      "value": 1
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     },
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 1
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     },
+     {
+      "step": 1,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "reported_bonus",
+   "archive": "reported_bonus",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result"
+        ],
+        "expected": 2,
+        "actual": 3,
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "precondition_refused",
+   "archive": "gated",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {
+         "allowed": 0
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {
+         "allowed": 1
+        }
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "code"
+        ],
+        "equals": "ruleset_precondition_failed"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [
+        "flip_coin"
+       ],
+       "preconditions": [
+        "flip_coin"
+       ],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "wrong_outcome",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "resulting_revision"
+        ],
+        "equals": 900
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "resulting_revision"
+        ],
+        "expected": 900,
+        "actual": 1,
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "rejection_then_success",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {
+         "invented": true
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "tool"
+        ],
+        "equals": "flip_coin"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "resulting_revision"
+        ],
+        "equals": 1
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [
+        "flip_coin"
+       ],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "handoff",
+   "archive": "handoff",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin",
+     "finish_turn"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "decision_owner": "gm",
+       "active_side": "hostiles",
+       "eligible_actor_ids": [
+        "enemy"
+       ],
+       "focused_actor": "enemy",
+       "entities": {
+        "enemy": {
+         "name": "Enemy",
+         "ap": 1
+        }
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {},
+        "expect_request": {
+         "decision_owner": "gm"
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "finish_turn",
+        "arguments": {},
+        "expect_request": {
+         "decision_owner": "gm",
+         "unavailable_tools": [
+          "update_campaign_file"
+         ]
+        }
+       },
+       {
+        "kind": "narration",
+        "text": "The enemy finishes; it is your turn.",
+        "expect_request": {
+         "decision_owner": "player",
+         "available_tools": [
+          "update_campaign_file"
+         ]
+        }
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "control",
+        "path": [
+         "owner"
+        ],
+        "equals": "player"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "finish_turn",
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": [
+        "held",
+        "released"
+       ]
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "rolls_run_out",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "expected": "committed",
+        "actual": "failed",
+        "missing": false
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "expected": 2,
+        "actual": null,
+        "missing": true
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "rolls_left_over",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     },
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "flip_coin"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ],
+    "failures": [
+     {
+      "message": "The scenario finished with unused scripted rolls."
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "roll_of_another_die",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 6,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "expected": "committed",
+        "actual": "failed",
+        "missing": false
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "expected": 2,
+        "actual": null,
+        "missing": true
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "reply_left_over",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       },
+       {
+        "kind": "narration",
+        "text": "And again."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "The game loop finished with unused scripted replies."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "replies_run_out",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "The game loop requested a reply after the saved script ended."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "response_without_action",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "player_action_response",
+      "replies": [],
+      "expect": []
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "A response requires a saved player action."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "unknown_subject",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "nothing",
+        "path": [],
+        "equals": 1
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "KeyError"
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "observations",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 2,
+      "value": 2
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "available_tools",
+        "path": [],
+        "equals": [
+         "flip_coin"
+        ]
+       },
+       {
+        "subject": "control",
+        "path": [],
+        "equals": null
+       },
+       {
+        "subject": "state",
+        "path": [
+         "example.coin-rules"
+        ],
+        "equals": {}
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "missing"
+        ],
+        "equals": null
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "result"
+        ],
+        "equals": {}
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "state",
+        "path": [
+         "example.coin-rules"
+        ],
+        "expected": {},
+        "actual": null,
+        "missing": true
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "missing"
+        ],
+        "expected": null,
+        "actual": null,
+        "missing": true
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "result"
+        ],
+        "expected": {},
+        "actual": {
+         "status": "committed",
+         "tool": "flip_coin",
+         "context": {
+          "_result": {
+           "sides": 2,
+           "count": 1,
+           "results": [
+            2
+           ],
+           "total": 2,
+           "modifier": 0
+          }
+         },
+         "narrative_hooks": {},
+         "narrative_directives": [],
+         "logs": []
+        },
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "dice_and_reply_failures",
+   "archive": "plain",
+   "scenario": {
+    "id": "coin-heads",
+    "description": "A controlled coin flip commits its result.",
+    "covers": [
+     "flip_coin"
+    ],
+    "initial_state": [],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Flip the coin.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "flip_coin",
+        "arguments": {}
+       },
+       {
+        "kind": "narration",
+        "text": "The coin lands heads."
+       },
+       {
+        "kind": "narration",
+        "text": "And again."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "receipt",
+        "path": [
+         "result",
+         "context",
+         "_result",
+         "total"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "coin-heads",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "message": "The game loop finished with unused scripted replies."
+       }
+      ]
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_0",
+   "archive": "signal",
+   "scenario": {
+    "id": "intrusion-cost-and-recovery",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "resolve_intrusion",
+     "apply_operation_cost",
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [
+     {
+      "sides": 6,
+      "value": 4
+     },
+     {
+      "sides": 6,
+      "value": 3
+     }
+    ],
+    "steps": [
+     {
+      "kind": "gm_turn",
+      "message": "Resolve the intrusion, apply its cost and run the recovery program.",
+      "replies": [
+       {
+        "kind": "tool",
+        "tool": "resolve_intrusion",
+        "arguments": {
+         "skill": "invented",
+         "pressure": 6
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "resolve_intrusion",
+        "arguments": {
+         "skill": "intrusion",
+         "pressure": 6
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "apply_operation_cost",
+        "arguments": {
+         "stress": -1,
+         "wounds": 1,
+         "charge_spent": 2,
+         "progress": 3
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "apply_operation_cost",
+        "arguments": {
+         "stress": 2,
+         "wounds": 1,
+         "charge_spent": 2,
+         "progress": 3
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "run_program",
+        "arguments": {
+         "program": "invented",
+         "amount": 2
+        }
+       },
+       {
+        "kind": "tool",
+        "tool": "run_program",
+        "arguments": {
+         "program": "ghost_route",
+         "amount": 2
+        }
+       },
+       {
+        "kind": "narration",
+        "text": "The intrusion succeeds and the recovery program clears interference."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "tool_results",
+        "path": [
+         0,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         2,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "tool_results",
+        "path": [
+         4,
+         "result",
+         "status"
+        ],
+        "equals": "rejected"
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_check",
+         "total"
+        ],
+        "equals": 7
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_check",
+         "outcome"
+        ],
+        "equals": "clear"
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "stress"
+        ],
+        "equals": 2
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "wounds"
+        ],
+        "equals": 1
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "resources",
+         "charge"
+        ],
+        "equals": 0
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "advancement",
+         "intrusion"
+        ],
+        "equals": 3
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "conditions",
+         "interference"
+        ],
+        "equals": false
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_program",
+         "result"
+        ],
+        "equals": 2
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "intrusion-cost-and-recovery",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "apply_operation_cost",
+        "resolve_intrusion",
+        "run_program"
+       ],
+       "rejections": [
+        "apply_operation_cost",
+        "resolve_intrusion",
+        "run_program"
+       ],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_panel_action",
+   "archive": "signal",
+   "scenario": {
+    "id": "panel-program",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "player_action",
+      "source": {
+       "kind": "panel",
+       "surface_id": "signal-static-status",
+       "action_id": "boost-signal"
+      },
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [
+         "status"
+        ],
+        "equals": "committed"
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "resources",
+         "charge"
+        ],
+        "equals": 3
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "last_program",
+         "result"
+        ],
+        "equals": 3
+       }
+      ]
+     },
+     {
+      "kind": "player_action_response",
+      "replies": [
+       {
+        "kind": "narration",
+        "text": "The signal boost succeeds."
+       }
+      ],
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [],
+        "equals": null
+       },
+       {
+        "subject": "state",
+        "path": [
+         "sylvia-gm.conformance.signal-static.state",
+         "resources",
+         "charge"
+        ],
+        "equals": 3
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "panel-program",
+    "status": "passed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [
+        "run_program"
+       ],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     },
+     {
+      "step": 1,
+      "status": "passed",
+      "failures": [],
+      "coverage": {
+       "actions": [],
+       "rejections": [],
+       "preconditions": [],
+       "handoff_phases": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_panel_preview",
+   "archive": "signal",
+   "scenario": {
+    "id": "panel-program",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "player_action",
+      "source": {
+       "kind": "panel",
+       "surface_id": "signal-static-status",
+       "action_id": "boost-signal"
+      },
+      "expect": [
+       {
+        "subject": "receipt",
+        "path": [],
+        "equals": {}
+       }
+      ],
+      "preview_only": true
+     }
+    ]
+   },
+   "result": {
+    "id": "panel-program",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "receipt",
+        "path": [],
+        "expected": {},
+        "actual": {
+         "campaign_id": "scenario-campaign",
+         "revision": 0,
+         "label": "Boost signal",
+         "selection": {},
+         "actor": null,
+         "confirmation_required": false,
+         "confirmation": "a2609a49b7ec31377b8d020dc6a0951f001c664f21c29650b3412f93a30f5e67",
+         "response": "on_request",
+         "preview": null
+        },
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  },
+  {
+   "name": "signal_available_tools",
+   "archive": "signal",
+   "scenario": {
+    "id": "panel-program",
+    "description": "Resolve an intrusion, apply its cost, and clear interference with a program.",
+    "covers": [
+     "run_program"
+    ],
+    "initial_state": [
+     {
+      "key": "state",
+      "value": {
+       "stress": 0,
+       "wounds": 0,
+       "resources": {
+        "charge": 5
+       },
+       "conditions": {
+        "interference": false
+       },
+       "advancement": {
+        "intrusion": 0
+       },
+       "last_check": {
+        "skill": null,
+        "total": 0,
+        "outcome": null
+       },
+       "last_program": {
+        "name": null,
+        "result": 0
+       }
+      }
+     }
+    ],
+    "participants": [],
+    "rolls": [],
+    "steps": [
+     {
+      "kind": "player_action",
+      "source": {
+       "kind": "panel",
+       "surface_id": "signal-static-status",
+       "action_id": "boost-signal"
+      },
+      "expect": [
+       {
+        "subject": "available_tools",
+        "path": [],
+        "equals": []
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "id": "panel-program",
+    "status": "failed",
+    "steps": [
+     {
+      "step": 0,
+      "status": "failed",
+      "failures": [
+       {
+        "subject": "available_tools",
+        "path": [],
+        "expected": [],
+        "actual": [
+         "apply_operation_cost",
+         "resolve_intrusion",
+         "run_program"
+        ],
+        "missing": false
+       }
+      ],
+      "coverage": {
+       "actions": [],
+       "rejections": []
+      }
+     }
+    ]
+   },
+   "reached_campaign": true
+  }
+ ],
+ "run_ruleset_tests": [
+  {
+   "name": "passed",
+   "payload": "{\"status\": \"passed\", \"scenarios\": [{\"id\": \"s\"}], \"coverage\": {}}",
+   "outcome": {
+    "status": "passed",
+    "scenarios": [
+     {
+      "id": "s"
+     }
+    ],
+    "coverage": {}
+   }
+  },
+  {
+   "name": "every_status",
+   "payload": "{\"status\": \"incomplete_coverage\", \"extra\": [1, 2.5, null]}",
+   "outcome": {
+    "status": "incomplete_coverage",
+    "extra": [
+     1,
+     2.5,
+     null
+    ]
+   }
+  },
+  {
+   "name": "exit_code",
+   "exit": 3,
+   "payload": "{\"status\": \"passed\"}",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker did not return results."
+   }
+  },
+  {
+   "name": "no_result",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker did not return results."
+   }
+  },
+  {
+   "name": "at_limit",
+   "payload_padded": [
+    "{\"status\": \"failed\"}",
+    4194304
+   ],
+   "outcome": {
+    "status": "failed"
+   }
+  },
+  {
+   "name": "over_limit",
+   "payload_padded": [
+    "{\"status\": \"failed\"}",
+    4194305
+   ],
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario results exceed the size limit."
+   }
+  },
+  {
+   "name": "not_utf8",
+   "payload_base64": "/3t9",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker returned invalid results."
+   }
+  },
+  {
+   "name": "not_json",
+   "payload": "{",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker returned invalid results."
+   }
+  },
+  {
+   "name": "not_object",
+   "payload": "[1]",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker returned invalid results."
+   }
+  },
+  {
+   "name": "unknown_status",
+   "payload": "{\"status\": \"unknown\"}",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker returned invalid results."
+   }
+  },
+  {
+   "name": "missing_status",
+   "payload": "{}",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker returned invalid results."
+   }
+  },
+  {
+   "name": "status_not_text",
+   "payload": "{\"status\": 1}",
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Scenario worker returned invalid results."
+   }
+  },
+  {
+   "name": "status_list",
+   "payload": "{\"status\": [\"passed\"]}",
+   "outcome": {
+    "raised": "TypeError",
+    "message": "unhashable type: 'list'"
+   }
+  },
+  {
+   "name": "status_object",
+   "payload": "{\"status\": {\"a\": 1}}",
+   "outcome": {
+    "raised": "TypeError",
+    "message": "unhashable type: 'dict'"
+   }
+  },
+  {
+   "name": "echo",
+   "echo": true,
+   "outcome": {
+    "status": "passed",
+    "archive_sha256": "2745a2f37cc8cc616016a4280cf2d4fcc4c5317050510d25a419742733eaec3d"
+   }
+  },
+  {
+   "name": "timed_out",
+   "hang": true,
+   "timeout": 0.5,
+   "outcome": {
+    "status": "timed_out",
+    "scenarios": [],
+    "message": "Scenario run did not finish."
+   }
+  },
+  {
+   "name": "cancelled",
+   "hang": true,
+   "cancel": true,
+   "outcome": {
+    "status": "cancelled",
+    "scenarios": [],
+    "message": "Scenario run did not finish."
+   }
+  },
+  {
+   "name": "timeout_not_positive",
+   "timeout": 0,
+   "outcome": {
+    "raised": "ValueError",
+    "message": "Scenario timeout must be positive"
+   }
+  },
+  {
+   "name": "archive_over_limit",
+   "archive_size": 134217729,
+   "outcome": {
+    "status": "error",
+    "scenarios": [],
+    "message": "Test package exceeds the size limit."
+   }
+  }
+ ]
+}

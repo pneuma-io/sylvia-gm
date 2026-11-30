@@ -1,0 +1,1066 @@
+{
+  "name": "library-commands",
+  "description": "Owner commands on the two campaigns of campaign-snapshots plus a third draft (stand-in model): navigate_guided_campaign_draft's argument refusals in Python's order and the owner's checks (an unknown step, a stale revision, an unknown campaign, another campaign's Builder, an invalid identity), a navigation back, its replay and a second one; player_projection on each campaign; model_guidance's refusals and each campaign's guidance with and without the override; archive and restore of a standalone Builder chat, twice each, refused for a campaign's Interview and an unknown session; delete_reusable_library_entry's argument refusals, an unsupported kind and each kind's identity, version and confirmation fences; guided_campaign_contribution's refusals and each step's group; save_reusable_campaign_plan's refusals (no draft has a Derived Plan); inspect_provider_thinking's refusals and its answer without thinking; then shut down.",
+  "standin": true,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "diagnostic_id"
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ]
+  },
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 4000000,
+        "configured_context_window": 1000000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions"
+      }
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "campaign_party_options",
+      "expect_ok": true,
+      "params": {
+        "ruleset_selection": "sylvia.srd-lite.bg3",
+        "setting_id": "pneuma.severed-lands",
+        "plan_id": "a-debt-in-iron"
+      },
+      "save": {
+        "player_character_id": "/result/player_archetypes/0/id"
+      }
+    },
+    {
+      "method": "create_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-draft",
+        "display_name": "Debt in Iron",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "srd_campaign": "/result/campaign_id",
+        "srd_builder": "/result/builder_session_id"
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-ruleset",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 0,
+        "current_step": "ruleset",
+        "visible_answer": "SRD Lite",
+        "answer": {
+          "candidate_id": "sylvia.srd-lite.bg3"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-setting",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 1,
+        "current_step": "setting",
+        "visible_answer": "The Severed Lands",
+        "answer": {
+          "setting_id": "pneuma.severed-lands"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-plan",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 2,
+        "current_step": "plan",
+        "visible_answer": "A Debt in Iron",
+        "answer": {
+          "plan_id": "a-debt-in-iron"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-name",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 3,
+        "current_step": "name",
+        "visible_answer": "Debt in Iron",
+        "answer": {
+          "display_name": "Debt in Iron"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-participants",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 4,
+        "current_step": "participants",
+        "visible_answer": "Tavin Bell",
+        "answer": {
+          "archetype_id": "${player_character_id}",
+          "companion_ids": []
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-boundaries",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 5,
+        "current_step": "boundaries_preferences",
+        "visible_answer": "None; Mystery",
+        "answer": {
+          "boundaries": "None",
+          "preferences": "Mystery"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "iron-requests",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 6,
+        "current_step": "specific_requests",
+        "visible_answer": "No additional requests",
+        "answer": {
+          "no_additional_requests": true,
+          "requests": ""
+        }
+      }
+    },
+    {
+      "method": "start_guided_campaign",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "operation_id": "iron-start",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "display_name": "Debt in Iron",
+        "candidate_id": "sylvia.srd-lite.bg3",
+        "setting_id": "pneuma.severed-lands",
+        "plan_id": "a-debt-in-iron",
+        "player_character_id": "${player_character_id}",
+        "companion_ids": [],
+        "premise": ""
+      }
+    },
+    {
+      "method": "finalize_campaign_construction",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${srd_campaign}",
+        "dm_provider_id": "${provider_id}",
+        "dm_model_id": "${model_id}",
+        "model_guidance_override": true
+      }
+    },
+    {
+      "method": "campaign_party_options",
+      "expect_ok": true,
+      "params": {
+        "ruleset_selection": "pneuma.riichi-mahjong",
+        "setting_id": "pneuma.riichi-club",
+        "plan_id": "riichi-quick-test"
+      },
+      "save": {
+        "riichi_player": "/result/player_archetypes/0/id"
+      }
+    },
+    {
+      "method": "create_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "table-draft",
+        "display_name": "Lantern Table",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "riichi_campaign": "/result/campaign_id",
+        "riichi_builder": "/result/builder_session_id"
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-ruleset",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 0,
+        "current_step": "ruleset",
+        "visible_answer": "Riichi Mahjong",
+        "answer": {
+          "candidate_id": "pneuma.riichi-mahjong"
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-setting",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 1,
+        "current_step": "setting",
+        "visible_answer": "The Lantern Table",
+        "answer": {
+          "setting_id": "pneuma.riichi-club"
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-plan",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 2,
+        "current_step": "plan",
+        "visible_answer": "Riichi Quick Test",
+        "answer": {
+          "plan_id": "riichi-quick-test"
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-format",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 3,
+        "current_step": "plan_contribution",
+        "visible_answer": "East-only",
+        "answer": {
+          "contribution_id": "riichi-quick-test-format",
+          "answers": {
+            "match_format": "east_only"
+          }
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-name",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 4,
+        "current_step": "name",
+        "visible_answer": "Lantern Table",
+        "answer": {
+          "display_name": "Lantern Table"
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-participants",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 5,
+        "current_step": "participants",
+        "visible_answer": "You",
+        "answer": {
+          "archetype_id": "${riichi_player}",
+          "companion_ids": []
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-boundaries",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 6,
+        "current_step": "boundaries_preferences",
+        "visible_answer": "None; Mystery",
+        "answer": {
+          "boundaries": "None",
+          "preferences": "Mystery"
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "table-requests",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "expected_construction_revision": 7,
+        "current_step": "specific_requests",
+        "visible_answer": "No additional requests",
+        "answer": {
+          "no_additional_requests": true,
+          "requests": ""
+        }
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "start_guided_campaign",
+      "timeout_s": 600,
+      "params": {
+        "operation_id": "table-start",
+        "campaign_id": "${riichi_campaign}",
+        "builder_session_id": "${riichi_builder}",
+        "display_name": "Lantern Table",
+        "candidate_id": "pneuma.riichi-mahjong",
+        "setting_id": "pneuma.riichi-club",
+        "plan_id": "riichi-quick-test",
+        "player_character_id": "${riichi_player}",
+        "companion_ids": [],
+        "premise": ""
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "finalize_campaign_construction",
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${riichi_campaign}",
+        "dm_provider_id": "${provider_id}",
+        "dm_model_id": "${model_id}",
+        "model_guidance_override": true
+      },
+      "expect_ok": true
+    },
+    {
+      "method": "create_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-draft",
+        "display_name": "Lost Bells",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "nav_campaign": "/result/campaign_id",
+        "nav_builder": "/result/builder_session_id"
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-ruleset",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 0,
+        "current_step": "ruleset",
+        "visible_answer": "SRD Lite",
+        "answer": {
+          "candidate_id": "sylvia.srd-lite.bg3"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-setting",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 1,
+        "current_step": "setting",
+        "visible_answer": "The Severed Lands",
+        "answer": {
+          "setting_id": "pneuma.severed-lands"
+        }
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {}
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": true,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": -1,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": "2",
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 2
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 2,
+        "target_step": "nowhere"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 1,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "campaign-missing",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 2,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 2,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "bad id!",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 2,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 2,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 2,
+        "target_step": "ruleset"
+      }
+    },
+    {
+      "method": "navigate_guided_campaign_draft",
+      "params": {
+        "operation_id": "nav-back-2",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 3,
+        "target_step": "setting"
+      }
+    },
+    {
+      "method": "campaign_index",
+      "params": {}
+    },
+    {
+      "method": "player_projection",
+      "params": {}
+    },
+    {
+      "method": "player_projection",
+      "params": {
+        "campaign_id": ""
+      }
+    },
+    {
+      "method": "player_projection",
+      "params": {
+        "campaign_id": "campaign-missing"
+      }
+    },
+    {
+      "method": "player_projection",
+      "params": {
+        "campaign_id": "${srd_campaign}"
+      }
+    },
+    {
+      "method": "player_projection",
+      "params": {
+        "campaign_id": "${riichi_campaign}"
+      }
+    },
+    {
+      "method": "player_projection",
+      "params": {
+        "campaign_id": "${nav_campaign}"
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {}
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "${srd_campaign}"
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "${srd_campaign}",
+        "model_id": "${model_id}",
+        "override_accepted": "yes"
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "campaign-missing",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "${srd_campaign}",
+        "model_id": "${model_id}"
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "${srd_campaign}",
+        "model_id": "${model_id}",
+        "override_accepted": true
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "${srd_campaign}",
+        "model_id": "standin/standin-missing"
+      }
+    },
+    {
+      "method": "model_guidance",
+      "params": {
+        "campaign_id": "${riichi_campaign}",
+        "model_id": "${model_id}",
+        "override_accepted": false
+      }
+    },
+    {
+      "method": "create_builder_chat",
+      "params": {
+        "operation_id": "chat-archive",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "chat": "/result/session/session_id"
+      }
+    },
+    {
+      "method": "archive_builder_chat",
+      "params": {}
+    },
+    {
+      "method": "archive_builder_chat",
+      "params": {
+        "session_id": "session-missing"
+      }
+    },
+    {
+      "method": "archive_builder_chat",
+      "params": {
+        "session_id": "${srd_builder}"
+      }
+    },
+    {
+      "method": "archive_builder_chat",
+      "params": {
+        "session_id": "${chat}"
+      }
+    },
+    {
+      "method": "archive_builder_chat",
+      "params": {
+        "session_id": "${chat}"
+      }
+    },
+    {
+      "method": "builder_chat_index",
+      "params": {}
+    },
+    {
+      "method": "restore_builder_chat",
+      "params": {
+        "session_id": "${chat}"
+      }
+    },
+    {
+      "method": "restore_builder_chat",
+      "params": {
+        "session_id": "${chat}"
+      }
+    },
+    {
+      "method": "restore_builder_chat",
+      "params": {
+        "session_id": "${nav_builder}"
+      }
+    },
+    {
+      "method": "builder_chat_index",
+      "params": {}
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {}
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "saved-hero",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "setting",
+        "artifact_id": "saved-hero",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "Bad Id",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "saved-hero",
+        "expected_content_sha256": "abc",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "saved-hero",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "companion",
+        "artifact_id": "saved-hero",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "no"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "campaign_plan",
+        "artifact_id": "saved-plan",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete saved-plan"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "campaign_plan",
+        "artifact_id": "Bad Id",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "campaign_plan",
+        "artifact_id": "saved-hero",
+        "expected_content_sha256": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "participant-aaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb",
+        "expected_content_sha256": "abc",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "participant-aaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete it"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "player_character",
+        "artifact_id": "participant-aaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete participant-aaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "companion",
+        "artifact_id": "participant-0208a16c79c66add9a8edfb8-317065893feb64ce",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete participant-0208a16c79c66add9a8edfb8-317065893feb64ce"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "campaign_plan",
+        "artifact_id": "campaign-plan-reusable-cccccccccccccccccccccccc-dddddddddddddddd",
+        "expected_content_sha256": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+        "confirmation": "Delete saved-hero"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "campaign_plan",
+        "artifact_id": "campaign-plan-reusable-cccccccccccccccccccccccc-dddddddddddddddd",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "no"
+      }
+    },
+    {
+      "method": "delete_reusable_library_entry",
+      "params": {
+        "kind": "campaign_plan",
+        "artifact_id": "campaign-plan-reusable-cccccccccccccccccccccccc-dddddddddddddddd",
+        "expected_content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmation": "Delete campaign-plan-reusable-cccccccccccccccccccccccc-dddddddddddddddd"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {}
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${nav_builder}"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${nav_builder}",
+        "contribution_step": "review"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "session-missing",
+        "contribution_step": "ruleset_contribution"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${nav_builder}",
+        "contribution_step": "ruleset_contribution"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${nav_builder}",
+        "contribution_step": "setting_contribution"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${nav_builder}",
+        "contribution_step": "plan_contribution"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${srd_builder}",
+        "contribution_step": "plan_contribution"
+      }
+    },
+    {
+      "method": "guided_campaign_contribution",
+      "params": {
+        "builder_session_id": "${riichi_builder}",
+        "contribution_step": "setting_contribution"
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {}
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${nav_campaign}"
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}"
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": true
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "session-missing",
+        "expected_construction_revision": 0
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 3,
+        "title": "Lost Bells"
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${nav_campaign}",
+        "builder_session_id": "${nav_builder}",
+        "expected_construction_revision": 3,
+        "title": "Lost Bells"
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 8
+      }
+    },
+    {
+      "method": "save_reusable_campaign_plan",
+      "params": {
+        "operation_id": "save-plan",
+        "campaign_id": "${srd_campaign}",
+        "builder_session_id": "${srd_builder}",
+        "expected_construction_revision": 8,
+        "title": "Debt Again"
+      }
+    },
+    {
+      "method": "inspect_provider_thinking",
+      "params": {}
+    },
+    {
+      "method": "inspect_provider_thinking",
+      "params": {
+        "session_id": "${chat}"
+      }
+    },
+    {
+      "method": "inspect_provider_thinking",
+      "params": {
+        "session_id": "${chat}",
+        "attempt_id": "attempt-none"
+      }
+    },
+    {
+      "method": "inspect_provider_thinking",
+      "params": {
+        "session_id": "${chat}",
+        "attempt_id": "attempt-none",
+        "response_id": "response-none"
+      }
+    },
+    {
+      "method": "inspect_provider_thinking",
+      "params": {
+        "session_id": "session-missing",
+        "attempt_id": "a",
+        "response_id": "r"
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

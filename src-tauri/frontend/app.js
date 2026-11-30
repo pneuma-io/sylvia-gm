@@ -56,8 +56,6 @@ const SylviaGMFrontend = (() => {
     campaignOpening: null, // selected display work only; never owns a running model turn
     displayHistory: null, // only the selected session's loaded display pages
     selectedTheme: 'slate',
-    pendingModelGuidance: null,
-    pendingChatStart: null, // the Game Master start chosen before a model capability warning
     pendingModelMode: null,
     providerDiscovery: { offset: 0, total: 0, hasMore: false, models: [] },
     providerCapacity: null,
@@ -141,8 +139,19 @@ const SylviaGMFrontend = (() => {
       const preferred = engines.find(engine => engine.id === saved) || engines.find(engine =>
         engine.language === navigator.language || engine.language === (navigator.language || '').split('-')[0]);
       select.value = (preferred || engines[0]).id;
-      const device = $('dictation-device'), selectedDevice = device.value || savedDictationChoice('device');
+      const device = $('dictation-device');
       const devices = capabilities.devices || [{ id: 'default', label: 'System default input' }];
+      let selectedDevice = device.value || savedDictationChoice('device');
+      // A microphone saved under an earlier audio library's list: the worker names the device
+      // that had its identity (`previous`), and the choice moves to that device's id once.
+      const earlier = /^d-\d+-([0-9a-f]{16})$/.exec(selectedDevice || '');
+      if (earlier && !devices.some(item => item.id === selectedDevice)) {
+        const same = devices.filter(item => Array.isArray(item.previous) && item.previous.includes(earlier[1]));
+        if (same.length === 1) {
+          selectedDevice = same[0].id;
+          try { localStorage.setItem('sylvia-dictation-device', selectedDevice); } catch (_) { /* Input works without storage. */ }
+        }
+      }
       if (selectedDevice && selectedDevice !== 'default' && !devices.some(item => item.id === selectedDevice)) {
         devices.push({ id: selectedDevice, label: 'Selected microphone unavailable — choose an input' });
       }
@@ -1734,16 +1743,17 @@ const SylviaGMFrontend = (() => {
       catalog: () => state.bridge.ready_campaign_catalog(),
       start: command => state.bridge.start_ready_campaign(command),
       customize: command => state.bridge.customize_ready_campaign(command),
-      // The Game Master's opening follows the start, so its settings are chosen first.
+      // The Game Master's opening follows the start, so its settings are chosen first. The dialog
+      // starts from the defaults saved in Settings, not from whichever chat happens to be open.
       model: async () => {
-        const model = selectedModelChoice() || defaultModelChoice();
+        const model = defaultModelChoice() || selectedModelChoice();
         if (!model) return null;
         return await chooseChatStart({
           role: 'dm', title: 'Start Game Master', action: 'Start campaign', model,
         }) || { cancelled: true };
       },
       customizationModel: () => defaultModelChoice(),
-      error: friendlyCommandError, guidance: guidanceWarningText,
+      error: friendlyCommandError,
       onStarted: openReadyCampaign,
       onCustomize: async (row, result, draftRequest) => {
         const draft = await startCampaignBuilder(draftRequest);
@@ -1856,10 +1866,6 @@ const SylviaGMFrontend = (() => {
     $('finalize-construction-btn').addEventListener('click', () => {
       void finalizeSelectedConstruction();
     });
-    $('continue-model-guidance-btn').addEventListener('click', () => {
-      void finalizeSelectedConstruction(true);
-    });
-    $('dismiss-model-guidance-btn').addEventListener('click', clearModelGuidanceWarning);
     $('model-choice').addEventListener('change', () => {
       renderChatDefaultChoices();
       updateModelSwitchButtons();
@@ -4368,61 +4374,6 @@ const SylviaGMFrontend = (() => {
     }
   }
 
-  function clearModelGuidanceWarning() {
-    state.pendingModelGuidance = null;
-    $('model-guidance-warning').hidden = true;
-  }
-
-  function guidanceWarningText(guidance) {
-    if (guidance.status === 'below') {
-      return `This exact model is placed at ${guidance.placement_tier_id}, below this ` +
-        `ruleset's minimum ${guidance.minimum_tier_id}. You can continue explicitly, ` +
-        'but Sylvia may be less reliable with this ruleset.';
-    }
-    return `This exact model has no empirical Sylvia GM capability placement for this ` +
-      `ruleset's minimum ${guidance.minimum_tier_id}. You can continue explicitly, ` +
-      'but the model is currently unrated.';
-  }
-
-  function showModelGuidanceWarning(guidance, selected) {
-    state.pendingModelGuidance = {
-      campaign_id: state.activeCampaignId,
-      provider_id: selected.provider_id,
-      model_id: selected.model_id,
-      guidance,
-    };
-    $('model-guidance-warning-title').textContent = guidance.status === 'below'
-      ? 'Selected model is below the ruleset minimum'
-      : 'Selected model is not yet rated';
-    $('model-guidance-warning-text').textContent = guidanceWarningText(guidance);
-    $('model-guidance-warning').hidden = false;
-  }
-
-  function renderPersistedModelGuidance(session) {
-    const badge = $('model-guidance-badge');
-    const guidance = session && session.model_guidance;
-    if (!guidance) {
-      badge.hidden = true;
-      badge.textContent = '';
-      badge.removeAttribute('title');
-      return;
-    }
-    if (guidance.status === 'not_applicable') {
-      badge.textContent = 'Model guidance: not applicable (no ruleset)';
-      badge.title = 'No ruleset minimum applies to this campaign.';
-    } else if (guidance.status === 'meets') {
-      badge.textContent = `Model guidance: ${guidance.placement_tier_id} meets ` +
-        `${guidance.minimum_tier_id}`;
-      badge.title = 'This placement is backed by the recorded empirical evidence identity.';
-    } else {
-      const placement = guidance.placement_tier_id || 'unrated';
-      badge.textContent = `Model guidance override recorded: ${placement} / minimum ` +
-        `${guidance.minimum_tier_id}`;
-      badge.title = guidanceWarningText(guidance);
-    }
-    badge.hidden = false;
-  }
-
   // Tutorials observe safe projections and navigate existing pages; they own no application commands.
   function initTutorials() {
     if (tutorials || !window.SylviaTutorials) return;
@@ -4977,7 +4928,6 @@ const SylviaGMFrontend = (() => {
     saveSelectedSessionDraft();
     hideConstructionPanel(false);
     showSessionView();
-    clearModelGuidanceWarning();
     state.activeCampaignId = null;
     state.activeSessionId = sessionId;
     state.activeSessionRole = 'builder';
@@ -5510,9 +5460,24 @@ const SylviaGMFrontend = (() => {
       (Number.isFinite(projection?.revision) ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>` : '') + '</span>';
   }
 
-  // Hide near-integer calculation residue in presentation; authoritative values stay untouched.
+  // Hide calculation residue in presentation; authoritative values stay untouched. Near-integers show
+  // as whole numbers, short exact fractions (up to three decimals, such as 2.125 or 1/8) as they are,
+  // and longer values at most two decimals (a diagonal 7.95649… ft move reads 7.96).
   function presentNumber(value) {
-    return Number.isFinite(value) && Math.abs(value - Math.round(value)) < 1e-9 ? Math.round(value) : value;
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
+    return Number(value.toFixed(2));
+  }
+
+  // A remaining budget never reads as more than is left: as presentNumber, except that longer
+  // values floor to two decimals (4.9964 ft left reads 4.99, not 5). The small guard keeps a value
+  // whose cents land a hair under a whole cent from being knocked down one.
+  function presentBudget(value) {
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
+    return Math.floor(value * 100 + 1e-9) / 100;
   }
 
   function actionReadinessMarkup(entity, actorId) {
@@ -5522,7 +5487,7 @@ const SylviaGMFrontend = (() => {
     const fields = [active ? `Action ${combat.action_available ? 'ready' : 'spent'}` : 'Waiting for turn',
       typeof entity.bonus_action_available === 'boolean' ? `Bonus ${entity.bonus_action_available ? 'ready' : 'spent'}` : '',
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
-      active && Number.isFinite(combat.movement_remaining) ? `Move remaining ${presentNumber(combat.movement_remaining)}` : ''].filter(Boolean);
+      active && Number.isFinite(combat.movement_remaining) ? `Move remaining ${presentBudget(combat.movement_remaining)}` : ''].filter(Boolean);
     return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields.map((field) =>
       `<span class="panel-tag" data-tone="${/ready|remaining/i.test(field) ? 'good' : 'neutral'}" ` +
       `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move/.test(field) ? 'move' : 'wait'}" ` +
@@ -8996,7 +8961,6 @@ const SylviaGMFrontend = (() => {
     saveSelectedSessionDraft();
     hideConstructionPanel(false);
     showSessionView();
-    clearModelGuidanceWarning();
     setWebResearchPermission(false);
     state.activeCampaignId = campaignId;
     const indexEntry = state.campaigns.find((campaign) => campaign.campaign_id === campaignId);
@@ -9041,7 +9005,6 @@ const SylviaGMFrontend = (() => {
     const stillSelected = () => state.view === 'session' && state.activeCampaignId === campaignId &&
       state.activeSessionId === openingSessionId && (!opening || state.campaignOpening === opening);
     restoreSelectedSessionDraft();
-    renderPersistedModelGuidance(selectedSession);
     state.activeSnapshot = null;
     refreshSessionInputAdmission();
     updateLifecycleControls(null, null);
@@ -9150,8 +9113,6 @@ const SylviaGMFrontend = (() => {
   function clearCampaignFrame() {
     state.activeSessionRole = null;
     if ($('compact-context-btn')) $('compact-context-btn').disabled = true;
-    clearModelGuidanceWarning();
-    renderPersistedModelGuidance(null);
     $('session-title').textContent = 'No campaign selected';
     $('player-input').disabled = true;
     $('send-btn').disabled = true;
@@ -9229,6 +9190,47 @@ const SylviaGMFrontend = (() => {
     return true;
   }
 
+  // Whether the player is following the newest Story reply (#283). Geometry alone can't tell after a
+  // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
+  // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
+  // same box, carried through box changes, and the newest reply is pinned again when the box changes.
+  const chronologyFollowState = new WeakMap();
+
+  function chronologyAtLatest(container) {
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= 48;
+  }
+
+  function chronologyFollow(container) {
+    let follow = chronologyFollowState.get(container);
+    if (follow) return follow;
+    follow = { latest: chronologyAtLatest(container), top: container.scrollTop,
+      width: container.clientWidth, height: container.clientHeight };
+    chronologyFollowState.set(container, follow);
+    // Measured in the box the player scrolled in. A scroll caused by the box changing is the layout's.
+    // Without a resize observer the box can't be tracked, so geometry decides as it always did.
+    const observed = typeof ResizeObserver === 'function';
+    const sameBox = () => container.clientHeight > 0 && (!observed ||
+      (follow.width === container.clientWidth && follow.height === container.clientHeight));
+    follow.sameBox = sameBox;
+    container.addEventListener?.('scroll', () => {
+      if (!sameBox()) return;
+      follow.latest = chronologyAtLatest(container);
+      follow.top = container.scrollTop;
+    }, { passive: true });
+    if (observed) {
+      new ResizeObserver(() => {
+        const wasHidden = !follow.height;
+        const changed = follow.width !== container.clientWidth || follow.height !== container.clientHeight;
+        follow.width = container.clientWidth;
+        follow.height = container.clientHeight;
+        if (!changed || !container.clientHeight) return;
+        if (follow.latest) container.scrollTop = container.scrollHeight;
+        else if (wasHidden) container.scrollTop = follow.top;
+      }).observe(container);
+    }
+    return follow;
+  }
+
   // Update only chronology cards whose authoritative projection changed.
   // Keeping stable card elements prevents streaming polls from replaying every
   // entrance animation or resetting the player's expanded cards and scroll.
@@ -9236,9 +9238,12 @@ const SylviaGMFrontend = (() => {
     if (container.dataset.chronologyHtml === html || container.innerHTML === html) return false;
 
     const previousScrollTop = container.scrollTop;
+    const follow = chronologyFollow(container);
     const distanceFromBottom =
       container.scrollHeight - container.scrollTop - container.clientHeight;
-    const followLatest = distanceFromBottom <= 48;
+    // In the box the player last scrolled in, where they are now is what they chose. After a
+    // layout change, or while Story is hidden, keep what they chose before it.
+    const followLatest = follow.sameBox() ? distanceFromBottom <= 48 : follow.latest;
     const expandedKeys = new Set(
       Array.from(container.querySelectorAll('.story-card.expanded[data-chronology-key]'))
         .map((card) => card.dataset.chronologyKey)
@@ -9284,6 +9289,10 @@ const SylviaGMFrontend = (() => {
     wireThinkingInspection(container);
     if (followLatest) container.scrollTop = container.scrollHeight;
     else container.scrollTop = previousScrollTop;
+    if (container.clientHeight > 0) {
+      follow.latest = followLatest;
+      follow.top = container.scrollTop;
+    }
     return true;
   }
 
@@ -13023,7 +13032,7 @@ const SylviaGMFrontend = (() => {
       await refreshCampaignIndex();
       await openCampaign(begun.campaign_id, begun.builder_session_id || null);
       setInlineStatus('Guided campaign construction started · Builder active', 'construction');
-      await finalizeSelectedConstruction(false, gameMasterStart);
+      await finalizeSelectedConstruction(gameMasterStart);
     } catch (e) {
       setInlineStatus(friendlyCommandError(
         'Construction could not start',
@@ -13039,7 +13048,7 @@ const SylviaGMFrontend = (() => {
   }
 
   // `chosenStart` is the Game Master start already chosen for this handoff, if any.
-  async function finalizeSelectedConstruction(modelGuidanceOverride = false, chosenStart = null) {
+  async function finalizeSelectedConstruction(chosenStart = null) {
     if (!state.activeCampaignId || !state.bridge ||
         !state.bridge.finalize_campaign_construction) return;
     const openingCampaignId = state.activeCampaignId;
@@ -13054,21 +13063,13 @@ const SylviaGMFrontend = (() => {
     }
     if (state.campaignHandoffPending) return;
     state.campaignHandoffPending = true;
-    const handoffControls = [
-      $('finalize-construction-btn'),
-      $('continue-model-guidance-btn'),
-      $('dismiss-model-guidance-btn'),
-    ].filter(Boolean);
+    const handoffControls = [$('finalize-construction-btn')].filter(Boolean);
     const handoffControlStates = handoffControls.map((control) => control.disabled);
     handoffControls.forEach((control) => { control.disabled = true; });
     try {
     // Settle the Game Master's model, effort and speed before anything is committed.
-    // "Continue anyway" after a capability warning reuses the start chosen before it.
     let start = chosenStart;
-    if (!start && modelGuidanceOverride && state.pendingChatStart?.campaign_id === openingCampaignId) {
-      start = state.pendingChatStart.start;
-    }
-    if (!start && !modelGuidanceOverride) {
+    if (!start) {
       start = await chooseChatStart({
         role: 'dm', title: 'Start Game Master', action: 'Begin adventure', model: selected,
       });
@@ -13081,35 +13082,18 @@ const SylviaGMFrontend = (() => {
       selected = state.modelChoices.find((choice) => choice.provider_id === start.provider_id &&
         choice.model_id === start.model_id) || { provider_id: start.provider_id, model_id: start.model_id };
     }
-    state.pendingChatStart = null;
-    if (modelGuidanceOverride) {
-      const pending = state.pendingModelGuidance;
-      if (!pending || pending.campaign_id !== state.activeCampaignId ||
-          pending.provider_id !== selected.provider_id || pending.model_id !== selected.model_id) {
-        clearModelGuidanceWarning();
-        setInlineStatus('Model capability warning must be reviewed again', 'construction');
-        return;
-      }
-      clearModelGuidanceWarning();
-    } else {
-      if (!state.bridge.model_guidance) return;
-      try {
-        const guidance = await state.bridge.model_guidance(
-          openingCampaignId,
-          selected.model_id,
-          false
-        );
-        if (!stillInInterview()) return;
-        if (guidance.warning_required) {
-          state.pendingChatStart = start ? { campaign_id: openingCampaignId, start } : null;
-          showModelGuidanceWarning(guidance, selected);
-          setInlineStatus('Review the model capability warning', 'construction');
-          return;
-        }
-      } catch (e) {
-        setInlineStatus('Model capability guidance is unavailable', 'construction');
-        return;
-      }
+    // The owner records a capability decision for the Game Master's model. Players are not asked
+    // about model ratings (#258): when the owner needs an explicit go-ahead for a model it has not
+    // rated for these rules, or rates lower, the handoff gives it.
+    if (!state.bridge.model_guidance) return;
+    let modelGuidanceOverride = false;
+    try {
+      const guidance = await state.bridge.model_guidance(openingCampaignId, selected.model_id, false);
+      if (!stillInInterview()) return;
+      modelGuidanceOverride = guidance.warning_required === true;
+    } catch (e) {
+      setInlineStatus(friendlyCommandError('The Game Master could not start', e), 'construction');
+      return;
     }
     setInlineStatus('Admitting plan and handing off…', 'construction');
     let handoffCommitted = false;
@@ -13181,15 +13165,8 @@ const SylviaGMFrontend = (() => {
     }
     } finally {
       state.campaignHandoffPending = false;
-      // Warning controls are shared by later interviews, including after a successful
-      // handoff changes the selected session. Their lock lasts only for this handoff.
       handoffControls.forEach((control, index) => {
-        if (control === $('continue-model-guidance-btn') ||
-            control === $('dismiss-model-guidance-btn')) {
-          control.disabled = false;
-        } else if (stillInInterview()) {
-          control.disabled = handoffControlStates[index];
-        }
+        if (stillInInterview()) control.disabled = handoffControlStates[index];
       });
     }
   }

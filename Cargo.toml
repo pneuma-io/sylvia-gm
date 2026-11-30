@@ -1,0 +1,185 @@
+# Sylvia GM Rust port workspace. See docs/rust-port/README.md for lanes, rules and checks.
+#
+# src-tauri (the desktop shell) stays outside the workspace for now: the release and
+# qualification scripts pin its own Cargo.lock and src-tauri/target. Lane 5 joins it to the
+# workspace when packaging moves off PyInstaller.
+[workspace]
+resolver = "2"
+members = [
+    "crates/sylvia-base",
+    "crates/sylvia-domain",
+    "crates/sylvia-engine",
+    "crates/sylvia-store",
+    "crates/sylvia-app",
+    "crates/sylvia-provider",
+    "crates/sylvia-agent",
+    "crates/sylvia-owner",
+    "crates/sylvia-compare",
+]
+exclude = ["src-tauri"]
+
+[workspace.package]
+version = "0.4.1"
+edition = "2021"
+rust-version = "1.89"
+authors = ["Daniel Young"]
+publish = false
+
+# One pinned set of shared dependencies. A lane that needs a new crate adds it here in its own
+# pull request and says why, so two lanes never pull in two libraries for the same job.
+[workspace.dependencies]
+sylvia-base = { path = "crates/sylvia-base" }
+sylvia-domain = { path = "crates/sylvia-domain" }
+sylvia-engine = { path = "crates/sylvia-engine" }
+sylvia-store = { path = "crates/sylvia-store" }
+sylvia-app = { path = "crates/sylvia-app" }
+sylvia-provider = { path = "crates/sylvia-provider" }
+sylvia-agent = { path = "crates/sylvia-agent" }
+
+# preserve_order: Python dicts keep insertion order and several encodings depend on it.
+# float_roundtrip: parse floats exactly, as Python does.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+thiserror = "2"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+# SQLite for the store and the comparison tool. 0.34 bundles SQLite 3.49.1, the library the
+# Python reference environment ships (sqlite3.sqlite_version); sylvia-store's vector tests
+# assert it so a later bump cannot move it silently. `backup` is the online copy the store
+# makes before schema migrations. The comparison tool's stand-in model endpoint is std::net.
+rusqlite = { version = "0.34", features = ["bundled", "backup"] }
+# DEFLATE through madler zlib, built from source by libz-sys's `static` feature (a C build, like
+# the bundled SQLite): package archives are hashed, so `zipfile`'s DEFLATE output must be zlib's
+# byte for byte, which miniz_oxide, zlib-ng and zlib-rs do not give. Also reads package archives
+# and the store tests' gzip-compressed Python fixture databases.
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+# Pinned: 1.1.24 is the last libz-sys that bundles zlib 1.3.1, the zlib of the Windows reference
+# CPython, so `zipfile`'s DEFLATE bytes match (1.1.25 bundles 1.3.2, 1.1.33 bundles 1.4). Package
+# archive hashes depend on these bytes: do not bump it without re-running zip_write_vectors.
+libz-sys = { version = "=1.1.24", default-features = false, features = ["static"] }
+# PDF text for Builder sources (`infrastructure/builder_source_ingestion.py`, which uses pypdf):
+# pure Rust, MIT, on lopdf (MIT); agreed with the manager with its extracted text a declared
+# difference (differences.md). Pinned: the refusals and the text comparison were measured on it.
+pdf-extract = "=0.12.1"
+lopdf = { version = "=0.42.0", default-features = false }
+# Store safe-file primitives (`infrastructure/safe_file.py`). Linux: safe openat/statat/
+# unlinkat/renameat/fsync on descriptors. Windows: handle identity without unsafe code, and the
+# three kernel32 calls with no safe binding (GetDriveTypeW, the delete disposition, MoveFileExW).
+# Lane 4 adds `process` for `geteuid` (the Linux credential key file checks its owner).
+rustix = { version = "1", features = ["fs", "process"] }
+# (winapi-util, for handle identity, is declared once below with the owner's use.)
+# Lane 4 adds `Win32_Security_Cryptography` and `Win32_Foundation` for current-user DPAPI
+# (`CryptProtectData`, `CryptUnprotectData`, `LocalFree`), the saved-credential protection of
+# `config/_credential_protection.py` on Windows.
+# and `Win32_UI_Shell` (with `Win32_UI_WindowsAndMessaging`, for its show-window type) for
+# `ShellExecuteW`, the call `os.startfile` makes to open a setup page or sign-in address in the
+# browser (`config/_host_browser.py`).
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+getrandom = "0.2"
+# AES-256-GCM for the Linux saved-credential key file (`config/_credential_protection.py`,
+# Python's `cryptography` AESGCM). RustCrypto, pure Rust.
+aes-gcm = "0.10"
+regex = "1"
+# Ordered maps for Python dicts in the expression evaluator (already locked through serde_json).
+indexmap = "2"
+# Lane 2: exact rationals for the spatial engine's placement query, the one place Python keeps
+# `Fraction(str(v))` arithmetic (`spatial/_engine.py` `_placement_box`, `_resolve_placement`).
+# num-bigint and num-traits come with it (already locked through another crate's tree).
+num-rational = { version = "=0.4.2", default-features = false, features = ["num-bigint", "std"] }
+num-bigint = { version = "=0.4.8", default-features = false, features = ["std"] }
+num-traits = { version = "=0.2.19", default-features = false, features = ["std"] }
+# Backtracking regular expressions: lookahead and lookbehind in Python patterns the `regex` crate
+# rejects (content schema patterns, docs/rust-port/sites/regex-sites.md). Added by lane 1.
+fancy-regex = "0.14"
+# NFC checks of package archive member names (`unicodedata.normalize("NFC", name)`). Pinned to
+# the release on Unicode 15.0.0, the tables of the CPython 3.12 reference; a test asserts it.
+# Added by lane 1.
+unicode-normalization = "=0.1.22"
+# Owner (lane 5), Windows only: the numeric OS version local diagnostics records
+# (`sys.getwindowsversion()`), and file identity and link counts for the desktop update's
+# folder checks (`os.stat` st_dev, st_ino and st_nlink), without unsafe code in the owner.
+# winapi-util also gives the store's safe-file checks handle identity on Windows (lane 3).
+windows-version = "0.1"
+winapi-util = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "process", "net", "signal"] }
+# Lane 4: provider streams are pull-based like Python async generators (Stream, StreamExt).
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# The WebUI host (lane 5): an HTTP/1.1 server with no framework. hyper is the server, hyper-util
+# runs it on tokio, http-body-util builds and reads bodies, multer parses multipart uploads as a
+# stream, and bytes is the buffer type all four share. Lane 4's reqwest client sits on the same
+# hyper and http types.
+hyper = { version = "1", features = ["server", "client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+multer = "3"
+bytes = "1"
+# Desktop update (lane 5): verifying the Ed25519 signature on a release manifest, as Python does
+# with `cryptography`. Verification only; no signing or key generation in the product.
+ed25519-dalek = "2"
+# The owner's urllib-faithful HTTPS client (lane 5: the desktop updater's `HttpsTransport` and
+# dictation's model download, both `urllib.request` in Python): hyper's low-level HTTP/1 client
+# connection (the `client` feature above) over tokio-rustls, so redirects are followed from the
+# raw `Location` header and the request bytes are urllib's. Pinned to the versions reqwest
+# already locks, with the same ring provider.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+# Windows only: the current user's "CA" and "ROOT" system stores with each certificate's usages,
+# through its safe `CertStore` API, as `ssl.create_default_context()` loads them
+# (`load_default_certs`). No unsafe code in the owner.
+schannel = "=0.1.30"
+# Tests only (lane 5's urllib comparison harness): the test-only certificate authority and
+# server certificates, made from fixed seeds inside the test, so no key is committed.
+rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "pem"] }
+# Lane 4: the HTTP client for provider APIs. HTTP/1.1 only (httpx without h2), rustls with the
+# bundled webpki roots (like certifi), a cookie jar (httpx keeps one per client). Proxies come
+# from Sylvia's own port of httpx's environment rules, not reqwest's.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "cookies"] }
+# Dictation (lane 5, the owner's `dictation` feature, Windows): faster-whisper's engine through
+# the C++ bridge of ct2rs, linked (`system`) against the shipped CTranslate2 4.8.3 wheel's own
+# `ctranslate2.dll` with an import library from `docs/rust-port/tools/ct2_import_lib.sh`.
+# Pinned: 0.10.2 is the ct2rs whose bundled CTranslate2 headers are v4.8.3 (commit 8d91aa0), the
+# shipped DLL's version; a bump must move ct2rs and the shipped DLL together. No default
+# features (they would add ruy and CUDA). `dictation::engine` reads `DetectionResult` (private
+# fields) through its `Debug` text, which this exact pin makes stable: a bump must recheck that
+# (`engine::tests::detection_results_parse_back_exactly`), and switch to the fields if ct2rs
+# makes them public.
+ct2rs = { version = "=0.10.2", default-features = false, features = ["system"] }
+# Dictation's VAD (lane 5, `dictation` feature, Windows): the Silero model on the shipped
+# onnxruntime 1.31.0 wheel's own `onnxruntime.dll`, loaded at run time (`load-dynamic`, so ort
+# downloads and links nothing). Pinned: a bump must keep `api-31` within the shipped runtime's
+# API version.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "std", "api-31"] }
+# Dictation's microphone capture (lane 5, `dictation` feature, Windows): cpal's WASAPI host in
+# place of PortAudio. No default features (no ASIO or JACK). Pinned: device names and the
+# shared-mode formats it opens decide the device list and ids (difference row 30), so a bump
+# rechecks `dictation::capture`'s tests and the device check in docs/rust-port/README.md. It
+# brings the `windows` 0.62 crate, beside the workspace's windows-sys.
+cpal = { version = "=0.18.2", default-features = false }
+# Dictation's tokenizer (lane 5): the model's `tokenizer.json` through the Rust crate the Python
+# `tokenizers` wheel wraps. The lock has the 0.23.3 wheel; 0.23.2 is the newest crate of that
+# line on crates.io, and the transcript vectors check every token the clips decode and encode.
+# `onig` for its byte-level regex.
+tokenizers = { version = "=0.23.2", default-features = false, features = ["onig"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Errors in this port carry what the Python exception carried (class, exact message,
+# diagnostics, retry hints), so they are larger than clippy's 128-byte guideline. They are
+# returned rarely and never in a hot loop; boxing them would only add noise.
+result_large_err = "allow"
+
+[profile.dev]
+# Engine and comparison runs are slow unoptimised; keep debug assertions.
+opt-level = 1
+# Five lane checkouts share one drive: full debug info and incremental caches grew each
+# target/ to 15-19 GB in an afternoon (21 Nov 2026). Line tables keep file and line numbers in
+# panics and backtraces; variable-level debug info and incremental caches are dropped.
+debug = "line-tables-only"
+incremental = false
+
+[profile.release]
+# Matches the desktop shell: Cargo's normal optimised release profile.

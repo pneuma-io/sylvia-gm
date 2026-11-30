@@ -1,0 +1,745 @@
+//! `agent/_ruleset_test_runner.py`: execute one saved scenario in a disposable worker.
+//!
+//! `_failure_message`, `ScenarioDice`, `_assertions` and `run_scenario`: under the scenario's
+//! scripted dice (lane 2's `install_roll_source`), a fresh owner store in the worker's folder,
+//! the exact archive installed, each scripted participant built against its primary Ruleset's
+//! declarations, the campaign (`create_campaign`) and its DM session (`create_agent_session`),
+//! then each step: a campaign turn (`gm_turn`, `player_action_response`) through the production
+//! `CampaignSessionLoop` and `ProviderSessionAdapter` with the scripted provider, or a
+//! `player_action` through the owner's command, and its observations (`_plain`,
+//! `_with_engine_results`) against the step's expectations. The owner is closed and its store
+//! thread joined before the result is returned.
+
+use super::coverage::{checked_outcomes, is_int};
+use super::plain;
+use super::provider::{DecisionOwner, RulesetTestProvider};
+use crate::builder::is_authority_error;
+use crate::campaign_memory::KnowledgeReference;
+use crate::provider_session::context::ProviderSessionAdapter;
+use crate::provider_session::reads::{OpeningReads, TurnOwner};
+use crate::provider_turn::TurnFailure;
+use crate::session_loop::campaign::{CampaignSessionLoop, LoopHooks};
+use crate::session_loop::{SessionFailure, SessionInputKind, SessionProvider, SessionRunRequest};
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+use sylvia_app::action_sequences::PlayerActionRequest;
+use sylvia_app::authority::actions::ActionError;
+use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+use sylvia_app::authority::owner_close::close_owner;
+use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
+use sylvia_app::knowledge_search;
+use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_domain::authority::{owned_payload, Participant, ParticipantFields, StateValue, WriterRole};
+use sylvia_domain::pyops::py_eq;
+use sylvia_domain::DomainError;
+use sylvia_engine::dice::{install_roll_source, RollSource};
+use sylvia_engine::pyerror::{PyError, PyResult};
+use sylvia_provider::config::env::Environment;
+use sylvia_provider::Provider;
+use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
+
+/// What a scenario raised: `ScenarioScriptError(message)`, or any other exception by its
+/// class, with the code of an `AuthorityError`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScenarioError {
+    /// `ScenarioScriptError`: the run differs from the saved script; its message is shown.
+    Script(String),
+    /// Another exception: `type(error).__name__` and, for an `AuthorityError`, its `code`.
+    Raised { class: String, code: Option<String> },
+}
+
+impl ScenarioError {
+    /// An exception of `class` without a code.
+    pub fn raised(class: &str) -> Self {
+        Self::Raised { class: class.to_owned(), code: None }
+    }
+}
+
+impl From<CodedError> for ScenarioError {
+    /// A coded refusal: its Python class (`CommandRejected` when the port names none).
+    fn from(error: CodedError) -> Self {
+        let class = error.error_type.unwrap_or("CommandRejected");
+        let code = is_authority_error(class).then_some(error.code);
+        Self::Raised { class: class.to_owned(), code }
+    }
+}
+
+impl From<DomainError> for ScenarioError {
+    fn from(error: DomainError) -> Self {
+        let class = error.python_class();
+        let code = is_authority_error(class).then(|| error.code().unwrap_or("command_rejected").to_owned());
+        Self::Raised { class: class.to_owned(), code }
+    }
+}
+
+impl From<StoreError> for ScenarioError {
+    /// A store failure. A `sqlite3.Error` is named by its base class and any other uncoded
+    /// exception as `Exception`, where Python names the exact class (`differences.md`, the row
+    /// for `run_scenario`'s store faults).
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::Coded(error) => error.into(),
+            StoreError::Backup(failure) => failure.to_coded().into(),
+            StoreError::Sqlite(_) => Self::raised("DatabaseError"),
+            StoreError::Other(_) => Self::raised("Exception"),
+            StoreError::NotPorted(what) => {
+                CodedError::new("rust_port_pending", format!("not yet ported: {what}")).into()
+            }
+        }
+    }
+}
+
+/// `re.fullmatch(r"[a-z][a-z0-9_]{0,79}", code)`.
+fn is_safe_code(code: &str) -> bool {
+    let bytes = code.as_bytes();
+    matches!(bytes.first(), Some(b'a'..=b'z'))
+        && bytes.len() <= 80
+        && bytes.iter().all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_'))
+}
+
+/// `_failure_message(error)`: expose the error's type and authority code, never raw runtime
+/// messages. A `ScenarioScriptError` is the script's own message.
+pub fn failure_message(error: &ScenarioError) -> String {
+    match error {
+        ScenarioError::Script(message) => message.clone(),
+        ScenarioError::Raised { class, code } => match code.as_deref().filter(|code| is_safe_code(code)) {
+            Some(code) => format!("{class} ({code})"),
+            None => class.clone(),
+        },
+    }
+}
+
+/// One scripted die face.
+#[derive(Debug, Clone)]
+struct Roll {
+    sides: Json,
+    value: Json,
+}
+
+#[derive(Debug, Default)]
+struct DiceState {
+    rolls: Vec<Roll>,
+    position: usize,
+    failure: Option<String>,
+}
+
+/// `ScenarioDice(rolls)`: supply individual die faces to the normal dice helpers inside the
+/// isolated worker only. Clones share one script, so the run can read it back after the dice
+/// streams took it (`Dice::use_roll_source`).
+#[derive(Debug, Clone, Default)]
+pub struct ScenarioDice {
+    state: Arc<Mutex<DiceState>>,
+}
+
+impl ScenarioDice {
+    /// `ScenarioDice(scenario["rolls"])`: each `{"sides", "value"}` the suite admitted.
+    pub fn new(rolls: &[Json]) -> Self {
+        let field = |roll: &Json, key: &str| roll.get(key).cloned().unwrap_or(Json::Null);
+        let rolls = rolls
+            .iter()
+            .map(|roll| Roll { sides: field(roll, "sides"), value: field(roll, "value") })
+            .collect();
+        Self { state: Arc::new(Mutex::new(DiceState { rolls, position: 0, failure: None })) }
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, DiceState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `rolls.failure`: the first mismatch, kept even if the game caught the exception.
+    pub fn failure(&self) -> Option<String> {
+        self.state().failure.clone()
+    }
+
+    /// `assert_finished()`: every scripted face was used, and none mismatched.
+    pub fn assert_finished(&self) -> Result<(), ScenarioError> {
+        let state = self.state();
+        if let Some(failure) = &state.failure {
+            return Err(ScenarioError::Script(failure.clone()));
+        }
+        if state.position != state.rolls.len() {
+            return Err(ScenarioError::Script("The scenario finished with unused scripted rolls.".into()));
+        }
+        Ok(())
+    }
+}
+
+/// A JSON integer as Python's `int`, for the arithmetic `randint` does on it.
+fn integer(value: &Json) -> Option<i128> {
+    is_int(value).then(|| value.as_i64().map(i128::from).or_else(|| value.as_u64().map(i128::from))).flatten()
+}
+
+impl RollSource for ScenarioDice {
+    /// `randint(a, b)`: translate saved one-based faces for both ordinary dice and zero-based
+    /// table draws.
+    fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
+        let mut state = self.state();
+        let fail = |state: &mut DiceState, message: &str| {
+            state.failure = Some(message.to_owned());
+            Err(PyError::value(message))
+        };
+        let Some(roll) = state.rolls.get(state.position).cloned() else {
+            return fail(&mut state, "The game requested more rolls than the scenario supplies.");
+        };
+        state.position += 1;
+        // `roll["sides"] != b - a + 1`: a JSON integer compares by value.
+        if integer(&roll.sides) != Some(b - a + 1) {
+            return fail(&mut state, "The requested die size differs from the scripted roll.");
+        }
+        let value = integer(&roll.value).expect("the suite admits integer roll values");
+        Ok(a + value - 1)
+    }
+}
+
+/// Python's `type(value)` for a JSON value.
+fn python_type(value: &Json) -> u8 {
+    match value {
+        Json::Null => 0,
+        Json::Bool(_) => 1,
+        Json::Number(_) if is_int(value) => 2,
+        Json::Number(_) => 3,
+        Json::String(_) => 4,
+        Json::Array(_) => 5,
+        Json::Object(_) => 6,
+    }
+}
+
+/// `actual[part]` for the parts `_assertions` follows: a key of an object, or an in-range
+/// integer index of a list.
+fn child<'a>(actual: &'a Json, part: &Json) -> Option<&'a Json> {
+    match (actual, part) {
+        (Json::Object(map), Json::String(key)) => map.get(key),
+        (Json::Array(items), _) if is_int(part) => {
+            part.as_i64().and_then(|index| usize::try_from(index).ok()).and_then(|index| items.get(index))
+        }
+        _ => None,
+    }
+}
+
+/// `_assertions(expected, observations)`: compare exact saved expectations; missing paths never
+/// compare equal to null. The top-level type must match exactly; within it Python's `==`
+/// applies (`1 == 1.0` and `True == 1` inside a list or object).
+///
+/// An assertion naming no observation raises `KeyError`, as `observations[subject]` does.
+pub fn assertions(expected: &[Json], observations: &JsonMap) -> Result<Vec<Json>, ScenarioError> {
+    let mut failures = Vec::new();
+    for assertion in expected {
+        let field = |key: &str| assertion.get(key).cloned().unwrap_or(Json::Null);
+        let subject = field("subject");
+        let Some(mut actual) = subject.as_str().and_then(|subject| observations.get(subject)) else {
+            return Err(ScenarioError::raised("KeyError"));
+        };
+        let path = field("path");
+        let mut missing = false;
+        for part in path.as_array().into_iter().flatten() {
+            match child(actual, part) {
+                Some(next) => actual = next,
+                None => {
+                    missing = true;
+                    break;
+                }
+            }
+        }
+        let equals = field("equals");
+        if missing || python_type(actual) != python_type(&equals) || !py_eq(actual, &equals) {
+            let mut failure = JsonMap::new();
+            failure.insert("subject".into(), subject);
+            failure.insert("path".into(), path);
+            failure.insert("expected".into(), equals);
+            failure.insert("actual".into(), if missing { Json::Null } else { actual.clone() });
+            failure.insert("missing".into(), Json::Bool(missing));
+            failures.push(Json::Object(failure));
+        }
+    }
+    Ok(failures)
+}
+
+/// The owner a scenario's turns read and act through, over the scenario's own store and under
+/// `owner_id`: the worker passes lane 5's `OwnerReads::for_owner` (`sylvia-agent` cannot name
+/// `sylvia-owner`). Python's one `AuthorityOwner` is both this and the owner commands.
+pub type OwnerFactory = dyn Fn(StoreHandle, &str) -> Arc<dyn TurnOwner> + Sync;
+
+const OWNER_ID: &str = "scenario-owner";
+const CAMPAIGN_ID: &str = "scenario-campaign";
+const SESSION_ID: &str = "scenario-session";
+
+/// `scenario[key]` or `step[key]`: `KeyError` when it is missing.
+fn required<'a>(record: &'a JsonMap, key: &str) -> Result<&'a Json, ScenarioError> {
+    record.get(key).ok_or_else(|| ScenarioError::raised("KeyError"))
+}
+
+/// The items of a list the suite admitted; anything else is Python's `TypeError` on iterating.
+fn items(value: &Json) -> Result<&[Json], ScenarioError> {
+    value.as_array().map(Vec::as_slice).ok_or_else(|| ScenarioError::raised("TypeError"))
+}
+
+/// `step.get(key, False)` for the flags the suite admits as booleans.
+fn flag(step: &JsonMap, key: &str) -> bool {
+    step.get(key).and_then(Json::as_bool).unwrap_or(false)
+}
+
+impl From<SessionFailure> for ScenarioError {
+    /// What the campaign turn raised: a coded refusal in its class, a provider error by its
+    /// class, or `AgentLoopError`.
+    fn from(failure: SessionFailure) -> Self {
+        match failure {
+            SessionFailure::Turn(TurnFailure::Coded(error)) => error.into(),
+            SessionFailure::Turn(TurnFailure::Provider(error)) => Self::raised(error.kind.class_name()),
+            SessionFailure::AgentLoop { .. } => Self::raised("AgentLoopError"),
+        }
+    }
+}
+
+impl From<ActionError> for ScenarioError {
+    fn from(error: ActionError) -> Self {
+        match error {
+            ActionError::Domain(error) => error.into(),
+            ActionError::Store(error) => error.into(),
+        }
+    }
+}
+
+/// `knowledge_search.rank_references`, the ranker the adapter's opening preflight uses (as
+/// `sylvia-owner`'s `preflight::rank_references` does). A reference missing a field is
+/// Python's internal fault.
+fn rank_references(query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<JsonMap>> {
+    let candidates: Vec<knowledge_search::KnowledgeReference> = references
+        .iter()
+        .map(|reference| knowledge_search::KnowledgeReference {
+            result: reference.result.clone(),
+            identity: reference.identity.clone(),
+            body: reference.body.clone(),
+        })
+        .collect();
+    knowledge_search::rank_references(query, &candidates).map_err(|error| {
+        let class = error.python_class();
+        let code = if class == "ValueError" { "command_rejected" } else { "internal_error" };
+        CodedError::new(code, error.message()).with_error_type(class)
+    })
+}
+
+/// A finished scenario: `{"id", "status", "steps"}`, with `"failures"` when the scenario itself
+/// raised.
+fn scenario_result(scenario: &JsonMap, status: &str, steps: Vec<Json>, failure: Option<String>) -> JsonMap {
+    let mut result = JsonMap::new();
+    result.insert("id".into(), scenario.get("id").cloned().unwrap_or(Json::Null));
+    result.insert("status".into(), status.into());
+    result.insert("steps".into(), Json::Array(steps));
+    if let Some(message) = failure {
+        let mut failure = JsonMap::new();
+        failure.insert("message".into(), Json::String(message));
+        result.insert("failures".into(), Json::Array(vec![Json::Object(failure)]));
+    }
+    result
+}
+
+/// `run_scenario(archive, scenario, directory)`: the worker-only entry. Its fresh database in
+/// `directory` and the process-local dice cannot touch live campaigns. Never fails: what the
+/// scenario raised is its failed result, with `"failures": [{"message"}]`.
+///
+/// Every store handle is dropped and the store thread joined before it returns, so the caller
+/// can remove `directory`.
+pub async fn run_scenario(
+    archive: &[u8],
+    scenario: &JsonMap,
+    directory: &Path,
+    owner: &OwnerFactory,
+) -> JsonMap {
+    let rolls = ScenarioDice::new(scenario.get("rolls").and_then(Json::as_array).map_or(&[], Vec::as_slice));
+    let mut steps = Vec::new();
+    // `with dice.use_roll_source(rolls), AuthorityOwner.open(...)`: every roll in the worker,
+    // the owner's mechanics on any thread included, reads the script until the owner is closed.
+    // The worker runs one scenario at a time, so a source already held is the port's own fault.
+    let Ok(dice) = install_roll_source(Box::new(rolls.clone())) else {
+        let error = ScenarioError::raised("RollSourceAlreadyInstalled");
+        return scenario_result(scenario, "failed", steps, Some(failure_message(&error)));
+    };
+    let path = directory.join("campaign.sqlite3");
+    let opened = tokio::task::spawn_blocking(move || {
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None))
+    })
+    .await;
+    let outcome = match opened {
+        Ok(Ok((store, thread))) => {
+            let played = play(archive, scenario, &store, owner, &rolls, &mut steps).await;
+            // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
+            // `close()` interrupts every live narration attempt, releasing what the turn's work
+            // still holds; an exception from it replaces the scenario's own result.
+            let closed = close_owner(&store).await;
+            let outcome = played.and_then(|status| closed.map(|()| status).map_err(ScenarioError::from));
+            drop(store);
+            let _ = tokio::task::spawn_blocking(move || thread.join()).await;
+            outcome
+        }
+        Ok(Err(error)) => Err(error.into()),
+        // The store panicked: Python's exception escapes as a failed scenario.
+        Err(_) => Err(ScenarioError::raised("Exception")),
+    };
+    drop(dice);
+    match outcome {
+        Ok(status) => scenario_result(scenario, status, steps, None),
+        Err(error) => scenario_result(scenario, "failed", steps, Some(failure_message(&error))),
+    }
+}
+
+/// The scenario inside its owner: the campaign, its session, then each step. `Ok` is the
+/// scenario's status (a failed step ends it); `Err` is what the scenario itself raised.
+async fn play(
+    archive: &[u8],
+    scenario: &JsonMap,
+    store: &StoreHandle,
+    owner: &OwnerFactory,
+    rolls: &ScenarioDice,
+    steps: &mut Vec<Json>,
+) -> Result<&'static str, ScenarioError> {
+    store.narration().set_disconnect_grace(1.0)?;
+    let mut create = prepare_campaign(store, archive, scenario).await?;
+    create.campaign_id = Some(CAMPAIGN_ID.into());
+    create_campaign(store, &create).await?;
+    turns::create_agent_session(
+        store,
+        CAMPAIGN_ID,
+        WriterRole::Dm,
+        "ruleset-test",
+        "ruleset-test/scripted",
+        Some(SESSION_ID),
+        None,
+        None,
+    )
+    .await?;
+    let turn_owner = owner(store.clone(), OWNER_ID);
+    let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
+    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop };
+    let mut played = Played { receipt: None, tool_results: Vec::new() };
+    for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
+        let mut provider: Option<Arc<RulesetTestProvider>> = None;
+        let entry = match play_step(&context, index, step, &mut provider, &mut played).await {
+            Ok(entry) => entry,
+            Err(error) => {
+                // The exception that escaped the step: an owner refusal the scripted provider's
+                // `decision_owner()` raised mid-stream is itself, not the stream's error.
+                let error = provider
+                    .as_ref()
+                    .and_then(|provider| provider.escaped())
+                    .map_or(error, ScenarioError::from);
+                // `provider.failure if provider and provider.failure else rolls.failure`.
+                let message = provider
+                    .as_ref()
+                    .and_then(|provider| provider.failure())
+                    .or_else(|| rolls.failure())
+                    .unwrap_or_else(|| failure_message(&error));
+                let mut failure = JsonMap::new();
+                failure.insert("message".into(), Json::String(message));
+                let mut entry = JsonMap::new();
+                entry.insert("step".into(), index.into());
+                entry.insert("status".into(), "failed".into());
+                entry.insert("failures".into(), Json::Array(vec![Json::Object(failure)]));
+                entry
+            }
+        };
+        let failed = entry.get("status").is_some_and(|status| status == "failed");
+        steps.push(Json::Object(entry));
+        if failed {
+            return Ok("failed");
+        }
+    }
+    rolls.assert_finished()?;
+    Ok("passed")
+}
+
+/// What one step leaves for the next: the latest receipt and the turn's tool results.
+struct Played {
+    receipt: Option<JsonMap>,
+    tool_results: Vec<JsonMap>,
+}
+
+/// What every step plays through: the scenario's owner, its turn owner and its one loop.
+struct StepContext<'a> {
+    store: &'a StoreHandle,
+    turn_owner: &'a Arc<dyn TurnOwner>,
+    session_loop: &'a CampaignSessionLoop,
+}
+
+/// The step's entry: its index, status, assertion failures and coverage.
+fn step_entry(index: usize, failures: Vec<Json>, coverage: JsonMap) -> JsonMap {
+    let failed = !failures.is_empty();
+    let mut entry = JsonMap::new();
+    entry.insert("step".into(), index.into());
+    entry.insert("status".into(), if failed { "failed" } else { "passed" }.into());
+    entry.insert("failures".into(), Json::Array(failures));
+    let coverage = if failed {
+        let mut empty = JsonMap::new();
+        empty.insert("actions".into(), Json::Array(Vec::new()));
+        empty.insert("rejections".into(), Json::Array(Vec::new()));
+        empty
+    } else {
+        coverage
+    };
+    entry.insert("coverage".into(), Json::Object(coverage));
+    entry
+}
+
+/// The handoff phases a step's scripted requests expect: `held` where the GM decides without
+/// the campaign file, `released` where the player decides with it.
+fn handoff_phases(replies: &[Json]) -> Vec<Json> {
+    let listed = |request: Option<&JsonMap>, key: &str| {
+        request
+            .and_then(|request| request.get(key))
+            .and_then(Json::as_array)
+            .is_some_and(|names| names.iter().any(|name| name == "update_campaign_file"))
+    };
+    let mut phases = Vec::new();
+    for reply in replies {
+        let request = reply.get("expect_request").and_then(Json::as_object);
+        let owner = request.and_then(|request| request.get("decision_owner"));
+        if owner.is_some_and(|owner| owner == "gm") && listed(request, "unavailable_tools") {
+            phases.push(Json::from("held"));
+        }
+        if owner.is_some_and(|owner| owner == "player") && listed(request, "available_tools") {
+            phases.push(Json::from("released"));
+        }
+    }
+    phases
+}
+
+/// One campaign turn (`gm_turn`, or `player_action_response` to the saved player action)
+/// through the production loop with the step's scripted replies.
+async fn play_turn(
+    context: &StepContext<'_>,
+    index: usize,
+    step: &JsonMap,
+    responding: bool,
+    provider: &mut Option<Arc<RulesetTestProvider>>,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    let store = context.store;
+    // `receipt.get("action_id") if responding and receipt else None`, then `not player_action_id`.
+    let player_action_id = if responding {
+        played
+            .receipt
+            .as_ref()
+            .and_then(|receipt| receipt.get("action_id"))
+            .and_then(Json::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+    } else {
+        None
+    };
+    if responding && player_action_id.is_none() {
+        return Err(ScenarioError::Script("A response requires a saved player action.".into()));
+    }
+    played.receipt = None;
+    played.tool_results = Vec::new();
+    let automatic = flag(step, "automatic");
+    let mut turn_id = turns::current_open_turn(store, CAMPAIGN_ID).await?;
+    if let Some(action_id) = &player_action_id {
+        let basis =
+            player_reads::player_action_response_basis(store, SESSION_ID, action_id, automatic).await?;
+        turn_id = required(&basis, "turn_id")?.as_str().map(str::to_owned);
+    }
+    let turn_id = match turn_id {
+        Some(turn_id) => turn_id,
+        None => {
+            let turn_id = format!("scenario-turn-{index}");
+            turns::open_turn(store, CAMPAIGN_ID, &turn_id).await?;
+            turn_id
+        }
+    };
+    let reads = Arc::clone(context.turn_owner);
+    let decision_owner: DecisionOwner = Arc::new(move || {
+        let reads = Arc::clone(&reads);
+        Box::pin(async move {
+            let boundary = reads.model_decision_boundary(CAMPAIGN_ID).await?;
+            Ok(boundary.map_or_else(|| "none".to_owned(), |boundary| boundary.owner.as_str().to_owned()))
+        })
+    });
+    let replies: Vec<JsonMap> = items(required(step, "replies")?)?
+        .iter()
+        .map(|reply| reply.as_object().cloned().ok_or_else(|| ScenarioError::raised("AttributeError")))
+        .collect::<Result<_, _>>()?;
+    let scripted = RulesetTestProvider::new(&replies, decision_owner);
+    *provider = Some(Arc::clone(&scripted));
+    let adapter = Arc::new(
+        ProviderSessionAdapter::new(
+            Arc::clone(context.turn_owner) as Arc<dyn OpeningReads>,
+            Arc::clone(&scripted) as Arc<dyn Provider>,
+            OWNER_ID,
+            None,
+            120.0,
+            None,
+            None,
+            None,
+            &Environment::current(),
+        )?
+        .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
+    );
+    let user_text = if responding {
+        String::new()
+    } else {
+        required(step, "message")?.as_str().unwrap_or_default().to_owned()
+    };
+    let mut request = SessionRunRequest::new(
+        SESSION_ID,
+        turn_id.as_str(),
+        format!("scenario-attempt-{index}"),
+        format!("scenario-message-{index}"),
+        user_text,
+    );
+    request.input_kind =
+        if responding { SessionInputKind::PlayerActionResponse } else { SessionInputKind::User };
+    request.player_action_id = player_action_id;
+    request.automatic_response = automatic;
+    let observed = Arc::new(scripted.observe(adapter.for_turn(&turn_id))) as Arc<dyn SessionProvider>;
+    let result = context.session_loop.run(request, observed).await?;
+    scripted.assert_finished()?;
+    played.tool_results = plain::with_engine_results(scripted.tool_results(), &result.receipts);
+    if result.interruption.is_some() {
+        return Err(ScenarioError::Script("The campaign turn did not finish.".into()));
+    }
+    if let Some(last) = result.receipts.last() {
+        played.receipt = Some(plain::receipt(last));
+    }
+    Ok(())
+}
+
+/// One `player_action` step through the owner command, at the campaign's current revision.
+async fn play_action(
+    store: &StoreHandle,
+    index: usize,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let source = Json::Object(owned_payload(required(step, "source")?)?);
+    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
+    let selection = match step.get("selection") {
+        Some(selection) => Json::Object(owned_payload(selection)?),
+        None => Json::Null,
+    };
+    let request = PlayerActionRequest {
+        campaign_id: CAMPAIGN_ID.into(),
+        source,
+        operation_id: format!("scenario-action-{index}"),
+        expected_revision,
+        selection,
+        session_id: Some(SESSION_ID.into()),
+        confirmation: step.get("confirmation").and_then(Json::as_str).map(str::to_owned),
+        preview_only: flag(step, "preview_only"),
+    };
+    let answer = direct_actions::player_action(store, OWNER_ID, &request).await?;
+    played.receipt = Some(plain::player_action(&answer));
+    Ok(())
+}
+
+/// One saved step, then its observations against the step's expectations. `provider` keeps a
+/// turn's scripted provider for the failure message.
+async fn play_step(
+    context: &StepContext<'_>,
+    index: usize,
+    step: &Json,
+    provider: &mut Option<Arc<RulesetTestProvider>>,
+    played: &mut Played,
+) -> Result<JsonMap, ScenarioError> {
+    let store = context.store;
+    let step = step.as_object().ok_or_else(|| ScenarioError::raised("TypeError"))?;
+    match required(step, "kind")?.as_str() {
+        Some("gm_turn") => play_turn(context, index, step, false, provider, played).await?,
+        Some("player_action_response") => play_turn(context, index, step, true, provider, played).await?,
+        Some("player_action") => play_action(store, index, step, played).await?,
+        _ => {}
+    }
+    let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;
+    let state = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    let mut available_tools: Vec<String> =
+        content_reads::catalog(store, CAMPAIGN_ID, false).await?.into_iter().map(|tool| tool.name).collect();
+    available_tools.sort();
+    let mut observations = JsonMap::new();
+    // `_plain(owner.snapshot(campaign_id).state)`: Python's snapshot is a `CampaignState`, so its
+    // `state` is the campaign's state mapping, `snapshot.state.state` here.
+    observations.insert("state".into(), Json::Object(state.state));
+    observations.insert("receipt".into(), played.receipt.clone().map_or(Json::Null, Json::Object));
+    let tool_results = played.tool_results.iter().cloned().map(Json::Object).collect();
+    observations.insert("tool_results".into(), Json::Array(tool_results));
+    observations.insert("control".into(), plain::decision_boundary(boundary.as_ref()));
+    observations
+        .insert("available_tools".into(), Json::Array(available_tools.into_iter().map(Json::from).collect()));
+    let expect = items(required(step, "expect")?)?;
+    let failures = assertions(expect, &observations)?;
+    let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);
+    let phases = match provider {
+        Some(_) => handoff_phases(items(required(step, "replies")?)?),
+        None => Vec::new(),
+    };
+    coverage.insert("handoff_phases".into(), Json::Array(phases));
+    Ok(step_entry(index, failures, coverage))
+}
+
+/// The part of `run_scenario` before `create_campaign`: install the exact archive, build each
+/// scripted participant against its primary Ruleset's declarations, and the campaign's command
+/// with them and the scenario's initial state.
+async fn prepare_campaign(
+    store: &StoreHandle,
+    archive: &[u8],
+    scenario: &JsonMap,
+) -> Result<CampaignCreate, ScenarioError> {
+    let archive = archive.to_vec();
+    let candidate = {
+        let _operation = store.operation()?;
+        store
+            .call(move |store| {
+                sylvia_app::package_library::install_package_archive(&*store, &archive, "scenario")
+            })
+            .await?
+    };
+    // `next(entry for entry in ... if entry.role.value == "primary")`.
+    let primary = candidate.package_lock().primary().ok_or_else(|| ScenarioError::raised("StopIteration"))?;
+    let (package_id, version, sha256) = primary.identity();
+    let (package_id, version, sha256) = (package_id.to_owned(), version.to_owned(), sha256.to_owned());
+    let declarations = {
+        let _operation = store.operation()?;
+        let (id, ver, sha) = (package_id.clone(), version.clone(), sha256.clone());
+        store.call(move |store| store.exact_participant_declarations(&id, &ver, &sha)).await?
+    };
+    let text =
+        |record: &Json, key: &str| record.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
+    let mut participants = Vec::new();
+    for record in items(required(scenario, "participants")?)? {
+        let schema_id = text(record, "schema_id");
+        let matches: Vec<_> = declarations.iter().filter(|item| item.schema_id == schema_id).collect();
+        if matches.len() != 1 {
+            return Err(ScenarioError::Script(
+                "Participant schema is not declared by the tested Ruleset.".into(),
+            ));
+        }
+        let data = owned_payload(record.get("data").unwrap_or(&Json::Null))?;
+        participants.push(Participant::new(ParticipantFields {
+            participant_id: text(record, "id"),
+            kind: text(record, "kind"),
+            package_id: package_id.clone(),
+            package_version: version.clone(),
+            data,
+            package_sha256: Some(sha256.clone()),
+            schema_id: Some(schema_id),
+            schema_sha256: Some(matches[0].schema_sha256.clone()),
+            validation_status: "validated".into(),
+            adaptation_id: None,
+        })?);
+    }
+    // `StateValue(item.get("namespace", primary.package_id), item["key"], item["value"])`.
+    let mut initial_state = Vec::new();
+    for item in items(required(scenario, "initial_state")?)? {
+        let item = item.as_object().ok_or_else(|| ScenarioError::raised("AttributeError"))?;
+        let namespace = match item.get("namespace") {
+            None => package_id.clone(),
+            // A namespace that is not text fails the identity check, as Python's does.
+            Some(namespace) => namespace.as_str().unwrap_or_default().to_owned(),
+        };
+        let key = required(item, "key")?.as_str().unwrap_or_default().to_owned();
+        initial_state.push(StateValue::new(namespace, key, required(item, "value")?.clone())?);
+    }
+    let lock = candidate.package_lock().clone();
+    let mut create = CampaignCreate::new("Ruleset test", WriterRole::Dm, lock, "scenario-turn-0");
+    create.participants = participants;
+    create.initial_state = initial_state;
+    Ok(create)
+}

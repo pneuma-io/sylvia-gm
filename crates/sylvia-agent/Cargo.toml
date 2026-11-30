@@ -1,0 +1,41 @@
+[package]
+name = "sylvia-agent"
+description = "Lane 4: GM and Builder orchestration, context ledger, tools, continuation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish.workspace = true
+
+[dependencies]
+sylvia-base.workspace = true
+sylvia-domain.workspace = true
+# The GM agent sits above the application services (manager, 23 Nov 2026): sylvia-app must
+# never depend on sylvia-agent.
+sylvia-app.workspace = true
+# The Ruleset test worker (builder::ruleset_tests) installs the archive in a fresh store and
+# scripts its dice. Added by lane 1.
+sylvia-engine.workspace = true
+sylvia-store.workspace = true
+sylvia-provider.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+# Python `re` lookaround and back references in the Builder's search_files patterns
+# (docs/rust-port/sites/regex-sites.md). Added by lane 1.
+fancy-regex.workspace = true
+# NFKC for `urlsplit`'s netloc check in the Builder's `web_search` result links. Added by lane 1.
+unicode-normalization.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "time", "sync"] }
+
+[lints]
+workspace = true

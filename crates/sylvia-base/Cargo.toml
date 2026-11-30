@@ -1,0 +1,24 @@
+[package]
+name = "sylvia-base"
+description = "Shared foundations for the Sylvia GM Rust port: Python-compatible JSON bytes, hashing, coded errors"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+regex.workspace = true
+unicode-normalization.workspace = true
+
+# `winreg`'s registry calls (rule 9).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Registry"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,523 @@
+{
+ "python": "3.12.11",
+ "owner_id": "create-owner",
+ "scenarios": [
+  {
+   "name": "clockwork",
+   "runs": [
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "named",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [
+       {
+        "namespace": "clockwork",
+        "key": "counter",
+        "value": 3
+       }
+      ],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "named",
+       "display_name": "Synthetic campaign",
+       "lifecycle": "active",
+       "writer": "dm",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": null,
+      "display_name": "Unnamed campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "b9c48cb0-1720-400e-8ca8-2984fcb042d9",
+       "display_name": "Unnamed campaign",
+       "lifecycle": "active",
+       "writer": "dm",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "builder",
+      "display_name": "Builder campaign",
+      "writer": "builder",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "builder",
+       "display_name": "Builder campaign",
+       "lifecycle": "active",
+       "writer": "builder",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "archived",
+      "display_name": "Archived campaign",
+      "writer": "none",
+      "lifecycle": "archived",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "archived",
+       "display_name": "Archived campaign",
+       "lifecycle": "archived",
+       "writer": "none",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "blank",
+      "display_name": "   ",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_authority_identity",
+      "message": "Campaign authority identity is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "padded",
+      "display_name": " Padded ",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_authority_identity",
+      "message": "Campaign authority identity is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "padded-turn",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": " turn ",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_authority_identity",
+      "message": "Campaign authority identity is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "handoff",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": "handoff-1",
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_authority_identity",
+      "message": "Campaign authority identity is invalid"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "paired",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": "handoff-1",
+      "session_id": "session-1",
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "existing_campaign_handoff_only",
+      "message": "Campaign handoff requires an existing campaign."
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "incompatible",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "archived",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "invalid_lifecycle_writer",
+      "message": "Campaign lifecycle and writer are incompatible"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "unsafe-state",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [
+       {
+        "namespace": "clockwork",
+        "key": "counter",
+        "value": {
+         "private_reasoning": "hidden"
+        }
+       }
+      ],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "unsafe_canonical_payload",
+      "message": "Initial state contains a reserved canonical channel"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "unowned-state",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [
+       {
+        "namespace": "elsewhere",
+        "key": "counter",
+        "value": 1
+       }
+      ],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "unowned-state",
+       "display_name": "Synthetic campaign",
+       "lifecycle": "active",
+       "writer": "dm",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "named",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-clockwork"
+     },
+     "outcome": {
+      "error": "IntegrityError",
+      "code": null,
+      "message": "UNIQUE constraint failed: campaigns.campaign_id"
+     }
+    }
+   ]
+  },
+  {
+   "name": "characters",
+   "runs": [
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "with-character",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [
+       {
+        "participant_id": "operator",
+        "kind": "operator",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "data": {
+         "name": "Synthetic operator",
+         "callsign": "Relay"
+        },
+        "package_sha256": "4e6b8316dde0a57f6a7fb7c9adbc52da6f9a65b952b67fb3f868cebc552ad1bd",
+        "schema_id": "signal.operator.v1",
+        "schema_sha256": "001d7817ac0c96041fd169706cc7eb0f49e03519f128a968b2b4a623195fb5e6",
+        "validation_status": "validated",
+        "adaptation_id": null
+       }
+      ],
+      "initial_state": [
+       {
+        "namespace": "sylvia-gm.conformance.signal-static",
+        "key": "state",
+        "value": {
+         "resources": {
+          "charge": 8
+         }
+        }
+       }
+      ],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-install-character-signal"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "with-character",
+       "display_name": "Synthetic campaign",
+       "lifecycle": "active",
+       "writer": "dm",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "quarantined",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [
+       {
+        "participant_id": "quarantined",
+        "kind": "operator",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "data": {
+         "name": "Synthetic operator",
+         "callsign": "Relay"
+        },
+        "package_sha256": "4e6b8316dde0a57f6a7fb7c9adbc52da6f9a65b952b67fb3f868cebc552ad1bd",
+        "schema_id": "signal.operator.v1",
+        "schema_sha256": "001d7817ac0c96041fd169706cc7eb0f49e03519f128a968b2b4a623195fb5e6",
+        "validation_status": "quarantined",
+        "adaptation_id": null
+       }
+      ],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-install-character-signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "participant_exact_proof_required",
+      "message": "New v5 participants require exact validated package and schema proof"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "unlocked",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [
+       {
+        "participant_id": "unlocked",
+        "kind": "operator",
+        "package_id": "elsewhere.rules",
+        "package_version": "0.1.0",
+        "data": {
+         "name": "Synthetic operator",
+         "callsign": "Relay"
+        },
+        "package_sha256": "4e6b8316dde0a57f6a7fb7c9adbc52da6f9a65b952b67fb3f868cebc552ad1bd",
+        "schema_id": "signal.operator.v1",
+        "schema_sha256": "001d7817ac0c96041fd169706cc7eb0f49e03519f128a968b2b4a623195fb5e6",
+        "validation_status": "validated",
+        "adaptation_id": null
+       }
+      ],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-install-character-signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "participant_package_unlocked",
+      "message": "Participant exact package identity must be pinned by the campaign lock"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "unsafe-character",
+      "display_name": "Synthetic campaign",
+      "writer": "dm",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [
+       {
+        "participant_id": "unsafe",
+        "kind": "operator",
+        "package_id": "sylvia-gm.conformance.signal-static",
+        "package_version": "0.1.0",
+        "data": {
+         "name": "X",
+         "callsign": "Y",
+         "private_notes": "hidden"
+        },
+        "package_sha256": "4e6b8316dde0a57f6a7fb7c9adbc52da6f9a65b952b67fb3f868cebc552ad1bd",
+        "schema_id": "signal.operator.v1",
+        "schema_sha256": "001d7817ac0c96041fd169706cc7eb0f49e03519f128a968b2b4a623195fb5e6",
+        "validation_status": "validated",
+        "adaptation_id": null
+       }
+      ],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-install-character-signal"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "Tool parameter 'Participant unsafe' contains undeclared field 'private_notes'"
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "archived-current",
+      "display_name": "Archived on the current schema",
+      "writer": "none",
+      "lifecycle": "archived",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-install-character-signal"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "archived-current",
+       "display_name": "Archived on the current schema",
+       "lifecycle": "archived",
+       "writer": "none",
+       "revision": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "create",
+      "campaign_id": "builder-current",
+      "display_name": "Builder on the current schema",
+      "writer": "builder",
+      "lifecycle": "active",
+      "turn_id": "turn-one",
+      "participants": [],
+      "initial_state": [],
+      "source_handoff_id": null,
+      "session_id": null,
+      "candidate_id": "candidate-install-character-signal"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "builder-current",
+       "display_name": "Builder on the current schema",
+       "lifecycle": "active",
+       "writer": "builder",
+       "revision": 0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

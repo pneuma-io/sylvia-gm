@@ -2282,13 +2282,16 @@ test('campaign opening continues in its GM session after navigation to Builder',
   assert.equal(h.state.activeSessionId, 'b');
   assert.equal(h.node('player-input').value, 'My draft');
   assert.equal(h.state.sessionActivities.get('gm').phase, 'completed');
-  // The next interview reuses the warning controls after the first handoff leaves it.
+  // The next interview hands off as well; an unrated model carries the owner's go-ahead with no
+  // notice to answer (#258), and the handoff control is usable again afterwards.
   h.state.bridge.model_guidance = async () => ({ warning_required: true, status: 'unrated' });
+  const next = [];
+  h.state.bridge.finalize_campaign_construction = async (...args) => { next.push(args); throw new Error('stop'); };
   await h.openCampaign('campaign', 'interview');
   await h.finalizeSelectedConstruction();
-  assert.equal(h.node('model-guidance-warning').hidden, false);
-  assert.equal(h.node('continue-model-guidance-btn').disabled, false);
-  assert.equal(h.node('dismiss-model-guidance-btn').disabled, false);
+  assert.equal(next.length, 1);
+  assert.equal(next[0][3], true);
+  assert.equal(h.node('finalize-construction-btn').disabled, false);
 });
 
 test('a failed snapshot from an earlier campaign cannot clear the selected Builder', async () => {
