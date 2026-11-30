@@ -37,7 +37,7 @@ Large runtimes a test edited (copies of SRD Lite or an older Lite package, over 
 
 | Files | Groups | Covered | n/a | Sent to another lane | Gaps found | Gaps closed | Gaps open |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 128 | 275 | 167 | 32 | 11 | 65 | 65 | 0 |
+| 128 | 275 | 168 | 32 | 10 | 65 | 65 | 0 |
 
 ## Gaps still open
 
