@@ -66,6 +66,10 @@ def pytest_configure(config):  # noqa: ARG001 - pytest hook
 
     path = os.environ[RECORDING_ENV]
     counts: dict[tuple, int] = {}
+    # The test audit's mode: every call, each state written once by its digest, with the test.
+    audit = os.environ.get(AUDIT_ENV) is not None
+    states: set[str] = set()
+    known = set(mechanic.known_runtimes()) if audit else set()
 
     def wrap(kind, original):
         def materialize(**arguments):
@@ -76,7 +80,24 @@ def pytest_configure(config):  # noqa: ARG001 - pytest hook
 
             def call(parameters, state, participants):
                 counts[key] = counts.get(key, 0) + 1
-                if counts[key] <= 3 * PER_TOOL:
+                if audit:
+                    plain_state = mechanic._thaw(state)
+                    state_text = json.dumps(plain_state, ensure_ascii=True, allow_nan=False)
+                    state_digest = hashlib.sha256(state_text.encode("ascii")).hexdigest()
+                    with open(path, "a", encoding="utf-8") as sink:
+                        if state_digest not in states:
+                            states.add(state_digest)
+                            sink.write(json.dumps({"state": state_digest, "value": plain_state}, ensure_ascii=True) + "\n")
+                        sink.write(json.dumps({
+                            "kind": kind, "package_id": arguments["package_id"],
+                            "declaration": mechanic.declaration_json(arguments["declaration"]),
+                            "runtime_sha256": digest,
+                            "runtime_hex": runtime.hex() if digest not in known and len(runtime) <= 2 * 1024 * 1024 else None,
+                            "parameters": mechanic._thaw(parameters), "state": {"$state": state_digest},
+                            "participants": mechanic._thaw(participants),
+                            "test": os.environ.get("PYTEST_CURRENT_TEST", "").split(" ")[0],
+                        }, ensure_ascii=True, allow_nan=False) + "\n")
+                elif counts[key] <= 3 * PER_TOOL:
                     with open(path, "a", encoding="utf-8") as sink:
                         sink.write(json.dumps({
                             "kind": kind, "package_id": arguments["package_id"],
@@ -442,8 +463,121 @@ def targeted() -> list[dict]:
     return cases
 
 
+# ── The test audit's runs (`--audit-from <dir>`) ─────────────────────────────────────────────
+
+AUDIT_ENV = "SYLVIA_PLAYER_CHECK_AUDIT"
+AUDIT_OUTPUT = HERE / "player_action_check_runs.json.gz"
+SHARED_BYTES = 512
+
+
+def intern(value: object, shared: dict) -> object:
+    """Each object or list kept once in `shared`, at any depth, as `{"__shared__": key}`."""
+    if isinstance(value, dict):
+        value = {key: intern(item, shared) for key, item in value.items()}
+    elif isinstance(value, list):
+        value = [intern(item, shared) for item in value]
+    else:
+        return value
+    # Hashed in its own key order: two equal values in different orders are different records.
+    text = json.dumps(value, ensure_ascii=True, separators=(",", ":"))
+    if len(text) <= SHARED_BYTES:
+        return value
+    key = hashlib.sha256(text.encode()).hexdigest()[:24]
+    shared[key] = value
+    return {"__shared__": key}
+
+
+def audit(work: Path) -> None:
+    """Every distinct checker and previewer call the test audit's recording kept (`shard-*.jsonl`
+    in `work`), with the tests that made it, replayed into `AUDIT_OUTPUT`. A call on a runtime
+    that is neither shipped nor kept (over 2 MiB) is counted in `skipped`."""
+    import gzip
+
+    install_patches()
+    known = mechanic.known_runtimes()
+    states: dict[str, object] = {}
+    calls: dict[str, dict] = {}
+    tests: dict[str, set[str]] = {}
+    for sink in sorted(work.glob("shard-*.jsonl")):
+        for line in sink.read_text(encoding="utf-8").splitlines():
+            entry = json.loads(line)
+            if "value" in entry and "state" in entry and len(entry) == 2:
+                states[entry["state"]] = entry["value"]
+                continue
+            test = entry.pop("test", "")
+            identity = hashlib.sha256(json.dumps(entry, ensure_ascii=True).encode()).hexdigest()
+            calls.setdefault(identity, entry)
+            tests.setdefault(identity, set()).add(test)
+    shared: dict = {}
+    cases = []
+    skipped: dict[str, int] = {}
+    for identity in sorted(calls):
+        item = dict(calls[identity])
+        digest, runtime_hex = item.pop("runtime_sha256"), item.pop("runtime_hex")
+        if digest in known:
+            item["runtime"] = known[digest]
+        elif runtime_hex is not None:
+            item["runtime"] = mechanic.stored(bytes.fromhex(runtime_hex))
+        else:
+            for test in tests[identity]:
+                skipped[test] = skipped.get(test, 0) + 1
+            continue
+        item["state"] = states[item["state"]["$state"]]
+        record = run(item)
+        cases.append({"identity": identity, "tests": sorted(tests[identity]),
+                      **{key: intern(value, shared) if key in ("state", "parameters", "participants") else value
+                         for key, value in item.items()}, "record": record})
+    documents = {digest: mechanic.DOCUMENTS[digest] for digest in sorted(mechanic.DOCUMENTS)}
+    data = (json.dumps({"python": sys.version.split()[0], "documents": documents, "shared": dict(sorted(shared.items())),
+                        "skipped": dict(sorted(skipped.items())), "cases": cases},
+                       ensure_ascii=True, allow_nan=False, separators=(",", ":")) + "\n").encode("ascii")
+    with open(AUDIT_OUTPUT, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as sink:
+        sink.write(data)
+    print(f"{len(cases)} audit calls, {sum(skipped.values())} skipped -> {AUDIT_OUTPUT.name} "
+          f"({AUDIT_OUTPUT.stat().st_size // 1024} KiB)")
+
+
+def audit_overrides() -> None:
+    """`--overrides`: replay the committed audit calls on this platform and write, to
+    `player_action_check_runs.<platform>-overrides.json`, the records that differ from the
+    committed ones (recorded on Windows): path geometry goes through the platform C library."""
+    import gzip
+
+    install_patches()
+    document = json.loads(gzip.decompress(AUDIT_OUTPUT.read_bytes()))
+    mechanic.DOCUMENTS.update(document["documents"])
+    shared = document["shared"]
+
+    def expand(value):
+        if isinstance(value, dict) and set(value) == {"__shared__"}:
+            return expand(shared[value["__shared__"]])
+        if isinstance(value, dict):
+            return {key: expand(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        return value
+
+    platform = "windows" if sys.platform == "win32" else "linux"
+    overrides = {}
+    for case in document["cases"]:
+        item = {key: expand(value) for key, value in case.items() if key not in ("identity", "tests", "record")}
+        record = run(item)
+        if record != case["record"]:
+            overrides[case["identity"]] = record
+    path = HERE / f"player_action_check_runs.{platform}-overrides.json"
+    path.write_text(json.dumps({"python": sys.version.split()[0], "platform": platform, "records": overrides},
+                               ensure_ascii=True, indent=1) + "\n", encoding="ascii")
+    print(f"{len(overrides)} of {len(document['cases'])} records differ on {platform} -> {path.name}")
+
+
 def main() -> int:
     sys.path.insert(0, str(ROOT / "src"))
+    if "--overrides" in sys.argv:
+        audit_overrides()
+        return 0
+    if "--audit-from" in sys.argv:
+        audit(Path(sys.argv[sys.argv.index("--audit-from") + 1]))
+        return 0
     install_patches()
     if "--record" in sys.argv:
         recorded = record()

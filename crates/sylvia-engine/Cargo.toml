@@ -24,6 +24,8 @@ num-traits.workspace = true
 
 [dev-dependencies]
 hex.workspace = true
+# The recorded spatial runs are kept gzipped (`tests/spatial_runs.rs`).
+flate2.workspace = true
 
 [features]
 # Vector tooling only: `exec::handlers::with_identity_shuffle_for_vectors`, which leaves `shuffle` in

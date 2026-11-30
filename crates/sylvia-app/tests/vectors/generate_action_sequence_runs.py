@@ -18,9 +18,11 @@ arguments and its answer or exception, and each guard's enter and exit), and the
 result or exception. The wrappers record and pass through; they change nothing the tests do,
 which `--check` shows by running the tests with and without the plugin.
 
-Trigger Discipline's content is private, so a test that builds on it (its `td` fixture, or a
-source naming the package) records nothing, and a run whose recording names the package, its
-setting or its campaign is left out too.
+The tests' Trigger Discipline fixture (`tests/fixtures/td-native-panels-0.1.6.sylvia-gm-package`)
+was cleaned for publication, so its runs are kept; a test pointed at another candidate
+(`SYLVIA_TD_CANDIDATE`) records nothing, and a run naming a private marker (the comma list in
+`SYLVIA_PRIVATE_MARKERS`, kept outside the repository) is left out. Each run keeps the test that
+made it.
 """
 
 from __future__ import annotations
@@ -49,8 +51,9 @@ RECORDED_TESTS = [
     # Discipline or not at all: refusals, and an owner crash before or after a native commit.
     "crates/sylvia-app/tests/vectors/action_sequence_scenarios.py",
 ]
-PRIVATE_MARKERS = ("trigger-discipline", "trigger_discipline", "trigger discipline", "siren", "queue-td")
-PER_ENTRY = 200
+PRIVATE_MARKERS = tuple(marker.strip().lower() for marker in os.environ.get("SYLVIA_PRIVATE_MARKERS", "").split(",")
+                        if marker.strip())
+PER_ENTRY = 400
 DOCUMENT_BYTES = 1024
 SEQUENCES = "sylvia_gm.application.action_sequences"
 
@@ -197,8 +200,10 @@ def pytest_runtest_setup(item):
         source = inspect.getsource(item.function).lower()
     except (OSError, TypeError):
         source = ""
-    PRIVATE_TEST["value"] = "td" in getattr(item, "fixturenames", ()) or any(
-        marker in source for marker in ("trigger", " td", "td_", "td)", "(td"))
+    # Only a Trigger Discipline candidate other than the cleaned test fixture is private.
+    PRIVATE_TEST["value"] = bool(os.environ.get("SYLVIA_TD_CANDIDATE")) and (
+        "td" in getattr(item, "fixturenames", ()) or any(
+            marker in source for marker in ("trigger", " td", "td_", "td)", "(td")))
     PRIVATE_TEST["nodeid"] = item.nodeid
 
 
@@ -456,7 +461,8 @@ def outcomes(done: subprocess.CompletedProcess) -> list[str]:
 def record() -> tuple[list[dict], dict]:
     sink = HERE / "action_sequence_recording.jsonl"
     sink.unlink(missing_ok=True)
-    basetemp = ROOT / ".sequence-recording-tmp"
+    # Pytest's temporary folder can go on another drive (`RECORDING_WORK`).
+    basetemp = Path(os.environ.get("RECORDING_WORK", ROOT / ".sequence-recording-tmp"))
     wrapped = run_tests(True, sink, basetemp)
     shutil.rmtree(basetemp, ignore_errors=True)
     plain_run = run_tests(False, None, basetemp)
@@ -473,7 +479,6 @@ def record() -> tuple[list[dict], dict]:
         if item.pop("private", False):
             skipped["private"] += 1
             continue
-        item.pop("test", None)
         if "unrecordable" in item:
             skipped["unrecordable"] += 1
             continue

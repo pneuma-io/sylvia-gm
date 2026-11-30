@@ -45,6 +45,7 @@ from sylvia_gm.runtime._authoring_declarations import (
     NEUTRAL_EFFECT_HANDLERS,
     SCALAR_EFFECT_BODIES,
 )
+from sylvia_gm.domain._runtime_executable_reference import VALID_EXECUTABLE_EXAMPLE
 from sylvia_gm.runtime._authoring_shape import runtime_authoring_shape_errors
 from sylvia_gm.runtime._parameter_declarations import resolve_parameter_declarations
 
@@ -213,7 +214,76 @@ def boundary_cases() -> list[str]:
     # More than sixteen authoring-shape findings, cut to the first sixteen.
     texts.append(tool_doc([{"log": "x", f"extra_{index:02}": 1} for index in range(20)]))
     texts.append(tool_doc([{"log": "x", f"extra_{index:02}": 1} for index in range(16)]))
+
+    # Test-suite audit (tests/test_runtime_authoring_shape.py): its exact effects, procedure steps
+    # and the documented executable example.
+    runtime = {"sylvia_gm_runtime": {"format": 1, "state_namespace": "example.rules"}}
+    for effect in AUTHORING_SHAPE_EFFECTS:
+        texts.append(dump({**runtime, "tools": {"act": {"effects": [effect]}}}))
+    for step in AUTHORING_SHAPE_STEPS:
+        texts.append(dump({**runtime, "tools": {}, "procedures": {"ready": {"trigger": "on_ready", "steps": [step]}}}))
+    texts.append(dump({**runtime, **copy.deepcopy(VALID_EXECUTABLE_EXAMPLE)}))
+    # tests/test_runtime_procedure_failures.py: admitted procedures whose condition fails only on
+    # evaluation, and a call naming a tool that shares a procedure's name.
+    texts.append(dump({"meta": {"id": "ok"}, "procedures": {
+        "broken": {"trigger": "on_turn_start", "condition": "1 % 0 == 0", "steps": []}}}))
+    texts.append(dump({"meta": {"id": "ok"}, "tools": {"inner": {"effects": [
+        {"require": {"condition": "1 == 0", "error": "inner rejected"}}]}}, "procedures": {
+        "outer": {"trigger": "on_start", "steps": [{"call": "inner"}]},
+        "inner": {"trigger": "on_other", "steps": []}}}))
+    # tests/test_spatial_body_proximity.py: a closed body-proximity query with context ids, and a
+    # negative radius refused at admission.
+    for radius in (10, -1):
+        texts.append(dump({"meta": {"id": "ok"}, "tools": {"move": {"effects": [{"spatial_query": {
+            "scene": "state.spatial_scene", "operation": "body_proximity", "query": {
+                "map_id": "{state.spatial_scene.map.id}", "moving_entity_id": "{_moving.id}",
+                "fixed_entity_id": "{_fixed.id}", "destination": "{end}", "radius": radius}},
+            "store_as": "_proximity"}]}}}))
+    # tests/test_srd_lite_fire_storm_geometry.py: the Fire Storm cube intent, a pooled declaration
+    # with typed object items, admitted, and used by a tool.
+    texts.append(dump({"meta": {"id": "ok"}, "parameter_declarations": {"cube_intent": FIRE_STORM_CUBES},
+                       "tools": {"cast": {"parameters": ["cube_intent"], "effects": []}}}))
+    # tests/test_srd_lite_misty_step_exploration.py: the pooled exploration destination fact.
+    texts.append(dump({"meta": {"id": "ok"}, "parameter_declarations": {"param_misty": MISTY_DESTINATIONS},
+                       "tools": {"travel": {"parameters": ["param_misty"], "effects": []}}}))
     return texts
+
+
+MISTY_DESTINATIONS = {
+    "name": "travel_exploration_destinations", "type": "array", "required": False, "default": [], "min_items": 0,
+    "max_items": 1,
+    "items": {"type": "object", "additionalProperties": False,
+              "properties": {"place": {"type": "string", "minLength": 1},
+                             "current_plane": {"type": "string", "minLength": 1},
+                             "plane": {"type": "string", "minLength": 1},
+                             "horizontal_distance_feet": {"type": "number", "minimum": 0},
+                             "elevation_change_feet": {"type": "number"}, "visible": {"type": "boolean"},
+                             "unoccupied": {"type": "boolean"}},
+              "required": ["place", "current_plane", "plane", "horizontal_distance_feet", "elevation_change_feet",
+                           "visible", "unoccupied"]},
+    "description": "For Misty Step outside combat, supply exactly one established destination fact record.",
+}
+
+
+FIRE_STORM_CUBES = {
+    "name": "fire_storm_cubes", "type": "array", "required": False, "default": [], "max_items": 10,
+    "items": {"type": "object", "additionalProperties": False, "required": ["min", "origin", "include_origin"],
+              "properties": {"min": {"type": "array", "items": {"type": "number"}},
+                             "origin": {"type": "array", "items": {"type": "number"}},
+                             "include_origin": {"type": "boolean"}, "origin_unseen": {"type": "boolean"}}},
+    "description": "Fire Storm only: each aligned 10-foot cube has min [x,y,z], origin [x,y,z] on a face, and "
+                   "include_origin.",
+}
+
+
+AUTHORING_SHAPE_EFFECTS = [
+    {"set": {"field": "state.x", "value": 1, "guess": True}},
+    {"condition": "true", "on_true": [{"increment": {"field": "state.x", "amount": 1, "quietly": True}}]},
+    {"condition": {"condition": "true", "on_true": []}, "ignored": 1},
+    {"log": "silently ignored"},
+    {"dice": {"count": 1, "sides": 6}},
+]
+AUTHORING_SHAPE_STEPS = [{"nested_call": "helper"}, {"condition": "eval('x')", "on_true": []}]
 
 
 def load(text: str):

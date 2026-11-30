@@ -86,7 +86,7 @@ fn check(text: &str, expected: &Json) -> Option<String> {
         actual["validate_text"] = text_outcome(text);
     }
     let mut wanted = expected.clone();
-    for key in ["text", "source"] {
+    for key in ["text", "source", "tests"] {
         wanted.as_object_mut().unwrap().shift_remove(key);
     }
     json_difference(&actual, &wanted)
@@ -188,6 +188,34 @@ fn every_mutated_ruleset_validates_as_python() {
     for (index, case) in cases.iter().enumerate() {
         if let Some(failure) = check(case["text"].as_str().unwrap(), case) {
             failures.push(format!("case {index}: {failure}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} differ, first: {:#?}",
+        failures.len(),
+        cases.len(),
+        &failures[..failures.len().min(6)]
+    );
+}
+
+/// The test audit's recording (`ruleset_validation_runs.json.gz`): every distinct document
+/// Python's tests handed `validate_ruleset`, `validate_ruleset_data` or
+/// `runtime_authoring_shape_errors` themselves, with the tests that did.
+#[test]
+fn recorded_test_documents_validate_as_python() {
+    use std::io::Read;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(&include_bytes!("vectors/ruleset_validation_runs.json.gz")[..])
+        .read_to_string(&mut text)
+        .unwrap();
+    let vectors: Json = serde_json::from_str(&text).unwrap();
+    let cases = vectors["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    let mut failures = Vec::new();
+    for case in cases {
+        if let Some(failure) = check(case["text"].as_str().unwrap(), case) {
+            failures.push(format!("{}: {failure}", case["tests"]));
         }
     }
     assert!(

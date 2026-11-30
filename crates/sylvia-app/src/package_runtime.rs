@@ -1220,4 +1220,42 @@ tools:
             Ok(()) => panic!("the execution parse was reused for validation"),
         }
     }
+
+    #[test]
+    fn procedure_step_checks_apply_only_to_authoring_admission() {
+        // tests/test_runtime_authoring_shape.py: admission refuses these steps at the steps list;
+        // the execution load of the same bytes keeps them as written.
+        for (index, step) in
+            ["{nested_call: helper}", "{condition: \"eval('x')\", on_true: []}"].into_iter().enumerate()
+        {
+            let package = format!("test.authoring.steps{index}");
+            let bytes = format!(
+                "sylvia_gm_runtime: {{format: 1, state_namespace: {package}}}
+tools: {{}}
+procedures:
+  ready: {{trigger: on_ready, steps: [{step}]}}
+"
+            )
+            .into_bytes();
+            match validate_package_runtime(&package, &[], &bytes) {
+                Err(PackageRuntimeFailure::Rejected(error)) => assert!(
+                    error
+                        .diagnostics
+                        .iter()
+                        .any(|item| item.path.as_deref() == Some("$.procedures.ready.steps")),
+                    "{error:?}"
+                ),
+                Err(other) => panic!("another failure: {other:?}"),
+                Ok(()) => panic!("admission accepted {step}"),
+            }
+            let installed = parse_runtime(&package, &bytes).expect("the execution load accepts the step");
+            let expected = load_yaml(format!("[{step}]").as_bytes(), false).unwrap();
+            let ready = installed
+                .procedures
+                .iter()
+                .find(|(name, _)| matches!(name, Data::Str(text) if text == "ready"))
+                .unwrap();
+            assert_eq!(ready.1.steps, expected);
+        }
+    }
 }
