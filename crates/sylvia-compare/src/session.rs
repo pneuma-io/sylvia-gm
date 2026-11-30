@@ -116,6 +116,10 @@ pub struct Step {
     /// Keep the cookies this response sets as `${cookie}`.
     #[serde(default)]
     pub save_cookie: bool,
+    /// Run a program against the live WebUI host (WebUI sessions only); see [`RunStep`]. Its
+    /// exit code is recorded, and `browse` fails when it is not zero.
+    #[serde(default)]
+    pub run: Option<RunStep>,
     /// Start the owner again on the same data folder. Must follow a `shutdown` step or a
     /// refused launch. The recording keeps the previous launch's exit code and the new
     /// launch's ready message. A launch the owner refuses is recorded with its reply and exit
@@ -138,6 +142,19 @@ pub struct Step {
     /// Seconds to wait for the reply.
     #[serde(default = "default_step_timeout")]
     pub timeout_s: u64,
+}
+
+/// A program a WebUI session runs while its host is up, from the checkout root: a browser test
+/// pointed at the host through `env` (placeholders such as `${origin}` and `${address}` are
+/// replaced). Its output goes to `<work>/run-<step id>.log`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunStep {
+    /// The program and its arguments.
+    pub argv: Vec<String>,
+    /// Extra environment variables.
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
 }
 
 /// One file or folder a session writes under its work folder.
@@ -526,6 +543,57 @@ fn launch_fields(extra: &JsonMap, variables: &HashMap<String, Json>) -> Result<J
 
 /// Run a WebUI session: start the host, send each request, then wait for the host to exit
 /// (a session ends with a request to `/api/stop`).
+/// Run `run` while the host is up and record its exit code (or `null` when it was stopped at
+/// the step's timeout).
+fn run_program(
+    run: &RunStep,
+    id: &str,
+    data_root: &Path,
+    variables: &HashMap<String, Json>,
+    timeout: Duration,
+) -> Result<Json, String> {
+    let text = |value: &str| -> Result<String, String> {
+        match substitute(&Json::String(value.to_owned()), variables)? {
+            Json::String(text) => Ok(text),
+            other => Ok(other.to_string()),
+        }
+    };
+    let argv = run.argv.iter().map(|value| text(value)).collect::<Result<Vec<_>, _>>()?;
+    let (program, arguments) = argv.split_first().ok_or("a run step needs a program")?;
+    let work = data_root.parent().unwrap_or(data_root);
+    let log_path = work.join(format!("run-{id}.log"));
+    let log = std::fs::File::create(&log_path)
+        .map_err(|error| format!("could not create {}: {error}", log_path.display()))?;
+    let mut command = std::process::Command::new(program);
+    command
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .stdout(log.try_clone().map_err(|error| error.to_string())?)
+        .stderr(log);
+    for (name, value) in &run.env {
+        command.env(name, text(value)?);
+    }
+    let mut child = command.spawn().map_err(|error| format!("could not start {program}: {error}"))?;
+    let deadline = std::time::Instant::now() + timeout;
+    let code = loop {
+        if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
+            break status.code().map_or(Json::Null, Json::from);
+        }
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            break Json::Null;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let mut entry = JsonMap::new();
+    entry.insert("id".into(), id.into());
+    entry.insert("run".into(), Json::Array(run.argv.iter().cloned().map(Json::from).collect()));
+    entry.insert("exit".into(), code);
+    entry.insert("log".into(), plain_path(&log_path).into());
+    Ok(Json::Object(entry))
+}
+
 fn run_webui_steps(
     session: &Session,
     command: &OwnerCommand,
@@ -548,6 +616,10 @@ fn run_webui_steps(
     let mut bodies: HashMap<String, Vec<u8>> = HashMap::new();
     for (index, step) in session.steps.iter().enumerate() {
         let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
+        if let Some(run) = &step.run {
+            recorded.push(run_program(run, &id, data_root, variables, Duration::from_secs(step.timeout_s))?);
+            continue;
+        }
         let Some(raw) = &step.http else {
             return Err(format!("step {index} of a WebUI session has no http request"));
         };
