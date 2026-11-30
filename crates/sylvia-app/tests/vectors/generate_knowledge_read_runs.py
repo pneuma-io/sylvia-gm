@@ -21,7 +21,13 @@ Run with the snapshot's own interpreter, from the repository root:
   that is not UTF-8, linked in inclusions of 256) and that test's campaign. Its archive is kept
   as `knowledge_read/crowded.archive` for the Rust test to install. The steps: the late needle
   found past the 2,048-file index with the unavailable file counted and named, read back; the
-  unreadable file read; and a wide search paged.
+  unreadable file read; and a wide search paged;
+- `knowledge_read/mechanical_runs.json` and `mechanical_unavailable_runs.json`:
+  `tests/test_mechanical_inventory.py`'s package, whose `use_supply` mechanic owns the inventory
+  (kept as `knowledge_read/mechanical.archive` and `mechanical_unavailable.archive`), in that
+  test's campaign with three supplies, and with the mechanic held back by a state predicate. The
+  steps: the inventory reference (the Ruleset mode, its update tools and state binding), Campaign
+  State now, and a search for the supply.
 
 Each record holds the install identity, the installed tables' digests, the rows setup wrote and
 each step's arguments (exactly as a caller passes them) with its answer or failure. Reads write
@@ -280,6 +286,41 @@ def crowded_archive() -> bytes:
         return archive.archive.read()
 
 
+def mechanical_steps(runs: Runs) -> None:
+    runs.read("the Ruleset-owned inventory", source="campaign_state", path="inventory")
+    runs.read("Campaign State now", source="campaign_state", path="current")
+    runs.search("the supply", query="supplies", sources=None, limit=8, offset=0)
+
+
+def mechanical_archive(unavailable: bool) -> bytes:
+    """`tests/test_mechanical_inventory.py`'s `draft`, with its availability predicate if unavailable."""
+    import tests.test_mechanical_inventory as mechanical
+
+    draft = mechanical.draft._get_wrapped_function()()
+    if unavailable:
+        draft.record["tools"][0]["state_predicates"] = [
+            {"namespace": mechanical.PACKAGE, "key": "can_use_supply", "equals": True}]
+    with materialize_package_archive((draft,)) as archive:
+        archive.archive.seek(0)
+        return archive.archive.read()
+
+
+def mechanical_setup(unavailable: bool):
+    def setup(owner: AuthorityOwner) -> str:
+        from sylvia_gm.application.authority import CampaignCreate
+        from sylvia_gm.domain.authority import WriterRole
+
+        candidate = owner.package_candidates()[0]
+        package = "example.panel-rules"
+        owner.create_campaign(CampaignCreate(
+            campaign_id="inventory", display_name="Mechanical inventory", writer=WriterRole.DM,
+            package_lock=candidate.package_lock, turn_id="play",
+            initial_state=((StateValue(package, "can_use_supply", False),) if unavailable
+                           else (StateValue(package, "state", {"supplies": 3}),))))
+        return "inventory"
+    return setup
+
+
 def crowded_setup(owner: AuthorityOwner) -> str:
     candidate = owner.package_candidates()[0]
     primary = next(entry for entry in candidate.package_lock.entries if entry.role is PackageRole.PRIMARY)
@@ -349,6 +390,10 @@ def main() -> None:
         # Not `.zip` or `.sylvia-gm-package`: `.gitignore` ignores both.
         (OUT / "crowded.archive").write_bytes(crowded)
         build(Path(scratch), "crowded", crowded, "crowded", crowded_setup, crowded_steps)
+        for name, unavailable in (("mechanical", False), ("mechanical_unavailable", True)):
+            archive = mechanical_archive(unavailable)
+            (OUT / f"{name}.archive").write_bytes(archive)
+            build(Path(scratch), name, archive, "rules", mechanical_setup(unavailable), mechanical_steps)
 
 
 if __name__ == "__main__":

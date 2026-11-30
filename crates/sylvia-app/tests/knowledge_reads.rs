@@ -132,6 +132,25 @@ async fn crowded_knowledge_reads_answer_as_pythons_owner() {
     .await;
 }
 
+fn kept_archive(name: &str) -> Vec<u8> {
+    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/knowledge_read").join(name))
+        .unwrap()
+}
+
+/// `test_mechanical_inventory`'s package: the inventory a Ruleset mechanic owns, available and
+/// held back by its state predicate, read as the Ruleset's (no fallback ledger).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mechanical_inventory_reads_answer_as_pythons_owner() {
+    replay("mechanical", |_| kept_archive("mechanical.archive"), MECHANICAL_STEPS).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unavailable_mechanical_inventory_reads_answer_as_pythons_owner() {
+    replay("mechanical_unavailable", |_| kept_archive("mechanical_unavailable.archive"), MECHANICAL_STEPS)
+        .await;
+}
+
 const RIFT_STEPS: usize = 188;
 const SRD_STEPS: usize = 16;
 const CROWDED_STEPS: usize = 7;
+const MECHANICAL_STEPS: usize = 3;
