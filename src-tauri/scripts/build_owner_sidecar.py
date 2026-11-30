@@ -16,8 +16,8 @@ file (``sylvia_base::resources``) and reads every shipped file from it at its re
   by ``docs/rust-port/tools/stage_dictation_natives.sh``.
 
 Python's PyInstaller build carried the same files inside its one-file program. Run from the
-repository root as ``uv run --locked --all-extras python src-tauri/scripts/build_owner_sidecar.py``
-(Tauri's ``beforeBuildCommand``); the Windows speech staging needs that environment's
+repository root as ``uv run --locked --all-extras --python 3.12 python src-tauri/scripts/build_owner_sidecar.py``
+(Tauri's ``beforeBuildCommand``, with ``--python 3.12``); the Windows speech staging needs that environment's
 ``dictation`` extra, Git Bash and the MSVC Build Tools.
 """
 
@@ -171,6 +171,10 @@ def stage_resources(staging: Path, files: list[tuple[Path, str]]) -> list[str]:
 
 def stage_dictation(repository_root: Path, work: Path) -> tuple[Path, Path]:
     """Windows: the shipped speech libraries and the import libraries the build links against."""
+    # The pinned library hashes are the CPython 3.12 wheels' (onnxruntime's DLLs differ by
+    # Python version), the reference interpreter the port and 0.4.1 used.
+    if sys.version_info[:2] != (3, 12):
+        raise RuntimeError("Build the Windows owner from a Python 3.12 environment (uv run --python 3.12)")
     bash = shutil.which("bash")
     if bash is None:
         raise RuntimeError("The Windows owner build needs Git Bash to stage the speech libraries")

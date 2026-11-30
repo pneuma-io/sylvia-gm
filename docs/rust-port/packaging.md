@@ -6,10 +6,10 @@ Rust `sylvia-gm-owner` beside a staged `resources` folder.
 
 ## The one build step
 
-Tauri's `beforeBuildCommand` is unchanged:
+Tauri's `beforeBuildCommand` (now pinned to Python 3.12, whose wheels the speech libraries' hashes come from):
 
 ```
-uv run --locked --all-extras python src-tauri/scripts/build_owner_sidecar.py
+uv run --locked --all-extras --python 3.12 python src-tauri/scripts/build_owner_sidecar.py
 ```
 
 It writes two things, both ignored by git:
