@@ -1573359,10 +1573359,10 @@ false
 },
 {
 "path": "config/config.yaml",
-"text_sha256": "152d10965825f6e18091a1825f18dbfb56eab651bcd63a0209e49b2def76cc19",
-"pure_sha256": "8f79b2795f29b9876538f48bb0976b129ff791e13642bd59c213136b8969fc7b",
-"c_sha256": "a1490f3a3b811defbfc37337ada2f7b69bbbcec585d811fceaff0a6df32da775",
-"dump_sha256": "22aac15275f4045040f4e28e2eadf2f1cf5dece730cf5262ddee18c09daa0044"
+"text_sha256": "291ed5c3a42e829e644f3a5ee9c60f167c4ae01c2818a1e7158f180f80b541c0",
+"pure_sha256": "983501b4ee7940348c816cffe6c6d2d9bfa570fa9a905a7cba7118965d54267c",
+"c_sha256": "5a4e233fd2cfce21ec6148b08de51cf34353e7817b1e3068fd17751e684ec2ec",
+"dump_sha256": "8a4e6a328adcd2295f2da7b2899e480fa24e44c0ee065d08e1eae7c92c9e8bda"
 },
 {
 "path": "crates/sylvia-store/tests/vectors/builder_sources/files/alt.yml",
@@ -1628944,7 +1628944,7 @@ true
 },
 {
 "name": "config",
-"content": "# Sylvia GM \u2014 Default Configuration\n# Override: create config.yaml in Sylvia GM's owner data folder or set environment variables\n# (SYLVIA_GM_ prefix). The desktop settings surface writes the owner-local file.\n# Load order: default (this file) \u2192 user config \u2192 env vars (highest priority)\n\napp:\n  name: \"Sylvia GM\"\n  version: \"0.4.1\"\n  data_dir: \"data\"\n  campaigns_dir: \"campaigns\"\n\nlogging:\n  level: \"INFO\"\n  format: \"%(asctime)s [%(levelname)s] %(name)s: %(message)s\"\n  file: \"data/sylvia-gm.log\"\n\nproviders:\n  lm_studio:\n    enabled: false\n    mode: local\n    name: \"LM Studio\"\n    base_url: \"http://127.0.0.1:1234/v1\"\n    api_key: \"\"\n    models: []\n  opencode_go:\n    enabled: false\n    mode: byok\n    name: \"OpenCode Go\"\n    base_url: \"https://opencode.ai/zen/go/v1\"\n    api_key: \"\"\n    models: []\n  openai:\n    enabled: false\n    mode: byok\n    name: \"OpenAI API\"\n    base_url: \"https://api.openai.com/v1\"\n    api_key: \"\"\n    models: []\n\nruleset:\n  default: \"\"\n  path: \"rulesets\"\n\ntts:\n  provider: \"edge\"\n  enabled: false\n  voice: \"en-US-AriaNeural\"\n  voices:\n    dm: \"en-US-AriaNeural\"\n    npc_female: \"en-US-JennyNeural\"\n    npc_male: \"en-US-GuyNeural\"\n",
+"content": "# Sylvia GM \u2014 Default Configuration\n# Override: create config.yaml in Sylvia GM's owner data folder or set environment variables\n# (SYLVIA_GM_ prefix). The desktop settings surface writes the owner-local file.\n# Load order: default (this file) \u2192 user config \u2192 env vars (highest priority)\n\napp:\n  name: \"Sylvia GM\"\n  version: \"0.4.2\"\n  data_dir: \"data\"\n  campaigns_dir: \"campaigns\"\n\nlogging:\n  level: \"INFO\"\n  format: \"%(asctime)s [%(levelname)s] %(name)s: %(message)s\"\n  file: \"data/sylvia-gm.log\"\n\nproviders:\n  lm_studio:\n    enabled: false\n    mode: local\n    name: \"LM Studio\"\n    base_url: \"http://127.0.0.1:1234/v1\"\n    api_key: \"\"\n    models: []\n  opencode_go:\n    enabled: false\n    mode: byok\n    name: \"OpenCode Go\"\n    base_url: \"https://opencode.ai/zen/go/v1\"\n    api_key: \"\"\n    models: []\n  openai:\n    enabled: false\n    mode: byok\n    name: \"OpenAI API\"\n    base_url: \"https://api.openai.com/v1\"\n    api_key: \"\"\n    models: []\n\nruleset:\n  default: \"\"\n  path: \"rulesets\"\n\ntts:\n  provider: \"edge\"\n  enabled: false\n  voice: \"en-US-AriaNeural\"\n  voices:\n    dm: \"en-US-AriaNeural\"\n    npc_female: \"en-US-JennyNeural\"\n    npc_male: \"en-US-GuyNeural\"\n",
 "value": [
 "dict",
 0,
@@ -1628975,7 +1628975,7 @@ true
 ],
 [
 "str",
-"0.4.1"
+"0.4.2"
 ]
 ],
 [

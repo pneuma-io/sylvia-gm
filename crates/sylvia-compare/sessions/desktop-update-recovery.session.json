@@ -46,7 +46,7 @@
   "desktop_update_context": {
    "live": "${app_root}",
    "data_root": "${data_root}",
-   "version": "0.4.1",
+   "version": "${owner_version}",
    "target": "windows-x86_64",
    "distribution": "installed"
   }
@@ -56,7 +56,7 @@
    "method": "desktop_update_recovery_state",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "installed"
     }
@@ -66,7 +66,7 @@
    "method": "desktop_update_recovery_state",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "portable"
     }
@@ -76,7 +76,7 @@
    "method": "desktop_update_recovery_state",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "installed"
     },
@@ -87,7 +87,7 @@
    "method": "desktop_update_recovery_handoff",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "installed"
     },
@@ -100,7 +100,7 @@
    "method": "desktop_update_recovery_handoff",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "installed"
     }
@@ -114,7 +114,7 @@
    "method": "desktop_update_state",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "installed"
     }
@@ -152,7 +152,7 @@
    "method": "desktop_update_recovery_state",
    "params": {
     "host": {
-     "version": "0.4.1",
+     "version": "${owner_version}",
      "target": "windows-x86_64",
      "distribution": "installed"
     }

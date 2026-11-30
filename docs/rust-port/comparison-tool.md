@@ -161,6 +161,22 @@ header. A session adds its own under `rules`:
   `rules: header_name_case_row_40 compared N header name(s) in M model request(s) without case`
   whenever it changes any.
 
+**The product version.** Every recording was made from the Python reference, whose version is
+0.4.1 (`diff::REFERENCE_VERSION`); the Rust owner reports its own (`CARGO_PKG_VERSION`, 0.4.2 from
+the 0.4.2 release). `check` and `diff` take the owner's version from `--owner-version` (default:
+this build's) and, when it differs, map it back to the reference's in the candidate under the keys
+that carry it and nowhere else: `app_version`, `build_version` and `current_version`, and
+`version` only in an object that also has `release_channel` or `build_version`, in JSON text too
+(a support report). They print `rules: product_version mapped N value(s) from <owner> to 0.4.1`.
+A session sends the owner's version where Python's host sent its own as `${owner_version}`
+(`desktop-update*`'s `host.version` and launch context); `record` sends the reference's version,
+and every recording keeps step parameters with `${owner_version}` written as 0.4.1, so a later
+owner is asked the same question without a recorded difference. `check.sh --record-python`
+passes `--owner-version 0.4.1` for its Python re-check. Vectors map the same way where a test
+compares a version string (OpenCode's `User-Agent`); the desktop update's vectors instead run
+with `sylvia-owner`'s test-only `reference-version` feature, which pins the update's running
+version to 0.4.1 (check.sh's target/faults build).
+
 Local diagnostics aggregates matching outcomes per wall-clock minute, so two error replies
 share one `diagnostic_id` only when both land in the same minute. A run that crosses a minute
 boundary between them gives the later reply a fresh identity, in Python too. So the built-in

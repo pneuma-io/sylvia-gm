@@ -9,13 +9,18 @@
 //! ```text
 //! sylvia-compare record --session FILE --out FOLDER --owner PROGRAM [--arg A]... [--env K=V]...
 //! sylvia-compare check  --session FILE --reference RECORDING --owner PROGRAM [--arg A]... [--env K=V]...
-//!                       [--work FOLDER] [--limit N]
-//! sylvia-compare diff   --session FILE REFERENCE CANDIDATE [--limit N]
+//!                       [--work FOLDER] [--limit N] [--owner-version V]
+//! sylvia-compare diff   --session FILE REFERENCE CANDIDATE [--limit N] [--owner-version V]
 //! ```
 //!
 //! `record` writes `FOLDER/<session name>.recording.json` and leaves the owner's data in
 //! `FOLDER/<session name>.work`. `check` records into a scratch folder and compares with the
 //! reference; it exits 1 when they differ. See `docs/rust-port/comparison-tool.md`.
+//!
+//! `--owner-version` is the product version the owner under test reports. `record` takes the
+//! Python reference's (`diff::REFERENCE_VERSION`); `check`, `browse` and `diff` default to this
+//! build's, the Rust owner's. A session names it as `${owner_version}`, and `check` maps it back to
+//! the reference's version under the keys that carry it (`diff::map_product_version`).
 
 mod owner;
 mod scripted_owner;
@@ -53,6 +58,7 @@ struct Options {
     work: Option<PathBuf>,
     owner: OwnerCommand,
     limit: usize,
+    owner_version: Option<String>,
     positional: Vec<PathBuf>,
 }
 
@@ -76,6 +82,7 @@ fn parse(arguments: &[String]) -> Result<Options, String> {
                 let (key, item) = pair.split_once('=').ok_or(format!("--env needs KEY=VALUE, got {pair}"))?;
                 options.owner.env.push((key.to_owned(), item.to_owned()));
             }
+            "--owner-version" => options.owner_version = Some(value(&mut index)?),
             "--limit" => {
                 options.limit =
                     value(&mut index)?.parse().map_err(|_| "--limit needs a number".to_owned())?;
@@ -92,7 +99,10 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
     let Some(command) = arguments.first() else {
         return Err("expected record, check or diff (see docs/rust-port/comparison-tool.md)".into());
     };
-    let options = parse(&arguments[1..])?;
+    let mut options = parse(&arguments[1..])?;
+    options.owner.version = options.owner_version.clone().unwrap_or_else(|| {
+        if command == "record" { diff::REFERENCE_VERSION } else { env!("CARGO_PKG_VERSION") }.to_owned()
+    });
     let session_path = options.session.clone().ok_or("--session is required")?;
     let session = session::load(&session_path)?;
     let rules = diff::Rules::defaults().merged(session.rules.clone());
@@ -125,7 +135,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             });
             let candidate = session::record(&session, &options.owner, &work)?;
             write_recording(&work.join("candidate.recording.json"), &candidate)?;
-            report(&session.name, &reference, &candidate, &rules, options.limit)
+            report(&session.name, &reference, &candidate, &rules, options.limit, &options.owner.version)
         }
         "browse" => {
             // A browser session against the Rust host: every `run` step must exit 0.
@@ -172,6 +182,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
                 &read_recording(candidate)?,
                 &rules,
                 options.limit,
+                &options.owner.version,
             )
         }
         other => Err(format!("unknown command {other}")),
@@ -201,7 +212,17 @@ fn report(
     candidate: &Json,
     rules: &diff::Rules,
     limit: usize,
+    owner_version: &str,
 ) -> Result<ExitCode, String> {
+    let mut candidate = candidate.clone();
+    let mapped = diff::map_product_version(&mut candidate, owner_version, diff::REFERENCE_VERSION)?;
+    if mapped > 0 {
+        println!(
+            "rules: product_version mapped {mapped} value(s) from {owner_version} to {}",
+            diff::REFERENCE_VERSION
+        );
+    }
+    let candidate = &candidate;
     let dropped = |recording: &Json| diff::drop_row_8_headers(&mut recording.clone(), rules);
     let (from_reference, from_candidate) = (dropped(reference)?, dropped(candidate)?);
     if from_reference.headers + from_candidate.headers > 0 {

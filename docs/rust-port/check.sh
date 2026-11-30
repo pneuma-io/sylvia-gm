@@ -36,18 +36,22 @@ cargo build -p sylvia-owner -p sylvia-compare
 if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then
   echo "sylvia-owner enables sylvia-engine's vector-hooks feature"; exit 1
 fi
-# The WebUI host's browser-test hooks (sylvia-owner's `browser-hooks`) are test tooling too.
-if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'browser-hooks'; then
-  echo "the shipped sylvia-owner enables its browser-hooks feature"; exit 1
-fi
-# The desktop update's fault plan (sylvia-owner's `fault-plan`) is test tooling too. Its fault
-# scenarios in the preparation and helper vectors run only in their own build, in target/faults.
-if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'fault-plan'; then
-  echo "the shipped sylvia-owner enables its fault-plan feature"; exit 1
-fi
-echo "== desktop-update fault scenarios (sylvia-owner fault-plan, target/faults)"
-cargo test -p sylvia-owner --features fault-plan --target-dir target/faults \
-  --test preparation_vectors --test helper_vectors --test small_vectors
+# Test-only features of the owner: the WebUI host's browser-test hooks (`browser-hooks`), the
+# desktop update's fault plan (`fault-plan`) and its running version pinned to the Python
+# reference's (`reference-version`). The shipped owner must enable none of them. `-i sylvia-owner`
+# makes cargo tree print the root crate's own features, which a plain `-p` tree leaves out.
+for feature in browser-hooks fault-plan reference-version; do
+  if cargo tree -p sylvia-owner -i sylvia-owner -e features,no-dev | grep -q "feature \"$feature\""; then
+    echo "the shipped sylvia-owner enables its $feature feature"; exit 1
+  fi
+done
+# The fault scenarios in the preparation and helper vectors run only in their own build, in
+# target/faults, which also pins the update's running version to the reference's for the vectors
+# recorded from it.
+echo "== desktop-update vectors (sylvia-owner fault-plan and reference-version, target/faults)"
+cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
+  --test preparation_vectors --test helper_vectors --test small_vectors \
+  --test update_vectors --test controller_vectors
 
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
@@ -72,7 +76,7 @@ if [ "${1:-}" = "--record-python" ]; then
     # A reference is only kept if Python reproduces it: anything that varies between two
     # Python runs must be declared in the session's rules first.
     "$compare" check --session "$session" --reference "$work/record-$name/$name.recording.json" \
-      --work "$work/again-$name" "${python_command[@]}"
+      --work "$work/again-$name" --owner-version 0.4.1 "${python_command[@]}"
     cp "$work/record-$name/$name.recording.json" "$recordings/"
   done
 fi

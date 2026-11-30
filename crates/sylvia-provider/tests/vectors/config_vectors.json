@@ -9,7 +9,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -124,7 +124,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -239,7 +239,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -384,7 +384,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -499,7 +499,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -646,7 +646,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -791,7 +791,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -936,7 +936,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1081,7 +1081,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1238,7 +1238,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1381,7 +1381,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1521,7 +1521,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1661,7 +1661,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1801,7 +1801,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -1941,7 +1941,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -2056,7 +2056,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -2171,7 +2171,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -2306,7 +2306,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -2431,7 +2431,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -2546,7 +2546,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -2775,7 +2775,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3063,7 +3063,7 @@
    "config": {
     "app": {
      "name": "Mine",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3178,7 +3178,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3295,7 +3295,7 @@
    "config": {
     "app": {
      "name": "Named",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3422,7 +3422,7 @@
    "config": {
     "app": {
      "name": "a ${TEST_NAME_VAR} b",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3539,7 +3539,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3703,7 +3703,7 @@
    "config": {
     "app": {
      "name": "${1X} ${ X} $X ${}",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3820,7 +3820,7 @@
    "config": {
     "app": {
      "name": "From env",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -3937,7 +3937,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4054,7 +4054,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4171,7 +4171,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4280,7 +4280,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4397,7 +4397,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4542,7 +4542,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4659,7 +4659,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4776,7 +4776,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -4916,7 +4916,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5033,7 +5033,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5150,7 +5150,7 @@
    "config": {
     "app": {
      "name": "Mixed",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5265,7 +5265,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5380,7 +5380,7 @@
    "config": {
     "app": {
      "name": "Sylvia \u00e9 \ud83c\udfb2",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5495,7 +5495,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5626,7 +5626,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5728,7 +5728,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },
@@ -5868,7 +5868,7 @@
    "config": {
     "app": {
      "name": "Sylvia GM",
-     "version": "0.4.1",
+     "version": "0.4.2",
      "data_dir": "data",
      "campaigns_dir": "campaigns"
     },

@@ -355,12 +355,26 @@ fn pairs(value: &J) -> Vec<(String, String)> {
         .collect()
 }
 
+/// OpenCode's `User-Agent` names the running version; the vectors were recorded from the Python
+/// reference, whose version is 0.4.1 (`sylvia_gm.__version__`). Only that exact value is mapped.
+fn reference_user_agent(headers: Vec<(String, String)>) -> Vec<(String, String)> {
+    let running = format!("Sylvia-GM/{}", env!("CARGO_PKG_VERSION"));
+    headers
+        .into_iter()
+        .map(|(name, value)| {
+            let value =
+                if name == "User-Agent" && value == running { "Sylvia-GM/0.4.1".to_owned() } else { value };
+            (name, value)
+        })
+        .collect()
+}
+
 #[test]
 fn request_metadata_matches_python() {
     let vectors = vectors();
     for case in vectors["opencode_headers"].as_array().unwrap() {
         assert_eq!(
-            opencode_request_headers(case["session_id"].as_str().unwrap()),
+            reference_user_agent(opencode_request_headers(case["session_id"].as_str().unwrap())),
             pairs(&case["headers"]),
             "{case}"
         );

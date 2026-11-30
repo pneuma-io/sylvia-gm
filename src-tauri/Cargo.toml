@@ -1,6 +1,6 @@
 [package]
 name = "sylvia-gm"
-version = "0.4.1"
+version = "0.4.2"
 description = "Sylvia GM Desktop Application"
 authors = ["Daniel Young"]
 license-file = "../LICENSE"

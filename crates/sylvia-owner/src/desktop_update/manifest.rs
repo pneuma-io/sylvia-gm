@@ -24,7 +24,12 @@ pub const OFFICIAL_RELEASES: &str = "https://api.github.com/repos/pneuma-io/sylv
 /// `sylvia_gm.__release_channel__`: the channel the running build declares.
 pub const RELEASE_CHANNEL: &str = "alpha";
 /// `sylvia_gm.__version__`.
+#[cfg(not(feature = "reference-version"))]
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Test builds only (`reference-version`): the version of the Python reference the update vectors
+/// were recorded from, so they keep testing the same logic when the product version moves.
+#[cfg(feature = "reference-version")]
+pub const APP_VERSION: &str = "0.4.1";
 
 /// `_MUTABLE`: top-level data folders an application payload may never write.
 const MUTABLE: [&str; 10] = [
