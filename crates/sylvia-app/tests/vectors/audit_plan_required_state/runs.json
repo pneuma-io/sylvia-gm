@@ -1,0 +1,216 @@
+{
+ "python": "3.12.11",
+ "owner_id": "audit-plan-required-state",
+ "campaigns": {
+  "lite": {
+   "campaign_id": "advancement",
+   "lock_id": "lock-14d922de54c65f5b3550f392771a9dd91565c211"
+  }
+ },
+ "runs": [
+  {
+   "step": {
+    "op": "admit",
+    "plan_id": "missing",
+    "campaign": "lite",
+    "session": "builder",
+    "expected_revision": 0,
+    "lock": null,
+    "content": {
+     "campaign_plan": {
+      "initial_state": {
+       "mechanics": []
+      }
+     }
+    },
+    "content_sha256": "359b87c023907138d477a03aecbc30fb2f90a09957b3cb78a8845a63916b987e",
+    "provenance": [
+     "evidence"
+    ]
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "plan_required_state_invalid",
+    "message": "Campaign Plan is missing or violates required Ruleset declarations"
+   }
+  },
+  {
+   "step": {
+    "op": "admit",
+    "plan_id": "complete",
+    "campaign": "lite",
+    "session": "builder",
+    "expected_revision": 0,
+    "lock": null,
+    "content": {
+     "campaign_plan": {
+      "initial_state": {
+       "mechanics": [
+        {
+         "namespace": "sylvia.srd-lite.bg3",
+         "key": "state",
+         "value": {
+          "advancement": {
+           "allocation": "The whole party advances together.",
+           "maximum_level": 12,
+           "method": "milestone",
+           "milestones": [
+            {
+             "alternative_outcomes": "Failure also counts.",
+             "id": "rescue",
+             "target_level": 2,
+             "trigger": "Rescue resolved."
+            }
+           ],
+           "recipients": "whole_party",
+           "starting_level": 1,
+           "timing": "After the earned scene."
+          }
+         }
+        }
+       ]
+      }
+     }
+    },
+    "content_sha256": "a48fe13a4d9888abf1b62c05c861012ae017b2e7771e935fb2cdd86bc94a4920",
+    "provenance": [
+     "evidence"
+    ]
+   },
+   "outcome": {
+    "ok": {
+     "plan_id": "complete",
+     "campaign_id": "advancement",
+     "package_lock_id": "lock-14d922de54c65f5b3550f392771a9dd91565c211",
+     "source_session_id": "builder",
+     "content_sha256": "a48fe13a4d9888abf1b62c05c861012ae017b2e7771e935fb2cdd86bc94a4920",
+     "content": {
+      "campaign_plan": {
+       "initial_state": {
+        "mechanics": [
+         {
+          "namespace": "sylvia.srd-lite.bg3",
+          "key": "state",
+          "value": {
+           "advancement": {
+            "allocation": "The whole party advances together.",
+            "maximum_level": 12,
+            "method": "milestone",
+            "milestones": [
+             {
+              "alternative_outcomes": "Failure also counts.",
+              "id": "rescue",
+              "target_level": 2,
+              "trigger": "Rescue resolved."
+             }
+            ],
+            "recipients": "whole_party",
+            "starting_level": 1,
+            "timing": "After the earned scene."
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "provenance_evidence_ids": [
+      "evidence"
+     ],
+     "plan_revision": 1,
+     "resulting_campaign_revision": 1,
+     "payload_sha256": "5c834bef940ca0458ad5ba85acc4055024156b935840f505e8fc2dc55f9d58e5"
+    }
+   }
+  },
+  {
+   "step": {
+    "op": "admit",
+    "plan_id": "complete",
+    "campaign": "lite",
+    "session": "builder",
+    "expected_revision": 0,
+    "lock": null,
+    "content": {
+     "campaign_plan": {
+      "initial_state": {
+       "mechanics": [
+        {
+         "namespace": "sylvia.srd-lite.bg3",
+         "key": "state",
+         "value": {
+          "advancement": {
+           "allocation": "The whole party advances together.",
+           "maximum_level": 12,
+           "method": "milestone",
+           "milestones": [
+            {
+             "alternative_outcomes": "Failure also counts.",
+             "id": "rescue",
+             "target_level": 2,
+             "trigger": "Rescue resolved."
+            }
+           ],
+           "recipients": "whole_party",
+           "starting_level": 1,
+           "timing": "After the earned scene."
+          }
+         }
+        }
+       ]
+      }
+     }
+    },
+    "content_sha256": "a48fe13a4d9888abf1b62c05c861012ae017b2e7771e935fb2cdd86bc94a4920",
+    "provenance": [
+     "evidence"
+    ]
+   },
+   "outcome": {
+    "ok": {
+     "plan_id": "complete",
+     "campaign_id": "advancement",
+     "package_lock_id": "lock-14d922de54c65f5b3550f392771a9dd91565c211",
+     "source_session_id": "builder",
+     "content_sha256": "a48fe13a4d9888abf1b62c05c861012ae017b2e7771e935fb2cdd86bc94a4920",
+     "content": {
+      "campaign_plan": {
+       "initial_state": {
+        "mechanics": [
+         {
+          "key": "state",
+          "namespace": "sylvia.srd-lite.bg3",
+          "value": {
+           "advancement": {
+            "allocation": "The whole party advances together.",
+            "maximum_level": 12,
+            "method": "milestone",
+            "milestones": [
+             {
+              "alternative_outcomes": "Failure also counts.",
+              "id": "rescue",
+              "target_level": 2,
+              "trigger": "Rescue resolved."
+             }
+            ],
+            "recipients": "whole_party",
+            "starting_level": 1,
+            "timing": "After the earned scene."
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "provenance_evidence_ids": [
+      "evidence"
+     ],
+     "plan_revision": 1,
+     "resulting_campaign_revision": 1,
+     "payload_sha256": "5c834bef940ca0458ad5ba85acc4055024156b935840f505e8fc2dc55f9d58e5"
+    }
+   }
+  }
+ ]
+}

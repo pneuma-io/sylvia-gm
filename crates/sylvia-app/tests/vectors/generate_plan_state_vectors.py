@@ -26,7 +26,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src"))
 
-from sylvia_gm.application.plan_state_admission import validate_starting_declarations  # noqa: E402
+from sylvia_gm.application.plan_state_admission import (  # noqa: E402
+    validate_plan_state,
+    validate_starting_declarations,
+)
 from sylvia_gm.domain.package_library import manifest_from_record  # noqa: E402
 from sylvia_gm.domain.starting_state import StateReference, StateSchema  # noqa: E402
 
@@ -153,6 +156,26 @@ def main() -> None:
                                            {"$repeat": [{"ref": 0}, 8193]}]], "declarations": "synthetic",
                   "outcome": outcome(lambda: validate_starting_declarations(
                       wide, NAMESPACE, "1.0.0", declarations_of(SYNTHETIC_DECLARATIONS)))})
+    # test_srd_advancement's advancement policies (lane 1 test audit, P6), whole documents through
+    # `validate_plan_state` on the SRD manifest: complete, then an empty timing, a milestone or XP
+    # method without its sources, and a starting level past the maximum.
+    for fault in (None, "empty", "milestones", "xp_sources", "range"):
+        policy = {"method": "fixed", "starting_level": 1, "maximum_level": 1, "recipients": "whole_party",
+                  "timing": "No level-ups.", "allocation": "The party remains at its declared level."}
+        if fault == "empty":
+            policy["timing"] = ""
+        elif fault == "milestones":
+            policy["method"] = "milestone"
+        elif fault == "xp_sources":
+            policy["method"] = "xp"
+        elif fault == "range":
+            policy["starting_level"] = 5
+        document = {"initial_state": {"mechanics": [
+            {"namespace": srd.package_id, "key": "state", "value": {"advancement": policy}}]}}
+        result = outcome(lambda: validate_plan_state(document, srd))
+        assert (result == ["ok"]) is (fault is None), (fault, result)
+        cases.append({"plan": None, "document": document, "edits": [], "declarations": "srd_plan_state",
+                      "outcome": result})
     vectors = {"python": sys.version.split()[0], "srd": SRD, "namespace": NAMESPACE, "synthetic_plan": SYNTHETIC_PLAN,
                "declarations": {"synthetic": SYNTHETIC_DECLARATIONS, **EXTRA_DECLARATIONS}, "cases": cases}
     OUTPUT.write_text(json.dumps(vectors, ensure_ascii=True, separators=(",", ":")) + "\n", encoding="utf-8",
