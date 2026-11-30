@@ -478,7 +478,9 @@ def manifest_vectors(key, other):
 
 
 class ScriptedResponse:
-    def __init__(self, script, cancel):
+    def __init__(self, script, cancel, transport=None):
+        self._transport = transport
+        self._hold_at = script.get("hold_at")
         self.headers = Message()
         for name, value in script.get("headers", []):
             self.headers[name] = value
@@ -495,6 +497,10 @@ class ScriptedResponse:
         self._reads += 1
         if self._cancel_at == index:
             self._cancel.set()
+        if self._hold_at == index:
+            # Held here until the scenario releases it: the read is in flight meanwhile.
+            self._transport.entered.set()
+            assert self._transport.gate.wait(30), "held read was never released"
         if self._fail_at == index:
             raise ConnectionResetError("dropped")
         if not self._chunks:
@@ -512,6 +518,9 @@ class ScriptedTransport:
         self.scripts = scripts
         self.opened = []
         self.reads = []
+        # A script's `hold_at` read waits on `gate` after setting `entered`.
+        self.entered = threading.Event()
+        self.gate = threading.Event()
 
     @contextlib.contextmanager
     def open(self, url, cancel=None):
@@ -521,7 +530,7 @@ class ScriptedTransport:
             raise UpdateError("service_unavailable", "The official release service is unavailable. Try again later.")
         if "open_error" in script:
             raise UpdateError(*script["open_error"])
-        response = ScriptedResponse(script, cancel)
+        response = ScriptedResponse(script, cancel, self)
         try:
             yield response
         finally:
