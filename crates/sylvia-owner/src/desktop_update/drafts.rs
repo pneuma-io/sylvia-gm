@@ -2,7 +2,7 @@
 //! `application/desktop_update/drafts.py`.
 
 use super::manifest::{bounded_json, canonical_bytes, MANIFEST_LIMIT};
-use super::storage::{atomic_receipt, checked_file, directory_identity, operation_id, Identity};
+use super::storage::{checked_file, directory_identity, operation_id, Identity};
 use super::update_error;
 use serde_json::json;
 use std::collections::HashSet;
@@ -141,7 +141,7 @@ impl DraftStore {
     pub fn save(&self, value: &Json) -> CodedResult<Json> {
         self.check()?;
         validate_drafts(value)?;
-        atomic_receipt(&self.path, value)?;
+        super::faults::receipt("drafts.atomic_receipt", &self.path, value)?;
         Ok(json!({"status": "saved"}))
     }
 }

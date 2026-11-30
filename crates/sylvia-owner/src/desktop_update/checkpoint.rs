@@ -2,10 +2,9 @@
 //! update, and its explicit, resumable restore.
 
 use super::manifest::{bounded_json, canonical_bytes, PayloadFile, Version, MANIFEST_LIMIT};
-use super::replacement::{copy_file, file_matches};
+use super::replacement::file_matches;
 use super::storage::{
-    atomic_receipt, checked_file, directory_identity, ensure_directory, operation_id, os_error, present,
-    Identity,
+    checked_file, directory_identity, ensure_directory, operation_id, os_error, present, Identity,
 };
 use super::update_error;
 use crate::util::uuid4_hex;
@@ -281,7 +280,7 @@ impl DataCheckpoint {
                 ));
             }
             let row = fingerprint(&config)?;
-            copy_file(&config, &self.root.join(&row.path), &row)?;
+            super::faults::copy("checkpoint.copy", &config, &self.root.join(&row.path), &row)?;
             config_row = Some(row);
         }
         let mut value = JsonMap::new();
@@ -292,7 +291,11 @@ impl DataCheckpoint {
         value.insert("config".into(), config_row.as_ref().map_or(Json::Null, record));
         value.insert("schema_version".into(), schema_version.into());
         value.insert("schema_sha256".into(), schema_sha256.into());
-        atomic_receipt(&self.root.join("checkpoint.json"), &Json::Object(value))
+        super::faults::receipt(
+            "checkpoint.atomic_receipt",
+            &self.root.join("checkpoint.json"),
+            &Json::Object(value),
+        )
     }
 
     /// `_load(expected_storage_compatibility=)`: the checkpoint receipt, with the retained
@@ -461,7 +464,7 @@ impl DataCheckpoint {
                     before.insert((*key).into(), value);
                 }
                 row.insert("before".into(), Json::Object(before));
-                atomic_receipt(&receipt, &Json::Object(row.clone()))?;
+                super::faults::receipt("checkpoint.atomic_receipt", &receipt, &Json::Object(row.clone()))?;
                 (generation, row)
             }
         };
@@ -515,7 +518,7 @@ impl DataCheckpoint {
             if !file_matches(target, &original)? {
                 return Err(changed());
             }
-            std::fs::rename(target, &saved).map_err(|error| os_error(&error))?;
+            super::faults::rename("checkpoint.replace", target, &saved)?;
         }
         for key in ["database", "config"] {
             let Some(record) = desired(key) else { continue };
@@ -524,14 +527,14 @@ impl DataCheckpoint {
                 continue;
             }
             let temporary = self.root.join("restore-payload").join(uuid4_hex()).join(&record.path);
-            copy_file(&self.root.join(&record.path), &temporary, &record)?;
+            super::faults::copy("checkpoint.copy", &self.root.join(&record.path), &temporary, &record)?;
             self.check()?;
             if !processes_exited()? || present(target) {
                 return Err(update_error("checkpoint_changed", "The intended restore location changed."));
             }
-            std::fs::rename(&temporary, target).map_err(|error| os_error(&error))?;
+            super::faults::rename("checkpoint.replace", &temporary, target)?;
         }
         row.insert("phase".into(), restore_phase::RESTORED.into());
-        atomic_receipt(&receipt, &Json::Object(row))
+        super::faults::receipt("checkpoint.atomic_receipt", &receipt, &Json::Object(row))
     }
 }

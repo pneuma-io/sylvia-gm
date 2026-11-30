@@ -1,0 +1,135 @@
+{
+  "name": "webui-upload-aggregate",
+  "description": "A Builder upload whose file part fits the 48 MiB aggregate but whose params after it take the total over (test_webui_upload_bounds.py): refused with 413 before the owner is asked, with no upload folder left in the data folder; the params-first order is refused the same way; then Stop.",
+  "webui": true,
+  "frontend_files": true,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "date",
+      "server"
+    ],
+    "scrub": [
+      {
+        "pattern": "sylvia_webui_<port>=[A-Za-z0-9_-]{43}",
+        "with": "sylvia_webui_<port>=<session>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ]
+  },
+  "steps": [
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Sec-Fetch-Site",
+            "none"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "navigate"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "document"
+          ]
+        ]
+      },
+      "save_cookie": true
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "multipart": [
+          {
+            "name": "file",
+            "filename": "selected.txt",
+            "repeat": 50331632
+          },
+          {
+            "name": "params",
+            "content": "{\"padding\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+          }
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "multipart": [
+          {
+            "name": "params",
+            "content": "{\"padding\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+          },
+          {
+            "name": "file",
+            "filename": "selected.txt",
+            "repeat": 50331632
+          }
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {}
+      }
+    }
+  ]
+}

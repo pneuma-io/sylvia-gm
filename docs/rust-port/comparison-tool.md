@@ -206,7 +206,8 @@ session can send what a browser never would:
 - `"save": {"name": "/json/result/..."}` keeps a value from the recorded response, as an owner
   step's `save` does; the pointer is into the recorded response (`status`, `headers`, `json`).
 - `${origin}` and `${authority}` are what the browser sends as Origin and Host; `${address}` is
-  where the host listens. `"save_cookie": true` keeps the cookies a response sets as `${cookie}`.
+  where the host listens. `"save_cookie": true` keeps the cookies a response sets as `${cookie}`. `"save_cookie_as": "name"` also keeps
+  them as `${name}`, for a session holding two sign-ins at once.
 
 **Frontend files.** Both hosts serve the checkout's `src-tauri/frontend`, so a frontend file's
 content is not port behaviour, and recording it would make every WebUI recording stale on any

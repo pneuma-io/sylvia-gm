@@ -1,0 +1,1967 @@
+{
+  "name": "webui-remote-guards",
+  "description": "The WebUI host in private HTTPS mode against spoofing (test_webui_private_proxy.py): two sign-ins, one signed out while the other stays; a wrong Host or Origin, a missing control header and cross-site requests refused on every private control and on sign-in, without a cookie; forwarded headers and a loopback cookie refused; duplicate Host or Origin refused; after a minute, an oversized sign-in body (413), malformed and wrong keys, and the attempt budget ignoring a forwarded address (429); after another minute a sign-in works, and Stop.",
+  "webui": true,
+  "frontend_files": true,
+  "webui_remote": {
+    "origin": "https://node.tail1.ts.net",
+    "key": "remote-access-key-for-the-comparison-session-0123456789"
+  },
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "date",
+      "server"
+    ],
+    "scrub": [
+      {
+        "pattern": "__Host-sylvia_webui=[A-Za-z0-9_-]{43}",
+        "with": "__Host-sylvia_webui=<session>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ]
+  },
+  "steps": [
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      },
+      "save_cookie_as": "cookie_a"
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      },
+      "save_cookie_as": "cookie_b",
+      "save_cookie": true
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_a}"
+          ]
+        ],
+        "json": {}
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.js",
+        "headers": [
+          [
+            "Cookie",
+            "${cookie_a}"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.js",
+        "headers": [
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Host",
+            "127.0.0.1:8000"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "Host",
+            "127.0.0.1:8000"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Host",
+            "127.0.0.1:8000"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Host",
+            "127.0.0.1:8000"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Host",
+            "127.0.0.1:8000"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Host",
+            "node.tail1.ts.net.evil.invalid"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "Host",
+            "node.tail1.ts.net.evil.invalid"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Host",
+            "node.tail1.ts.net.evil.invalid"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Host",
+            "node.tail1.ts.net.evil.invalid"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Host",
+            "node.tail1.ts.net.evil.invalid"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://other.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://other.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://other.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://other.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://other.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "http://node.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "http://node.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "http://node.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "http://node.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "http://node.tail1.ts.net"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "null"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "null"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "null"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "null"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "null"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://node.tail1.ts.net:8443"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://node.tail1.ts.net:8443"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://node.tail1.ts.net:8443"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://node.tail1.ts.net:8443"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Origin",
+            "https://node.tail1.ts.net:8443"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "same-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/logout",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "same-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "same-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "same-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/upload/builder",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie_b}"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "same-site"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Forwarded",
+            "host=\"node.tail1.ts.net\";proto=https"
+          ],
+          [
+            "X-Forwarded-Host",
+            "node.tail1.ts.net"
+          ],
+          [
+            "X-Forwarded-Proto",
+            "https"
+          ],
+          [
+            "X-Forwarded-For",
+            "100.64.0.1"
+          ],
+          [
+            "Tailscale-User-Login",
+            "owner@example.test"
+          ],
+          [
+            "Cookie",
+            "sylvia_webui_0=spoofed-session-value; __Host-sylvia_webui=spoofed-session-value"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Host",
+            "${address}"
+          ],
+          [
+            "Forwarded",
+            "host=\"node.tail1.ts.net\";proto=https"
+          ],
+          [
+            "X-Forwarded-Host",
+            "node.tail1.ts.net"
+          ],
+          [
+            "X-Forwarded-Proto",
+            "https"
+          ],
+          [
+            "X-Forwarded-For",
+            "100.64.0.1"
+          ],
+          [
+            "Tailscale-User-Login",
+            "owner@example.test"
+          ],
+          [
+            "Cookie",
+            "sylvia_webui_0=spoofed-session-value; __Host-sylvia_webui=spoofed-session-value"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Forwarded",
+            "host=\"node.tail1.ts.net\";proto=https"
+          ],
+          [
+            "X-Forwarded-Host",
+            "node.tail1.ts.net"
+          ],
+          [
+            "X-Forwarded-Proto",
+            "https"
+          ],
+          [
+            "X-Forwarded-For",
+            "100.64.0.1"
+          ],
+          [
+            "Tailscale-User-Login",
+            "owner@example.test"
+          ],
+          [
+            "Cookie",
+            "sylvia_webui_0=spoofed-session-value; __Host-sylvia_webui=spoofed-session-value"
+          ]
+        ],
+        "json": {}
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "navigate"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "document"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "same-site"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "no-cors"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "iframe"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Sec-Fetch-Site",
+            "cross-site"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "no-cors"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "iframe"
+          ]
+        ]
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Host",
+            "${authority}"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Host",
+            "${authority}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Origin",
+            "${origin}"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "sleep_s": 61
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {
+          "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "text": "[]"
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "text": "null"
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {
+          "key": 1
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {
+          "key": "incorrect"
+        }
+      }
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "X-Forwarded-For",
+            "another-ip"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      }
+    },
+    {
+      "sleep_s": 61
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/auth/login",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "json": {
+          "key": "remote-access-key-for-the-comparison-session-0123456789"
+        }
+      },
+      "save_cookie": true
+    },
+    {
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {}
+      }
+    }
+  ]
+}

@@ -35,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import generate_preparation_vectors as prep  # noqa: E402
+import fault_plan  # noqa: E402
 
 from sylvia_gm import __release_channel__, __version__  # noqa: E402
 from sylvia_gm.application.desktop_update import helper, installed, preparation, service  # noqa: E402
@@ -324,10 +325,20 @@ def run(scenario):
             return PreparedUpdate(data, live, OP, attempt, current=current, target=TARGET,
                                   distribution=distribution, verify=prep.RING.verify, **kwargs)
 
+        disarm = fault_plan.arm([])
         for op in scenario["ops"]:
             name = op["op"]
             recorder.events = []
             extra = {}
+            if name == "files":
+                results.append({"op": name, "result": {"ok": prep.listing(folder)}, "events": []})
+                continue
+            if name in ("fault", "clear_faults"):
+                disarm()
+                if name == "fault":
+                    disarm = fault_plan.arm(fault_plan.resolve(op["faults"], folder))
+                results.append({"op": name, "result": {"ok": None}, "events": []})
+                continue
             if name == "new":
                 def make():
                     state["prepared"] = new_prepared()
@@ -415,10 +426,12 @@ def run(scenario):
             else:
                 raise ValueError(name)
             results.append({"op": name, "result": result, "events": recorder.events, **extra})
+        disarm()
         if state["lock"] is not None:
             state["lock"].close()
         files = prep.listing(folder)
     finally:
+        fault_plan.arm([])
         shutil.rmtree(folder)
     return prep.record(results, files)
 
@@ -456,6 +469,54 @@ def scenarios():
            "ops": [*armed, {"op": "helper_apply", "launch": "exit"},
                    {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY},
                    {"op": "helper_recover", "choice": "Keep current data", "identity": OLD_IDENTITY}]}
+    # The test audit's retirement faults (test_desktop_update_installed_retirement.py): the installed
+    # copy's old-only file is retired into the attempt folder by a verified copy, then unlinked.
+    stage = f"data/.application-updates/{OP}/attempts/{prep.ATTEMPT}"
+    old_only = f"{LIVE_NAME}/licenses/OLD-ONLY.md"
+    retained = f"{stage}/retired/licenses/OLD-ONLY.md"
+    keep = {"op": "recovery_rollback", "choice": "Keep current data"}
+    def retirement(name, faults, ops):
+        return {"name": f"installed fault: {name}", "distribution": "installed", "tree": encoded(installed_tree()),
+                "ops": [{"op": "new"}, {"op": "prepare"}, *([{"op": "fault", "faults": faults}] if faults else []),
+                        *ops]}
+    # Another volume: a rename from the installed copy into the attempt folder would fail with EXDEV.
+    yield retirement("retirement and rollback across volumes",
+                     [{"point": "installed.replace", "source": LIVE_NAME, "target": stage, "error": "exdev"}],
+                     [{"op": "apply"}, {"op": "apply"}, keep, keep, {"op": "recovery_verify"}, {"op": "files"}])
+    yield retirement("the source unlink fails once after the retained copy",
+                     [{"point": "installed.unlink", "target": old_only, "exact": True, "times": 1,
+                       "error": "permission"}],
+                     [{"op": "apply"}, {"op": "files"}, {"op": "apply"}, {"op": "files"}])
+    yield retirement("the source changes right after the verified copy",
+                     [{"point": "installed.replace", "target": retained, "exact": True,
+                       "after_write": [old_only, "manual change after verified copy"]}],
+                     [{"op": "apply"}, {"op": "files"}])
+    yield retirement("an existing retained manual file is kept", [],
+                     [{"op": "write", "path": retained, "b64": prep.b64(b"manual retained file")},
+                      {"op": "apply"}, {"op": "files"}])
+    yield retirement("no recovery space before the retirement copy",
+                     [{"point": "installed.disk_free", "target": stage, "exact": True, "free": 0}],
+                     [{"op": "apply"}, {"op": "files"}])
+    yield retirement("the retirement copy is interrupted once",
+                     [{"point": "installed.copy", "source": old_only, "exact": True, "times": 1,
+                       "partial": "partial copy"}],
+                     [{"op": "apply"}, {"op": "files"}, {"op": "clear_faults"}, {"op": "apply"}, {"op": "files"}])
+    # test_desktop_update_recovery_phase_gap.py: the global phase save fails (disk_full) between selecting a
+    # recovery start and saving rollback_awaiting_restart; the helper reports it, and an explicit retry runs
+    # the whole start again with its own acknowledgement.
+    for choice in ("Keep current data", "Restore pre-update data"):
+        yield {"name": f"portable: a failed phase save before the recovery restart ({choice})",
+               "tree": encoded(prep.base_tree()),
+               "ops": [*armed, {"op": "helper_apply", "launch": "exit"},
+                       {"op": "fault", "faults": [{"point": "storage.save", "target": "app/isolated-data", "phase":
+                                                   "rollback_awaiting_restart", "times": 1, "error": "update",
+                                                   "code": "disk_full",
+                                                   "message": "Injected between selection and global phase save"}]},
+                       {"op": "helper_recover", "choice": choice, "identity": OLD_IDENTITY},
+                       {"op": "remember_nonce"}, {"op": "files"}, {"op": "clear_faults"},
+                       {"op": "helper_recover", "choice": choice, "identity": OLD_IDENTITY},
+                       {"op": "helper_recover", "choice": choice, "identity": OLD_IDENTITY, "nonce": "current"},
+                       {"op": "remember_nonce"}, {"op": "files"}]}
     for field, value in [("Publisher", "another publisher"), ("InstallLocation", "C:/another-copy"),
                          ("ProductLocation", "C:/another-copy"), ("DisplayVersion", "0.4.1-99"),
                          ("UninstallString", "msiexec /x unrelated"), ("MainBinaryName", "another.exe"),
@@ -471,6 +532,35 @@ def scenarios():
     yield {"name": "installed: a zero exit with missing files is not success", "distribution": "installed",
            "tree": encoded(installed_tree()), "installer": ["registry-only"],
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}]}
+    # test_desktop_update_installed_preservation.py: the installed copy keeps newer data, settings and
+    # drafts through a partial installer, its retry and the rollbacks; the old installer never runs before
+    # the data it needs is established.
+    settings = [{"op": "write", "path": "data/config.yaml", "b64": prep.b64(b"fictional-provider: none\n")},
+                {"op": "write", "path": "data/.desktop-drafts.json", "b64": prep.b64(b'{"drafts": "original"}\n')}]
+    newer = [{"op": "write", "path": "data/config.yaml", "b64": prep.b64(b"fictional-provider: still-none\n")},
+             {"op": "write", "path": "data/.desktop-drafts.json", "b64": prep.b64(b'{"drafts": "newer"}\n')}]
+    keep_choice = {"op": "recovery_rollback", "choice": "Keep current data"}
+    restore_choice = {"op": "recovery_rollback", "choice": "Restore pre-update data"}
+    yield {"name": "installed fault: a partial installer retried, then a compatible rollback keeps newer data",
+           "distribution": "installed", "tree": encoded(installed_tree()), "installer": ["partial"],
+           "ops": [*settings, {"op": "new"}, {"op": "prepare"}, {"op": "save_phase", "phase": "closing"},
+                   {"op": "apply"}, {"op": "files"}, {"op": "apply"}, *newer, keep_choice, keep_choice,
+                   {"op": "files"}]}
+    for field in ("InstallLocation", "ProductLocation", "UninstallString"):
+        yield {"name": f"installed fault: {field} changed after a partial apply cannot retarget the retry",
+               "distribution": "installed", "tree": encoded(installed_tree()), "installer": ["partial"],
+               "ops": [*settings, {"op": "new"}, {"op": "prepare"}, {"op": "save_phase", "phase": "closing"},
+                       {"op": "apply"}, {"op": "registry", "field": field, "value": "C:/another-fictional-copy"},
+                       {"op": "apply"}, {"op": "files"}]}
+    yield {"name": "installed fault: a failed data restore never runs the old installer, then retries",
+           "distribution": "installed", "tree": encoded(installed_tree()),
+           "ops": [*settings, {"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   {"op": "write", "path": "data/authority.sqlite3", "b64": prep.b64(prep.NEWER_DATABASE)}, *newer,
+                   keep_choice,
+                   {"op": "fault", "faults": [{"point": "checkpoint.replace", "target": "data/config.yaml",
+                                               "exact": True, "error": "permission"}]},
+                   restore_choice, {"op": "files"}, {"op": "clear_faults"}, restore_choice, restore_choice,
+                   {"op": "files"}]}
     base = f"data/.application-updates/{OP}"
     yield {"name": "installed: a tampered retained installer", "distribution": "installed",
            "tree": encoded({**installed_tree(), f"{base}/previous-installer/artifact.verified": b"tampered"}),

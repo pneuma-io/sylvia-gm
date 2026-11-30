@@ -126,6 +126,10 @@ pub struct Step {
     /// Keep the cookies this response sets as `${cookie}`.
     #[serde(default)]
     pub save_cookie: bool,
+    /// Also keep the cookies this response sets under this name, for a session that holds two
+    /// sign-ins at once.
+    #[serde(default)]
+    pub save_cookie_as: Option<String>,
     /// WebUI sessions: what the response must hold, as JSON pointers into the recorded response
     /// (`/status`, `/json/error/code`, ...) and their values. A mismatch is recorded as
     /// `expect_failed`, which fails `browse`.
@@ -792,6 +796,9 @@ fn run_webui_steps(
         bodies.insert(id.clone(), response.body.clone());
         if step.save_cookie {
             variables.insert("cookie".into(), crate::webui::cookies(&response).into());
+        }
+        if let Some(name) = &step.save_cookie_as {
+            variables.insert(name.clone(), crate::webui::cookies(&response).into());
         }
         let mut stop = None;
         for (name, pointer) in &step.save {

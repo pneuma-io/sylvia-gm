@@ -21,6 +21,7 @@ and is retired with the Python source.
 from __future__ import annotations
 
 import base64
+import os
 import hashlib
 import io
 import json
@@ -35,6 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(HERE))
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat  # noqa: E402
@@ -56,6 +58,7 @@ from sylvia_gm.application.desktop_update.startup import authorize_startup  # no
 from sylvia_gm.application.desktop_update.recovery import RecoveryOperation  # noqa: E402
 from sylvia_gm.application.desktop_update.recovery_service import RecoveryService  # noqa: E402
 from sylvia_gm.portable_artifact import ENTRY_MANIFEST, REQUIRED_PAYLOADS  # noqa: E402
+import fault_plan  # noqa: E402
 
 OUTPUT = HERE / "preparation_vectors.json"
 KEY_ID = "prep-key"
@@ -190,6 +193,17 @@ def base_tree(*, live_extra=(), new_extra=("licenses/NEW-NOTICE.md",), new_drop=
     return tree
 
 
+def make_alias(link, target):
+    """A directory alias, as test_desktop_update_path_safety.py makes one: a junction on Windows, a
+    symbolic link elsewhere."""
+    target.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import subprocess
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, check=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 def outcome(call):
     try:
         return {"ok": call()}
@@ -243,6 +257,10 @@ def alias(value):
 def record(results, files):
     aliased_results, aliased_files = alias([normalize(results), normalize(files)])
     aliased_files.sort(key=lambda row: row[0])
+    # A `files` step's listing too: it was sorted by real names, which may be random.
+    for result in aliased_results:
+        if result.get("op") == "files":
+            result["result"]["ok"].sort(key=lambda row: row[0])
     return {"results": aliased_results, "files": aliased_files}
 
 
@@ -265,9 +283,28 @@ def run(scenario):
         def backup(target):
             shutil.copyfile(folder / "backup-source.sqlite3", target)
 
+        disarm = fault_plan.arm([])
         for op in scenario["ops"]:
             name = op["op"]
-            if name == "new":
+            if name == "fault":
+                disarm()
+                disarm = fault_plan.arm(fault_plan.resolve(op["faults"], folder))
+                result = {"ok": None}
+            elif name == "clear_faults":
+                disarm()
+                result = {"ok": None}
+            elif name == "files":
+                result = {"ok": listing(folder)}
+            elif name == "alias":
+                make_alias(folder / op["link"], folder / op["target"])
+                result = {"ok": None}
+            elif name == "hard_link":
+                link = folder / op["link"]
+                if link.exists():
+                    link.unlink()
+                os.link(folder / op["source"], link)
+                result = {"ok": None}
+            elif name == "new":
                 def make():
                     state["prepared"] = PreparedUpdate(
                         Path(str(data).replace("isolated-data", op["data"])) if "data" in op else data, live, OP,
@@ -276,7 +313,10 @@ def run(scenario):
                     return None
                 result = outcome(make)
             elif name == "prepare":
-                result = outcome(lambda: state["prepared"].prepare(backup, quiet))
+                def failing_backup(_target):
+                    raise OSError("controlled backup failure")
+                result = outcome(lambda: state["prepared"].prepare(
+                    failing_backup if op.get("backup_error") else backup, quiet))
             elif name == "require_selected":
                 result = outcome(lambda: state["prepared"].require_selected())
             elif name == "apply":
@@ -410,8 +450,10 @@ def run(scenario):
             else:
                 raise ValueError(name)
             results.append({"op": name, "result": result})
+        disarm()
         files = listing(folder)
     finally:
+        fault_plan.arm([])
         shutil.rmtree(folder)
     return record(results, files)
 
@@ -615,6 +657,188 @@ def scenarios():
     yield {"name": "an apply resumed after an interruption", "tree": encoded(base_tree()),
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "save_phase", "phase": "applying"},
                    {"op": "delete", "path": "app/licenses/OLD-NOTICE.md"}, {"op": "apply"}]}
+
+    # The test audit's fault scenarios (test_desktop_update_replacement.py), through the test-only
+    # fault plan (fault_plan.py here, desktop_update::faults in Rust).
+    for completed in (0, 1, 3, 9):
+        yield {"name": f"fault: apply acknowledgement lost after {completed} files, then resumed",
+               "tree": encoded(base_tree()),
+               "ops": [{"op": "new"}, {"op": "prepare"},
+                       {"op": "fault", "faults": [{"point": "replacement.replace", "target": "app",
+                                                    "pass": completed}]},
+                       {"op": "apply"}, {"op": "files"}, {"op": "clear_faults"}, {"op": "new"},
+                       {"op": "apply"}, {"op": "require_selected"}]}
+
+    # test_desktop_update_replacement.py: a mixed update (two new-only files, one old-only)
+    # rolled back from each partial boundary of its apply, through recovery keeping data.
+    stage = f"app/isolated-data/.application-updates/{OP}/attempts/{ATTEMPT}"
+    mixed = encoded(base_tree(new_extra=("licenses/NEW-NOTICE.md", "new/nested.lib", "z-added.exe")))
+    keep = {"op": "recovery_rollback", "choice": "Keep current data"}
+    rolled_back = [{"op": "new"}, {"op": "recovery_new"}, keep, keep, {"op": "files"}]
+    boundaries = {
+        "before the first new-only file": {"point": "replacement.replace", "target": "app/new/nested.lib",
+                                           "exact": True},
+        "after the first new-only file": {"point": "replacement.replace", "target": "app/new/nested.lib",
+                                          "exact": True, "late": True},
+        "before the second new-only file": {"point": "replacement.replace", "target": "app/z-added.exe",
+                                            "exact": True},
+        "after the second new-only file": {"point": "replacement.replace", "target": "app/z-added.exe",
+                                           "exact": True, "late": True},
+        "after retiring the old-only file": {"point": "replacement.replace", "source": "app/licenses/OLD-NOTICE.md",
+                                             "exact": True, "late": True},
+    }
+    yield {"name": "fault: mixed rollback, prepared only", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, *rolled_back]}
+    for boundary, fault in boundaries.items():
+        yield {"name": f"fault: mixed rollback, interrupted {boundary}", "tree": mixed,
+               "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "fault", "faults": [fault]}, {"op": "apply"},
+                       {"op": "files"}, {"op": "clear_faults"}, *rolled_back]}
+    yield {"name": "fault: mixed rollback, complete", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *rolled_back]}
+    # A rollback whose retention of a new-only file loses its acknowledgement, then resumes.
+    yield {"name": "fault: new-only rollback interrupted after retaining a file", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "recovery_new"},
+                   {"op": "fault", "faults": [{"point": "replacement.replace",
+                                               "target": f"{stage}/failed-new/new/nested.lib",
+                                               "exact": True, "late": True}]},
+                   keep, {"op": "files"}, {"op": "clear_faults"}, *rolled_back]}
+    # A changed backup is never used; a missing or changed new-only file is never assumed absent.
+    yield {"name": "fault: changed backup refused for rollback", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   {"op": "write", "path": f"{stage}/previous/sylvia-gm-owner.exe", "b64": b64(b"swapped backup")},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+    yield {"name": "fault: new-only file missing from the live copy after apply", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "delete", "path": "app/z-added.exe"},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+    yield {"name": "fault: new-only file missing from the staged copy before apply", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "delete", "path": f"{stage}/prepared/z-added.exe"},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+    yield {"name": "fault: new-only file changed in the staged copy before apply", "tree": mixed,
+           "ops": [{"op": "new"}, {"op": "prepare"},
+                   {"op": "write", "path": f"{stage}/prepared/z-added.exe", "b64": b64(b"manual change")},
+                   {"op": "recovery_new"}, keep, {"op": "files"}]}
+
+    # test_desktop_update_checkpoint.py: a data restore interrupted before the settings are published
+    # resumes its saved phases; settings changed by hand meanwhile are never overwritten.
+    config = "app/isolated-data/config.yaml"
+    database = "app/isolated-data/authority.sqlite3"
+    restore = {"op": "recovery_rollback", "choice": "Restore pre-update data"}
+    newer = [{"op": "write", "path": database, "b64": b64(NEWER_DATABASE)},
+             {"op": "write", "path": config, "b64": b64(b"post-checkpoint settings\n")}]
+    publish_fault = {"op": "fault", "faults": [{"point": "checkpoint.replace", "target": config, "exact": True}]}
+    yield {"name": "fault: interrupted restore resumes its saved phases", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"}, publish_fault,
+                   restore, {"op": "files"}, {"op": "clear_faults"}, {"op": "new"}, {"op": "recovery_new"}, restore,
+                   {"op": "recovery_inspect"}, {"op": "files"}]}
+    yield {"name": "fault: settings changed by hand during an interrupted restore are kept", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"}, publish_fault,
+                   restore, {"op": "clear_faults"},
+                   {"op": "write", "path": config, "b64": b64(b"independent manual recovery settings\n")},
+                   {"op": "new"}, {"op": "recovery_new"}, restore, {"op": "files"}]}
+    # test_desktop_update_preparation.py: a failed backup leaves the attempt retryable with a fresh one.
+    yield {"name": "fault: a failed backup is retried as a fresh attempt", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare", "backup_error": True}, {"op": "files"},
+                   {"op": "new", "attempt": "b" * 32}, {"op": "prepare"}, {"op": "require_selected"},
+                   {"op": "new"}, {"op": "require_selected"}]}
+    # test_desktop_update_recovery.py: the data restore succeeds, then the binary rollback fails; the
+    # same choice retries, another choice is refused, and the retained data is kept.
+    yield {"name": "fault: a binary rollback failure after the data restore retries the same choice",
+           "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"},
+                   {"op": "fault", "faults": [{"point": "replacement.rollback", "target": "app"}]}, restore,
+                   {"op": "files"}, {"op": "recovery_rollback", "choice": "Keep current data"}, {"op": "clear_faults"},
+                   restore, {"op": "recovery_inspect"}, {"op": "files"}]}
+    # test_desktop_update_recovery.py: an exit just after retaining the current database or settings,
+    # or after publishing the restored database; a fresh process inspects and resumes the restore.
+    for boundary, fault in [
+        ("the database retained", {"point": "checkpoint.replace", "source": database, "exact": True, "late": True}),
+        ("the settings retained", {"point": "checkpoint.replace", "source": config, "exact": True, "late": True}),
+        ("the database published", {"point": "checkpoint.replace", "target": database, "exact": True, "late": True}),
+    ]:
+        yield {"name": f"fault: recovery resumes after an exit with {boundary}", "tree": encoded(base_tree()),
+               "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, *newer, {"op": "recovery_new"},
+                       {"op": "fault", "faults": [fault]}, restore, {"op": "files"}, {"op": "clear_faults"},
+                       {"op": "new"}, {"op": "recovery_new"}, {"op": "recovery_inspect"}, {"op": "service_state"},
+                       {"op": "recovery_rollback", "choice": "Keep current data"}, restore, {"op": "recovery_inspect"},
+                       {"op": "files"}]}
+
+    # test_desktop_update_crash_recovery.py: an interruption at each publication point of an apply or a
+    # rollback, then a fresh process resumes. Python's test ends a child process there (os._exit); here a
+    # failure at the same point stands in for it, and the fresh objects resume from the files left.
+    journal = f"{stage}/replacement.json"
+    def publication(target, *, late, phase=None, point="replacement.replace"):
+        fault = {"point": point, "target": target, "exact": True, "late": late}
+        if phase:
+            fault["phase"] = phase
+        return fault
+    crash_points = [
+        ("apply", "the live executable, before", publication("app/Sylvia GM.exe", late=False)),
+        ("apply", "the live executable, after", publication("app/Sylvia GM.exe", late=True)),
+        ("apply", "a new-only file, after", publication("app/new/nested.lib", late=True)),
+        ("apply", "the retired old-only file, after",
+         publication(f"{stage}/retired/licenses/OLD-NOTICE.md", late=True)),
+        ("apply", "the journal, before", publication(journal, late=False, phase="awaiting_restart",
+                                                     point="replacement.atomic_receipt")),
+        ("apply", "the journal, after", publication(journal, late=True, phase="awaiting_restart",
+                                                    point="replacement.atomic_receipt")),
+        ("rollback", "the live executable, after", publication("app/Sylvia GM.exe", late=True)),
+        ("rollback", "a retained new-only file, after",
+         publication(f"{stage}/failed-new/new/nested.lib", late=True)),
+        ("rollback", "the journal, before", publication(journal, late=False, phase="rolled_back",
+                                                        point="replacement.atomic_receipt")),
+        ("rollback", "the journal, after", publication(journal, late=True, phase="rolled_back",
+                                                       point="replacement.atomic_receipt")),
+    ]
+    resume_rollback = [{"op": "new"}, {"op": "recovery_new"}, keep, keep, {"op": "files"}]
+    for action, where, fault in crash_points:
+        interrupted = ([{"op": "fault", "faults": [fault]}, {"op": "apply"}] if action == "apply" else
+                       [{"op": "apply"}, {"op": "recovery_new"}, {"op": "fault", "faults": [fault]}, keep])
+        resumed = ([{"op": "new"}, {"op": "apply"}, {"op": "apply"}, {"op": "files"}] if action == "apply" else [])
+        yield {"name": f"fault: {action} interrupted at {where}, then resumed", "tree": mixed,
+               "ops": [{"op": "new"}, {"op": "prepare"}, *interrupted, {"op": "files"}, {"op": "clear_faults"},
+                       *resumed, *resume_rollback]}
+
+    # test_desktop_update_restart.py: the launch receipt cannot be written (journal_failed); the launch is
+    # never replayed, and the started app's correlated acknowledgement still reconciles it.
+    yield {"name": "fault: a lost launch receipt never replays the launch", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "create_restart", "identity": IDENTITY},
+                   {"op": "fault", "faults": [{"point": "restart.atomic_receipt", "target": f"{stage}/restart.json",
+                                               "exact": True, "phase": "launched", "error": "update",
+                                               "code": "journal_failed",
+                                               "message": "Controlled lost launch acknowledgement"}]},
+                   {"op": "launch"}, {"op": "launch"}, {"op": "clear_faults"}, {"op": "confirm_handshake"},
+                   {"op": "confirmed"}, {"op": "files"}]}
+    # test_desktop_update_retry.py: a new recovery start that fails before its selection is committed never
+    # replaces the selected one; the retry then makes a third generation.
+    old_identity = {**IDENTITY, "version": __version__}
+    yield {"name": "fault: a recovery start interrupted before its selection keeps the selected one",
+           "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "recovery_new"}, keep,
+                   {"op": "recovery_create_restart", "identity": old_identity}, {"op": "recovery_launch"},
+                   {"op": "recovery_retry", "identity": old_identity},
+                   {"op": "fault", "faults": [{"point": "restart.atomic_receipt",
+                                               "target": f"{stage}/rollback-restart.json", "exact": True}]},
+                   {"op": "recovery_retry", "identity": old_identity}, {"op": "files"}, {"op": "clear_faults"},
+                   {"op": "recovery_retry", "identity": old_identity}, {"op": "files"}]}
+
+    # test_desktop_update_path_safety.py: an added file whose new parent folder is an alias is refused
+    # before anything is created outside.
+    aliased = base_tree(new_extra=("licenses/NEW-NOTICE.md", "z-added/newdir/fixture.exe"))
+    aliased["outside/sentinel"] = b"unchanged"
+    yield {"name": "fault: an added file under an aliased parent is refused", "tree": encoded(aliased),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "alias", "link": "app/z-added", "target": "outside"},
+                   {"op": "apply"}, {"op": "files"}]}
+    # test_desktop_update_preparation.py and test_desktop_update_checkpoint.py: the data ownership lock
+    # hard-linked to another file is refused before apply or a restore writes to it.
+    lock = "app/isolated-data/authority.sqlite3.authority-owner.owner.lock"
+    foreign = {**base_tree(), "other-owned-empty-file": b""}
+    yield {"name": "fault: an aliased data ownership lock refuses apply", "tree": encoded(foreign),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "hard_link", "source": "other-owned-empty-file", "link": lock},
+                   {"op": "apply"}, {"op": "files"}]}
+    yield {"name": "fault: an aliased data ownership lock refuses a restore", "tree": encoded(foreign),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   {"op": "write", "path": database, "b64": b64(NEWER_DATABASE)}, {"op": "recovery_new"},
+                   {"op": "hard_link", "source": "other-owned-empty-file", "link": lock}, restore, {"op": "files"}]}
 
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))

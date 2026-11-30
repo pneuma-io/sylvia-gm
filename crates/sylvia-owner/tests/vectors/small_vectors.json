@@ -373,6 +373,86 @@
    }
   }
  ],
+ "draft_write_fault": {
+  "first": {
+   "ok": {
+    "status": "saved"
+   }
+  },
+  "second": {
+   "format_version": 1,
+   "sessions": [
+    {
+     "session_id": "second",
+     "text": "Fictional unsent action",
+     "ooc_text": "Keep private",
+     "ooc_open": true,
+     "questions": [
+      {
+       "question_key": "question-1",
+       "text": "A monk"
+      }
+     ]
+    }
+   ]
+  },
+  "failed": {
+   "error": [
+    "journal_failed",
+    "Controlled disk-full failure"
+   ]
+  },
+  "loaded": {
+   "ok": {
+    "format_version": 1,
+    "sessions": [
+     {
+      "ooc_open": true,
+      "ooc_text": "Keep private",
+      "questions": [
+       {
+        "question_key": "question-1",
+        "text": "A monk"
+       }
+      ],
+      "session_id": "builder-fictional",
+      "text": "Fictional unsent action"
+     }
+    ]
+   }
+  }
+ },
+ "path_safety": {
+  "mkdir through an alias": {
+   "error": [
+    "unsafe_staging",
+    "The update staging folder is unsafe."
+   ]
+  },
+  "copy through an alias": {
+   "error": [
+    "unsafe_staging",
+    "The update staging folder is unsafe."
+   ]
+  },
+  "outside afterwards": [
+   "sentinel"
+  ],
+  "nested owned folder": [
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   }
+  ],
+  "relative path": {
+   "error": [
+    "unsafe_staging",
+    "An absolute update-owned folder is required."
+   ]
+  }
+ },
  "phases": {
   "persistent": [
    "applying",

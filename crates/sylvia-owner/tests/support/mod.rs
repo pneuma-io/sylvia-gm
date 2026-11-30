@@ -266,8 +266,17 @@ pub fn alias(value: &J) -> J {
 pub fn record(results: Vec<J>, files: J) -> J {
     let mut aliased = alias(&json!([normalize(&J::Array(results)), normalize(&files)]));
     let mut files = aliased[1].take();
+    let by_path = |rows: &mut Vec<J>| rows.sort_by(|left, right| left[0].as_str().cmp(&right[0].as_str()));
     if let Some(rows) = files.as_array_mut() {
-        rows.sort_by(|left, right| left[0].as_str().cmp(&right[0].as_str()));
+        by_path(rows);
+    }
+    // A `files` step's listing too: it was sorted by real names, which may be random.
+    for result in aliased[0].as_array_mut().into_iter().flatten() {
+        if result["op"] == "files" {
+            if let Some(rows) = result["result"]["ok"].as_array_mut() {
+                by_path(rows);
+            }
+        }
     }
     json!({"results": aliased[0].take(), "files": files})
 }
@@ -293,4 +302,74 @@ pub fn first_difference(got: &J, expected: &J, path: &str) -> String {
         _ => {}
     }
     format!("{path}: got {got}, expected {expected}")
+}
+
+/// Whether a scenario arms the desktop update's fault plan; such scenarios run only in a build
+/// with the test-only `fault-plan` feature (`docs/rust-port/check.sh` runs them separately).
+pub fn uses_faults(scenario: &J) -> bool {
+    scenario["ops"].as_array().is_some_and(|ops| ops.iter().any(|op| op["op"] == "fault"))
+}
+
+/// A scenario's `fault` and `clear_faults` steps: the plan stays armed until the next of either,
+/// or the end of the scenario.
+#[derive(Default)]
+pub struct FaultSteps {
+    #[cfg(feature = "fault-plan")]
+    armed: Option<sylvia_owner::desktop_update::faults::Armed>,
+}
+
+impl FaultSteps {
+    /// `{"op": "fault", "faults": [...]}`, with paths relative to the scenario's folder.
+    #[allow(unused_variables)]
+    pub fn arm(&mut self, op: &J, root: &Path) -> J {
+        #[cfg(feature = "fault-plan")]
+        {
+            use sylvia_owner::desktop_update::faults::{arm, Fault};
+            self.armed = None;
+            let faults = op["faults"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|value| {
+                    let mut fault: Fault = serde_json::from_value(value.clone()).unwrap();
+                    fault.source = fault.source.map(|path| root.join(path));
+                    fault.target = fault.target.map(|path| root.join(path));
+                    fault.after_write = fault.after_write.map(|(path, text)| (root.join(path), text));
+                    fault
+                })
+                .collect();
+            self.armed = Some(arm(faults));
+        }
+        json!({"ok": null})
+    }
+
+    /// `{"op": "clear_faults"}`.
+    pub fn clear(&mut self) -> J {
+        #[cfg(feature = "fault-plan")]
+        {
+            self.armed = None;
+        }
+        json!({"ok": null})
+    }
+}
+
+/// A directory alias, as the Python generator makes one: a junction on Windows (`mklink /J`), a
+/// symbolic link elsewhere.
+pub fn make_alias(link: &Path, target: &Path) {
+    std::fs::create_dir_all(target).unwrap();
+    #[cfg(windows)]
+    {
+        // `mklink` takes only backslashes.
+        let native = |path: &Path| path.to_string_lossy().replace('/', "\\");
+        let status = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(native(link))
+            .arg(native(target))
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "could not make a junction at {}", link.display());
+    }
+    #[cfg(not(windows))]
+    std::os::unix::fs::symlink(target, link).unwrap();
 }

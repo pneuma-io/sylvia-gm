@@ -388,12 +388,16 @@ fn run(scenario: &J, index: usize) -> J {
     // `remember_nonce`: the current recovery restart's nonce (its folder's name), recorded so that
     // folder is aliased in creation order, and kept for a later stale retry.
     let mut remembered: Option<String> = None;
+    let mut faults = support::FaultSteps::default();
     let mut results = Vec::new();
     for op in scenario["ops"].as_array().unwrap() {
         let name = op["op"].as_str().unwrap();
         recorder.events.lock().unwrap().clear();
         let mut extra: Option<usize> = None;
         let result = match name {
+            "fault" => faults.arm(op, &root),
+            "clear_faults" => faults.clear(),
+            "files" => json!({"ok": listing(&root)}),
             "new" => outcome(
                 PreparedUpdate::new(&data, &live, OP, ATTEMPT, &current, TARGET, &distribution, &ring).map(
                     |made| {
@@ -576,6 +580,9 @@ fn run(scenario: &J, index: usize) -> J {
 fn the_helper_and_the_installed_copy_move_like_python() {
     assert_eq!(vectors()["python"], "3.12.11");
     for (index, scenario) in vectors()["scenarios"].as_array().unwrap().iter().enumerate() {
+        if support::uses_faults(scenario) && !cfg!(feature = "fault-plan") {
+            continue;
+        }
         let got = run(scenario, index);
         assert!(
             got == scenario["recorded"],

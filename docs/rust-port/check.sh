@@ -5,6 +5,8 @@
 #                                            every recorded session for this platform
 #   docs/rust-port/check.sh --record-python  also (re)record every session from the Python
 #                                            owner first; needs the snapshot's .venv
+#   SYLVIA_CHECK_SLOW=1 docs/rust-port/check.sh  also run the sessions that wait minutes on
+#                                            real timers (webui-remote-capacity)
 #
 # Format, lint and test failures fail the script. Session differences do not: they are the
 # port's remaining work, printed one line per session. Report those lines in the pull request.
@@ -38,6 +40,14 @@ fi
 if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'browser-hooks'; then
   echo "the shipped sylvia-owner enables its browser-hooks feature"; exit 1
 fi
+# The desktop update's fault plan (sylvia-owner's `fault-plan`) is test tooling too. Its fault
+# scenarios in the preparation and helper vectors run only in their own build, in target/faults.
+if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'fault-plan'; then
+  echo "the shipped sylvia-owner enables its fault-plan feature"; exit 1
+fi
+echo "== desktop-update fault scenarios (sylvia-owner fault-plan, target/faults)"
+cargo test -p sylvia-owner --features fault-plan --target-dir target/faults \
+  --test preparation_vectors --test helper_vectors --test small_vectors
 
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
@@ -68,8 +78,14 @@ if [ "${1:-}" = "--record-python" ]; then
 fi
 
 echo "== Rust owner against the Python recordings ($platform)"
+# Sessions that wait on real timers for minutes run only with SYLVIA_CHECK_SLOW=1.
+slow_sessions=" webui-remote-capacity "
 for session in "$sessions"/*.session.json; do
   name="$(basename "$session" .session.json)"
+  if [ "${SYLVIA_CHECK_SLOW:-}" != 1 ] && [[ "$slow_sessions" == *" $name "* ]]; then
+    echo "$name: slow, skipped (SYLVIA_CHECK_SLOW=1 runs it)"
+    continue
+  fi
   reference="$recordings/$name.recording.json"
   if [ ! -f "$reference" ]; then
     echo "$name: no $platform recording yet"
