@@ -501,6 +501,22 @@ def scenarios():
                      [{"point": "installed.copy", "source": old_only, "exact": True, "times": 1,
                        "partial": "partial copy"}],
                      [{"op": "apply"}, {"op": "files"}, {"op": "clear_faults"}, {"op": "apply"}, {"op": "files"}])
+    # test_desktop_update_recovery_phase_gap.py: the global phase save fails (disk_full) between selecting a
+    # recovery start and saving rollback_awaiting_restart; the helper reports it, and an explicit retry runs
+    # the whole start again with its own acknowledgement.
+    for choice in ("Keep current data", "Restore pre-update data"):
+        yield {"name": f"portable: a failed phase save before the recovery restart ({choice})",
+               "tree": encoded(prep.base_tree()),
+               "ops": [*armed, {"op": "helper_apply", "launch": "exit"},
+                       {"op": "fault", "faults": [{"point": "storage.save", "target": "app/isolated-data", "phase":
+                                                   "rollback_awaiting_restart", "times": 1, "error": "update",
+                                                   "code": "disk_full",
+                                                   "message": "Injected between selection and global phase save"}]},
+                       {"op": "helper_recover", "choice": choice, "identity": OLD_IDENTITY},
+                       {"op": "remember_nonce"}, {"op": "files"}, {"op": "clear_faults"},
+                       {"op": "helper_recover", "choice": choice, "identity": OLD_IDENTITY},
+                       {"op": "helper_recover", "choice": choice, "identity": OLD_IDENTITY, "nonce": "current"},
+                       {"op": "remember_nonce"}, {"op": "files"}]}
     for field, value in [("Publisher", "another publisher"), ("InstallLocation", "C:/another-copy"),
                          ("ProductLocation", "C:/another-copy"), ("DisplayVersion", "0.4.1-99"),
                          ("UninstallString", "msiexec /x unrelated"), ("MainBinaryName", "another.exe"),

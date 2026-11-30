@@ -245,6 +245,10 @@ def alias(value):
 def record(results, files):
     aliased_results, aliased_files = alias([normalize(results), normalize(files)])
     aliased_files.sort(key=lambda row: row[0])
+    # A `files` step's listing too: it was sorted by real names, which may be random.
+    for result in aliased_results:
+        if result.get("op") == "files":
+            result["result"]["ok"].sort(key=lambda row: row[0])
     return {"results": aliased_results, "files": aliased_files}
 
 
@@ -772,6 +776,29 @@ def scenarios():
         yield {"name": f"fault: {action} interrupted at {where}, then resumed", "tree": mixed,
                "ops": [{"op": "new"}, {"op": "prepare"}, *interrupted, {"op": "files"}, {"op": "clear_faults"},
                        *resumed, *resume_rollback]}
+
+    # test_desktop_update_restart.py: the launch receipt cannot be written (journal_failed); the launch is
+    # never replayed, and the started app's correlated acknowledgement still reconciles it.
+    yield {"name": "fault: a lost launch receipt never replays the launch", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "create_restart", "identity": IDENTITY},
+                   {"op": "fault", "faults": [{"point": "restart.atomic_receipt", "target": f"{stage}/restart.json",
+                                               "exact": True, "phase": "launched", "error": "update",
+                                               "code": "journal_failed",
+                                               "message": "Controlled lost launch acknowledgement"}]},
+                   {"op": "launch"}, {"op": "launch"}, {"op": "clear_faults"}, {"op": "confirm_handshake"},
+                   {"op": "confirmed"}, {"op": "files"}]}
+    # test_desktop_update_retry.py: a new recovery start that fails before its selection is committed never
+    # replaces the selected one; the retry then makes a third generation.
+    old_identity = {**IDENTITY, "version": __version__}
+    yield {"name": "fault: a recovery start interrupted before its selection keeps the selected one",
+           "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "recovery_new"}, keep,
+                   {"op": "recovery_create_restart", "identity": old_identity}, {"op": "recovery_launch"},
+                   {"op": "recovery_retry", "identity": old_identity},
+                   {"op": "fault", "faults": [{"point": "restart.atomic_receipt",
+                                               "target": f"{stage}/rollback-restart.json", "exact": True}]},
+                   {"op": "recovery_retry", "identity": old_identity}, {"op": "files"}, {"op": "clear_faults"},
+                   {"op": "recovery_retry", "identity": old_identity}, {"op": "files"}]}
 
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))

@@ -266,8 +266,17 @@ pub fn alias(value: &J) -> J {
 pub fn record(results: Vec<J>, files: J) -> J {
     let mut aliased = alias(&json!([normalize(&J::Array(results)), normalize(&files)]));
     let mut files = aliased[1].take();
+    let by_path = |rows: &mut Vec<J>| rows.sort_by(|left, right| left[0].as_str().cmp(&right[0].as_str()));
     if let Some(rows) = files.as_array_mut() {
-        rows.sort_by(|left, right| left[0].as_str().cmp(&right[0].as_str()));
+        by_path(rows);
+    }
+    // A `files` step's listing too: it was sorted by real names, which may be random.
+    for result in aliased[0].as_array_mut().into_iter().flatten() {
+        if result["op"] == "files" {
+            if let Some(rows) = result["result"]["ok"].as_array_mut() {
+                by_path(rows);
+            }
+        }
     }
     json!({"results": aliased[0].take(), "files": files})
 }

@@ -12,7 +12,8 @@ calls it, so it counts exactly the calls the Rust check of the same name sees:
 - `replacement.rollback`: either replacement's `rollback`, at the live copy.
 
 A fault is a dict with the same fields as `faults::Fault`: point, source/target (absolute paths,
-under the scenario's folder), exact, pass, times, error ("os", "permission", "exdev"), partial,
+under the scenario's folder), exact, pass, times, error ("os", "permission", "exdev", or "update"
+with its code and message), partial,
 after_write ([path, text]), free, late (fail after the primitive did its work) and phase (a
 receipt point matches only a receipt whose `phase` is this). `arm(faults)` installs the plan and returns a function that
 disarms it. This script is reference tooling for the port and is retired with the Python source.
@@ -49,7 +50,11 @@ def _matches(fault, point, source, target) -> bool:
             and fits(fault.get("target"), target))
 
 
-def _error(kind, point):
+def _error(fault, point):
+    kind = fault.get("error")
+    if kind == "update":
+        from sylvia_gm.application.desktop_update.manifest import UpdateError
+        return UpdateError(fault.get("code", ""), fault.get("message") or f"fault plan: {point}")
     if kind == "permission":
         return PermissionError(f"fault plan: {point}")
     if kind == "exdev":
@@ -75,7 +80,7 @@ def _before(point, source, target, late=False) -> None:
                 Path(target).write_bytes(fault["partial"].encode())
             except OSError:
                 pass
-        raise _error(fault.get("error"), point)
+        raise _error(fault, point)
 
 
 def _after(point, source, target) -> None:
@@ -179,9 +184,13 @@ def _install() -> None:
     put(Path, "unlink", guarded_unlink)
     save = storage.UpdateStore.save
 
-    def guarded_save(self, *args, **kwargs):
-        _before("storage.save", None, self.root / "current.json")
-        return save(self, *args, **kwargs)
+    def guarded_save(self, identity, phase, *args, **kwargs):
+        _PHASE[0] = phase
+        try:
+            _before("storage.save", None, self.root / "current.json")
+        finally:
+            _PHASE[0] = None
+        return save(self, identity, phase, *args, **kwargs)
 
     put(storage.UpdateStore, "save", guarded_save)
     for cls in (replacement.PortableReplacement, installed.InstalledReplacement):

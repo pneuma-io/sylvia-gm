@@ -49,21 +49,39 @@ pub fn free_space(point: &str, path: &Path, actual: u64) -> u64 {
     actual
 }
 
+/// A planned failure as the caller would see it: an update error (`"error": "update"`, its `code`
+/// and `message`) or the OS error otherwise.
+pub fn coded(error: &std::io::Error) -> sylvia_base::CodedError {
+    #[cfg(feature = "fault-plan")]
+    if let Some(fault) = error.get_ref().and_then(|inner| inner.downcast_ref::<plan::UpdateFault>()) {
+        return super::update_error(&fault.code, &fault.message);
+    }
+    super::storage::os_error(error)
+}
+
+/// `UpdateStore.save(identity, phase, ...)` behind the `storage.save` check, with its phase.
+#[allow(unused_variables)]
+pub fn save_check(path: &Path, phase: &str) -> sylvia_base::CodedResult<()> {
+    #[cfg(feature = "fault-plan")]
+    let _phase = plan::Phase::set(Some(phase));
+    before("storage.save", None, path).map_err(|error| coded(&error))
+}
+
 /// `atomic_receipt(path, value)` behind the named check.
 pub fn receipt(point: &str, path: &Path, value: &sylvia_base::Json) -> sylvia_base::CodedResult<()> {
     // A fault may name the phase of the receipt being written (the journal's `phase`).
     #[cfg(feature = "fault-plan")]
     let _phase = plan::Phase::set(value.get("phase").and_then(sylvia_base::Json::as_str));
-    before(point, None, path).map_err(|error| super::storage::os_error(&error))?;
+    before(point, None, path).map_err(|error| coded(&error))?;
     super::storage::atomic_receipt(path, value)?;
-    after(point, None, path).map_err(|error| super::storage::os_error(&error))
+    after(point, None, path).map_err(|error| coded(&error))
 }
 
 /// `os.replace(source, target)` behind the named check.
 pub fn rename(point: &str, source: &Path, target: &Path) -> sylvia_base::CodedResult<()> {
-    before(point, Some(source), target).map_err(|error| super::storage::os_error(&error))?;
-    std::fs::rename(source, target).map_err(|error| super::storage::os_error(&error))?;
-    after(point, Some(source), target).map_err(|error| super::storage::os_error(&error))
+    before(point, Some(source), target).map_err(|error| coded(&error))?;
+    std::fs::rename(source, target).map_err(|error| coded(&error))?;
+    after(point, Some(source), target).map_err(|error| coded(&error))
 }
 
 /// `_copy(source, destination, row)` behind the named check.
@@ -73,15 +91,15 @@ pub fn copy(
     destination: &Path,
     row: &super::manifest::PayloadFile,
 ) -> sylvia_base::CodedResult<()> {
-    before(point, Some(source), destination).map_err(|error| super::storage::os_error(&error))?;
+    before(point, Some(source), destination).map_err(|error| coded(&error))?;
     super::replacement::copy_file(source, destination, row)?;
-    after(point, Some(source), destination).map_err(|error| super::storage::os_error(&error))
+    after(point, Some(source), destination).map_err(|error| coded(&error))
 }
 
 /// `path.unlink()` behind the named check.
 pub fn remove(point: &str, path: &Path) -> sylvia_base::CodedResult<()> {
-    before(point, None, path).map_err(|error| super::storage::os_error(&error))?;
-    std::fs::remove_file(path).map_err(|error| super::storage::os_error(&error))
+    before(point, None, path).map_err(|error| coded(&error))?;
+    std::fs::remove_file(path).map_err(|error| coded(&error))
 }
 
 #[cfg(feature = "fault-plan")]
@@ -129,6 +147,11 @@ mod plan {
         /// Fail after the primitive has done its work (a lost acknowledgement).
         #[serde(default)]
         pub late: bool,
+        /// For `"error": "update"`: the update error's code and message.
+        #[serde(default)]
+        pub code: Option<String>,
+        #[serde(default)]
+        pub message: Option<String>,
         /// For a receipt point: match only a receipt whose `phase` is this.
         #[serde(default)]
         pub phase: Option<String>,
@@ -217,8 +240,30 @@ mod plan {
         fault.point == point && phase && fits(&fault.source, source) && fits(&fault.target, Some(target))
     }
 
-    fn error(kind: Option<&str>, point: &str) -> std::io::Error {
+    /// A planned update error, carried inside an `io::Error` to the call site's `coded`.
+    #[derive(Debug)]
+    pub struct UpdateFault {
+        pub code: String,
+        pub message: String,
+    }
+
+    impl std::fmt::Display for UpdateFault {
+        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str(&self.message)
+        }
+    }
+
+    impl std::error::Error for UpdateFault {}
+
+    fn error(fault: &Fault, point: &str) -> std::io::Error {
+        let kind = fault.error.as_deref();
         let message = format!("fault plan: {point}");
+        if kind == Some("update") {
+            return std::io::Error::other(UpdateFault {
+                code: fault.code.clone().unwrap_or_default(),
+                message: fault.message.clone().unwrap_or(message),
+            });
+        }
         match kind {
             Some("permission") => std::io::Error::new(std::io::ErrorKind::PermissionDenied, message),
             // EXDEV on Linux, ERROR_NOT_SAME_DEVICE on Windows: what a cross-volume rename returns.
@@ -249,7 +294,7 @@ mod plan {
             if let Some(partial) = &fault.partial {
                 let _ = std::fs::write(target, partial);
             }
-            return Err(error(fault.error.as_deref(), point));
+            return Err(error(fault, point));
         }
         Ok(())
     }
