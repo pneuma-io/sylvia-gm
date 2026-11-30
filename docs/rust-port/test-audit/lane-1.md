@@ -1310,7 +1310,7 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 | Group | Class | Evidence |
 | --- | --- | --- |
 | Every declared cost uses the native read-only context and variable prices (1) | C | PLAYER 22, SPATIAL 17. |
-| Native character controls: per-action AP prices, an enemy not under control refused, retry and exact reopen; authored low edges qualify shots from both angles (2) | GAP P9 (closed in a follow-up) | Run by `scripts/qa` in a subprocess against the Python owner (nothing recorded). No Rust test executes the TD native panel fixture's controls; only admission (`archive_vectors`, `package_library_vectors`). Close with a generator on `tests/fixtures/td-native-panels-0.1.6` (public, cleaned). |
+| Native character controls: per-action AP prices, an enemy not under control refused, retry and exact reopen; authored low edges qualify shots from both angles (2) | GAP P9 (closed) | Python ran these only through `scripts/qa` in a subprocess, with nothing recorded. Now `sylvia-app/tests/audit_td_native_panels.rs` replays `generate_audit_td_native_panel_runs.py`'s five scenarios on `tests/fixtures/td-native-panels-0.1.6`: the character panel's crouch, stand and reload-retain controls (preview, confirmed execution, exact retry), an enemy selection refused, and the map's fire control at the authored low edges from both sides. Every answer and final database match Python's. |
 | The package builder keeps native bodies and uses authored presets (1) | NA | `scripts/qa/build_td_panel_candidate.py`: build tooling. |
 
 ### Gap status (rules files)
@@ -1324,7 +1324,7 @@ Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provena
 - P7 closed (b4105ca5): `audit_plan_required_state.rs` (`plan_required_state_invalid`, then admitted and replayed; database compared).
 - P8 closed (297863a2): `character_state_vectors` `direct` gains 16 creation-time cases.
 - P10 closed (209a97e2): `audit_preflight_path.rs` 12 cases.
-- P9 closed in a separate follow-up change (not in this PR): the TD native panel controls executed by the Rust owner.
+- P9 closed: `audit_td_native_panels.rs`, five scenarios on the TD native panel fixture, answers and final databases row for row.
 - Retained Alpha4 (0.3.15) catalog: the pin covered by gap U's published scenarios; the provider catalog lane 4's.
 - Lane 4's subjects: sent to lane 4 with the exact test names.
 - Skipped contexts: none left. Lane 2's package_mechanic_runs (5,760 cases) keeps every context, test-edited runtimes over 2 MiB as line patches of the shipped runtime, all replayed identically in Rust; test_native_followups' execution skips are a duplicate view of kept mechanic calls.
