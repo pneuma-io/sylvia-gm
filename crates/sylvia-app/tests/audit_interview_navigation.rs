@@ -175,8 +175,9 @@ async fn plan_completion_launch_answers_as_pythons_owner() {
         let name = scenario["name"].as_str().unwrap();
         let (campaign_id, session_id) =
             (scenario["campaign_id"].as_str().unwrap(), scenario["builder_session_id"].as_str().unwrap());
-        let folder =
-            Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join(format!("audit-navigation-{name}"));
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join("sylvia-app")
+            .join(format!("audit-navigation-{name}"));
         if let Err(error) = std::fs::remove_dir_all(&folder) {
             assert_eq!(
                 error.kind(),
