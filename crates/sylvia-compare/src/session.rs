@@ -653,22 +653,47 @@ fn run_webui_steps(
         variables.insert("owner_log".into(), plain_path(&owner_log).into());
     }
     let command = &scripted;
-    let host = crate::webui::Host::launch(
-        command,
-        data_root,
-        session.webui_remote.as_ref(),
-        Duration::from_secs(session.ready_timeout_s),
-    )?;
-    variables.insert("origin".into(), host.origin.clone().into());
-    variables.insert("authority".into(), host.authority.clone().into());
-    variables.insert("address".into(), host.address.clone().into());
-    variables.insert("cookie".into(), "".into());
+    let launch = |variables: &mut HashMap<String, Json>| -> Result<crate::webui::Host, String> {
+        let host = crate::webui::Host::launch(
+            command,
+            data_root,
+            session.webui_remote.as_ref(),
+            Duration::from_secs(session.ready_timeout_s),
+        )?;
+        variables.insert("origin".into(), host.origin.clone().into());
+        variables.insert("authority".into(), host.authority.clone().into());
+        variables.insert("address".into(), host.address.clone().into());
+        variables.insert("cookie".into(), "".into());
+        if session.scripted_owner.is_some() {
+            variables.insert("owner_log".into(), plain_path(&owner_log).into());
+        }
+        Ok(host)
+    };
+    let mut host = launch(variables)?;
     let mut recorded = Vec::new();
     let mut stopped = Json::Null;
     // Each response body by step id, for a later `content_from_step` upload.
     let mut bodies: HashMap<String, Vec<u8>> = HashMap::new();
     for (index, step) in session.steps.iter().enumerate() {
         let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
+        if step.relaunch {
+            // The host stopped by an earlier step (`/api/stop`) is waited for, then started again
+            // with the same command on the same data folder; its address, origin and cookie are
+            // new. `host_stays_up` applies only to the host the session ends with.
+            let (exit_code, output, problem) = host.finish(Duration::from_secs(60));
+            write_seeds(data_root.parent().unwrap_or(data_root), &step.seed, variables)?;
+            let mut entry = JsonMap::new();
+            entry.insert("id".into(), id.clone().into());
+            entry.insert("relaunch".into(), true.into());
+            entry.insert("exit_code".into(), exit_code.map_or(Json::Null, Json::from));
+            entry.insert("output".into(), Json::Array(output.into_iter().map(Json::String).collect()));
+            if let Some(problem) = problem {
+                entry.insert("problem".into(), problem.into());
+            }
+            recorded.push(Json::Object(entry));
+            host = launch(variables)?;
+            continue;
+        }
         if let Some(run) = &step.run {
             recorded.push(run_program(run, &id, data_root, variables, Duration::from_secs(step.timeout_s))?);
             continue;
