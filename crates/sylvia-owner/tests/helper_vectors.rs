@@ -571,7 +571,7 @@ fn process_receipts_parse_like_python() {
 
 struct Scripted {
     identities: BTreeMap<u64, (u64, u64)>,
-    exits: RefCell<VecDeque<bool>>,
+    exits: RefCell<VecDeque<J>>,
     events: Events,
 }
 
@@ -590,7 +590,13 @@ impl ProcessHandles for Scripted {
 
     fn exited(&self, handle: &Token) -> CodedResult<bool> {
         push(&self.events, format!("exited:{}", handle.0));
-        Ok(self.exits.borrow_mut().pop_front().unwrap_or(true))
+        match self.exits.borrow_mut().pop_front().unwrap_or(J::Bool(true)) {
+            J::String(text) if text == "fail" => Err(sylvia_owner::desktop_update::update_error(
+                "process_wait_failed",
+                "The owned process completion could not be verified.",
+            )),
+            value => Ok(value == true),
+        }
     }
 }
 
@@ -606,7 +612,7 @@ fn the_process_barrier_moves_like_python() {
                 (key.parse().unwrap(), (value[0].as_u64().unwrap(), value[1].as_u64().unwrap()))
             })
             .collect();
-        let exits = case["exits"].as_array().unwrap().iter().map(|value| value == true).collect();
+        let exits = case["exits"].as_array().unwrap().iter().cloned().collect();
         let api = Scripted { identities, exits: RefCell::new(exits), events: events.clone() };
         let result = (|| -> CodedResult<J> {
             let receipts = case["receipts"]

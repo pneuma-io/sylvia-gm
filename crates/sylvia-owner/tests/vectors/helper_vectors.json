@@ -622,6 +622,50 @@
     ]
    },
    "events": []
+  },
+  {
+   "receipts": [
+    {
+     "role": "desktop",
+     "handle": 101,
+     "pid": 10,
+     "creation_time": 1
+    },
+    {
+     "role": "owner",
+     "handle": 102,
+     "pid": 11,
+     "creation_time": 2
+    }
+   ],
+   "identities": {
+    "101": [
+     10,
+     1
+    ],
+    "102": [
+     11,
+     2
+    ],
+    "103": [
+     12,
+     3
+    ]
+   },
+   "exits": [
+    "fail"
+   ],
+   "result": {
+    "error": [
+     "process_wait_failed",
+     "The owned process completion could not be verified."
+    ]
+   },
+   "events": [
+    "exited:101",
+    "closed:101",
+    "closed:102"
+   ]
   }
  ],
  "commands": [

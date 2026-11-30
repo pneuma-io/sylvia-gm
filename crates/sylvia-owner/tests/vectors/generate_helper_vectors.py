@@ -640,6 +640,8 @@ def barriers():
         ([desktop, {**owner, "pid": 10}], table, []), ([owner, dictation], table, []),
         ([desktop, owner], {101: (10, 1), 102: (11, 9)}, []), ([desktop, owner, dictation], {101: (10, 1), 102: (11, 2)}, []),
         ([desktop, owner, dictation, {**dictation, "role": "owner"}], table, []),
+        # A completion probe that fails is never an exit (the test audit's addition).
+        ([desktop, owner], table, ["fail"]),
     ]
     for rows, identities, exits in cases:
         events = []
@@ -653,14 +655,23 @@ def barriers():
 
             def exited(self, handle):
                 events.append(f"exited:{handle}")
-                return script.pop(0) if script else True
+                value = script.pop(0) if script else True
+                if value == "fail":
+                    raise UpdateError("process_wait_failed", "The owned process completion could not be verified.")
+                return value
 
             def close(self, handle):
                 events.append(f"closed:{handle}")
 
         def build():
             barrier = OwnedProcesses([ProcessReceipt.parse(row) for row in rows], Api())
-            first = barrier.all_exited()
+            try:
+                first = barrier.all_exited()
+            except UpdateError:
+                # A failed probe still releases the handles once (Rust's barrier closes them
+                # when it is dropped; the helper's callers close it explicitly).
+                barrier.close()
+                raise
             barrier.close()
             barrier.close()
             return [first, outcome(barrier.all_exited)]
