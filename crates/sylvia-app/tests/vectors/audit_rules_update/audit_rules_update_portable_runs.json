@@ -1,0 +1,1662 @@
+{
+ "python": "3.12.11",
+ "scenarios": [
+  {
+   "name": "level-up",
+   "owner_id": "test",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "advancement",
+      "candidate": "candidate-variant-2.0.0",
+      "save": "update"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "campaign_name": "Synthetic advancement",
+       "candidate_id": "candidate-variant-2.0.0",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-14d922de54c65f5b3550f392771a9dd91565c211",
+       "current_label": "SRD Lite - reduced spell list (117 spells); no consumables 0.3.29",
+       "selected_label": "SRD Lite - reduced spell list (117 spells); no consumables 2.0.0",
+       "closure_sha256": "f94c8df2d75abe002b6fcabcc115cdc39b7b0a969f3527cb690cb2baf86b0cf2",
+       "changes": [
+        {
+         "package_id": "sylvia.srd-lite.bg3",
+         "from_version": "0.3.29",
+         "to_version": "2.0.0",
+         "changed_files": []
+        },
+        {
+         "package_id": "pneuma.srd.5.2.1.reference",
+         "from_version": "5.2.1",
+         "to_version": "2.0.0",
+         "changed_files": []
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "9518a95bd4c4be5d4292fed2409e3c618251a8a44b9e35c2d9b963f4022a4519"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-update",
+      "campaign_id": "advancement",
+      "candidate_id": "candidate-variant-2.0.0",
+      "expected_revision": 0,
+      "expected_lock_id": "lock-14d922de54c65f5b3550f392771a9dd91565c211",
+      "confirmation": "9518a95bd4c4be5d4292fed2409e3c618251a8a44b9e35c2d9b963f4022a4519"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "activation_id": "adopt-update",
+       "status": "committed",
+       "old_lock_id": "lock-14d922de54c65f5b3550f392771a9dd91565c211",
+       "new_lock_id": "lock-4bc839d04770a92c293c1dfa33ad17749d7c1425",
+       "resulting_revision": 1,
+       "payload_sha256": "1091aadf5288f37ce7e761566448fa7f5b076786c3e54d7bc0533397aec90720",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "open_turn",
+      "campaign": "advancement",
+      "turn": "after-update"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "act",
+      "command": {
+       "campaign_id": "advancement",
+       "action_id": "earned-after-update",
+       "idempotency_key": "earned-after-update",
+       "owner_id": "test",
+       "writer": "dm",
+       "expected_revision": 1,
+       "turn_id": "after-update",
+       "package_id": "sylvia.srd-lite.bg3",
+       "tool_name": "award_srd_advancement",
+       "parameters": {
+        "character": "hero",
+        "character_state": "hero",
+        "award_id": "rescue",
+        "xp": 0,
+        "evidence": "The synthetic rescue was resolved."
+       },
+       "initiating_session_id": null
+      }
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "action_id": "earned-after-update",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "award_srd_advancement",
+        "context": {
+         "character": {
+          "participant_id": "hero",
+          "kind": "player_character",
+          "package_id": "sylvia.srd-lite.bg3",
+          "package_version": "0.3.29",
+          "package_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+          "schema_id": "sylvia.srd-lite.bg3.player-character",
+          "schema_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91",
+          "validation_status": "validated",
+          "adaptation_id": null,
+          "data": {
+           "abilities": {
+            "charisma": 10,
+            "constitution": 10,
+            "dexterity": 10,
+            "intelligence": 10,
+            "strength": 10,
+            "wisdom": 10
+           },
+           "background": "soldier",
+           "classes": [
+            {
+             "id": "fighter",
+             "level": 1
+            }
+           ],
+           "level": 1,
+           "name": "Synthetic Hero",
+           "origin_feats": [
+            "savage_attacker",
+            "skilled"
+           ],
+           "saving_throw_proficiencies": [],
+           "size_rank": 0,
+           "species": "human",
+           "speed": 30
+          }
+         },
+         "_character_id": "hero",
+         "character_state": {
+          "constitution_modifier": 0,
+          "fighter_level": 1,
+          "hp": 5,
+          "initiative_modifier": 0,
+          "is_alive": true,
+          "max_hp": 10,
+          "resource_maxima": {
+           "hit_die": 1,
+           "second_wind": 2
+          },
+          "resources": {
+           "hit_die": 0,
+           "second_wind": 1
+          },
+          "saving_throw_modifiers": {
+           "constitution": 0
+          },
+          "advancement_awards": [
+           "rescue"
+          ],
+          "advancement_target": 2
+         },
+         "_character_state_id": "hero",
+         "_earned": 2,
+         "_found": true,
+         "_collection_milestone": [
+          {
+           "alternative_outcomes": "Failure also counts.",
+           "id": "rescue",
+           "target_level": 2,
+           "trigger": "Rescue resolved."
+          }
+         ],
+         "_milestone": {
+          "alternative_outcomes": "Failure also counts.",
+          "id": "rescue",
+          "target_level": 2,
+          "trigger": "Rescue resolved."
+         },
+         "_awards": [
+          "rescue"
+         ],
+         "_advancement_award": {
+          "award_id": "rescue",
+          "target_level": 2,
+          "evidence": "The synthetic rescue was resolved.",
+          "xp": 0
+         },
+         "_logs": [
+          {
+           "message": "Advancement award rescue: eligible through level 2.",
+           "level": "combat"
+          }
+         ]
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [
+         {
+          "message": "Advancement award rescue: eligible through level 2.",
+          "level": "combat"
+         }
+        ],
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Character",
+           "value": "Synthetic Hero",
+           "emphasis": false
+          },
+          {
+           "label": "Current level",
+           "value": 1,
+           "emphasis": false
+          },
+          {
+           "label": "Eligible through level",
+           "value": 2,
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "Award",
+           "value": "rescue",
+           "emphasis": false
+          },
+          {
+           "label": "Played event",
+           "value": "The synthetic rescue was resolved.",
+           "emphasis": false
+          },
+          {
+           "label": "Next step",
+           "value": "Resolve and confirm any earned level-up choices",
+           "emphasis": false
+          }
+         ],
+         "title": "Advancement earned",
+         "footprint": "inline",
+         "actions": []
+        }
+       },
+       "resulting_revision": 2
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "act",
+      "command": {
+       "campaign_id": "advancement",
+       "action_id": "level-after-update",
+       "idempotency_key": "level-after-update",
+       "owner_id": "test",
+       "writer": "dm",
+       "expected_revision": 2,
+       "turn_id": "after-update",
+       "package_id": "sylvia.srd-lite.bg3",
+       "tool_name": "level_up_srd_character",
+       "parameters": {
+        "character": "hero",
+        "character_state": "hero",
+        "class_id": "fighter",
+        "hp_method": "fixed",
+        "choices_summary": "Gain the Fighter features for this level.",
+        "build": [
+         {
+          "abilities": {
+           "charisma": 10,
+           "constitution": 10,
+           "dexterity": 10,
+           "intelligence": 10,
+           "strength": 10,
+           "wisdom": 10
+          },
+          "skill_proficiencies": [],
+          "tool_proficiencies": [],
+          "weapon_proficiencies": [],
+          "weapon_masteries": [],
+          "saving_throw_proficiencies": [],
+          "armor_class": 10,
+          "speed": 30,
+          "feature_hp_gain": 0,
+          "mechanical_sources": "No additional HP, AC or speed changes.",
+          "spellcasting": [],
+          "resources": [],
+          "prepared_spells": [],
+          "features": [
+           {
+            "id": "fighter-level",
+            "source": "SRD Fighter",
+            "choice": "Selected this level's Fighter features."
+           }
+          ]
+         }
+        ]
+       },
+       "initiating_session_id": null
+      }
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "action_id": "level-after-update",
+       "basis_revision": 2,
+       "turn_id": "after-update",
+       "choice": {
+        "choice_id": "srd-level-up",
+        "prompt": "Advance Synthetic Hero to level 2 (fighter 2) using fixed Hit Points? Computed maximum HP: 16; Armor Class: 10; Walking Speed: 30. Gain the Fighter features for this level.",
+        "options": [
+         {
+          "option_id": "apply",
+          "label": "Apply level-up"
+         },
+         {
+          "option_id": "cancel",
+          "label": "Keep current level"
+         }
+        ]
+       },
+       "choice_sequence": 0
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "resolve",
+      "command": {
+       "campaign_id": "advancement",
+       "action_id": "level-after-update",
+       "resolution_id": "confirm",
+       "owner_id": "test",
+       "expected_revision": 2,
+       "choice_id": "srd-level-up",
+       "option_id": "apply",
+       "session_id": null,
+       "choice_sequence": 0
+      }
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "action_id": "level-after-update",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "level_up_srd_character",
+        "context": {
+         "character": {
+          "participant_id": "hero",
+          "kind": "player_character",
+          "package_id": "sylvia.srd-lite.bg3",
+          "package_version": "0.3.29",
+          "package_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+          "schema_id": "sylvia.srd-lite.bg3.player-character",
+          "schema_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91",
+          "validation_status": "validated",
+          "adaptation_id": null,
+          "data": {
+           "abilities": {
+            "charisma": 10,
+            "constitution": 10,
+            "dexterity": 10,
+            "intelligence": 10,
+            "strength": 10,
+            "wisdom": 10
+           },
+           "background": "soldier",
+           "classes": [
+            {
+             "id": "fighter",
+             "level": 2
+            }
+           ],
+           "level": 2,
+           "name": "Synthetic Hero",
+           "origin_feats": [
+            "savage_attacker",
+            "skilled"
+           ],
+           "saving_throw_proficiencies": [],
+           "size_rank": 0,
+           "species": "human",
+           "speed": 30,
+           "skill_proficiencies": [],
+           "tool_proficiencies": [],
+           "weapon_proficiencies": [],
+           "weapon_masteries": [],
+           "spellcasting_grants": [],
+           "advancements": [
+            {
+             "level": 2,
+             "class_id": "fighter",
+             "features": [
+              {
+               "choice": "Selected this level's Fighter features.",
+               "id": "fighter-level",
+               "source": "SRD Fighter"
+              }
+             ],
+             "summary": "Gain the Fighter features for this level."
+            }
+           ]
+          }
+         },
+         "_character_id": "hero",
+         "character_state": {
+          "advancement_awards": [
+           "rescue"
+          ],
+          "advancement_target": 2,
+          "constitution_modifier": 0,
+          "fighter_level": 2,
+          "hp": 5,
+          "initiative_modifier": 0,
+          "is_alive": true,
+          "max_hp": 16,
+          "resource_maxima": {
+           "hit_die": 2,
+           "second_wind": 2
+          },
+          "resources": {
+           "hit_die": 1,
+           "second_wind": 1
+          },
+          "saving_throw_modifiers": {
+           "constitution": 0
+          },
+          "speed": 30,
+          "climb_speed": 0,
+          "swim_speed": 0,
+          "armor_class": 10,
+          "armor_speed_penalty": 0,
+          "armor_untrained": false,
+          "armor_stealth_disadvantage": false,
+          "prepared_spells": [],
+          "hit_dice_pools": [
+           {
+            "class_id": "fighter",
+            "size": 10,
+            "remaining": 1,
+            "maximum": 2
+           }
+          ]
+         },
+         "_character_state_id": "hero",
+         "_prior_character": {
+          "abilities": {
+           "charisma": 10,
+           "constitution": 10,
+           "dexterity": 10,
+           "intelligence": 10,
+           "strength": 10,
+           "wisdom": 10
+          },
+          "background": "soldier",
+          "classes": [
+           {
+            "id": "fighter",
+            "level": 1
+           }
+          ],
+          "level": 1,
+          "name": "Synthetic Hero",
+          "origin_feats": [
+           "savage_attacker",
+           "skilled"
+          ],
+          "saving_throw_proficiencies": [],
+          "size_rank": 0,
+          "species": "human",
+          "speed": 30
+         },
+         "_build": {
+          "abilities": {
+           "charisma": 10,
+           "constitution": 10,
+           "dexterity": 10,
+           "intelligence": 10,
+           "strength": 10,
+           "wisdom": 10
+          },
+          "armor_class": 10,
+          "feature_hp_gain": 0,
+          "features": [
+           {
+            "choice": "Selected this level's Fighter features.",
+            "id": "fighter-level",
+            "source": "SRD Fighter"
+           }
+          ],
+          "mechanical_sources": "No additional HP, AC or speed changes.",
+          "prepared_spells": [],
+          "resources": [],
+          "saving_throw_proficiencies": [],
+          "skill_proficiencies": [],
+          "speed": 30,
+          "spellcasting": [],
+          "tool_proficiencies": [],
+          "weapon_masteries": [],
+          "weapon_proficiencies": []
+         },
+         "_new_level": 2,
+         "_classes": [
+          {
+           "id": "fighter",
+           "level": 2
+          }
+         ],
+         "_class_level": 2,
+         "_found": true,
+         "_total": 1,
+         "_seen_classes": [
+          "fighter"
+         ],
+         "_collection_class": [
+          {
+           "id": "fighter",
+           "level": 2
+          }
+         ],
+         "_class": {
+          "id": "fighter",
+          "level": 2
+         },
+         "_ability_budget": 0,
+         "_ability_total": 0,
+         "_collection_proficiency": [],
+         "_subclass_recorded": false,
+         "_collection_feature": [
+          {
+           "choice": "Selected this level's Fighter features.",
+           "id": "fighter-level",
+           "source": "SRD Fighter"
+          }
+         ],
+         "_feature": {
+          "choice": "Selected this level's Fighter features.",
+          "id": "fighter-level",
+          "source": "SRD Fighter"
+         },
+         "_old_con": 0,
+         "_new_con": 0,
+         "_hp_base": 6,
+         "_hp_gain": 6,
+         "_next_spellbook": [],
+         "_next_subclasses": {},
+         "_subclass_count": 0,
+         "_collection_subclass_class": [
+          {
+           "id": "fighter",
+           "level": 2
+          }
+         ],
+         "_subclass_class": {
+          "id": "fighter",
+          "level": 2
+         },
+         "_next_wizard_subclass": "",
+         "_prospective_casting": [
+          {
+           "level": 2,
+           "classes": [
+            {
+             "id": "fighter",
+             "level": 2
+            }
+           ],
+           "abilities": {
+            "charisma": 10,
+            "constitution": 10,
+            "dexterity": 10,
+            "intelligence": 10,
+            "strength": 10,
+            "wisdom": 10
+           },
+           "species": "human",
+           "origin_feats": [
+            "savage_attacker",
+            "skilled"
+           ],
+           "subclasses": {},
+           "wizard_spellbook": [],
+           "spellcasting_grants": []
+          }
+         ],
+         "_equipment_updates": {
+          "classes": [
+           {
+            "id": "fighter",
+            "level": 2
+           }
+          ],
+          "abilities": {
+           "charisma": 10,
+           "constitution": 10,
+           "dexterity": 10,
+           "intelligence": 10,
+           "strength": 10,
+           "wisdom": 10
+          },
+          "subclasses": {},
+          "spellcasting_grants": []
+         },
+         "_next_equipment_profile": {
+          "abilities": {
+           "charisma": 10,
+           "constitution": 10,
+           "dexterity": 10,
+           "intelligence": 10,
+           "strength": 10,
+           "wisdom": 10
+          },
+          "background": "soldier",
+          "classes": [
+           {
+            "id": "fighter",
+            "level": 2
+           }
+          ],
+          "level": 1,
+          "name": "Synthetic Hero",
+          "origin_feats": [
+           "savage_attacker",
+           "skilled"
+          ],
+          "saving_throw_proficiencies": [],
+          "size_rank": 0,
+          "species": "human",
+          "speed": 30,
+          "subclasses": {},
+          "spellcasting_grants": []
+         },
+         "_style_records": [],
+         "_style_sources": [],
+         "_style_selected": [],
+         "_style_feature": true,
+         "_style_classes": [
+          {
+           "id": "fighter",
+           "level": 2
+          }
+         ],
+         "_style_class": {
+          "id": "fighter",
+          "level": 2
+         },
+         "_style_spell_grants": [],
+         "_equipment_training": [
+          "light",
+          "medium",
+          "heavy",
+          "shield"
+         ],
+         "_equipment_classes": [
+          {
+           "id": "fighter",
+           "level": 2
+          }
+         ],
+         "_equipment_first_class": false,
+         "_equipment_barbarian": false,
+         "_equipment_monk": false,
+         "_equipment_draconic": false,
+         "_equipment_style_eligible": true,
+         "_equipment_cleric": false,
+         "_equipment_druid": false,
+         "_equipment_class": {
+          "id": "fighter",
+          "level": 2
+         },
+         "_equipment_class_training": [
+          "light",
+          "medium",
+          "heavy",
+          "shield"
+         ],
+         "_training": "shield",
+         "_equipment_dexterity": 0,
+         "_equipment_ac": 10,
+         "_equipment_speed_penalty": 0,
+         "_equipment_untrained_armor": false,
+         "_equipment_stealth_disadvantage": false,
+         "_equipment_heavy": false,
+         "_equipment_speed_bonus": 0,
+         "_equipment_roving": false,
+         "_movement_class": {
+          "id": "fighter",
+          "level": 2
+         },
+         "_equipment_speed": 30,
+         "_equipment_climb_speed": 0,
+         "_equipment_swim_speed": 0,
+         "_old_style_records": [],
+         "_old_style_sources": [],
+         "_old_style_selected": [],
+         "_old_style_feature": true,
+         "_old_style_classes": [
+          {
+           "id": "fighter",
+           "level": 1
+          }
+         ],
+         "_old_style_class": {
+          "id": "fighter",
+          "level": 1
+         },
+         "_old_style_spell_grants": [],
+         "_style_alternatives": [],
+         "_next_focus_maximum": 0,
+         "_collection_focus_class": [
+          {
+           "id": "fighter",
+           "level": 1
+          }
+         ],
+         "_focus_class": {
+          "id": "fighter",
+          "level": 1
+         },
+         "_prior_focus_maximum": 0,
+         "_next_wholeness_maximum": 0,
+         "_collection_wholeness_class": [
+          {
+           "id": "fighter",
+           "level": 1
+          }
+         ],
+         "_wholeness_class": {
+          "id": "fighter",
+          "level": 1
+         },
+         "_prior_wholeness_maximum": 0,
+         "_prior_wholeness_remaining": 0,
+         "_collection_wholeness_proposal": [],
+         "_prior_focus_remaining": 0,
+         "_collection_focus_proposal": [],
+         "_pools": [
+          {
+           "class_id": "fighter",
+           "size": 10,
+           "remaining": 1,
+           "maximum": 2
+          }
+         ],
+         "_pool_total": 0,
+         "_collection_die_class": [
+          {
+           "id": "fighter",
+           "level": 1
+          }
+         ],
+         "_die_class": {
+          "id": "fighter",
+          "level": 1
+         },
+         "_available": 1,
+         "_pool_maximum": 2,
+         "_proposed_max_hp": 16,
+         "_decision": "apply",
+         "_applied_hp_gain": 6,
+         "_advancements": [
+          {
+           "level": 2,
+           "class_id": "fighter",
+           "features": [
+            {
+             "choice": "Selected this level's Fighter features.",
+             "id": "fighter-level",
+             "source": "SRD Fighter"
+            }
+           ],
+           "summary": "Gain the Fighter features for this level."
+          }
+         ],
+         "_save": 0,
+         "_collection_resource": [],
+         "_hit_dice": 0,
+         "_prior_maximum": 2,
+         "_remaining_wind": 1,
+         "_maximum": 2,
+         "_logs": [
+          {
+           "message": "Level-up applied: Synthetic Hero, level 2, fighter 2; maximum HP +6. Gain the Fighter features for this level.",
+           "level": "combat"
+          }
+         ]
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [
+         {
+          "message": "Level-up applied: Synthetic Hero, level 2, fighter 2; maximum HP +6. Gain the Fighter features for this level.",
+          "level": "combat"
+         }
+        ],
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Character",
+           "value": "Synthetic Hero",
+           "emphasis": false
+          },
+          {
+           "label": "Level",
+           "value": 2,
+           "emphasis": true
+          },
+          {
+           "label": "Maximum HP",
+           "value": 16,
+           "emphasis": false
+          },
+          {
+           "label": "Maximum HP gained",
+           "value": 6,
+           "emphasis": false
+          },
+          {
+           "label": "Walking Speed",
+           "value": 30,
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "Proposed choices",
+           "value": "Gain the Fighter features for this level.",
+           "emphasis": false
+          },
+          {
+           "label": "HP method",
+           "value": "Fixed increase",
+           "emphasis": false
+          }
+         ],
+         "title": "Level gained",
+         "footprint": "compact",
+         "actions": []
+        }
+       },
+       "resulting_revision": 3
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "complete_turn",
+      "campaign": "advancement",
+      "turn": "after-update"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "advancement",
+      "candidate": "candidate-srd",
+      "save": "recovery"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "campaign_name": "Synthetic advancement",
+       "candidate_id": "candidate-srd",
+       "expected_revision": 3,
+       "expected_lock_id": "lock-4bc839d04770a92c293c1dfa33ad17749d7c1425",
+       "current_label": "SRD Lite - reduced spell list (117 spells); no consumables 2.0.0",
+       "selected_label": "SRD Lite - reduced spell list (117 spells); no consumables 0.3.29",
+       "closure_sha256": "5abc3a157eb731fda6b7aa5c88a646b0dac0a77ce41ec313c44538f6204ac0a2",
+       "changes": [
+        {
+         "package_id": "sylvia.srd-lite.bg3",
+         "from_version": "2.0.0",
+         "to_version": "0.3.29",
+         "changed_files": []
+        },
+        {
+         "package_id": "pneuma.srd.5.2.1.reference",
+         "from_version": "2.0.0",
+         "to_version": "5.2.1",
+         "changed_files": []
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "e99cff11742c33d69f454d86790c0689fdd5662ca87f4bbb9a5210e8dacc03ca"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "recover-lite",
+      "campaign_id": "advancement",
+      "candidate_id": "candidate-srd",
+      "expected_revision": 3,
+      "expected_lock_id": "lock-4bc839d04770a92c293c1dfa33ad17749d7c1425",
+      "confirmation": "e99cff11742c33d69f454d86790c0689fdd5662ca87f4bbb9a5210e8dacc03ca"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "advancement",
+       "activation_id": "recover-lite",
+       "status": "committed",
+       "old_lock_id": "lock-4bc839d04770a92c293c1dfa33ad17749d7c1425",
+       "new_lock_id": "lock-3cf30449e937df37de7cce79616f7f472f22b98f",
+       "resulting_revision": 4,
+       "payload_sha256": "4404a268dede2954ae2d00d475cba9dfe513534da1613d1b7449b3245e816e53",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "portable",
+   "owner_id": "plan-update",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "candidate": "candidate-variant-2.0.0",
+      "save": "update"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "campaign_name": "Synthetic accepted Plan",
+       "candidate_id": "candidate-variant-2.0.0",
+       "expected_revision": 4,
+       "expected_lock_id": "lock-db8a0a8436efd94dc8423acfb0c378bd07567765",
+       "current_label": "Signal and Static RULE-005 Conformance 1.0.0 / Signal and Static Conformance Setting 1.0.0",
+       "selected_label": "Signal and Static RULE-005 Conformance 2.0.0 / Signal and Static Conformance Setting 2.0.0",
+       "closure_sha256": "8ea73f350a0db67860a6f23e14491174719b15aac8dee2afa8e186b5a6241622",
+       "changes": [
+        {
+         "package_id": "sylvia-gm.conformance.signal-static",
+         "from_version": "1.0.0",
+         "to_version": "2.0.0",
+         "changed_files": []
+        },
+        {
+         "package_id": "sylvia-gm.conformance.signal-setting",
+         "from_version": "1.0.0",
+         "to_version": "2.0.0",
+         "changed_files": []
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "27c2b9080af73718913c80c3479be02fb23907737d5b8e569ef38ceb419d26b4"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-update",
+      "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "candidate_id": "candidate-variant-2.0.0",
+      "expected_revision": 4,
+      "expected_lock_id": "lock-db8a0a8436efd94dc8423acfb0c378bd07567765",
+      "confirmation": "27c2b9080af73718913c80c3479be02fb23907737d5b8e569ef38ceb419d26b4"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "activation_id": "adopt-update",
+       "status": "committed",
+       "old_lock_id": "lock-db8a0a8436efd94dc8423acfb0c378bd07567765",
+       "new_lock_id": "lock-525bbcf48c37397561ed0ab10b91862382479b95",
+       "resulting_revision": 5,
+       "payload_sha256": "0bf9bc220d6553404dc239704b1e59971abfded9ac11951a345472c089a31ade",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "reference",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "source": "ruleset",
+      "path": "rules/guide.md"
+     },
+     "outcome": {
+      "ok": {
+       "source": "ruleset",
+       "path": "rules/guide.md",
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "package": {
+        "id": "sylvia-gm.conformance.signal-static",
+        "version": "2.0.0",
+        "content_sha256": "9d449bd3fa561e68116a9596ccaa7eaaff759a49da0f17865b9299223c7bbe72"
+       },
+       "content": "# Signal guide\n\nSynthetic retained reference.\n",
+       "visibility": "campaign_reference",
+       "precedence": "MCP mechanics and committed state override Ruleset prose"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "search",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "query": "retained reference",
+      "sources": [
+       "ruleset"
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "query": "retained reference",
+       "sources": [
+        "ruleset"
+       ],
+       "campaign_revision": 5,
+       "unavailable_count": 0,
+       "unavailable_references": [],
+       "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+       "offset": 0,
+       "limit": 5,
+       "matches": [
+        {
+         "source": "ruleset",
+         "path": "rules/guide.md#signal-guide",
+         "kind": "authored_section",
+         "label": "Signal guide",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-static",
+          "package_version": "2.0.0",
+          "package_sha256": "9d449bd3fa561e68116a9596ccaa7eaaff759a49da0f17865b9299223c7bbe72",
+          "source_path": "rules/guide.md",
+          "heading": "Signal guide"
+         }
+        }
+       ],
+       "truncated": false,
+       "next_offset": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "reference",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "source": "campaign_setting",
+      "path": "locations/relay.md"
+     },
+     "outcome": {
+      "ok": {
+       "source": "campaign_setting",
+       "path": "locations/relay.md",
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "package": {
+        "id": "sylvia-gm.conformance.signal-setting",
+        "version": "2.0.0",
+        "content_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b"
+       },
+       "content": "# Relay Station\n\nAn isolated communications relay is receiving an impossible signal from beyond its mapped range.\n",
+       "visibility": "campaign_reference",
+       "interpretation": "Reusable Setting baseline, not current Campaign State. Examples describe what can occur; they do not establish a current object, route, event, or prior action.",
+       "precedence": "committed state overrides Setting lore"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "search",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "query": "relay",
+      "sources": [
+       "campaign_setting"
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "query": "relay",
+       "sources": [
+        "campaign_setting"
+       ],
+       "campaign_revision": 5,
+       "unavailable_count": 0,
+       "unavailable_references": [],
+       "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+       "offset": 0,
+       "limit": 5,
+       "matches": [
+        {
+         "source": "campaign_setting",
+         "path": "locations/relay.md#relay-station",
+         "kind": "authored_section",
+         "label": "Relay Station",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "locations/relay.md",
+          "heading": "Relay Station"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "setting-knowledge.json",
+         "kind": "package_reference",
+         "label": "Setting Knowledge",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "setting-knowledge.json"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "characters/operator.md#operator",
+         "kind": "authored_section",
+         "label": "Operator",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "characters/operator.md",
+          "heading": "Operator"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "content/content-declarations.json",
+         "kind": "package_reference",
+         "label": "Content Declarations",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "content/content-declarations.json"
+         }
+        }
+       ],
+       "truncated": false,
+       "next_offset": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "catalog",
+      "session": "session-dm-4be020c02afdd1f2307b21df"
+     },
+     "outcome": {
+      "ok": {
+       "secrets": [
+        {
+         "id": "relay.lamp",
+         "fact": "The relay has a blue lamp.",
+         "known_by": [],
+         "source": "campaign_setting",
+         "source_path": "locations/relay.md",
+         "selected_by_plan": false,
+         "reveal": null
+        }
+       ],
+       "private_setting_references": []
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "export",
+      "operation": "export-compatible",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "backup"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "open_backup"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "reference",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "source": "ruleset",
+      "path": "rules/guide.md"
+     },
+     "outcome": {
+      "ok": {
+       "source": "ruleset",
+       "path": "rules/guide.md",
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "package": {
+        "id": "sylvia-gm.conformance.signal-static",
+        "version": "2.0.0",
+        "content_sha256": "9d449bd3fa561e68116a9596ccaa7eaaff759a49da0f17865b9299223c7bbe72"
+       },
+       "content": "# Signal guide\n\nSynthetic retained reference.\n",
+       "visibility": "campaign_reference",
+       "precedence": "MCP mechanics and committed state override Ruleset prose"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "search",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "query": "retained reference",
+      "sources": [
+       "ruleset"
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "query": "retained reference",
+       "sources": [
+        "ruleset"
+       ],
+       "campaign_revision": 5,
+       "unavailable_count": 0,
+       "unavailable_references": [],
+       "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+       "offset": 0,
+       "limit": 5,
+       "matches": [
+        {
+         "source": "ruleset",
+         "path": "rules/guide.md#signal-guide",
+         "kind": "authored_section",
+         "label": "Signal guide",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-static",
+          "package_version": "2.0.0",
+          "package_sha256": "9d449bd3fa561e68116a9596ccaa7eaaff759a49da0f17865b9299223c7bbe72",
+          "source_path": "rules/guide.md",
+          "heading": "Signal guide"
+         }
+        }
+       ],
+       "truncated": false,
+       "next_offset": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "reference",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "source": "campaign_setting",
+      "path": "locations/relay.md"
+     },
+     "outcome": {
+      "ok": {
+       "source": "campaign_setting",
+       "path": "locations/relay.md",
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "package": {
+        "id": "sylvia-gm.conformance.signal-setting",
+        "version": "2.0.0",
+        "content_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b"
+       },
+       "content": "# Relay Station\n\nAn isolated communications relay is receiving an impossible signal from beyond its mapped range.\n",
+       "visibility": "campaign_reference",
+       "interpretation": "Reusable Setting baseline, not current Campaign State. Examples describe what can occur; they do not establish a current object, route, event, or prior action.",
+       "precedence": "committed state overrides Setting lore"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "search",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "query": "relay",
+      "sources": [
+       "campaign_setting"
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "query": "relay",
+       "sources": [
+        "campaign_setting"
+       ],
+       "campaign_revision": 5,
+       "unavailable_count": 0,
+       "unavailable_references": [],
+       "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+       "offset": 0,
+       "limit": 5,
+       "matches": [
+        {
+         "source": "campaign_setting",
+         "path": "locations/relay.md#relay-station",
+         "kind": "authored_section",
+         "label": "Relay Station",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "locations/relay.md",
+          "heading": "Relay Station"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "setting-knowledge.json",
+         "kind": "package_reference",
+         "label": "Setting Knowledge",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "setting-knowledge.json"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "characters/operator.md#operator",
+         "kind": "authored_section",
+         "label": "Operator",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "characters/operator.md",
+          "heading": "Operator"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "content/content-declarations.json",
+         "kind": "package_reference",
+         "label": "Content Declarations",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "content/content-declarations.json"
+         }
+        }
+       ],
+       "truncated": false,
+       "next_offset": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "catalog",
+      "session": "session-dm-4be020c02afdd1f2307b21df"
+     },
+     "outcome": {
+      "ok": {
+       "secrets": [
+        {
+         "id": "relay.lamp",
+         "fact": "The relay has a blue lamp.",
+         "known_by": [],
+         "source": "campaign_setting",
+         "source_path": "locations/relay.md",
+         "selected_by_plan": false,
+         "reveal": null
+        }
+       ],
+       "private_setting_references": []
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "recover",
+      "recovery": "recover-compatible"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "reference",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "source": "ruleset",
+      "path": "rules/guide.md"
+     },
+     "outcome": {
+      "ok": {
+       "source": "ruleset",
+       "path": "rules/guide.md",
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "package": {
+        "id": "sylvia-gm.conformance.signal-static",
+        "version": "2.0.0",
+        "content_sha256": "9d449bd3fa561e68116a9596ccaa7eaaff759a49da0f17865b9299223c7bbe72"
+       },
+       "content": "# Signal guide\n\nSynthetic retained reference.\n",
+       "visibility": "campaign_reference",
+       "precedence": "MCP mechanics and committed state override Ruleset prose"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "search",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "query": "retained reference",
+      "sources": [
+       "ruleset"
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "query": "retained reference",
+       "sources": [
+        "ruleset"
+       ],
+       "campaign_revision": 5,
+       "unavailable_count": 0,
+       "unavailable_references": [],
+       "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+       "offset": 0,
+       "limit": 5,
+       "matches": [
+        {
+         "source": "ruleset",
+         "path": "rules/guide.md#signal-guide",
+         "kind": "authored_section",
+         "label": "Signal guide",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-static",
+          "package_version": "2.0.0",
+          "package_sha256": "9d449bd3fa561e68116a9596ccaa7eaaff759a49da0f17865b9299223c7bbe72",
+          "source_path": "rules/guide.md",
+          "heading": "Signal guide"
+         }
+        }
+       ],
+       "truncated": false,
+       "next_offset": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "reference",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "source": "campaign_setting",
+      "path": "locations/relay.md"
+     },
+     "outcome": {
+      "ok": {
+       "source": "campaign_setting",
+       "path": "locations/relay.md",
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "package": {
+        "id": "sylvia-gm.conformance.signal-setting",
+        "version": "2.0.0",
+        "content_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b"
+       },
+       "content": "# Relay Station\n\nAn isolated communications relay is receiving an impossible signal from beyond its mapped range.\n",
+       "visibility": "campaign_reference",
+       "interpretation": "Reusable Setting baseline, not current Campaign State. Examples describe what can occur; they do not establish a current object, route, event, or prior action.",
+       "precedence": "committed state overrides Setting lore"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "search",
+      "campaign": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "query": "relay",
+      "sources": [
+       "campaign_setting"
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "query": "relay",
+       "sources": [
+        "campaign_setting"
+       ],
+       "campaign_revision": 5,
+       "unavailable_count": 0,
+       "unavailable_references": [],
+       "authority": "Discovery returns references only. Read the selected exact reference; Campaign State remains current truth.",
+       "offset": 0,
+       "limit": 5,
+       "matches": [
+        {
+         "source": "campaign_setting",
+         "path": "locations/relay.md#relay-station",
+         "kind": "authored_section",
+         "label": "Relay Station",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "locations/relay.md",
+          "heading": "Relay Station"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "setting-knowledge.json",
+         "kind": "package_reference",
+         "label": "Setting Knowledge",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "setting-knowledge.json"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "characters/operator.md#operator",
+         "kind": "authored_section",
+         "label": "Operator",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "characters/operator.md",
+          "heading": "Operator"
+         }
+        },
+        {
+         "source": "campaign_setting",
+         "path": "content/content-declarations.json",
+         "kind": "package_reference",
+         "label": "Content Declarations",
+         "visibility": "campaign_reference",
+         "provenance": {
+          "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+          "package_id": "sylvia-gm.conformance.signal-setting",
+          "package_version": "2.0.0",
+          "package_sha256": "8d1ea0983b88feef7d8ad70369b17fa67cc4928d808ed7da1290055fb206a95b",
+          "source_path": "content/content-declarations.json"
+         }
+        }
+       ],
+       "truncated": false,
+       "next_offset": null
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "catalog",
+      "session": "session-dm-4be020c02afdd1f2307b21df"
+     },
+     "outcome": {
+      "ok": {
+       "secrets": [
+        {
+         "id": "relay.lamp",
+         "fact": "The relay has a blue lamp.",
+         "known_by": [],
+         "source": "campaign_setting",
+         "source_path": "locations/relay.md",
+         "selected_by_plan": false,
+         "reveal": null
+        }
+       ],
+       "private_setting_references": []
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-update",
+      "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+      "candidate_id": "candidate-variant-2.0.0",
+      "expected_revision": 4,
+      "expected_lock_id": "lock-db8a0a8436efd94dc8423acfb0c378bd07567765",
+      "confirmation": "27c2b9080af73718913c80c3479be02fb23907737d5b8e569ef38ceb419d26b4"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "e7f137f5-a11b-4c7d-b5a6-b47b57a73cab",
+       "activation_id": "adopt-update",
+       "status": "committed",
+       "old_lock_id": "lock-db8a0a8436efd94dc8423acfb0c378bd07567765",
+       "new_lock_id": "lock-525bbcf48c37397561ed0ab10b91862382479b95",
+       "resulting_revision": 5,
+       "payload_sha256": "0bf9bc220d6553404dc239704b1e59971abfded9ac11951a345472c089a31ade",
+       "replayed": true,
+       "resolution": "durable_replay"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
