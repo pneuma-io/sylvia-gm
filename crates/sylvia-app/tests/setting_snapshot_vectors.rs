@@ -186,26 +186,45 @@ fn source_selection_matches_python() {
             None,
         )
         .unwrap();
+    store.create_builder_chat("session-builder-second", "standin", "standin/model", "Second").unwrap();
     let plain_context = store.session_context("session-builder-plain").unwrap();
     let repair_context = store.session_context("session-builder-repair").unwrap();
-    let listed = catalog.clone();
-    let mut plain_chat = BuilderSourceSelection::new(
-        &store,
-        &bundled,
-        &storage,
-        &plain_context,
-        Box::new(move || Ok(listed.clone())),
-    )
-    .unwrap();
-    let listed = catalog.clone();
-    let mut repair_chat = BuilderSourceSelection::new(
-        &store,
-        &bundled,
-        &storage,
-        &repair_context,
-        Box::new(move || Ok(listed.clone())),
-    )
-    .unwrap();
+    let second_context = store.session_context("session-builder-second").unwrap();
+    // Every chat reads the recorded catalog, then the recorded catalog after the install.
+    let listed = std::rc::Rc::new(std::cell::RefCell::new(catalog.clone()));
+    let chat = |context| {
+        let listed = listed.clone();
+        BuilderSourceSelection::new(
+            &store,
+            &bundled,
+            &storage,
+            context,
+            Box::new(move || Ok(listed.borrow().clone())),
+        )
+        .unwrap()
+    };
+    let mut plain_chat = chat(&plain_context);
+    let mut repair_chat = chat(&repair_context);
+    let mut second_chat = chat(&second_context);
+    let installed_catalog: Vec<JsonMap> = record["installed_catalog"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item.as_object().unwrap().clone())
+        .collect();
+    // The installed Signal and Static Ruleset: the item whose selection id is its candidate.
+    let installed = installed_catalog
+        .iter()
+        .find(|item| {
+            item.get("kind").is_some_and(|kind| kind == "ruleset")
+                && item.get("selection_id").is_some_and(|selection| Some(selection) != item.get("id"))
+        })
+        .unwrap()
+        .clone();
+    let installed_setting = installed["compatible_settings"][0].clone();
+    let installed_setting_candidate = installed_setting.get("candidate_id").and_then(Json::as_str);
+    let installed_setting_id = installed_setting["id"].as_str().unwrap();
+    let kept = repository().join("crates/sylvia-app/tests/vectors/setting_snapshots/candidates");
     let ruleset = catalog
         .iter()
         .find(|item| {
@@ -250,7 +269,29 @@ fn source_selection_matches_python() {
                 .reader()
                 .map(|reader| reader.map_or(Json::Null, |reader| Json::from(reader.paths.len()))),
             "repair chat select" => repair_chat.select(&selection_id(&ruleset)).map(Json::Object),
-            _ => repair_chat.select_setting(setting_candidate.as_deref(), &setting_id).map(Json::Object),
+            "repair chat setting" => {
+                repair_chat.select_setting(setting_candidate.as_deref(), &setting_id).map(Json::Object)
+            }
+            "second select ruleset" => second_chat.select(&selection_id(&ruleset)).map(Json::Object),
+            "install" => {
+                let archive = std::fs::read(kept.join("install-character-signal.archive")).unwrap();
+                sylvia_app::package_library::install_package_archive(
+                    &store,
+                    &archive,
+                    "install-character-signal",
+                )
+                .unwrap();
+                *listed.borrow_mut() = installed_catalog.clone();
+                Ok(Json::from(selection_id(&installed)))
+            }
+            "select installed ruleset" => plain_chat.select(&selection_id(&installed)).map(Json::Object),
+            "select installed setting" => {
+                plain_chat.select_setting(installed_setting_candidate, installed_setting_id).map(Json::Object)
+            }
+            "second select installed setting" => second_chat
+                .select_setting(installed_setting_candidate, installed_setting_id)
+                .map(Json::Object),
+            other => panic!("no selection step {other}"),
         });
         if let Some(difference) = json_difference(&got, &step["outcome"]) {
             failures.push(format!("{name}: {difference}"));
@@ -262,6 +303,10 @@ fn source_selection_matches_python() {
         let selectable = serde_json::json!([plain_chat.selectable, repair_chat.selectable]);
         if let Some(difference) = json_difference(&selectable, &step["selectable"]) {
             failures.push(format!("{name} selectable: {difference}"));
+        }
+        let second = second_chat.references.clone().map_or(Json::Null, Json::Object);
+        if let Some(difference) = json_difference(&second, &step["second_references"]) {
+            failures.push(format!("{name} second references: {difference}"));
         }
     }
     let mut candidates: Vec<(String, String)> =
@@ -276,7 +321,7 @@ fn source_selection_matches_python() {
     if let Some(difference) = json_difference(&candidates, &record["selection_candidates"]) {
         failures.push(format!("candidates: {difference}"));
     }
-    drop((plain_chat, repair_chat));
+    drop((plain_chat, repair_chat, second_chat));
     drop(store);
     let _ = std::fs::remove_dir_all(&root);
     assert!(failures.is_empty(), "{} selection steps differ:\n{}", failures.len(), failures.join("\n"));

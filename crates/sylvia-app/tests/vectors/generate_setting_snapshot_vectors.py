@@ -19,6 +19,10 @@ Two parts, written to `setting_snapshots/vectors.json`:
 - `selection`: `BuilderSourceSelection` on a fresh owner, over Python's recorded creation
   catalog: selecting the bundled Ruleset, again, a different one, an unadvertised Setting and a
   compatible one, the candidate and reader, and a chat whose repair context keeps its selection.
+  Then the Signal and Static candidate is installed (`installed_catalog`) and both chats try to
+  move to it: a chat holding a Setting is refused with "different source snapshot" and
+  "different Setting snapshot", and a chat holding only the bundled Ruleset is refused a Setting
+  from the other candidate ("different source snapshot", `test_builder_source_selection`).
 
 Each step records its outcome (drafts as records and payload digests; materialized archives as
 closure, archive digest and lock; or the exception's class, message, code and diagnostics).
@@ -203,8 +207,13 @@ def selection(root: Path) -> tuple[list, list]:
                                   display_name="Repair")
         owner.append_agent_message(session_id="session-builder-repair", message_id="repair-source-x",
                                    kind=SessionMessageKind.EVIDENCE, content={"kind": "import_repair_context"})
-        plain_chat = BuilderSourceSelection(owner, storage, owner.session_context("session-builder-plain"), lambda: catalog)
-        repair_chat = BuilderSourceSelection(owner, storage, owner.session_context("session-builder-repair"), lambda: catalog)
+        owner.create_builder_chat(provider_id="standin", model_id="standin/model", session_id="session-builder-second",
+                                  display_name="Second")
+        # Both sides read the recorded catalog, then the recorded catalog after the install.
+        listed = [catalog]
+        plain_chat = BuilderSourceSelection(owner, storage, owner.session_context("session-builder-plain"), lambda: listed[0])
+        repair_chat = BuilderSourceSelection(owner, storage, owner.session_context("session-builder-repair"), lambda: listed[0])
+        second_chat = BuilderSourceSelection(owner, storage, owner.session_context("session-builder-second"), lambda: listed[0])
         ruleset_id = ruleset.get("selection_id", ruleset["id"])
         steps = [
             ("select unadvertised", lambda: plain(plain_chat.select("no-such-ruleset"))),
@@ -219,12 +228,31 @@ def selection(root: Path) -> tuple[list, list]:
             ("reader", lambda: (lambda reader: None if reader is None else len(reader.paths))(plain_chat.reader())),
             ("repair chat select", lambda: plain(repair_chat.select(ruleset_id))),
             ("repair chat setting", lambda: plain(repair_chat.select_setting(setting.get("candidate_id"), setting["id"]))),
+            ("second select ruleset", lambda: plain(second_chat.select(ruleset_id))),
+            ("install", lambda: install_signal()),
+            ("select installed ruleset", lambda: plain(plain_chat.select(installed["selection_id"]))),
+            ("select installed setting", lambda: plain(plain_chat.select_setting(*installed_setting()))),
+            ("second select installed setting", lambda: plain(second_chat.select_setting(*installed_setting()))),
         ]
+        installed = {}
+
+        def install_signal():
+            install_character_packages(owner)
+            listed[0] = plain(_campaign_creation_catalog(storage, owner))
+            installed.update(next(item for item in listed[0] if item.get("kind") == "ruleset" and item.get("selection_id")
+                                  and item.get("selection_id") != item.get("id")))
+            return installed["selection_id"]
+
+        def installed_setting():
+            compatible = installed["compatible_settings"][0]
+            return compatible.get("candidate_id"), compatible["id"]
+
         for name, call in steps:
             recorded.append({"name": name, "outcome": outcome(call),
-                             "references": plain(plain_chat.references), "selectable": [plain_chat.selectable, repair_chat.selectable]})
+                             "references": plain(plain_chat.references), "selectable": [plain_chat.selectable, repair_chat.selectable],
+                             "second_references": plain(second_chat.references)})
         candidates = sorted([item.candidate_id, item.closure_sha256] for item in owner.package_candidates())
-    return recorded, catalog, candidates
+    return recorded, catalog, listed[0], candidates
 
 
 def main() -> None:
@@ -232,7 +260,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         snapshot_steps, archives, ids = snapshots(root)
-        selection_steps, catalog, candidates = selection(root)
+        selection_steps, catalog, installed_catalog, candidates = selection(root)
     kept = OUT / "candidates"
     shutil.rmtree(kept, ignore_errors=True)
     kept.mkdir()
@@ -245,6 +273,7 @@ def main() -> None:
         "ids": ids,
         "snapshots": snapshot_steps,
         "catalog": catalog,
+        "installed_catalog": installed_catalog,
         "selection": selection_steps,
         "selection_candidates": candidates,
     }
