@@ -1,0 +1,204 @@
+{
+  "name": "webui-owner-eof",
+  "description": "A scripted owner that reads a save and ends without answering (test_webui_owner_outcomes.py): the save is outcome_unknown, its repeat replays that envelope, the same id with other params conflicts, the owner got it once, and a later request is refused as stopped without a write. frontend_settings_layout.browser.cjs then runs its two receipt subtests on this envelope. Python's WebUI host cannot start another owner, so the expected values are Python's tests'.",
+  "webui": true,
+  "scripted_owner": {
+    "rules": [
+      {
+        "method": "save_provider_settings",
+        "do": "eof"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Sec-Fetch-Site",
+            "none"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "navigate"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "document"
+          ]
+        ]
+      },
+      "save_cookie": true
+    },
+    {
+      "id": "one-save",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "one-save",
+          "method": "save_provider_settings",
+          "params": {
+            "model_id": "synthetic/model"
+          }
+        }
+      },
+      "save_body": "${work}/host-receipt.json",
+      "expect": {
+        "/status": 400,
+        "/json/ok": false,
+        "/json/error/code": "outcome_unknown",
+        "/json/error/message": "The Sylvia owner disconnected. Reload to inspect saved work; restart Sylvia before reconnecting if its owner stopped. This request's outcome is unknown; it was not repeated."
+      }
+    },
+    {
+      "id": "one-save",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "one-save",
+          "method": "save_provider_settings",
+          "params": {
+            "model_id": "synthetic/model"
+          }
+        }
+      },
+      "expect_same_as": "one-save"
+    },
+    {
+      "id": "one-save",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "one-save",
+          "method": "save_provider_settings",
+          "params": {}
+        }
+      },
+      "expect": {
+        "/status": 400,
+        "/json/error/code": "idempotency_conflict"
+      }
+    },
+    {
+      "owner_log": {
+        "method": "save_provider_settings",
+        "count": 1
+      }
+    },
+    {
+      "id": "after",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "after",
+          "method": "model_choices"
+        }
+      },
+      "expect": {
+        "/status": 400,
+        "/json/ok": false,
+        "/json/error/code": "webui_unavailable",
+        "/json/error/message": "The Sylvia owner is stopped. Launch it again to continue."
+      }
+    },
+    {
+      "owner_log": {
+        "method": "model_choices",
+        "count": 0
+      }
+    },
+    {
+      "id": "browser",
+      "run": {
+        "argv": [
+          "node",
+          "--test",
+          "tests/frontend_settings_layout.browser.cjs"
+        ],
+        "env": {
+          "SYLVIA_TEST_HOST_RECEIPT": "${work}/host-receipt.json"
+        }
+      },
+      "timeout_s": 600
+    }
+  ],
+  "host_stays_up": true
+}

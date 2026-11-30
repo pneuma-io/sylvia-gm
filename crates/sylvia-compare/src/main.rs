@@ -18,6 +18,7 @@
 //! reference; it exits 1 when they differ. See `docs/rust-port/comparison-tool.md`.
 
 mod owner;
+mod scripted_owner;
 mod session;
 mod standin;
 mod webui;
@@ -30,6 +31,10 @@ use sylvia_base::Json;
 use sylvia_compare::diff;
 
 fn main() -> ExitCode {
+    // Started by a WebUI host as its owner (a `scripted_owner` session): see scripted_owner.rs.
+    if let Some(rules) = std::env::var_os(scripted_owner::RULES_VARIABLE).filter(|value| !value.is_empty()) {
+        return scripted_owner::serve(Path::new(&rules));
+    }
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match run(&arguments) {
         Ok(code) => code,
@@ -94,6 +99,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
     match command.as_str() {
         "record" => {
             require_owner(&options)?;
+            refuse_scripted_owner(&session)?;
             let out = options.out.clone().ok_or("--out is required")?;
             std::fs::create_dir_all(&out)
                 .map_err(|error| format!("could not create {}: {error}", out.display()))?;
@@ -111,6 +117,7 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
         }
         "check" => {
             require_owner(&options)?;
+            refuse_scripted_owner(&session)?;
             let reference_path = options.reference.clone().ok_or("--reference is required")?;
             let reference = read_recording(&reference_path)?;
             let work = options.work.clone().unwrap_or_else(|| {
@@ -127,11 +134,17 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
                 std::env::temp_dir().join(format!("sylvia-browse-{}-{}", session.name, std::process::id()))
             });
             let recording = session::record(&session, &options.owner, &work)?;
+            write_recording(&work.join("browse.recording.json"), &recording)?;
             if let Some(stopped) = recording.get("stopped").and_then(Json::as_str) {
                 return Err(format!("{} did not run to the end: {stopped}", session.name));
             }
             let mut failed = false;
             for step in recording["steps"].as_array().into_iter().flatten() {
+                if let Some(problem) = step.get("expect_failed") {
+                    failed = true;
+                    println!("{}: step {} FAILED: {problem}", session.name, step["id"]);
+                    continue;
+                }
                 let Some(argv) = step.get("run") else { continue };
                 let exit = &step["exit"];
                 let log = step["log"].as_str().unwrap_or_default();
@@ -264,4 +277,16 @@ fn write_recording(path: &Path, recording: &Json) -> Result<(), String> {
     let mut text = pyjson::dumps(recording, options);
     text.push('\n');
     std::fs::write(path, text).map_err(|error| format!("could not write {}: {error}", path.display()))
+}
+
+/// A `scripted_owner` session has no Python reference: Python's WebUI host always starts its own
+/// owner. It runs with `browse` against the Rust host only.
+fn refuse_scripted_owner(session: &session::Session) -> Result<(), String> {
+    if session.scripted_owner.is_some() {
+        return Err(format!(
+            "{} uses a scripted owner; run it with browse against the Rust host",
+            session.name
+        ));
+    }
+    Ok(())
 }

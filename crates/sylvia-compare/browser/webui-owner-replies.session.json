@@ -1,0 +1,233 @@
+{
+  "name": "webui-owner-replies",
+  "description": "A scripted owner whose first campaign_index reply has no request id (outcome_unknown, and the next request succeeds), and which refuses a save outright (the definite refusal passes through); then a clean Stop, replayed with the same result (test_webui_owner_outcomes.py, test_webui_shutdown.py). Python's WebUI host cannot start another owner, so the expected values are Python's tests'.",
+  "webui": true,
+  "scripted_owner": {
+    "rules": [
+      {
+        "method": "campaign_index",
+        "do": "no_id",
+        "times": 1
+      },
+      {
+        "method": "campaign_index",
+        "do": "answer",
+        "result": []
+      },
+      {
+        "method": "save_provider_settings",
+        "do": "refuse",
+        "error": {
+          "code": "command_rejected",
+          "message": "Could not protect and save provider settings; the previous file is unchanged"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Sec-Fetch-Site",
+            "none"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "navigate"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "document"
+          ]
+        ]
+      },
+      "save_cookie": true
+    },
+    {
+      "id": "index-1",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "index-1",
+          "method": "campaign_index"
+        }
+      },
+      "expect": {
+        "/status": 400,
+        "/json/ok": false,
+        "/json/error/code": "outcome_unknown",
+        "/json/error/message": "The Sylvia owner replied without a request ID. Reload to inspect saved work. The pending requests were not repeated."
+      }
+    },
+    {
+      "id": "index-2",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "index-2",
+          "method": "campaign_index"
+        }
+      },
+      "expect": {
+        "/status": 200,
+        "/json": {
+          "ok": true,
+          "result": []
+        }
+      }
+    },
+    {
+      "owner_log": {
+        "method": "campaign_index",
+        "count": 2
+      }
+    },
+    {
+      "id": "save",
+      "http": {
+        "method": "POST",
+        "path": "/api/command",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {
+          "id": "save",
+          "method": "save_provider_settings",
+          "params": {
+            "model_id": "synthetic/model"
+          }
+        }
+      },
+      "expect": {
+        "/status": 400,
+        "/json/ok": false,
+        "/json/error/code": "command_rejected",
+        "/json/error/message": "Could not protect and save provider settings; the previous file is unchanged"
+      }
+    },
+    {
+      "id": "stop",
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {}
+      },
+      "expect": {
+        "/status": 200,
+        "/json": {
+          "ok": true,
+          "result": {
+            "status": "closed"
+          }
+        }
+      }
+    },
+    {
+      "id": "stop-again",
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {}
+      },
+      "expect_same_as": "stop"
+    },
+    {
+      "owner_log": {
+        "method": "shutdown",
+        "count": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "name": "webui-stop-stuck",
+  "description": "Stop when the owner answers shutdown and never exits (test_webui_shutdown.py, acknowledged-stuck): after the host's exit timeout it ends the owner; Stop is owner_close_failed (timed out) and replays. The exit code a forced end reports differs by platform, so only the code and status are pinned. Python's WebUI host cannot start another owner, so the expected values are Python's tests'.",
+  "webui": true,
+  "scripted_owner": {
+    "rules": [
+      {
+        "method": "shutdown",
+        "do": "answer",
+        "result": {
+          "status": "closed"
+        },
+        "then_hang": true
+      }
+    ]
+  },
+  "steps": [
+    {
+      "http": {
+        "method": "GET",
+        "path": "/app.html",
+        "headers": [
+          [
+            "Sec-Fetch-Site",
+            "none"
+          ],
+          [
+            "Sec-Fetch-Mode",
+            "navigate"
+          ],
+          [
+            "Sec-Fetch-Dest",
+            "document"
+          ]
+        ]
+      },
+      "save_cookie": true
+    },
+    {
+      "id": "stop",
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {}
+      },
+      "timeout_s": 120,
+      "expect": {
+        "/status": 400,
+        "/json/ok": false,
+        "/json/error/code": "owner_close_failed"
+      }
+    },
+    {
+      "id": "stop-again",
+      "http": {
+        "method": "POST",
+        "path": "/api/stop",
+        "headers": [
+          [
+            "Origin",
+            "${origin}"
+          ],
+          [
+            "X-Sylvia-WebUI",
+            "1"
+          ],
+          [
+            "Content-Type",
+            "application/json"
+          ],
+          [
+            "Cookie",
+            "${cookie}"
+          ]
+        ],
+        "json": {}
+      },
+      "expect_same_as": "stop"
+    },
+    {
+      "owner_log": {
+        "method": "shutdown",
+        "count": 1
+      }
+    }
+  ],
+  "host_stays_up": true
+}
