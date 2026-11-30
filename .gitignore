@@ -64,3 +64,5 @@ test-profiles/
 
 # Profiles the riichi-preinstall owner sessions start from (built by the fixture's generate.py).
 !crates/sylvia-compare/fixtures/riichi-preinstall/*.sqlite3
+# The campaign-rules-update browser session's profile (built by the fixture's generate.py).
+!crates/sylvia-compare/fixtures/rules-update/*.sqlite3

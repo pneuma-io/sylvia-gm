@@ -16,6 +16,8 @@ Sections:
 - `large_installs`: the 24 other large repository archives, installed the same way by
   `large_package_archives_match_python` (ignored: run with --release -- --ignored).
 - `predicates`, `admissions`, `surfaces`, `rebinds`, `migrations`: the module's pure functions.
+  `surfaces` ends with `projected` cases: `test_surface_keyed_values`' tactical surface with a
+  nested `keyed_values` query, admitted by `manifest_from_record` and projected in full.
 This script is reference tooling for the port and is retired with the Python source.
 """
 
@@ -248,6 +250,8 @@ def install_cases() -> list:
     cases = []
     for path in sorted(str(Path(p).relative_to(ROOT)).replace(chr(92), "/")
                        for p in glob.glob(str(ROOT / "**/*.sylvia-gm-package"), recursive=True)):
+        if path.startswith(("crates/", "target/")):
+            continue  # other vector sets' fixture archives and test scratch are not repository packages
         if (ROOT / path).stat().st_size > LARGE and path not in LARGE_KEPT:
             LARGE_INSTALLS.append({"repository": path, "outcome": install_outcome((ROOT / path).read_bytes())})
             continue
@@ -322,6 +326,43 @@ SURFACES = [
 ]
 
 
+def projected_surface_cases() -> list:
+    """`test_manifest_admits_keyed_values_as_a_nested_surface_query` (lane 1 test audit, LANE1-4)."""
+    import dataclasses
+
+    from sylvia_gm.domain.authority import thaw_json_value
+    from sylvia_gm.domain.package_library import manifest_from_record
+
+    sys.path.insert(0, str(ROOT))
+    from tests.test_surface_keyed_values import _source
+    from tests.test_tactical_grid_ui import _record, _surface
+
+    def plain(value):
+        if isinstance(value, tuple):
+            return [plain(item) for item in value]
+        return thaw_json_value(value)
+
+    names = ["identity", "capability", "title", "icon", "renderer", "source", "group", "order", "default_size",
+             "minimum_size", "default_placement", "allowed_placements", "actions"]
+    cases = []
+    for nested in (False, True):
+        surface = _surface()
+        if nested:
+            surface["source"]["fields"]["values"] = _source()
+        manifest = manifest_from_record(_record(surface), format_version=1)
+        declared = manifest.ui_surfaces[0]
+        assert [field.name for field in dataclasses.fields(declared)] == names
+        spec = {name: plain(getattr(declared, name)) for name in names}
+        for active in (sorted(manifest.capabilities), []):
+            def project():
+                projection = project_surfaces((), (surface_from(spec),), active_capabilities=frozenset(active))
+                return {"prompt_fragment_ids": list(projection.prompt_fragment_ids),
+                        "ui_surface_ids": list(projection.ui_surface_ids),
+                        "bytes": projection_bytes(projection).decode("utf-8")}
+            cases.append({"active": active, "projected": spec, "outcome": attempt(project)})
+    return cases
+
+
 def main() -> None:
     record = json.loads((ROOT / SRD).read_text(encoding="utf-8"))
     base = record["participant_artifacts"][0]
@@ -359,6 +400,7 @@ def main() -> None:
         bad = {**SURFACES[0], "source": {"kind": kind}}
         surfaces.append({"active": ["c1"], "extra": bad, "outcome": attempt(lambda: project_surfaces(
             (), (surface_from(bad),), active_capabilities=frozenset(["c1"])))})
+    surfaces += projected_surface_cases()
     rebinds = []
     pairs = [('{"id": "a", "dependencies": [1], "content_sha256": "x"}', '{"id": "a", "dependencies": [], "content_sha256": "y"}'),
              ('{"id": "a"}', '{"id": "b"}'), ('{"id": 1}', '{"id": 1.0}'), ('{"a": [true]}', '{"a": [1]}'),

@@ -6,7 +6,8 @@ Run with the snapshot's own interpreter, from the repository root:
 
 For every installed content definition it validates the definition's example, its invalid
 example, a few non-object documents, and several hundred mutations of the example (each stored
-as edits to the example, which the Rust test applies the same way). It also records Python's
+as edits to the example, which the Rust test applies the same way). `EXPLICIT_EDITS` adds the
+Python tests' own mutations after the seeded ones, with no random draws. It also records Python's
 `re.search` verdicts for every pattern the definitions use, and hashes of the catalogue output.
 Those go in `content_vectors.json`. `schema_vectors.json` holds the engine's own errors
 (keyword, `message`, paths, union context) for synthetic schemas covering every keyword, the
@@ -139,6 +140,36 @@ def edits_for(example):
         picks = rng.sample(single, min(len(single), rng.randint(2, 6)))
         combined.append([edit for group in picks for edit in group])
     return chosen + combined
+
+
+# test_map_card_content_definitions' mutations (lane 1 test audit, LANE1-2), as edits.
+EXPLICIT_EDITS = {
+    "spatial_scene": [
+        [["add", ["undeclared"], True]],
+        [["add", ["entities", 0, "speed"], 3]],
+        [["add", ["terrain", 0, "cost"], "slow"]],
+    ],
+    "result_card": [
+        [["add", ["undeclared"], True]],
+        [["set", ["summary", 0, "value"], {"path": ["context", "status"]}]],
+        [["set", ["actions", 0, "parameters"], []]],
+        [["set", ["summary", 0, "value"], {"path": "state.secret"}]],
+    ],
+    "tactical_grid_source": [
+        [["add", ["private_overlay"], {}]],
+        [["set", ["objectives", 0, "status"], "waiting"]],
+        [["add", ["selection"], {"raw_state": True}]],
+    ],
+}
+
+
+def explicit_cases(name, example):
+    cases = []
+    for edits in EXPLICIT_EDITS.get(name, []):
+        pinned, order_sensitive = both_orders(name, apply(example, edits), None)
+        ORDER_SENSITIVE[0] += order_sensitive
+        cases.append({"edits": edits, "file": None, "diagnostics": pinned})
+    return cases
 
 
 def all_string_keys(value):
@@ -345,6 +376,11 @@ def main() -> None:
     for name, (_schema, example, _notes, _file) in _DEFINITIONS.items():
         _validator(name)  # compile and check_schema first, as Python does
         definitions.append({"name": name, "cases": document_cases(name, example)})
+    for definition in definitions:
+        definition["cases"].extend(explicit_cases(definition["name"], _DEFINITIONS[definition["name"]][1]))
+    assert sum(len(edits) for edits in EXPLICIT_EDITS.values()) == sum(
+        1 for item in definitions for case in item["cases"] if case["file"] is None
+        and case["edits"] in EXPLICIT_EDITS.get(item["name"], []))
     found, strings = patterns()
     catalogue = {
         "list_sha256": hashlib.sha256(json.dumps(list_content_definitions()).encode()).hexdigest(),

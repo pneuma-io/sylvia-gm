@@ -672,6 +672,31 @@ def main() -> int:
             case["wide_int"] = True
         cases.append(case)
 
+    # test_alpha_04's numeric bounds on one side only (lane 1 test audit, P1): the manifest's
+    # `stress` minimum removed, or a maximum the runtime declares and the manifest drops. Each
+    # brings its own declaration set, appended after the others so their indices are unchanged.
+    for missing in ("minimum", "maximum"):
+        runtime_bytes = base_bytes
+        if missing == "maximum":
+            runtime_bytes = runtime_bytes.replace(
+                b"      - name: stress\n        type: integer\n        minimum: 0\n",
+                b"      - name: stress\n        type: integer\n        minimum: 0\n        maximum: 10\n")
+            assert runtime_bytes != base_bytes
+        changed = []
+        for item in base_declarations:
+            schema = thaw_json_value(item.input_schema)
+            if item.name == "apply_operation_cost":
+                if missing == "maximum":
+                    schema["properties"]["stress"]["maximum"] = 10
+                schema["properties"]["stress"].pop(missing)
+            changed.append(ToolDeclaration(name=item.name, capability=item.capability,
+                                           input_schema=owned_payload(schema), state_predicates=(),
+                                           turn_statuses=item.turn_statuses, writers=item.writers))
+        sets.append(changed)
+        result = outcome(package_id, changed, runtime_bytes)
+        assert "does not match" in json.dumps(result), result
+        cases.append({"runtime": runtime_bytes.decode("utf-8"), "declarations": len(sets) - 1, "result": result})
+
     shipped = []
     record = json.loads((ROOT / SRD / "package-record.json").read_text(encoding="utf-8"))
     tools = record_tools(record)

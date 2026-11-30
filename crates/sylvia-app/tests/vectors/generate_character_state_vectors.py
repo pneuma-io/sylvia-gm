@@ -236,6 +236,63 @@ def direct_inputs():
     return inputs
 
 
+def creation_inputs():
+    """Creation-time calculations from the rules tests (lane 1 test audit, P8), each with the value
+    its test expects (`None` where creation must refuse): test_srd_equipment's armor class from worn
+    gear, earned Fighting Styles and worn gear that is not carried; test_srd_martial_arts' Focus by
+    Monk level; test_srd_wholeness_of_body's pool; test_srd_size_rank_contract's chosen size rank."""
+    inputs = []
+    for worn, bonus, expected in ((True, 0, 17), (True, 1, 18), (False, 0, 12)):
+        participant = {**_participant("Armored Fighter"), "fighting_styles": [{"source": "fighter", "style": "defense"}]}
+        authored = _starting_state()
+        if worn:
+            authored["worn_armor"]["magic_bonus"] = bonus
+        else:
+            authored["worn_armor"] = None
+        inputs.append((f"armor worn={worn} bonus={bonus}", participant, authored, ("armor_class", expected)))
+    for level, source in ((1, "fighter"), (7, "champion")):
+        participant = _participant("Fighter")
+        participant.update(level=level, classes=[{"id": "fighter", "level": level}])
+        if level == 7:
+            participant["subclasses"] = {"fighter": "champion"}
+        else:
+            participant.pop("fighting_styles")
+        inputs.append((f"style missing at {level}", copy.deepcopy(participant), _starting_state(), None))
+        participant.setdefault("fighting_styles", []).append({"source": source, "style": "defense"})
+        inputs.append((f"style earned at {level}", participant, _starting_state(), ("armor_class", 17)))
+    authored = _starting_state()
+    authored["inventory"].remove("chain_mail")
+    inputs.append(("worn gear not carried", _participant("Fighter"), authored, None))
+    for level, expected in ((1, 0), (2, 2), (10, 10)):
+        participant = _participant("Monk")
+        participant.update(level=level, classes=[{"id": "monk", "level": level}], fighting_styles=[])
+        if level >= 3:
+            participant["subclasses"] = {"monk": "warrior_of_the_open_hand"}
+        authored = _starting_state()
+        authored.update(worn_armor=None, worn_shield=None)
+        inputs.append((f"monk focus {level}", participant, authored, ("focus_point", expected)))
+    for level, wisdom, expected in ((5, 16, 0), (6, 8, 1), (6, 16, 3)):
+        participant = _participant("Open Hand Monk")
+        participant.update(level=level, classes=[{"id": "monk", "level": level}], fighting_styles=[],
+                           subclasses={"monk": "warrior_of_the_open_hand"})
+        participant["abilities"]["wisdom"] = wisdom
+        authored = _starting_state()
+        authored.update(worn_armor=None, worn_shield=None)
+        inputs.append((f"wholeness {level} wis {wisdom}", participant, authored, ("wholeness_of_body", expected)))
+    for rank in (1, 2):
+        inputs.append((f"size rank {rank}", {**_participant("Selected Size"), "size_rank": rank}, _starting_state(),
+                       ("size_rank", rank)))
+    return inputs
+
+
+def creation_expected(completed, check):
+    field, value = check
+    if field in ("focus_point", "wholeness_of_body"):
+        return (completed["resources"].get(field, 0) == value
+                and completed["resource_maxima"].get(field, 0) == value)
+    return completed.get(field, value if field == "size_rank" else None) == value
+
+
 def schema_inputs():
     inputs = [("valid", _participant("Custom Fighter"))]
     for label, change in [("level 21", {"level": 21}), ("no classes", {"classes": []}),
@@ -405,6 +462,14 @@ def main() -> None:
     for label, participant, authored in direct_inputs():
         cases.append({"set": "direct", "label": label, "participant": participant, "authored": authored,
                       **run_set(declaration, participant, authored, campaign_states)})
+    for label, participant, authored, check in creation_inputs():
+        result = run_set(declaration, participant, authored, campaign_states)
+        if check is None:
+            assert result["materialize"][0] != "ok", (label, result["materialize"])
+        else:
+            assert result["materialize"][0] == "ok", (label, result["materialize"])
+            assert creation_expected(result["materialize"][1], check), (label, check)
+        cases.append({"set": "direct", "label": label, "participant": participant, "authored": authored, **result})
     schema = thaw_json_value(declaration.schema)
     for label, participant in schema_inputs():
         cases.append({"set": "schema", "label": label, "participant": participant,

@@ -159,6 +159,19 @@ def fixture_edits(text: str, declarations: list[ToolDeclaration], package_id: st
     declaration = next(item for item in declarations if item.name == names[0])
     cases.append({"name": "permanently refused", "runtime_hex": runtime.hex(), "package_id": package_id,
                   "declaration": declaration_json(declaration), **outcome(package_id, declaration, runtime)})
+    # test_gm_memory_casting_hotfix's other shapes (lane 1 test audit, P2): only a first,
+    # unconditional literal-false `require` refuses permanently; a bare stub does, a conditional,
+    # later or nested refusal does not.
+    refusal = {"require": {"condition": "false", "error": "never"}}
+    for name, effects in (("bare stub", [refusal]),
+                          ("conditional refusal", [{"require": {"condition": "x == false", "error": "no"}}]),
+                          ("later refusal", [{"set": {"field": "x", "value": 1}}, refusal]),
+                          ("nested refusal", [{"condition": "x == 1", "on_true": [refusal]}])):
+        edited = copy.deepcopy(data)
+        edited["tools"][names[0]]["effects"] = effects
+        runtime = yaml.safe_dump(edited, sort_keys=False).encode("utf-8")
+        cases.append({"name": name, "runtime_hex": runtime.hex(), "package_id": package_id,
+                      "declaration": declaration_json(declaration), **outcome(package_id, declaration, runtime)})
     # Declarations that do not match their runtime tool, or name no tool at all.
     base = text.encode("utf-8")
     first = declarations[0]

@@ -1,0 +1,1183 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner-runtime",
+ "variants": [
+  {
+   "name": "separate",
+   "steps": [
+    {
+     "name": "the action awaiting its first choice",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 1: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 0
+      }
+     }
+    },
+    {
+     "name": "the first answer, awaiting the second",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "confirm-response",
+        "prompt": "Signal 1: confirm the response?",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "yes",
+          "label": "Confirm"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "no",
+          "label": "Decline"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the first answer's replay",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "confirm-response",
+        "prompt": "Signal 1: confirm the response?",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "yes",
+          "label": "Confirm"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "no",
+          "label": "Decline"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the first answer with another option",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "echo",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Mechanics choice resolution payload differs"
+     }
+    },
+    {
+     "name": "the second answer at the first sequence",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-second",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "confirm-response",
+      "option_id": "yes",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Mechanics choice resolution does not match its reservation"
+     }
+    },
+    {
+     "name": "the action's replay while the second is pending",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "confirm-response",
+        "prompt": "Signal 1: confirm the response?",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "yes",
+          "label": "Confirm"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "no",
+          "label": "Decline"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "a reopen",
+     "kind": "reopen",
+     "command": null,
+     "outcome": null
+    },
+    {
+     "name": "the action's replay after it",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "confirm-response",
+        "prompt": "Signal 1: confirm the response?",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "yes",
+          "label": "Confirm"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "no",
+          "label": "Decline"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the first answer's replay after it",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "confirm-response",
+        "prompt": "Signal 1: confirm the response?",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "yes",
+          "label": "Confirm"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "no",
+          "label": "Decline"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the second answer committing",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-second",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "confirm-response",
+      "option_id": "yes",
+      "session_id": null,
+      "choice_sequence": 1
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "advance",
+        "context": {
+         "_signal": {
+          "sides": 6,
+          "count": 1,
+          "results": [
+           1
+          ],
+          "total": 1,
+          "modifier": 0
+         },
+         "_response": "ground",
+         "_confirmation": "yes"
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "resolution_id": "answer-first",
+          "request": {
+           "choice_id": "signal-response",
+           "prompt": "Signal 1: choose a response.",
+           "options": [
+            {
+             "option_id": "echo",
+             "label": "Echo the signal"
+            },
+            {
+             "option_id": "ground",
+             "label": "Ground the signal"
+            }
+           ]
+          },
+          "option_id": "ground",
+          "session_id": null
+         }
+        ]
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "a reopen after the commit",
+     "kind": "reopen",
+     "command": null,
+     "outcome": null
+    },
+    {
+     "name": "the first answer's replay after the commit",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_confirmation": "yes",
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           1
+          ],
+          "sides": 6,
+          "total": 1
+         }
+        },
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "option_id": "ground",
+          "request": {
+           "choice_id": "signal-response",
+           "options": [
+            {
+             "label": "Echo the signal",
+             "option_id": "echo"
+            },
+            {
+             "label": "Ground the signal",
+             "option_id": "ground"
+            }
+           ],
+           "prompt": "Signal 1: choose a response."
+          },
+          "resolution_id": "answer-first",
+          "session_id": null
+         }
+        ],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "the second answer's replay",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-second",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "confirm-response",
+      "option_id": "yes",
+      "session_id": null,
+      "choice_sequence": 1
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_confirmation": "yes",
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           1
+          ],
+          "sides": 6,
+          "total": 1
+         }
+        },
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "option_id": "ground",
+          "request": {
+           "choice_id": "signal-response",
+           "options": [
+            {
+             "label": "Echo the signal",
+             "option_id": "echo"
+            },
+            {
+             "label": "Ground the signal",
+             "option_id": "ground"
+            }
+           ],
+           "prompt": "Signal 1: choose a response."
+          },
+          "resolution_id": "answer-first",
+          "session_id": null
+         }
+        ],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "the action's replay after the commit",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_confirmation": "yes",
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           1
+          ],
+          "sides": 6,
+          "total": 1
+         }
+        },
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "option_id": "ground",
+          "request": {
+           "choice_id": "signal-response",
+           "options": [
+            {
+             "label": "Echo the signal",
+             "option_id": "echo"
+            },
+            {
+             "label": "Ground the signal",
+             "option_id": "ground"
+            }
+           ],
+           "prompt": "Signal 1: choose a response."
+          },
+          "resolution_id": "answer-first",
+          "session_id": null
+         }
+        ],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "repeated",
+   "steps": [
+    {
+     "name": "the action awaiting its first choice",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 2: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 0
+      }
+     }
+    },
+    {
+     "name": "the first answer, awaiting the second",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 2: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the first answer's replay",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 2: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the first answer with another option",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "echo",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Mechanics choice resolution payload differs"
+     }
+    },
+    {
+     "name": "the second answer at the first sequence",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-second",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "error": "IdempotencyConflict",
+      "code": "idempotency_conflict",
+      "message": "Mechanics choice resolution does not match its reservation"
+     }
+    },
+    {
+     "name": "the action's replay while the second is pending",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 2: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the export",
+     "kind": "export",
+     "command": {
+      "operation_id": "export-second-choice",
+      "campaign_id": "campaign-runtime"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "name": "the recovery into a fresh database",
+     "kind": "recover",
+     "command": {
+      "recovery_id": "recover-second-choice"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "name": "the action's replay after it",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 2: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the first answer's replay after it",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "AwaitingChoiceReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "basis_revision": 0,
+       "turn_id": "turn-runtime",
+       "choice": {
+        "__class__": "MechanicsChoiceRequest",
+        "choice_id": "signal-response",
+        "prompt": "Signal 2: choose a response.",
+        "options": [
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "echo",
+          "label": "Echo the signal"
+         },
+         {
+          "__class__": "MechanicsChoiceOption",
+          "option_id": "ground",
+          "label": "Ground the signal"
+         }
+        ]
+       },
+       "choice_sequence": 1
+      }
+     }
+    },
+    {
+     "name": "the second answer committing",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-second",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 1
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "advance",
+        "context": {
+         "_signal": {
+          "sides": 6,
+          "count": 1,
+          "results": [
+           2
+          ],
+          "total": 2,
+          "modifier": 0
+         },
+         "_response": "ground",
+         "_confirmation": "ground"
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "resolution_id": "answer-first",
+          "request": {
+           "choice_id": "signal-response",
+           "prompt": "Signal 2: choose a response.",
+           "options": [
+            {
+             "option_id": "echo",
+             "label": "Echo the signal"
+            },
+            {
+             "option_id": "ground",
+             "label": "Ground the signal"
+            }
+           ]
+          },
+          "option_id": "ground",
+          "session_id": null
+         }
+        ]
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "a reopen after the commit",
+     "kind": "reopen",
+     "command": null,
+     "outcome": null
+    },
+    {
+     "name": "the first answer's replay after the commit",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-first",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 0
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_confirmation": "ground",
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           2
+          ],
+          "sides": 6,
+          "total": 2
+         }
+        },
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "option_id": "ground",
+          "request": {
+           "choice_id": "signal-response",
+           "options": [
+            {
+             "label": "Echo the signal",
+             "option_id": "echo"
+            },
+            {
+             "label": "Ground the signal",
+             "option_id": "ground"
+            }
+           ],
+           "prompt": "Signal 2: choose a response."
+          },
+          "resolution_id": "answer-first",
+          "session_id": null
+         }
+        ],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "the second answer's replay",
+     "kind": "resolve",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "resolution_id": "answer-second",
+      "owner_id": "owner-runtime",
+      "expected_revision": 0,
+      "choice_id": "signal-response",
+      "option_id": "ground",
+      "session_id": null,
+      "choice_sequence": 1
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_confirmation": "ground",
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           2
+          ],
+          "sides": 6,
+          "total": 2
+         }
+        },
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "option_id": "ground",
+          "request": {
+           "choice_id": "signal-response",
+           "options": [
+            {
+             "label": "Echo the signal",
+             "option_id": "echo"
+            },
+            {
+             "label": "Ground the signal",
+             "option_id": "ground"
+            }
+           ],
+           "prompt": "Signal 2: choose a response."
+          },
+          "resolution_id": "answer-first",
+          "session_id": null
+         }
+        ],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "the action's replay after the commit",
+     "kind": "act",
+     "command": {
+      "campaign_id": "campaign-runtime",
+      "action_id": "action-sequence",
+      "idempotency_key": "idem-sequence",
+      "owner_id": "owner-runtime",
+      "writer": "dm",
+      "expected_revision": 0,
+      "turn_id": "turn-runtime",
+      "package_id": "synthetic.clockwork",
+      "tool_name": "advance",
+      "parameters": {
+       "steps": 3
+      }
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign-runtime",
+       "action_id": "action-sequence",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_confirmation": "ground",
+         "_response": "ground",
+         "_signal": {
+          "count": 1,
+          "modifier": 0,
+          "results": [
+           2
+          ],
+          "sides": 6,
+          "total": 2
+         }
+        },
+        "logs": [],
+        "mechanics_choice_answers": [
+         {
+          "option_id": "ground",
+          "request": {
+           "choice_id": "signal-response",
+           "options": [
+            {
+             "label": "Echo the signal",
+             "option_id": "echo"
+            },
+            {
+             "label": "Ground the signal",
+             "option_id": "ground"
+            }
+           ],
+           "prompt": "Signal 2: choose a response."
+          },
+          "resolution_id": "answer-first",
+          "session_id": null
+         }
+        ],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "advance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

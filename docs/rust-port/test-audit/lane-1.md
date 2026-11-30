@@ -83,8 +83,8 @@ Lane 1's share of the audit of Python's test suite against the Rust port (130 te
 
 At the manager's request (30 Nov), lane 1 took two owner-driving browser tests from lane 5's list. They still run only against Python's in-process fixtures; they will run against the Rust host as browser sessions in `crates/sylvia-compare/browser`:
 
-- **G-CJS-2**, `tests/frontend_campaign_rules_update.browser.cjs`: open.
-- **G-CJS-3**, `tests/frontend_saved_choice_commit.test.cjs`: open.
+- **G-CJS-2**, `tests/frontend_campaign_rules_update.browser.cjs`: in progress. The test now runs against a WebUI host through public commands only (its own `/api/command`, `display_snapshot`, `campaign_panels`), from a profile Python's own install path builds (`crates/sylvia-compare/fixtures/rules-update`). Its review, cancel, conflict and adopt phase passes against the Rust host; the browser session, with the host restart the reopen check needs, follows.
+- **G-CJS-3**, `tests/frontend_saved_choice_commit.test.cjs`: closed. Its projections are recorded from Python's owner and replayed by Rust (`audit_saved_choice.rs`): the saved choice, the commit and its retry, both narrations and a reopen, each projection and the final database equal to Python's, so the test's rendering checks hold on the Rust owner's projections.
 
 ## Files
 
@@ -1054,3 +1054,264 @@ Owner-transport journeys; covered by composition, each piece proven separately:
 | --- | --- | --- |
 | Each read returns caller-owned rows: editing a returned row, top-level or nested, leaves the next read unchanged | C | `content_catalog_vectors.rs` `run` edits the first row and clears the last, then compares the next read with the first, on all 7 cases |
 | Repeated reads reuse the bundled packages the first read validated (no rebuild), and the Rift authority is unchanged | Gap AL (closed) | Found: `BundledPackages` keeps them in `OnceLock`s, but no test showed a second read needing nothing rebuilt. Closed by: see gap AL above. |
+
+## Rules files from lane 2's list
+
+Lane 1's 77 rules files (`test-audit/lane-2.txt` lines 107 to 183), classified with lane 2's recordings of what each test passes to the engine (`package_mechanic_runs` and the others named below), which replay identically in Rust. The engine side of a test is evidenced by those recordings; owner-side assertions (persistence, reopen, retry, projections) by the owner evidence named per row.
+
+| Rows (situation groups) | Count |
+| --- | --- |
+| covered | 61 |
+| not applicable | 7 |
+| content ported | 2 |
+| another lane | 2 |
+| gap, closed here | 10 |
+| gap, closed in a follow-up | 1 |
+| gap, open | 1 |
+
+Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provenance/lane-1-files.md).
+
+### Evidence codes (each read)
+
+- MECH: lane 2's `package_mechanic_runs` (`sylvia-app/tests/package_mechanic_runs.rs`, `every_recorded_package_mechanic_context_runs_as_python`, over `crates/sylvia-app/tests/vectors/package_mechanic_runs.json.gz`; 5,760 contexts, test-edited runtimes kept as line patches of the shipped runtime): every MechanicContext the test's actions gave the packaged mechanic, the whole outcome (result, mutations, consequences, choice, card, label) compared. SPATIAL, EXEC, SURF, PLAYER, VALID, DIRECT: lane 2's other recordings (README).
+- ACT: `sylvia-app/tests/action_execution.rs` (every step of Python's execute_action on Riichi, receipts or refusals with MechanicsRejected details, final database row for row) and `sylvia-store/tests/actions.rs` (each operation on a reopened store, database dumps): commit, refusal writes nothing, exact replay returns the same receipt, a fresh owner replays the durable key.
+- CHOICE: `choice_resolution.rs` (execute_action and resolve_mechanics_choice on the F3 clockwork package, one- and two-choice campaigns), `player_choice.rs`.
+- SNAP: `snapshots.rs` (snapshot, model_context_snapshot and display reads on eight Python-made profiles).
+- BOUND: `decision_boundary_vectors.rs` (package_model_decision_boundary, signal-static among them).
+- CAT: `catalog_tool_vectors.rs` (catalog-facing tool helpers), `content_reads.rs` (catalog with/without unexposed, GM guide, on four profiles).
+- PANEL: `campaign_panels.rs`, `audit_campaign_panels.rs`, `panel_action.rs`, `card_action.rs`.
+- DIAG: `sylvia-store/tests/mechanics_diagnostics.rs` (safe mechanics diagnostics and Full Audit status).
+- LIST: lane 4's `sylvia-agent/tests/listing_vectors.rs` (MCP tool listing on srd-mechanics-turn, byte for byte) and `tool_projection_vectors.rs` (every SRD Lite tool's model schema).
+- RUNTIME: `package_runtime_vectors.rs` (validate_package_runtime on the signal-static fixture and mutations).
+- SESSION <name>: a comparison session (Python recording replayed by the Rust owner).
+- CONTENT: the test only reads the shipped package files (guide wording, tool descriptions, metadata) and asserts them; no port code runs. Policy (as the manager's (b) for frontend pins, and gap AK): a pin that guards a product decision or safety property is ported to a Rust content guard (`sylvia-app/tests/audit_srd_content.rs`); others n/a.
+
+### test_alpha_04_ruleset_neutral_package.py (11)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| The model never supplies engine-bound fields: d20_test hides actor_state, ability, proficiency_factor and derives them; creature attack binds actor; player attack binds actor_state; movement binds the actor and needs distance >= 0.5 (4) | C + CONTENT (port) | Projection: LIST (d20_test and every SRD tool's model schema, byte for byte; 58 d20_test listings). The record's own schema facts are CONTENT guarding the engine-owned binding decision: port. |
+| GM guide and tool descriptions: d20 only when uncertain, no invented competence; declared hostility starts combat, no prose de-escalation; model_behavior metadata (2, part of 1) | CONTENT (port) | Product decisions on GM behaviour. |
+| A light attack offers a follow-up only with a different carried light weapon (2) | C | MECH 2, SPATIAL 14. |
+| A non-choice model argument is bound from authoritative state (1) | C | MECH 1. |
+| Runtime admission: an unknown or cyclic static call is refused (2) | C | RUNTIME: "Package runtime static call cycle includes 'commit_program'", "...references unknown tool 'nowhere'". |
+| Runtime admission: a numeric bound present on one side only does not match (2) | GAP P1 (closed) | No case with only a min/max differing found; add the test's two edits to the package-runtime generator. |
+| Format-3 neutral package: installs, catalog and boundary, panel actions, MCP list, a validation refusal with its safe diagnostic and no revision, commit, reopen by another owner, exact replays, definition context (1) | C (composed) | MECH 3 (the three actions' contexts and outcomes); BOUND and CAT (signal-static); DIAG; ACT (replay, reopen); PANEL (actions projection). The neutral-handler assertion on the fixture runtime is test-fixture content (n/a). |
+| A package precondition refusal reaches the GM as its exact message with no state change (1) | C | MECH 1 (`ruleset_precondition_failed` with the message); ACT (refusal writes nothing). |
+
+### test_combat_inventory_guard.py (2)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| An uncarried weapon is refused (primary, Extra Attack, light follow-up) with the action budget and damage unchanged, then a carried one commits; both survive a reopen (2, 3 cases) | C | MECH 16 (refusals and commits, outcomes compared), SPATIAL 24; ACT (refusal writes nothing; reopen). |
+
+### test_gm_memory_casting_hotfix.py (26)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Recipient preflight keeps engine and caller ownership; every implemented spell and root keeps its recipient invariant; non-creature routes; all top-level refusals before effects (4) | C | EXEC 96, 702, 4, 1. |
+| Recipient-contract derivation from runtime bindings, call time and family normalization (2) | NA | `scripts/srd_lite_recipient_contract` is build tooling; the port reads the built runtime. |
+| Casts through the real roots: staged caller-selected recipients refuse before spending; baseline-accepted casts in both packages; staged combat range owned by saved geometry; group recipients need no scalar range; named failures give a safe refusal or valid no-op; somatic component refused; range refusals name scene inputs; a cast at a character without saved statistics is refused with a reason (8) | C | MECH (every context kept, the baseline casts' test-edited runtimes as line patches of the shipped runtime); SPATIAL; ACT (no state change). |
+| The advertised healing flow and the other-creature touch refusal correct once and then commit the exact effects (2) | C (engine) / lane 4 (the correction) | MECH 2 + 2; the model's one correction is the provider session's. |
+| Missing derivation source names the input; spell display names and exact participant fill keep authorization (2) | C (lane 4) | `sylvia-agent/tests/tool_batch_vectors.rs` arguments cases (`mechanics_derivation_source_missing`; "spell by name", "spell with dashes", "caster from its state", "caster already given", "caster state unknown"). |
+| Permanent refusal = a first unconditional literal-false require only (1) | C part / GAP P2 (closed) | CAT "permanently refused" (first require false, with a tail); `audit_rules_update` retire-conditional, retire-later. Not reached: the bare stub and the nested `if`: add to the catalog-tool generator. |
+| The GM's provider catalog on a Lite save excludes permanent refusals and keeps the lock (95 tools, under 290 kB, contingency fact hidden but kept by authority) (2) | lane 4 (with LIST) | The provider tool list; LIST compares the SRD session's listing byte for byte. |
+| A retained Alpha4 (0.3.15) catalog filters stubs without upgrading the saved pin (1) | GAP (with U) | No retained 0.3.15 Lite profile in any base; joins gap U's open part (published Lite closures). |
+| Out-of-roster spell refusal tells the GM what it can cast; schema-minimal provider-only tools explain themselves (2) | C (lane 4) / lane 4 | `tool_batch_vectors` `spell_unavailable` with allowed values; the provider-only tools' feedback is the provider session's. |
+| Saved memory reaches the provider after a reopen without history answers; the real transport restores act progress and secret audiences (2) | lane 4 / lane 3 | Provider transport and session memory. |
+
+### test_launch_lite_safety.py (4)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| The archived Full ruleset (`wotc.srd.5.2.1`) cannot materialize a mechanic while other rulesets still do (1) | C | `package_mechanic_vectors.json` ("Full is archived"). |
+| A stale Full library record is kept but absent from launch discovery, and the Interview refuses it (1) | C (Interview) / GAP P4 (closed) | Interview: `interview_content_vectors` ("Full is archived"). Discovery: `sylvia-owner/src/creation_catalog.rs` filters it, but no creation-catalog vector has an archived-Full candidate (lane 5's crate; tell lane 5). |
+| The 20,000-operation budget and 32-deep calls are shared across nested calls; an overrun rolls back and reopens (1) | C | MECH 2 (the probe and the overrun's outcome); ACT (rollback). |
+| The exact 117-spell roster; out-of-Lite spells refused with state preserved (1) | C / NA | MECH 4 (the refusals); the roster's build script is tooling (NA). |
+
+### test_lite_panel_combat.py (3)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Lite panel controls: a spell control spends once and reopens; melee, ranged, Dash and end turn stay distinct; stale, unauthorized and out-of-range controls mutate nothing (3) | C | MECH 35, PLAYER 23, SPATIAL 43, SURF 55; PANEL `panel_action.rs` (player_action steps, stale revisions); ACT (reopen). |
+
+### test_lite_player_encounter_boundary.py (2)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| The withdrawn player End-encounter control is dropped for Lite at any pinned version, other rulesets' controls untouched (1, 2 cases) | C | `launch_compatibility_vectors` ("lite primary", "lite with a dependency", "lite only as a dependency" with the End action). |
+| Ending the encounter is GM-only; the player's refusal keeps damage and resources (1) | C | MECH 6, PLAYER 2, SPATIAL 11, SURF 10; BOUND. |
+
+### test_lite_public_first_aid.py (3)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Admitted Lite exposes ordinary first aid (`stabilize_srd_creature`) in its catalog (1) | C | SESSION srd-mechanics-turn (the Lite catalog the GM receives). |
+| A native check keeps hp, conditions and cost and reopens exactly; an invalid first aid is atomic (2) | C | MECH 17, SPATIAL 9; ACT. |
+
+### test_monster_pending_transition.py (1)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| A monster's automatic finish waits for its pending attack and survives a reopen (1) | C | MECH 8, SPATIAL 17; ACT. |
+
+### test_native_followups.py (4)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Darkvision, Sleep shake, Speak with Animals and Alter Self follow-ups act on the actual saved source (4) | C | MECH 14 (every context kept, outcomes included), SPATIAL 9. The execution recording's one skip per test is the test's own observer around `execute_tool` re-reporting those same mechanic calls, not a missing context (lane 2). |
+
+### test_native_monk_advancement_contract.py (2)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Monk confirmation uses the computed speed and keeps base speed; a wrong resulting speed is refused unchanged (2) | C | MECH 12; ACT. |
+
+### test_nested_runtime_bindings.py (2)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Nested arguments and public state bindings commit their exact contexts (with `export_context`); a public mechanic overrides supplied state values (2) | C | MECH 9; ACT. |
+
+### test_retained_117.py (1)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| A retained spell cast's receipt, slot, retry and reopen (1) | C | MECH 21, SPATIAL 1; ACT (exact retry, reopen). |
+
+### test_riichi_mahjong.py (9)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| A normal start deals four seats, red fives and a private wall; discard/response turns keep tiles and refuse a stale choice; seat views hide other hands and the client cannot pick a viewer; action tokens leak no hand order or private count (4) | C | MECH 9, SURF 10; SNAP (`model_context_snapshot` hides engine-private state on the two Riichi campaigns); PANEL (`campaign_panels.rs`). |
+| The opponent context and an ordinary reference expose only permitted information (1) | C | MECH 2; BOUND; SNAP (Riichi decision scope projection). |
+| A resumed GM seat must take a real action (only `select_actor_action`, tool choice required) before campaign narration (1) | C (engine) / lane 4 | MECH 3; the provider request shape is lane 4's (`sylvia-agent/tests/actor_decision_vectors.rs`). |
+| A real match reopens without reshuffle or action replay; a complete match from the normal start through one extension (2) | C | MECH 88, SURF 2; ACT (reopen; replay by durable key). |
+| The original Riichi Club Setting is an ordinary campaign choice and a player character can be created for it (1) | C | `sylvia-owner/tests/creation_catalog` vectors (`pneuma.riichi-club` among compatible Settings, 84 occurrences); `party_vectors` riichi-quick-test (a Riichi player materialized). |
+
+### test_riichi_progression.py (25), test_riichi_scoring.py (11)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Every progression rule (multi-ron payment and sticks, call priority, kans and the dead wall, furiten, match end and extension, draws, red fives, riichi deposit, robbing kans, pao, aborts, nagashi, chi swap limits, no illegal post-call discard) (25) | C | MECH 215 (each test's contexts and outcomes). |
+| Every scoring rule (pinfu, open tanyao, fu for pairs, sets and waits, seven pairs, yakuman waits and stacking, no round-up to mangan, highest-scoring reading) (11) | C | MECH 28. |
+
+### test_runtime_choice_sequences.py (1)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Two choices: each awaiting receipt, no state change while pending, retries return the same receipt, commit once (1, part) | C | MECH 6; CHOICE (two-choice campaign: execute, resolve, retries). |
+| The pending second choice survives export and recovery (portable and repeated), then resolves to the same receipt and commits once; later retries return the final receipt (1, part) | GAP P5 (closed) | No export/recovery run holds a pending choice sequence (choice runs have no export; lane 3's capture and recovery runs have no awaiting choice). Lane 3's subject (export/recovery) on lane 1's clockwork package: close with lane 3. |
+
+### test_saved_weapon_sets.py (37)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Saved weapon sets: preparing, switching, pairs, quantities and serials, shields, two-handed and thrown weapons, ammunition, reactions, inventory loss and forced drops, Shillelagh on identical copies, hands and grips (37) | C | MECH 113, SPATIAL 83; each test's refusals compared with no mutation. |
+
+### test_side_decision_scope.py (4)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| The runtime admits the new side scope and keeps the legacy boundary form (1) | C | VALID 2; BOUND. |
+| The GM control message lists the complete eligible actor set with their state (1) | C (lane 4) | `actor_decision_vectors` / `round_vectors` (`active_side_id`, `eligible_actors`). |
+| An installed side scope interleaves resources, refreshes tools, refuses stale input and reopens (1) | C | MECH 4; ACT (StaleRevision, reopen); BOUND. |
+| A player side scope is projected without changing package resources (1) | C | `decision_scope_vectors` (player-owned scope, eligible actors with state). |
+
+### test_srd_acrobatic_movement.py (2), test_srd_attack_budget.py (5), test_srd_attack_conditions.py (7), test_srd_condition_spells.py (6)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Acrobatic surface movement spends only its cost and needs the earned feature (2); Extra Attack, multiclass attack counts, Action Surge with movement, Nick once per turn, Multiattack components (5); attack conditions: incapacitated, Dodge, exhaustion in the total and card, reach and range, long range and unseen, Shield of Faith AC, a critical on an unconscious character (7); condition spells: actions disabled, saves release their own target, target type and range, immunity, independent sources, free-time expiry and idempotent retry, self-incapacitation ends concentration (6) | C | MECH and SPATIAL counts per test (lane-1-files.md); every refusal's outcome compared; ACT for the retry. |
+
+### test_srd_action_budget.py (6)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Action Surge: one extra action, never pays for magic, no effect when ineligible, discarded at a new turn, not consumable by a generic spend (5) | C | MECH per test. |
+| A committed surge's exact retry after an owner reopen spends nothing again (1) | C | MECH 1; ACT (fresh owner replays the durable key). |
+
+### test_srd_advancement.py (15)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Profile writes refresh named references and keep captured before-values (1) | C | EXEC 1. |
+| Awards, confirmations, level choices, retroactive Constitution, adapted characters, the level-5 bonus in the next check, invalid builds, XP without an unearned level, multiclass hit dice, cancel, duplicates (11) | C | MECH 45; CHOICE (the GM waits for the level choice); ACT (replay, reopen). |
+| A levelled campaign exports and recovers at its new level (1, part) | C (composed) | Export and recovery carry state and participants generically (lane 3's `capture_runs`, `recovery_runs`); the level-up itself MECH. |
+| An advancement policy needs a complete declared method: empty, missing milestones or XP sources, a bad range are refused (1, 5 cases) | GAP P6 (closed) | `plan_state_vectors` mutates starting mechanics at random; add these four faults explicitly. |
+| Plan admission enforces the retained required policy (`plan_required_state_invalid`) and admits the complete one (1) | GAP P7 (closed) | No vector holds `plan_required_state_invalid`; add to the plan-admission generator. |
+| Live profile replacements refuse foreign owners and an invalid schema (1) | C | `participant_mutations.rs` (`mechanic_mutations_are_owned`, refusals compared). |
+
+### test_srd_composite_damage_contract.py (1)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| A public Flame Strike packet survives refusal, retry and reopen (1) | C | MECH 2; ACT. |
+
+### test_srd_creature_preparation.py (6)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Preparation keeps declared stats, refuses duplicates and players, creates nothing when invalid, retries return the receipt, keeps Multiattack and refuses invalid component lists; an agreed end closes the turn and allows the next opponent (5) | C | MECH 11; ACT (exact retry). |
+| Preparation cannot add or reset entities during combat (1) | C (composed) | Refused before the mechanic runs (no context recorded): the tool's state predicate makes it unavailable in combat; ACT ("Package tool is inactive or unavailable", nothing written). |
+
+### Creature space: test_srd_creature_space_detours.py (2), _elevation_routes.py (8), _first_leg.py (3), _owner.py (6), _passages.py (2), _review.py (5), _terrain_routes.py (5)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Routes for creature space: detours past hostiles, elevation (3D distance, clearance, ceilings, sealed walls), affordable first legs and repricing, non-stacking difficult terrain, passages, terrain-priced detours; previews equal for hidden changes, execution authoritative; panel preview, confirmation, cancellation, stale refusal, retry and reopen; budget exhausted or destination occupied refuse atomically; prone saved at turn end; exploration keeps its travel boundary (30) | C | MECH 133, PLAYER 82, SPATIAL 2,242, SURF 236; PANEL (`panel_action.rs` confirmation, stale revision); ACT (retry, reopen); BOUND. |
+| An ordinary action to an occupied endpoint is unavailable and refused with no mutation (1, parametrized) | C (composed) | Refused at the owner's player check before a mechanic (nothing recorded): PLAYER (occupied endpoints in other creature-space tests' checks), `panel_action.rs` refusals write nothing. |
+
+### Rules files whose every situation runs through packaged mechanics, with generic retry, replay and reopen
+
+| File (tests) | Class | Evidence |
+| --- | --- | --- |
+| test_srd_disciplined_survivor.py (12) | C | MECH 83 (every context kept, the reopen/retry test's edited runtime as a line patch), SPATIAL 32; CHOICE; ACT. |
+| test_srd_equipment.py (35 of 38) | C | MECH 146, SPATIAL 91; ACT (reopen); CHOICE (style confirmations). |
+| test_srd_falling.py (9), test_srd_initiative_recovery.py (6), test_srd_lite_combat_window_guarantee.py (1), test_srd_lite_defense_boundaries.py (4), test_srd_lite_defenses.py (12) | C | MECH 34, 28, 2,543, 52, 144; SPATIAL 16, 4,818, 65, 161; ACT; BOUND. |
+| test_srd_lite_foundation.py (21 of 23), test_srd_lite_insect_zone.py (1), test_srd_lite_launch_direct.py (2), test_srd_lite_offensive_acquisition_incremental.py (1), test_srd_lite_progression_cantrips_c.py (1), test_srd_lite_ray_reactions.py (5), test_srd_lite_spare_dying_incremental.py (2), test_srd_lite_travel_support.py (2), test_srd_lite_true_strike_progression.py (1), test_srd_lite_utility_support.py (5) | C | MECH 221, 35, 47, 9, 37, 30, 19, 19, 18, 69; SPATIAL as recorded; ACT; CHOICE. |
+| test_srd_lite_locked_window_recovery.py (5) | C | MECH 31 (every context kept, the lite-0.3.28 runtime as a line patch), SPATIAL 35; ACT. |
+| test_srd_martial_arts.py (23 of 24), test_srd_npc_spell_casting.py (8), test_srd_opportunity_attacks.py (7), test_srd_public_spell_casting.py (7), test_srd_reaction_spells.py (11 of 12), test_srd_reaction_windows.py (6), test_srd_rest_lifecycle.py (6), test_srd_scene_relations.py (6), test_srd_second_wind.py (5), test_srd_self_restoration.py (8) | C | MECH 107, 45, 29, 23, 56, 17, 60, 17, 6, 33; SPATIAL as recorded; ACT; BOUND (reaction windows). |
+| test_srd_spell_advancement.py (11), test_srd_spell_grant_uses.py (7), test_srd_spell_grants.py (8 of 9), test_srd_spell_materials.py (11), test_srd_spell_object_content.py (2), test_srd_spell_preparation.py (5), test_srd_spell_secondary_effects.py (4), test_srd_spell_wave3_information.py (11), test_srd_stunning_strike.py (7), test_srd_unarmed_creatures.py (6), test_srd_wholeness_of_body.py (6 of 7) | C | MECH 54, 28, 35, 25, 9, 38, 446, 35, 56, 14, 30; SPATIAL as recorded; ACT; CHOICE. |
+| test_srd_superior_defense.py (15) | C | MECH 129 (every context kept), SPATIAL 12; ACT. |
+| test_srd_extended_casting.py (1 of 3), test_srd_size_rank_contract.py (3 of 5), test_srd_movement_preview_route.py (3 of 6) | C | MECH 2, 42, 19; PLAYER 3, 22; SPATIAL 4, 37, 527; SURF 12, 57; ACT. |
+
+### Remaining single situations in those files
+
+| File | Group | Class | Evidence |
+| --- | --- | --- | --- |
+| test_srd_equipment.py | Creation calculates armor class from worn gear (magic bonus, none), requires each earned Fighting Style (levels, Champion, multiclass sources), refuses worn gear not carried (3) | GAP P8 (closed) | `character_state_vectors` materializes the twelve starters and random mutations; these cases are not in it. Add them to its `direct` set. |
+| test_srd_martial_arts.py, test_srd_wholeness_of_body.py | Creation derives Focus from Monk level and the Wholeness of Body pool from the feature and Wisdom (2) | GAP P8 (closed) | Same: add to `direct`. |
+| test_srd_size_rank_contract.py | An imported Human keeps the selected size rank in saved creature state across a reopen (1, 2 ranks x factories) | GAP P8 (closed) | Campaign initialization of the participant's `size_rank` (`initialize_campaign_character_state`); add the size ranks to `direct`. |
+| test_srd_size_rank_contract.py | Budget combat declares Medium creatures without changing physical bodies (1) | NA | Asserts the test's own fixture state (`_combat_case`). |
+| test_srd_extended_casting.py | The continued-action metadata copy and the public casting schema match the build scripts' contracts (2) | NA | `scripts/srd_reaction_spells`, `scripts/build_srd_5_2_1_mechanics`: build tooling. |
+| test_srd_reaction_spells.py | Reaction profiles refuse changed source constants (1) | NA | Build script (`SystemExit`). |
+| test_srd_spell_grants.py | Class tables keep twenty rows and the Warlock cap (1) | NA | `scripts.srd_spell_grants`: build tooling. |
+| test_srd_lite_foundation.py | The exact roster against the historical research archive (1) | NA | Build tooling (`build_catalogue`). |
+| test_srd_lite_foundation.py | The shipped spell catalogue's version stamp names the shipping Lite version (1) | CONTENT (port) | A release guard on the shipped archive. |
+| test_srd_movement_preview_route.py | A preflight path declaration is closed (1) | C | `catalog_tool_vectors` and `package_runtime_vectors` (`preflight_path` declarations through the player-control parse). |
+| test_srd_movement_preview_route.py | An invalid or exhausted drawing is refused; the drawing is bounded to its closed public fields (2) | GAP P10 (closed) | `sylvia-app/src/spatial_preview.rs::project_preflight_path` has no direct test; recorded previews hold only valid drawings. Add the tests' routes, invalid costs and changes as direct vectors (tell lane 3: its spatial-preview presentation gap is next to it). |
+
+### test_td_native_panel_repairs.py (4)
+
+| Group | Class | Evidence |
+| --- | --- | --- |
+| Every declared cost uses the native read-only context and variable prices (1) | C | PLAYER 22, SPATIAL 17. |
+| Native character controls: per-action AP prices, an enemy not under control refused, retry and exact reopen; authored low edges qualify shots from both angles (2) | GAP P9 (closed in a follow-up) | Run by `scripts/qa` in a subprocess against the Python owner (nothing recorded). No Rust test executes the TD native panel fixture's controls; only admission (`archive_vectors`, `package_library_vectors`). Close with a generator on `tests/fixtures/td-native-panels-0.1.6` (public, cleaned). |
+| The package builder keeps native bodies and uses authored presets (1) | NA | `scripts/qa/build_td_panel_candidate.py`: build tooling. |
+
+### Gap status (rules files)
+
+- CONTENT (ported): `sylvia-app/tests/audit_srd_content.rs` (1b52a08a): d20 only when uncertain and no invented competence; declared hostility starts engine-owned combat (with model_behavior); the engine binds the acting creature; the spell catalogue's version stamp. Pure wording pins n/a.
+- P1 closed (652a687a): `package_runtime_vectors` two bound cases, each with its own declaration set ("does not match").
+- P2 closed (652a687a): `catalog_tool_vectors` bare stub (refused), conditional, later and nested (not).
+- P4 closed (d1c48fdf, lane 5's vectors, lane 5 agreed): `creation_catalog_vectors` archived-Full candidate kept but absent, ordinary candidate listed.
+- P5 closed (1ccb07e0): `audit_choice_export.rs`, both variants, Rust's own export and recovery, final database row for row.
+- P6 closed (b4105ca5): `plan_state_vectors` five policies through validate_plan_state.
+- P7 closed (b4105ca5): `audit_plan_required_state.rs` (`plan_required_state_invalid`, then admitted and replayed; database compared).
+- P8 closed (297863a2): `character_state_vectors` `direct` gains 16 creation-time cases.
+- P10 closed (209a97e2): `audit_preflight_path.rs` 12 cases.
+- P9 closed in a separate follow-up change (not in this PR): the TD native panel controls executed by the Rust owner.
+- Retained Alpha4 (0.3.15) catalog: with gap U.
+- Lane 4's subjects: sent to lane 4 with the exact test names.
+- Skipped contexts: none left. Lane 2's package_mechanic_runs (5,760 cases) keeps every context, test-edited runtimes over 2 MiB as line patches of the shipped runtime, all replayed identically in Rust; test_native_followups' execution skips are a duplicate view of kept mechanic calls.

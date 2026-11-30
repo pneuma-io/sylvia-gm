@@ -3,7 +3,7 @@
 //! Regenerate with `tests/vectors/generate_plan_state_vectors.py` (needs the snapshot's Python).
 
 use serde_json::json;
-use sylvia_app::plan_state_admission::validate_starting_declarations;
+use sylvia_app::plan_state_admission::{validate_plan_state, validate_starting_declarations};
 use sylvia_base::{pyjson, Json};
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_domain::starting_state::{StateReference, StateSchema};
@@ -85,14 +85,16 @@ fn plan_starting_state_matches_python() {
     assert!(cases.len() > 800);
     let mut failures = Vec::new();
     for case in cases {
-        let base = match case["plan"].as_str() {
-            Some(path) => repository_json(path),
-            None => vectors["synthetic_plan"].clone(),
+        let base = match (case["plan"].as_str(), case.get("document")) {
+            (Some(path), _) => repository_json(path),
+            (None, Some(document)) => document.clone(),
+            (None, None) => vectors["synthetic_plan"].clone(),
         };
         let plan = apply(&base, case["edits"].as_array().unwrap());
         let plan = plan.as_object().unwrap();
         let result = match case["declarations"].as_str().unwrap() {
             "srd" => validate_starting_declarations(plan, &srd.package_id, &srd.version, &srd.state_schemas),
+            "srd_plan_state" => validate_plan_state(plan, &srd),
             name => validate_starting_declarations(
                 plan,
                 namespace,

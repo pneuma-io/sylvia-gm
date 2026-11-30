@@ -12,7 +12,11 @@ Sources:
 - synthetic package graphs;
 - `test_inventory`'s Ruleset inventory bindings: a character-update tool added to the Riichi
   0.1.0 record whose `pack` field holds shared holdings or strings, holds objects of another
-  shape, or lacks the shared character-update declaration.
+  shape, or lacks the shared character-update declaration;
+- `test_tactical_grid_ui`'s and `test_surface_keyed_values`' synthetic coordinate record (added to
+  `records` after the other sections are built, so they are unchanged) and their edits: declared
+  spatial features and an unknown one, closed and unbounded selection bindings, a nested
+  `keyed_values` query, malformed or unbounded entries and nesting past the depth limit.
 
 Packages of the private Trigger Discipline and Siren work are skipped and never copied here.
 For each case it records Python's outcome: a SHA-256 of the result's field-by-field projection,
@@ -378,6 +382,42 @@ def inventory_binding_cases(records) -> list:
     return cases
 
 
+def surface_record_cases():
+    """The synthetic tactical-grid record of `tests/test_tactical_grid_ui.py`, with the edits its tests
+    and `tests/test_surface_keyed_values.py` make, rehashed as those tests do (lane 1 test audit, LANE1-4)."""
+    sys.path.insert(0, str(ROOT))
+    from tests.test_surface_keyed_values import _source, _state
+    from tests.test_tactical_grid_ui import _record, _surface
+
+    record = _record(_surface())
+    sha = record["content_sha256"]
+    source = ["ui_surfaces", 0, "source"]
+    nested = _state("total")
+    for _ in range(5):
+        nested = {"kind": "keyed_values", "entries": [{"key": _state("id"), "value": nested}]}
+    edit_sets = [
+        [],
+        [["set", ["compatibility", "requires"], ["spatial_clearance.v1", "spatial_mutation.v1",
+                                                 "spatial_path_moving_entity.v1", "tactical_grid.v1"]]],
+        [["set", ["compatibility", "requires"], ["spatial.future.v1"]]],
+        *([["set", ["ui_surfaces", 0, "actions", 0, "bindings"], {"destination": binding}]]
+          for binding in ("script", "hidden_entity", "raw_state")),
+        [["set", [*source, "fields", "values"], _source()]],
+        *([["set", source, {"kind": "keyed_values", "entries": entries}]] for entries in (
+            [], [{}] * 17, [{"key": _state("id")}],
+            [{"key": _state("id"), "value": _state("total"), "script": "unbounded"}],
+            [{"key": {"kind": "script"}, "value": _state("total")}])),
+        [["set", source, nested]],
+    ]
+    cases = []
+    for edits in edit_sets:
+        document = apply(record, edits)
+        document["content_sha256"] = content_root_for_record(document)
+        cases.append({"base": sha, "edits": edits, "rehash": True,
+                      "outcome": outcome(lambda: manifest_from_record(document, format_version=1))})
+    return sha, record, cases
+
+
 def main() -> None:
     recording = json.loads(RECORDING.read_text(encoding="utf-8"))
     shipped = {row["content_sha256"]: row["canonical_json"]["$json"]
@@ -404,6 +444,9 @@ def main() -> None:
         "graph_cases": graph_cases(),
         "closure_cases": closure_cases(shipped),
     }
+    sha, record, surface_cases = surface_record_cases()
+    vectors["records"][sha] = record
+    vectors["record_cases"] += surface_cases
     OUTPUT.write_text(json.dumps(vectors, indent=None, ensure_ascii=True, separators=(",", ":")) + "\n",
                       encoding="utf-8", newline="\n")
     kinds = {}
