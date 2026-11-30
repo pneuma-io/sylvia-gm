@@ -159,12 +159,16 @@ fn call(vectors: &Json, case: &Json) -> Json {
         "validate_holdings" => {
             inventory::validate_holdings(arg(0).as_array().unwrap(), &entity_ids(vectors)).map(holdings)
         }
-        "player_inventory" => inventory::player_inventory(
-            arg(0).as_array().unwrap(),
-            vectors["visible_entities"].as_object().unwrap(),
-            arg(1).as_str().unwrap(),
-        )
-        .map(Json::Object),
+        "player_inventory" => {
+            // A case may name its own visible entities as a third argument.
+            let visible = if specs.len() > 2 { arg(2) } else { vectors["visible_entities"].clone() };
+            inventory::player_inventory(
+                arg(0).as_array().unwrap(),
+                visible.as_object().unwrap(),
+                arg(1).as_str().unwrap(),
+            )
+            .map(Json::Object)
+        }
         "transfer_holding" => {
             let spec = arg(1);
             let transfer = HoldingTransfer {

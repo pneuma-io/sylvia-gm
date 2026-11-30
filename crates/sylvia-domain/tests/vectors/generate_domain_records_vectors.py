@@ -412,6 +412,32 @@ def inventory_cases():
         cases.append(transfer_case(("base", "holdings"), [], HOLDINGS, transfer, entity_ids, project))
     for edits, document in variants(HOLDINGS, 100):
         cases.append(transfer_case(("base", "holdings"), edits, document, rng.choice(TRANSFERS), entity_ids, project))
+    # `test_inventory`'s projections (lane 1 test audit, gap X): a loan from an owner the player
+    # cannot see, owned storage held elsewhere, private and unreleased rows, an NPC's row, and
+    # player visibility independent of who knows a row. Their visible entities are the third argument.
+    visible = {"mira": "Mira", "chest": "Store chest"}
+
+    def row(**changes):
+        return {"holding_id": "arrows-store", "item_id": "ordinary-arrow", "name": "Arrow", "kind": "item",
+                "stackable": True, "quantity": 5, "owner_id": "waystation", "holder_id": "chest",
+                "visibility": "player_known", "known_by": ["player"], **changes}
+
+    rows = [row(holder_id="mira", owner_id="hidden-owner"),
+            row(holding_id="stored", item_id="bedroll", name="Bedroll", owner_id="mira"),
+            row(holding_id="secret", item_id="secret", name="Secret", holder_id="mira", visibility="gm_private"),
+            row(holding_id="unreleased", item_id="unreleased", name="Unreleased", holder_id="mira",
+                visibility="gm_private", known_by=["mira"]),
+            row(holding_id="npc-only")]
+    audiences = [[], ["mira"], ["player"], ["mira", "player"]]
+    groups = [rows] + [[row(holder_id="mira", known_by=audience),
+                        row(holding_id="secret", holder_id="mira", visibility="gm_private", known_by=audience)]
+                       for audience in audiences]
+    for group in groups:
+        cases.append({"fn": "player_inventory",
+                      "args": [{"inline": group, "edits": []}, {"inline": "mira", "edits": []},
+                               {"inline": visible, "edits": []}],
+                      "outcome": outcome(lambda: inventory.player_inventory(
+                          group, visible_entities=visible, character_id="mira"), plain)})
     return cases
 
 
