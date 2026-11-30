@@ -298,7 +298,7 @@ No Rust behaviour changed: every recorded input already answered as Python does.
 | --- | --- | --- |
 | `merge` keeps unmodified members and does not change its inputs (1) | covered | `expression_recorded_vectors`: 55 successful `merge` evaluations from SRD Lite's own tests (`merge(_choice, _row)`, `merge(_defaults, participant)`), compared key-order exact (`expression_recorded_vectors.rs`). Rust evaluates over cloned values, so an input cannot change. |
 | `merge` refuses non-objects and the wrong number of arguments (1 (4 cases)) | covered | `expression_eval_vectors`: `merge` with strings, numbers and lists, and with one and three arguments, each with Python's `ExpressionError` text. |
-| A creation calculation can guard an optional choice before indexing it (1 (3 cases)) | lane 1 | `materialize_initial_character_state`: lane 1's `initial_character_state` (character creation). Sent back to lane 1 (REASSIGN). |
+| A creation calculation can guard an optional choice before indexing it (1 (3 cases)) | covered (lane 1) | `materialize_initial_character_state` is lane 1's port: `character_state_vectors` `guarded index` (the declaration and its three inputs; bonuses 0, 0 and 7), lane 1 commit cf76939a. |
 | `len` of an object and a string (1 (2 cases)) | covered | `expression_eval_vectors`: `len(_d)` = 4, `len(_s)` = 3. |
 | `len` refuses null, booleans, numbers and the wrong number of arguments (1 (5 cases)) | covered | `expression_eval_vectors`: `len(null)`, `len(true)`, `len(count)`, `len()` and `len(flag, 1)`, each with Python's text. |
 
