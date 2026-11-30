@@ -554,6 +554,10 @@ fn require_supported(attributes: u32) -> Step<()> {
 
 /// `_backup_temp_candidate`: `.<name>.backup-<32 hex>.tmp` beside the target.
 fn temp_candidate(target: &Path) -> Step<PathBuf> {
+    #[cfg(test)]
+    if let Some(offered) = backup_fault::next_candidate() {
+        return Ok(offered);
+    }
     let mut token = [0_u8; 16];
     getrandom::getrandom(&mut token).map_err(|_| BackupFailure::new("temporary_claim", "create_failed"))?;
     let name = target.file_name().unwrap_or_default().to_string_lossy();
@@ -635,6 +639,8 @@ fn cleanup_claimed_main(claimed: &Claimed) -> Vec<String> {
                 }
                 Ok(_) => {
                     identity_matched = true;
+                    #[cfg(test)]
+                    backup_fault::before_main_cleanup_disposition(&claimed.path);
                     disposition_requested = safe_file::delete_by_handle(&handle, &claimed.path);
                     if !disposition_requested {
                         codes.push("backup_cleanup_main_disposition_failed".to_owned());
@@ -712,6 +718,10 @@ fn file_uri(path: &Path, query: &str) -> String {
 /// Python runs on it: `verify_f5_campaign_authority` from schema 5, the continuity verifier from
 /// schema 9.
 fn verify_backup_authority(connection: &Connection) -> StoreResult<()> {
+    #[cfg(test)]
+    if backup_fault::unverifiable() {
+        return Err(crate::error::StoreError::Other("synthetic verification failure".into()));
+    }
     let version = verify_backup_identity(connection)?;
     crate::stored::verify_stored_authority(connection)?;
     crate::packages::verify_package_authority(connection)?;
@@ -724,4 +734,49 @@ fn verify_backup_authority(connection: &Connection) -> StoreResult<()> {
         crate::continuity::verify_authority(connection)?;
     }
     Ok(())
+}
+
+/// Unit tests' patches of Python's `_backup_temp_candidate` and `_verify_backup_authority`, on
+/// this thread: names offered before the random ones, and a verification that always fails.
+#[cfg(test)]
+pub(crate) mod backup_fault {
+    use std::cell::{Cell, RefCell};
+    use std::path::PathBuf;
+
+    thread_local! {
+        static CANDIDATES: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+        static UNVERIFIABLE: Cell<bool> = const { Cell::new(false) };
+        static BEFORE_DISPOSITION: Cell<Option<fn(&std::path::Path)>> = const { Cell::new(None) };
+    }
+
+    /// `_before_backup_main_cleanup_disposition`: runs just before the claimed file is deleted.
+    #[cfg_attr(not(target_os = "linux"), expect(dead_code, reason = "only the Linux tests swap the name"))]
+    pub(crate) fn set_before_main_cleanup_disposition(hook: Option<fn(&std::path::Path)>) {
+        BEFORE_DISPOSITION.with(|cell| cell.set(hook));
+    }
+
+    pub(super) fn before_main_cleanup_disposition(path: &std::path::Path) {
+        if let Some(hook) = BEFORE_DISPOSITION.with(Cell::get) {
+            hook(path);
+        }
+    }
+
+    pub(crate) fn offer_first(candidates: Vec<PathBuf>) {
+        CANDIDATES.with(|cell| *cell.borrow_mut() = candidates);
+    }
+
+    pub(super) fn next_candidate() -> Option<PathBuf> {
+        CANDIDATES.with(|cell| {
+            let mut candidates = cell.borrow_mut();
+            (!candidates.is_empty()).then(|| candidates.remove(0))
+        })
+    }
+
+    pub(crate) fn set_unverifiable(unverifiable: bool) {
+        UNVERIFIABLE.with(|cell| cell.set(unverifiable));
+    }
+
+    pub(super) fn unverifiable() -> bool {
+        UNVERIFIABLE.with(Cell::get)
+    }
 }

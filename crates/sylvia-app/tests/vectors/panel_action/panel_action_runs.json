@@ -6010,6 +6010,2065 @@
      }
     }
    ]
+  },
+  {
+   "name": "preview",
+   "runs": [
+    {
+     "name": "the checks with a preview",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          5,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null,
+         "preview": {
+          "version": 1,
+          "summary": [
+           {
+            "label": "Actor",
+            "value": "operator",
+            "emphasis": false
+           }
+          ],
+          "details": [],
+          "title": "Selected actor",
+          "actions": []
+         },
+         "map_preview": null
+        },
+        {
+         "available": false,
+         "reason": "Destination unavailable"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "budget_24",
+   "runs": [
+    {
+     "name": "the checks with a calculated preview",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null,
+         "preview": {
+          "version": 1,
+          "summary": [
+           {
+            "label": "Last value",
+            "value": 23,
+            "emphasis": false
+           }
+          ],
+          "details": [],
+          "actions": []
+         },
+         "map_preview": null
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "budget_25",
+   "runs": [
+    {
+     "name": "the checks with a calculated preview",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "This Ruleset's player controls are unavailable"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "spent",
+   "runs": [
+    {
+     "name": "the checks before the move",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "a preview before the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "label": "Move",
+       "selection": {
+        "actor": "operator",
+        "destination": [
+         4,
+         4
+        ],
+        "map_revision": 7
+       },
+       "actor": null,
+       "confirmation_required": false,
+       "confirmation": "341793a03414f6fbc224d1fb4fb0f925f63d815d9617fa3de9f3ab4047dc46ac",
+       "response": "on_request",
+       "preview": null
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "move_unit",
+        "context": {},
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Destination",
+           "value": [
+            4,
+            4
+           ],
+           "emphasis": false
+          }
+         ],
+         "details": [],
+         "title": "Movement",
+         "actions": [
+          {
+           "label": "Continue to the next position",
+           "tool": "move_unit",
+           "parameters": {
+            "actor": "operator",
+            "destination": [
+             5,
+             4
+            ],
+            "mode": "careful"
+           }
+          }
+         ]
+        }
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "the checks after the move",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 1,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 1,
+       "results": [
+        {
+         "available": false,
+         "reason": "This action is already spent"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move's retry",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "context": {},
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "result_card": {
+         "actions": [
+          {
+           "label": "Continue to the next position",
+           "parameters": {
+            "actor": "operator",
+            "destination": [
+             5,
+             4
+            ],
+            "mode": "careful"
+           },
+           "tool": "move_unit"
+          }
+         ],
+         "details": [],
+         "summary": [
+          {
+           "emphasis": false,
+           "label": "Destination",
+           "value": [
+            4,
+            4
+           ]
+          }
+         ],
+         "title": "Movement",
+         "version": 1
+        },
+        "status": "committed",
+        "tool": "move_unit"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "the checks at the old revision",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Player control checks expected an obsolete campaign revision"
+     }
+    },
+    {
+     "name": "the card's preview",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "card-move",
+      "expected_revision": 1,
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 0
+      },
+      "selection": null,
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This action is already spent"
+     }
+    },
+    {
+     "name": "the card's click",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "card-move",
+      "expected_revision": 1,
+      "source": {
+       "kind": "result_card",
+       "action_id": "move",
+       "button_index": 0
+      },
+      "selection": null,
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This action is already spent"
+     }
+    },
+    {
+     "name": "another move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "another-move",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This action is already spent"
+     }
+    }
+   ]
+  },
+  {
+   "name": "precondition",
+   "runs": [
+    {
+     "name": "the checks against the precondition",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          5,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "This action's prerequisites are not currently met"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "a preview the precondition refuses",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        5,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This action's prerequisites are not currently met"
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad_check_0",
+   "runs": [
+    {
+     "name": "the checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "This action's availability could not be determined"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This action's availability could not be determined"
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad_check_1",
+   "runs": [
+    {
+     "name": "the checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "Missing value"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "Missing value"
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad_check_2",
+   "runs": [
+    {
+     "name": "the checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "This Ruleset's player controls are unavailable"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_unavailable",
+      "message": "This Ruleset's player controls are unavailable"
+     }
+    }
+   ]
+  },
+  {
+   "name": "batch",
+   "runs": [
+    {
+     "name": "the checks for a known and a hidden actor",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "ambusher",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the checks while the GM session works",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "ambusher",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "Sylvia is responding"
+        },
+        {
+         "available": false,
+         "reason": "Sylvia is responding"
+        }
+       ]
+      }
+     },
+     "holding_session": "gm"
+    },
+    {
+     "name": "the checks again",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "ambusher",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "path",
+   "runs": [
+    {
+     "name": "the checks past a hidden occupant",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          7,
+          2
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move routed around it",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "move_unit",
+        "context": {},
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": []
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "hidden_occupant_none",
+   "runs": [
+    {
+     "name": "a preview onto the hidden occupant",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        6,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "label": "Move",
+       "selection": {
+        "actor": "operator",
+        "destination": [
+         6,
+         2
+        ],
+        "map_revision": 7
+       },
+       "actor": null,
+       "confirmation_required": false,
+       "confirmation": "b4ddc2bf8b220c9b21eeff77c6d5cc2746a9860b8edff2622c7a658598d42c44",
+       "response": "on_request",
+       "preview": null
+      }
+     }
+    },
+    {
+     "name": "the checks onto it",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          6,
+          2
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move onto it",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        6,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "b4ddc2bf8b220c9b21eeff77c6d5cc2746a9860b8edff2622c7a658598d42c44",
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_invalid",
+      "message": "Panel action selection is invalid"
+     }
+    }
+   ]
+  },
+  {
+   "name": "hidden_occupant_required",
+   "runs": [
+    {
+     "name": "a preview onto the hidden occupant",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        6,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "label": "Move",
+       "selection": {
+        "actor": "operator",
+        "destination": [
+         6,
+         2
+        ],
+        "map_revision": 7
+       },
+       "actor": null,
+       "confirmation_required": true,
+       "confirmation": "a5e0fcd3f81948781e6add5ed7a40e15d5c8aed1eb0a04ccedeac59c35b38386",
+       "response": "on_request",
+       "preview": null
+      }
+     }
+    },
+    {
+     "name": "the checks onto it",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          6,
+          2
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move onto it",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        6,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "a5e0fcd3f81948781e6add5ed7a40e15d5c8aed1eb0a04ccedeac59c35b38386",
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_invalid",
+      "message": "Panel action selection is invalid"
+     }
+    }
+   ]
+  },
+  {
+   "name": "known_intent",
+   "runs": [
+    {
+     "name": "the preview",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "label": "Move",
+       "selection": {
+        "actor": "operator",
+        "destination": [
+         7,
+         2
+        ],
+        "map_revision": 7
+       },
+       "actor": null,
+       "confirmation_required": true,
+       "confirmation": "7ae6ba34610e80eb35ff59b3b078b807e2ae210fbaee77d63553335b321f5be4",
+       "response": "on_request",
+       "preview": null
+      }
+     }
+    },
+    {
+     "name": "the same preview again",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "label": "Move",
+       "selection": {
+        "actor": "operator",
+        "destination": [
+         7,
+         2
+        ],
+        "map_revision": 7
+       },
+       "actor": null,
+       "confirmation_required": true,
+       "confirmation": "7ae6ba34610e80eb35ff59b3b078b807e2ae210fbaee77d63553335b321f5be4",
+       "response": "on_request",
+       "preview": null
+      }
+     }
+    },
+    {
+     "name": "no token",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "action_confirmation_required",
+      "message": "Preview and confirm the current action first"
+     }
+    },
+    {
+     "name": "an invalid token",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "invalid",
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "action_confirmation_required",
+      "message": "Preview and confirm the current action first"
+     }
+    },
+    {
+     "name": "the token under another operation",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "another-move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "7ae6ba34610e80eb35ff59b3b078b807e2ae210fbaee77d63553335b321f5be4",
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "action_confirmation_required",
+      "message": "Preview and confirm the current action first"
+     }
+    },
+    {
+     "name": "the token for another destination",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        3
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "7ae6ba34610e80eb35ff59b3b078b807e2ae210fbaee77d63553335b321f5be4",
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "action_confirmation_required",
+      "message": "Preview and confirm the current action first"
+     }
+    },
+    {
+     "name": "the token at a later revision",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "7ae6ba34610e80eb35ff59b3b078b807e2ae210fbaee77d63553335b321f5be4",
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "StaleRevision",
+      "code": "stale_revision",
+      "message": "Panel action expected an obsolete campaign revision"
+     }
+    },
+    {
+     "name": "the confirmed move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": "7ae6ba34610e80eb35ff59b3b078b807e2ae210fbaee77d63553335b321f5be4",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "move_unit",
+        "context": {},
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": []
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "its retry without the token",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        7,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "context": {},
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "move_unit"
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "route",
+   "runs": [
+    {
+     "name": "the route checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          2,
+          2
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          3,
+          2
+         ],
+         "map_revision": 7
+        }
+       },
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          6,
+          2
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": true,
+         "reason": null
+        },
+        {
+         "available": false,
+         "reason": "This route costs too many action points"
+        },
+        {
+         "available": false,
+         "reason": "No route is currently available"
+        },
+        {
+         "available": false,
+         "reason": "This route costs too many action points"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "a move with no route",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        6,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "No route is currently available"
+     }
+    },
+    {
+     "name": "a move too far",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This route costs too many action points"
+     }
+    },
+    {
+     "name": "the affordable move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        2,
+        2
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "campaign",
+       "action_id": "move",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "move_unit",
+        "context": {},
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": []
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "impure_query_0",
+   "runs": [
+    {
+     "name": "the checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "This Ruleset's player controls are unavailable"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_unavailable",
+      "message": "This Ruleset's player controls are unavailable"
+     }
+    }
+   ]
+  },
+  {
+   "name": "impure_query_1",
+   "runs": [
+    {
+     "name": "the checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "This Ruleset's player controls are unavailable"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_unavailable",
+      "message": "This Ruleset's player controls are unavailable"
+     }
+    }
+   ]
+  },
+  {
+   "name": "impure_query_2",
+   "runs": [
+    {
+     "name": "the checks",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 0,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          4,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 0,
+       "results": [
+        {
+         "available": false,
+         "reason": "This action's availability could not be determined"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "the move",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "move",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        4,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "player_action_unavailable",
+      "message": "This action's availability could not be determined"
+     }
+    }
+   ]
   }
  ]
 }

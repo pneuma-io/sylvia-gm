@@ -20,7 +20,7 @@ ten owner-side `test_alpha_f6c_canonical_frontend` tests follow in a later PR.
 
 | Files | Groups | Covered | n/a | Sent to another lane | Gaps found | Gaps closed | Gaps open |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 32 | 147 | 88 | 12 | 5 | 42 | 37 | 5 |
+| 34 | 177 | 93 | 13 | 5 | 66 | 61 | 5 |
 
 A group with a covered part and a gap counts once, as a gap. Mixed rows name each part.
 
@@ -50,6 +50,11 @@ a tactical map with a non-empty availability presentation; none of the current b
   records decode cases, archive provenance and prior-format archives (and the recovery runs over
   them), panel booleans, the Interview `target_identity`, purges during work and across a recovered
   generation, Python's rule-less sentences.
+- Part 2 (`test_player_action_availability.py`, `test_safe_file_adapter.py`): seventeen panel-action
+  scenarios built on the availability tests' own setups, a run's `holding_session`, and test-only
+  seams `safe_file::publication_fault`, `backup::backup_fault` (temporary names, verification, the
+  cleanup swap) and `safe_file::linux::sync_fault`, with `publication_fault_tests` (Linux cases in
+  its `linux` module).
 - New Rust tests: `migration_faults.rs`, `campaign_isolation.rs`, `continuity_migration.rs`,
   `interview_upgrade.rs` (store), `action_concurrency.rs`, `reference_text_vectors.rs` (app),
   `startup_order.rs` (owner), and unit tests for the export preflight, private-records bounds,
@@ -361,6 +366,46 @@ Every test runs Python's real owner process over its pipe (`_OwnerHarness`). The
 | Group (tests) | Class | Evidence |
 | --- | --- | --- |
 | A release journey through the desktop's Interview and Builder commands: a sparring debt admits its opponent and starts combat (journey); a two-act campaign completes and keeps the player's ending choice (progress); a built party shares Initiative, attacks, recovery and a saved ending (party combat) (3) | GAP (cross-lane) | The pieces are covered separately (the Interview and construction vectors and sessions, `srd-mechanics-turn`, the ending choice and act transitions in `ending_choice.rs` and `session_pages.rs`), but no comparison session plays a whole campaign through combat, an act change and an ending against Python. Closing them needs new comparison sessions across lanes 2, 3, 4 and 5. |
+
+## test_player_action_availability.py (11 tests, 16 cases)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| The checker and previewer evaluate Python's recorded contexts (all) | covered | `sylvia-app/tests/player_action_check_vectors.rs` `recorded`: contexts kept from this file's own runs (`RECORDED_TESTS`, up to four per tool), replayed through `materialize_player_action_checker` and `_previewer`. |
+| A non-map preview is read-only and returned only after eligibility (1) | gap, closed | `panel_action_runs.json` scenario `preview` (the test's `checks`, `calculations` and `preview` controls): the eligible check with its preview and the refused one; the final database equals the base (`panel_action.rs`). |
+| The preview scalar budget is bounded and read-only (1, 2 cases) | gap, closed | Scenarios `budget_24` (available, the preview's last value) and `budget_25` (unavailable, no preview). |
+| Checks do not execute; a spent action disables its old card (1) | gap, closed | Scenario `spent` (`_one_move`, the card, the "already spent" check): checks and a preview before the move, the move, checks after it, its retry, checks at the stale revision, the card's preview and click, and another move, each refused as spent. The reopen is not repeated: Rust reads the spent state from the database on every call. |
+| Runtime preconditions gate the preview without their template (1) | gap, closed | Scenario `precondition`: the checks ("This action's prerequisites are not currently met", not the private error) and the refused preview. |
+| Invalid or impure checks fail closed (1, 3 cases) | gap, closed | Scenarios `bad_check_0` to `_2` (a roll, a missing value, effects on a check): the checks and the move refused, nothing written. |
+| The batch transport rechecks a busy scope and a hidden selection (1) | gap, closed | Scenario `batch`: a known and a hidden actor in one batch (the hidden one is not named), the same while the GM session holds campaign work (`holding_session`, "Sylvia is responding"), and again after. |
+| A path-bound control uses the complete owner scene (1) | gap, closed | Scenario `path` (`path_binding=True`): the checks and the move routed around the hidden occupant; the final database holds Python's path. |
+| Path binding cannot disclose a hidden occupant before admission (1, 2 cases) | gap, closed | Scenarios `hidden_occupant_none` and `_required`: the preview, the checks and the refused move (`panel_action_invalid`). |
+| The confirmation binds the known intent when the full route differs (1) | gap, closed | Scenario `known_intent`: two identical previews, then no token, an invalid token, the token under another operation, for another destination and at a later revision (refused), the confirmed move and its retry without the token. Python's dice-state assertion has no Rust counterpart to read; the final database is Python's. |
+| Spatial readiness uses the known route cost without effects or private output (1) | gap, closed | Scenario `route` (`_route_controls`): the four route checks, a move with no route, a move too far, and the affordable move (its receipt, without `_path`). |
+| Player queries cannot mutate or roll (1, 3 cases) | gap, closed | Scenarios `impure_query_0` to `_2`: a spatial mutation, a state write and a roll, each refused in the checks and the move. |
+
+## test_safe_file_adapter.py (18 tests, 29 cases)
+
+| Group (tests) | Class | Evidence |
+| --- | --- | --- |
+| The first native path prepares, reopens, backs up, exports and migrates (1) | covered | `python_fixtures.rs` (the fresh profile and its pre-migration copy, Python's states), `backup.rs` (`new_target`, and every row of a backup), `export_writer.rs` (the archive's bytes equal Python's) and `export_capture.rs` `lifecycle_campaigns_export_and_recover_with_their_sessions`. |
+| A refused backup publication keeps the prior backup and leaves no temporary (1) | gap, closed | `sylvia-store` unit test `publication_fault_tests::a_refused_backup_publication_keeps_the_prior_backup_and_no_temporary`, through the test-only `safe_file::publication_fault` (Python's `_publish_backup_file` patch). |
+| An uncertain backup durability is reported, not claimed (1) | gap, closed | `an_uncertain_backup_durability_is_reported_not_claimed`: published, then reported uncertain; the copy kept, no temporary. |
+| An uncertain pre-migration backup stops the migration, which can retry (1) | gap, closed | `an_uncertain_pre_migration_backup_stops_the_migration_and_can_retry`. |
+| Export publication outcomes preserve or retain honestly (1, 2 cases) | gap, closed | `export_publication_outcomes_preserve_or_retain_honestly`: a refused publication keeps the prior archive; an uncertain one keeps the new, valid archive. |
+| A temporary claim never reuses an existing name (1) | gap, closed | `a_temporary_claim_never_reuses_an_existing_name`, through the test-only `backup::backup_fault::offer_first`. |
+| A failure after the claim removes only the owned temporary (1) | gap, closed | `a_failure_after_the_claim_removes_only_the_owned_temporary` (`backup_fault::set_unverifiable`): `backup_verification_failed` with no supplemental codes. |
+| A backup refuses the live database and its artifacts (1, 3 cases) | covered | `backup.rs` over `backup_scenarios.*.json`: `target_is_source`, `target_is_source_wal`, `target_is_source_lock`. |
+| Mount types use the longest match and the latest shadowing mount (1, 7 cases) | covered | `safe_file.rs` `mount_types_and_classification_match_python` over `safe_file_vectors.json`: longest matches, prefixes off a path boundary, later mounts shadowing earlier ones, octal escapes, malformed lines. |
+| Only local journalling filesystems are admitted (1, 9 cases) | covered | Same test: `classify_filesystem` for every type named, and `None`. |
+| Unsupported platforms refuse before touching the filesystem (1) | n/a | `safe_file/unsupported.rs` answers lexically unsupported for every target, and is compiled only for platforms the Rust build does not target. |
+| Linux refuses link targets and hardlink aliases (1) | covered (symlinks) / gap, closed (hardlink, export link) | Symlinked target and parent: `backup_scenarios.linux.json`. All of Python's cases, the hardlink alias and the export to a symlink included: `publication_fault_tests::linux::link_targets_and_hardlink_aliases_are_refused`. |
+| Linux refuses tmpfs destinations (1) | covered (backup) / gap, closed (export) | Backup: `backup_scenarios.linux.json` `tmpfs_volume`. Both: `linux::tmpfs_destinations_are_refused`. |
+| The Linux temporary is private and never follows a planted link (1) | gap, closed | `linux::the_temporary_is_private_and_never_follows_a_planted_link`. |
+| Linux cleanup never unlinks a file that took the claimed name (1) | gap, closed | `linux::cleanup_never_unlinks_a_file_that_took_the_claimed_name`, through the test-only `backup_fault::set_before_main_cleanup_disposition`. |
+| Linux publication syncs the pinned directory (1) | gap, closed | `linux::publication_syncs_the_pinned_directory`, through the test-only `safe_file::linux::sync_fault`. |
+| A failed Linux directory sync reports uncertain durability (1) | gap, closed | `linux::a_failed_directory_sync_reports_uncertain_durability`. |
+| Linux publication refuses a replaced parent directory (1) | gap, closed | `linux::publication_refuses_a_replaced_parent_directory`. |
 
 ## Files that belong to other lanes (not audited here)
 

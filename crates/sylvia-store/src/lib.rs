@@ -72,6 +72,9 @@ pub mod tool_cache;
 mod verify;
 pub mod work;
 
+#[cfg(test)]
+mod publication_fault_tests;
+
 pub use error::{StoreError, StoreResult};
 pub use handle::{StoreHandle, StoreThread};
 pub use lanes::{LaneGuard, LaneHold, LaneRegistry, OwnerLanes};
