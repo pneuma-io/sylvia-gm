@@ -20,9 +20,9 @@ Python files: 88 on the list (676 tests), plus the groups passed on by lanes 1, 
 | --- | --- |
 | Covered | 171 |
 | Not applicable (in the tables) | 9 |
-| Gaps found and closed (parts 1 and 2) | 53 |
+| Gaps found and closed (parts 1 and 2) | 57 |
 | Gaps left to the Friday installed-app check (flagged) | 7 |
-| Gaps still open | 105 (82 distinct gap ids) |
+| Gaps still open | 101 (83 distinct gap ids) |
 
 Whole files classified without a table: 25 tooling files (not applicable), 12 release-payload
 files or cases (not applicable to the owner, **flagged**: the Rust release build needs its own check), and
@@ -30,8 +30,8 @@ files or cases (not applicable to the owner, **flagged**: the Rust release build
 
 Browser tests: 95 `tests/*.cjs` files (717 tests listed). On main, 88 files that drive only
 the frontend pass by themselves (855 tests, no failures). Of the 8 that drive an owner, 5 now run against the Rust
-host and owner (6 browser sessions); 2 were reassigned to lane 1 (G-CJS-2 and G-CJS-3, recorded in `lane-1.md`) and 1
-is a gap (G-CJS-4). One new Node file keeps the frontend source guards that two
+host and owner, and the sixth's two owner subtests run on the Rust host's envelope; 2 were reassigned to lane 1
+(G-CJS-2 and G-CJS-3, recorded in `lane-1.md`). One new Node file keeps the frontend source guards that two
 Python files held.
 
 **Rust fixed** (behaviour that differed from Python, found by this audit):
@@ -72,6 +72,11 @@ that allows a non-archive only under `tests/vectors/`.
   request bound; session `desktop-update-recovery-mixed`. The harnesses gained `mkdirs`, an ordinary boot without an
   update request, `remember_nonce`, `set_ticket_phase` and `error_receipt` steps. `recovery_service::read_request`
   is now public for its vectors.
+- **The WebUI host with a misbehaving owner (G-WEB-2, G-WEB-5, G-CJS-4):** `sylvia-compare` can run as a scripted owner
+  that the Rust host starts (answers, refusals, EOF, exits, a reply without an id, hangs). Python's host cannot start
+  another owner, so its five browser sessions (`webui-owner-eof`, `webui-owner-replies`, `webui-stop-exit-23`,
+  `webui-stop-exited`, `webui-stop-stuck`) check the Rust host against the values of Python's tests, cited in each
+  session. `frontend_settings_layout.browser.cjs` takes the host's envelope from `SYLVIA_TEST_HOST_RECEIPT`.
 - **Reasoning effort (G-RSN-2, G-RSN-3):** left to the Friday installed-app check, with the reason below.
 
 ## Reassign
@@ -404,12 +409,12 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| dispatched save then owner EOF → outcome_unknown (×2) | gap open (G-WEB-2) | needs a scripted owner behind the Rust host |
-| waiting request not dispatched after the reader disconnects | gap open (G-WEB-2) |  |
-| drain failure after write → outcome_unknown | gap open (G-WEB-2) |  |
-| pre-dispatch refusals definite without writes (request_too_large, stopped) | gap open (G-WEB-2) | request_too_large: webui-guard (a 413 before dispatch); a stopped host needs the scripted owner |
+| dispatched save then owner EOF → outcome_unknown (×2) | gap closed (G-WEB-2) | Closed by browser sessions with the scripted owner (Rust host; Python's values): webui-owner-eof (a dispatched save then EOF is outcome_unknown, replayed, conflicting on other params, the owner got it once; a later request refused as stopped with nothing written) and webui-owner-replies (a reply without an id is outcome_unknown, the next request succeeds) |
+| waiting request not dispatched after the reader disconnects | gap open (G-WEB-14) | a request already waiting for the pipe when the reader ends is a race inside the host; a request sent after it is refused unwritten (webui-owner-eof) |
+| drain failure after write → outcome_unknown | gap open (G-WEB-15) | needs an owner that closes its input but keeps its output open, which the scripted owner cannot do without unsafe code or a lingering process; planned with the G-FLT fault plan |
+| pre-dispatch refusals definite without writes (request_too_large, stopped) | gap closed (G-WEB-2) | Closed by browser sessions with the scripted owner (Rust host; Python's values): webui-owner-eof (a dispatched save then EOF is outcome_unknown, replayed, conflicting on other params, the owner got it once; a later request refused as stopped with nothing written) and webui-owner-replies (a reply without an id is outcome_unknown, the next request succeeds) |
 | explicit owner refusal keeps command_rejected | covered | webui-guard POST 400 owner refusals |
-| reply without request id → outcome_unknown, next request succeeds | gap open (G-WEB-2) |  |
+| reply without request id → outcome_unknown, next request succeeds | gap closed (G-WEB-2) | Closed by browser sessions with the scripted owner (Rust host; Python's values): webui-owner-eof (a dispatched save then EOF is outcome_unknown, replayed, conflicting on other params, the owner got it once; a later request refused as stopped with nothing written) and webui-owner-replies (a reply without an id is outcome_unknown, the next request succeeds) |
 
 ### test_webui_packaging.py
 
@@ -440,8 +445,8 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| Stop needs a clean exit and replays its result (×n) | gap open (G-WEB-5) | a clean exit: every WebUI session ends with Stop; an unclean exit and the replayed result need the scripted owner |
-| cleanup releases receipts and downloads after an abnormal exit | gap open (G-WEB-5) |  |
+| Stop needs a clean exit and replays its result (×n) | gap closed (G-WEB-5) | Closed by browser sessions webui-owner-replies (a clean Stop, replayed), webui-stop-exit-23, webui-stop-exited and webui-stop-stuck (owner_close_failed with Python's texts, replayed without asking the owner again, and the host still serving) |
+| cleanup releases receipts and downloads after an abnormal exit | gap open (G-WEB-16) | the host's own clean-up of pending receipts and its download folder is not observable from outside; webui-stop-exited covers the abnormal exit itself |
 
 ### test_webui_upload_bounds.py
 
@@ -848,7 +853,7 @@ These need a real account and cannot be made deterministic here. Each is listed 
 | frontend_saved_choice_commit.test.cjs | 1 | reassigned to lane 1 | G-CJS-3 (projections from Python's authority fixture): reassigned to lane 1, see `lane-1.md` |
 | frontend_saved_equipment.browser.cjs | 1 | covered by itself | frontend only; passes on main |
 | frontend_saved_sessions.test.cjs | 98 | covered by itself | frontend only; passes on main |
-| frontend_settings_layout.browser.cjs | 15 | gap open | 24 of 26 pass by themselves; G-CJS-4: two subtests read host receipts from a broken owner pipe (needs the scripted owner, as G-WEB-2) |
+| frontend_settings_layout.browser.cjs | 15 | covered: runs against the Rust host | 24 of 26 pass by themselves; the two receipt subtests run on the Rust host's envelope in browser session webui-owner-eof (SYLVIA_TEST_HOST_RECEIPT); G-CJS-4 closed |
 | frontend_shared_queue.test.cjs | 21 | covered by itself | frontend only; passes on main |
 | frontend_shell.browser.cjs | 1 | covered by itself | frontend only; passes on main |
 | frontend_shell_layout.browser.cjs | 15 | covered by itself | frontend only; passes on main |
@@ -949,17 +954,18 @@ A held checkpoint, initialisation races and late projections; the transport's ne
 
 ### G-WEB: the WebUI host
 
-Owner faults behind the host (EOF after dispatch, a failed drain, a reply without an id, abnormal exit) need a scripted owner the Rust host can launch. Private-mode header and budget cases (a wrong Origin, forwarded headers, an oversized sign-in body, session capacity) are plain session steps.
+Owner faults behind the host are closed by the scripted owner (G-WEB-2, G-WEB-5); its remaining cases are G-WEB-14 to G-WEB-16. Private-mode header and budget cases (a wrong Origin, forwarded headers, an oversized sign-in body, session capacity) are plain session steps, planned for part 3.
 
 - **G-WEB-1**: test_webui_delivery_boundaries.py: cancelled launch reaps the spawned child
 - **G-WEB-10**: test_webui_private_proxy.py: sign-out, expiry, session capacity
 - **G-WEB-11**: test_webui_private_proxy.py: login body budget 413; attempt budget ignores forwarded IPs (429, Retry-After 60)
 - **G-WEB-12**: test_webui_delivery_boundaries.py: browser snapshot exposes metadata without raw game state
 - **G-WEB-13**: test_webui_upload_bounds.py: params after a file count toward the aggregate
-- **G-WEB-2**: test_webui_owner_outcomes.py: dispatched save then owner EOF → outcome_unknown (×2); test_webui_owner_outcomes.py: waiting request not dispatched after the reader disconnects; test_webui_owner_outcomes.py: drain failure after write → outcome_unknown; test_webui_owner_outcomes.py: pre-dispatch refusals definite without writes (request_too_large, stopped); test_webui_owner_outcomes.py: reply without request id → outcome_unknown, next request succeeds
+- **G-WEB-14**: test_webui_owner_outcomes.py: waiting request not dispatched after the reader disconnects
+- **G-WEB-15**: test_webui_owner_outcomes.py: drain failure after write → outcome_unknown
+- **G-WEB-16**: test_webui_shutdown.py: cleanup releases receipts and downloads after an abnormal exit
 - **G-WEB-3**: test_webui_private_proxy.py: parallel login requests share the budget
 - **G-WEB-4**: test_webui_private_proxy.py: CLI rejects incomplete remote configuration (exit 2); test_webui_private_proxy.py: empty remote origin cannot select local mode; test_webui_private_proxy.py: selected key file and fixed loopback port
-- **G-WEB-5**: test_webui_shutdown.py: Stop needs a clean exit and replays its result (×n); test_webui_shutdown.py: cleanup releases receipts and downloads after an abnormal exit
 - **G-WEB-6**: test_webui_upload_bounds.py: cancelled handler keeps uploaded bytes until the owner finishes
 - **G-WEB-7**: test_webui.py: stream reconnect, Stop and a saved manual retry through the host
 - **G-WEB-8**: test_webui_private_proxy.py: wrong Host/Origin/cross-site rejected, no cookie (×n)
