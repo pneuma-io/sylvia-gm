@@ -1078,8 +1078,8 @@ Lane 1's 77 rules files (`test-audit/lane-2.txt` lines 107 to 183), classified w
 | not applicable | 7 |
 | content ported | 2 |
 | another lane | 2 |
-| gap, closed here | 10 |
-| gap, closed in a follow-up | 1 |
+| gap, closed here | 11 |
+| gap, closed in a follow-up | 0 |
 | gap, open | 0 |
 
 Counts are lane 2's distinct recorded inputs per test (test-audit/lane-2-provenance/lane-1-files.md).
