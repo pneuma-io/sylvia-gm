@@ -1,0 +1,752 @@
+{
+ "python": "3.12.11",
+ "owner_id": "rules-update-test",
+ "scenarios": [
+  {
+   "name": "retire-literal",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "retained",
+      "candidate": "candidate-after",
+      "save": "review"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "retained",
+       "campaign_name": "Retained counter",
+       "candidate_id": "candidate-after",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-089a01e8c299987a6bf5f17a052f4adac698d888",
+       "current_label": "Synthetic Clockwork 1.0.0",
+       "selected_label": "Synthetic Clockwork 1.0.1",
+       "closure_sha256": "a1e27c8d8a2c24f279b322a9f66d51bce7ccf3efa7bc47fc2117e39ce6d1eec7",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1.0.0",
+         "to_version": "1.0.1",
+         "changed_files": [
+          "runtime/ruleset.yaml"
+         ]
+        }
+       ],
+       "tool_changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "retired_unavailable_actions": 1
+        }
+       ],
+       "added_panels": [],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Actions that always refused are removed. Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "f9867e4a7f4c8d75c833d377f96df06781fd608decf1429bd7c5480ea09be02b"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-retire",
+      "campaign_id": "retained",
+      "candidate_id": "candidate-after",
+      "expected_revision": 0,
+      "expected_lock_id": "lock-089a01e8c299987a6bf5f17a052f4adac698d888",
+      "confirmation": "f9867e4a7f4c8d75c833d377f96df06781fd608decf1429bd7c5480ea09be02b"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "retained",
+       "activation_id": "adopt-retire",
+       "status": "committed",
+       "old_lock_id": "lock-089a01e8c299987a6bf5f17a052f4adac698d888",
+       "new_lock_id": "lock-3d73aca9acec816b8ee8e88df8eab94a03e080ba",
+       "resulting_revision": 1,
+       "payload_sha256": "7a846f21729b7e2cc715da28af7a8f0a7e1dca1fb79ed282e0b172800eb58cd6",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "retire-conditional",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "retained",
+      "candidate": "candidate-after",
+      "save": "review"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "retained",
+       "campaign_name": "Retained counter",
+       "candidate_id": "candidate-after",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-802a39b15ddac6dfbb54953393e9565bd5d7a21d",
+       "current_label": "Synthetic Clockwork 1.0.0",
+       "selected_label": "Synthetic Clockwork 1.0.1",
+       "closure_sha256": "a1e27c8d8a2c24f279b322a9f66d51bce7ccf3efa7bc47fc2117e39ce6d1eec7",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1.0.0",
+         "to_version": "1.0.1",
+         "changed_files": [
+          "runtime/ruleset.yaml"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        },
+        {
+         "path": "synthetic.clockwork.runtime.tools.advance",
+         "message": "An existing content record or field is removed."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "3034e320a0c8a5fe9c2cfbc3abedfb61e3b377c3a4b1375f9a1755bdf8447004"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-retire",
+      "campaign_id": "retained",
+      "candidate_id": "candidate-after",
+      "expected_revision": 0,
+      "expected_lock_id": "lock-802a39b15ddac6dfbb54953393e9565bd5d7a21d",
+      "confirmation": "3034e320a0c8a5fe9c2cfbc3abedfb61e3b377c3a4b1375f9a1755bdf8447004"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "rules_update_conflict",
+      "message": "This update has conflicts. Preview again; no rules changed."
+     }
+    }
+   ]
+  },
+  {
+   "name": "retire-later",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "retained",
+      "candidate": "candidate-after",
+      "save": "review"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "retained",
+       "campaign_name": "Retained counter",
+       "candidate_id": "candidate-after",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-305919a273a85f4dc3be3dcac5ec79bdcf46f590",
+       "current_label": "Synthetic Clockwork 1.0.0",
+       "selected_label": "Synthetic Clockwork 1.0.1",
+       "closure_sha256": "a1e27c8d8a2c24f279b322a9f66d51bce7ccf3efa7bc47fc2117e39ce6d1eec7",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1.0.0",
+         "to_version": "1.0.1",
+         "changed_files": [
+          "runtime/ruleset.yaml"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        },
+        {
+         "path": "synthetic.clockwork.runtime.tools.advance",
+         "message": "An existing content record or field is removed."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "67ba6a02c489a5e187b486d166aff003d90d1e0e3f7d87382ea0dd383cd6fc96"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-retire",
+      "campaign_id": "retained",
+      "candidate_id": "candidate-after",
+      "expected_revision": 0,
+      "expected_lock_id": "lock-305919a273a85f4dc3be3dcac5ec79bdcf46f590",
+      "confirmation": "67ba6a02c489a5e187b486d166aff003d90d1e0e3f7d87382ea0dd383cd6fc96"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "rules_update_conflict",
+      "message": "This update has conflicts. Preview again; no rules changed."
+     }
+    }
+   ]
+  },
+  {
+   "name": "queue",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-new",
+      "save": "reviewed"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-new",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "ef99cf25df5f0321d3d0310a59c550e0751c757dac2d94ed0cb6b14387a12684",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "51cca0f21349c0dae0eda8ed1d9cfa84adb1694584a332876f711577922cf2fb"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session": "queue-gm",
+      "message_id": "queue-before-update",
+      "content": {
+       "kind": "action_sequence",
+       "sequence_id": "retained-queue",
+       "steps": [
+        {
+         "step_id": "future",
+         "status": "pending"
+        }
+       ]
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-new"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-new",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "ef99cf25df5f0321d3d0310a59c550e0751c757dac2d94ed0cb6b14387a12684",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [
+        {
+         "path": "session",
+         "message": "Clear or finish the current action sequence before updating."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "59202e4030d546b084e5de965d5ffbb19de69186fa923714dc968fad38cee9b6"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-with-queue",
+      "campaign_id": "running",
+      "candidate_id": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+      "confirmation": "51cca0f21349c0dae0eda8ed1d9cfa84adb1694584a332876f711577922cf2fb"
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "rules_update_conflict",
+      "message": "This update has conflicts. Preview again; no rules changed."
+     }
+    },
+    {
+     "step": {
+      "op": "append",
+      "session": "queue-gm",
+      "message_id": "queue-cleared",
+      "content": {
+       "kind": "action_sequence",
+       "sequence_id": "retained-queue",
+       "steps": []
+      }
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-new",
+      "save": "cleared"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-new",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "ef99cf25df5f0321d3d0310a59c550e0751c757dac2d94ed0cb6b14387a12684",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "51cca0f21349c0dae0eda8ed1d9cfa84adb1694584a332876f711577922cf2fb"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "adopt",
+      "activation_id": "adopt-after-queue",
+      "campaign_id": "running",
+      "candidate_id": "candidate-new",
+      "expected_revision": 0,
+      "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+      "confirmation": "51cca0f21349c0dae0eda8ed1d9cfa84adb1694584a332876f711577922cf2fb"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "activation_id": "adopt-after-queue",
+       "status": "committed",
+       "old_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "new_lock_id": "lock-b5e81d9b9bf7683159ccc4d13c3421409329f43c",
+       "resulting_revision": 1,
+       "payload_sha256": "29d54e0052331656e6d3f1b45fa23a21020f7eb1918bf30abc920d73a72b9579",
+       "replayed": false,
+       "resolution": "confirmed_commit"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "input-choices",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-mode-choices",
+      "save": "chosen"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-mode-choices",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-9b8ec79fda6d7f9954af4b3ce0fc67d2ece1b6ed",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "53c3129c3a36f7578c30a9099a5f6755d46820ba21c15409bed076108b2ebcbc",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": []
+        }
+       ],
+       "tool_changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "changed_input_choices": 1
+        }
+       ],
+       "added_panels": [],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Action input guidance is updated. Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "4ce18edbe666c0f735c75fd747b066613bc953c71abd792cd8135c3b17a05c01"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "chosen",
+      "candidate": "candidate-mode-plain-again",
+      "save": "later"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "chosen",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-mode-plain-again",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-5504d895d9461a9cb2c5c626f286e94aeec5b678",
+       "current_label": "Synthetic Clockwork 2",
+       "selected_label": "Synthetic Clockwork 3",
+       "closure_sha256": "037a937482dfef62cbf57a90d279fe68bcec61096fe6f0d1edb7941ff08d6f25",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "2",
+         "to_version": "3",
+         "changed_files": []
+        }
+       ],
+       "tool_changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "changed_input_choices": 1
+        }
+       ],
+       "added_panels": [],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Action input guidance is updated. Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "9d52170eb7cf71e2515ea14a4064820d23de96375cc44329d76d95d1465ee6a3"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "input-changes",
+   "runs": [
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-input-choices",
+      "save": "choices"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-input-choices",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "67639845dd41dbfa38aaa1e9daf5c573b5e7486aa30bedd2e504dcf62705a5de",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "62dcf3fa7d58e91ea784c1b64069125c70901acf3d2d775ff49d82b334d1016c"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-input-guidance",
+      "save": "guidance"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-input-guidance",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "0f42a4e690492b97800f011a87e93bf36df2c8d04b6bad03c7ca4b457129f123",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "changed_model_guidance": 1
+        }
+       ],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [],
+       "compatible": true,
+       "recovery": "Action input guidance is updated. Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "58fb13d57eae76cf2088dc5b25af277887b683161c37ee3cb0c7bf3ebc81618d"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-input-type",
+      "save": "type"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-input-type",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "56d54a443dd6672b1f624506322273dacd820d9abf89fc32f6bb98544a5e13b0",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "a2f3bbf1b0c12d79fd2fba726abd354e97b9b1bd21d10fc1fe9489fff8f9ce4f"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-input-bound",
+      "save": "bound"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-input-bound",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "65057d5aca2f6c91c05bc3c6ebf131ea906e0a79ebd78f36b5458cbeda04ac0b",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "84b637d688a7928f2f5f67624a4a96e79f94e1bb4197b0bff13f457603b29ddb"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-input-default",
+      "save": "default"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-input-default",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "e18470c694e9112f002ba745b722a241b37c8aa8bd29003c454730d1074dfa41",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "d417ec1cde84bc300fbd8280d31cf39630223bb7921f4cc802984a52c485f5e1"
+      }
+     }
+    },
+    {
+     "step": {
+      "op": "preview",
+      "campaign": "running",
+      "candidate": "candidate-input-optional",
+      "save": "optional"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "running",
+       "campaign_name": "Synthetic observatory",
+       "candidate_id": "candidate-input-optional",
+       "expected_revision": 0,
+       "expected_lock_id": "lock-e8cd834679ae2c7ac03d3276b13f98e1b718a8ee",
+       "current_label": "Synthetic Clockwork 1",
+       "selected_label": "Synthetic Clockwork 2",
+       "closure_sha256": "b5a3c7a2e9070c249930c9094c07cb4d8ff4e47df54889e172b17677fea89299",
+       "changes": [
+        {
+         "package_id": "synthetic.clockwork",
+         "from_version": "1",
+         "to_version": "2",
+         "changed_files": [
+          "data/clock.json"
+         ]
+        }
+       ],
+       "tool_changes": [],
+       "added_panels": [
+        "Clockwork"
+       ],
+       "conflicts": [
+        {
+         "path": "synthetic.clockwork.tools.advance",
+         "message": "An existing contract changes or is removed; explicit adaptation is required."
+        }
+       ],
+       "compatible": false,
+       "recovery": "Treat this update as one-way. Previous versions stay retained, but a return to one needs its own compatibility preview, and that preview is usually blocked. Export the campaign first if you may want the earlier rules back.",
+       "confirmation": "3853de6e3ee8b44bc649b65e2912de64f3f8b3f4768e1c2529fb87d14184ed7a"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
