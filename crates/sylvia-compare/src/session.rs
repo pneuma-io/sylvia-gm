@@ -58,6 +58,10 @@ pub struct Session {
     /// packages, which takes the Python owner well over a minute.
     #[serde(default = "default_ready_timeout")]
     pub ready_timeout_s: u64,
+    /// Owner sessions: record the owner's stderr, as its lines, in the recording's `stderr` (for
+    /// the startup failure's fixed text). Off by default, so other recordings are unchanged.
+    #[serde(default)]
+    pub record_stderr: bool,
     /// Regular expressions for tables recorded as a row count and one hash of their rows
     /// instead of every row. Use it for bulk content another session already records in
     /// full (the installed packages), and only for tables without run-specific values.
@@ -330,6 +334,10 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
         }
     }
     apply_session_env(&session.env, &mut command)?;
+    let stderr_file = work.join("owner-stderr.txt");
+    if session.record_stderr {
+        command.stderr_file = Some(stderr_file.clone());
+    }
     let command = &command;
 
     let standin = if session.standin {
@@ -373,6 +381,13 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
     recording.insert("ready".into(), ready);
     recording.insert("steps".into(), Json::Array(steps));
     recording.insert("exit_code".into(), exit_code.map_or(Json::Null, Json::from));
+    if session.record_stderr {
+        let text = std::fs::read_to_string(&stderr_file).unwrap_or_default();
+        recording.insert(
+            "stderr".into(),
+            Json::Array(text.lines().map(|line| Json::String(line.into())).collect()),
+        );
+    }
     recording.insert("model_requests".into(), Json::Array(model_requests));
     let mut dumped = if database.exists() { dbdump::dump(&database)? } else { Json::Null };
     summarise_tables(&mut dumped, &session.summarise_tables)?;
@@ -1021,6 +1036,7 @@ mod tests {
             program: "owner".into(),
             args: Vec::new(),
             env: vec![("HOME".into(), "h".into())],
+            stderr_file: None,
         };
         apply_session_env(&session.env, &mut command).unwrap();
         assert_eq!(
@@ -1054,6 +1070,7 @@ mod tests {
             program: "owner".into(),
             args: Vec::new(),
             env: vec![("FLAG".into(), "cli".into())],
+            stderr_file: None,
         };
         for (env, message) in [
             (json!({"HOME": "/elsewhere"}), "may not set HOME"),
