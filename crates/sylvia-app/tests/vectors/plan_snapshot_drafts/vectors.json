@@ -2,13 +2,16 @@
  "python": "3.12",
  "install_order": [
   "coin-rules",
-  "glass-harbor"
+  "glass-harbor",
+  "coin-update"
  ],
  "ids": {
   "setting": "candidate-glass-harbor",
   "closure": "ddc246c6892a8d8912f88df7247a3d888bd2f0b5a42eff9887dfca70c9c2f34a",
   "rules": "candidate-coin-rules",
-  "rules_closure": "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82"
+  "rules_closure": "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82",
+  "update": "candidate-coin-update",
+  "update_closure": "a13da4413e8261210e428b36e60c0a10853a27eee25f3e65e57bc455e9f2e1a7"
  },
  "steps": [
   {
@@ -1445,12 +1448,53 @@
      "authoring_warnings": []
     }
    }
+  },
+  {
+   "name": "adopt updated ruleset with house edits",
+   "op": "materialize",
+   "candidate": "candidate-glass-harbor",
+   "complete": false,
+   "files": {
+    "campaign-plan-draft/plan.json": "{\"bindings\":{\"campaign_setting\":{\"content_sha256\":\"8c1deaa4924041fce7c71f8ae930384be3e2785d361df1676bb3f1be182229c1\",\"id\":\"example.glass-harbor\",\"version\":\"1.0.0\"},\"package_closure_sha256\":\"ddc246c6892a8d8912f88df7247a3d888bd2f0b5a42eff9887dfca70c9c2f34a\",\"ruleset\":{\"content_sha256\":\"00c453b746835bbb2142e2d7fda8a265dff29124adf808d73f33da980cf7ec80\",\"id\":\"example.coin-rules\",\"version\":\"1.0.0\"}},\"boundaries\":[\"Respect the player's stated boundaries.\"],\"completion_conditions\":[\"The signal is disabled or the relay abandoned, and the keeper has responded to that outcome.\"],\"continuation_conditions\":[\"Unresolved consequences may continue in later play.\"],\"ending\":{\"mode\":\"finite\",\"outcomes\":[{\"after_story\":null,\"conditions\":[\"The signal is disabled or the relay abandoned, and the keeper has responded to that outcome.\"],\"id\":\"story-concluded\",\"immediate_aftermath\":[],\"open_world\":true,\"outcome\":\"Reach the silent relay.\"}]},\"failure_conditions\":[],\"format_id\":\"sylvia-gm-campaign-plan\",\"format_version\":2,\"gm_guidance\":{\"instructions\":\"Use the exact Ruleset for encoded mechanics and the Setting as the world source.\",\"player_freedom\":\"Let player decisions determine the route and consequences.\",\"preparation_detail\":\"Read the current act and its required objectives before framing its main problem or judging completion. All linked objectives and their conditions must hold; optional work does not replace the named closing event. Retrieve Setting entries when needed for the current situation.\",\"railroading\":\"Preserve the premise without forcing one solution.\"},\"id\":\"campaign-3109152ff6dfc141\",\"initial_state\":{\"entities\":[],\"facts\":[\"Restore the relay.\"]},\"intended_player_experience\":\"Restore the relay.\",\"objectives\":[{\"completion_conditions\":[\"The signal is disabled or the relay abandoned, and the keeper has responded to that outcome.\"],\"description\":\"Reach the silent relay.\",\"id\":\"primary-objective\",\"title\":\"Primary objective\"}],\"premise\":\"Restore the relay.\",\"revision\":1,\"secrets\":[],\"setting_references\":{\"creatures\":[],\"factions\":[],\"items\":[],\"locations\":[],\"lore\":[],\"npcs\":[]},\"side_content\":[],\"starting_location\":{\"id\":\"starting-location\",\"path\":\"world.md\"},\"starting_party\":{\"custom_companions\":{\"maximum\":1,\"minimum\":0},\"player_character\":{\"mode\":\"compatible\"},\"required_companions\":[]},\"structure\":[{\"branches\":[\"Allow another approach when the player changes direction.\"],\"consequences\":[\"Carry committed outcomes into the next situation.\"],\"dynamic_encounter_guidance\":[\"Use only mechanics exposed by the Ruleset.\"],\"id\":\"act-1\",\"objectives\":[\"primary-objective\"],\"planned_encounters\":[],\"setting_refs\":[\"world.md\"],\"situations\":[\"The keeper asks for help.\"],\"summary\":\"The keeper asks for help.\",\"title\":\"Opening\"}],\"title\":\"Relay Expedition\",\"tone\":\"Hopeful\",\"unsupported_mechanics\":[]}",
+    "campaign-plan-draft/plan.md": "# Relay Expedition\r\n\r\nRestore the relay.\r\n\r\n## Tone\r\n\r\nHopeful\r\n\r\n## Opening situation\r\n\r\nThe keeper asks for help.\r\n\r\n## Primary objective\r\n\r\nReach the silent relay.\r\n\r\n## Completion and aftermath\r\n\r\n- The signal is disabled or the relay abandoned, and the keeper has responded to that outcome.\r\n",
+    "campaign-plan-draft/ruleset-source.json": "{\"candidate_id\":\"candidate-coin-update\",\"expected_closure_sha256\":\"a13da4413e8261210e428b36e60c0a10853a27eee25f3e65e57bc455e9f2e1a7\"}",
+    "campaign-plan-draft/package-records/example.coin-rules.json": "{\"capabilities\":[\"example.coin-rules.flip\"],\"compatibility\":{\"host_contract\":1,\"requires\":[],\"runtime_format\":1},\"content_declarations\":\"content/content-declarations.json\",\"content_kind\":\"ruleset\",\"dependencies\":[],\"id\":\"example.coin-rules\",\"metadata\":{\"label\":\"Coin Rules\"},\"minimum_model_capability_tier\":\"sylvia.capability.t00\",\"participant_artifacts\":[{\"entity_state_schema\":{\"additionalProperties\":false,\"properties\":{\"charge\":{\"type\":\"integer\"}},\"required\":[\"charge\"],\"type\":\"object\"},\"initial_state_calculations\":[{\"set\":{\"field\":\"charge\",\"value\":\"participant.rank * 2\"}}],\"kind\":\"player_character\",\"schema\":{\"$id\":\"example.coin-rules.character\",\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"rank\":{\"description\":\"Final rank after creation choices.\",\"type\":\"integer\"}},\"required\":[\"name\",\"rank\"],\"type\":\"object\"},\"schema_id\":\"example.coin-rules.character\",\"schema_sha256\":\"3649a3baa1dc104b4316b2d51cb4e256ef855ac6ca8def9b7c524cd6ed2b9a33\"}],\"prompt_fragments\":[],\"provenance\":{\"publisher\":\"Example author\",\"source_sha256\":\"5b7f5a8dac7196a54deb7c59474c087564774baf9c945bf84156d5bc9b3d6206\"},\"role\":\"primary\",\"tools\":[{\"capability\":\"example.coin-rules.flip\",\"input_schema\":{\"additionalProperties\":false,\"properties\":{},\"required\":[],\"type\":\"object\"},\"name\":\"flip_coin\",\"state_predicates\":[],\"turn_statuses\":[\"open\"],\"writers\":[\"dm\"]}],\"ui_surfaces\":[],\"version\":\"0.2.0-house\"}",
+    "campaign-plan-draft/ruleset-files/runtime/ruleset.yaml": "sylvia_gm_runtime:\n  format: 1\n  state_namespace: example.coin-rules\nfeatures: {}\nabilities: {}\ntools:\n  flip_coin:\n    description: Flip a coin.\n    parameters: []\n    pre_conditions: []\n    effects:\n    - dice:\n        expression: 1d2\n      store_as: _result\n    narrative: {}\nprocedures: {}\ndefinitions: {}\nnarrative: {}\n# Updated source.\n# House rule.\n",
+    "campaign-plan-draft/setting-files/world.md": "# Glass Harbor\n\nOur local house campaign keeps the old lighthouse.\n"
+   },
+   "outcome": {
+    "ok": {
+     "closure_sha256": "1b026f38e10eca1b9c725af9d3e435b6a6a17aafda4de514273221810badbc91",
+     "archive_sha256": "ccf2fbdb9e383f5dbbfe9b3773f4981ec61ca5a2f17b1900834e648a9fd5195c",
+     "plan": {
+      "content_sha256": "231d776d73aa23fa01c47540f696fc7b3e492f9a1986f6405106bfcce6f8433a",
+      "artifact_id": "campaign-plan-campaign-3109152ff6dfc141-231d776d73aa23fa",
+      "bindings": {
+       "campaign_setting": {
+        "id": "example.glass-harbor",
+        "version": "1.0.0",
+        "content_sha256": "73c58f40d89878780b96a20b6d84cb6988e4e7fb4c587d6df00347175ebb805f"
+       },
+       "package_closure_sha256": "1b026f38e10eca1b9c725af9d3e435b6a6a17aafda4de514273221810badbc91",
+       "ruleset": {
+        "id": "example.coin-rules",
+        "version": "0.2.0-house",
+        "content_sha256": "cc18279667e9d8383224003d44d0ee49388c6be842ff5188664548a25b33cf34"
+       }
+      }
+     }
+    }
+   }
   }
  ],
  "candidates_after": [
   [
    "candidate-coin-rules",
    "54f9f33cea38d790cd4e3ba45fb64b7559a8e0ae6a0e3e1a2d1a0016858dfa82"
+  ],
+  [
+   "candidate-coin-update",
+   "a13da4413e8261210e428b36e60c0a10853a27eee25f3e65e57bc455e9f2e1a7"
   ],
   [
    "candidate-glass-harbor",

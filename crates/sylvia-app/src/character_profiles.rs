@@ -613,3 +613,35 @@ pub fn character_profile_catalog(
     }
     Ok(result)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `tests/test_character_profiles.py::test_failed_save_never_exposes_partial_entry`: a save
+    /// whose final rename fails leaves no entry in the library and no staging folder behind.
+    #[test]
+    fn a_failed_publish_leaves_no_partial_entry() {
+        let storage = std::env::temp_dir().join(format!("sylvia-profile-publish-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&storage);
+        let root = storage.join("character-profiles");
+        std::fs::create_dir_all(&root).unwrap();
+        // The rename's destination folder is missing, so the last step fails as a disk error would.
+        let target = root.join("missing-parent").join("character-profile-failed");
+        let result = publish(
+            &storage,
+            &target,
+            "character-profile-failed",
+            [("profile.json", b"{}"), ("record.json", b"{}")],
+        );
+        assert!(result.is_err());
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0, "no partial entry in the library");
+        let leftovers: Vec<_> = std::fs::read_dir(&storage)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with(".character-profile-save-"))
+            .collect();
+        assert!(leftovers.is_empty(), "staging removed: {leftovers:?}");
+        let _ = std::fs::remove_dir_all(&storage);
+    }
+}

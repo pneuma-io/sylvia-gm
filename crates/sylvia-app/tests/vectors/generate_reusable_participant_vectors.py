@@ -14,7 +14,9 @@ Sections:
 - `steps`: one scenario in a fresh storage root, which the Rust test replays. The twelve bundled
   starters are drafted and saved (with and without a source profile), then loaded in matching
   and mismatched contexts. Records, payloads and profiles are tampered with (each undone), and
-  the library is listed and entries deleted.
+  the library is listed and entries deleted. A saved entry is also rewritten as a genuine
+  format 4, 3, 2 and 1 record (each hashed as that version hashes its identity, as
+  `test_reusable_participants` and `test_character_profiles` build them), loaded and listed.
 Machine paths are masked as <ROOT>. Outcomes are a shape or [class, message, code, diagnostics,
 issues].
 This script is reference tooling for the port and is retired with the Python source.
@@ -341,6 +343,8 @@ def scenario_steps(contexts_by_name, scenario):
         ("payload.json", [["delete", ["setting_data"], None]]), ("payload.json", [["set", ["extra"], 1]]),
         ("payload.json", [["set", ["participant", "name"], "Other"]]), ("payload.json", [["set", ["entity_state", "max_hp"], 1]]),
         ("payload.json", [["set", ["participant"], []]]), ("payload.json", [["set", ["setting_data"], {"x": 1}]]),
+        # Format 5 hashes its source profile: a changed provenance name no longer matches.
+        ("record.json", [["set", ["source_profile", "name"], "Other"]]),
     ]
     for name, edits in tampers:
         label = f"t{len(steps)}"
@@ -349,7 +353,8 @@ def scenario_steps(contexts_by_name, scenario):
         step(op="load", artifact=artifact, context="current")
         step(op="load", artifact=artifact, context="current", legacy=legacy_setting)
         step(op="restore", artifact=artifact, label=label)
-    for name, data in [("profile.md", b"\xff"), ("profile.md", b" padded"), ("record.json", b"\xef\xbb\xbf{}"),
+    for name, data in [("profile.md", b"\xff"), ("profile.md", b" padded"), ("profile.md", b"A different history."),
+                       ("record.json", b"\xef\xbb\xbf{}"),
                        ("payload.json", b"[1,"), ("profile.md", None), ("payload.json", None)]:
         label = f"t{len(steps)}"
         step(op="backup", artifact=artifact, label=label)
@@ -358,6 +363,36 @@ def scenario_steps(contexts_by_name, scenario):
         else:
             step(op="write", artifact=artifact, name=name, hex=data.hex())
         step(op="load", artifact=artifact, context="current")
+        step(op="list", context="current", handler=True)
+        step(op="restore", artifact=artifact, label=label)
+    # Genuine older records, written as those versions wrote them and hashed as they hash.
+    entry = scenario.storage / "participants" / artifact
+    base_record = json.loads((entry / "record.json").read_text(encoding="utf-8"))
+    base_payload = json.loads((entry / "payload.json").read_text(encoding="utf-8"))
+    authored = (entry / "profile.md").read_bytes().decode("utf-8")
+    setting_keys = ("campaign_setting_id", "campaign_setting_version", "campaign_setting_sha256")
+    for version in (4, 3, 2, 1):
+        record = {key: value for key, value in base_record.items() if key != "source_profile"}
+        payload = {key: base_payload[key] for key in ("participant", "entity_state")}
+        if version == 4:
+            payload["setting_data"] = base_payload["setting_data"]
+        if version == 1:
+            for key in setting_keys:
+                record.pop(key)
+        identity = {key: record[key] for key in ("role", "summary", "package_id", "package_version", "package_sha256",
+                                                 "schema_id", "schema_sha256", *(setting_keys if version > 1 else ()))}
+        identity["payload"] = payload
+        if version >= 3:
+            identity["authored_profile"] = authored
+        record.update(format_version=version, content_sha256=digest_of(identity))
+        label = f"v{version}"
+        step(op="backup", artifact=artifact, label=label)
+        step(op="write", artifact=artifact, name="record.json", hex=canonical_json_bytes(record).hex())
+        step(op="write", artifact=artifact, name="payload.json", hex=canonical_json_bytes(payload).hex())
+        if version <= 2:
+            step(op="remove", artifact=artifact, name="profile.md")
+        step(op="load", artifact=artifact, context="current")
+        step(op="load", artifact=artifact, context="current", legacy=context_spec(current)["setting"])
         step(op="list", context="current", handler=True)
         step(op="restore", artifact=artifact, label=label)
     step(op="mkdir_entry", name="not-a-participant")

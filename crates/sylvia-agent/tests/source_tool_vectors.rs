@@ -123,9 +123,31 @@ impl LibrarySources for Script {
     }
 }
 
+/// The value a generator marker stands for (`generate_character_tool_vectors.expand`):
+/// `{"$repeat": [text, n]}` and `{"$concat": [parts]}`, so large references stay small on disk.
+fn expand(value: &J) -> J {
+    match value {
+        J::Object(map) if map.len() == 1 && map.contains_key("$repeat") => {
+            let pair = &map["$repeat"];
+            J::String(pair[0].as_str().unwrap().repeat(usize::try_from(pair[1].as_u64().unwrap()).unwrap()))
+        }
+        J::Object(map) if map.len() == 1 && map.contains_key("$concat") => J::String(
+            map["$concat"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|part| expand(part).as_str().unwrap().to_owned())
+                .collect(),
+        ),
+        J::Object(map) => J::Object(map.iter().map(|(key, item)| (key.clone(), expand(item))).collect()),
+        J::Array(items) => J::Array(items.iter().map(expand).collect()),
+        other => other.clone(),
+    }
+}
+
 /// The chat's reference source over the case's fixed table.
 fn references(spec: &J, script: &Script) -> ReferenceSource {
-    let (spec, script) = (spec.clone(), script.clone());
+    let (spec, script) = (expand(spec), script.clone());
     Arc::new(move || {
         script.record(json!({"references": null}));
         if spec.is_null() {

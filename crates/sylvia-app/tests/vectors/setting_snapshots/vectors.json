@@ -2478,6 +2478,1142 @@
      }
     ]
    }
+  },
+  {
+   "name": "install new-source-ruleset",
+   "op": "install",
+   "install_id": "new-source-ruleset",
+   "outcome": {
+    "ok": [
+     "candidate-new-source-ruleset",
+     "0029f61e9ba36be6a1f8a0aa94181070d4b3fa1b776c039111c31e77bbcfe82c"
+    ]
+   }
+  },
+  {
+   "name": "install new-source-setting",
+   "op": "install",
+   "install_id": "new-source-setting",
+   "outcome": {
+    "ok": [
+     "candidate-new-source-setting",
+     "ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d"
+    ]
+   }
+  },
+  {
+   "name": "install different-setting-source",
+   "op": "install",
+   "install_id": "different-setting-source",
+   "outcome": {
+    "ok": [
+     "candidate-different-setting-source",
+     "39bd43853222d9937d8fe054fa939be1836a439ee496111e639dd810aae30f6d"
+    ]
+   }
+  },
+  {
+   "name": "adopt ruleset from foreign candidate",
+   "op": "select",
+   "files": {
+    "draft/ruleset-source.json": "{\"candidate_id\": \"candidate-different-setting-source\", \"expected_closure_sha256\": \"39bd43853222d9937d8fe054fa939be1836a439ee496111e639dd810aae30f6d\"}"
+   },
+   "outcome": {
+    "ok": [
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.consequence",
+        "signal-static.programs",
+        "signal-static.resolve"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "ruleset",
+       "dependencies": [
+        {
+         "id": "local.signal-manual",
+         "kind": "reference",
+         "namespace": "manual",
+         "version": "1.0.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-static",
+       "metadata": {
+        "label": "Signal and Static RULE-005 Conformance"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [
+        {
+         "entity_state_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "stress": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress"
+          ],
+          "type": "object"
+         },
+         "initial_state_calculations": [],
+         "kind": "operator",
+         "schema": {
+          "$id": "signal.operator.v1",
+          "additionalProperties": false,
+          "properties": {
+           "callsign": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "rank": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "callsign"
+          ],
+          "type": "object"
+         },
+         "schema_id": "signal.operator.v1",
+         "schema_sha256": "d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e"
+        }
+       ],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c"
+       },
+       "role": "primary",
+       "tools": [
+        {
+         "capability": "signal-static.resolve",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "pressure": {
+            "type": "integer"
+           },
+           "skill": {
+            "enum": [
+             "intrusion",
+             "field_medicine"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "skill",
+           "pressure"
+          ],
+          "type": "object"
+         },
+         "name": "resolve_intrusion",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "charge_spent": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "progress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "stress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "wounds": {
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress",
+           "wounds",
+           "charge_spent",
+           "progress"
+          ],
+          "type": "object"
+         },
+         "name": "apply_operation_cost",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.programs",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "amount": {
+            "minimum": 1,
+            "type": "integer"
+           },
+           "program": {
+            "enum": [
+             "ghost_route",
+             "signal_boost"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "program",
+           "amount"
+          ],
+          "type": "object"
+         },
+         "name": "run_program",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         },
+         "name": "source_ping",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        }
+       ],
+       "ui_surfaces": [
+        {
+         "actions": [
+          {
+           "id": "boost-signal",
+           "intent": "run_program",
+           "label": "Boost signal",
+           "params": {
+            "amount": 1,
+            "program": "signal_boost"
+           }
+          }
+         ],
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "capability": "signal-static.consequence",
+         "default_placement": "docked",
+         "default_size": 180,
+         "group": null,
+         "icon": "\u00e2\u2014\u2021",
+         "id": "signal-static-status",
+         "minimum_size": 96,
+         "order": 10,
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "sylvia-gm.conformance.signal-static"
+         },
+         "title": "Operation status"
+        }
+       ],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "9d7d9bb81d97b20f64d07037666143c6835f75f6f669513f4a5bc8efed8b6895"
+       ],
+       [
+        "runtime/ruleset.yaml",
+        "704f307e02884546685436f1239b5729d4571e920aad04f8d4d2b4380335d4c6"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "support",
+       "dependencies": [],
+       "id": "local.signal-manual",
+       "metadata": {
+        "label": "Signal Manual"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "Local Builder",
+        "source_sha256": "30d71103091a03aabd4ce7ad863f3c9ae042ee2cb373b66a069585e5fc997585"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "1.0.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "db9468578e85e75c8d0715fd5e229cdb8d920063f096acbb4988188fd24d0421"
+       ],
+       [
+        "manual.md",
+        "61562788c7afaa5e2ebc5b92cc141511af4aa13fc1b98c9afaa9a9ae1c4cc1a1"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.setting"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "dependencies": [
+        {
+         "namespace": "ruleset_snapshot",
+         "kind": "ruleset_snapshot",
+         "id": "sylvia-gm.conformance.signal-static",
+         "version": "0.2.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-setting",
+       "metadata": {
+        "label": "Signal and Static Conformance Setting"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "0.1.0",
+       "content_kind": "campaign_setting"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "characters/operator.md",
+        "f41e598a280a51e3d72b8025dbe619152792fc9ece32b494635ae0eda8b672a8"
+       ],
+       [
+        "content/content-declarations.json",
+        "be3efe65541a73f55e12f085c576753e71eeccfb81065941cdb3bc4d9baf37b6"
+       ],
+       [
+        "locations/relay.md",
+        "fce594800fab94fd94543cc8ba57fe731db66e2557a15feb646f79f5bd1a772f"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "foreign candidate as setting source",
+   "op": "select",
+   "files": {
+    "draft/setting-source.json": "{\"candidate_id\": \"candidate-different-setting-source\", \"expected_closure_sha256\": \"39bd43853222d9937d8fe054fa939be1836a439ee496111e639dd810aae30f6d\"}"
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Source update must retain the logical Setting",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "setting source update",
+   "op": "select",
+   "files": {
+    "draft/setting-source.json": "{\"candidate_id\": \"candidate-new-source-setting\", \"expected_closure_sha256\": \"ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d\"}"
+   },
+   "outcome": {
+    "ok": [
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.consequence",
+        "signal-static.programs",
+        "signal-static.resolve"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "ruleset",
+       "dependencies": [
+        {
+         "id": "local.signal-manual",
+         "kind": "reference",
+         "namespace": "manual",
+         "version": "1.0.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-static",
+       "metadata": {
+        "label": "Signal and Static RULE-005 Conformance"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [
+        {
+         "entity_state_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "stress": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress"
+          ],
+          "type": "object"
+         },
+         "initial_state_calculations": [],
+         "kind": "operator",
+         "schema": {
+          "$id": "signal.operator.v1",
+          "additionalProperties": false,
+          "properties": {
+           "callsign": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "rank": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "callsign"
+          ],
+          "type": "object"
+         },
+         "schema_id": "signal.operator.v1",
+         "schema_sha256": "d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e"
+        }
+       ],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c"
+       },
+       "role": "primary",
+       "tools": [
+        {
+         "capability": "signal-static.resolve",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "pressure": {
+            "type": "integer"
+           },
+           "skill": {
+            "enum": [
+             "intrusion",
+             "field_medicine"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "skill",
+           "pressure"
+          ],
+          "type": "object"
+         },
+         "name": "resolve_intrusion",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "charge_spent": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "progress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "stress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "wounds": {
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress",
+           "wounds",
+           "charge_spent",
+           "progress"
+          ],
+          "type": "object"
+         },
+         "name": "apply_operation_cost",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.programs",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "amount": {
+            "minimum": 1,
+            "type": "integer"
+           },
+           "program": {
+            "enum": [
+             "ghost_route",
+             "signal_boost"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "program",
+           "amount"
+          ],
+          "type": "object"
+         },
+         "name": "run_program",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         },
+         "name": "source_ping",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        }
+       ],
+       "ui_surfaces": [
+        {
+         "actions": [
+          {
+           "id": "boost-signal",
+           "intent": "run_program",
+           "label": "Boost signal",
+           "params": {
+            "amount": 1,
+            "program": "signal_boost"
+           }
+          }
+         ],
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "capability": "signal-static.consequence",
+         "default_placement": "docked",
+         "default_size": 180,
+         "group": null,
+         "icon": "\u00e2\u2014\u2021",
+         "id": "signal-static-status",
+         "minimum_size": 96,
+         "order": 10,
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "sylvia-gm.conformance.signal-static"
+         },
+         "title": "Operation status"
+        }
+       ],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "9d7d9bb81d97b20f64d07037666143c6835f75f6f669513f4a5bc8efed8b6895"
+       ],
+       [
+        "runtime/ruleset.yaml",
+        "704f307e02884546685436f1239b5729d4571e920aad04f8d4d2b4380335d4c6"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "support",
+       "dependencies": [],
+       "id": "local.signal-manual",
+       "metadata": {
+        "label": "Signal Manual"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "Local Builder",
+        "source_sha256": "30d71103091a03aabd4ce7ad863f3c9ae042ee2cb373b66a069585e5fc997585"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "1.0.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "db9468578e85e75c8d0715fd5e229cdb8d920063f096acbb4988188fd24d0421"
+       ],
+       [
+        "manual.md",
+        "61562788c7afaa5e2ebc5b92cc141511af4aa13fc1b98c9afaa9a9ae1c4cc1a1"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.setting"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "campaign_setting",
+       "dependencies": [
+        {
+         "id": "sylvia-gm.conformance.signal-static",
+         "kind": "ruleset_snapshot",
+         "namespace": "ruleset_snapshot",
+         "version": "0.2.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-setting",
+       "metadata": {
+        "label": "Signal and Static Conformance Setting"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "characters/operator.md",
+        "f41e598a280a51e3d72b8025dbe619152792fc9ece32b494635ae0eda8b672a8"
+       ],
+       [
+        "content/content-declarations.json",
+        "be3efe65541a73f55e12f085c576753e71eeccfb81065941cdb3bc4d9baf37b6"
+       ],
+       [
+        "locations/relay.md",
+        "a86db68ec3ed5a55e4b8e71af08143996e03b5530ec83636c44a37df3e4a7e0b"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "shared dependency once",
+   "op": "select_revised",
+   "install_id": "new-source-setting",
+   "conflicting": false,
+   "files": {
+    "draft/ruleset-source.json": "{\"candidate_id\": \"candidate-new-source-setting\", \"expected_closure_sha256\": \"ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d\"}"
+   },
+   "outcome": {
+    "ok": [
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.consequence",
+        "signal-static.programs",
+        "signal-static.resolve"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "ruleset",
+       "dependencies": [
+        {
+         "id": "local.signal-manual",
+         "kind": "reference",
+         "namespace": "manual",
+         "version": "1.0.0"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-static",
+       "metadata": {
+        "label": "Signal and Static RULE-005 Conformance"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [
+        {
+         "entity_state_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "stress": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress"
+          ],
+          "type": "object"
+         },
+         "initial_state_calculations": [],
+         "kind": "operator",
+         "schema": {
+          "$id": "signal.operator.v1",
+          "additionalProperties": false,
+          "properties": {
+           "callsign": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "rank": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "callsign"
+          ],
+          "type": "object"
+         },
+         "schema_id": "signal.operator.v1",
+         "schema_sha256": "d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e"
+        }
+       ],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c"
+       },
+       "role": "primary",
+       "tools": [
+        {
+         "capability": "signal-static.resolve",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "pressure": {
+            "type": "integer"
+           },
+           "skill": {
+            "enum": [
+             "intrusion",
+             "field_medicine"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "skill",
+           "pressure"
+          ],
+          "type": "object"
+         },
+         "name": "resolve_intrusion",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "charge_spent": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "progress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "stress": {
+            "minimum": 0,
+            "type": "integer"
+           },
+           "wounds": {
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "stress",
+           "wounds",
+           "charge_spent",
+           "progress"
+          ],
+          "type": "object"
+         },
+         "name": "apply_operation_cost",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.programs",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {
+           "amount": {
+            "minimum": 1,
+            "type": "integer"
+           },
+           "program": {
+            "enum": [
+             "ghost_route",
+             "signal_boost"
+            ],
+            "type": "string"
+           }
+          },
+          "required": [
+           "program",
+           "amount"
+          ],
+          "type": "object"
+         },
+         "name": "run_program",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        },
+        {
+         "capability": "signal-static.consequence",
+         "input_schema": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+         },
+         "name": "source_ping",
+         "state_predicates": [],
+         "turn_statuses": [
+          "open"
+         ],
+         "writers": [
+          "dm"
+         ]
+        }
+       ],
+       "ui_surfaces": [
+        {
+         "actions": [
+          {
+           "id": "boost-signal",
+           "intent": "run_program",
+           "label": "Boost signal",
+           "params": {
+            "amount": 1,
+            "program": "signal_boost"
+           }
+          }
+         ],
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "capability": "signal-static.consequence",
+         "default_placement": "docked",
+         "default_size": 180,
+         "group": null,
+         "icon": "\u00e2\u2014\u2021",
+         "id": "signal-static-status",
+         "minimum_size": 96,
+         "order": 10,
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "sylvia-gm.conformance.signal-static"
+         },
+         "title": "Operation status"
+        }
+       ],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "9d7d9bb81d97b20f64d07037666143c6835f75f6f669513f4a5bc8efed8b6895"
+       ],
+       [
+        "runtime/ruleset.yaml",
+        "704f307e02884546685436f1239b5729d4571e920aad04f8d4d2b4380335d4c6"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "support",
+       "dependencies": [],
+       "id": "local.signal-manual",
+       "metadata": {
+        "label": "Signal Manual"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "Local Builder",
+        "source_sha256": "30d71103091a03aabd4ce7ad863f3c9ae042ee2cb373b66a069585e5fc997585"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "1.0.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "content/content-declarations.json",
+        "db9468578e85e75c8d0715fd5e229cdb8d920063f096acbb4988188fd24d0421"
+       ],
+       [
+        "manual.md",
+        "61562788c7afaa5e2ebc5b92cc141511af4aa13fc1b98c9afaa9a9ae1c4cc1a1"
+       ]
+      ]
+     },
+     {
+      "record": {
+       "capabilities": [
+        "signal-static.setting"
+       ],
+       "compatibility": {
+        "host_contract": 1,
+        "requires": [],
+        "runtime_format": 1
+       },
+       "content_declarations": "content/content-declarations.json",
+       "content_kind": "campaign_setting",
+       "dependencies": [
+        {
+         "id": "sylvia-gm.conformance.signal-static",
+         "kind": "ruleset_snapshot",
+         "namespace": "ruleset_snapshot",
+         "version": "0.2.0"
+        },
+        {
+         "id": "local.signal-manual",
+         "version": "1.0.0",
+         "namespace": "world_manual",
+         "kind": "reference"
+        }
+       ],
+       "id": "sylvia-gm.conformance.signal-setting",
+       "metadata": {
+        "label": "Signal and Static Conformance Setting"
+       },
+       "minimum_model_capability_tier": "sylvia.capability.t02",
+       "participant_artifacts": [],
+       "prompt_fragments": [],
+       "provenance": {
+        "publisher": "sylvia-gm-conformance",
+        "source_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+       },
+       "role": "dependency",
+       "tools": [],
+       "ui_surfaces": [],
+       "version": "0.2.0"
+      },
+      "format_version": 4,
+      "payloads": [
+       [
+        "characters/operator.md",
+        "f41e598a280a51e3d72b8025dbe619152792fc9ece32b494635ae0eda8b672a8"
+       ],
+       [
+        "content/content-declarations.json",
+        "be3efe65541a73f55e12f085c576753e71eeccfb81065941cdb3bc4d9baf37b6"
+       ],
+       [
+        "locations/relay.md",
+        "a86db68ec3ed5a55e4b8e71af08143996e03b5530ec83636c44a37df3e4a7e0b"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "conflicting shared dependency",
+   "op": "select_revised",
+   "install_id": "new-source-setting",
+   "conflicting": true,
+   "files": {
+    "draft/ruleset-source.json": "{\"candidate_id\": \"candidate-new-source-setting\", \"expected_closure_sha256\": \"ce945fbf444fc558d9bb8ce2a61d8929cd77adf96a4219d25762571951e6672d\"}"
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "Incoming rules conflict with a Setting-owned dependency",
+    "code": "command_rejected",
+    "diagnostics": []
+   }
+  },
+  {
+   "name": "new setting owns updated rules",
+   "op": "setting",
+   "files": {
+    "setting-draft/files/world.md": "# Island\nA new world with updated signal rules.",
+    "setting-draft/ruleset-source.json": "{\"candidate_id\": \"candidate-new-source-ruleset\", \"expected_closure_sha256\": \"0029f61e9ba36be6a1f8a0aa94181070d4b3fa1b776c039111c31e77bbcfe82c\"}",
+    "setting-draft/package-records/sylvia-gm.conformance.signal-static.json": "{\"capabilities\": [\"signal-static.consequence\", \"signal-static.programs\", \"signal-static.resolve\"], \"compatibility\": {\"host_contract\": 1, \"requires\": [], \"runtime_format\": 1}, \"content_declarations\": \"content/content-declarations.json\", \"content_kind\": \"ruleset\", \"dependencies\": [{\"id\": \"local.signal-manual\", \"kind\": \"reference\", \"namespace\": \"manual\", \"version\": \"1.0.0\"}], \"id\": \"sylvia-gm.conformance.signal-static\", \"metadata\": {\"label\": \"Signal and Static RULE-005 Conformance\"}, \"minimum_model_capability_tier\": \"sylvia.capability.t02\", \"participant_artifacts\": [{\"entity_state_schema\": {\"additionalProperties\": false, \"properties\": {\"stress\": {\"type\": \"integer\"}}, \"required\": [\"stress\"], \"type\": \"object\"}, \"initial_state_calculations\": [], \"kind\": \"operator\", \"schema\": {\"$id\": \"signal.operator.v1\", \"additionalProperties\": false, \"properties\": {\"callsign\": {\"type\": \"string\"}, \"name\": {\"type\": \"string\"}, \"rank\": {\"type\": \"string\"}}, \"required\": [\"name\", \"callsign\"], \"type\": \"object\"}, \"schema_id\": \"signal.operator.v1\", \"schema_sha256\": \"d662b7c5f2056d04ecb8569d672ec51d5744c7cf4b25e090035fa1bea3124b9e\"}], \"prompt_fragments\": [], \"provenance\": {\"publisher\": \"sylvia-gm-conformance\", \"source_sha256\": \"37eada8e9d49caa0b5614defef08f683162e7af1d78443a469d208776d40770c\"}, \"role\": \"primary\", \"tools\": [{\"capability\": \"signal-static.resolve\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {\"pressure\": {\"type\": \"integer\"}, \"skill\": {\"enum\": [\"intrusion\", \"field_medicine\"], \"type\": \"string\"}}, \"required\": [\"skill\", \"pressure\"], \"type\": \"object\"}, \"name\": \"resolve_intrusion\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}, {\"capability\": \"signal-static.consequence\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {\"charge_spent\": {\"minimum\": 0, \"type\": \"integer\"}, \"progress\": {\"minimum\": 0, \"type\": \"integer\"}, \"stress\": {\"minimum\": 0, \"type\": \"integer\"}, \"wounds\": {\"minimum\": 0, \"type\": \"integer\"}}, \"required\": [\"stress\", \"wounds\", \"charge_spent\", \"progress\"], \"type\": \"object\"}, \"name\": \"apply_operation_cost\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}, {\"capability\": \"signal-static.programs\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {\"amount\": {\"minimum\": 1, \"type\": \"integer\"}, \"program\": {\"enum\": [\"ghost_route\", \"signal_boost\"], \"type\": \"string\"}}, \"required\": [\"program\", \"amount\"], \"type\": \"object\"}, \"name\": \"run_program\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}, {\"capability\": \"signal-static.consequence\", \"input_schema\": {\"additionalProperties\": false, \"properties\": {}, \"required\": [], \"type\": \"object\"}, \"name\": \"source_ping\", \"state_predicates\": [], \"turn_statuses\": [\"open\"], \"writers\": [\"dm\"]}], \"ui_surfaces\": [{\"actions\": [{\"id\": \"boost-signal\", \"intent\": \"run_program\", \"label\": \"Boost signal\", \"params\": {\"amount\": 1, \"program\": \"signal_boost\"}}], \"allowed_placements\": [\"docked\", \"floating\", \"window\"], \"capability\": \"signal-static.consequence\", \"default_placement\": \"docked\", \"default_size\": 180, \"group\": null, \"icon\": \"\\u00e2\\u2014\\u2021\", \"id\": \"signal-static-status\", \"minimum_size\": 96, \"order\": 10, \"renderer\": \"key_value\", \"source\": {\"key\": \"state\", \"kind\": \"state\", \"namespace\": \"sylvia-gm.conformance.signal-static\"}, \"title\": \"Operation status\"}], \"version\": \"0.2.0-island\"}"
+   },
+   "outcome": {
+    "ok": {
+     "closure_sha256": "a245c8bdbe3f679833090724446468589f613477f3098d5b9f479ad8f21fda88",
+     "archive_sha256": "496368d260457bfb5dbdc3ca362702c54c8a35114177bc365f952c10672bb682",
+     "lock": [
+      [
+       "sylvia-gm.conformance.signal-static",
+       "0.2.0-island",
+       "aa0598515a0a46d7b361b045e849c91ac083c4ffc04cf02c9a7fd26ba8ec486d"
+      ],
+      [
+       "local.relay-island",
+       "1.0.0",
+       "738c1a43adc124d2f43a1f51ae7fd107f7494bba125ba6e2f76e32d377b9d797"
+      ],
+      [
+       "local.signal-manual",
+       "1.0.0",
+       "eaa4a62c06e05991bc84307d03020c19f26e5e31ad91b6532d862eea7500fdea"
+      ]
+     ]
+    }
+   }
   }
  ],
  "catalog": [
@@ -3494,6 +4630,1034 @@
    ]
   }
  ],
+ "installed_catalog": [
+  {
+   "kind": "ruleset",
+   "id": "sylvia.srd-lite.bg3",
+   "version": "0.3.29",
+   "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+   "title": "D&D 5e SRD 5.2.1",
+   "selection_id": "sylvia.srd-lite.bg3",
+   "compatible_settings": [
+    {
+     "id": "pneuma.severed-lands",
+     "version": "1.0.0-alpha.2.naming.1",
+     "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2",
+     "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+     "ruleset": {
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     }
+    }
+   ],
+   "selection_aliases": [
+    "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57"
+   ]
+  },
+  {
+   "kind": "campaign_setting",
+   "id": "pneuma.severed-lands",
+   "version": "1.0.0-alpha.2.naming.1",
+   "title": "Severed Lands",
+   "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "rift-awakening",
+   "title": "Rift Awakening",
+   "summary": "Wake beneath an unfamiliar sky in a woodland clearing. A weathered sign points toward Thornwall. Explore your surroundings and choose your first steps in the Severed Lands.",
+   "content_sha256": "3c9173e7eecc2530dfed4cea6937fa53f387964b42fbf4bd71048ca20fcc66f3",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "08dce439eaa7ac771cdf1b9c52748e8f57515bbd6e868809b69a7ccbaf8779c1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 5,
+     "minimum": 1
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Flagship",
+    "acts": 6,
+    "character_mode": "compatible",
+    "recommended_level": "1\u201312 (milestones)"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "last-cart-through",
+   "title": "Last Cart Through",
+   "summary": "A broken Guild wagon blocks a forest crossing. Its driver needs help while a hungry Rifthound watches from the treeline.",
+   "content_sha256": "2761b495bade19d8fabcef436e6abbd93468d6b0f9bb13434922bfabb75999f1",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Combat scenario",
+    "acts": 1,
+    "character_mode": "compatible"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-quarry-turns",
+   "title": "The Quarry Turns",
+   "summary": "A Rift-touched boar has made a supply trail impassable. Choose your ground before the hunt becomes a charge.",
+   "content_sha256": "a98966e7af1d8d56f27ec308e5687880d40838e5488e4f04c5464c309ad266e3",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Combat scenario",
+    "acts": 1,
+    "character_mode": "compatible"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "hold-the-rope",
+   "title": "Hold the Rope",
+   "summary": "A surveyor hangs below a Cairnfields crossing. Clear the approach, then keep the rescue line intact.",
+   "content_sha256": "fee0da99be39e1e25fe500f6d18885f81d6b5bdb58cc253cee1b33a2d868fd98",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Combat scenario",
+    "acts": 1,
+    "character_mode": "compatible"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "dead-inventory",
+   "title": "Dead Inventory",
+   "summary": "A recovered suit of Warden armour wakes during an Athenaeum stocktake. Get the porters out before the storeroom becomes wreckage.",
+   "content_sha256": "80b2d105afb5b964c7aaace3c735c9be6c2526fac57c9465d22b2cb28762cbe7",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Combat scenario",
+    "acts": 1,
+    "character_mode": "compatible"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-sparring-debt",
+   "title": "The Sparring Debt",
+   "summary": "A Lodge trainee owes the town an exhibition. Stand in for two friendly bouts and give the audience something worth remembering.",
+   "content_sha256": "3665b0a9fb2126dd96367bf46cd9e8417c671744f219a9ef29f324bf9f01a63a",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Combat scenario",
+    "acts": 1,
+    "character_mode": "compatible"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "no-one-left-below",
+   "title": "No One Left Below",
+   "summary": "A salvage crew is trapped in a Hollows cellar. Open a way in, then bring them out before the district shifts.",
+   "content_sha256": "7a6cf23c227f000090905f46a6e74473d17f7fdda4729cf198eed8796ee2ce51",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Combat scenario",
+    "acts": 1,
+    "character_mode": "compatible"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-cartographers-wake",
+   "title": "The Cartographer\u2019s Wake",
+   "summary": "At a Nexus cartographer's wake, the final chart is missing. A broken cellar latch and a witness's account offer the first leads.",
+   "content_sha256": "8d1a687aa144f84099e1ac00fbf51f0036b299b020e2be1db4b42f36ed2d8c42",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "One-shot",
+    "acts": 1,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "a-light-on-breathing-street",
+   "title": "A Light on Breathing Street",
+   "summary": "An amber lamp burns upstairs in a townhouse newly returned to the Hollows. A local scavenger asks for help recovering a family keepsake.",
+   "content_sha256": "4c63cf92fffe2dfcee1db8caf0c9ea04729d8a2ec5a6b9cae5205b09d760d9bf",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "One-shot",
+    "acts": 1,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-honest-thief",
+   "title": "The Honest Thief",
+   "summary": "At a Thornwall forge, two unpaid workers present pay chits and a rough sketch of a counting-house. Decide whether and how to help reclaim their wages.",
+   "content_sha256": "eb7b8e5b0eab4ee44517b1d2f46524dd0d161a9061f5d5b6ceb1918ea07eeb81",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "One-shot",
+    "acts": 1,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-bell-below",
+   "title": "The Bell Below",
+   "summary": "A warning bell fell into an old Warden workhouse after a salvage platform collapsed. Crews offer payment and equipment for its recovery.",
+   "content_sha256": "a482f7d2b7e2ff2233399e16d161daa34be3932a195f9335d6c929d1a0961f44",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "One-shot",
+    "acts": 1,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-long-way-round",
+   "title": "The Long Way Round",
+   "summary": "A Guild supply caravan is overdue in the Verdant Margin. At a roadside post, a courier shows its last known trail and offers a rescue contract.",
+   "content_sha256": "3bd37e6a56b6c2aa7dd004636a7fe3204e0f49e46f6154118ebe9ecc886bc6bf",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Two-act campaign",
+    "acts": 2,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "a-debt-in-iron",
+   "title": "A Debt in Iron",
+   "summary": "As Lodge trainee Tavin Bell, begin beside a missing-relic notice and your signed pledge. Quarterkeeper Ysra asks for a Warden survey plate's return and an honest account.",
+   "content_sha256": "807843e609e4d4f75c6b65fbd61a73a4fa67370afcaf3f22c809b756bddbe3cf",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "b7d5a8cc0bc931c806f59377103bd1ce88bfb9006b0821abc26c548d2c5ec144",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "character": {
+      "id": "tavin-bell",
+      "path": "characters/tavin-bell.json"
+     },
+     "mode": "fixed"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Two-act campaign",
+    "acts": 2,
+    "character_mode": "fixed",
+    "protagonist": "Tavin Bell",
+    "recommended_level": "1"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-scavengers-accord",
+   "title": "The Scavengers\u2019 Accord",
+   "summary": "Two salvage crews claim the same newly returned Hollows storehouse. Rift-touched predators occupy its entrance route, and both crews offer to pay for scouting.",
+   "content_sha256": "3a657a9c8ee132977e3567a6a9fe969f112751e9d03a557cf427cb344b261911",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Two-act campaign",
+    "acts": 2,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-company-of-the-lost",
+   "title": "The Company of the Lost",
+   "summary": "At a Hollows staging yard, a patron offers a paid trial recovery from a newly returned storehouse. Meet available workers and decide how to approach the job.",
+   "content_sha256": "940c8780fd56707c50f6a5a8353cad7928cd795f55d0fe860286bc9de47b3fda",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Three-act campaign",
+    "acts": 3,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "the-map-of-tomorrow",
+   "title": "The Map of Tomorrow",
+   "summary": "In a Nexus map room, two charts disagree about a Cairnfields approach. A sponsor offers a survey contract and equipment for checking the route.",
+   "content_sha256": "7cc4f8288f847e5c61c46d0d11ef48417c3fb0b9a406645057cacced2e42046f",
+   "ruleset": {
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29"
+   },
+   "campaign_setting": {
+    "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 2,
+     "minimum": 0
+    },
+    "player_character": {
+     "mode": "compatible"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": null,
+   "bundled": true,
+   "browsing": {
+    "format": "Three-act campaign",
+    "acts": 3,
+    "character_mode": "compatible",
+    "recommended_level": "2"
+   }
+  },
+  {
+   "kind": "campaign_plan",
+   "id": "riichi-quick-test",
+   "title": "Riichi Quick Test",
+   "summary": "Take the open seat, choose East-only or East-South, and play one friendly Riichi match. Player included; no character building required.",
+   "content_sha256": "9210668256b3aa8ae5b9cfa400ef3cfb4c8fa0edd5d2d600c11e31e2225bf29c",
+   "ruleset": {
+    "content_sha256": "bb1b534b3fdd8e92544f872331468c340828a69e650e45a50198c1ae775a1dbf",
+    "id": "pneuma.riichi-mahjong",
+    "version": "0.1.1"
+   },
+   "campaign_setting": {
+    "content_sha256": "60cc722ac8a3dc1352abbb857b2df1a5781fa3865ac514d92d089e2e9fce6fdd",
+    "id": "pneuma.riichi-club",
+    "version": "0.1.1"
+   },
+   "starting_party": {
+    "custom_companions": {
+     "maximum": 0,
+     "minimum": 0
+    },
+    "player_character": {
+     "character": {
+      "id": "you",
+      "path": "characters/you.json"
+     },
+     "mode": "fixed"
+    },
+    "required_companions": []
+   },
+   "interview_contribution": {
+    "format_id": "sylvia-gm-interview-contribution",
+    "format_version": 1,
+    "owner_kind": "campaign_plan",
+    "id": "riichi-quick-test-format",
+    "title": "Match format",
+    "questions": [
+     {
+      "adaptive": false,
+      "condition": null,
+      "id": "match_format",
+      "options": [
+       {
+        "id": "east_only",
+        "label": "East-only"
+       },
+       {
+        "id": "east_south",
+        "label": "East-South"
+       }
+      ],
+      "prompt": "Which match would you like to play?",
+      "required": true,
+      "type": "choice"
+     }
+    ]
+   },
+   "bundled": true,
+   "browsing": {
+    "format": "Quick test",
+    "acts": 1,
+    "character_mode": "fixed",
+    "protagonist": "You"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-0208a16c79c66add9a8edfb8-85deff3a493090f6",
+   "name": "Veya Quill",
+   "title": "Veya Quill",
+   "summary": "Warlock \u00b7 Level 1. Use Eldritch Blast at range and Hex for a sustained fight. Your one Pact Magic slot returns on a Short or Long Rest.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "85deff3a493090f607f0dd0cf7aaa24a8b602869cf0f96971b20756d63423e98",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-28e9d16b26eccac090c2e0d1-dbc35cdabaa23fc7",
+   "name": "Iri Swift",
+   "title": "Iri Swift",
+   "summary": "Monk \u00b7 Level 1. Fight with a spear or unarmed strikes. Martial Arts allows a Bonus Action unarmed strike; Focus Points arrive at level two.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "dbc35cdabaa23fc7eaeb06e1a07e7933b76d0724f58062e87314af30ae5c5f80",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-30df4397bbd877efe31e9e0f-68da6b8372dff8b1",
+   "name": "Eli Penn",
+   "title": "Eli Penn",
+   "summary": "Wizard \u00b7 Level 1. Use Fire Bolt freely. Four prepared spells cover damage, defense and control; your spellbook has six first-level spells.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "68da6b8372dff8b1dd8af512d3ca3f76e7163d6dd4c28627ca592676b7e752cb",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-8dd71421714285db41ac1b87-cfd39cc25af505b6",
+   "name": "Kest Wren",
+   "title": "Kest Wren",
+   "summary": "Ranger \u00b7 Level 1. Fight at range with a longbow. Hunter's Mark has two free uses per Long Rest; keep Concentration on the marked target.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "cfd39cc25af505b65b3102c825c3341a39fb6f8a053db2db8f277efaaffb356f",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-909f46f6c95a02aa393c3418-db110b62abf7d0fc",
+   "name": "Pip Venn",
+   "title": "Pip Venn",
+   "summary": "Rogue \u00b7 Level 1. Use a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "db110b62abf7d0fce4f6f5bf5a1cc352b4e85381b8ed53e473f4f30794cdc81f",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-941642bc7c1364f22b0c326b-f9822a119fd8c5ae",
+   "name": "Oren Reed",
+   "title": "Oren Reed",
+   "summary": "Cleric \u00b7 Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "f9822a119fd8c5ae39ce6f8addd86ac2f3a95331e4106ac37ab436398ca970a4",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-a131d9650240cc833aac4df4-b000a6c4d74e1548",
+   "name": "Mara Flint",
+   "title": "Mara Flint",
+   "summary": "Barbarian \u00b7 Level 1. Close melee with a greataxe. Rage has two uses; regain one on a Short Rest and all on a Long Rest.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "b000a6c4d74e154874983df81f15ca4b4030b81da384fabaee38c1da2359c63c",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-a3b67d7103189ca6bd72286c-5d5514ca11ea0c85",
+   "name": "Neri Vale",
+   "title": "Neri Vale",
+   "summary": "Bard \u00b7 Level 1. Help allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "5d5514ca11ea0c857b66e7641d3217404873b607820031060c6c5a58ddb54e32",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-be7a08823d94353e9c444bea-e0a39c7ab5f58ce2",
+   "name": "Tess Rowan",
+   "title": "Tess Rowan",
+   "summary": "Paladin \u00b7 Level 1. Hold the front with longsword and shield. Bless supports allies, Cure Wounds heals, and Lay on Hands starts with five points.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "e0a39c7ab5f58ce23fc9891c45bf3857d1596ce1f4795f5f7336487e412c23c9",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-dd2716370261c4253d29eb11-1c01140f2afb25b9",
+   "name": "Luma Ash",
+   "title": "Luma Ash",
+   "summary": "Sorcerer \u00b7 Level 1. Use Fire Bolt freely and save your two spell slots for Magic Missile or Shield. Innate Sorcery has two uses per Long Rest.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "1c01140f2afb25b933d7f9c1eab5951f5ff39a5ec867224a2ef177c133aa74e7",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-eaf6112a7aafe1d6b50f9422-7da3585b1bdb5e02",
+   "name": "Sela Moss",
+   "title": "Sela Moss",
+   "summary": "Druid \u00b7 Level 1. Control space with Fog Cloud and attack with Starry Wisp. Cure Wounds helps an injured ally; Wild Shape arrives at level two.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "7da3585b1bdb5e022f70849006188558d2cd4839342de020f61c1e5846ed2c60",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "player_character",
+   "id": "participant-f1e057a33547d2147a5d0392-473130cfb02951ce",
+   "name": "Bram Alder",
+   "title": "Bram Alder",
+   "summary": "Fighter \u00b7 Level 1. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
+   "profile_status": "authored",
+   "campaign_ready": true,
+   "content_sha256": "473130cfb02951ced7c972afd045defde8b85f339590d1b73197b6305c0172c7",
+   "reusable": true,
+   "builtin_starter": true,
+   "source_profile": null,
+   "ruleset": {
+    "id": "sylvia.srd-lite.bg3",
+    "version": "0.3.29",
+    "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+   },
+   "schema": {
+    "id": "sylvia.srd-lite.bg3.player-character",
+    "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+   },
+   "campaign_setting": {
+    "id": "pneuma.severed-lands",
+    "version": "1.0.0-alpha.2.naming.1",
+    "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+   }
+  },
+  {
+   "kind": "ruleset",
+   "content_sha256": "bb1b534b3fdd8e92544f872331468c340828a69e650e45a50198c1ae775a1dbf",
+   "id": "pneuma.riichi-mahjong",
+   "version": "0.1.1",
+   "title": "pneuma.riichi-mahjong",
+   "selection_id": "pneuma.riichi-mahjong",
+   "compatible_settings": [
+    {
+     "content_sha256": "60cc722ac8a3dc1352abbb857b2df1a5781fa3865ac514d92d089e2e9fce6fdd",
+     "id": "pneuma.riichi-club",
+     "version": "0.1.1",
+     "candidate_id": null,
+     "ruleset": {
+      "content_sha256": "bb1b534b3fdd8e92544f872331468c340828a69e650e45a50198c1ae775a1dbf",
+      "id": "pneuma.riichi-mahjong",
+      "version": "0.1.1"
+     }
+    }
+   ]
+  },
+  {
+   "kind": "campaign_setting",
+   "id": "sylvia-gm.conformance.signal-setting",
+   "version": "0.1.0",
+   "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+   "title": "Signal and Static Conformance Setting"
+  },
+  {
+   "kind": "ruleset",
+   "id": "sylvia-gm.conformance.signal-static",
+   "version": "0.1.0",
+   "content_sha256": "4e6b8316dde0a57f6a7fb7c9adbc52da6f9a65b952b67fb3f868cebc552ad1bd",
+   "title": "Signal and Static RULE-005 Conformance",
+   "selection_id": "candidate-install-character-signal",
+   "compatible_settings": [
+    {
+     "id": "sylvia-gm.conformance.signal-setting",
+     "version": "0.1.0",
+     "content_sha256": "6f4ebb1670bfe9afdfa30e6e2439b650650295f6d677cbbe24c9936e7b2ce0f8",
+     "candidate_id": "candidate-install-character-signal"
+    }
+   ],
+   "selection_aliases": [
+    "candidate-install-character-signal"
+   ]
+  }
+ ],
  "selection": [
   {
    "name": "select unadvertised",
@@ -3507,7 +5671,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select by alias",
@@ -3567,7 +5732,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select setting first unadvertised",
@@ -3604,7 +5770,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select ruleset",
@@ -3664,7 +5831,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select ruleset again",
@@ -3724,7 +5892,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select other ruleset",
@@ -3761,7 +5930,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "candidate",
@@ -3795,7 +5965,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select setting",
@@ -3855,7 +6026,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "select setting again",
@@ -3915,7 +6087,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "reader",
@@ -3949,7 +6122,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "repair chat select",
@@ -3986,7 +6160,8 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
   },
   {
    "name": "repair chat setting",
@@ -4023,13 +6198,343 @@
    "selectable": [
     true,
     false
-   ]
+   ],
+   "second_references": null
+  },
+  {
+   "name": "second select ruleset",
+   "outcome": {
+    "ok": {
+     "success": true,
+     "references": {
+      "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+      "packages": [
+       {
+        "prefix": "ruleset",
+        "id": "sylvia.srd-lite.bg3",
+        "version": "0.3.29",
+        "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+       },
+       {
+        "prefix": "dependencies/pneuma.severed-lands",
+        "id": "pneuma.severed-lands",
+        "version": "1.0.0-alpha.2.naming.1",
+        "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+       },
+       {
+        "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+        "id": "pneuma.srd.5.2.1.reference",
+        "version": "5.2.1",
+        "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+       }
+      ],
+      "plan": null
+     }
+    }
+   },
+   "references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "setting",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   },
+   "selectable": [
+    true,
+    false
+   ],
+   "second_references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "dependencies/pneuma.severed-lands",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   }
+  },
+  {
+   "name": "install",
+   "outcome": {
+    "ok": "candidate-install-character-signal"
+   },
+   "references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "setting",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   },
+   "selectable": [
+    true,
+    false
+   ],
+   "second_references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "dependencies/pneuma.severed-lands",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   }
+  },
+  {
+   "name": "select installed ruleset",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "This Builder already selected a different source snapshot",
+    "code": "command_rejected",
+    "diagnostics": []
+   },
+   "references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "setting",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   },
+   "selectable": [
+    true,
+    false
+   ],
+   "second_references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "dependencies/pneuma.severed-lands",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   }
+  },
+  {
+   "name": "select installed setting",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "This Builder already selected a different Setting snapshot",
+    "code": "command_rejected",
+    "diagnostics": []
+   },
+   "references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "setting",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   },
+   "selectable": [
+    true,
+    false
+   ],
+   "second_references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "dependencies/pneuma.severed-lands",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   }
+  },
+  {
+   "name": "second select installed setting",
+   "outcome": {
+    "error": "CommandRejected",
+    "message": "This Builder already selected a different source snapshot",
+    "code": "command_rejected",
+    "diagnostics": []
+   },
+   "references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "setting",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   },
+   "selectable": [
+    true,
+    false
+   ],
+   "second_references": {
+    "candidate_id": "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
+    "packages": [
+     {
+      "prefix": "ruleset",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29",
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90"
+     },
+     {
+      "prefix": "dependencies/pneuma.severed-lands",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1",
+      "content_sha256": "ac15a884d7d287af59fe335d0faa80866d6494b4dc88d0d7403000a176e1b0a2"
+     },
+     {
+      "prefix": "dependencies/pneuma.srd.5.2.1.reference",
+      "id": "pneuma.srd.5.2.1.reference",
+      "version": "5.2.1",
+      "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461"
+     }
+    ],
+    "plan": null
+   }
   }
  ],
  "selection_candidates": [
   [
    "candidate-install-bundled-rift-d059ad3d8a09fdb0d4b11f57",
    "760b19ac34ccb768bd49002a5e6fd31b90ea2aee153fb8a1fd1fc5bdbc2312c1"
+  ],
+  [
+   "candidate-install-character-signal",
+   "1952fe5930ee633bfaa2737da944fc47ba069fa379fd2d32aac12f526b7f906c"
   ]
  ]
 }

@@ -19,7 +19,10 @@ records `materialize_plan_snapshot_draft` or `check_plan_draft`:
 - inherited-file edits: an added character, a replaced Ruleset file, removals (and every
   removal-list refusal), package record and source selections, and a file where a folder
   belongs;
-- the checks: ready, missing a Setting field, and the same with complete characters required.
+- the checks: ready, missing a Setting field, and the same with complete characters required;
+- a Plan adopting an updated Ruleset candidate (`coin-update`: the Coin rules at 0.2.0 with a
+  changed runtime) while keeping its own record edit, rules file and replaced Setting file
+  (`test_owned_package_updates.test_plan_adopts_complete_source_and_keeps_explicit_custom_declarations`).
 
 Each candidate's exported archive is kept under `plan_snapshot_drafts/candidates`, so the Rust test
 installs the same candidates under the same install identities. Workspace files are text, or
@@ -38,6 +41,7 @@ import json
 import shutil
 import sys
 import tempfile
+from dataclasses import replace
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -49,7 +53,8 @@ sys.path.insert(0, str(REPOSITORY))
 from sylvia_gm.agent._builder_session import _campaign_plan_draft_tool  # noqa: E402
 from sylvia_gm.application.authority import AuthorityOwner  # noqa: E402
 from sylvia_gm.application.campaign_plan_sources import campaign_plan_sources  # noqa: E402
-from sylvia_gm.builder._package_snapshots import retained_package_drafts  # noqa: E402
+from sylvia_gm.application.package_materialization import materialize_package_archive  # noqa: E402
+from sylvia_gm.builder._package_snapshots import retained_package_drafts, ruleset_copy  # noqa: E402
 from sylvia_gm.builder._plan_draft_check import check_plan_draft  # noqa: E402
 from sylvia_gm.builder._plan_snapshot_materializer import materialize_plan_snapshot_draft  # noqa: E402
 from sylvia_gm.domain.campaign_plan import CAMPAIGN_PLAN_BYTE_LIMIT  # noqa: E402
@@ -218,6 +223,14 @@ def cases(plan: dict, markdown: str, character: dict, declarations: dict, ids: d
         {"name": "ruleset source", "files": {**base, f"{DRAFT}/ruleset-source.json": source}},
         {"name": "setting source", "files": {**base, f"{DRAFT}/setting-source.json": setting_source}},
         {"name": "check ruleset source", "op": "check", "files": {**base, f"{DRAFT}/ruleset-source.json": source}},
+        {"name": "adopt updated ruleset with house edits", "files": {
+            **base,
+            f"{DRAFT}/ruleset-source.json": text({"candidate_id": ids["update"],
+                                                  "expected_closure_sha256": ids["update_closure"]}),
+            f"{DRAFT}/package-records/{ids['house_record']['id']}.json": text(ids["house_record"]),
+            f"{DRAFT}/ruleset-files/runtime/ruleset.yaml": ids["house_runtime"],
+            f"{DRAFT}/setting-files/world.md": "# Glass Harbor\n\nOur local house campaign keeps the old lighthouse.\n",
+        }},
     ]
 
 
@@ -226,8 +239,15 @@ def steps(root: Path) -> tuple[list, dict, dict, list]:
     archives = {}
     recorded = []
     with AuthorityOwner.open(database, "plan-snapshot-vectors") as owner:
+        # The updated source a Plan adopts: the Coin rules at 0.2.0 with a changed runtime.
+        coin = next(item for item in ruleset_copy(owner, setting_id) if item.record["content_kind"] == "ruleset")
+        update = replace(coin, record={**coin.record, "version": "0.2.0"}, payloads={
+            **coin.payloads,
+            "runtime/ruleset.yaml": coin.payloads["runtime/ruleset.yaml"] + b"# Updated source.\n"})
+        with materialize_package_archive((update,)) as materialized:
+            owner.install_package_archive(materialized.archive, install_id="coin-update")
         candidates = {item.install_id: item for item in owner.package_candidates()}
-        install_order = ["coin-rules", "glass-harbor"]
+        install_order = ["coin-rules", "glass-harbor", "coin-update"]
         for install_id in install_order:
             exported = io.BytesIO()
             owner.export_package_candidate(candidates[install_id].candidate_id, exported)
@@ -235,7 +255,8 @@ def steps(root: Path) -> tuple[list, dict, dict, list]:
         source = owner.package_candidate(setting_id)
         rules = candidates["coin-rules"]
         ids = {"setting": setting_id, "closure": source.closure_sha256, "rules": rules.candidate_id,
-               "rules_closure": rules.closure_sha256}
+               "rules_closure": rules.closure_sha256, "update": candidates["coin-update"].candidate_id,
+               "update_closure": candidates["coin-update"].closure_sha256}
         authority = campaign_plan_sources(owner, source.package_lock)
         assert authority is not None
         scaffold = root / "scaffold"
@@ -277,7 +298,10 @@ def steps(root: Path) -> tuple[list, dict, dict, list]:
         retained = retained_package_drafts(owner, setting_id, include_setting=True)
         runtime = next(item for item in retained if item.record["content_kind"] == "ruleset")
         runtime = runtime.payloads["runtime/ruleset.yaml"].decode("utf-8") + "# Edited by the Plan's author.\n"
-        for case in cases(plan, markdown, character, declarations, ids, runtime):
+        house = {**update.record, "version": "0.2.0-house"}
+        house_runtime = update.payloads["runtime/ruleset.yaml"].decode("utf-8") + "# House rule.\n"
+        case_ids = {**ids, "house_record": json.loads(canonical_json_bytes(house)), "house_runtime": house_runtime}
+        for case in cases(plan, markdown, character, declarations, case_ids, runtime):
             workspace = root / "workspaces" / str(len(recorded))
             write_files(workspace, case["files"])
             candidate_id = case.get("candidate", setting_id)

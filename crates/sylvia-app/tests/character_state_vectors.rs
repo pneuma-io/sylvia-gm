@@ -1,17 +1,20 @@
 //! Compare sylvia_app's character rules and initial character state with the frozen Python, on
-//! SRD Lite's own declaration and starters (through lane 2's executor and evaluator) and a
-//! synthetic declaration.
+//! SRD Lite's own declaration and starters (through lane 2's executor and evaluator), a
+//! synthetic declaration, SRD Lite's starting grants and schema bounds on
+//! `test_srd_starting_grants`' characters, and `test_character_rules`' own contracts and
+//! prepared programs.
 //!
 //! Regenerate with `tests/vectors/generate_character_state_vectors.py` (needs the snapshot's Python).
 
 use serde_json::json;
-use sylvia_app::character_rules::verify_character_rules;
+use sylvia_app::character_rules::{prepare_character_rules, verify_character_rules};
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state, verify_initial_character_state,
     verify_placed_character,
 };
 use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::package_library::{manifest_from_record, ParticipantArtifactDeclaration};
+use sylvia_domain::schema_admission::validate_parameters;
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
@@ -176,7 +179,84 @@ fn character_state_matches_python() {
     assert!(cases.len() > 300);
     let mut failures = Vec::new();
     let mut row_cases = 0;
+    let mut added = 0;
     for case in cases {
+        match case["set"].as_str().unwrap() {
+            "direct" => {
+                added += 1;
+                let label = format!("direct {}", case["label"]);
+                let states: &[Json] = if case.get("verify").is_some() { campaign_states } else { &[] };
+                let (participant, authored) = (&case["participant"], &case["authored"]);
+                check_set(&label, declaration, participant, authored, states, case, &mut failures);
+                continue;
+            }
+            "schema" => {
+                added += 1;
+                let schema = declaration.schema.clone();
+                let found = match validate_parameters(case["participant"].as_object().unwrap(), &schema) {
+                    Ok(()) => json!(["ok", null]),
+                    Err(error) => {
+                        let mut found = error_outcome(&error);
+                        let issues: Vec<Json> = error
+                            .mechanics()
+                            .map(|details| details.validation_issues.as_slice())
+                            .unwrap_or_default()
+                            .iter()
+                            .map(|item| Json::Object(item.as_payload()))
+                            .collect();
+                        found.as_array_mut().unwrap().push(Json::Array(issues));
+                        found
+                    }
+                };
+                if found != case["outcome"] {
+                    failures
+                        .push(format!("schema {}: python {}, rust {found}", case["label"], case["outcome"]));
+                }
+                continue;
+            }
+            "contract" => {
+                added += 1;
+                let label = format!("contract {} {}", case["name"], case["participant"]);
+                let contract = synthetic_declaration(&case["spec"]);
+                let (participant, authored) = (&case["participant"], &case["authored"]);
+                check_set(&label, &contract, participant, authored, &[json!({})], case, &mut failures);
+                continue;
+            }
+            "prepared" => {
+                added += 1;
+                let label = format!("prepared {}", case["name"]);
+                let prepared =
+                    prepare_character_rules(&case["participant"], Some(&case["program"]), None, None);
+                let check = match prepared {
+                    Ok(check) => {
+                        if case["prepare"] != json!(["ok", null]) {
+                            failures.push(format!("{label}: python {}, rust admitted", case["prepare"]));
+                        }
+                        check
+                    }
+                    Err(error) => {
+                        if error_outcome(&error) != case["prepare"] {
+                            failures.push(format!(
+                                "{label}: python {}, rust {}",
+                                case["prepare"],
+                                error_outcome(&error)
+                            ));
+                        }
+                        continue;
+                    }
+                };
+                for (state, expected) in
+                    case["states"].as_array().unwrap().iter().zip(case["checks"].as_array().unwrap())
+                {
+                    let found = outcome(check.check(state).map(object));
+                    if found != *expected {
+                        failures.push(format!("{label} {state}: python {expected}, rust {found}"));
+                    }
+                }
+                continue;
+            }
+            _ => {}
+        }
         if case["set"] == "srd" {
             let row = starters.as_array().unwrap().iter().find(|row| row["id"] == case["starter"]).unwrap();
             let document = json!({"participant": row["participant"], "entity_state": row["entity_state"]});
@@ -232,6 +312,7 @@ fn character_state_matches_python() {
         check_set(&label, &synthetic, &inputs[0], &inputs[1], &states, case, &mut failures);
     }
     assert!(row_cases > 0);
+    assert_eq!(added, 29, "the starting-grant, schema, contract and prepared cases");
     let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), shown);
 }
