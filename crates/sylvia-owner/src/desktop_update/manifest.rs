@@ -693,6 +693,12 @@ pub fn bounded_json(raw: &[u8], maximum: usize) -> CodedResult<Json> {
     }
     let unreadable = || update_error("invalid_metadata", "Release metadata could not be read.");
     let text = std::str::from_utf8(raw).map_err(|_| unreadable())?;
+    // Python's `json.loads` reads `NaN`, `Infinity`, `-Infinity` and floats beyond the double
+    // range, which its walk below then refuses as unsupported values, like every float. A Rust
+    // value cannot hold them (difference 2), so each float token stands in as `0.5`: the walk
+    // meets the same limits first and refuses with Python's message.
+    let floats = float_tokens_as_half(text);
+    let text = floats.as_str();
     if let Err(error) = serde_json::from_str::<UniqueKeys>(text) {
         if error.to_string().starts_with(DUPLICATE) {
             return Err(update_error("invalid_metadata", "Release metadata contains duplicate fields."));
@@ -724,9 +730,94 @@ pub fn bounded_json(raw: &[u8], maximum: usize) -> CodedResult<Json> {
     Ok(value)
 }
 
+/// `text` with every float literal outside strings (`NaN`, `Infinity`, `-Infinity`, and numbers
+/// with a fraction or exponent) replaced by `0.5`. Anything else is left as it is, so text
+/// Python cannot read stays unreadable.
+fn float_tokens_as_half(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut index = 0;
+    let mut start = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                index += 1;
+                while index < bytes.len() && bytes[index] != b'"' {
+                    index += if bytes[index] == b'\\' { 2 } else { 1 };
+                }
+                index += 1;
+            }
+            // Python has no `-NaN`: after a sign it stays unreadable.
+            b'N' if text[index..].starts_with("NaN") && (index == 0 || bytes[index - 1] != b'-') => {
+                out.push_str(&text[start..index]);
+                out.push_str("0.5");
+                index += 3;
+                start = index;
+            }
+            b'I' if text[index..].starts_with("Infinity") => {
+                out.push_str(&text[start..index]);
+                out.push_str("0.5");
+                index += 8;
+                start = index;
+            }
+            b'-' if text[index..].starts_with("-Infinity") => {
+                out.push_str(&text[start..index]);
+                out.push_str("0.5");
+                index += 9;
+                start = index;
+            }
+            b'-' | b'0'..=b'9' => {
+                let begin = index;
+                index += 1;
+                while index < bytes.len()
+                    && matches!(bytes[index], b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-')
+                {
+                    index += 1;
+                }
+                let token = &text[begin..index];
+                if token.contains(['.', 'e', 'E']) && serde_json::from_str::<f64>(token).is_ok_or_overflow() {
+                    out.push_str(&text[start..begin]);
+                    out.push_str("0.5");
+                    start = index;
+                }
+            }
+            _ => index += 1,
+        }
+    }
+    out.push_str(&text[start.min(text.len())..]);
+    out
+}
+
+/// A float literal JSON allows: it parses, or fails only because it is beyond the double range
+/// (Python reads that as infinity).
+trait FloatLiteral {
+    fn is_ok_or_overflow(&self) -> bool;
+}
+
+impl FloatLiteral for Result<f64, serde_json::Error> {
+    fn is_ok_or_overflow(&self) -> bool {
+        match self {
+            Ok(_) => true,
+            Err(error) => error.to_string().starts_with("number out of range"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn float_tokens_stand_in_as_half_outside_strings() {
+        assert_eq!(float_tokens_as_half(r#"{"x":NaN}"#), r#"{"x":0.5}"#);
+        assert_eq!(
+            float_tokens_as_half(r#"[Infinity,-Infinity,1.5,2e3,1e400,7,-3]"#),
+            "[0.5,0.5,0.5,0.5,0.5,7,-3]"
+        );
+        assert_eq!(float_tokens_as_half(r#"{"NaN 1.5":"\"NaN\""}"#), r#"{"NaN 1.5":"\"NaN\""}"#);
+        // Not floats JSON allows: left alone, so they stay unreadable.
+        assert_eq!(float_tokens_as_half("[-NaN, 1., .5, 01.5]"), "[-NaN, 1., .5, 01.5]");
+    }
 
     fn code(raw: &str) -> String {
         bounded_json(raw.as_bytes(), MANIFEST_LIMIT).unwrap_err().code

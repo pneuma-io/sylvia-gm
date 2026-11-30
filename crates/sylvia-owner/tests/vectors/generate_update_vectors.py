@@ -242,6 +242,13 @@ def public_bytes(key) -> bytes:
     return key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
 
 
+RFC8032_PUBLIC = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+RFC8032_SIGNATURE = bytes.fromhex(
+    "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155"
+    "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+)
+
+
 def signature_vectors(key):
     message = b"sylvia update vector"
     valid = key.sign(message)
@@ -262,6 +269,10 @@ def signature_vectors(key):
         ("key not on the curve", bytes([2]) + bytes(31), message, valid),
         ("all-zero key", bytes(32), message, valid),
         ("all-0xff key", bytes([0xFF]) * 32, message, valid),
+        # RFC 8032 section 7.1 TEST 1 (public key and signature only), and two tamperings.
+        ("RFC 8032 test 1", RFC8032_PUBLIC, b"", RFC8032_SIGNATURE),
+        ("RFC 8032 test 1, another message", RFC8032_PUBLIC, b"x", RFC8032_SIGNATURE),
+        ("RFC 8032 test 1, last byte changed", RFC8032_PUBLIC, b"", RFC8032_SIGNATURE[:-1] + b"\x00"),
     ]
     result = []
     for name, public, data, signature in cases:
@@ -394,6 +405,11 @@ def manifest_vectors(key, other):
                             "signed": dict(reversed(list(signed.items())))}, indent=2).encode()
     add("reordered and indented envelope", reordered)
     add("duplicate envelope field", b'{"signed":{},"signed":{},"key_id":"k","signature":"AA=="}')
+    # Bounded JSON before any verifier (the test audit's additions).
+    add("NaN value", b'{"x":NaN}')
+    add("trailing objects", b"{}" * 10)
+    add("deep list nesting", b"[" * 100 + b"0" + b"]" * 100)
+    add("over the manifest limit", b"x" * (manifest.MANIFEST_LIMIT + 1))
     floaty = copy.deepcopy(signed)
     floaty["format_version"] = 1.0
     add("float format version", envelope(key, floaty))
