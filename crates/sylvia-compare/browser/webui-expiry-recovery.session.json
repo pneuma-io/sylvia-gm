@@ -1,0 +1,82 @@
+{
+ "name": "webui-expiry-recovery",
+ "description": "tests/webui_expiry_recovery.cjs against the Rust host in private HTTPS mode (Playwright simulates the HTTPS proxy in front of it) and the Rust owner, as tests/test_webui_private_proxy.py runs it against Python's.",
+ "webui": true,
+ "standin": true,
+ "webui_remote": {
+  "origin": "https://sylvia.example.ts.net",
+  "key": "synthetic-private-route-key-for-tests-only-0123456789"
+ },
+ "steps": [
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/webui_expiry_recovery.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_BACKEND": "http://${address}"
+    }
+   },
+   "timeout_s": 300
+  },
+  {
+   "sleep_s": 61
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/auth/login",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "key": "synthetic-private-route-key-for-tests-only-0123456789"
+    }
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

@@ -120,6 +120,10 @@ pub struct Step {
     /// exit code is recorded, and `browse` fails when it is not zero.
     #[serde(default)]
     pub run: Option<RunStep>,
+    /// Wait this many seconds (WebUI sessions only), for example for the private sign-in
+    /// budget's minute to pass after a browser test signed in.
+    #[serde(default)]
+    pub sleep_s: Option<u64>,
     /// Start the owner again on the same data folder. Must follow a `shutdown` step or a
     /// refused launch. The recording keeps the previous launch's exit code and the new
     /// launch's ready message. A launch the owner refuses is recorded with its reply and exit
@@ -618,6 +622,11 @@ fn run_webui_steps(
         let id = step.id.clone().unwrap_or_else(|| format!("s{index}"));
         if let Some(run) = &step.run {
             recorded.push(run_program(run, &id, data_root, variables, Duration::from_secs(step.timeout_s))?);
+            continue;
+        }
+        if let Some(seconds) = step.sleep_s {
+            std::thread::sleep(Duration::from_secs(seconds));
+            recorded.push(serde_json::json!({"id": id, "sleep_s": seconds}));
             continue;
         }
         let Some(raw) = &step.http else {

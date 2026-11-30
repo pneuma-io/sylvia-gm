@@ -477,6 +477,12 @@ impl LocalWebUI {
                 .map(str::to_owned)
         };
         let post = request.method() == Method::POST;
+        // Browser-test hook (the `browser-hooks` feature, never in a shipped build): the fixture
+        // route tests/test_webui_private_proxy.py adds, behind the same Origin and sign-in checks.
+        #[cfg(feature = "browser-hooks")]
+        if post && path == "/__test__/expire-session" {
+            return Ok(self.expire_session_for_tests(&request));
+        }
         let post_route = match path {
             "/auth/login" | "/auth/logout" | "/api/command" | "/api/stop" => true,
             _ => segment("/api/upload/").is_some(),
@@ -566,6 +572,19 @@ impl LocalWebUI {
         );
         reply.headers_mut().insert("Set-Cookie", HeaderValue::from_str(&cookie).expect("cookie text"));
         Ok(reply)
+    }
+
+    /// The fixture's `expire`: this browser's remote session becomes already expired.
+    #[cfg(feature = "browser-hooks")]
+    fn expire_session_for_tests(&self, request: &Request<Incoming>) -> Response<Body> {
+        let token = cookie_value(request, &self.cookie);
+        let past = Instant::now().checked_sub(Duration::from_secs(1)).unwrap_or_else(Instant::now);
+        if let Some(expiry) = self.state.lock().expect("webui state").remote_sessions.get_mut(&token) {
+            *expiry = past;
+        }
+        let mut result = JsonMap::new();
+        result.insert("expired".into(), true.into());
+        json_response(StatusCode::OK, &Json::Object(result))
     }
 
     /// `logout`: revoke this browser's session without stopping the shared owner.
