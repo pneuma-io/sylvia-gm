@@ -57,7 +57,8 @@ fn tracked_packages_exclude_private_content() {
             !archive.infos().iter().any(|info| info.filename.contains("/references/canon/")),
             "{name} holds a private canon reference"
         );
-        let manifest = member(&archive, "manifest.json").unwrap_or_else(|| panic!("{name} has no manifest.json"));
+        let manifest =
+            member(&archive, "manifest.json").unwrap_or_else(|| panic!("{name} has no manifest.json"));
         let manifest: J = serde_json::from_slice(&manifest).unwrap();
         for row in manifest["packages"].as_array().unwrap_or_else(|| panic!("{name}: manifest packages")) {
             assert_ne!(row["id"], PRIVATE_PACKAGE, "{name} carries the private setting");

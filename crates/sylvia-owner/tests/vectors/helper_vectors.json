@@ -6669,6 +6669,39 @@
    "sylvia-gm.exe": "46eb1096e8d0a58b9abbb31fa2045837c50b40631b1349a562c1c230216fc861"
   }
  },
+ "installer_launches": [
+  {
+   "name": "not an executable",
+   "artifact": "plain text, not an installer",
+   "result": {
+    "error": [
+     "installer_unavailable",
+     "Windows could not start the verified installer. No permission change or elevation was attempted."
+    ]
+   },
+   "listing": [
+    "app",
+    "operation",
+    "operation/artifact.verified",
+    "operation/installer-temp"
+   ]
+  },
+  {
+   "name": "missing",
+   "artifact": null,
+   "result": {
+    "error": [
+     "installer_unavailable",
+     "Windows could not start the verified installer. No permission change or elevation was attempted."
+    ]
+   },
+   "listing": [
+    "app",
+    "operation",
+    "operation/installer-temp"
+   ]
+  }
+ ],
  "scenarios": [
   {
    "name": "installed: prepare, apply, restart, confirm",

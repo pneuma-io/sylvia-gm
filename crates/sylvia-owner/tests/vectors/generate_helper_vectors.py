@@ -710,6 +710,28 @@ def failures():
         yield {"case": label, "winerror": getattr(error, "winerror", None), "code": helper._failure_code(error)}
 
 
+def installer_launches():
+    """`run_nsis` on a verified installer Windows cannot start: a file that is not an executable,
+    and a missing one. Each is one attempt, reported as installer_unavailable, with no
+    elevation; the record is the outcome and what the operation folder holds after."""
+    for name, raw in [("not an executable", b"plain text, not an installer"), ("missing", None)]:
+        folder = Path(tempfile.mkdtemp(prefix="sylvia-installer-launch-")).resolve()
+        try:
+            operation = folder / "operation"
+            operation.mkdir()
+            artifact = operation / "artifact.verified"
+            if raw is not None:
+                artifact.write_bytes(raw)
+            live = folder / "app"
+            live.mkdir()
+            result = outcome(lambda: installed.run_nsis(artifact, live))
+            listing = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*"))
+        finally:
+            shutil.rmtree(folder)
+        yield {"name": name, "artifact": raw.decode() if raw is not None else None, "result": result,
+               "listing": listing}
+
+
 def main() -> None:
     vectors = {
         "python": sys.version.split()[0],
@@ -722,6 +744,7 @@ def main() -> None:
         "failures": list(failures()),
         "registry": [{**case, "result": run_registry(case)} for case in registry_cases()],
         "installer_files": {"new": encoded(NEW_FILES), "old": encoded(OLD_FILES)},
+        "installer_launches": list(installer_launches()),
         "scenarios": [],
     }
     for scenario in scenarios():
