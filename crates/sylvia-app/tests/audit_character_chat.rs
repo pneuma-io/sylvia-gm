@@ -62,6 +62,7 @@ async fn send(
     send_message_at(storage, &request, &generate, NOW).await
 }
 
+#[cfg(windows)]
 fn temporary_files(storage: &Path) -> Vec<String> {
     std::fs::read_dir(storage.join("character-chats"))
         .unwrap()
