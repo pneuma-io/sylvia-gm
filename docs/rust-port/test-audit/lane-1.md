@@ -99,6 +99,12 @@ Six tests of `tests/test_alpha_f3_package_publication.py` exercise lane 1's pack
 | `test_f3_closure_is_one_primary_typed_namespaced_exact_and_deterministically_ordered` | covered (gap, closed) | `publication`: four packages given out of order install as primary, left, shared, right, load orders 0 to 3, namespaced dependencies. |
 | `test_f3_manifest_capabilities_govern_ordinary_synthetic_package_identity` | covered (gap, closed) | `publication`: a manifest-governed synthetic identity installs with its declared capabilities. |
 
+## Taken from lane 2
+
+| Test | Class | Evidence |
+| --- | --- | --- |
+| `tests/test_ruleset_expression_collections.py::test_creation_can_guard_an_optional_choice_before_indexing` (3 cases) | covered (gap, closed) | `character_state_vectors` `contract` set, `guarded index`: a creation calculation whose condition guards an optional choice before indexing it (bonuses 0, 0 and 7), through materialize, verify, rules, campaign initialization and placement. The file's other tests are lane 2's. |
+
 ## Files
 
 ### test_admitted_fixture_isolation.py (1 test)
