@@ -373,6 +373,55 @@
    }
   }
  ],
+ "draft_write_fault": {
+  "first": {
+   "ok": {
+    "status": "saved"
+   }
+  },
+  "second": {
+   "format_version": 1,
+   "sessions": [
+    {
+     "session_id": "second",
+     "text": "Fictional unsent action",
+     "ooc_text": "Keep private",
+     "ooc_open": true,
+     "questions": [
+      {
+       "question_key": "question-1",
+       "text": "A monk"
+      }
+     ]
+    }
+   ]
+  },
+  "failed": {
+   "error": [
+    "journal_failed",
+    "Controlled disk-full failure"
+   ]
+  },
+  "loaded": {
+   "ok": {
+    "format_version": 1,
+    "sessions": [
+     {
+      "ooc_open": true,
+      "ooc_text": "Keep private",
+      "questions": [
+       {
+        "question_key": "question-1",
+        "text": "A monk"
+       }
+      ],
+      "session_id": "builder-fictional",
+      "text": "Fictional unsent action"
+     }
+    ]
+   }
+  }
+ },
  "phases": {
   "persistent": [
    "applying",

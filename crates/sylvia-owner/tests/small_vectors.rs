@@ -92,6 +92,40 @@ fn the_phase_tables_match_python() {
     sylvia_base::testing::assert_same_json(&J::Object(moves), &phases["moves"], "moves");
 }
 
+/// A draft save whose write fails keeps the previous snapshot (the fault plan only).
+#[cfg(feature = "fault-plan")]
+#[test]
+fn a_failed_draft_write_keeps_the_previous_snapshot_like_python() {
+    use sylvia_owner::desktop_update::faults::{arm, Fault};
+    let case = &vectors()["draft_write_fault"];
+    let folder = std::env::temp_dir().join(format!("sylvia-draft-fault-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let store = drafts::DraftStore::new(&folder).unwrap();
+    let draft = json!({"format_version": 1, "sessions": [{
+        "session_id": "builder-fictional", "text": "Fictional unsent action", "ooc_text": "Keep private",
+        "ooc_open": true, "questions": [{"question_key": "question-1", "text": "A monk"}]}]});
+    let saved = |result: CodedResult<J>| match result {
+        Ok(value) => json!({"ok": value}),
+        Err(error) => json!({"error": [error.code, error.message]}),
+    };
+    sylvia_base::testing::assert_same_json(&saved(store.save(&draft)), &case["first"], "first");
+    let failed = {
+        let _armed = arm(vec![Fault {
+            point: "drafts.atomic_receipt".into(),
+            target: Some(folder.join(".desktop-drafts.json")),
+            exact: true,
+            error: Some("update".into()),
+            code: Some("journal_failed".into()),
+            message: Some("Controlled disk-full failure".into()),
+            ..Fault::default()
+        }]);
+        saved(store.save(&case["second"]))
+    };
+    sylvia_base::testing::assert_same_json(&failed, &case["failed"], "failed");
+    sylvia_base::testing::assert_same_json(&saved(store.load()), &case["loaded"], "loaded");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// `recovery_line(spec)` of the generator.
 fn recovery_line(spec: &J) -> String {
     let pad = "x".repeat(usize::try_from(spec["pad"].as_u64().unwrap()).unwrap());

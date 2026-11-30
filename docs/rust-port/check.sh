@@ -47,7 +47,7 @@ if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'fault-plan'; then
 fi
 echo "== desktop-update fault scenarios (sylvia-owner fault-plan, target/faults)"
 cargo test -p sylvia-owner --features fault-plan --target-dir target/faults \
-  --test preparation_vectors --test helper_vectors
+  --test preparation_vectors --test helper_vectors --test small_vectors
 
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"

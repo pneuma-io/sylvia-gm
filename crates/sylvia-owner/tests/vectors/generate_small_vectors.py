@@ -10,6 +10,8 @@ Run with the snapshot's own interpreter, from the repository root:
   (test_desktop_update_helper.py: unsupported_launch_override before any apply).
 - `phases`: the persistent phase set, the empty terminal phases and the allowed moves
   (test_desktop_update_states.py).
+- `draft_write_fault`: a draft save whose write fails (the fault plan's `drafts.atomic_receipt`, as
+  test_desktop_update_drafts.py patches it) keeps the previous snapshot.
 - `recovery_reads`: `recovery_service._read` on request lines built from a recipe (padding,
   shape, newline), around its 64 KiB bound (test_desktop_update_recovery_service.py: the size is
   bounded before JSON decode).
@@ -23,10 +25,14 @@ import io
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from sylvia_gm.application.desktop_update import drafts, recovery_service, runtime, storage
 from sylvia_gm.application.desktop_update.manifest import UpdateError
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fault_plan  # noqa: E402
 
 OUTPUT = Path(__file__).resolve().parent / "small_vectors.json"
 
@@ -103,6 +109,27 @@ def child_environment_cases():
         os.environ.update(saved)
 
 
+DRAFT = {"format_version": 1, "sessions": [{
+    "session_id": "builder-fictional", "text": "Fictional unsent action", "ooc_text": "Keep private",
+    "ooc_open": True, "questions": [{"question_key": "question-1", "text": "A monk"}]}]}
+
+
+def draft_write_fault():
+    second = json.loads(json.dumps(DRAFT))
+    second["sessions"][0]["session_id"] = "second"
+    with tempfile.TemporaryDirectory() as folder:
+        store = drafts.DraftStore(Path(folder))
+        first = outcome(lambda: store.save(DRAFT))
+        disarm = fault_plan.arm([{"point": "drafts.atomic_receipt", "target": str(store.path), "exact": True,
+                                  "error": "update", "code": "journal_failed",
+                                  "message": "Controlled disk-full failure"}])
+        try:
+            failed = outcome(lambda: store.save(second))
+        finally:
+            disarm()
+        return {"first": first, "second": second, "failed": failed, "loaded": outcome(store.load)}
+
+
 def recovery_line(spec):
     """A request line from a recipe; tests/small_vectors.rs builds the same."""
     pad = "x" * spec["pad"]
@@ -132,6 +159,7 @@ def main() -> None:
         "drafts": list(drafts_cases()),
         "child_environment": list(child_environment_cases()),
         "recovery_reads": list(recovery_read_cases()),
+        "draft_write_fault": draft_write_fault(),
         "phases": {
             "persistent": sorted(phase.value for phase in storage.PHASES),
             "empty_terminal": sorted(phase.value for phase in storage.EMPTY_TERMINAL_PHASES),
