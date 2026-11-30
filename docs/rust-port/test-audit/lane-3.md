@@ -20,7 +20,7 @@ ten owner-side `test_alpha_f6c_canonical_frontend` tests follow in a later PR.
 
 | Files | Groups | Covered | n/a | Sent to another lane | Gaps found | Gaps closed | Gaps open |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 34 | 177 | 93 | 13 | 5 | 66 | 61 | 5 |
+| 34 | 177 | 93 | 13 | 5 | 66 | 62 | 4 |
 
 A group with a covered part and a gap counts once, as a gap. Mixed rows name each part.
 
@@ -28,14 +28,13 @@ A group with a covered part and a gap counts once, as a gap. Mixed rows name eac
 
 | File | Group | State |
 | --- | --- | --- |
-| test_package_inspector_runtime.py | The bundled SRD Lite candidate's inspection is the complete projection (1) | GAP (open) |
 | test_result_card_actions.py | A panel's and a saved card's confirmation name the controlled actor (1) | covered (panel) / GAP (card) |
 | test_result_card_actions.py | An old card is checked against the tool's current schema, unavailable and refused, its display unchanged (1) | GAP |
 | test_spatial_preview.py | Availability returns a player-known map preview: hidden obstacles change the committed route but not the preview; blocked and unaffordable moves keep honest estimates; a firing preview uses the authored origin and partial exposure (3) | lane 2 (the preview) / GAP (the owner's presentation) |
-| test_fc_campaign_journey.py, test_fc_campaign_progress.py, test_fc_party_combat.py | A release journey through the desktop's Interview and Builder commands: a sparring debt admits its opponent and starts combat (journey); a two-act campaign completes and keeps the player's ending choice (progress); a built party shares Initiative, attacks, recovery and a saved ending (party combat) (3) | GAP (cross-lane) |
+| test_fc_campaign_journey.py, test_fc_campaign_progress.py, test_fc_party_combat.py | A release journey through the desktop's Interview and Builder commands: a sparring debt admits its opponent and starts combat (journey); a two-act campaign completes and keeps the player's ending choice (progress); a built party shares Initiative, attacks, recovery and a saved ending (party combat) (3) | gap, closed (to the encounter) / GAP (named limit: turn-by-turn combat) |
 
-The release journeys (`test_fc_*`) and the SRD Lite inspection are the next PR's comparison
-sessions, recorded on Windows and Linux. The two card cases and the map preview's presentation need
+The release journeys run as comparison sessions up to each encounter; turn-by-turn combat is the
+named limit, since initiative follows random action identities. The two card cases and the map preview's presentation need
 a player control scope on a saved card, a rules update that changes a saved card's tool schema, and
 a tactical map with a non-empty availability presentation; none of the current bases has them.
 
@@ -140,7 +139,7 @@ Python keeps a bounded cache of decoded canonical JSON (`_CanonicalJsonReuse`) b
 
 | Group (tests) | Class | Evidence |
 | --- | --- | --- |
-| The bundled SRD Lite candidate's inspection is the complete projection (1) | GAP (open) | Moves to the journeys PR: a comparison-session step inspecting the preinstalled SRD Lite candidate, recorded on Windows and Linux. No vector database holds the SRD Lite install. |
+| The bundled SRD Lite candidate's inspection is the complete projection (1) | gap, closed | The `srd-lite-inspection` comparison session: the bundled SRD Lite candidate's complete inspection on a fresh profile, Rust the same as Python on Windows and Linux. |
 
 ## test_interview_navigation.py (5 tests)
 
@@ -365,7 +364,7 @@ Every test runs Python's real owner process over its pipe (`_OwnerHarness`). The
 
 | Group (tests) | Class | Evidence |
 | --- | --- | --- |
-| A release journey through the desktop's Interview and Builder commands: a sparring debt admits its opponent and starts combat (journey); a two-act campaign completes and keeps the player's ending choice (progress); a built party shares Initiative, attacks, recovery and a saved ending (party combat) (3) | GAP (cross-lane) | The pieces are covered separately (the Interview and construction vectors and sessions, `srd-mechanics-turn`, the ending choice and act transitions in `ending_choice.rs` and `session_pages.rs`), but no comparison session plays a whole campaign through combat, an act change and an ending against Python. Closing them needs new comparison sessions across lanes 2, 3, 4 and 5. |
+| A release journey through the desktop's Interview and Builder commands: a sparring debt admits its opponent and starts combat (journey); a two-act campaign completes and keeps the player's ending choice (progress); a built party shares Initiative, attacks, recovery and a saved ending (party combat) (3) | gap, closed (to the encounter) / GAP (named limit: turn-by-turn combat) | Comparison sessions from `crates/sylvia-compare/fixtures/fc-journeys/generate.py`, each started through the desktop's own commands (the Interview, a level-2 Fighter published in the Character Builder, Ready and Begin): `fc-campaign-progress-finish` and `-continue` play the progress journey whole (both acts, the premature ending refused, the act markers, the ending and the choice); `fc-campaign-journey` admits Dera Flint through the GM's tool; `fc-party-combat` builds a Player Character and a companion and prepares the Multiattack guard. Rust is the same as Python on Windows and Linux. Limit: the encounter start and the turns after it follow initiative, which is seeded from random action identities, so two Python runs differ in order, phase and row order; a deterministic-identity variant is estimated separately. |
 
 ## test_player_action_availability.py (11 tests, 16 cases)
 
