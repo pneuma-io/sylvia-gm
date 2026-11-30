@@ -116,7 +116,7 @@ async fn run(
                     visible_answer: &visible,
                     child_session_id: &child,
                     trigger_message_id: trigger,
-                    references: None,
+                    references: step["references"].as_object(),
                 },
             )
             .await?;
