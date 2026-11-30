@@ -86,6 +86,19 @@ At the manager's request (30 Nov), lane 1 took two owner-driving browser tests f
 - **G-CJS-2**, `tests/frontend_campaign_rules_update.browser.cjs`: closed. It runs against the Rust host in the browser session `campaign-rules-update` (`crates/sylvia-compare/browser`), from a profile Python's own install path builds (`crates/sylvia-compare/fixtures/rules-update`), through public commands only: review, cancel, conflict and adopt, then the host relaunched (a new `relaunch` step for WebUI sessions) and the saved state, lock and re-selected workspace checked again.
 - **G-CJS-3**, `tests/frontend_saved_choice_commit.test.cjs`: closed. Its projections are recorded from Python's owner and replayed by Rust (`audit_saved_choice.rs`): the saved choice, the commit and its retry, both narrations and a reopen, each projection and the final database equal to Python's, so the test's rendering checks hold on the Rust owner's projections.
 
+## Taken from lane 3
+
+Six tests of `tests/test_alpha_f3_package_publication.py` exercise lane 1's package admission and projection (lane 3 audited the file's store side):
+
+| Test | Class | Evidence |
+| --- | --- | --- |
+| `test_player_facing_projection_excludes_private_campaign_plan_source` | covered (gap, closed) | `package_library_vectors` `projected`: a surface sourced from the private campaign Plan (`campaign_plan` with a path) projects nothing. |
+| `test_f3_manifest_content_root_is_canonical_exact_and_archive_bytes_are_nonauthoritative` | covered (gap, closed) | `package_library_vectors` `publication`: a stored and a deflated, reordered archive of one package install with the same lock and closure. |
+| `test_f3_manifest_rejects_duplicate_nonfinite_missing_extra_mismatched_and_aliased_content` | covered (gap, closed) | `publication`: duplicate and non-finite manifests, a missing and an extra member, a mismatched file hash and five aliased member names refused, nothing staged. |
+| `test_f3_invalid_package_closures_fail_closed_without_fallback` | covered (gap, closed) | `publication`: a missing dependency, a self cycle, two primaries, a zero-capability primary and a doubled dependency refused. |
+| `test_f3_closure_is_one_primary_typed_namespaced_exact_and_deterministically_ordered` | covered (gap, closed) | `publication`: four packages given out of order install as primary, left, shared, right, load orders 0 to 3, namespaced dependencies. |
+| `test_f3_manifest_capabilities_govern_ordinary_synthetic_package_identity` | covered (gap, closed) | `publication`: a manifest-governed synthetic identity installs with its declared capabilities. |
+
 ## Files
 
 ### test_admitted_fixture_isolation.py (1 test)
