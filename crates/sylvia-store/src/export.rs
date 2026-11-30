@@ -670,9 +670,12 @@ mod tests {
 
     const MIB: usize = 1024 * 1024;
 
+    /// One `campaign_operations` row: its identity, semantic payload and result.
+    type Operation = (String, String, Option<String>);
+
     /// `tests/test_campaign_export_sizing.py`'s `relations` fixture: every archive table, one
     /// campaign, and the given `campaign_operations` rows.
-    fn preflight(operations: &[(String, String, Option<String>)]) -> Result<(), String> {
+    fn preflight(operations: &[Operation]) -> Result<(), String> {
         let connection = Connection::open_in_memory().unwrap();
         for table in TABLES {
             let columns =
@@ -694,7 +697,7 @@ mod tests {
         preflight_export_relations(&connection, &predicates).map(drop).map_err(|failure| failure.code)
     }
 
-    fn many(count: usize, text: impl Fn(usize) -> String) -> Vec<(String, String, Option<String>)> {
+    fn many(count: usize, text: impl Fn(usize) -> String) -> Vec<Operation> {
         (0..count).map(|index| (index.to_string(), text(index), None)).collect()
     }
 
@@ -703,7 +706,7 @@ mod tests {
     #[test]
     fn the_preflight_sizes_rows_and_totals_as_python_does() {
         let row = "portable_export_limit_single_authority_row_bytes";
-        let cases: Vec<(&str, Vec<(String, String, Option<String>)>, Result<(), &str>)> = vec![
+        let cases: Vec<(&str, Vec<Operation>, Result<(), &str>)> = vec![
             ("many small", many(75, |index| "x".repeat(if index == 0 { 160_000 } else { 10 })), Ok(())),
             ("value at limit", many(1, |_| "x".repeat(16 * MIB)), Err(row)),
             (
