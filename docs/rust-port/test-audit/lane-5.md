@@ -21,9 +21,9 @@ Python files: 88 on the list (676 tests), plus the groups passed on by lanes 1, 
 | --- | --- |
 | Covered | 171 |
 | Not applicable (in the tables) | 9 |
-| Gaps found and closed (parts 1 and 2) | 57 |
+| Gaps found and closed (parts 1 and 2) | 63 |
 | Gaps left to the Friday installed-app check (flagged) | 13 |
-| Gaps still open | 101 (83 distinct gap ids) |
+| Gaps still open | 96 (78 distinct gap ids) |
 
 Whole files classified without a table: 25 tooling files (not applicable), 12 release-payload
 files or cases (not applicable to the owner, **flagged**: the Rust release build needs its own check), and
@@ -402,7 +402,7 @@ that allows a non-archive only under `tests/vectors/`.
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| browser snapshot exposes metadata without raw game state | gap open (G-WEB-12) | no WebUI session calls display_snapshot through the host |
+| browser snapshot exposes metadata without raw game state | gap closed (G-WEB-12) | Closed by browser session webui-display-snapshot (scripted owner: the host passes on only the campaign metadata of a full snapshot, and asks the owner once) |
 | cancelled launch reaps the spawned child | gap open (G-WEB-1) |  |
 | download handles keep the exact export bytes | covered | webui-exports session (downloaded twice, same identity again) |
 
@@ -431,16 +431,17 @@ that allows a non-archive only under `tests/vectors/`.
 | Group | Classification | Evidence |
 | --- | --- | --- |
 | private route requires sign-in even on the backend directly | covered | webui-remote (sign-in page for unauthenticated navigation) |
-| wrong Host/Origin/cross-site rejected, no cookie (×n) | gap open (G-WEB-8) | local mode: webui-guard (evil Origin, cross-site, same-site: 403); private mode: webui-remote checks Host only, not a wrong Origin |
-| forwarded headers and loopback cookie cannot bypass | gap open (G-WEB-9) | no session sends X-Forwarded-For, Forwarded or a loopback cookie in private mode |
-| sign-out, expiry, session capacity | gap open (G-WEB-10) | sign-out: webui-remote; expiry: browser session webui-expiry-recovery; the 32-session capacity is not exercised |
-| login body budget 413; attempt budget ignores forwarded IPs (429, Retry-After 60) | gap open (G-WEB-11) | the attempt budget: webui-remote (two 429s); an oversized sign-in body (413) is not sent |
+| wrong Host/Origin/cross-site rejected, no cookie (×n) | gap closed (G-WEB-8) | Closed by session webui-remote-guards (private mode: a wrong Host, four wrong Origins, a missing Origin or control header and cross-site or same-site requests, each on sign-in, sign-out, commands, Stop and uploads: 403 and no cookie) |
+| forwarded headers and loopback cookie cannot bypass | gap closed (G-WEB-9) | Closed by session webui-remote-guards (Forwarded, X-Forwarded-*, Tailscale-User-Login and a loopback cookie: refused with the remote or loopback Host; cross-site navigation gets the sign-in page without a cookie; iframe loads refused; duplicate Host or Origin refused) |
+| sign-out, expiry, session capacity | gap closed (G-WEB-10) | Closed by session webui-remote-guards (two sign-ins, one signed out: its cookie refused, the other still served) and browser session webui-expiry-recovery (expiry). Session capacity is G-WEB-17 |
+| login body budget 413; attempt budget ignores forwarded IPs (429, Retry-After 60) | gap closed (G-WEB-11) | Closed by session webui-remote-guards (an oversized sign-in body 413; malformed and wrong keys 401; the sixth attempt 429 although it carries another X-Forwarded-For; a sign-in a minute later works) |
 | parallel login requests share the budget | gap open (G-WEB-3) |  |
 | CLI rejects incomplete remote configuration (exit 2) | gap open (G-WEB-4) |  |
 | empty remote origin cannot select local mode | gap open (G-WEB-4) |  |
 | non-canonical or non-private origins | covered | webui/mod.rs remote_origins_follow_pythons_rules |
 | selected key file and fixed loopback port | gap open (G-WEB-4) |  |
 | real-owner browser layouts (three .cjs) | gap closed (G-CJS-1) | Closed by browser sessions stop-resume-contract, webui-private-proxy, webui-logout-loss, webui-expiry-recovery (Rust host; the expiry route is the never-shipped browser-hooks feature) |
+| 32 private sessions at once refuse a 33rd sign-in (429) | gap open (G-WEB-17) | split from G-WEB-10: 32 real sign-ins at five a minute need about seven minutes of waiting in one session; not recorded |
 
 ### test_webui_shutdown.py
 
@@ -455,7 +456,7 @@ that allows a non-archive only under `tests/vectors/`.
 | --- | --- | --- |
 | oversized params stop at the field bound (×2) | covered | webui-guard upload size limits (whole and chunked) |
 | limit-sized params upload and clean up | covered | webui-guard, webui-package-upload |
-| params after a file count toward the aggregate | gap open (G-WEB-13) | webui-guard's 413 uploads do not show which part order they send |
+| params after a file count toward the aggregate | gap closed (G-WEB-13) | Closed by session webui-upload-aggregate (params after a file take a Builder upload over its 48 MiB bound: 413 before the owner is asked, no upload folder left; params first the same). At the real bound the host's whole-request limit trips first, as in Python; the field-by-field count is the same bound |
 | cancelled handler keeps uploaded bytes until the owner finishes | gap open (G-WEB-6) |  |
 
 ### test_local_diagnostics.py
@@ -998,19 +999,14 @@ A held checkpoint, initialisation races and late projections; the transport's ne
 Owner faults behind the host are closed by the scripted owner (G-WEB-2, G-WEB-5); its remaining cases are G-WEB-14 to G-WEB-16. Private-mode header and budget cases (a wrong Origin, forwarded headers, an oversized sign-in body, session capacity) are plain session steps, planned for part 3.
 
 - **G-WEB-1**: test_webui_delivery_boundaries.py: cancelled launch reaps the spawned child
-- **G-WEB-10**: test_webui_private_proxy.py: sign-out, expiry, session capacity
-- **G-WEB-11**: test_webui_private_proxy.py: login body budget 413; attempt budget ignores forwarded IPs (429, Retry-After 60)
-- **G-WEB-12**: test_webui_delivery_boundaries.py: browser snapshot exposes metadata without raw game state
-- **G-WEB-13**: test_webui_upload_bounds.py: params after a file count toward the aggregate
 - **G-WEB-14**: test_webui_owner_outcomes.py: waiting request not dispatched after the reader disconnects
 - **G-WEB-15**: test_webui_owner_outcomes.py: drain failure after write → outcome_unknown
 - **G-WEB-16**: test_webui_shutdown.py: cleanup releases receipts and downloads after an abnormal exit
+- **G-WEB-17**: test_webui_private_proxy.py: 32 private sessions at once refuse a 33rd sign-in (429)
 - **G-WEB-3**: test_webui_private_proxy.py: parallel login requests share the budget
 - **G-WEB-4**: test_webui_private_proxy.py: CLI rejects incomplete remote configuration (exit 2); test_webui_private_proxy.py: empty remote origin cannot select local mode; test_webui_private_proxy.py: selected key file and fixed loopback port
 - **G-WEB-6**: test_webui_upload_bounds.py: cancelled handler keeps uploaded bytes until the owner finishes
 - **G-WEB-7**: test_webui.py: stream reconnect, Stop and a saved manual retry through the host
-- **G-WEB-8**: test_webui_private_proxy.py: wrong Host/Origin/cross-site rejected, no cookie (×n)
-- **G-WEB-9**: test_webui_private_proxy.py: forwarded headers and loopback cookie cannot bypass
 
 ### G-DIA: local diagnostics
 
