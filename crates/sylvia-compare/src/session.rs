@@ -154,6 +154,11 @@ pub struct Step {
     /// refused launch. The recording keeps the previous launch's exit code and the new
     /// launch's ready message. A launch the owner refuses is recorded with its reply and exit
     /// code; only another relaunch may follow it.
+    ///
+    /// In a WebUI session an earlier `/api/stop` step stops the host; the relaunch waits for it to
+    /// exit (one that does not records `expect_failed`), starts it again with the same command on
+    /// the same data folder, refreshes `${origin}`, `${authority}`, `${address}` and
+    /// `${owner_log}`, and resets `${cookie}`.
     #[serde(default)]
     pub relaunch: bool,
     /// With `relaunch`: files written before the owner starts again.
@@ -688,7 +693,11 @@ fn run_webui_steps(
             entry.insert("exit_code".into(), exit_code.map_or(Json::Null, Json::from));
             entry.insert("output".into(), Json::Array(output.into_iter().map(Json::String).collect()));
             if let Some(problem) = problem {
-                entry.insert("problem".into(), problem.into());
+                // A host that did not stop cleanly fails the session, as any `expect` does.
+                entry.insert(
+                    "expect_failed".into(),
+                    format!("the host before the relaunch: {problem}").into(),
+                );
             }
             recorded.push(Json::Object(entry));
             host = launch(variables)?;
