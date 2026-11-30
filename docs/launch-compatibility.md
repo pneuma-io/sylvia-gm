@@ -55,7 +55,7 @@ notice/installer checks remain open.
 Full Audit logging is unrelated to the inactive Full ruleset. AH01–06 refactors remain deferred.
 
 See [licensing status](../LICENSING-STATUS.md) and
-[dependency notice status](../licenses/DEPENDENCY-NOTICES-STATUS.md). Required notice delivery
+[release notices](rust-port/release-build.md#notices). Required notice delivery
 and legal rights/adoption decisions are separate. The [documentation index](INDEX.md) links the current product, architecture,
 development process and readiness plan. Historical build records retain their original limits.
 Current source delivery does not establish final installed acceptance for a newer candidate.

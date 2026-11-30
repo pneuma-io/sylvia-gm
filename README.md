@@ -25,7 +25,6 @@ from the [releases page](https://github.com/pneuma-io/sylvia-gm/releases) and ch
 the release's `SHA256SUMS.txt`. Alpha builds are unsigned.
 
 - **Windows:** run the installer, or extract the whole portable ZIP and open `Sylvia GM.exe`.
-  Microsoft Edge WebView2 is required.
 - **Linux:** download the `.AppImage` file, make it executable (`chmod +x` on the file), then run
   it. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later) and FUSE 2
   (`libfuse2` on Ubuntu and Debian); without FUSE 2, run it with `--appimage-extract-and-run`.
@@ -176,7 +175,6 @@ Install these prerequisites:
 - Windows and [Git](https://git-scm.com/install/windows). Tested on Windows 11; other Windows versions have not been verified.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 or newer, as required by [pyproject.toml](pyproject.toml).
 - Rust with the MSVC toolchain, Microsoft C++ Build Tools with the **Desktop development with C++** workload, and a Windows SDK. Follow the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows) and [Windows SDK guidance](https://learn.microsoft.com/en-us/windows/apps/windows-sdk/).
-- Microsoft Edge WebView2, described in the [Tauri WebView2 setup](https://v2.tauri.app/start/prerequisites/#webview2).
 - The Tauri 2 CLI. Its [official installation command](https://v2.tauri.app/reference/cli/) is `cargo install tauri-cli --version "^2.0.0" --locked`.
 - The seven x64 LGPL FFmpeg 8.1.2 DLLs identified by the [codec input manifest](licenses/dictation/PYAV-LGPL-BUILD.json).
   Obtain the matching `DICTATION-CODEC-SOURCE.zip` supplement and follow the

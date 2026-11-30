@@ -1,0 +1,163 @@
+{
+  "components": [
+    {
+      "name": "CPython",
+      "version": "3.12.11",
+      "licence": "PSF-2.0 (MT19937: BSD-3-Clause)",
+      "about": "Sylvia GM's Rust code translates parts of CPython: JSON encoding and decoding, str and number parsing, random.Random with MT19937, sum(), float division, remainder and powers, list.sort runs, zipfile reading and writing, binascii base64, urllib.parse, ipaddress, posixpath, pathlib reserved names, bytes.fromhex, winreg value reading, subprocess.list2cmdline, shutil.disk_usage, email date parsing and urllib proxy reading (docs/rust-port/third-party-ports.md lists each file).",
+      "files": [
+        "licenses/third-party/translated/CPython-3.12.11-LICENSE.txt"
+      ]
+    },
+    {
+      "name": "jsonschema",
+      "version": "4.26",
+      "licence": "MIT",
+      "about": "Sylvia GM's content schema validation follows jsonschema's Draft 2020-12 validation order and messages.",
+      "files": [
+        "licenses/third-party/translated/jsonschema-4.26.0-COPYING"
+      ]
+    },
+    {
+      "name": "PyYAML",
+      "version": "6.0.3",
+      "licence": "MIT",
+      "about": "Sylvia GM's YAML reader and writer translates PyYAML's reader, scanner, parser, composer, resolver, constructor, representer, serializer and emitter.",
+      "files": [
+        "licenses/third-party/translated/PyYAML-6.0.3-LICENSE"
+      ]
+    },
+    {
+      "name": "libyaml",
+      "version": "0.2.5",
+      "licence": "MIT",
+      "about": "Sylvia GM's YAML reader also translates libyaml's reader, scanner and parser.",
+      "files": [
+        "licenses/third-party/translated/libyaml-0.2.5-License"
+      ]
+    },
+    {
+      "name": "OpenAI Python SDK",
+      "version": "2.53.0",
+      "licence": "Apache-2.0",
+      "about": "Sylvia GM's provider client translates the SDK's server-sent-event decoder, request assembly and model reading.",
+      "files": [
+        "licenses/third-party/translated/openai-python-2.53.0-LICENSE"
+      ]
+    },
+    {
+      "name": "HTTPX",
+      "version": "0.28.1",
+      "licence": "BSD-3-Clause",
+      "about": "Sylvia GM's provider client translates HTTPX's URL parsing, proxy selection, response header decoding and timing defaults.",
+      "files": [
+        "licenses/third-party/translated/httpx-0.28.1-LICENSE.md"
+      ]
+    },
+    {
+      "name": "aiohttp",
+      "version": "3.14.3",
+      "licence": "Apache-2.0",
+      "about": "Sylvia GM's browser host translates aiohttp's file responses (ETags, ranges, conditional requests).",
+      "files": [
+        "licenses/third-party/translated/aiohttp-3.14.3-LICENSE.txt"
+      ]
+    },
+    {
+      "name": "pocketfft (NumPy's copy)",
+      "version": "NumPy 2.5.4 submodule 33ae5dc",
+      "licence": "BSD-3-Clause",
+      "about": "Sylvia GM's speech feature extraction translates pocketfft's real transform and NumPy's window, spacing, padding and absolute-value functions (NumPy's licence is in the OpenBLAS entry below).",
+      "files": [
+        "licenses/third-party/translated/pocketfft-LICENSE.md"
+      ]
+    },
+    {
+      "name": "faster-whisper",
+      "version": "1.2.1",
+      "licence": "MIT",
+      "about": "Sylvia GM's speech worker translates faster-whisper's transcription, tokenizer, voice activity detection and feature extraction, and ships its Silero VAD v6 model (Silero Team, MIT, in the same file).",
+      "files": [
+        "licenses/dictation/FASTER-WHISPER-MIT.txt"
+      ]
+    },
+    {
+      "name": "Hermes Agent",
+      "version": "0b10b9f8",
+      "licence": "MIT",
+      "about": "The speech worker's decoding options and silence filter follow Nous Research's Hermes Agent.",
+      "files": [
+        "licenses/dictation/HERMES-MIT.txt"
+      ]
+    },
+    {
+      "name": "OpenAI Whisper base model (Systran/faster-whisper-base)",
+      "version": "ebe41f70",
+      "licence": "MIT",
+      "about": "The speech model is downloaded separately after the player turns dictation on; it is not in the download.",
+      "files": [
+        "licenses/dictation/WHISPER-MIT.txt"
+      ]
+    },
+    {
+      "name": "CTranslate2",
+      "version": "4.8.3 (ctranslate2.dll, Windows)",
+      "licence": "MIT; oneMKL: Intel Simplified Software License; oneDNN 3.1.1: Apache-2.0",
+      "about": "The Windows speech runtime loads ctranslate2.dll from the CTranslate2 4.8.3 wheel. It contains Intel oneMKL 2025.3 and oneDNN 3.1.1, linked statically.",
+      "files": [
+        "licenses/dictation/CTRANSLATE2-MIT.txt",
+        "licenses/third-party/native/oneMKL-2025.3.0-LICENSE.txt",
+        "licenses/third-party/native/oneDNN-3.1.1-LICENSE",
+        "licenses/third-party/native/oneDNN-3.1.1-THIRD-PARTY-PROGRAMS"
+      ]
+    },
+    {
+      "name": "Intel OpenMP runtime",
+      "version": "2025.3.0 (libiomp5md.dll, Windows)",
+      "licence": "Intel End User License Agreement for Developer Tools",
+      "about": "ctranslate2.dll loads libiomp5md.dll, the same file as intel-openmp 2025.3.0's.",
+      "files": [
+        "licenses/third-party/native/intel-openmp-2025.3.0-LICENSE.txt",
+        "licenses/third-party/native/intel-openmp-2025.3.0-third-party-programs.txt"
+      ]
+    },
+    {
+      "name": "ONNX Runtime",
+      "version": "1.31.0 (onnxruntime.dll, Windows)",
+      "licence": "MIT",
+      "about": "The speech worker's voice activity detection runs on ONNX Runtime 1.31.0's DLLs from its wheel.",
+      "files": [
+        "licenses/third-party/native/onnxruntime-1.31.0-LICENSE",
+        "licenses/third-party/native/onnxruntime-1.31.0-ThirdPartyNotices.txt"
+      ]
+    },
+    {
+      "name": "OpenBLAS (NumPy's scipy-openblas)",
+      "version": "0.3.34.106.0 (Windows)",
+      "licence": "BSD-3-Clause; LAPACK: BSD-3-Clause-Open-MPI; GCC runtime: GPL-3.0 with the GCC Runtime Library Exception",
+      "about": "The speech worker loads the OpenBLAS DLL from the NumPy 2.5.4 wheel. NumPy's licence file covers NumPy and every library that DLL bundles.",
+      "files": [
+        "licenses/third-party/native/numpy-2.5.4-LICENSE.txt"
+      ]
+    },
+    {
+      "name": "FFmpeg libswresample and libavutil",
+      "version": "8.1.2 (Windows)",
+      "licence": "LGPL-2.1-or-later",
+      "about": "The speech worker loads swresample-6.dll and avutil-60.dll, built from the unmodified FFmpeg 8.1.2 source with GPL, nonfree and version-3 parts disabled (PYAV-LGPL-BUILD.json in the licenses folder records the build). REBUILD-CODECS.md says where the source is and how to use a modified build.",
+      "files": [
+        "licenses/dictation/FFMPEG-LGPLv2.1.txt"
+      ]
+    },
+    {
+      "name": "Microsoft WebView2 SDK loader",
+      "version": "1.0.3650.58 (Windows)",
+      "licence": "BSD-3-Clause (Microsoft); third-party notices",
+      "about": "The Windows desktop program links the WebView2 SDK's static loader through the webview2-com-sys crate.",
+      "files": [
+        "licenses/third-party/native/WebView2-SDK-1.0.3650.58-LICENSE.txt",
+        "licenses/third-party/native/WebView2-SDK-1.0.3650.58-NOTICE.txt"
+      ]
+    }
+  ]
+}

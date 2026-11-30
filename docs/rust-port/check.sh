@@ -53,6 +53,25 @@ cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir 
   --test preparation_vectors --test helper_vectors --test small_vectors \
   --test update_vectors --test controller_vectors
 
+# What a release ships, checked from the source: versions, notices, the WebUI inventory, the
+# bundle's resources (docs/rust-port/release-build.md). Needs Python 3.11 or newer; the release
+# artifacts themselves are checked by the release build.
+echo "== release inputs"
+release_python=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    release_python="$candidate"; break
+  fi
+done
+if [ -z "$release_python" ]; then
+  echo "skipped: no Python 3.11 or newer"
+else
+  cargo fetch --locked --quiet
+  cargo fetch --locked --quiet --manifest-path src-tauri/Cargo.toml
+  "$release_python" -I scripts/release/test_release_tools.py
+  "$release_python" -I scripts/release/check_release.py source
+fi
+
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
 # WebUI host sessions ("webui": true) run the host instead of the owner.
