@@ -138,6 +138,27 @@ def edit_manifest(items: list[tuple[str, bytes]], change) -> list[tuple[str, byt
     return with_manifest(items, manifest)
 
 
+def prior_format(items: list[tuple[str, bytes]], version: int, matching: bool) -> list[tuple[str, bytes]]:
+    """The archive as the prior portable format wrote it, as Python's test reconstructs it."""
+    lines = []
+    for line in authority_lines(items):
+        record = json.loads(line)
+        if record["table"] == "agent_sessions":
+            del record["row"]["reasoning_effort"]
+            del record["row"]["reasoning_effort_once"]
+        lines.append(campaign_archive.canonical_authority_record(record["table"], record["row"])[:-1])
+
+    def claim(manifest: dict) -> None:
+        manifest["source_authority_schema_version"] = version
+        manifest["source_authority_schema_identity_sha256"] = (
+            campaign_archive.source_authority_schema_claim_sha256(version))
+        if matching:
+            manifest["migration_provenance"]["schema_migrations"] = [
+                item for item in manifest["migration_provenance"]["schema_migrations"] if item["version"] <= version]
+
+    return edit_manifest(with_authority(items, lines), claim)
+
+
 def patch_member_byte(data: bytes, member: str) -> bytes:
     """Flip one stored byte of `member` without updating its CRC."""
     with zipfile.ZipFile(io.BytesIO(data)) as source:
@@ -198,6 +219,10 @@ def cases(archives: dict[str, bytes]) -> list[tuple[str, bytes, str]]:
         ("manifest_member_size", clock(rebuild(edit_manifest(clockwork, lambda m: m["non_manifest_members"][0].update(byte_count=m["non_manifest_members"][0]["byte_count"] + 1))))),
         ("manifest_member_size_text", clock(rebuild(edit_manifest(clockwork, lambda m: m["non_manifest_members"][0].update(byte_count=str(m["non_manifest_members"][0]["byte_count"])))))),
         ("manifest_blob_count", clock(rebuild(edit_manifest(clockwork, lambda m: m.update(blob_count=m["blob_count"] + 1))))),
+        # `tests/test_alpha_f5_smoke_backup.py`: canonical archives with re-signed migration provenance.
+        ("manifest_provenance_migration_hash", clock(rebuild(edit_manifest(clockwork, lambda m: m["migration_provenance"]["schema_migrations"][-1].update(sql_sha256="0" * 64))))),
+        ("manifest_provenance_migration_dropped", clock(rebuild(edit_manifest(clockwork, lambda m: m["migration_provenance"]["schema_migrations"].pop())))),
+        ("manifest_provenance_extension_renamed", clock(rebuild(edit_manifest(clockwork, lambda m: m["migration_provenance"]["schema_extensions"][0].update(extension_name="f5_unknown_extension"))))),
         ("manifest_schema_claim", clock(rebuild(edit_manifest(clockwork, lambda m: m.update(source_authority_schema_identity_sha256="1" * 64))))),
         ("manifest_product", clock(rebuild(edit_manifest(clockwork, lambda m: m.update(product_generation="beta"))))),
         ("authority_cr", clock(rebuild(with_authority(clockwork, [lines[0] + b"\r", *lines[1:]])))),
@@ -229,6 +254,13 @@ def cases(archives: dict[str, bytes]) -> list[tuple[str, bytes, str]]:
         ("blob_altered", rebuild(redeclare(replace_member(workshop, blobs[0], bytes(reversed(dict(workshop)[blobs[0]]))))), campaign["workshop"]),
         ("plain_as_story", archives["plain"], campaign["story"]),
     ])
+    # `test_prior_portable_archive_preserves_its_source_version_on_recovery`: the prior format
+    # (sessions without reasoning preferences) claiming schema 9, 10 or 11, with its migration
+    # lineage cut to that version or left mismatched.
+    for version in (9, 10, 11):
+        for matching in (True, False):
+            name = f"prior_v{version}_{'matching' if matching else 'mismatched'}_lineage"
+            out.append((name, rebuild(prior_format(story, version, matching)), campaign["story"]))
     # The streamed closure and package graph: one authority row changed, canonically.
     for name, items, table, change in (
         ("closure_missing_parent", story, "idempotency_records", lambda row: row.update(action_id="action-x")),

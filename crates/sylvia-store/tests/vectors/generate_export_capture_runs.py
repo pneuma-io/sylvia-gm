@@ -34,6 +34,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3] / "src"))
+sys.path.insert(0, str(HERE.parents[3]))
 
 _IDENTITIES = random.Random(20261125)
 uuid.uuid4 = lambda: uuid.UUID(int=_IDENTITIES.getrandbits(128), version=4)  # type: ignore[assignment]
@@ -43,6 +44,8 @@ from sylvia_gm.domain.provider_records import ProviderPrivateRecord  # noqa: E40
 from sylvia_gm.domain.session import SessionMessageKind  # noqa: E402
 from sylvia_gm.infrastructure import campaign_archive, private_records_archive  # noqa: E402
 from sylvia_gm.infrastructure import sqlite_authority as a  # noqa: E402
+from tests.test_alpha_f5_campaign_lifecycle import _campaign, _trigger_v6  # noqa: E402
+from tests.test_session_reasoning_preferences import create_sessions  # noqa: E402
 
 OUT = HERE / "export_capture"
 BASES = {
@@ -87,6 +90,29 @@ def story_base(folder: Path) -> bytes:
     return path.read_bytes()
 
 
+def lifecycle_base(folder: Path) -> bytes:
+    """Two Python tests' campaigns, made by Python's owner with their own helpers:
+    `test_portable_export_keeps_attempts_that_failed_before_canonical_output` (an interrupted
+    narration attempt with no canonical output, the turn completed) and
+    `test_campaign_export_recovers_both_preferences_without_replaying_history` (a session with
+    both saved reasoning preferences)."""
+    path = folder / "lifecycle" / "authority.sqlite3"
+    path.parent.mkdir()
+    with AuthorityOwner.open(path, "export-capture-lifecycle", disconnect_grace_seconds=5.0) as owner:
+        campaign_id = _campaign(owner, campaign_id="campaign-interrupted-export")
+        owner.start_narration_attempt(campaign_id=campaign_id, attempt_id="attempt-failed-before-output",
+                                      turn_id=f"turn-{campaign_id}", cancel=lambda: None)
+        owner.interrupt_narration(campaign_id, "attempt-failed-before-output")
+        owner.complete_turn(campaign_id, f"turn-{campaign_id}")
+        _trigger_v6(owner, campaign_id)
+        create_sessions(owner)
+        owner.update_agent_session_reasoning("campaign-session", effort="provider_default", once="xhigh")
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    connection.close()
+    return path.read_bytes()
+
+
 STAGES = ("capture_open", "capture_begin", "capture_preflight", "capture_read", "capture_encode",
           "capture_commit")
 CASES: list[dict[str, object]] = [
@@ -102,6 +128,9 @@ CASES: list[dict[str, object]] = [
     {"base": "fresh", "campaign_id": "campaign-story", "include_thinking": False},
     {"base": "riichi", "campaign_id": "campaign-story", "include_thinking": False},
     {"base": "v4", "campaign_id": "campaign-1", "include_thinking": False},
+    {"base": "lifecycle", "campaign_id": "campaign-interrupted-export", "include_thinking": False},
+    {"base": "lifecycle", "campaign_id": "campaign", "include_thinking": False},
+    {"base": "lifecycle", "campaign_id": "campaign", "include_thinking": True},
     # A value past 16 MiB, set by a second connection: the preflight's value bound refuses it.
     {"base": "story", "campaign_id": "campaign-story", "include_thinking": False, "sql": [
         "UPDATE campaigns SET display_name = replace(hex(zeroblob(8388609)), '0', 'x') "
@@ -179,6 +208,8 @@ def main() -> None:
         bases = {name: gzip.decompress(path.read_bytes()) for name, path in BASES.items()}
         bases["story"] = story_base(Path(scratch))
         (OUT / "story.sqlite3.gz").write_bytes(gzip.compress(bases["story"], mtime=0))
+        bases["lifecycle"] = lifecycle_base(Path(scratch))
+        (OUT / "lifecycle.sqlite3.gz").write_bytes(gzip.compress(bases["lifecycle"], mtime=0))
         for index, case in enumerate(CASES):
             folder = Path(scratch) / f"case-{index}"
             folder.mkdir()

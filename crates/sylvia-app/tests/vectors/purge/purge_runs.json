@@ -129,6 +129,88 @@
     "expected_revision": 8,
     "confirmation": "permanently purge campaign-story"
    },
+   "work": true,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_work_in_progress",
+    "message": "Campaign has active work; activation is not queued"
+   },
+   "tree": [
+    [
+     "campaigns/campaign-story",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/maps",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/maps/coast.txt",
+     "file",
+     "23c075a035f3889718034dcf3b77008cf38c1714b8940712a77962a01d4ed508"
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/notes.md",
+     "file",
+     "365d0b84ae63c2afc293dedd2b00bdf0dc8d6ef70c9297d90f9e5682ab0d72ee"
+    ]
+   ]
+  },
+  {
+   "op": "export_campaign",
+   "params": {
+    "export_id": "export-story",
+    "operation_id": "export-story",
+    "campaign_id": "campaign-story"
+   },
+   "outcome": {
+    "ok": {
+     "campaign_id": "campaign-story"
+    }
+   },
+   "tree": [
+    [
+     "campaigns/campaign-story",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/maps",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/maps/coast.txt",
+     "file",
+     "23c075a035f3889718034dcf3b77008cf38c1714b8940712a77962a01d4ed508"
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/notes.md",
+     "file",
+     "365d0b84ae63c2afc293dedd2b00bdf0dc8d6ef70c9297d90f9e5682ab0d72ee"
+    ]
+   ]
+  },
+  {
+   "op": "purge_campaign",
+   "params": {
+    "operation_id": "purge-1",
+    "campaign_id": "campaign-story",
+    "expected_revision": 8,
+    "confirmation": "permanently purge campaign-story"
+   },
    "outcome": {
     "error": "CommandRejected",
     "code": "command_rejected",
@@ -405,6 +487,107 @@
      "campaigns/campaign-story",
      "dir",
      null
+    ]
+   ]
+  },
+  {
+   "op": "recover_campaign",
+   "params": {
+    "recovery_id": "recover-story",
+    "export_id": "export-story"
+   },
+   "outcome": {
+    "ok": {
+     "campaign_id": "campaign-story"
+    }
+   },
+   "tree": [
+    [
+     "campaigns/campaign-build",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story",
+     "dir",
+     null
+    ]
+   ]
+  },
+  {
+   "op": "write",
+   "path": "campaigns/campaign-story/.builder-sources/batch-recovered-generation/source-recovered.txt",
+   "text": "RECOVERED GENERATION SOURCE",
+   "outcome": {
+    "ok": null
+   },
+   "tree": [
+    [
+     "campaigns/campaign-build",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/batch-recovered-generation",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/batch-recovered-generation/source-recovered.txt",
+     "file",
+     "9e862f2a4ec051bd241b80a6290ed1688b4b1ba67e336ca72cf34005e33ec8fa"
+    ]
+   ]
+  },
+  {
+   "op": "purge_campaign",
+   "params": {
+    "operation_id": "purge-1",
+    "campaign_id": "campaign-story",
+    "expected_revision": 9,
+    "confirmation": "permanently purge campaign-story"
+   },
+   "outcome": {
+    "ok": {
+     "campaign_id": "campaign-story",
+     "resulting_revision": 10
+    }
+   },
+   "tree": [
+    [
+     "campaigns/campaign-build",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/batch-recovered-generation",
+     "dir",
+     null
+    ],
+    [
+     "campaigns/campaign-story/.builder-sources/batch-recovered-generation/source-recovered.txt",
+     "file",
+     "9e862f2a4ec051bd241b80a6290ed1688b4b1ba67e336ca72cf34005e33ec8fa"
     ]
    ]
   }

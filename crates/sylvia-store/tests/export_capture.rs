@@ -21,6 +21,7 @@ use sylvia_store::{AuthorityStore, StoreError};
 fn base(name: &str) -> Vec<u8> {
     let relative = match name {
         "story" => "tests/vectors/export_capture/story.sqlite3.gz",
+        "lifecycle" => "tests/vectors/export_capture/lifecycle.sqlite3.gz",
         "constructed" => "tests/vectors/campaigns/seed.sqlite3.gz",
         "cast" => "tests/vectors/stored_authority/cast.sqlite3.gz",
         "fresh" => "tests/vectors/packages/seed_fresh.sqlite3.gz",
@@ -130,4 +131,46 @@ fn captures_match_python() {
         }
     }
     assert!(failures.is_empty(), "{} cases differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// `test_campaign_export_recovers_both_preferences_without_replaying_history` and
+/// `test_portable_export_keeps_attempts_that_failed_before_canonical_output`, on the `lifecycle`
+/// base Python made with those tests' helpers: each campaign exports through the Rust writer and
+/// recovers into a new profile, and the session reads back exactly, with both preferences, before
+/// and after a reopen. (`captures_match_python` compares the captures themselves with Python.)
+#[test]
+fn lifecycle_campaigns_export_and_recover_with_their_sessions() {
+    let folder = common::work_folder("export-capture-lifecycle-round-trip");
+    let source = folder.join("source").join("authority.sqlite3");
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(&source, base("lifecycle")).unwrap();
+    let target = folder.join("target").join("authority.sqlite3");
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    let archives = folder.join("archives");
+    std::fs::create_dir_all(&archives).unwrap();
+
+    let mut store = AuthorityStore::open_for_application_owner(&source, None).unwrap();
+    let before = store.session_context("campaign-session").unwrap();
+    assert_eq!(before.session.fields().reasoning_effort.as_deref(), Some("provider_default"));
+    assert_eq!(before.session.fields().reasoning_effort_once.as_deref(), Some("xhigh"));
+    for campaign_id in ["campaign", "campaign-interrupted-export"] {
+        store.export_campaign(campaign_id, &archives.join(format!("{campaign_id}.zip")), false).unwrap();
+    }
+    store.close();
+
+    let mut recovered = AuthorityStore::open_for_application_owner(&target, None).unwrap();
+    recovered.prepare_new_campaign_storage().unwrap();
+    for campaign_id in ["campaign", "campaign-interrupted-export"] {
+        let staged = sylvia_store::recovery_staging::stage_campaign_archive(
+            &archives.join(format!("{campaign_id}.zip")),
+        )
+        .unwrap();
+        let result = recovered.recover_campaign(&format!("recover-{campaign_id}"), &staged).unwrap();
+        assert_eq!(result.campaign_id, campaign_id);
+    }
+    assert_eq!(recovered.session_context("campaign-session").unwrap(), before);
+    recovered.close();
+    let mut reopened = AuthorityStore::open_for_application_owner(&target, None).unwrap();
+    assert_eq!(reopened.session_context("campaign-session").unwrap(), before);
+    reopened.close();
 }

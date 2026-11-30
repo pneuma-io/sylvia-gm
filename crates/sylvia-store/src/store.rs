@@ -74,6 +74,11 @@ pub struct Faults {
     pub activation_commit: Option<CommitFault>,
     /// `_after_activation_commit`, in `commit_package_activation`: the lost acknowledgement.
     pub after_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
+    /// After a migration step's writes and before its commit: `"reasoning"` (schema 11,
+    /// `_before_reasoning_migration_commit`) and `"effort"` (schema 12, where Python's tests make
+    /// `_apply_effort_migration` fail), at startup and in `ensure_campaign_schema`. Startup faults
+    /// need [`AuthorityStore::open_for_application_owner_with_faults`].
+    pub before_migration_commit: Option<StageFault>,
 }
 
 impl std::fmt::Debug for Faults {
@@ -90,6 +95,7 @@ impl std::fmt::Debug for Faults {
             .field("before_activation_commit", &self.before_activation_commit.is_some())
             .field("activation_commit", &self.activation_commit.is_some())
             .field("after_activation_commit", &self.after_activation_commit.is_some())
+            .field("before_migration_commit", &self.before_migration_commit.is_some())
             .finish()
     }
 }
@@ -101,6 +107,17 @@ impl AuthorityStore {
         database_path: &Path,
         before_migration: Option<BeforeMigration>,
     ) -> StoreResult<Self> {
+        Self::open_for_application_owner_with_faults(database_path, before_migration, Faults::default())
+    }
+
+    /// [`Self::open_for_application_owner`] with fault seams already set, so the startup
+    /// migrations see them. For tests.
+    #[doc(hidden)]
+    pub fn open_for_application_owner_with_faults(
+        database_path: &Path,
+        before_migration: Option<BeforeMigration>,
+        faults: Faults,
+    ) -> StoreResult<Self> {
         let database_path = resolve(database_path);
         let owner_lock = OwnerLock::acquire(&authority_lock_identity(&database_path))?;
         let mut store = Self {
@@ -108,7 +125,7 @@ impl AuthorityStore {
             owner_lock,
             created_new_database: false,
             closed: false,
-            faults: Faults::default(),
+            faults,
             tool_cache: std::sync::Arc::default(),
         };
         // Startup admission stays under the ownership lock through migrations.
@@ -296,6 +313,7 @@ impl AuthorityStore {
             self.preserve_pre_migration_source(version)?;
             connection.execute_batch("BEGIN IMMEDIATE")?;
             apply_reasoning_step(connection)?;
+            self.before_migration_commit("reasoning")?;
             connection.execute_batch("COMMIT")?;
             version = PRE_EFFORT_SCHEMA_VERSION;
         }
@@ -304,6 +322,7 @@ impl AuthorityStore {
             self.preserve_pre_migration_source(version)?;
             connection.execute_batch("BEGIN IMMEDIATE")?;
             apply_effort_step(connection)?;
+            self.before_migration_commit("effort")?;
             connection.execute_batch("COMMIT")?;
             version = CAMPAIGN_SCHEMA_VERSION;
         }
@@ -518,7 +537,8 @@ impl AuthorityStore {
             version = PRE_EFFORT_SCHEMA_VERSION;
         }
         if version == PRE_EFFORT_SCHEMA_VERSION {
-            return apply_effort_step(connection);
+            apply_effort_step(connection)?;
+            return self.before_migration_commit("effort");
         }
         if version == SCHEMA_VERSION {
             execute_statements(connection, sql::MIGRATION_4)?;
@@ -568,7 +588,16 @@ impl AuthorityStore {
         apply_draft_lifecycle_migration(connection)?;
         record_migration(connection, 10)?;
         apply_reasoning_step(connection)?;
-        apply_effort_step(connection)
+        apply_effort_step(connection)?;
+        self.before_migration_commit("effort")
+    }
+
+    /// The `before_migration_commit` fault seam, at `stage`.
+    fn before_migration_commit(&self, stage: &str) -> StoreResult<()> {
+        match &self.faults.before_migration_commit {
+            Some(fault) => fault(stage),
+            None => Ok(()),
+        }
     }
 
     /// `_pre_migration_source_path`.

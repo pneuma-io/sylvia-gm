@@ -1,0 +1,198 @@
+{
+ "python": "3.12.11",
+ "setup": [
+  {
+   "sql": "CREATE TABLE campaigns (campaign_id TEXT PRIMARY KEY, revision INTEGER NOT NULL)",
+   "parameters": []
+  },
+  {
+   "sql": "CREATE TABLE campaign_operations (operation_id TEXT PRIMARY KEY)",
+   "parameters": []
+  },
+  {
+   "sql": "CREATE TABLE campaign_revisions (campaign_id TEXT NOT NULL, revision INTEGER NOT NULL)",
+   "parameters": []
+  },
+  {
+   "sql": "CREATE TABLE campaign_plans (campaign_id TEXT NOT NULL, plan_revision INTEGER NOT NULL, acceptance_status TEXT NOT NULL, content_json TEXT NOT NULL, resulting_campaign_revision INTEGER NOT NULL)",
+   "parameters": []
+  },
+  {
+   "sql": "CREATE TABLE agent_sessions (session_id TEXT PRIMARY KEY, campaign_id TEXT, role TEXT NOT NULL)",
+   "parameters": []
+  },
+  {
+   "sql": "CREATE TABLE agent_session_messages (session_id TEXT NOT NULL, message_id TEXT NOT NULL, kind TEXT NOT NULL, content_json TEXT NOT NULL)",
+   "parameters": []
+  },
+  {
+   "sql": "INSERT INTO campaigns VALUES ('campaign-legacy', 7)",
+   "parameters": []
+  },
+  {
+   "sql": "INSERT INTO campaign_plans VALUES (?, ?, ?, ?, ?)",
+   "parameters": [
+    "campaign-legacy",
+    1,
+    "accepted",
+    "{\"campaign_plan\": {\"starting_location\": {\"id\": \"small-town\"}, \"initial_state\": {\"facts\": [{\"id\": \"weather\", \"fact\": \"Rain has closed the north road.\", \"known_by\": [\"player\"]}]}}}",
+    2
+   ]
+  },
+  {
+   "sql": "INSERT INTO agent_sessions VALUES ('dm-legacy', 'campaign-legacy', 'dm')",
+   "parameters": []
+  },
+  {
+   "sql": "INSERT INTO agent_session_messages VALUES (?, ?, 'evidence', ?)",
+   "parameters": [
+    "dm-legacy",
+    "scene-1",
+    "{\"kind\": \"campaign_scene\", \"act_id\": \"act-2\", \"location_id\": \"capital-hospital\", \"summary\": \"Alrya is confined to the capital hospital.\", \"basis_message_ids\": [\"talk-1\"]}"
+   ]
+  },
+  {
+   "sql": "INSERT INTO agent_session_messages VALUES (?, ?, 'evidence', ?)",
+   "parameters": [
+    "dm-legacy",
+    "memory-1",
+    "{\"kind\": \"campaign_memory\", \"fact_id\": \"alrya-location\", \"category\": \"location\", \"text\": \"Alrya is confined to the capital hospital.\", \"visibility\": \"gm_private\", \"known_by\": [\"alrya\"], \"basis_message_ids\": [\"talk-1\"]}"
+   ]
+  },
+  {
+   "sql": "INSERT INTO agent_session_messages VALUES (?, ?, 'evidence', ?)",
+   "parameters": [
+    "dm-legacy",
+    "reveal-1",
+    "{\"kind\": \"campaign_secret_reveal\", \"secret_id\": \"rift-is-one-way\", \"audience\": [\"player\", \"alrya\"], \"basis_message_ids\": [\"talk-2\"]}"
+   ]
+  }
+ ],
+ "rows": {
+  "agent_session_messages": [
+   [
+    "dm-legacy",
+    "scene-1",
+    "evidence",
+    "{\"kind\": \"campaign_scene\", \"act_id\": \"act-2\", \"location_id\": \"capital-hospital\", \"summary\": \"Alrya is confined to the capital hospital.\", \"basis_message_ids\": [\"talk-1\"]}"
+   ],
+   [
+    "dm-legacy",
+    "memory-1",
+    "evidence",
+    "{\"kind\": \"campaign_memory\", \"fact_id\": \"alrya-location\", \"category\": \"location\", \"text\": \"Alrya is confined to the capital hospital.\", \"visibility\": \"gm_private\", \"known_by\": [\"alrya\"], \"basis_message_ids\": [\"talk-1\"]}"
+   ],
+   [
+    "dm-legacy",
+    "reveal-1",
+    "evidence",
+    "{\"kind\": \"campaign_secret_reveal\", \"secret_id\": \"rift-is-one-way\", \"audience\": [\"player\", \"alrya\"], \"basis_message_ids\": [\"talk-2\"]}"
+   ]
+  ],
+  "agent_sessions": [
+   [
+    "dm-legacy",
+    "campaign-legacy",
+    "dm"
+   ]
+  ],
+  "campaign_continuity_records": [
+   [
+    "campaign-legacy",
+    1,
+    "initial-a9d5d6226a26f2c31f41f89e5fc7104a",
+    "current_scene",
+    "scene",
+    "active",
+    "{\"act_id\":null,\"location_id\":\"small-town\",\"origin\":\"accepted_initial_state\",\"starting_location\":{\"id\":\"small-town\"},\"summary\":null}",
+    "[]",
+    null,
+    2
+   ],
+   [
+    "campaign-legacy",
+    2,
+    "initial-6a57aeb5e76dc15f13be1d4d50916675",
+    "weather",
+    "fact",
+    "active",
+    "{\"category\":\"continuity\",\"known_by\":[\"player\"],\"origin\":\"accepted_initial_state\",\"subjects\":[],\"text\":\"Rain has closed the north road.\",\"visibility\":\"player_known\"}",
+    "[]",
+    null,
+    2
+   ],
+   [
+    "campaign-legacy",
+    3,
+    "legacy-04ac2de64120bfd179515d387a43fb68",
+    "current_scene",
+    "scene",
+    "active",
+    "{\"act_id\":\"act-2\",\"location_id\":\"capital-hospital\",\"origin\":\"legacy_session_evidence\",\"summary\":\"Alrya is confined to the capital hospital.\"}",
+    "[\"talk-1\"]",
+    null,
+    7
+   ],
+   [
+    "campaign-legacy",
+    4,
+    "legacy-5e73e218b66228b5333d25a12b6a1074",
+    "alrya-location",
+    "fact",
+    "active",
+    "{\"category\":\"location\",\"known_by\":[\"alrya\"],\"origin\":\"legacy_session_evidence\",\"subjects\":[],\"text\":\"Alrya is confined to the capital hospital.\",\"visibility\":\"gm_private\"}",
+    "[\"talk-1\"]",
+    null,
+    7
+   ],
+   [
+    "campaign-legacy",
+    5,
+    "legacy-72a9e4e633148c630101f7b712a1ff2e",
+    "rift-is-one-way",
+    "reveal",
+    "active",
+    "{\"audience\":[\"player\",\"alrya\"],\"origin\":\"legacy_session_evidence\",\"secret_id\":\"rift-is-one-way\"}",
+    "[\"talk-2\"]",
+    null,
+    7
+   ]
+  ],
+  "campaign_operations": [],
+  "campaign_plans": [
+   [
+    "campaign-legacy",
+    1,
+    "accepted",
+    "{\"campaign_plan\": {\"starting_location\": {\"id\": \"small-town\"}, \"initial_state\": {\"facts\": [{\"id\": \"weather\", \"fact\": \"Rain has closed the north road.\", \"known_by\": [\"player\"]}]}}}",
+    2
+   ]
+  ],
+  "campaign_revisions": [],
+  "campaigns": [
+   [
+    "campaign-legacy",
+    7
+   ]
+  ]
+ },
+ "view": {
+  "current_scene": {
+   "act_id": "act-2",
+   "location_id": "capital-hospital",
+   "origin": "legacy_session_evidence",
+   "summary": "Alrya is confined to the capital hospital."
+  },
+  "fact_ids": [
+   "alrya-location",
+   "weather"
+  ],
+  "reveals": {
+   "rift-is-one-way": [
+    "alrya",
+    "player"
+   ]
+  },
+  "record_count": 5
+ }
+}

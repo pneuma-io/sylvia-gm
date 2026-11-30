@@ -80,7 +80,7 @@ fn launch_reconciles_purge_journals_as_pythons_owner_does() {
         let database = root.join("authority.sqlite3");
         let base = match state["base"].as_str().unwrap() {
             "seed" => "seed",
-            "purged" => "purge_runs",
+            "purged" => "purged",
             other => panic!("unknown base {other}"),
         };
         gunzip_to(&format!("crates/sylvia-app/tests/vectors/purge/{base}.sqlite3.gz"), &database);

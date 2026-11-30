@@ -15,7 +15,8 @@ Setting, Plan and name answered, so it waits at `participants`):
   `name` and forward to `participants` again;
 - `characters`: a Plan launch at `participants` without the selected Plan's reference (refused);
 - `changed`: back to `ruleset`, a changed Ruleset answer, and navigation to the detached later
-  answers (refused), then to the re-asked `setting` question (the latest of its two).
+  answers (refused), then to the re-asked `setting` question (the latest of its two);
+- `target_identity`: a participants answer with a `target_identity`, saved whole.
 
 Each step records its answer or failure; `final.sqlite3.gz` is each database after its steps.
 Reference tooling only.
@@ -101,6 +102,16 @@ SCENARIOS: dict[str, list[dict[str, object]]] = {
          "answer": {"candidate_id": "different-ruleset"}},
         back("name", 6),
         back("setting", 6),
+    ],
+    # `test_interview_target_identity_survives_owner_restart`: the participants answer is saved
+    # whole, its `target_identity` included.
+    "target_identity": [
+        {"op": "advance", "operation_id": "save-party-target", "expected_construction_revision": 4,
+         "current_step": "participants", "visible_answer": "Synthetic party",
+         "answer": {"archetype_id": "pc", "companion_ids": [], "target_identity": {
+             "plan_id": "synthetic-plan", "plan_sha256": "a" * 64,
+             "ruleset": {"id": "rules", "version": "1", "content_sha256": "b" * 64},
+             "setting": {"id": "setting", "version": "1", "content_sha256": "c" * 64}}}},
     ],
 }
 

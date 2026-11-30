@@ -2385,6 +2385,41 @@ mod tests {
         crate::util::source_root().join(path)
     }
 
+    /// `test_dm_start_rejects_missing_or_empty_builder_plan` and the rest of
+    /// `_campaign_plan_text`'s refusals. Finalize reads the Plan before it writes anything, so a
+    /// refusal leaves the Builder the writer.
+    #[test]
+    fn the_campaign_plan_file_is_refused_as_python_refuses_it() {
+        let root = std::env::temp_dir().join(format!("sylvia-campaign-plan-text-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("campaigns").join("campaign");
+        std::fs::create_dir_all(&folder).unwrap();
+        let plan = folder.join("campaign-plan.md");
+        let answer = || match campaign_plan_text(&root, "campaign") {
+            Ok(text) => Ok(text),
+            Err(error) => {
+                assert_eq!(error.code, "command_rejected");
+                Err(error.message)
+            }
+        };
+        assert_eq!(answer(), Err("Campaign plan file is missing".to_owned()));
+        std::fs::create_dir(&plan).unwrap();
+        assert_eq!(answer(), Err("Campaign plan file is missing".to_owned()), "a folder");
+        std::fs::remove_dir(&plan).unwrap();
+        for (bytes, message) in [
+            (b"".to_vec(), "Campaign plan file is empty or unusable"),
+            (b" \n\t\x0c\r\n".to_vec(), "Campaign plan file is empty or unusable"),
+            (b"\xff plan".to_vec(), "Campaign plan file is not valid UTF-8"),
+            (vec![b'x'; MAX_CAMPAIGN_PLAN_BYTES + 1], "Campaign plan file exceeds the usability limit"),
+        ] {
+            std::fs::write(&plan, &bytes).unwrap();
+            assert_eq!(answer(), Err(message.to_owned()), "{message}");
+        }
+        std::fs::write(&plan, vec![b'x'; MAX_CAMPAIGN_PLAN_BYTES]).unwrap();
+        assert_eq!(answer().map(|text| text.len()), Ok(MAX_CAMPAIGN_PLAN_BYTES), "at the limit");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn an_activation_result_is_written_as_python_writes_the_dataclass() {
         use sylvia_domain::package_library::{ActivationResult, ActivationStatus};
@@ -2754,9 +2789,37 @@ mod tests {
             } else {
                 *armed.lock().unwrap() = run["fault"].as_str().map(str::to_owned);
                 let params = run["params"].as_object().unwrap().clone();
+                // `"work": true`: the campaign's work is held (a Builder turn running) for the step.
+                let work = if run["work"] == true {
+                    let campaign_id = params["campaign_id"].as_str().unwrap().to_owned();
+                    let store = context.store.clone();
+                    let lifecycle = || async move {
+                        store.call(move |store| store.campaign_lifecycle(&campaign_id)).await
+                    };
+                    Some(
+                        context
+                            .store
+                            .lanes()
+                            .work
+                            .begin(params["campaign_id"].as_str().unwrap(), lifecycle)
+                            .await
+                            .unwrap(),
+                    )
+                } else {
+                    None
+                };
                 let reply = crate::dispatch::dispatch(&context, method, &params).await;
+                drop(work);
                 *armed.lock().unwrap() = None;
                 match reply {
+                    // Export and recovery are recorded by the campaign they answer for.
+                    Ok(value) if matches!(method, "export_campaign" | "recover_campaign") => {
+                        assert_eq!(
+                            serde_json::json!({"campaign_id": value["campaign_id"]}),
+                            want["ok"],
+                            "{label}"
+                        )
+                    }
                     Ok(value) => assert_eq!(value.to_string(), want["ok"].to_string(), "{label}"),
                     // The generator's own fault class, from a commit seam: the owner's internal error.
                     Err(crate::dispatch::Failure::Internal { .. }) => {
@@ -2938,7 +3001,7 @@ mod tests {
         let bases = [
             ("fresh", "crates/sylvia-store/tests/vectors/packages/seed_fresh.sqlite3.gz"),
             ("damaged", "crates/sylvia-store/tests/vectors/packages/seed_fresh.sqlite3.gz"),
-            ("purged", "crates/sylvia-app/tests/vectors/purge/purge_runs.sqlite3.gz"),
+            ("purged", "crates/sylvia-app/tests/vectors/purge/purged.sqlite3.gz"),
         ];
         let mut failures = Vec::new();
         for (name, base) in bases {

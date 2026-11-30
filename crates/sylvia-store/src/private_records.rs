@@ -185,3 +185,34 @@ fn split_lines_keep_ends(data: &[u8]) -> Vec<&[u8]> {
     }
     lines
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `test_private_archive_bounds_and_framing`'s size bound at the real limits (Python's test
+    /// lowers `MAX_BYTES`): each answer was recorded from Python's `decode` on the same bytes.
+    #[test]
+    fn the_member_row_and_row_count_bounds_refuse_as_python_does() {
+        let sessions: HashSet<String> = ["s".to_owned()].into();
+        let line = |length: usize| {
+            let mut bytes = vec![b'x'; length];
+            bytes.push(b'\n');
+            bytes
+        };
+        for (name, data) in [
+            ("member over", line(MAX_BYTES)),
+            ("row over", line(MAX_ROW_BYTES + 1)),
+            ("row at the limit, not JSON", line(MAX_ROW_BYTES)),
+            ("rows over", vec![b'\n'; MAX_ROWS + 1]),
+        ] {
+            let refused = decode(&data, &sessions).map(drop).expect_err(name);
+            let coded = refused.rejection().unwrap_or_else(|| panic!("{name}: {refused:?}"));
+            assert_eq!(
+                (coded.code.as_str(), coded.message.as_str()),
+                ("portable_export_invalid_private_records", "Invalid private provider archive member"),
+                "{name}"
+            );
+        }
+    }
+}

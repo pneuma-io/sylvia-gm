@@ -12,7 +12,7 @@ fn mechanics_findings_and_corrections_match_python() {
     let vectors: J = serde_json::from_str(include_str!("vectors/ruleless_mechanics_vectors.json"))
         .expect("vector file is valid JSON");
     let cases = vectors["cases"].as_array().expect("cases");
-    assert_eq!(cases.len(), 88);
+    assert_eq!(cases.len(), 134);
     for (index, case) in cases.iter().enumerate() {
         let blocks: Option<Vec<JsonMap>> = case["blocks"]
             .as_array()

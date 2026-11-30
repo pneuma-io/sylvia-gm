@@ -49,7 +49,7 @@ from sylvia_gm.application.authority import AuthorityOwner  # noqa: E402
 from sylvia_gm.application.bundled_packages import bundled_riichi_archive  # noqa: E402
 from sylvia_gm.domain.package_library import canonical_json_bytes, content_root_for_record  # noqa: E402
 from sylvia_gm.infrastructure import sqlite_authority as a  # noqa: E402
-from sylvia_gm.infrastructure.package_archive import admit_package_archive  # noqa: E402
+from sylvia_gm.infrastructure.package_archive import PACKAGE_CHUNK_LIMIT, admit_package_archive  # noqa: E402
 
 OUT = HERE / "packages"
 RIICHI_PRIMARY = "pneuma.riichi-mahjong"
@@ -204,6 +204,20 @@ RUNS: list[dict[str, object]] = [
         stage("riichi", "install-1"),
         sql("DELETE FROM package_staging_chunks WHERE install_id = 'install-1' AND file_order = 2 AND chunk_order = 2"),
         REOPEN, staging("install-1")]},
+    # `tests/test_interrupted_package_staging.py`'s tamperings, refused when the store reopens.
+    {"name": "damaged_staging_chunk_bytes", "seed": "fresh", "operations": [
+        stage("riichi", "install-1"),
+        sql("UPDATE package_staging_chunks SET data = X'00' WHERE install_id = 'install-1' "
+            "AND file_order = 0 AND chunk_order = 0"), REOPEN]},
+    {"name": "damaged_staging_oversized_chunk", "seed": "fresh", "operations": [
+        stage("riichi", "install-1"),
+        sql(f"UPDATE package_staging_chunks SET data = zeroblob({PACKAGE_CHUNK_LIMIT + 1}), chunk_sha256 = '"
+            + hashlib.sha256(bytes(PACKAGE_CHUNK_LIMIT + 1)).hexdigest()
+            + "' WHERE install_id = 'install-1' AND file_order = 0 AND chunk_order = 0"), REOPEN]},
+    {"name": "damaged_staging_premature_publication", "seed": "fresh", "operations": [
+        stage("riichi", "install-1"),
+        sql("DELETE FROM package_staging_chunks WHERE install_id = 'install-1' AND file_order >= 1"),
+        sql("UPDATE package_staging SET status = 'published' WHERE install_id = 'install-1'"), REOPEN]},
     {"name": "damaged_blob_bytes", "seed": "riichi", "operations": damaged(
         "UPDATE package_blob_chunks SET data = X'00' WHERE chunk_order = 1")},
     {"name": "damaged_blob_count", "seed": "riichi", "operations": damaged(

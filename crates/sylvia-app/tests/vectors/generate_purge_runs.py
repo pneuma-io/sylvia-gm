@@ -7,16 +7,21 @@ Run with the snapshot's own interpreter, from the repository root, after
 
 Two records, under `purge/`:
 
-- `purge_runs.json`, with `seed.sqlite3.gz` and `purge_runs.sqlite3.gz`. The base is the
+- `purge_runs.json`, with `seed.sqlite3.gz`, `purge_runs.sqlite3.gz` (the final database) and
+  `purged.sqlite3.gz` (the database before the run's recovery: every campaign purged). The base is the
   session-page profile (a played DM campaign with a Builder and a DM session, and a Builder
   campaign). Python's `handle_purge_campaign` runs as the owner runs it, with
   `AuthorityOwner.purge_campaign` and the Builder sources' quarantine, restore and finalize. Its
   refusals (identities, confirmation, a campaign not yet trashed, a stale revision), a fault
   before the commit (the sources come back), a fault after it (the receipt resolves the outcome
   and the sources are deleted), a replay, and a purge of a purged campaign. Trashing goes through
-  `trash_campaign`. After every operation the run records the campaign workspace tree.
-- `reconcile_runs.json`: storage roots on the seed or the purge run's final database with purge journals
-  left on disk, and what `reconcile_builder_source_purges` makes of each, called as the owner's
+  `trash_campaign`, and one purge runs while campaign work is held (`"work": true`: refused
+  before any source moves). Last, the purged campaign is recovered from an export made before it
+  was trashed, a source is written in the new generation, and the old purge is replayed (its
+  receipt answers; the source stays). Export and recovery are recorded by their campaign only.
+  After every operation the run records the campaign workspace tree.
+- `reconcile_runs.json`: storage roots on the seed or the purge run's database before its
+  recovery, with purge journals left on disk, and what `reconcile_builder_source_purges` makes of each, called as the owner's
   launch calls it (the live campaigns from `campaign_index`, receipts from
   `campaign_purge_receipt_exists`). A committed purge's journal is deleted, a live campaign's is
   restored, an unknown one is refused (launch fails), and an abandoned temporary journal is
@@ -28,6 +33,7 @@ each storage root of the second (`tests/purge_reconcile.rs`). Reference tooling 
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import hashlib
 import json
@@ -60,12 +66,13 @@ STORY, BUILD = "campaign-story", "campaign-build"
 
 
 def purge(operation_id: str, campaign_id: str, revision: object, confirmation: str | None = None,
-          fault: str | None = None) -> dict[str, object]:
+          fault: str | None = None, work: bool = False) -> dict[str, object]:
     params: dict[str, object] = {"operation_id": operation_id, "campaign_id": campaign_id,
                                  "expected_revision": revision,
                                  "confirmation": f"permanently purge {campaign_id}" if confirmation is None
                                  else confirmation}
-    return {"op": "purge_campaign", "params": params, **({"fault": fault} if fault else {})}
+    return {"op": "purge_campaign", "params": params, **({"fault": fault} if fault else {}),
+            **({"work": True} if work else {})}
 
 
 def trash(operation_id: str, campaign_id: str, revision: int, session: str) -> dict[str, object]:
@@ -84,6 +91,12 @@ OPERATIONS: list[dict[str, object]] = [
     purge("purge-1", STORY, 8, confirmation=f"permanently purge {BUILD}"),
     # An active campaign is refused by the store's preflight, before any source moves.
     write(f"{SOURCES}/notes.md", "# Notes\n"), write(f"{SOURCES}/maps/coast.txt", "coast"),
+    # While campaign work runs (a Builder turn), the purge is refused before any source moves
+    # (`test_rejected_purge_does_not_quarantine_sources_during_active_builder_work`).
+    purge("purge-1", STORY, 8, work=True),
+    # Exported before it is trashed, to be recovered after the purge as a new generation.
+    {"op": "export_campaign", "params": {"export_id": "export-story", "operation_id": "export-story",
+                                         "campaign_id": STORY}},
     purge("purge-1", STORY, 8),
     trash("trash-1", STORY, 8, "dm-1"),
     purge("purge-1", STORY, 8),
@@ -95,6 +108,12 @@ OPERATIONS: list[dict[str, object]] = [
     purge("purge-1", STORY, 9), purge("purge-2", STORY, 10),
     # The Builder campaign, trashed and purged with no sources at all.
     trash("trash-2", BUILD, 0, "builder-2"), purge("purge-3", BUILD, 1),
+    # `test_old_purge_replay_cannot_delete_sources_from_recovered_campaign_generation`: the
+    # purged campaign recovered from its export, a source written in the new generation, and the
+    # old purge replayed: its receipt answers and the new source stays.
+    {"op": "recover_campaign", "params": {"recovery_id": "recover-story", "export_id": "export-story"}},
+    write(f"{SOURCES}/batch-recovered-generation/source-recovered.txt", "RECOVERED GENERATION SOURCE"),
+    purge("purge-1", STORY, 9),
 ]
 
 
@@ -135,11 +154,18 @@ def run(owner: AuthorityOwner, root: Path, op: dict[str, object]) -> dict[str, o
         def raise_fault() -> None:
             raise Fault(f"{fault} lifecycle commit fault")
         setattr(store, f"_{fault}_lifecycle_commit", raise_fault)
-    ctx = types.SimpleNamespace(storage_root=root, application_owner=owner, bus=owner)
+    ctx = types.SimpleNamespace(storage_root=root, application_owner=owner, bus=owner, method=kind)
+    work = (owner._campaign_work(str(params["campaign_id"])) if op.get("work")  # type: ignore[index]  # noqa: SLF001
+            else contextlib.nullcontext())
     try:
         if kind == "purge_campaign":
-            result = handlers.handle_purge_campaign(ctx, params)  # type: ignore[arg-type]
+            with work:
+                result = handlers.handle_purge_campaign(ctx, params)  # type: ignore[arg-type]
             value = {"campaign_id": result.campaign_id, "resulting_revision": result.resulting_revision}
+        elif kind in ("export_campaign", "recover_campaign"):
+            # Recorded by the campaign it answers for; the archive itself is compared elsewhere.
+            handler = handlers.handle_export_campaign if kind == "export_campaign" else handlers.handle_recover_campaign
+            value = {"campaign_id": handler(ctx, params).campaign_id}  # type: ignore[arg-type]
         else:
             result = handlers.handle_trash_campaign(ctx, params)  # type: ignore[arg-type]
             value = {"campaign_id": result.campaign_id, "lifecycle": result.lifecycle.value,
@@ -178,7 +204,7 @@ def journal(root: Path, campaign_id: str, operation_id: str, *, sources: dict[st
 def reconcile_states(scratch: Path, bases: dict[str, bytes]) -> list[dict[str, object]]:
     """Storage roots with journals on disk, and Python's launch-time reconciliation of each."""
     # (name, database, journals to leave, other files). `seed` has both campaigns live; `purged`
-    # is the purge run's final database: the story campaign purged by `purge-1`, the Builder
+    # is the purge run's database before its recovery: the story campaign purged by `purge-1`, the Builder
     # campaign by `purge-3`.
     states: list[tuple[str, str, list[dict[str, object]], list[str]]] = [
         ("committed", "purged", [{"campaign": STORY, "operation": "purge-1", "sources": {"notes.md": "# Notes\n"}}], []),
@@ -227,12 +253,16 @@ def main() -> None:
         seed = checkpoint(database)
         (OUT / "seed.sqlite3.gz").write_bytes(gzip.compress(seed, mtime=0))
         runs = []
+        purged = b""
         with AuthorityOwner.open(database, "purge-runs") as owner:
             for op in OPERATIONS:
+                if op["op"] == "recover_campaign":
+                    # The reconcile states' purged base: every campaign purged, none recovered.
+                    purged = checkpoint(database)
                 outcome = run(owner, root, op)
                 runs.append({**op, "outcome": outcome, "tree": tree(root)})
-        purged = checkpoint(database)
-        (OUT / "purge_runs.sqlite3.gz").write_bytes(gzip.compress(purged, mtime=0))
+        (OUT / "purge_runs.sqlite3.gz").write_bytes(gzip.compress(checkpoint(database), mtime=0))
+        (OUT / "purged.sqlite3.gz").write_bytes(gzip.compress(purged, mtime=0))
         reconciles = reconcile_states(scratch, {"seed": seed, "purged": purged})
     python = sys.version.split()[0]
     for name, record in (("purge_runs", {"python": python, "runs": runs}),

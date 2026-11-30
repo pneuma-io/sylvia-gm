@@ -22,6 +22,45 @@
    }
   },
   {
+   "name": "session_reasoning_tampered",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET reasoning_effort = 'low' WHERE session_id = 'dm-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "builder_chat_reasoning_tampered",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE standalone_builder_chats SET reasoning_effort = 'low'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_next_reasoning_tampered",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET reasoning_effort_once = 'high' WHERE session_id = 'dm-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
    "name": "unbound_campaign",
    "base": "riichi",
    "sql": [
@@ -157,6 +196,20 @@
    "sql": [
     "PRAGMA ignore_check_constraints = ON",
     "UPDATE campaigns SET lock_hash = '[]' WHERE campaign_id = 'campaign-story'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "action_pin_lock_swap",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE campaign_package_memberships SET version = '2.0.0', sha256 = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc' WHERE campaign_id = 'campaign-story'",
+    "UPDATE campaigns SET lock_hash = '[{\"id\":\"synthetic.actions\",\"load_order\":0,\"role\":\"primary\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"version\":\"2.0.0\"}]' WHERE campaign_id = 'campaign-story'"
    ],
    "outcome": {
     "error": "SchemaIdentityError",

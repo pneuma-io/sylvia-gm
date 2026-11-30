@@ -1256,6 +1256,72 @@
    },
    {
     "op": "write",
+    "path": "sources/manifest_provenance_migration_hash.sylvia-gm-campaign",
+    "archive": "manifest_provenance_migration_hash",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-37",
+     "source_path": "<root>/sources/manifest_provenance_migration_hash.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "PortableRecoveryFailure",
+     "code": "portable_export_invalid_migration_provenance",
+     "message": "Portable campaign recovery failed (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try another export.",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/manifest_provenance_migration_dropped.sylvia-gm-campaign",
+    "archive": "manifest_provenance_migration_dropped",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-38",
+     "source_path": "<root>/sources/manifest_provenance_migration_dropped.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "PortableRecoveryFailure",
+     "code": "portable_export_invalid_migration_provenance",
+     "message": "Portable campaign recovery failed (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try another export.",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/manifest_provenance_extension_renamed.sylvia-gm-campaign",
+    "archive": "manifest_provenance_extension_renamed",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-39",
+     "source_path": "<root>/sources/manifest_provenance_extension_renamed.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "PortableRecoveryFailure",
+     "code": "portable_export_invalid_migration_provenance",
+     "message": "Portable campaign recovery failed (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try another export.",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
     "path": "sources/manifest_schema_claim.sylvia-gm-campaign",
     "archive": "manifest_schema_claim",
     "suffix": "",
@@ -1266,7 +1332,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-37",
+     "recovery_id": "damaged-40",
      "source_path": "<root>/sources/manifest_schema_claim.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1288,7 +1354,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-38",
+     "recovery_id": "damaged-41",
      "source_path": "<root>/sources/manifest_product.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1310,7 +1376,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-39",
+     "recovery_id": "damaged-42",
      "source_path": "<root>/sources/authority_cr.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1332,7 +1398,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-40",
+     "recovery_id": "damaged-43",
      "source_path": "<root>/sources/authority_unknown_table.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1354,7 +1420,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-41",
+     "recovery_id": "damaged-44",
      "source_path": "<root>/sources/authority_spaced.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1376,7 +1442,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-42",
+     "recovery_id": "damaged-45",
      "source_path": "<root>/sources/authority_order.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1398,7 +1464,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-43",
+     "recovery_id": "damaged-46",
      "source_path": "<root>/sources/authority_empty_line.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1420,7 +1486,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-44",
+     "recovery_id": "damaged-47",
      "source_path": "<root>/sources/authority_no_final_newline.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1442,7 +1508,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-45",
+     "recovery_id": "damaged-48",
      "source_path": "<root>/sources/authority_duplicate_row.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1464,7 +1530,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-46",
+     "recovery_id": "damaged-49",
      "source_path": "<root>/sources/authority_extra_column.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1486,7 +1552,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-47",
+     "recovery_id": "damaged-50",
      "source_path": "<root>/sources/authority_other_campaign.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1508,7 +1574,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-48",
+     "recovery_id": "damaged-51",
      "source_path": "<root>/sources/crc_damage.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1530,7 +1596,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-49",
+     "recovery_id": "damaged-52",
      "source_path": "<root>/sources/expected_other.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1552,7 +1618,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-50",
+     "recovery_id": "damaged-53",
      "source_path": "<root>/sources/private_misplaced.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1574,7 +1640,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-51",
+     "recovery_id": "damaged-54",
      "source_path": "<root>/sources/private_bad_line.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1596,7 +1662,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-52",
+     "recovery_id": "damaged-55",
      "source_path": "<root>/sources/private_foreign_session.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1618,7 +1684,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-53",
+     "recovery_id": "damaged-56",
      "source_path": "<root>/sources/private_without_format.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1640,7 +1706,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-54",
+     "recovery_id": "damaged-57",
      "source_path": "<root>/sources/blobs_unsorted.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1662,7 +1728,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-55",
+     "recovery_id": "damaged-58",
      "source_path": "<root>/sources/blob_removed.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1684,7 +1750,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-56",
+     "recovery_id": "damaged-59",
      "source_path": "<root>/sources/blob_altered.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1706,7 +1772,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-57",
+     "recovery_id": "damaged-60",
      "source_path": "<root>/sources/plain_as_story.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1716,6 +1782,140 @@
       "archive_sha256": "67107cbc554fdd4c4dccb852e00c8557fa7e464dab529b40bc53ede564c22ec8",
       "byte_count": 5696
      }
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/prior_v9_matching_lineage.sylvia-gm-campaign",
+    "archive": "prior_v9_matching_lineage",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-61",
+     "source_path": "<root>/sources/prior_v9_matching_lineage.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "ok": {
+      "campaign_id": "campaign-story",
+      "captured_revision": 8,
+      "archive_sha256": "55305f43fea59267f39683cb61283ab28f359ccf98c3166109c6eca16a27d830",
+      "byte_count": 33023
+     }
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/prior_v9_mismatched_lineage.sylvia-gm-campaign",
+    "archive": "prior_v9_mismatched_lineage",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-62",
+     "source_path": "<root>/sources/prior_v9_mismatched_lineage.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "PortableRecoveryFailure",
+     "code": "portable_export_invalid_migration_provenance",
+     "message": "Portable campaign recovery failed (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try another export.",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/prior_v10_matching_lineage.sylvia-gm-campaign",
+    "archive": "prior_v10_matching_lineage",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-63",
+     "source_path": "<root>/sources/prior_v10_matching_lineage.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "CommandRejected",
+     "code": "portable_recovery_campaign_collision",
+     "message": "Portable recovery campaign identity collision: campaign already exists",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/prior_v10_mismatched_lineage.sylvia-gm-campaign",
+    "archive": "prior_v10_mismatched_lineage",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-64",
+     "source_path": "<root>/sources/prior_v10_mismatched_lineage.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "PortableRecoveryFailure",
+     "code": "portable_export_invalid_migration_provenance",
+     "message": "Portable campaign recovery failed (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try another export.",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/prior_v11_matching_lineage.sylvia-gm-campaign",
+    "archive": "prior_v11_matching_lineage",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-65",
+     "source_path": "<root>/sources/prior_v11_matching_lineage.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "CommandRejected",
+     "code": "portable_recovery_campaign_collision",
+     "message": "Portable recovery campaign identity collision: campaign already exists",
+     "supplemental_codes": []
+    }
+   },
+   {
+    "op": "write",
+    "path": "sources/prior_v11_mismatched_lineage.sylvia-gm-campaign",
+    "archive": "prior_v11_mismatched_lineage",
+    "suffix": "",
+    "outcome": {
+     "ok": null
+    }
+   },
+   {
+    "op": "recover_campaign_file",
+    "params": {
+     "recovery_id": "damaged-66",
+     "source_path": "<root>/sources/prior_v11_mismatched_lineage.sylvia-gm-campaign"
+    },
+    "outcome": {
+     "error": "PortableRecoveryFailure",
+     "code": "portable_export_invalid_migration_provenance",
+     "message": "Portable campaign recovery failed (portable_export_invalid_migration_provenance): Campaign file is invalid or unsupported. Try another export.",
+     "supplemental_codes": []
     }
    },
    {
@@ -1730,7 +1930,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-58",
+     "recovery_id": "damaged-67",
      "source_path": "<root>/sources/closure_missing_parent.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1752,7 +1952,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-59",
+     "recovery_id": "damaged-68",
      "source_path": "<root>/sources/closure_revision_ahead.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1774,7 +1974,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-60",
+     "recovery_id": "damaged-69",
      "source_path": "<root>/sources/closure_current_lock_unknown.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1796,7 +1996,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-61",
+     "recovery_id": "damaged-70",
      "source_path": "<root>/sources/closure_namespace_owner.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1818,7 +2018,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-62",
+     "recovery_id": "damaged-71",
      "source_path": "<root>/sources/closure_adaptation.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1840,7 +2040,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-63",
+     "recovery_id": "damaged-72",
      "source_path": "<root>/sources/graph_package_digest.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1862,7 +2062,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-64",
+     "recovery_id": "damaged-73",
      "source_path": "<root>/sources/graph_manifest_noncanonical.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1884,7 +2084,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-65",
+     "recovery_id": "damaged-74",
      "source_path": "<root>/sources/graph_lock_closure.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1906,7 +2106,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-66",
+     "recovery_id": "damaged-75",
      "source_path": "<root>/sources/graph_lock_role.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1928,7 +2128,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-67",
+     "recovery_id": "damaged-76",
      "source_path": "<root>/sources/graph_staging_status.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1950,7 +2150,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-68",
+     "recovery_id": "damaged-77",
      "source_path": "<root>/sources/graph_candidate_report.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1972,7 +2172,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-69",
+     "recovery_id": "damaged-78",
      "source_path": "<root>/sources/graph_action_tool.sylvia-gm-campaign"
     },
     "outcome": {
@@ -1994,7 +2194,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-70",
+     "recovery_id": "damaged-79",
      "source_path": "<root>/sources/graph_participant_schema.sylvia-gm-campaign"
     },
     "outcome": {
@@ -2016,7 +2216,7 @@
    {
     "op": "recover_campaign_file",
     "params": {
-     "recovery_id": "damaged-71",
+     "recovery_id": "damaged-80",
      "source_path": "<root>/sources/graph_handoff_candidate.sylvia-gm-campaign"
     },
     "outcome": {

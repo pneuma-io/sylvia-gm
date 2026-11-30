@@ -1513,6 +1513,751 @@
    "text": "Roll a d20.",
    "findings": [],
    "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Roll a d20 for me."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "dice notation",
+    "a request to roll"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "dice notation",
+     "a request to roll"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: dice notation, a request to roll. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "Roll a d20 for me.",
+   "findings": [
+    "dice notation",
+    "a request to roll"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "dice notation",
+     "a request to roll"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: dice notation, a request to roll. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Make a Stealth check to slip past."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a check or saving throw",
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a check or saving throw",
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a check or saving throw, a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "Make a Stealth check to slip past.",
+   "findings": [
+    "a check or saving throw",
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a check or saving throw",
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a check or saving throw, a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "You need to beat DC 12."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a difficulty number"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a difficulty number"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a difficulty number. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "You need to beat DC 12.",
+   "findings": [
+    "a difficulty number"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a difficulty number"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a difficulty number. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "The blow deals 7 slashing damage."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "numeric damage"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "numeric damage"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: numeric damage. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "The blow deals 7 slashing damage.",
+   "findings": [
+    "numeric damage"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "numeric damage"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: numeric damage. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "You are down to 3 hit points."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "numeric health"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "numeric health"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: numeric health. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "You are down to 3 hit points.",
+   "findings": [
+    "numeric health"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "numeric health"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: numeric health. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Roll initiative! Combat round one begins."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a request to roll",
+    "turn order"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to roll",
+     "turn order"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to roll, turn order. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "Roll initiative! Combat round one begins.",
+   "findings": [
+    "a request to roll",
+    "turn order"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to roll",
+     "turn order"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to roll, turn order. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "You attack with advantage."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a mechanical advantage"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a mechanical advantage"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a mechanical advantage. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "You attack with advantage.",
+   "findings": [
+    "a mechanical advantage"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a mechanical advantage"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a mechanical advantage. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "You gain 50 XP and level up."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "an action economy term"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "an action economy term"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: an action economy term. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "You gain 50 XP and level up.",
+   "findings": [
+    "an action economy term"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "an action economy term"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: an action economy term. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Make a check to see whether you notice the door."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "Make a check to see whether you notice the door.",
+   "findings": [
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Attempt a difficult save against the poison."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "Attempt a difficult save against the poison.",
+   "findings": [
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Give me a Dexterity save."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a check or saving throw",
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a check or saving throw",
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a check or saving throw, a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": null,
+   "text": "Give me a Dexterity save.",
+   "findings": [
+    "a check or saving throw",
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a check or saving throw",
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a check or saving throw, a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "The sailors roll dice on an upturned barrel and curse their luck."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "The sailors roll dice on an upturned barrel and curse their luck.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Last winter's storm damaged the roof, and rain still drips into the hall."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "Last winter's storm damaged the roof, and rain still drips into the hall.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "The smugglers have the advantage of surprise and the tide."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "The smugglers have the advantage of surprise and the tide.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "She tells you the history of the lighthouse and checks the lamp oil."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "She tells you the history of the lighthouse and checks the lamp oil.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "He rolls up his sleeves and makes a careful study of the lock."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "He rolls up his sleeves and makes a careful study of the lock.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "A dozen gulls wheel overhead; the 3 fishermen haul in their nets."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "A dozen gulls wheel overhead; the 3 fishermen haul in their nets.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "You make a quick check of the windows before settling in for the night."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "You make a quick check of the windows before settling in for the night.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "Make a save of your progress before you sail."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "Make a save of your progress before you sail.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "She makes a check on the horses, then a careful check for loose shutters."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "She makes a check on the horses, then a careful check for loose shutters.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "You make a quick check to see whether the door is locked."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": null,
+   "text": "You make a quick check to see whether the door is locked.",
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "ooc",
+     "text": "There are no dice rolls or skill checks in this campaign; I'll judge it."
+    }
+   ],
+   "text": null,
+   "findings": [],
+   "rejection": null
+  },
+  {
+   "blocks": [
+    {
+     "kind": "narration",
+     "text": "There are no dice rolls or skill checks in this campaign; I'll judge it."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a check or saving throw"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a check or saving throw"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a check or saving throw. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "ooc",
+     "text": "Please roll a d20."
+    }
+   ],
+   "text": null,
+   "findings": [
+    "dice notation",
+    "a request to roll"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "dice notation",
+     "a request to roll"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: dice notation, a request to roll. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
+  },
+  {
+   "blocks": [
+    {
+     "kind": "npc_dialogue",
+     "speaker_id": "ilse",
+     "spoken_words": "Make a save!"
+    }
+   ],
+   "text": null,
+   "findings": [
+    "a request to make a check"
+   ],
+   "rejection": {
+    "status": "rejected",
+    "code": "ruleless_mechanics_in_response",
+    "field_paths": [
+     "revised_player_facing_response"
+    ],
+    "findings": [
+     "a request to make a check"
+    ],
+    "state_changed": false,
+    "instruction": "This campaign has No Ruleset, so the response must not use game mechanics. The held response contains mechanical language: a request to make a check. Rewrite the complete response as story prose with the same decided outcome, resolving any uncertainty by GM judgment. Do not ask the player to roll or make a check, and do not give dice, difficulty numbers, numeric health or damage, turn order or other game statistics. Resubmit the complete Campaign File update, with the same durable changes and the rewritten response in revised_player_facing_response."
+   }
   }
  ]
 }

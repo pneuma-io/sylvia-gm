@@ -437,6 +437,50 @@
      }
     }
    ]
+  },
+  {
+   "name": "target_identity",
+   "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+   "builder_session_id": "interview",
+   "runs": [
+    {
+     "step": {
+      "op": "advance",
+      "operation_id": "save-party-target",
+      "expected_construction_revision": 4,
+      "current_step": "participants",
+      "visible_answer": "Synthetic party",
+      "answer": {
+       "archetype_id": "pc",
+       "companion_ids": [],
+       "target_identity": {
+        "plan_id": "synthetic-plan",
+        "plan_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ruleset": {
+         "id": "rules",
+         "version": "1",
+         "content_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "setting": {
+         "id": "setting",
+         "version": "1",
+         "content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+       }
+      }
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign-draft-11507a0e2f5e69d5dfa40a62",
+       "builder_session_id": "interview",
+       "current_step": "boundaries_preferences",
+       "construction_revision": 5,
+       "resulting_revision": 0,
+       "answer_message_id": "guided-answer-0150d49874bfa9a6dc76127c"
+      }
+     }
+    }
+   ]
   }
  ]
 }
