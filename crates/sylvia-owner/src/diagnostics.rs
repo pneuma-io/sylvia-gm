@@ -131,19 +131,21 @@ fn float(value: f64) -> Json {
     serde_json::Number::from_f64(value).map_or(Json::Null, Json::Number)
 }
 
+/// `_OS_NAMES`: the fixed OS name for a Rust `target_os` (`std::env::consts::OS`), as Python
+/// names its `sys.platform` (`win32`, `linux`, `darwin`); anything else is `other`.
+pub fn os_name(target_os: &str) -> &'static str {
+    match target_os {
+        "windows" => "windows",
+        "linux" => "linux",
+        "macos" => "macos",
+        _ => "other",
+    }
+}
+
 /// `_platform()`: a fixed OS name and, on Windows, the numeric OS version.
 pub fn platform() -> Json {
     let mut result = JsonMap::new();
-    let name = if cfg!(windows) {
-        "windows"
-    } else if cfg!(target_os = "linux") {
-        "linux"
-    } else if cfg!(target_os = "macos") {
-        "macos"
-    } else {
-        "other"
-    };
-    result.insert("os".into(), name.into());
+    result.insert("os".into(), os_name(std::env::consts::OS).into());
     #[cfg(windows)]
     {
         let version = windows_version::OsVersion::current();

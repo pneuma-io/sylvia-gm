@@ -453,6 +453,33 @@
    ]
   }
  },
+ "os_names": [
+  {
+   "python": "win32",
+   "rust": "windows",
+   "os": "windows"
+  },
+  {
+   "python": "linux",
+   "rust": "linux",
+   "os": "linux"
+  },
+  {
+   "python": "darwin",
+   "rust": "macos",
+   "os": "macos"
+  },
+  {
+   "python": "freebsd14",
+   "rust": "freebsd",
+   "os": "other"
+  },
+  {
+   "python": "cygwin",
+   "rust": null,
+   "os": "other"
+  }
+ ],
  "phases": {
   "persistent": [
    "applying",
