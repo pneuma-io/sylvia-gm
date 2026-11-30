@@ -46,6 +46,12 @@ fn literal_match(matches: usize) -> DomainError {
 /// CPython's `[Errno N] strerror: 'path'` form for the common kinds; other kinds keep the
 /// platform's own text.
 pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
+    // CPython's file open maps a Windows sharing or lock violation (another program holds the
+    // file open) to `EACCES`: `PermissionError: [Errno 13] Permission denied`.
+    if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) {
+        let name = sylvia_base::pystr::repr(&path.display().to_string());
+        return DomainError::uncaught("PermissionError", format!("[Errno 13] Permission denied: {name}"));
+    }
     let (class, errno, text) = match error.kind() {
         std::io::ErrorKind::NotFound => ("FileNotFoundError", 2, "No such file or directory".to_owned()),
         std::io::ErrorKind::PermissionDenied => ("PermissionError", 13, "Permission denied".to_owned()),

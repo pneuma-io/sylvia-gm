@@ -55,8 +55,13 @@ RICH_V2 = {**copy.deepcopy(V2),
                                  {"id": "b", "text": "  "}, {"id": "c", "text": "<BOT>: Quiet."}]}
 NO_GREETING_V2 = {**copy.deepcopy(V2), "greetings": {"default": "   ", "alternatives": [],
                                                      "group_only": []}}
+# `test_a_long_greeting_that_grows_with_the_name_still_reopens`: a greeting past the reply limit
+# once the name is filled in, and one past even the stored limit.
+LONG_V2 = {**copy.deepcopy(V2), "name": "V" * 160,
+           "greetings": {"default": "{{char}} " * 200 + "x" * (65536 - 9 * 200)}}
+EXTREME_V2 = {**LONG_V2, "greetings": {"default": "{{char}} " * 7000}}
 CARDS = {"v1": V1, "v2": V2, "greeting": GREETING_V2, "rich": RICH_V2, "quiet": NO_GREETING_V2,
-         "renamed": {**copy.deepcopy(V1), "name": "Ash"}}
+         "renamed": {**copy.deepcopy(V1), "name": "Ash"}, "long": LONG_V2, "extreme": EXTREME_V2}
 ARGS = {"actor": "x"}
 
 
@@ -285,6 +290,23 @@ def scripts() -> dict:
             {"op": "write_chat", "chat": 0, "messages_of": 998},
             {"op": "send", "chat": 0, "operation_id": "m2", "text": "More", "count": 998,
              "generate": {"reply": "Last."}, "now": t(3)},
+        ],
+        # `test_unsaveable_text_is_refused_or_cleaned_so_every_chat_reopens` and the long greetings.
+        "unsaveable": [
+            {"op": "save_card", "operation_id": "card-a", "card": "v2"},
+            {"op": "create", "operation_id": "plain", "card": 0, "now": t(1)},
+            {"op": "send", "chat": 0, "operation_id": "bad", "text": "Hi\u0000there", "count": 1,
+             "generate": {"reply": "x"}},
+            {"op": "send", "chat": 0, "operation_id": "ok", "text": "Hello", "count": 1,
+             "generate": {"reply": "Fine\u0000 thanks"}, "now": t(2)},
+            {"op": "open", "chat": 0},
+            {"op": "save_card", "operation_id": "card-long", "card": "long"},
+            {"op": "create", "operation_id": "long", "card": 1, "now": t(3)},
+            {"op": "open", "chat": 1},
+            {"op": "catalog"},
+            {"op": "save_card", "operation_id": "card-extreme", "card": "extreme"},
+            {"op": "create", "operation_id": "extreme", "card": 2, "now": t(4)},
+            {"op": "catalog"},
         ],
         "damaged": [
             {"op": "save_card", "operation_id": "card-a", "card": "greeting"},
