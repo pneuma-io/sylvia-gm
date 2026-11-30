@@ -249,6 +249,10 @@ def plan_cases(path, plan):
     long_ids = [[["set", ["structure", 0, "id"], text]] for text in ("a" * 139, "a" * 140, "\u00e9" * 139, "\u00e9" * 140)]
     bounded = [(edits, apply(plan, edits)) for edits in long_ids]
     bases = [([], plan), (ongoing, apply(plan, ongoing)), *bounded, *variants(plan, 220, PLAN_FIELDS)]
+    # `test_overlapping_act_and_objective_ids_require_author_repair`: an objective named like an act.
+    first_act = plan["structure"][0]["id"]
+    overlap = [["set", ["objectives", 0, "id"], first_act], ["set", ["structure", 0, "objectives"], [first_act]]]
+    bases.append((overlap, apply(plan, overlap)))
     for edits, document in bases:
         cases.append({"fn": "prepare_story", "args": [{"plan": path, "edits": edits}, {"inline": 2, "edits": []}],
                       "outcome": outcome(lambda: campaign_sequel.prepare_story(document, 2), project_story)})
