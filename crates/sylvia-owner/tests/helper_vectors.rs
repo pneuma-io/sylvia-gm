@@ -22,7 +22,7 @@ use sylvia_owner::desktop_update::processes::{OwnedProcesses, ProcessHandles, Pr
 use sylvia_owner::desktop_update::progress::Progress;
 use sylvia_owner::desktop_update::recovery::RecoveryOperation;
 use sylvia_owner::desktop_update::restart::{RestartContext, RestartHandshake};
-use sylvia_owner::desktop_update::storage::UpdateStore;
+use sylvia_owner::desktop_update::storage::{self, UpdateStore};
 use sylvia_owner::desktop_update::update_error;
 
 const OP: &str = "0123456789abcdef0123456789abcdef";
@@ -385,6 +385,8 @@ fn run(scenario: &J, index: usize) -> J {
     };
     let mut prepared: Option<PreparedUpdate> = None;
     let mut lock = None;
+    // `remember_nonce`: a recovery restart's nonce, for a later stale retry.
+    let mut remembered: Option<String> = None;
     let mut results = Vec::new();
     for op in scenario["ops"].as_array().unwrap() {
         let name = op["op"].as_str().unwrap();
@@ -435,6 +437,29 @@ fn run(scenario: &J, index: usize) -> J {
                 std::fs::write(path, b64decode_strict(op["b64"].as_str().unwrap()).unwrap()).unwrap();
                 json!({"ok": null})
             }
+            "remember_nonce" => {
+                let handshake = RestartHandshake::new(&data, OP, ATTEMPT, true).unwrap();
+                remembered = Some(handshake.load().unwrap()["nonce"].as_str().unwrap().to_string());
+                json!({"ok": null})
+            }
+            "set_ticket_phase" => {
+                let handshake = RestartHandshake::new(&data, OP, ATTEMPT, true).unwrap();
+                let mut row = handshake.load().unwrap();
+                row.insert("phase".into(), op["phase"].clone());
+                outcome(
+                    storage::atomic_receipt(&handshake.ticket().unwrap(), &J::Object(row)).map(|()| J::Null),
+                )
+            }
+            "error_receipt" => {
+                let handshake = RestartHandshake::new(&data, OP, ATTEMPT, true).unwrap();
+                outcome(
+                    storage::atomic_receipt(
+                        &handshake.error_receipt().unwrap(),
+                        &json!({"code": "startup_failed"}),
+                    )
+                    .map(|()| J::Null),
+                )
+            }
             "hold_lock" => {
                 lock = Some(
                     acquire_update_data_lock(&prepared.as_ref().unwrap().stage.join("helper-runtime"))
@@ -481,6 +506,7 @@ fn run(scenario: &J, index: usize) -> J {
                     helper::apply_and_restart(prepared, &exited, &mut step)
                 } else {
                     let nonce = match op.get("nonce").and_then(J::as_str) {
+                        Some("remembered") => remembered.clone(),
                         Some("current") => Some(
                             RestartHandshake::new(&data, OP, ATTEMPT, true).unwrap().load().unwrap()["nonce"]
                                 .as_str()

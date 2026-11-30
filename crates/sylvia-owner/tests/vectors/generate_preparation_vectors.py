@@ -310,6 +310,11 @@ def run(scenario):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(base64.b64decode(op["b64"]))
                 result = {"ok": None}
+            elif name == "mkdirs":
+                # `count` empty folders named by their index in 32 hex digits.
+                for index in range(op["count"]):
+                    (folder / op["path"] / f"{index:032x}").mkdir(parents=True)
+                result = {"ok": None}
             elif name == "write_fill":
                 # `count` copies of one byte, for a file too large to keep in the vectors.
                 path = folder / op["path"]
@@ -325,6 +330,8 @@ def run(scenario):
                         {"live": str(live), "data_root": str(data), "version": __version__, "target": TARGET,
                          "distribution": "portable"}, data)
                     request = {"operation_id": OP, "attempt": ATTEMPT, "nonce": op.get("nonce", state["nonce"])}
+                    if op.get("request") is False:  # an ordinary boot, with no update request
+                        request = None
                     state["startup"] = authorize_startup(
                         data, installation, request, running=Version.parse(op.get("running", NEW)),
                         desktop_version=op.get("running", NEW), storage_compatibility=1, verify=RING.verify)
@@ -409,6 +416,40 @@ def run(scenario):
     return record(results, files)
 
 
+def snapshot(tree, ops, *, storage_compatibility):
+    """The tree after `ops`, run by Python with its storage contract set to
+    `storage_compatibility`: a retained checkpoint another release wrote, which the Rust reader
+    cannot write itself."""
+    from sylvia_gm.application.desktop_update import checkpoint, identity
+    modules = (checkpoint, identity)
+    saved = [module.STORAGE_COMPATIBILITY for module in modules]
+    folder = Path(tempfile.mkdtemp(prefix="sylvia-prep-snapshot-")).resolve()
+    try:
+        for module in modules:
+            module.STORAGE_COMPATIBILITY = storage_compatibility
+        for relative, raw in tree.items():
+            path = folder / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw)
+        live, data = folder / "app", folder / "app" / "isolated-data"
+        prepared = PreparedUpdate(data, live, OP, ATTEMPT, current=Version.parse(__version__), target=TARGET,
+                                  distribution="portable", verify=RING.verify)
+        for op in ops:
+            if op == "prepare":
+                prepared.prepare(lambda target: shutil.copyfile(folder / "backup-source.sqlite3", target),
+                                 lambda: True)
+            elif op == "apply":
+                prepared.apply(lambda: True)
+            else:
+                raise ValueError(op)
+        return {path.relative_to(folder).as_posix(): path.read_bytes()
+                for path in sorted(folder.rglob("*")) if path.is_file()}
+    finally:
+        for module, value in zip(modules, saved):
+            module.STORAGE_COMPATIBILITY = value
+        shutil.rmtree(folder)
+
+
 def b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode()
 
@@ -472,6 +513,44 @@ def scenarios():
                    {"op": "recovery_launch"}, {"op": "recovery_confirm_handshake"}, {"op": "recovery_confirm"}]}
     yield {"name": "recovery service for another app version", "tree": encoded(base_tree()),
            "ops": [*recovered, {"op": "service_state", "native": "0.4.0", "current": "0.4.0"}]}
+    # test_desktop_update_recovery_service.py: a mixed pair (the old desktop with the new owner)
+    # is read-only recovery.
+    yield {"name": "recovery service for a mixed pair", "tree": encoded(base_tree()),
+           "ops": [*recovered, {"op": "service_state", "native": __version__, "current": NEW},
+                   {"op": "service_handoff", "native": __version__, "current": NEW}, {"op": "recovery_inspect"}]}
+    # The test audit's recovery additions (test_desktop_update_recovery.py).
+    for phase in ("rolling_back", "rollback_ready", "rollback_awaiting_restart"):
+        yield {"name": f"an ordinary boot is fenced while {phase}", "tree": encoded(base_tree()),
+               "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "save_phase", "phase": phase},
+                       {"op": "authorize_startup", "request": False, "running": __version__}]}
+    yield {"name": "a changed restored payload cannot acknowledge or start", "tree": encoded(base_tree()),
+           "ops": [*recovered, {"op": "recovery_rollback", "choice": "Keep current data"},
+                   {"op": "recovery_create_restart", "identity": old_identity}, {"op": "recovery_launch"},
+                   {"op": "write", "path": "app/sylvia-gm-owner.exe", "b64": b64(b"changed inert app")},
+                   {"op": "authorize_recovery_startup"}, {"op": "recovery_confirmed"}]}
+    yield {"name": "an old success receipt cannot reverse a recovery decision", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}, {"op": "create_restart", "identity": IDENTITY},
+                   {"op": "launch"}, {"op": "authorize_startup"}, {"op": "startup_confirm"}, {"op": "confirmed"},
+                   {"op": "confirm"}, {"op": "recovery_new"}, {"op": "recovery_rollback", "choice": "Keep current data"},
+                   {"op": "confirm"}, {"op": "apply"}, {"op": "recovery_confirm"}]}
+    # test_desktop_update_retry.py: with the recovery start folders one short of their limit, the
+    # state says so before a handoff, which is refused and leaves the selected start alone.
+    yield {"name": "the recovery start limit is visible before a handoff", "tree": encoded(base_tree()),
+           "ops": [*recovered, {"op": "recovery_rollback", "choice": "Keep current data"},
+                   {"op": "recovery_create_restart", "identity": old_identity}, {"op": "recovery_launch"},
+                   {"op": "mkdirs", "path": f"app/isolated-data/.application-updates/{OP}/attempts/{ATTEMPT}/rollback-starts",
+                    "count": 63},
+                   {"op": "recovery_inspect"}, {"op": "service_state"}, {"op": "service_handoff"},
+                   {"op": "recovery_inspect"}]}
+    # test_desktop_update_recovery_service.py: a reader cannot apply a checkpoint written under
+    # another storage contract without that release's helper. Python's test raises the reader's
+    # contract; here the checkpoint carries the other one (2), which is the same comparison.
+    # This reader's own apply refuses that checkpoint too, so it is retained before apply.
+    other = snapshot(base_tree(), ["prepare"], storage_compatibility=2)
+    yield {"name": "a checkpoint of another storage contract needs its own helper", "tree": encoded(other),
+           "ops": [{"op": "new"}, {"op": "recovery_new"}, {"op": "recovery_inspect"}, {"op": "service_state"},
+                   {"op": "recovery_rollback", "choice": "Keep current data"}, {"op": "recovery_inspect"},
+                   {"op": "apply"}]}
     yield {"name": "without settings", "tree": encoded(base_tree(config=False)),
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "require_selected"}]}
     yield {"name": "deferred download prepares too", "tree": encoded(base_tree(phase="deferred")),

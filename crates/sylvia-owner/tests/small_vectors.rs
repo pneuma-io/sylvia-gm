@@ -1,11 +1,12 @@
 //! Desktop-update pieces the Python test audit found untested, against
 //! `vectors/generate_small_vectors.py`: draft validation and its limits, the engineering-override
-//! refusal and the persistent phase tables. The environment case sets process variables, so it
+//! refusal, the persistent phase tables and the recovery request bound. The environment case sets process variables, so it
 //! lives in this binary alone.
 
 use serde_json::{json, Value as J};
 use std::collections::BTreeSet;
 use sylvia_base::CodedResult;
+use sylvia_owner::desktop_update::recovery_service::{read_request, RecoveryLine};
 use sylvia_owner::desktop_update::{drafts, runtime, storage};
 
 fn vectors() -> J {
@@ -89,4 +90,30 @@ fn the_phase_tables_match_python() {
         .collect();
     let moves: serde_json::Map<String, J> = moves.into_iter().collect();
     sylvia_base::testing::assert_same_json(&J::Object(moves), &phases["moves"], "moves");
+}
+
+/// `recovery_line(spec)` of the generator.
+fn recovery_line(spec: &J) -> String {
+    let pad = "x".repeat(usize::try_from(spec["pad"].as_u64().unwrap()).unwrap());
+    let body = match spec["shape"].as_str().unwrap() {
+        "object" => format!("{{\"text\":\"{pad}\"}}"),
+        "array" => format!("[\"{pad}\"]"),
+        "broken" => format!("{{\"text\":\"{pad}"),
+        other => panic!("unknown shape {other}"),
+    };
+    if spec["newline"].as_bool().unwrap() {
+        body + "\n"
+    } else {
+        body
+    }
+}
+
+#[test]
+fn recovery_requests_are_bounded_like_python() {
+    for case in vectors()["recovery_reads"].as_array().unwrap() {
+        let line = recovery_line(&case["spec"]);
+        assert_eq!(J::from(line.len()), case["bytes"], "{}", case["spec"]);
+        let got = outcome(read_request(RecoveryLine::Line(line)));
+        sylvia_base::testing::assert_same_json(&got, &case["result"], case["spec"].to_string());
+    }
 }

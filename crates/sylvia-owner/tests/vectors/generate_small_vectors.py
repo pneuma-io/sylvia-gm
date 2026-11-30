@@ -10,18 +10,22 @@ Run with the snapshot's own interpreter, from the repository root:
   (test_desktop_update_helper.py: unsupported_launch_override before any apply).
 - `phases`: the persistent phase set, the empty terminal phases and the allowed moves
   (test_desktop_update_states.py).
+- `recovery_reads`: `recovery_service._read` on request lines built from a recipe (padding,
+  shape, newline), around its 64 KiB bound (test_desktop_update_recovery_service.py: the size is
+  bounded before JSON decode).
 
 This script is reference tooling for the port and is retired with the Python source.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
 from pathlib import Path
 
-from sylvia_gm.application.desktop_update import drafts, runtime, storage
+from sylvia_gm.application.desktop_update import drafts, recovery_service, runtime, storage
 from sylvia_gm.application.desktop_update.manifest import UpdateError
 
 OUTPUT = Path(__file__).resolve().parent / "small_vectors.json"
@@ -99,11 +103,35 @@ def child_environment_cases():
         os.environ.update(saved)
 
 
+def recovery_line(spec):
+    """A request line from a recipe; tests/small_vectors.rs builds the same."""
+    pad = "x" * spec["pad"]
+    body = {"object": '{"text":"' + pad + '"}', "array": '["' + pad + '"]', "broken": '{"text":"' + pad}[spec["shape"]]
+    return body + ("\n" if spec["newline"] else "")
+
+
+def recovery_read_cases():
+    specs = [
+        {"pad": 0, "shape": "object", "newline": True},
+        {"pad": 65536 - 12, "shape": "object", "newline": True},  # exactly 64 KiB with its newline
+        {"pad": 65536 - 11, "shape": "object", "newline": True},  # one byte over
+        {"pad": 65536, "shape": "object", "newline": True},  # the Python test's line
+        {"pad": 4, "shape": "object", "newline": False},
+        {"pad": 4, "shape": "array", "newline": True},
+        {"pad": 4, "shape": "broken", "newline": True},
+    ]
+    for spec in specs:
+        line = recovery_line(spec)
+        yield {"spec": spec, "bytes": len(line.encode()),
+               "result": outcome(lambda: recovery_service._read(io.StringIO(line)) is not None)}
+
+
 def main() -> None:
     vectors = {
         "python": sys.version.split()[0],
         "drafts": list(drafts_cases()),
         "child_environment": list(child_environment_cases()),
+        "recovery_reads": list(recovery_read_cases()),
         "phases": {
             "persistent": sorted(phase.value for phase in storage.PHASES),
             "empty_terminal": sorted(phase.value for phase in storage.EMPTY_TERMINAL_PHASES),
