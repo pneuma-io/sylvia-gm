@@ -6,6 +6,9 @@ const { chromium } = require('playwright');
 const backend = process.env.SYLVIA_TEST_WEBUI_BACKEND;
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const privateMode = process.env.SYLVIA_TEST_WEBUI_PRIVATE === '1';
+// The seeded campaign: `lite` in tests/test_weekend_candidate.py; the Rust host's browser
+// session (crates/sylvia-compare/browser) names the SRD Lite campaign it starts.
+const campaignId = process.env.SYLVIA_TEST_CAMPAIGN_ID || 'lite';
 
 test('actual Lite panels, Settings, separate drafts and reopen at desktop and phone sizes', async () => {
   const browser = await chromium.launch({ headless: true, channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
@@ -39,7 +42,7 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
           if (new URL(response.url()).pathname !== '/api/command') return false;
           return response.request().postDataJSON()?.method === 'campaign_panels';
         }, { timeout: 60000 });
-        await page.locator('#home-recent [data-home-campaign-id="lite"]').click();
+        await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
         const panelsResponse = await initialPanels;
         assert.equal(panelsResponse.status(), 200);
         assert.equal((await panelsResponse.json()).ok, true);
@@ -93,7 +96,7 @@ test('actual Lite panels, Settings, separate drafts and reopen at desktop and ph
         assert.equal(await page.locator('#ooc-input').inputValue(), oocDraft);
         await page.getByRole('button', { name: 'Reload / reconnect', exact: true }).click();
         await page.locator('#home-view').waitFor({ state: 'visible' });
-        await page.locator('#home-recent [data-home-campaign-id="lite"]').click();
+        await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
         await page.waitForFunction(() => !document.getElementById('player-input').disabled);
         assert.equal(await page.locator('#player-input').inputValue(), playDraft);
         assert.equal(await page.locator('#ooc-input').inputValue(), oocDraft);
