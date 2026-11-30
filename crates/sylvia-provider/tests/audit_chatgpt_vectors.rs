@@ -251,9 +251,10 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     std::fs::create_dir_all(&runtime).unwrap();
     let executable = runtime.join(if cfg!(windows) { "codex.exe" } else { "codex" });
     std::fs::copy(std::env::current_exe().unwrap(), &executable).unwrap();
-    // `missing_runtime`: an executable that does not exist (a boot failure).
+    // `missing_runtime`: an executable that does not exist (a boot failure; `.exe` on every
+    // platform, so Windows and Linux both try to start it, as Python does).
     let executable =
-        if case["missing_runtime"] == json!(true) { runtime.join("missing") } else { executable };
+        if case["missing_runtime"] == json!(true) { runtime.join("missing.exe") } else { executable };
     let mut model = ModelInfo::new(
         "chatgpt_subscription/gpt-6-sol",
         "GPT-6 Sol",

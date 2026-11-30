@@ -378,7 +378,7 @@ async def run_case(case: dict, base: Path) -> dict:
     info = ModelInfo(id="chatgpt_subscription/gpt-6-sol", name="GPT-6 Sol", provider_name="ChatGPT",
                      provider_key="chatgpt_subscription", provider_mode="subscription",
                      transport="codex_app_server", max_output_tokens=None)
-    executable = home.parent / "runtime" / "missing" if case.get("missing_runtime") else Path(sys.executable)
+    executable = home.parent / "runtime" / "missing.exe" if case.get("missing_runtime") else Path(sys.executable)
     provider = _chatgpt.ChatGPTProvider(home, info, executable=executable)
     # The Python tests set the configured figures on the provider's model after construction.
     for field, value in case.get("model", {}).items():

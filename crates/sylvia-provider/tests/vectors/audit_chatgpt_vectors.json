@@ -22954,7 +22954,7 @@
      "response": null,
      "error": [
       "ProviderConnectionError",
-      "Install the Codex runtime before connecting ChatGPT."
+      "The Codex runtime could not be started."
      ],
      "kept": 0,
      "figures": {
