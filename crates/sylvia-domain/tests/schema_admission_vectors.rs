@@ -147,6 +147,50 @@ fn schema_admission_matches_python() {
     );
 }
 
+/// The generator's `EXPLICIT` schemas: listed values from the Python tests (duplicate items in a
+/// bounded unique list; the schema-subset example; an undeclared keyword; a non-text description).
+#[test]
+fn explicit_schemas_match_python() {
+    let vectors = vectors();
+    let participants = ["p-1", "p-2"];
+    let mut failures = Vec::new();
+    let mut issues = Vec::new();
+    for case in vectors["explicit"].as_array().unwrap() {
+        let schema = case["schema"].as_object().unwrap();
+        let admitted = outcome(validate_json_schema(schema, "Schema"));
+        if admitted != case["admission"] {
+            failures
+                .push(format!("admission {}: python {}, rust {admitted}", case["schema"], case["admission"]));
+            continue;
+        }
+        for check in case["checks"].as_array().unwrap() {
+            let value = check["value"].as_object().unwrap();
+            for (field, actual) in [
+                ("parameters", outcome(validate_parameters(value, schema))),
+                ("json_value", outcome(validate_json_value(&check["value"], schema, "Value"))),
+                ("references", outcome(validate_references(value, schema, &participants))),
+            ] {
+                if actual != check[field] {
+                    failures.push(format!(
+                        "{field} on {}: python {}, rust {actual}",
+                        check["value"], check[field]
+                    ));
+                }
+                for issue in
+                    actual.get(4).and_then(|row| row["validation_issues"].as_array()).into_iter().flatten()
+                {
+                    issues.push(issue["kind"].as_str().unwrap_or_default().to_owned());
+                }
+            }
+        }
+    }
+    assert_eq!(vectors["explicit"].as_array().unwrap().len(), 5);
+    assert!(failures.is_empty(), "{} differ: {failures:#?}", failures.len());
+    for kind in ["too_few_items", "duplicate_items", "too_many_items"] {
+        assert!(issues.iter().any(|issue| issue == kind), "no {kind} issue recorded");
+    }
+}
+
 #[test]
 fn rejection_constructors_match_python() {
     let vectors = vectors();

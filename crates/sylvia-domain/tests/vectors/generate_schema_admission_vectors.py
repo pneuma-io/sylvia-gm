@@ -6,7 +6,8 @@ Run with the snapshot's own interpreter, from the repository root:
 
 Schemas: every tool parameter, participant artifact and starting-state schema of the shipped
 packages (read from the Python owner's startup recording), mutations of them, and synthetic
-schemas for nullable types, allOf, if/then and contains. For each it records Python's
+schemas for nullable types, allOf, if/then and contains, plus `EXPLICIT` schemas with listed
+values (no random draws, so they never shift the seeded cases). For each it records Python's
 validate_json_schema outcome, and for admitted schemas the outcomes of validate_parameters,
 validate_json_value and validate_references on generated values. An outcome is ["ok"] or the
 exception class, code, message, diagnostics and MechanicsRejected fields.
@@ -32,6 +33,7 @@ from sylvia_gm.application.schema_admission import (  # noqa: E402
     validate_references,
 )
 from sylvia_gm.domain.authority import thaw_json_value  # noqa: E402
+from sylvia_gm.domain.content_definitions import SCHEMA_SUBSET_EXAMPLE  # noqa: E402
 from sylvia_gm.domain.errors import _NAMED_INPUT, MechanicsRejected, RulesetPreconditionRejected  # noqa: E402
 
 OUTPUT = Path(__file__).with_name("schema_admission_vectors.json")
@@ -112,6 +114,31 @@ SYNTHETIC = [
     {"type": "object", "allOf": []},
 ]
 
+# Listed schemas and values from the Python tests (lane 1 test audit, LANE1-1 and LANE1-3):
+# test_alpha_f3_package_execution's bounded unique reference list (empty, duplicate, over-bound,
+# and accepted lists) and test_runtime_content_definitions' schema-subset example, with an
+# undeclared keyword and with a mapping as a property description.
+WITNESSES = {
+    "type": "object",
+    "properties": {
+        "steps": {"type": "integer", "minimum": 1},
+        "witnesses": {"type": "array", "items": {"type": "string", "x-sylvia-gm-reference": "entity"},
+                      "minItems": 1, "maxItems": 2, "uniqueItems": True},
+    },
+    "required": ["steps"],
+    "additionalProperties": False,
+}
+EXPLICIT = [
+    (WITNESSES, [{"steps": 1, "witnesses": []}, {"steps": 1, "witnesses": ["entity-a", "entity-a"]},
+                 {"steps": 1, "witnesses": ["entity-a", "entity-b", "entity-c"]},
+                 {"steps": 1, "witnesses": ["entity-a"]}, {"steps": 1, "witnesses": ["entity-a", "entity-b"]},
+                 {"steps": 1, "witnesses": ["entity-a", "entity-b", "entity-a"]}]),
+    (SCHEMA_SUBSET_EXAMPLE, [{"name": "Ari"}, {"name": ""}, {}, {"name": "Ari", "age": 3}]),
+    ({**SCHEMA_SUBSET_EXAMPLE, "patternProperties": {}}, []),
+    ({"type": "object", "properties": {"name": {"type": "string", "description": {"invented": True}}}}, []),
+    ({"type": "object", "properties": {"name": {"type": "string", "description": ["x"]}}}, []),
+]
+
 JUNK = [None, True, False, 0, 1, -1, 2, 3, 4, 5, 9, 10, 1.0, 2.5, -1.5, 2**53, 2**63, "", "x", "xx", "xxxx", "\u00e9\u00e9",
         "p-1", "p-2", "stranger", [], [3], [3, 3], [3, 4], [1, 2, 3, 4, 5], ["a"], ["p-1", "stranger"], {}, {"k": 1}]
 
@@ -178,6 +205,20 @@ def main() -> None:
                     })
                 case["checks"] = checks
             cases.append(case)
+    explicit = []
+    for schema, values in EXPLICIT:
+        admitted = outcome(lambda: validate_json_schema(schema, label="Schema"))
+        case = {"schema": schema, "admission": admitted, "checks": []}
+        if admitted == ["ok"]:
+            for value in values:
+                case["checks"].append({
+                    "value": value,
+                    "parameters": outcome(lambda: validate_parameters(value, schema)),
+                    "json_value": outcome(lambda: validate_json_value(value, schema, label="Value")),
+                    "references": outcome(lambda: validate_references(value, schema,
+                                                                      participant_ids={"p-1", "p-2"})),
+                })
+        explicit.append(case)
     reasons = [[], ["ok"], ["Range is too far"], ["dup", "dup"], [" padded"], [""], ["x" * 500], ["x" * 501],
                ["line\nbreak"], ["\u00e9" * 500]]
     rejections = []
@@ -220,6 +261,7 @@ def main() -> None:
         "python": sys.version.split()[0],
         "synthetic": SYNTHETIC,
         "cases": cases,
+        "explicit": explicit,
         "rejections": rejections,
         "named_inputs": named_inputs,
         "named_input_blockers": blockers,
