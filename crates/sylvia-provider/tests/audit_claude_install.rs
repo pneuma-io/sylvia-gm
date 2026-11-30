@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::claude_install::{
     release_platform_for, verify_manifest, ClaudeInstaller, InstallState, InstallSystem, RELEASES,
+    SIGNING_KEY,
 };
 use sylvia_provider::claude_runtime::MINIMUM_VERSION_TEXT;
 use sylvia_provider::http::{Piece, ScriptedReply, ScriptedTransport};
@@ -127,7 +128,11 @@ fn the_status_reports_a_download_and_cancel_stops_it() {
         .map(|entries| entries.map(|entry| entry.unwrap().path()).collect())
         .unwrap_or_default();
     assert!(left.is_empty(), "nothing installed: {left:?}");
-    assert!(transport.requests().iter().all(|request| request.url.starts_with(RELEASES)));
+    // Only the published addresses: the release folder and, on Linux, the signing key.
+    assert!(transport
+        .requests()
+        .iter()
+        .all(|request| request.url.starts_with(RELEASES) || request.url == SIGNING_KEY));
     std::fs::remove_dir_all(&home).unwrap();
 }
 
