@@ -43,3 +43,44 @@ async fn one_campaigns_lane_and_work_do_not_hold_up_another() {
         tokio::time::timeout(PROMPT, lanes.owner.acquire("campaign-isolation-a")).await.expect("released");
     drop(again);
 }
+
+/// `test_f3_transition_reservation_rejects_new_action_narration_retry_and_catalog_admission`: while
+/// a package transition is reserved, new work (an action, narration or retry: each begins campaign
+/// work) and admission (the catalog) are refused, and so is a second transition; each refusal in
+/// Python's words (`_begin_campaign_work`, `_ensure_campaign_not_transitioning`,
+/// `_reserve_campaign_transition`). Released, the campaign takes work again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reserved_transition_refuses_new_work_admission_and_another_transition() {
+    let lanes = OwnerLanes::default();
+    let transition = lanes.work.reserve_transition("campaign-transition").await.expect("idle");
+    let refusal = |error: sylvia_store::StoreError| {
+        let coded = error.rejection().expect("a refusal");
+        (coded.code, coded.message)
+    };
+    let work = lanes.work.begin("campaign-transition", active).await.map(drop).unwrap_err();
+    assert_eq!(
+        refusal(work),
+        (
+            "package_transition_in_progress".to_owned(),
+            "Campaign package transition blocks new work".to_owned()
+        )
+    );
+    let admission = lanes.work.ensure_not_transitioning("campaign-transition").unwrap_err();
+    assert_eq!(
+        refusal(admission),
+        (
+            "package_transition_in_progress".to_owned(),
+            "Campaign package transition blocks admission".to_owned()
+        )
+    );
+    let again = lanes.work.reserve_transition("campaign-transition").await.map(drop).unwrap_err();
+    assert_eq!(
+        refusal(again),
+        ("command_rejected".to_owned(), "Campaign package transition is already in progress".to_owned())
+    );
+    // Another campaign is not held up.
+    drop(lanes.work.begin("campaign-elsewhere", active).await.expect("another campaign works"));
+    drop(transition);
+    drop(lanes.work.begin("campaign-transition", active).await.expect("released"));
+    lanes.work.ensure_not_transitioning("campaign-transition").expect("released");
+}

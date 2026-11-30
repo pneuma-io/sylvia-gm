@@ -204,6 +204,182 @@
    }
   },
   {
+   "name": "refs_untouched",
+   "base": "refs",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON"
+   ],
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
+   "name": "dm-riichi_reference_tool_name",
+   "base": "refs",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_session_messages SET content_json = json_set(content_json, '$.safe_payload.tool_name', json('\"invented\"')) WHERE session_id = 'dm-riichi' AND canonical_sequence = (SELECT MIN(sequence) FROM canonical_events WHERE campaign_id = 'riichi' AND event_type = 'tool_call')"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "dm-riichi_reference_package_sha256",
+   "base": "refs",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_session_messages SET content_json = json_set(content_json, '$.safe_payload.package_sha256', json('\"0000000000000000000000000000000000000000000000000000000000000000\"')) WHERE session_id = 'dm-riichi' AND canonical_sequence = (SELECT MIN(sequence) FROM canonical_events WHERE campaign_id = 'riichi' AND event_type = 'tool_call')"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "dm-riichi_reference_visibility",
+   "base": "refs",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_session_messages SET content_json = json_set(content_json, '$.visibility', json('\"internal\"')) WHERE session_id = 'dm-riichi' AND canonical_sequence = (SELECT MIN(sequence) FROM canonical_events WHERE campaign_id = 'riichi' AND event_type = 'tool_call')"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "dm-riichi_reference_parameters",
+   "base": "refs",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_session_messages SET content_json = json_set(content_json, '$.safe_payload.parameters', json('{\"player\": \"someone-else\"}')) WHERE session_id = 'dm-riichi' AND canonical_sequence = (SELECT MIN(sequence) FROM canonical_events WHERE campaign_id = 'riichi' AND event_type = 'tool_call')"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "dm-clock_reference_parameters",
+   "base": "refs",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_session_messages SET content_json = json_set(content_json, '$.safe_payload.parameters', json('{}')) WHERE session_id = 'dm-clock' AND canonical_sequence = (SELECT MIN(sequence) FROM canonical_events WHERE campaign_id = 'campaign' AND event_type = 'tool_call')"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_old_lock_id",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.old_lock_id', json('\"wrong-old-lock\"')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_new_lock_id",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.new_lock_id', json('\"wrong-new-lock\"')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_resulting_revision",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.resulting_revision', json('999')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_status",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.status', json('\"failed\"')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_campaign_id",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.campaign_id', json('\"wrong-campaign\"')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_activation_id",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.activation_id', json('\"wrong-activation\"')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activation_result_payload_sha256",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE package_activations SET result_json = json_set(result_json, '$.payload_sha256', json('\"0000000000000000000000000000000000000000000000000000000000000000\"')) WHERE activation_id = 'activation-f3'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved package records failed an integrity check"
+   }
+  },
+  {
+   "name": "activated_untouched",
+   "base": "activated",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON"
+   ],
+   "outcome": {
+    "ok": null
+   }
+  },
+  {
    "name": "action_pin_lock_swap",
    "base": "story",
    "sql": [

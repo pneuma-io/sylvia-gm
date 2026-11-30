@@ -36,6 +36,8 @@ BASES = {
     "story": HERE / "session_pages" / "seed.sqlite3.gz",
     # A No Ruleset campaign confirmed, begun and completed, and a confirmed interview campaign.
     "constructed": HERE / "campaigns" / "seed.sqlite3.gz",
+    # Two committed activations, from the owner's activation runs (`versioned`'s final database).
+    "activated": HERE.parents[2] / "sylvia-app" / "tests" / "vectors" / "activation" / "versioned" / "final.sqlite3.gz",
 }
 
 
@@ -128,6 +130,80 @@ def lifecycle_base(folder: Path, name: str, kinds: tuple[str, ...]) -> bytes:
     connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     connection.close()
     return path.read_bytes()
+
+
+def refs_base(folder: Path) -> bytes:
+    """`tests/test_private_session_reopen.py`'s two profiles in one (written as
+    `stored_authority/refs.sqlite3.gz`): the Riichi table with its private `start_game` call
+    referenced from the GM session `dm-riichi` (its parameters withheld), and the clockwork campaign
+    with its public `advance` call referenced from `dm-clock` (its parameters kept)."""
+    sys.path.insert(0, str(HERE.parents[3]))
+    import yaml
+    from sylvia_gm.application.authority import ActionCommand, AuthorityOwner, CampaignCreate
+    from sylvia_gm.domain.authority import (
+        CanonicalEventType, Participant, ParticipantValidationStatus, WriterRole,
+    )
+    from tests.test_alpha_f4_generic_sessions import _clockwork_campaign
+    from tests.test_riichi_mahjong import NS, Table, compile_ruleset_source, materialize_package_archive, source
+
+    path = folder / "refs" / "authority.sqlite3"
+    path.parent.mkdir()
+    with AuthorityOwner.open(path, "riichi-test") as owner:  # `Table` acts as the fixture's owner
+        # The `table` fixture's campaign, as it builds it.
+        compiled = compile_ruleset_source(yaml.safe_dump(source()).encode())
+        with materialize_package_archive((compiled.draft,)) as artifact:
+            manifest = artifact.manifest
+            schema = manifest.participant_artifacts[0]
+            candidate = owner.install_package_archive(artifact.archive, install_id="riichi")
+        owner.create_campaign(CampaignCreate(
+            campaign_id="riichi", display_name="Riichi Mahjong", writer=WriterRole.DM,
+            package_lock=candidate.package_lock, turn_id="turn",
+            participants=(Participant(
+                participant_id="you", kind="player", package_id=NS, package_version=manifest.version,
+                data={"name": "You", "control": "player"}, package_sha256=manifest.content_sha256,
+                schema_id=schema.schema_id, schema_sha256=schema.schema_sha256,
+                validation_status=ParticipantValidationStatus.VALIDATED),),
+        ))
+        table = Table(owner)
+        owner.create_agent_session(campaign_id="riichi", role=WriterRole.DM, provider_id="fixture",
+                                   model_id="fixture", session_id="dm-riichi")
+        # The wall's shuffle uses `secrets.SystemRandom`; a seeded stand-in makes the base the same
+        # each run (the tiles do not matter to these cases, only the references).
+        import random
+        import types
+        from sylvia_gm.runtime import _effect_executor
+        real_secrets = _effect_executor.secrets
+        _effect_executor.secrets = types.SimpleNamespace(SystemRandom=lambda: random.Random(20261201))
+        try:
+            table.act("start_game", {"player": "you", "match_format": "east_only"})
+        finally:
+            _effect_executor.secrets = real_secrets
+        owner.append_session_canonical_references(
+            "dm-riichi", owner.canonical_replay("riichi", acknowledged_sequence=0).canonical)
+        # `test_public_tool_reference_cannot_omit_its_parameters`'s campaign.
+        _clockwork_campaign(owner, campaign_id="campaign", writer=WriterRole.DM, turn_id="turn", calls=[])
+        owner.create_agent_session(campaign_id="campaign", role=WriterRole.DM, provider_id="fixture",
+                                   model_id="fixture", session_id="dm-clock")
+        package = owner.current_package_lock("campaign").package_lock.entries[0]
+        owner.execute_action(ActionCommand(
+            campaign_id="campaign", action_id="advance", idempotency_key="advance", owner_id="riichi-test",
+            writer=WriterRole.DM, expected_revision=0, turn_id="turn", package_id=package.package_id,
+            tool_name="advance", parameters={"steps": 4}))
+        owner.append_session_canonical_references(
+            "dm-clock", owner.canonical_replay("campaign", acknowledged_sequence=0).canonical)
+        assert CanonicalEventType.TOOL_CALL
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    connection.close()
+    return path.read_bytes()
+
+
+def reference_edit(session: str, campaign: str, path: str, value: str) -> dict[str, object]:
+    """A tool-call reference of `session` edited at `path` (a SQLite JSON path) to `value` (JSON)."""
+    return {"name": f"{session}_reference_{path.rsplit('.', 1)[-1]}", "base": "refs", "sql": [
+        f"UPDATE agent_session_messages SET content_json = json_set(content_json, '{path}', json('{value}')) "
+        f"WHERE session_id = '{session}' AND canonical_sequence = (SELECT MIN(sequence) FROM canonical_events "
+        f"WHERE campaign_id = '{campaign}' AND event_type = 'tool_call')"]}
 
 
 def failed_base(folder: Path) -> bytes:
@@ -582,6 +658,24 @@ CASES: list[dict[str, object]] = [
         "UPDATE campaigns SET lock_hash = '[]' WHERE campaign_id = 'campaign-story'"]},
     # `test_actions_persist_exact_historical_package_pin_and_reject_lock_swap`: the campaign's
     # lock swapped to another version while its action keeps the old pin.
+    # `tests/test_private_session_reopen.py`: a private tool reference keeps its withheld
+    # parameters and is still bound to its event; a public one cannot drop its parameters.
+    {"name": "refs_untouched", "base": "refs", "sql": []},
+    reference_edit("dm-riichi", "riichi", "$.safe_payload.tool_name", '"invented"'),
+    reference_edit("dm-riichi", "riichi", "$.safe_payload.package_sha256", '"' + "0" * 64 + '"'),
+    reference_edit("dm-riichi", "riichi", "$.visibility", '"internal"'),
+    reference_edit("dm-riichi", "riichi", "$.safe_payload.parameters", '{"player": "someone-else"}'),
+    reference_edit("dm-clock", "campaign", "$.safe_payload.parameters", "{}"),
+    # `test_f3_startup_rejects_each_strict_canonical_activation_result_disagreement`: a committed
+    # activation's result disagreeing with its row in any one field.
+    *({"name": f"activation_result_{field}", "base": "activated", "sql": [
+        f"UPDATE package_activations SET result_json = json_set(result_json, '$.{field}', json('{value}')) "
+        "WHERE activation_id = 'activation-f3'"]}
+      for field, value in (("old_lock_id", '"wrong-old-lock"'), ("new_lock_id", '"wrong-new-lock"'),
+                           ("resulting_revision", "999"), ("status", '"failed"'),
+                           ("campaign_id", '"wrong-campaign"'), ("activation_id", '"wrong-activation"'),
+                           ("payload_sha256", '"' + "0" * 64 + '"'))),
+    {"name": "activated_untouched", "base": "activated", "sql": []},
     {"name": "action_pin_lock_swap", "base": "story", "sql": [
         "UPDATE campaign_package_memberships SET version = '2.0.0', sha256 = '" + "c" * 64
         + "' WHERE campaign_id = 'campaign-story'",
@@ -1023,6 +1117,8 @@ def main() -> None:
         bases = {name: gzip.decompress(path.read_bytes()) for name, path in BASES.items()}
         bases["children"] = children_base(Path(scratch))
         (OUT / "children.sqlite3.gz").write_bytes(gzip.compress(bases["children"], mtime=0))
+        bases["refs"] = refs_base(Path(scratch))
+        (OUT / "refs.sqlite3.gz").write_bytes(gzip.compress(bases["refs"], mtime=0))
         bases["failed"] = failed_base(Path(scratch))
         (OUT / "failed.sqlite3.gz").write_bytes(gzip.compress(bases["failed"], mtime=0))
         bases["cast"] = cast_base(Path(scratch))

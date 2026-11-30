@@ -241,6 +241,16 @@ PHASES: list[dict[str, object]] = [
         {"op": "bind", "attempt": "aq", "action": "act4"},
         {"op": "interrupt", "attempt": "aq"},
         {"op": "interruptions"},
+        # `test_normal_attempt_identity_with_canonical_output_rejects_after_restart`: an attempt whose
+        # saved narration starts at ordinal 1 (as the test's `append_narration_segment(ordinal=1)`
+        # leaves it) cannot start: its stored chronology is invalid, and nothing is registered.
+        {"op": "sql", "query": "INSERT INTO canonical_events (campaign_id, sequence, event_type, turn_id, action_id, "
+                               "safe_payload_json, visibility, attempt_id, attempt_ordinal) SELECT 'campaign', "
+                               "MAX(sequence) + 1, 'talk', 'turn', NULL, "
+                               "'{\"text\":\"Synthetic noncontiguous chronology.\"}', 'player_safe', 'ax', 1 "
+                               "FROM canonical_events WHERE campaign_id = 'campaign'"},
+        {"op": "start", "attempt": "ax"},
+        {"op": "status", "attempt": "ax"},
     ]},
 ]
 
