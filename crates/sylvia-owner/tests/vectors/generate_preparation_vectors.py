@@ -21,6 +21,7 @@ and is retired with the Python source.
 from __future__ import annotations
 
 import base64
+import os
 import hashlib
 import io
 import json
@@ -192,6 +193,17 @@ def base_tree(*, live_extra=(), new_extra=("licenses/NEW-NOTICE.md",), new_drop=
     return tree
 
 
+def make_alias(link, target):
+    """A directory alias, as test_desktop_update_path_safety.py makes one: a junction on Windows, a
+    symbolic link elsewhere."""
+    target.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import subprocess
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, check=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 def outcome(call):
     try:
         return {"ok": call()}
@@ -283,6 +295,15 @@ def run(scenario):
                 result = {"ok": None}
             elif name == "files":
                 result = {"ok": listing(folder)}
+            elif name == "alias":
+                make_alias(folder / op["link"], folder / op["target"])
+                result = {"ok": None}
+            elif name == "hard_link":
+                link = folder / op["link"]
+                if link.exists():
+                    link.unlink()
+                os.link(folder / op["source"], link)
+                result = {"ok": None}
             elif name == "new":
                 def make():
                     state["prepared"] = PreparedUpdate(
@@ -799,6 +820,25 @@ def scenarios():
                                                "target": f"{stage}/rollback-restart.json", "exact": True}]},
                    {"op": "recovery_retry", "identity": old_identity}, {"op": "files"}, {"op": "clear_faults"},
                    {"op": "recovery_retry", "identity": old_identity}, {"op": "files"}]}
+
+    # test_desktop_update_path_safety.py: an added file whose new parent folder is an alias is refused
+    # before anything is created outside.
+    aliased = base_tree(new_extra=("licenses/NEW-NOTICE.md", "z-added/newdir/fixture.exe"))
+    aliased["outside/sentinel"] = b"unchanged"
+    yield {"name": "fault: an added file under an aliased parent is refused", "tree": encoded(aliased),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "alias", "link": "app/z-added", "target": "outside"},
+                   {"op": "apply"}, {"op": "files"}]}
+    # test_desktop_update_preparation.py and test_desktop_update_checkpoint.py: the data ownership lock
+    # hard-linked to another file is refused before apply or a restore writes to it.
+    lock = "app/isolated-data/authority.sqlite3.authority-owner.owner.lock"
+    foreign = {**base_tree(), "other-owned-empty-file": b""}
+    yield {"name": "fault: an aliased data ownership lock refuses apply", "tree": encoded(foreign),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "hard_link", "source": "other-owned-empty-file", "link": lock},
+                   {"op": "apply"}, {"op": "files"}]}
+    yield {"name": "fault: an aliased data ownership lock refuses a restore", "tree": encoded(foreign),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   {"op": "write", "path": database, "b64": b64(NEWER_DATABASE)}, {"op": "recovery_new"},
+                   {"op": "hard_link", "source": "other-owned-empty-file", "link": lock}, restore, {"op": "files"}]}
 
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))

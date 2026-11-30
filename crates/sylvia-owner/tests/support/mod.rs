@@ -352,3 +352,24 @@ impl FaultSteps {
         json!({"ok": null})
     }
 }
+
+/// A directory alias, as the Python generator makes one: a junction on Windows (`mklink /J`), a
+/// symbolic link elsewhere.
+pub fn make_alias(link: &Path, target: &Path) {
+    std::fs::create_dir_all(target).unwrap();
+    #[cfg(windows)]
+    {
+        // `mklink` takes only backslashes.
+        let native = |path: &Path| path.to_string_lossy().replace('/', "\\");
+        let status = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(native(link))
+            .arg(native(target))
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success(), "could not make a junction at {}", link.display());
+    }
+    #[cfg(not(windows))]
+    std::os::unix::fs::symlink(target, link).unwrap();
+}

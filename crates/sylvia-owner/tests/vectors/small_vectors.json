@@ -422,6 +422,37 @@
    }
   }
  },
+ "path_safety": {
+  "mkdir through an alias": {
+   "error": [
+    "unsafe_staging",
+    "The update staging folder is unsafe."
+   ]
+  },
+  "copy through an alias": {
+   "error": [
+    "unsafe_staging",
+    "The update staging folder is unsafe."
+   ]
+  },
+  "outside afterwards": [
+   "sentinel"
+  ],
+  "nested owned folder": [
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   }
+  ],
+  "relative path": {
+   "error": [
+    "unsafe_staging",
+    "An absolute update-owned folder is required."
+   ]
+  }
+ },
  "phases": {
   "persistent": [
    "applying",

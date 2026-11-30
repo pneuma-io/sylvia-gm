@@ -5,6 +5,7 @@
 
 use serde_json::{json, Value as J};
 use std::collections::BTreeSet;
+use std::path::Path;
 use sylvia_base::CodedResult;
 use sylvia_owner::desktop_update::recovery_service::{read_request, RecoveryLine};
 use sylvia_owner::desktop_update::{drafts, runtime, storage};
@@ -123,6 +124,68 @@ fn a_failed_draft_write_keeps_the_previous_snapshot_like_python() {
     };
     sylvia_base::testing::assert_same_json(&failed, &case["failed"], "failed");
     sylvia_base::testing::assert_same_json(&saved(store.load()), &case["loaded"], "loaded");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// `ensure_directory` and the payload copy through a real directory alias, nested and relative paths.
+#[test]
+fn paths_through_an_alias_are_refused_like_python() {
+    use sylvia_owner::desktop_update::manifest::PayloadFile;
+    use sylvia_owner::desktop_update::replacement::copy_file;
+    use sylvia_owner::desktop_update::storage::ensure_directory;
+    let case = &vectors()["path_safety"];
+    let folder = std::env::temp_dir().join(format!("sylvia-path-safety-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    // Resolved like Python's `resolve()`, without Windows' `\\?\` prefix the owner never receives.
+    let resolved = folder.canonicalize().unwrap().to_string_lossy().into_owned();
+    let folder = std::path::PathBuf::from(resolved.strip_prefix(r"\\?\").unwrap_or(&resolved));
+    let outside = folder.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("sentinel"), b"unchanged").unwrap();
+    let link = folder.join("alias");
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(&outside)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+    #[cfg(not(windows))]
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    let unit = |result: CodedResult<()>| match result {
+        Ok(()) => json!({"ok": null}),
+        Err(error) => json!({"error": [error.code, error.message]}),
+    };
+    let same = |got: J, key: &str| sylvia_base::testing::assert_same_json(&got, &case[key], key);
+    same(unit(ensure_directory(&link.join("newdir").join("nested"))), "mkdir through an alias");
+    std::fs::write(folder.join("source"), b"inert payload").unwrap();
+    let row = PayloadFile {
+        path: "copied".into(),
+        size: 13,
+        sha256: sylvia_base::hash::sha256_hex(b"inert payload"),
+    };
+    same(
+        unit(copy_file(&folder.join("source"), &link.join("newdir").join("copied"), &row)),
+        "copy through an alias",
+    );
+    let mut names: Vec<String> = std::fs::read_dir(&outside)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    same(json!(names), "outside afterwards");
+    let nested = folder.join("owned").join("nested");
+    same(json!([unit(ensure_directory(&nested)), unit(ensure_directory(&nested))]), "nested owned folder");
+    same(unit(ensure_directory(Path::new("relative-unsafe"))), "relative path");
+    #[cfg(windows)]
+    let _ = std::fs::remove_dir(&link);
+    #[cfg(not(windows))]
+    let _ = std::fs::remove_file(&link);
     let _ = std::fs::remove_dir_all(&folder);
 }
 

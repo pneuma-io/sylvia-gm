@@ -81,6 +81,19 @@ fn run(scenario: &J, index: usize) -> J {
             "fault" => faults.arm(op, &root),
             "clear_faults" => faults.clear(),
             "files" => json!({"ok": listing(&root)}),
+            "alias" => {
+                support::make_alias(
+                    &root.join(op["link"].as_str().unwrap()),
+                    &root.join(op["target"].as_str().unwrap()),
+                );
+                json!({"ok": null})
+            }
+            "hard_link" => {
+                let link = root.join(op["link"].as_str().unwrap());
+                let _ = std::fs::remove_file(&link);
+                std::fs::hard_link(root.join(op["source"].as_str().unwrap()), &link).unwrap();
+                json!({"ok": null})
+            }
             "new" => {
                 let data_root = match op.get("data").and_then(J::as_str) {
                     Some(other) => live.join(other),
