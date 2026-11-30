@@ -90,19 +90,16 @@ remain required. Compact uploads retain summaries, JUnit, manifests, timing and 
 reproducible scratch databases, caches and environments stay outside uploaded diagnostics.
 
 Release builds also require an external plain-text literal-name list. Run
-`python scripts/check_release_identity.py --forbidden-name-file EXTERNAL_FILE` against the
+`python scripts/release/check_release.py source --forbidden-name-file EXTERNAL_FILE` against the
 selected source. The external exact regression module and list are retained with the
 delivery evidence. They must stay outside public source; the repository's synthetic-token
 test is not an equivalent literal-zero check. The release builder requires this external
 gate before compiling and binds source inputs plus installer/ZIP hashes in its manifests.
 
-`uv run --locked --all-extras python scripts/build_windows_prerelease.py` requires
-`--dependency-notices-sha256 SHA256` and `--forbidden-name-file EXTERNAL_FILE`. Run it from
-the clean committed source selected for qualification. It uses the normal optimized release
-profile and fresh invocation-owned output directories. Successful invocations remove only
-their own disposable work after copying/verifying final artifacts; failed work is retained.
-Set process-local `SYLVIA_KEEP_OWNER_BUILD=1` when build intermediates are needed as evidence.
-This mechanism never sweeps older builds, another live invocation, user databases or profiles.
+From 0.4.2 the release build is `scripts/release/build_release.py` (Windows and Linux), which
+requires `--forbidden-name-file EXTERNAL_FILE`, refuses a dirty checkout, builds into a fresh work
+folder that it removes on success (`--keep-work` keeps it), and runs the release payload checks
+over its result. [The Rust release build](rust-port/release-build.md) describes it.
 
 Final Windows checks must cover installed/portable coexistence, same-dataset refusal,
 save/reopen, portable folder movement and updates, required notice delivery, and credential
