@@ -2,7 +2,7 @@
 
 Run with the snapshot's own interpreter, from the repository root, after
 `crates/sylvia-store/tests/vectors/generate_archive_validation_runs.py` (its archives are the
-sources) and `generate_purge_runs.py` (its final database is a base):
+sources) and `generate_purge_runs.py` (its `purged.sqlite3.gz` is a base):
 
     .venv/Scripts/python.exe -B crates/sylvia-app/tests/vectors/generate_recovery_runs.py
 
@@ -21,7 +21,7 @@ storage roots:
   refused for the manifest files still naming them) and the recovered campaign without blobs
   trashed, purged and recovered again.
 - `damaged`: every damaged archive of the archive validation vectors, recovered from a file.
-- `purged` (the purge run's final database, where the story campaign was purged): the story
+- `purged` (the purge run's database with every campaign purged, `purge/purged.sqlite3.gz`): the story
   archive recovered with a fault before the commit, then with a fault after it (the receipt
   resolves the lost acknowledgement), then replayed.
 
@@ -64,7 +64,7 @@ VALIDATION = STORE_VECTORS / "archive_validation"
 BASES = {
     "fresh": STORE_VECTORS / "packages" / "seed_fresh.sqlite3.gz",
     "damaged": STORE_VECTORS / "packages" / "seed_fresh.sqlite3.gz",
-    "purged": HERE / "purge" / "purge_runs.sqlite3.gz",
+    "purged": HERE / "purge" / "purged.sqlite3.gz",
 }
 EXPORTED = ("story_exported", "clockwork_exported", "plain_exported", "workshop_exported")
 

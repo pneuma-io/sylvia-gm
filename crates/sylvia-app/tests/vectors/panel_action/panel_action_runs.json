@@ -4567,6 +4567,194 @@
      }
     },
     {
+     "name": "the checks with True in the destination",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 1,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          true,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 1,
+       "results": [
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "True in the destination",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "boolean-True",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        true,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_invalid",
+      "message": "Panel action selection is invalid"
+     }
+    },
+    {
+     "name": "its receipt with True",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "boolean-True",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        true,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
+     "name": "the checks with False in the destination",
+     "request": {
+      "op": "availability",
+      "campaign_id": "campaign",
+      "expected_revision": 1,
+      "requests": [
+       {
+        "source": {
+         "kind": "panel",
+         "surface_id": "operations.map",
+         "action_id": "move"
+        },
+        "selection": {
+         "actor": "operator",
+         "destination": [
+          false,
+          4
+         ],
+         "map_revision": 7
+        }
+       }
+      ]
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "campaign",
+       "revision": 1,
+       "results": [
+        {
+         "available": false,
+         "reason": "Panel action selection is invalid"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "False in the destination",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "boolean-False",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        false,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "panel_action_invalid",
+      "message": "Panel action selection is invalid"
+     }
+    },
+    {
+     "name": "its receipt with False",
+     "request": {
+      "campaign_id": "campaign",
+      "session_id": "gm",
+      "operation_id": "boolean-False",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "move"
+      },
+      "selection": {
+       "actor": "operator",
+       "destination": [
+        false,
+        4
+       ],
+       "map_revision": 7
+      },
+      "confirmation": null,
+      "preview_only": false,
+      "op": "receipt"
+     },
+     "outcome": {
+      "ok": null
+     }
+    },
+    {
      "name": "a stale revision",
      "request": {
       "campaign_id": "campaign",

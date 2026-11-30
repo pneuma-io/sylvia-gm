@@ -1516,6 +1516,106 @@
    ]
   },
   {
+   "name": "damaged_staging_chunk_bytes",
+   "seed": "fresh",
+   "operations": [
+    {
+     "op": "stage_package_archive",
+     "archive": "riichi",
+     "install_id": "install-1"
+    },
+    {
+     "op": "sql",
+     "statement": "UPDATE package_staging_chunks SET data = X'00' WHERE install_id = 'install-1' AND file_order = 0 AND chunk_order = 0"
+    },
+    {
+     "op": "reopen"
+    }
+   ],
+   "outcomes": [
+    {
+     "ok": null
+    },
+    {
+     "ok": null
+    },
+    {
+     "error": "SchemaIdentityError",
+     "code": "schema_identity_mismatch",
+     "message": "Saved package records failed an integrity check"
+    }
+   ]
+  },
+  {
+   "name": "damaged_staging_oversized_chunk",
+   "seed": "fresh",
+   "operations": [
+    {
+     "op": "stage_package_archive",
+     "archive": "riichi",
+     "install_id": "install-1"
+    },
+    {
+     "op": "sql",
+     "statement": "UPDATE package_staging_chunks SET data = zeroblob(65537), chunk_sha256 = '3266304f31be278d06c3bd3eb9aa3e00c59bedec0a890de466568b0b90b0e01f' WHERE install_id = 'install-1' AND file_order = 0 AND chunk_order = 0"
+    },
+    {
+     "op": "reopen"
+    }
+   ],
+   "outcomes": [
+    {
+     "ok": null
+    },
+    {
+     "ok": null
+    },
+    {
+     "error": "SchemaIdentityError",
+     "code": "schema_identity_mismatch",
+     "message": "Saved package records failed an integrity check"
+    }
+   ]
+  },
+  {
+   "name": "damaged_staging_premature_publication",
+   "seed": "fresh",
+   "operations": [
+    {
+     "op": "stage_package_archive",
+     "archive": "riichi",
+     "install_id": "install-1"
+    },
+    {
+     "op": "sql",
+     "statement": "DELETE FROM package_staging_chunks WHERE install_id = 'install-1' AND file_order >= 1"
+    },
+    {
+     "op": "sql",
+     "statement": "UPDATE package_staging SET status = 'published' WHERE install_id = 'install-1'"
+    },
+    {
+     "op": "reopen"
+    }
+   ],
+   "outcomes": [
+    {
+     "ok": null
+    },
+    {
+     "ok": null
+    },
+    {
+     "ok": null
+    },
+    {
+     "error": "SchemaIdentityError",
+     "code": "schema_identity_mismatch",
+     "message": "Saved package records failed an integrity check"
+    }
+   ]
+  },
+  {
    "name": "damaged_blob_bytes",
    "seed": "riichi",
    "operations": [

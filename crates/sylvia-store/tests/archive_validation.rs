@@ -42,6 +42,6 @@ fn archives_validate_as_python_validates_them() {
             failures.push(format!("{name}: Rust {got}, Python {}", case["verdict"]));
         }
     }
-    assert_eq!(cases.len(), 76);
+    assert_eq!(cases.len(), 85);
     assert!(failures.is_empty(), "{} cases differ:\n{}", failures.len(), failures.join("\n"));
 }

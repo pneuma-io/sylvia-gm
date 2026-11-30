@@ -676,7 +676,7 @@ pub fn ingest_builder_sources(
             file.flush().map_err(|_| unavailable())?;
             file.sync_all().map_err(|_| unavailable())?;
         }
-        std::fs::rename(&staged, &destination_root).map_err(|_| unavailable())?;
+        crate::builder_sources::replace(&staged, &destination_root).map_err(|_| unavailable())?;
         staging = None;
         Ok(true)
     })();

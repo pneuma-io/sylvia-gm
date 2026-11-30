@@ -170,7 +170,7 @@ async fn interview_navigation_answers_as_pythons_owner() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
     let scenarios = record["scenarios"].as_array().unwrap();
-    assert_eq!(scenarios.len(), 3);
+    assert_eq!(scenarios.len(), 4);
     let mut failures = Vec::new();
     for scenario in scenarios {
         let name = scenario["name"].as_str().unwrap();

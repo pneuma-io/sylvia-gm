@@ -55,6 +55,27 @@ OOC = [
 ]
 
 
+# `tests/test_ruleless_play.py`'s own sentences: mechanics it names, and ordinary fiction it must not.
+PYTHON_TEST_TEXTS = [
+    "Roll a d20 for me.", "Make a Stealth check to slip past.", "You need to beat DC 12.",
+    "The blow deals 7 slashing damage.", "You are down to 3 hit points.",
+    "Roll initiative! Combat round one begins.", "You attack with advantage.", "You gain 50 XP and level up.",
+    "Make a check to see whether you notice the door.", "Attempt a difficult save against the poison.",
+    "Give me a Dexterity save.",
+    "The sailors roll dice on an upturned barrel and curse their luck.",
+    "Last winter's storm damaged the roof, and rain still drips into the hall.",
+    "The smugglers have the advantage of surprise and the tide.",
+    "She tells you the history of the lighthouse and checks the lamp oil.",
+    "He rolls up his sleeves and makes a careful study of the lock.",
+    "A dozen gulls wheel overhead; the 3 fishermen haul in their nets.",
+    "You make a quick check of the windows before settling in for the night.",
+    "Make a save of your progress before you sail.",
+    "She makes a check on the horses, then a careful check for loose shutters.",
+    "You make a quick check to see whether the door is locked.",
+]
+PYTHON_TEST_OOC = "There are no dice rolls or skill checks in this campaign; I'll judge it."
+
+
 def case(blocks, text):
     findings = mechanics_in_response(blocks, text)
     return {"blocks": blocks, "text": text, "findings": list(findings),
@@ -76,6 +97,13 @@ def main() -> None:
         {"kind": "narration", "spoken_words": "takes 4 damage", "text": "calm"},
     ], "ignored when blocks are given: roll a d20"))
     cases.append(case([], "Roll a d20."))
+    for text in PYTHON_TEST_TEXTS:
+        cases.append(case([{"kind": "narration", "text": text}], None))
+        cases.append(case(None, text))
+    cases.append(case([{"kind": "ooc", "text": PYTHON_TEST_OOC}], None))
+    cases.append(case([{"kind": "narration", "text": PYTHON_TEST_OOC}], None))
+    cases.append(case([{"kind": "ooc", "text": "Please roll a d20."}], None))
+    cases.append(case([{"kind": "npc_dialogue", "speaker_id": "ilse", "spoken_words": "Make a save!"}], None))
     out = Path(__file__).with_name("ruleless_mechanics_vectors.json")
     out.write_bytes((json.dumps({"cases": cases}, indent=1, ensure_ascii=False) + "\n").encode())
     print(f"wrote {out.name}: {len(cases)} cases")

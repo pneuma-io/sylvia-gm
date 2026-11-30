@@ -663,3 +663,68 @@ impl AuthorityStore {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIB: usize = 1024 * 1024;
+
+    /// One `campaign_operations` row: its identity, semantic payload and result.
+    type Operation = (String, String, Option<String>);
+
+    /// `tests/test_campaign_export_sizing.py`'s `relations` fixture: every archive table, one
+    /// campaign, and the given `campaign_operations` rows.
+    fn preflight(operations: &[Operation]) -> Result<(), String> {
+        let connection = Connection::open_in_memory().unwrap();
+        for table in TABLES {
+            let columns =
+                table.columns.iter().map(|column| format!("\"{column}\"")).collect::<Vec<_>>().join(", ");
+            connection.execute_batch(&format!("CREATE TABLE \"{}\" ({columns})", table.name)).unwrap();
+        }
+        connection.execute_batch("INSERT INTO campaigns (campaign_id) VALUES ('synthetic')").unwrap();
+        for (operation, payload, result) in operations {
+            connection
+                .execute(
+                    "INSERT INTO campaign_operations (operation_id, semantic_payload_json, result_json) \
+                     VALUES (?1, ?2, ?3)",
+                    rusqlite::params![operation, payload, result],
+                )
+                .unwrap();
+        }
+        let predicates: Vec<(&'static str, Predicate)> =
+            TABLES.iter().map(|table| (table.name, ("1=1".to_owned(), Vec::new()))).collect();
+        preflight_export_relations(&connection, &predicates).map(drop).map_err(|failure| failure.code)
+    }
+
+    fn many(count: usize, text: impl Fn(usize) -> String) -> Vec<Operation> {
+        (0..count).map(|index| (index.to_string(), text(index), None)).collect()
+    }
+
+    /// The sizing tests at the real limits (Python's patch them lower); each answer was recorded
+    /// from Python's `_preflight_export_relations` on these same rows.
+    #[test]
+    fn the_preflight_sizes_rows_and_totals_as_python_does() {
+        let row = "portable_export_limit_single_authority_row_bytes";
+        let cases: Vec<(&str, Vec<Operation>, Result<(), &str>)> = vec![
+            ("many small", many(75, |index| "x".repeat(if index == 0 { 160_000 } else { 10 })), Ok(())),
+            ("value at limit", many(1, |_| "x".repeat(16 * MIB)), Err(row)),
+            (
+                "value over",
+                many(1, |_| "x".repeat(16 * MIB + 1)),
+                Err("portable_export_limit_single_text_or_json_value_bytes"),
+            ),
+            ("row raw over", vec![("op".into(), "x".repeat(9 * MIB), Some("y".repeat(9 * MIB)))], Err(row)),
+            ("row escaped over", many(1, |_| "\u{1}".repeat(3 * MIB)), Err(row)),
+            (
+                "total over",
+                many(7, |_| "x".repeat(10 * MIB)),
+                Err("portable_export_limit_authority_jsonl_bytes"),
+            ),
+            ("total under", many(6, |_| "x".repeat(10 * MIB)), Ok(())),
+        ];
+        for (name, operations, want) in cases {
+            assert_eq!(preflight(&operations), want.map_err(str::to_owned), "{name}");
+        }
+    }
+}

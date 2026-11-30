@@ -1561,4 +1561,38 @@ mod tests {
         assert_eq!(headings, ["A", "B", "C", "", "z"]);
         assert_eq!(sections[0].2, "# A\nx\n## B\ny");
     }
+
+    /// `tests/test_reference_text.py`'s sections: nesting, and the reference cap on 1,000
+    /// headings (`tests/vectors/generate_reference_text_vectors.py`).
+    #[test]
+    fn markdown_sections_and_references_match_python() {
+        let vectors: Json =
+            serde_json::from_str(include_str!("../../tests/vectors/reference_text_vectors.json"))
+                .expect("vector file is valid JSON");
+        let markdown = &vectors["markdown"];
+        let document =
+            |name: &Json| markdown["documents"][name.as_str().expect("a document")].as_str().expect("text");
+        let nested: Vec<Json> = markdown_sections(document(&"nested".into()))
+            .into_iter()
+            .map(|(heading, slug, content)| Json::Array(vec![heading.into(), slug.into(), content.into()]))
+            .collect();
+        assert_eq!(Json::Array(nested), markdown["nested_sections"]);
+        let cases = markdown["references"].as_array().expect("references");
+        assert_eq!(cases.len(), 3);
+        for case in cases {
+            let (references, total) = markdown_section_references(
+                document(&case["document"]),
+                "lore/source.md",
+                case["document_private"].as_bool().expect("private"),
+            );
+            assert_eq!(
+                Json::Array(references),
+                case["references"],
+                "{} {}",
+                case["document"],
+                case["document_private"]
+            );
+            assert_eq!(Json::from(total), case["total"], "{} {}", case["document"], case["document_private"]);
+        }
+    }
 }

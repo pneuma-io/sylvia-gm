@@ -83,6 +83,42 @@ fn is_link_or_reparse(path: &Path) -> StoreResult<bool> {
     }
 }
 
+/// `os.replace` for the Builder source modules (`source_ingestion.os.replace`, which Python's
+/// tests patch to fail). In unit tests, [`replace_fault`] can fail it by destination.
+pub(crate) fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if replace_fault::fails(to) {
+        return Err(std::io::Error::other("synthetic publication failure"));
+    }
+    std::fs::rename(from, to)
+}
+
+/// The unit tests' `os.replace` patch: a predicate on the destination, for this thread only.
+#[cfg(test)]
+pub(crate) mod replace_fault {
+    use std::cell::RefCell;
+    use std::path::Path;
+
+    type Predicate = Box<dyn Fn(&Path) -> bool>;
+
+    thread_local! {
+        static FAILING: RefCell<Option<Predicate>> = const { RefCell::new(None) };
+    }
+
+    /// Fail every `replace` whose destination matches, until [`clear`].
+    pub(crate) fn set(predicate: impl Fn(&Path) -> bool + 'static) {
+        FAILING.with(|failing| *failing.borrow_mut() = Some(Box::new(predicate)));
+    }
+
+    pub(crate) fn clear() {
+        FAILING.with(|failing| *failing.borrow_mut() = None);
+    }
+
+    pub(super) fn fails(to: &Path) -> bool {
+        FAILING.with(|failing| failing.borrow().as_ref().is_some_and(|predicate| predicate(to)))
+    }
+}
+
 /// `_purge_operation_name(operation_id)`.
 pub fn purge_operation_name(operation_id: &str) -> String {
     format!("purge-{}", &sylvia_base::hash::sha256_hex(operation_id.as_bytes())[..24])
@@ -230,7 +266,7 @@ pub fn stage_builder_sources_for_purge(
             marker.flush()?;
             marker.sync_all()?;
             drop(marker);
-            std::fs::rename(&staging, &operation_path)?;
+            replace(&staging, &operation_path)?;
             staging_operation = None;
             created_this_call = true;
         }
@@ -241,7 +277,7 @@ pub fn stage_builder_sources_for_purge(
             if is_link_or_reparse(&source_root)? {
                 return Err(rejected("Builder source workspace cannot be purged safely").into());
             }
-            std::fs::rename(&source_root, &sources_path)?;
+            replace(&source_root, &sources_path)?;
             moved_this_call = true;
         }
         Ok(())
@@ -285,7 +321,7 @@ pub fn restore_builder_sources_after_failed_purge(stage: &BuilderSourcePurgeStag
             if is_link_or_reparse(&stage.sources_path)? {
                 return Err(rejected("Builder source purge could not be rolled back safely").into());
             }
-            std::fs::rename(&stage.sources_path, &source_root)?;
+            replace(&stage.sources_path, &source_root)?;
         }
         if stage.operation_path.exists() {
             std::fs::remove_dir_all(&stage.operation_path)?;
@@ -405,4 +441,87 @@ pub fn reconcile_builder_source_purges(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::builder_source_ingest::ingest_builder_sources;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("sylvia-builder-sources-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn message(error: StoreError) -> Option<String> {
+        error.rejection().map(|coded| coded.message)
+    }
+
+    fn files_named(root: &Path, extension: &str) -> Vec<PathBuf> {
+        let mut found = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(root) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    found.extend(files_named(&path, extension));
+                } else if path.extension().is_some_and(|found| found == extension) {
+                    found.push(path);
+                }
+            }
+        }
+        found
+    }
+
+    /// `test_builder_source_batch_publish_failure_leaves_no_partial_private_files`.
+    #[test]
+    fn a_failed_batch_publish_leaves_no_partial_private_files() {
+        let root = folder("batch-publish");
+        let (first, second) = (root.join("first.txt"), root.join("second.txt"));
+        std::fs::write(&first, "first private source").unwrap();
+        std::fs::write(&second, "second private source").unwrap();
+        let workspace = root.join("workspace");
+        replace_fault::set(|_| true);
+        let answer = ingest_builder_sources(&workspace, &[first, second], Some("failed-batch"));
+        replace_fault::clear();
+        assert_eq!(message(answer.unwrap_err()).as_deref(), Some("Builder source workspace is unavailable"));
+        assert!(files_named(&workspace.join(SOURCE_DIRECTORY), "txt").is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// `test_builder_source_purge_journal_publication_is_atomic_and_temp_safe`: the journal's
+    /// publication fails, the sources stay, and an abandoned temporary journal goes at launch.
+    #[test]
+    fn a_failed_purge_journal_publication_keeps_the_sources() {
+        let root = folder("journal-publish");
+        let workspace = root.join("campaigns").join("campaign-journal-crash");
+        let source = root.join("source.txt");
+        std::fs::write(&source, "journal crash source").unwrap();
+        let ingested = ingest_builder_sources(&workspace, &[source], None).unwrap();
+        let published = workspace.join(&ingested.sources[0].workspace_path);
+        replace_fault::set(|to| {
+            to.file_name().is_some_and(|name| name.to_string_lossy().starts_with("purge-"))
+        });
+        let answer =
+            stage_builder_sources_for_purge(&workspace, "campaign-journal-crash", "purge-journal-crash");
+        replace_fault::clear();
+        assert_eq!(
+            message(answer.unwrap_err()).as_deref(),
+            Some("Builder source workspace could not be quarantined")
+        );
+        assert_eq!(std::fs::read_to_string(&published).unwrap(), "journal crash source");
+
+        let pending_root = workspace.join(PURGE_PENDING_DIRECTORY);
+        std::fs::create_dir_all(&pending_root).unwrap();
+        let abandoned = pending_root.join(".purge-abandoned.tmp");
+        std::fs::create_dir(&abandoned).unwrap();
+        std::fs::write(abandoned.join("purge.json"), "{").unwrap();
+        let live: HashSet<String> = ["campaign-journal-crash".to_owned()].into();
+        reconcile_builder_source_purges(&root, &live, &mut |_, _| Ok(false)).unwrap();
+        assert!(!abandoned.exists());
+        assert_eq!(std::fs::read_to_string(&published).unwrap(), "journal crash source");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

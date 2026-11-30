@@ -180,6 +180,14 @@ def plain_steps(act) -> None:  # noqa: ANN001
                                              selection={"actor": "operator", "destination": [99, 99], "map_revision": 7}))
     act("a destination that is not a point", request(operation_id="not-a-point", expected_revision=1,
                                                      selection={"actor": "operator", "destination": "north", "map_revision": 7}))
+    # `tests/test_player_preflight_refusal.py`: a boolean in an integer selection is refused.
+    for value in (True, False):
+        boolean = {"actor": "operator", "destination": [value, 4], "map_revision": 7}
+        act(f"the checks with {value} in the destination", availability(1, check(selection=boolean)))
+        act(f"{value} in the destination", request(operation_id=f"boolean-{value}", expected_revision=1,
+                                                   selection=boolean))
+        act(f"its receipt with {value}", request(op="receipt", operation_id=f"boolean-{value}",
+                                                  expected_revision=1, selection=boolean))
     act("a stale revision", request(operation_id="stale", expected_revision=0))
 
 

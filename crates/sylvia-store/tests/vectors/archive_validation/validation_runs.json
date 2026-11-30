@@ -439,8 +439,41 @@
    }
   },
   {
-   "name": "manifest_schema_claim",
+   "name": "manifest_provenance_migration_hash",
    "offset": 629224,
+   "length": 10773,
+   "expected_campaign_id": "campaign-clockwork",
+   "verdict": {
+    "error": "CommandRejected",
+    "code": "portable_export_invalid_migration_provenance",
+    "message": "Portable campaign export is invalid"
+   }
+  },
+  {
+   "name": "manifest_provenance_migration_dropped",
+   "offset": 639997,
+   "length": 10631,
+   "expected_campaign_id": "campaign-clockwork",
+   "verdict": {
+    "error": "CommandRejected",
+    "code": "portable_export_invalid_migration_provenance",
+    "message": "Portable campaign export is invalid"
+   }
+  },
+  {
+   "name": "manifest_provenance_extension_renamed",
+   "offset": 650628,
+   "length": 10761,
+   "expected_campaign_id": "campaign-clockwork",
+   "verdict": {
+    "error": "CommandRejected",
+    "code": "portable_export_invalid_migration_provenance",
+    "message": "Portable campaign export is invalid"
+   }
+  },
+  {
+   "name": "manifest_schema_claim",
+   "offset": 661389,
    "length": 10773,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -451,7 +484,7 @@
   },
   {
    "name": "manifest_product",
-   "offset": 639997,
+   "offset": 672162,
    "length": 10772,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -462,7 +495,7 @@
   },
   {
    "name": "authority_cr",
-   "offset": 650769,
+   "offset": 682934,
    "length": 10774,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -473,7 +506,7 @@
   },
   {
    "name": "authority_unknown_table",
-   "offset": 661543,
+   "offset": 693708,
    "length": 10768,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -484,7 +517,7 @@
   },
   {
    "name": "authority_spaced",
-   "offset": 672311,
+   "offset": 704476,
    "length": 10789,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -495,7 +528,7 @@
   },
   {
    "name": "authority_order",
-   "offset": 683100,
+   "offset": 715265,
    "length": 10773,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -506,7 +539,7 @@
   },
   {
    "name": "authority_empty_line",
-   "offset": 693873,
+   "offset": 726038,
    "length": 10774,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -517,7 +550,7 @@
   },
   {
    "name": "authority_no_final_newline",
-   "offset": 704647,
+   "offset": 736812,
    "length": 10772,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -528,7 +561,7 @@
   },
   {
    "name": "authority_duplicate_row",
-   "offset": 715419,
+   "offset": 747584,
    "length": 11171,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -539,7 +572,7 @@
   },
   {
    "name": "authority_extra_column",
-   "offset": 726590,
+   "offset": 758755,
    "length": 10783,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -550,7 +583,7 @@
   },
   {
    "name": "authority_other_campaign",
-   "offset": 737373,
+   "offset": 769538,
    "length": 10769,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -561,7 +594,7 @@
   },
   {
    "name": "crc_damage",
-   "offset": 748142,
+   "offset": 780307,
    "length": 10773,
    "expected_campaign_id": "campaign-clockwork",
    "verdict": {
@@ -572,7 +605,7 @@
   },
   {
    "name": "expected_other",
-   "offset": 758915,
+   "offset": 791080,
    "length": 10773,
    "expected_campaign_id": "campaign-other",
    "verdict": {
@@ -583,7 +616,7 @@
   },
   {
    "name": "private_misplaced",
-   "offset": 769688,
+   "offset": 801853,
    "length": 33545,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -594,7 +627,7 @@
   },
   {
    "name": "private_bad_line",
-   "offset": 803233,
+   "offset": 835398,
    "length": 32986,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -605,7 +638,7 @@
   },
   {
    "name": "private_foreign_session",
-   "offset": 836219,
+   "offset": 868384,
    "length": 33545,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -616,7 +649,7 @@
   },
   {
    "name": "private_without_format",
-   "offset": 869764,
+   "offset": 901929,
    "length": 33545,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -627,7 +660,7 @@
   },
   {
    "name": "blobs_unsorted",
-   "offset": 903309,
+   "offset": 935474,
    "length": 202022,
    "expected_campaign_id": "campaign-workshop",
    "verdict": {
@@ -638,7 +671,7 @@
   },
   {
    "name": "blob_removed",
-   "offset": 1105331,
+   "offset": 1137496,
    "length": 200751,
    "expected_campaign_id": "campaign-workshop",
    "verdict": {
@@ -649,7 +682,7 @@
   },
   {
    "name": "blob_altered",
-   "offset": 1306082,
+   "offset": 1338247,
    "length": 202022,
    "expected_campaign_id": "campaign-workshop",
    "verdict": {
@@ -660,7 +693,7 @@
   },
   {
    "name": "plain_as_story",
-   "offset": 1508104,
+   "offset": 1540269,
    "length": 5696,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -670,8 +703,68 @@
    }
   },
   {
+   "name": "prior_v9_matching_lineage",
+   "offset": 1545965,
+   "length": 33023,
+   "expected_campaign_id": "campaign-story",
+   "verdict": {
+    "ok": "ff71e997a1762c6ba92054112d760e98d26799a044ea6787b1a7e304e77025f8"
+   }
+  },
+  {
+   "name": "prior_v9_mismatched_lineage",
+   "offset": 1578988,
+   "length": 33438,
+   "expected_campaign_id": "campaign-story",
+   "verdict": {
+    "error": "CommandRejected",
+    "code": "portable_export_invalid_migration_provenance",
+    "message": "Portable campaign export is invalid"
+   }
+  },
+  {
+   "name": "prior_v10_matching_lineage",
+   "offset": 1612426,
+   "length": 33160,
+   "expected_campaign_id": "campaign-story",
+   "verdict": {
+    "ok": "ea8767da11a11c984fad15073540343e4ff19930b4f955250adee761e32878ea"
+   }
+  },
+  {
+   "name": "prior_v10_mismatched_lineage",
+   "offset": 1645586,
+   "length": 33439,
+   "expected_campaign_id": "campaign-story",
+   "verdict": {
+    "error": "CommandRejected",
+    "code": "portable_export_invalid_migration_provenance",
+    "message": "Portable campaign export is invalid"
+   }
+  },
+  {
+   "name": "prior_v11_matching_lineage",
+   "offset": 1679025,
+   "length": 33297,
+   "expected_campaign_id": "campaign-story",
+   "verdict": {
+    "ok": "4101e94a67b4c834c013c861d6f473f3d3a3171c35b60164c3141c922c610ab8"
+   }
+  },
+  {
+   "name": "prior_v11_mismatched_lineage",
+   "offset": 1712322,
+   "length": 33439,
+   "expected_campaign_id": "campaign-story",
+   "verdict": {
+    "error": "CommandRejected",
+    "code": "portable_export_invalid_migration_provenance",
+    "message": "Portable campaign export is invalid"
+   }
+  },
+  {
    "name": "closure_missing_parent",
-   "offset": 1513800,
+   "offset": 1745761,
    "length": 33545,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -682,7 +775,7 @@
   },
   {
    "name": "closure_revision_ahead",
-   "offset": 1547345,
+   "offset": 1779306,
    "length": 33545,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -693,7 +786,7 @@
   },
   {
    "name": "closure_current_lock_unknown",
-   "offset": 1580890,
+   "offset": 1812851,
    "length": 33506,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -704,7 +797,7 @@
   },
   {
    "name": "closure_namespace_owner",
-   "offset": 1614396,
+   "offset": 1846357,
    "length": 33541,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -715,7 +808,7 @@
   },
   {
    "name": "closure_adaptation",
-   "offset": 1647937,
+   "offset": 1879898,
    "length": 202027,
    "expected_campaign_id": "campaign-workshop",
    "verdict": {
@@ -726,7 +819,7 @@
   },
   {
    "name": "graph_package_digest",
-   "offset": 1849964,
+   "offset": 2081925,
    "length": 33534,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -737,7 +830,7 @@
   },
   {
    "name": "graph_manifest_noncanonical",
-   "offset": 1883498,
+   "offset": 2115459,
    "length": 33546,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -748,7 +841,7 @@
   },
   {
    "name": "graph_lock_closure",
-   "offset": 1917044,
+   "offset": 2149005,
    "length": 33545,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -759,7 +852,7 @@
   },
   {
    "name": "graph_lock_role",
-   "offset": 1950589,
+   "offset": 2182550,
    "length": 33548,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -770,7 +863,7 @@
   },
   {
    "name": "graph_staging_status",
-   "offset": 1984137,
+   "offset": 2216098,
    "length": 33543,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -781,7 +874,7 @@
   },
   {
    "name": "graph_candidate_report",
-   "offset": 2017680,
+   "offset": 2249641,
    "length": 33546,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -792,7 +885,7 @@
   },
   {
    "name": "graph_action_tool",
-   "offset": 2051226,
+   "offset": 2283187,
    "length": 33547,
    "expected_campaign_id": "campaign-story",
    "verdict": {
@@ -803,7 +896,7 @@
   },
   {
    "name": "graph_participant_schema",
-   "offset": 2084773,
+   "offset": 2316734,
    "length": 202022,
    "expected_campaign_id": "campaign-workshop",
    "verdict": {
@@ -814,7 +907,7 @@
   },
   {
    "name": "graph_handoff_candidate",
-   "offset": 2286795,
+   "offset": 2518756,
    "length": 33524,
    "expected_campaign_id": "campaign-story",
    "verdict": {

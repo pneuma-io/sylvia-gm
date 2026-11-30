@@ -17,7 +17,7 @@ fn members_decode_as_pythons_archive_reader() {
     let sessions: HashSet<String> =
         record["session_ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();
     let cases = record["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 20);
+    assert_eq!(cases.len(), 31);
     let mut failures = Vec::new();
     for case in cases {
         let data = hex::decode(case["hex"].as_str().unwrap()).unwrap();

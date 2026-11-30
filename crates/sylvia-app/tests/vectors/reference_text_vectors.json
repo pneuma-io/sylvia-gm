@@ -1,0 +1,1374 @@
+{
+ "python": "3.12.11",
+ "pages": [
+  {
+   "name": "unicode",
+   "source": {
+    "parts": [
+     [
+      "\u00e9\ud83d\ude42\u0416",
+      12000
+     ]
+    ]
+   },
+   "maximum_bytes": 30000,
+   "pages": [
+    {
+     "offset": 0,
+     "chars": 11250,
+     "sha256": "df9cc5141cdc2c3bd809a856225e1972c962f222e87e3039f0e999a8a0b98e85",
+     "truncated": true,
+     "next_offset": 11250,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 0,
+      "characters": 11250,
+      "total_characters": 36000
+     }
+    },
+    {
+     "offset": 11250,
+     "chars": 11250,
+     "sha256": "df9cc5141cdc2c3bd809a856225e1972c962f222e87e3039f0e999a8a0b98e85",
+     "truncated": true,
+     "next_offset": 22500,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 11250,
+      "characters": 11250,
+      "total_characters": 36000
+     }
+    },
+    {
+     "offset": 22500,
+     "chars": 11250,
+     "sha256": "df9cc5141cdc2c3bd809a856225e1972c962f222e87e3039f0e999a8a0b98e85",
+     "truncated": true,
+     "next_offset": 33750,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 22500,
+      "characters": 11250,
+      "total_characters": 36000
+     }
+    },
+    {
+     "offset": 33750,
+     "chars": 2250,
+     "sha256": "9a8a7a7ecde2a6fb9caf1eb3179129a38d82500a7c0657d5ed023debed54456f",
+     "truncated": false,
+     "next_offset": null,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 33750,
+      "characters": 2250,
+      "total_characters": 36000
+     }
+    }
+   ]
+  },
+  {
+   "name": "escapes",
+   "source": {
+    "parts": [
+     [
+      "\u0001\n\\\"",
+      16000
+     ]
+    ]
+   },
+   "maximum_bytes": null,
+   "pages": [
+    {
+     "offset": 0,
+     "chars": 16000,
+     "sha256": "80d97572753dc52e6e4538b7399e199d7de06f976451fd438b5080fc72816c48",
+     "truncated": true,
+     "next_offset": 16000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 0,
+      "characters": 16000,
+      "total_characters": 64000
+     }
+    },
+    {
+     "offset": 16000,
+     "chars": 16000,
+     "sha256": "80d97572753dc52e6e4538b7399e199d7de06f976451fd438b5080fc72816c48",
+     "truncated": true,
+     "next_offset": 32000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 16000,
+      "characters": 16000,
+      "total_characters": 64000
+     }
+    },
+    {
+     "offset": 32000,
+     "chars": 16000,
+     "sha256": "80d97572753dc52e6e4538b7399e199d7de06f976451fd438b5080fc72816c48",
+     "truncated": true,
+     "next_offset": 48000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 32000,
+      "characters": 16000,
+      "total_characters": 64000
+     }
+    },
+    {
+     "offset": 48000,
+     "chars": 16000,
+     "sha256": "80d97572753dc52e6e4538b7399e199d7de06f976451fd438b5080fc72816c48",
+     "truncated": false,
+     "next_offset": null,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 48000,
+      "characters": 16000,
+      "total_characters": 64000
+     }
+    }
+   ]
+  },
+  {
+   "name": "ascii",
+   "source": {
+    "parts": [
+     [
+      "plain words ",
+      9000
+     ]
+    ]
+   },
+   "maximum_bytes": 65536,
+   "pages": [
+    {
+     "offset": 0,
+     "chars": 16000,
+     "sha256": "c9903ab45603cdedf233924d34d0afdd9653827ca0a67303f1ed7594f5286a2b",
+     "truncated": true,
+     "next_offset": 16000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 0,
+      "characters": 16000,
+      "total_characters": 108000
+     }
+    },
+    {
+     "offset": 16000,
+     "chars": 16000,
+     "sha256": "d65f37a1538060e5371ad6f8c2305f3105c30e9287aea3a0cb7888fb1a87f24b",
+     "truncated": true,
+     "next_offset": 32000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 16000,
+      "characters": 16000,
+      "total_characters": 108000
+     }
+    },
+    {
+     "offset": 32000,
+     "chars": 16000,
+     "sha256": "1e733a2a776ec9fc2cff7f2dad7250ff7ccb187a1296230806324bd3e5ee00f0",
+     "truncated": true,
+     "next_offset": 48000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 32000,
+      "characters": 16000,
+      "total_characters": 108000
+     }
+    },
+    {
+     "offset": 48000,
+     "chars": 16000,
+     "sha256": "c9903ab45603cdedf233924d34d0afdd9653827ca0a67303f1ed7594f5286a2b",
+     "truncated": true,
+     "next_offset": 64000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 48000,
+      "characters": 16000,
+      "total_characters": 108000
+     }
+    },
+    {
+     "offset": 64000,
+     "chars": 16000,
+     "sha256": "d65f37a1538060e5371ad6f8c2305f3105c30e9287aea3a0cb7888fb1a87f24b",
+     "truncated": true,
+     "next_offset": 80000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 64000,
+      "characters": 16000,
+      "total_characters": 108000
+     }
+    },
+    {
+     "offset": 80000,
+     "chars": 16000,
+     "sha256": "1e733a2a776ec9fc2cff7f2dad7250ff7ccb187a1296230806324bd3e5ee00f0",
+     "truncated": true,
+     "next_offset": 96000,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 80000,
+      "characters": 16000,
+      "total_characters": 108000
+     }
+    },
+    {
+     "offset": 96000,
+     "chars": 12000,
+     "sha256": "474cfa905cf010bfebaf8d584984095f1b16622db155f4d48d1b251710c2602d",
+     "truncated": false,
+     "next_offset": null,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 96000,
+      "characters": 12000,
+      "total_characters": 108000
+     }
+    }
+   ]
+  }
+ ],
+ "excerpts": [
+  {
+   "name": "negative offset",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": -1,
+   "maximum_bytes": 65536,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_reference_offset_invalid",
+    "message": "Reference text offset is unavailable"
+   }
+  },
+  {
+   "name": "offset past the end",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": 99,
+   "maximum_bytes": 65536,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_reference_offset_invalid",
+    "message": "Reference text offset is unavailable"
+   }
+  },
+  {
+   "name": "offset at the end",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": 1,
+   "maximum_bytes": 65536,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_reference_offset_invalid",
+    "message": "Reference text offset is unavailable"
+   }
+  },
+  {
+   "name": "zero budget",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": 0,
+   "maximum_bytes": 0,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_reference_limit_invalid",
+    "message": "Reference reply limit must be from 1 to 65536 bytes"
+   }
+  },
+  {
+   "name": "budget over the limit",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": 0,
+   "maximum_bytes": 65537,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_reference_limit_invalid",
+    "message": "Reference reply limit must be from 1 to 65536 bytes"
+   }
+  },
+  {
+   "name": "budget below one character",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": 0,
+   "maximum_bytes": 1,
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "campaign_reference_limit_invalid",
+    "message": "Reference reply limit cannot hold the next UTF-8 character"
+   }
+  },
+  {
+   "name": "budget of exactly one character",
+   "source": {
+    "parts": [
+     [
+      "\ud83d\ude42",
+      1
+     ]
+    ]
+   },
+   "offset": 0,
+   "maximum_bytes": 4,
+   "outcome": {
+    "ok": {
+     "chars": 1,
+     "sha256": "d06f1525f791397809f9bc98682b5c13318eca4c3123433467fd4dffda44fd14",
+     "truncated": false,
+     "next_offset": null,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 0,
+      "characters": 1,
+      "total_characters": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "a cut character dropped",
+   "source": {
+    "parts": [
+     [
+      "a\u00e9 b",
+      1
+     ]
+    ]
+   },
+   "offset": 1,
+   "maximum_bytes": 2,
+   "outcome": {
+    "ok": {
+     "chars": 1,
+     "sha256": "4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c",
+     "truncated": true,
+     "next_offset": 2,
+     "selection": {
+      "kind": "text_excerpt",
+      "offset": 1,
+      "characters": 1,
+      "total_characters": 4
+     }
+    }
+   }
+  }
+ ],
+ "searches": [
+  {
+   "name": "a late phrase",
+   "source": {
+    "parts": [
+     [
+      "padding ",
+      25000
+     ],
+     [
+      "Monk Focus Points ",
+      1
+     ],
+     [
+      "tail ",
+      10000
+     ]
+    ]
+   },
+   "query": "Monk Focus Points",
+   "limit": 2,
+   "excerpts": [
+    [
+     185856,
+     16000,
+     "8979f606525a197c3a270db933141b7bc915b2f554de9f864e3cb0b37a036e2c"
+    ]
+   ]
+  },
+  {
+   "name": "an absent term",
+   "source": {
+    "parts": [
+     [
+      "padding ",
+      25000
+     ],
+     [
+      "Monk Focus Points ",
+      1
+     ],
+     [
+      "tail ",
+      10000
+     ]
+    ]
+   },
+   "query": "absent-unicorn",
+   "limit": 8,
+   "excerpts": []
+  }
+ ],
+ "markdown": {
+  "documents": {
+   "nested": "# Root\nIntro\n## One\nBody\n### Nested\nChild\n## Two\nLast",
+   "crowded": "## Heading 0\nBody\n## Heading 1\nBody\n## Heading 2\nBody\n## Heading 3\nBody\n## Heading 4\nBody\n## Heading 5\nBody\n## Heading 6\nBody\n## Heading 7\nBody\n## Heading 8\nBody\n## Heading 9\nBody\n## Heading 10\nBody\n## Heading 11\nBody\n## Heading 12\nBody\n## Heading 13\nBody\n## Heading 14\nBody\n## Heading 15\nBody\n## Heading 16\nBody\n## Heading 17\nBody\n## Heading 18\nBody\n## Heading 19\nBody\n## Heading 20\nBody\n## Heading 21\nBody\n## Heading 22\nBody\n## Heading 23\nBody\n## Heading 24\nBody\n## Heading 25\nBody\n## Heading 26\nBody\n## Heading 27\nBody\n## Heading 28\nBody\n## Heading 29\nBody\n## Heading 30\nBody\n## Heading 31\nBody\n## Heading 32\nBody\n## Heading 33\nBody\n## Heading 34\nBody\n## Heading 35\nBody\n## Heading 36\nBody\n## Heading 37\nBody\n## Heading 38\nBody\n## Heading 39\nBody\n## Heading 40\nBody\n## Heading 41\nBody\n## Heading 42\nBody\n## Heading 43\nBody\n## Heading 44\nBody\n## Heading 45\nBody\n## Heading 46\nBody\n## Heading 47\nBody\n## Heading 48\nBody\n## Heading 49\nBody\n## Heading 50\nBody\n## Heading 51\nBody\n## Heading 52\nBody\n## Heading 53\nBody\n## Heading 54\nBody\n## Heading 55\nBody\n## Heading 56\nBody\n## Heading 57\nBody\n## Heading 58\nBody\n## Heading 59\nBody\n## Heading 60\nBody\n## Heading 61\nBody\n## Heading 62\nBody\n## Heading 63\nBody\n## Heading 64\nBody\n## Heading 65\nBody\n## Heading 66\nBody\n## Heading 67\nBody\n## Heading 68\nBody\n## Heading 69\nBody\n## Heading 70\nBody\n## Heading 71\nBody\n## Heading 72\nBody\n## Heading 73\nBody\n## Heading 74\nBody\n## Heading 75\nBody\n## Heading 76\nBody\n## Heading 77\nBody\n## Heading 78\nBody\n## Heading 79\nBody\n## Heading 80\nBody\n## Heading 81\nBody\n## Heading 82\nBody\n## Heading 83\nBody\n## Heading 84\nBody\n## Heading 85\nBody\n## Heading 86\nBody\n## Heading 87\nBody\n## Heading 88\nBody\n## Heading 89\nBody\n## Heading 90\nBody\n## Heading 91\nBody\n## Heading 92\nBody\n## Heading 93\nBody\n## Heading 94\nBody\n## Heading 95\nBody\n## Heading 96\nBody\n## Heading 97\nBody\n## Heading 98\nBody\n## Heading 99\nBody\n## Heading 100\nBody\n## Heading 101\nBody\n## Heading 102\nBody\n## Heading 103\nBody\n## Heading 104\nBody\n## Heading 105\nBody\n## Heading 106\nBody\n## Heading 107\nBody\n## Heading 108\nBody\n## Heading 109\nBody\n## Heading 110\nBody\n## Heading 111\nBody\n## Heading 112\nBody\n## Heading 113\nBody\n## Heading 114\nBody\n## Heading 115\nBody\n## Heading 116\nBody\n## Heading 117\nBody\n## Heading 118\nBody\n## Heading 119\nBody\n## Heading 120\nBody\n## Heading 121\nBody\n## Heading 122\nBody\n## Heading 123\nBody\n## Heading 124\nBody\n## Heading 125\nBody\n## Heading 126\nBody\n## Heading 127\nBody\n## Heading 128\nBody\n## Heading 129\nBody\n## Heading 130\nBody\n## Heading 131\nBody\n## Heading 132\nBody\n## Heading 133\nBody\n## Heading 134\nBody\n## Heading 135\nBody\n## Heading 136\nBody\n## Heading 137\nBody\n## Heading 138\nBody\n## Heading 139\nBody\n## Heading 140\nBody\n## Heading 141\nBody\n## Heading 142\nBody\n## Heading 143\nBody\n## Heading 144\nBody\n## Heading 145\nBody\n## Heading 146\nBody\n## Heading 147\nBody\n## Heading 148\nBody\n## Heading 149\nBody\n## Heading 150\nBody\n## Heading 151\nBody\n## Heading 152\nBody\n## Heading 153\nBody\n## Heading 154\nBody\n## Heading 155\nBody\n## Heading 156\nBody\n## Heading 157\nBody\n## Heading 158\nBody\n## Heading 159\nBody\n## Heading 160\nBody\n## Heading 161\nBody\n## Heading 162\nBody\n## Heading 163\nBody\n## Heading 164\nBody\n## Heading 165\nBody\n## Heading 166\nBody\n## Heading 167\nBody\n## Heading 168\nBody\n## Heading 169\nBody\n## Heading 170\nBody\n## Heading 171\nBody\n## Heading 172\nBody\n## Heading 173\nBody\n## Heading 174\nBody\n## Heading 175\nBody\n## Heading 176\nBody\n## Heading 177\nBody\n## Heading 178\nBody\n## Heading 179\nBody\n## Heading 180\nBody\n## Heading 181\nBody\n## Heading 182\nBody\n## Heading 183\nBody\n## Heading 184\nBody\n## Heading 185\nBody\n## Heading 186\nBody\n## Heading 187\nBody\n## Heading 188\nBody\n## Heading 189\nBody\n## Heading 190\nBody\n## Heading 191\nBody\n## Heading 192\nBody\n## Heading 193\nBody\n## Heading 194\nBody\n## Heading 195\nBody\n## Heading 196\nBody\n## Heading 197\nBody\n## Heading 198\nBody\n## Heading 199\nBody\n## Heading 200\nBody\n## Heading 201\nBody\n## Heading 202\nBody\n## Heading 203\nBody\n## Heading 204\nBody\n## Heading 205\nBody\n## Heading 206\nBody\n## Heading 207\nBody\n## Heading 208\nBody\n## Heading 209\nBody\n## Heading 210\nBody\n## Heading 211\nBody\n## Heading 212\nBody\n## Heading 213\nBody\n## Heading 214\nBody\n## Heading 215\nBody\n## Heading 216\nBody\n## Heading 217\nBody\n## Heading 218\nBody\n## Heading 219\nBody\n## Heading 220\nBody\n## Heading 221\nBody\n## Heading 222\nBody\n## Heading 223\nBody\n## Heading 224\nBody\n## Heading 225\nBody\n## Heading 226\nBody\n## Heading 227\nBody\n## Heading 228\nBody\n## Heading 229\nBody\n## Heading 230\nBody\n## Heading 231\nBody\n## Heading 232\nBody\n## Heading 233\nBody\n## Heading 234\nBody\n## Heading 235\nBody\n## Heading 236\nBody\n## Heading 237\nBody\n## Heading 238\nBody\n## Heading 239\nBody\n## Heading 240\nBody\n## Heading 241\nBody\n## Heading 242\nBody\n## Heading 243\nBody\n## Heading 244\nBody\n## Heading 245\nBody\n## Heading 246\nBody\n## Heading 247\nBody\n## Heading 248\nBody\n## Heading 249\nBody\n## Heading 250\nBody\n## Heading 251\nBody\n## Heading 252\nBody\n## Heading 253\nBody\n## Heading 254\nBody\n## Heading 255\nBody\n## Heading 256\nBody\n## Heading 257\nBody\n## Heading 258\nBody\n## Heading 259\nBody\n## Heading 260\nBody\n## Heading 261\nBody\n## Heading 262\nBody\n## Heading 263\nBody\n## Heading 264\nBody\n## Heading 265\nBody\n## Heading 266\nBody\n## Heading 267\nBody\n## Heading 268\nBody\n## Heading 269\nBody\n## Heading 270\nBody\n## Heading 271\nBody\n## Heading 272\nBody\n## Heading 273\nBody\n## Heading 274\nBody\n## Heading 275\nBody\n## Heading 276\nBody\n## Heading 277\nBody\n## Heading 278\nBody\n## Heading 279\nBody\n## Heading 280\nBody\n## Heading 281\nBody\n## Heading 282\nBody\n## Heading 283\nBody\n## Heading 284\nBody\n## Heading 285\nBody\n## Heading 286\nBody\n## Heading 287\nBody\n## Heading 288\nBody\n## Heading 289\nBody\n## Heading 290\nBody\n## Heading 291\nBody\n## Heading 292\nBody\n## Heading 293\nBody\n## Heading 294\nBody\n## Heading 295\nBody\n## Heading 296\nBody\n## Heading 297\nBody\n## Heading 298\nBody\n## Heading 299\nBody\n## Heading 300\nBody\n## Heading 301\nBody\n## Heading 302\nBody\n## Heading 303\nBody\n## Heading 304\nBody\n## Heading 305\nBody\n## Heading 306\nBody\n## Heading 307\nBody\n## Heading 308\nBody\n## Heading 309\nBody\n## Heading 310\nBody\n## Heading 311\nBody\n## Heading 312\nBody\n## Heading 313\nBody\n## Heading 314\nBody\n## Heading 315\nBody\n## Heading 316\nBody\n## Heading 317\nBody\n## Heading 318\nBody\n## Heading 319\nBody\n## Heading 320\nBody\n## Heading 321\nBody\n## Heading 322\nBody\n## Heading 323\nBody\n## Heading 324\nBody\n## Heading 325\nBody\n## Heading 326\nBody\n## Heading 327\nBody\n## Heading 328\nBody\n## Heading 329\nBody\n## Heading 330\nBody\n## Heading 331\nBody\n## Heading 332\nBody\n## Heading 333\nBody\n## Heading 334\nBody\n## Heading 335\nBody\n## Heading 336\nBody\n## Heading 337\nBody\n## Heading 338\nBody\n## Heading 339\nBody\n## Heading 340\nBody\n## Heading 341\nBody\n## Heading 342\nBody\n## Heading 343\nBody\n## Heading 344\nBody\n## Heading 345\nBody\n## Heading 346\nBody\n## Heading 347\nBody\n## Heading 348\nBody\n## Heading 349\nBody\n## Heading 350\nBody\n## Heading 351\nBody\n## Heading 352\nBody\n## Heading 353\nBody\n## Heading 354\nBody\n## Heading 355\nBody\n## Heading 356\nBody\n## Heading 357\nBody\n## Heading 358\nBody\n## Heading 359\nBody\n## Heading 360\nBody\n## Heading 361\nBody\n## Heading 362\nBody\n## Heading 363\nBody\n## Heading 364\nBody\n## Heading 365\nBody\n## Heading 366\nBody\n## Heading 367\nBody\n## Heading 368\nBody\n## Heading 369\nBody\n## Heading 370\nBody\n## Heading 371\nBody\n## Heading 372\nBody\n## Heading 373\nBody\n## Heading 374\nBody\n## Heading 375\nBody\n## Heading 376\nBody\n## Heading 377\nBody\n## Heading 378\nBody\n## Heading 379\nBody\n## Heading 380\nBody\n## Heading 381\nBody\n## Heading 382\nBody\n## Heading 383\nBody\n## Heading 384\nBody\n## Heading 385\nBody\n## Heading 386\nBody\n## Heading 387\nBody\n## Heading 388\nBody\n## Heading 389\nBody\n## Heading 390\nBody\n## Heading 391\nBody\n## Heading 392\nBody\n## Heading 393\nBody\n## Heading 394\nBody\n## Heading 395\nBody\n## Heading 396\nBody\n## Heading 397\nBody\n## Heading 398\nBody\n## Heading 399\nBody\n## Heading 400\nBody\n## Heading 401\nBody\n## Heading 402\nBody\n## Heading 403\nBody\n## Heading 404\nBody\n## Heading 405\nBody\n## Heading 406\nBody\n## Heading 407\nBody\n## Heading 408\nBody\n## Heading 409\nBody\n## Heading 410\nBody\n## Heading 411\nBody\n## Heading 412\nBody\n## Heading 413\nBody\n## Heading 414\nBody\n## Heading 415\nBody\n## Heading 416\nBody\n## Heading 417\nBody\n## Heading 418\nBody\n## Heading 419\nBody\n## Heading 420\nBody\n## Heading 421\nBody\n## Heading 422\nBody\n## Heading 423\nBody\n## Heading 424\nBody\n## Heading 425\nBody\n## Heading 426\nBody\n## Heading 427\nBody\n## Heading 428\nBody\n## Heading 429\nBody\n## Heading 430\nBody\n## Heading 431\nBody\n## Heading 432\nBody\n## Heading 433\nBody\n## Heading 434\nBody\n## Heading 435\nBody\n## Heading 436\nBody\n## Heading 437\nBody\n## Heading 438\nBody\n## Heading 439\nBody\n## Heading 440\nBody\n## Heading 441\nBody\n## Heading 442\nBody\n## Heading 443\nBody\n## Heading 444\nBody\n## Heading 445\nBody\n## Heading 446\nBody\n## Heading 447\nBody\n## Heading 448\nBody\n## Heading 449\nBody\n## Heading 450\nBody\n## Heading 451\nBody\n## Heading 452\nBody\n## Heading 453\nBody\n## Heading 454\nBody\n## Heading 455\nBody\n## Heading 456\nBody\n## Heading 457\nBody\n## Heading 458\nBody\n## Heading 459\nBody\n## Heading 460\nBody\n## Heading 461\nBody\n## Heading 462\nBody\n## Heading 463\nBody\n## Heading 464\nBody\n## Heading 465\nBody\n## Heading 466\nBody\n## Heading 467\nBody\n## Heading 468\nBody\n## Heading 469\nBody\n## Heading 470\nBody\n## Heading 471\nBody\n## Heading 472\nBody\n## Heading 473\nBody\n## Heading 474\nBody\n## Heading 475\nBody\n## Heading 476\nBody\n## Heading 477\nBody\n## Heading 478\nBody\n## Heading 479\nBody\n## Heading 480\nBody\n## Heading 481\nBody\n## Heading 482\nBody\n## Heading 483\nBody\n## Heading 484\nBody\n## Heading 485\nBody\n## Heading 486\nBody\n## Heading 487\nBody\n## Heading 488\nBody\n## Heading 489\nBody\n## Heading 490\nBody\n## Heading 491\nBody\n## Heading 492\nBody\n## Heading 493\nBody\n## Heading 494\nBody\n## Heading 495\nBody\n## Heading 496\nBody\n## Heading 497\nBody\n## Heading 498\nBody\n## Heading 499\nBody\n## Heading 500\nBody\n## Heading 501\nBody\n## Heading 502\nBody\n## Heading 503\nBody\n## Heading 504\nBody\n## Heading 505\nBody\n## Heading 506\nBody\n## Heading 507\nBody\n## Heading 508\nBody\n## Heading 509\nBody\n## Heading 510\nBody\n## Heading 511\nBody\n## Heading 512\nBody\n## Heading 513\nBody\n## Heading 514\nBody\n## Heading 515\nBody\n## Heading 516\nBody\n## Heading 517\nBody\n## Heading 518\nBody\n## Heading 519\nBody\n## Heading 520\nBody\n## Heading 521\nBody\n## Heading 522\nBody\n## Heading 523\nBody\n## Heading 524\nBody\n## Heading 525\nBody\n## Heading 526\nBody\n## Heading 527\nBody\n## Heading 528\nBody\n## Heading 529\nBody\n## Heading 530\nBody\n## Heading 531\nBody\n## Heading 532\nBody\n## Heading 533\nBody\n## Heading 534\nBody\n## Heading 535\nBody\n## Heading 536\nBody\n## Heading 537\nBody\n## Heading 538\nBody\n## Heading 539\nBody\n## Heading 540\nBody\n## Heading 541\nBody\n## Heading 542\nBody\n## Heading 543\nBody\n## Heading 544\nBody\n## Heading 545\nBody\n## Heading 546\nBody\n## Heading 547\nBody\n## Heading 548\nBody\n## Heading 549\nBody\n## Heading 550\nBody\n## Heading 551\nBody\n## Heading 552\nBody\n## Heading 553\nBody\n## Heading 554\nBody\n## Heading 555\nBody\n## Heading 556\nBody\n## Heading 557\nBody\n## Heading 558\nBody\n## Heading 559\nBody\n## Heading 560\nBody\n## Heading 561\nBody\n## Heading 562\nBody\n## Heading 563\nBody\n## Heading 564\nBody\n## Heading 565\nBody\n## Heading 566\nBody\n## Heading 567\nBody\n## Heading 568\nBody\n## Heading 569\nBody\n## Heading 570\nBody\n## Heading 571\nBody\n## Heading 572\nBody\n## Heading 573\nBody\n## Heading 574\nBody\n## Heading 575\nBody\n## Heading 576\nBody\n## Heading 577\nBody\n## Heading 578\nBody\n## Heading 579\nBody\n## Heading 580\nBody\n## Heading 581\nBody\n## Heading 582\nBody\n## Heading 583\nBody\n## Heading 584\nBody\n## Heading 585\nBody\n## Heading 586\nBody\n## Heading 587\nBody\n## Heading 588\nBody\n## Heading 589\nBody\n## Heading 590\nBody\n## Heading 591\nBody\n## Heading 592\nBody\n## Heading 593\nBody\n## Heading 594\nBody\n## Heading 595\nBody\n## Heading 596\nBody\n## Heading 597\nBody\n## Heading 598\nBody\n## Heading 599\nBody\n## Heading 600\nBody\n## Heading 601\nBody\n## Heading 602\nBody\n## Heading 603\nBody\n## Heading 604\nBody\n## Heading 605\nBody\n## Heading 606\nBody\n## Heading 607\nBody\n## Heading 608\nBody\n## Heading 609\nBody\n## Heading 610\nBody\n## Heading 611\nBody\n## Heading 612\nBody\n## Heading 613\nBody\n## Heading 614\nBody\n## Heading 615\nBody\n## Heading 616\nBody\n## Heading 617\nBody\n## Heading 618\nBody\n## Heading 619\nBody\n## Heading 620\nBody\n## Heading 621\nBody\n## Heading 622\nBody\n## Heading 623\nBody\n## Heading 624\nBody\n## Heading 625\nBody\n## Heading 626\nBody\n## Heading 627\nBody\n## Heading 628\nBody\n## Heading 629\nBody\n## Heading 630\nBody\n## Heading 631\nBody\n## Heading 632\nBody\n## Heading 633\nBody\n## Heading 634\nBody\n## Heading 635\nBody\n## Heading 636\nBody\n## Heading 637\nBody\n## Heading 638\nBody\n## Heading 639\nBody\n## Heading 640\nBody\n## Heading 641\nBody\n## Heading 642\nBody\n## Heading 643\nBody\n## Heading 644\nBody\n## Heading 645\nBody\n## Heading 646\nBody\n## Heading 647\nBody\n## Heading 648\nBody\n## Heading 649\nBody\n## Heading 650\nBody\n## Heading 651\nBody\n## Heading 652\nBody\n## Heading 653\nBody\n## Heading 654\nBody\n## Heading 655\nBody\n## Heading 656\nBody\n## Heading 657\nBody\n## Heading 658\nBody\n## Heading 659\nBody\n## Heading 660\nBody\n## Heading 661\nBody\n## Heading 662\nBody\n## Heading 663\nBody\n## Heading 664\nBody\n## Heading 665\nBody\n## Heading 666\nBody\n## Heading 667\nBody\n## Heading 668\nBody\n## Heading 669\nBody\n## Heading 670\nBody\n## Heading 671\nBody\n## Heading 672\nBody\n## Heading 673\nBody\n## Heading 674\nBody\n## Heading 675\nBody\n## Heading 676\nBody\n## Heading 677\nBody\n## Heading 678\nBody\n## Heading 679\nBody\n## Heading 680\nBody\n## Heading 681\nBody\n## Heading 682\nBody\n## Heading 683\nBody\n## Heading 684\nBody\n## Heading 685\nBody\n## Heading 686\nBody\n## Heading 687\nBody\n## Heading 688\nBody\n## Heading 689\nBody\n## Heading 690\nBody\n## Heading 691\nBody\n## Heading 692\nBody\n## Heading 693\nBody\n## Heading 694\nBody\n## Heading 695\nBody\n## Heading 696\nBody\n## Heading 697\nBody\n## Heading 698\nBody\n## Heading 699\nBody\n## Heading 700\nBody\n## Heading 701\nBody\n## Heading 702\nBody\n## Heading 703\nBody\n## Heading 704\nBody\n## Heading 705\nBody\n## Heading 706\nBody\n## Heading 707\nBody\n## Heading 708\nBody\n## Heading 709\nBody\n## Heading 710\nBody\n## Heading 711\nBody\n## Heading 712\nBody\n## Heading 713\nBody\n## Heading 714\nBody\n## Heading 715\nBody\n## Heading 716\nBody\n## Heading 717\nBody\n## Heading 718\nBody\n## Heading 719\nBody\n## Heading 720\nBody\n## Heading 721\nBody\n## Heading 722\nBody\n## Heading 723\nBody\n## Heading 724\nBody\n## Heading 725\nBody\n## Heading 726\nBody\n## Heading 727\nBody\n## Heading 728\nBody\n## Heading 729\nBody\n## Heading 730\nBody\n## Heading 731\nBody\n## Heading 732\nBody\n## Heading 733\nBody\n## Heading 734\nBody\n## Heading 735\nBody\n## Heading 736\nBody\n## Heading 737\nBody\n## Heading 738\nBody\n## Heading 739\nBody\n## Heading 740\nBody\n## Heading 741\nBody\n## Heading 742\nBody\n## Heading 743\nBody\n## Heading 744\nBody\n## Heading 745\nBody\n## Heading 746\nBody\n## Heading 747\nBody\n## Heading 748\nBody\n## Heading 749\nBody\n## Heading 750\nBody\n## Heading 751\nBody\n## Heading 752\nBody\n## Heading 753\nBody\n## Heading 754\nBody\n## Heading 755\nBody\n## Heading 756\nBody\n## Heading 757\nBody\n## Heading 758\nBody\n## Heading 759\nBody\n## Heading 760\nBody\n## Heading 761\nBody\n## Heading 762\nBody\n## Heading 763\nBody\n## Heading 764\nBody\n## Heading 765\nBody\n## Heading 766\nBody\n## Heading 767\nBody\n## Heading 768\nBody\n## Heading 769\nBody\n## Heading 770\nBody\n## Heading 771\nBody\n## Heading 772\nBody\n## Heading 773\nBody\n## Heading 774\nBody\n## Heading 775\nBody\n## Heading 776\nBody\n## Heading 777\nBody\n## Heading 778\nBody\n## Heading 779\nBody\n## Heading 780\nBody\n## Heading 781\nBody\n## Heading 782\nBody\n## Heading 783\nBody\n## Heading 784\nBody\n## Heading 785\nBody\n## Heading 786\nBody\n## Heading 787\nBody\n## Heading 788\nBody\n## Heading 789\nBody\n## Heading 790\nBody\n## Heading 791\nBody\n## Heading 792\nBody\n## Heading 793\nBody\n## Heading 794\nBody\n## Heading 795\nBody\n## Heading 796\nBody\n## Heading 797\nBody\n## Heading 798\nBody\n## Heading 799\nBody\n## Heading 800\nBody\n## Heading 801\nBody\n## Heading 802\nBody\n## Heading 803\nBody\n## Heading 804\nBody\n## Heading 805\nBody\n## Heading 806\nBody\n## Heading 807\nBody\n## Heading 808\nBody\n## Heading 809\nBody\n## Heading 810\nBody\n## Heading 811\nBody\n## Heading 812\nBody\n## Heading 813\nBody\n## Heading 814\nBody\n## Heading 815\nBody\n## Heading 816\nBody\n## Heading 817\nBody\n## Heading 818\nBody\n## Heading 819\nBody\n## Heading 820\nBody\n## Heading 821\nBody\n## Heading 822\nBody\n## Heading 823\nBody\n## Heading 824\nBody\n## Heading 825\nBody\n## Heading 826\nBody\n## Heading 827\nBody\n## Heading 828\nBody\n## Heading 829\nBody\n## Heading 830\nBody\n## Heading 831\nBody\n## Heading 832\nBody\n## Heading 833\nBody\n## Heading 834\nBody\n## Heading 835\nBody\n## Heading 836\nBody\n## Heading 837\nBody\n## Heading 838\nBody\n## Heading 839\nBody\n## Heading 840\nBody\n## Heading 841\nBody\n## Heading 842\nBody\n## Heading 843\nBody\n## Heading 844\nBody\n## Heading 845\nBody\n## Heading 846\nBody\n## Heading 847\nBody\n## Heading 848\nBody\n## Heading 849\nBody\n## Heading 850\nBody\n## Heading 851\nBody\n## Heading 852\nBody\n## Heading 853\nBody\n## Heading 854\nBody\n## Heading 855\nBody\n## Heading 856\nBody\n## Heading 857\nBody\n## Heading 858\nBody\n## Heading 859\nBody\n## Heading 860\nBody\n## Heading 861\nBody\n## Heading 862\nBody\n## Heading 863\nBody\n## Heading 864\nBody\n## Heading 865\nBody\n## Heading 866\nBody\n## Heading 867\nBody\n## Heading 868\nBody\n## Heading 869\nBody\n## Heading 870\nBody\n## Heading 871\nBody\n## Heading 872\nBody\n## Heading 873\nBody\n## Heading 874\nBody\n## Heading 875\nBody\n## Heading 876\nBody\n## Heading 877\nBody\n## Heading 878\nBody\n## Heading 879\nBody\n## Heading 880\nBody\n## Heading 881\nBody\n## Heading 882\nBody\n## Heading 883\nBody\n## Heading 884\nBody\n## Heading 885\nBody\n## Heading 886\nBody\n## Heading 887\nBody\n## Heading 888\nBody\n## Heading 889\nBody\n## Heading 890\nBody\n## Heading 891\nBody\n## Heading 892\nBody\n## Heading 893\nBody\n## Heading 894\nBody\n## Heading 895\nBody\n## Heading 896\nBody\n## Heading 897\nBody\n## Heading 898\nBody\n## Heading 899\nBody\n## Heading 900\nBody\n## Heading 901\nBody\n## Heading 902\nBody\n## Heading 903\nBody\n## Heading 904\nBody\n## Heading 905\nBody\n## Heading 906\nBody\n## Heading 907\nBody\n## Heading 908\nBody\n## Heading 909\nBody\n## Heading 910\nBody\n## Heading 911\nBody\n## Heading 912\nBody\n## Heading 913\nBody\n## Heading 914\nBody\n## Heading 915\nBody\n## Heading 916\nBody\n## Heading 917\nBody\n## Heading 918\nBody\n## Heading 919\nBody\n## Heading 920\nBody\n## Heading 921\nBody\n## Heading 922\nBody\n## Heading 923\nBody\n## Heading 924\nBody\n## Heading 925\nBody\n## Heading 926\nBody\n## Heading 927\nBody\n## Heading 928\nBody\n## Heading 929\nBody\n## Heading 930\nBody\n## Heading 931\nBody\n## Heading 932\nBody\n## Heading 933\nBody\n## Heading 934\nBody\n## Heading 935\nBody\n## Heading 936\nBody\n## Heading 937\nBody\n## Heading 938\nBody\n## Heading 939\nBody\n## Heading 940\nBody\n## Heading 941\nBody\n## Heading 942\nBody\n## Heading 943\nBody\n## Heading 944\nBody\n## Heading 945\nBody\n## Heading 946\nBody\n## Heading 947\nBody\n## Heading 948\nBody\n## Heading 949\nBody\n## Heading 950\nBody\n## Heading 951\nBody\n## Heading 952\nBody\n## Heading 953\nBody\n## Heading 954\nBody\n## Heading 955\nBody\n## Heading 956\nBody\n## Heading 957\nBody\n## Heading 958\nBody\n## Heading 959\nBody\n## Heading 960\nBody\n## Heading 961\nBody\n## Heading 962\nBody\n## Heading 963\nBody\n## Heading 964\nBody\n## Heading 965\nBody\n## Heading 966\nBody\n## Heading 967\nBody\n## Heading 968\nBody\n## Heading 969\nBody\n## Heading 970\nBody\n## Heading 971\nBody\n## Heading 972\nBody\n## Heading 973\nBody\n## Heading 974\nBody\n## Heading 975\nBody\n## Heading 976\nBody\n## Heading 977\nBody\n## Heading 978\nBody\n## Heading 979\nBody\n## Heading 980\nBody\n## Heading 981\nBody\n## Heading 982\nBody\n## Heading 983\nBody\n## Heading 984\nBody\n## Heading 985\nBody\n## Heading 986\nBody\n## Heading 987\nBody\n## Heading 988\nBody\n## Heading 989\nBody\n## Heading 990\nBody\n## Heading 991\nBody\n## Heading 992\nBody\n## Heading 993\nBody\n## Heading 994\nBody\n## Heading 995\nBody\n## Heading 996\nBody\n## Heading 997\nBody\n## Heading 998\nBody\n## Heading 999\nBody"
+  },
+  "nested_sections": [
+   [
+    "Root",
+    "root",
+    "# Root\nIntro\n## One\nBody\n### Nested\nChild\n## Two\nLast"
+   ],
+   [
+    "One",
+    "one",
+    "## One\nBody\n### Nested\nChild"
+   ],
+   [
+    "Nested",
+    "nested",
+    "### Nested\nChild"
+   ],
+   [
+    "Two",
+    "two",
+    "## Two\nLast"
+   ]
+  ],
+  "references": [
+   {
+    "document": "nested",
+    "document_private": false,
+    "references": [
+     {
+      "heading": "One",
+      "path": "lore/source.md#one",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Nested",
+      "path": "lore/source.md#nested",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Two",
+      "path": "lore/source.md#two",
+      "visibility": "campaign_reference"
+     }
+    ],
+    "total": 3
+   },
+   {
+    "document": "crowded",
+    "document_private": false,
+    "references": [
+     {
+      "heading": "Heading 0",
+      "path": "lore/source.md#heading-0",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 1",
+      "path": "lore/source.md#heading-1",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 2",
+      "path": "lore/source.md#heading-2",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 3",
+      "path": "lore/source.md#heading-3",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 4",
+      "path": "lore/source.md#heading-4",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 5",
+      "path": "lore/source.md#heading-5",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 6",
+      "path": "lore/source.md#heading-6",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 7",
+      "path": "lore/source.md#heading-7",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 8",
+      "path": "lore/source.md#heading-8",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 9",
+      "path": "lore/source.md#heading-9",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 10",
+      "path": "lore/source.md#heading-10",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 11",
+      "path": "lore/source.md#heading-11",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 12",
+      "path": "lore/source.md#heading-12",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 13",
+      "path": "lore/source.md#heading-13",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 14",
+      "path": "lore/source.md#heading-14",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 15",
+      "path": "lore/source.md#heading-15",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 16",
+      "path": "lore/source.md#heading-16",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 17",
+      "path": "lore/source.md#heading-17",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 18",
+      "path": "lore/source.md#heading-18",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 19",
+      "path": "lore/source.md#heading-19",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 20",
+      "path": "lore/source.md#heading-20",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 21",
+      "path": "lore/source.md#heading-21",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 22",
+      "path": "lore/source.md#heading-22",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 23",
+      "path": "lore/source.md#heading-23",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 24",
+      "path": "lore/source.md#heading-24",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 25",
+      "path": "lore/source.md#heading-25",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 26",
+      "path": "lore/source.md#heading-26",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 27",
+      "path": "lore/source.md#heading-27",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 28",
+      "path": "lore/source.md#heading-28",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 29",
+      "path": "lore/source.md#heading-29",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 30",
+      "path": "lore/source.md#heading-30",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 31",
+      "path": "lore/source.md#heading-31",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 32",
+      "path": "lore/source.md#heading-32",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 33",
+      "path": "lore/source.md#heading-33",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 34",
+      "path": "lore/source.md#heading-34",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 35",
+      "path": "lore/source.md#heading-35",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 36",
+      "path": "lore/source.md#heading-36",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 37",
+      "path": "lore/source.md#heading-37",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 38",
+      "path": "lore/source.md#heading-38",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 39",
+      "path": "lore/source.md#heading-39",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 40",
+      "path": "lore/source.md#heading-40",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 41",
+      "path": "lore/source.md#heading-41",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 42",
+      "path": "lore/source.md#heading-42",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 43",
+      "path": "lore/source.md#heading-43",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 44",
+      "path": "lore/source.md#heading-44",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 45",
+      "path": "lore/source.md#heading-45",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 46",
+      "path": "lore/source.md#heading-46",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 47",
+      "path": "lore/source.md#heading-47",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 48",
+      "path": "lore/source.md#heading-48",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 49",
+      "path": "lore/source.md#heading-49",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 50",
+      "path": "lore/source.md#heading-50",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 51",
+      "path": "lore/source.md#heading-51",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 52",
+      "path": "lore/source.md#heading-52",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 53",
+      "path": "lore/source.md#heading-53",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 54",
+      "path": "lore/source.md#heading-54",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 55",
+      "path": "lore/source.md#heading-55",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 56",
+      "path": "lore/source.md#heading-56",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 57",
+      "path": "lore/source.md#heading-57",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 58",
+      "path": "lore/source.md#heading-58",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 59",
+      "path": "lore/source.md#heading-59",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 60",
+      "path": "lore/source.md#heading-60",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 61",
+      "path": "lore/source.md#heading-61",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 62",
+      "path": "lore/source.md#heading-62",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 63",
+      "path": "lore/source.md#heading-63",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 64",
+      "path": "lore/source.md#heading-64",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 65",
+      "path": "lore/source.md#heading-65",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 66",
+      "path": "lore/source.md#heading-66",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 67",
+      "path": "lore/source.md#heading-67",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 68",
+      "path": "lore/source.md#heading-68",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 69",
+      "path": "lore/source.md#heading-69",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 70",
+      "path": "lore/source.md#heading-70",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 71",
+      "path": "lore/source.md#heading-71",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 72",
+      "path": "lore/source.md#heading-72",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 73",
+      "path": "lore/source.md#heading-73",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 74",
+      "path": "lore/source.md#heading-74",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 75",
+      "path": "lore/source.md#heading-75",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 76",
+      "path": "lore/source.md#heading-76",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 77",
+      "path": "lore/source.md#heading-77",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 78",
+      "path": "lore/source.md#heading-78",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 79",
+      "path": "lore/source.md#heading-79",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 80",
+      "path": "lore/source.md#heading-80",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 81",
+      "path": "lore/source.md#heading-81",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 82",
+      "path": "lore/source.md#heading-82",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 83",
+      "path": "lore/source.md#heading-83",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 84",
+      "path": "lore/source.md#heading-84",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 85",
+      "path": "lore/source.md#heading-85",
+      "visibility": "campaign_reference"
+     },
+     {
+      "heading": "Heading 86",
+      "path": "lore/source.md#heading-86",
+      "visibility": "campaign_reference"
+     }
+    ],
+    "total": 1000
+   },
+   {
+    "document": "crowded",
+    "document_private": true,
+    "references": [
+     {
+      "heading": "Heading 0",
+      "path": "lore/source.md#heading-0",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 1",
+      "path": "lore/source.md#heading-1",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 2",
+      "path": "lore/source.md#heading-2",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 3",
+      "path": "lore/source.md#heading-3",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 4",
+      "path": "lore/source.md#heading-4",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 5",
+      "path": "lore/source.md#heading-5",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 6",
+      "path": "lore/source.md#heading-6",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 7",
+      "path": "lore/source.md#heading-7",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 8",
+      "path": "lore/source.md#heading-8",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 9",
+      "path": "lore/source.md#heading-9",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 10",
+      "path": "lore/source.md#heading-10",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 11",
+      "path": "lore/source.md#heading-11",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 12",
+      "path": "lore/source.md#heading-12",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 13",
+      "path": "lore/source.md#heading-13",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 14",
+      "path": "lore/source.md#heading-14",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 15",
+      "path": "lore/source.md#heading-15",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 16",
+      "path": "lore/source.md#heading-16",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 17",
+      "path": "lore/source.md#heading-17",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 18",
+      "path": "lore/source.md#heading-18",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 19",
+      "path": "lore/source.md#heading-19",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 20",
+      "path": "lore/source.md#heading-20",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 21",
+      "path": "lore/source.md#heading-21",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 22",
+      "path": "lore/source.md#heading-22",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 23",
+      "path": "lore/source.md#heading-23",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 24",
+      "path": "lore/source.md#heading-24",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 25",
+      "path": "lore/source.md#heading-25",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 26",
+      "path": "lore/source.md#heading-26",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 27",
+      "path": "lore/source.md#heading-27",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 28",
+      "path": "lore/source.md#heading-28",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 29",
+      "path": "lore/source.md#heading-29",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 30",
+      "path": "lore/source.md#heading-30",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 31",
+      "path": "lore/source.md#heading-31",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 32",
+      "path": "lore/source.md#heading-32",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 33",
+      "path": "lore/source.md#heading-33",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 34",
+      "path": "lore/source.md#heading-34",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 35",
+      "path": "lore/source.md#heading-35",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 36",
+      "path": "lore/source.md#heading-36",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 37",
+      "path": "lore/source.md#heading-37",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 38",
+      "path": "lore/source.md#heading-38",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 39",
+      "path": "lore/source.md#heading-39",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 40",
+      "path": "lore/source.md#heading-40",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 41",
+      "path": "lore/source.md#heading-41",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 42",
+      "path": "lore/source.md#heading-42",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 43",
+      "path": "lore/source.md#heading-43",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 44",
+      "path": "lore/source.md#heading-44",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 45",
+      "path": "lore/source.md#heading-45",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 46",
+      "path": "lore/source.md#heading-46",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 47",
+      "path": "lore/source.md#heading-47",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 48",
+      "path": "lore/source.md#heading-48",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 49",
+      "path": "lore/source.md#heading-49",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 50",
+      "path": "lore/source.md#heading-50",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 51",
+      "path": "lore/source.md#heading-51",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 52",
+      "path": "lore/source.md#heading-52",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 53",
+      "path": "lore/source.md#heading-53",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 54",
+      "path": "lore/source.md#heading-54",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 55",
+      "path": "lore/source.md#heading-55",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 56",
+      "path": "lore/source.md#heading-56",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 57",
+      "path": "lore/source.md#heading-57",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 58",
+      "path": "lore/source.md#heading-58",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 59",
+      "path": "lore/source.md#heading-59",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 60",
+      "path": "lore/source.md#heading-60",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 61",
+      "path": "lore/source.md#heading-61",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 62",
+      "path": "lore/source.md#heading-62",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 63",
+      "path": "lore/source.md#heading-63",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 64",
+      "path": "lore/source.md#heading-64",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 65",
+      "path": "lore/source.md#heading-65",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 66",
+      "path": "lore/source.md#heading-66",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 67",
+      "path": "lore/source.md#heading-67",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 68",
+      "path": "lore/source.md#heading-68",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 69",
+      "path": "lore/source.md#heading-69",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 70",
+      "path": "lore/source.md#heading-70",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 71",
+      "path": "lore/source.md#heading-71",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 72",
+      "path": "lore/source.md#heading-72",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 73",
+      "path": "lore/source.md#heading-73",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 74",
+      "path": "lore/source.md#heading-74",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 75",
+      "path": "lore/source.md#heading-75",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 76",
+      "path": "lore/source.md#heading-76",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 77",
+      "path": "lore/source.md#heading-77",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 78",
+      "path": "lore/source.md#heading-78",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 79",
+      "path": "lore/source.md#heading-79",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 80",
+      "path": "lore/source.md#heading-80",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 81",
+      "path": "lore/source.md#heading-81",
+      "visibility": "gm_private_preparation"
+     },
+     {
+      "heading": "Heading 82",
+      "path": "lore/source.md#heading-82",
+      "visibility": "gm_private_preparation"
+     }
+    ],
+    "total": 1000
+   }
+  ]
+ }
+}

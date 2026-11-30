@@ -546,6 +546,13 @@ RECOVERY_CASES: list[dict[str, object]] = [
 CASES: list[dict[str, object]] = [
     {"name": "riichi_untouched", "base": "riichi", "sql": []},
     {"name": "story_untouched", "base": "story", "sql": []},
+    # `tests/test_session_reasoning_preferences.py`: a saved effort is bound to the session's hash.
+    {"name": "session_reasoning_tampered", "base": "story", "sql": [
+        "UPDATE agent_sessions SET reasoning_effort = 'low' WHERE session_id = 'dm-1'"]},
+    {"name": "builder_chat_reasoning_tampered", "base": "story", "sql": [
+        "UPDATE standalone_builder_chats SET reasoning_effort = 'low'"]},
+    {"name": "session_next_reasoning_tampered", "base": "story", "sql": [
+        "UPDATE agent_sessions SET reasoning_effort_once = 'high' WHERE session_id = 'dm-1'"]},
     # Held back from the package vectors until this verifier landed.
     {"name": "unbound_campaign", "base": "riichi", "sql": [
         "INSERT INTO campaigns (campaign_id, display_name, lifecycle, writer, revision, lock_hash, current_lock_id) "
@@ -573,6 +580,13 @@ CASES: list[dict[str, object]] = [
         "UPDATE campaigns SET display_name = ' Story' WHERE campaign_id = 'campaign-story'"]},
     {"name": "campaign_lock_hash", "base": "story", "sql": [
         "UPDATE campaigns SET lock_hash = '[]' WHERE campaign_id = 'campaign-story'"]},
+    # `test_actions_persist_exact_historical_package_pin_and_reject_lock_swap`: the campaign's
+    # lock swapped to another version while its action keeps the old pin.
+    {"name": "action_pin_lock_swap", "base": "story", "sql": [
+        "UPDATE campaign_package_memberships SET version = '2.0.0', sha256 = '" + "c" * 64
+        + "' WHERE campaign_id = 'campaign-story'",
+        "UPDATE campaigns SET lock_hash = '[{\"id\":\"synthetic.actions\",\"load_order\":0,\"role\":\"primary\","
+        "\"sha256\":\"" + "c" * 64 + "\",\"version\":\"2.0.0\"}]' WHERE campaign_id = 'campaign-story'"]},
     {"name": "event_attempt_blank", "base": "story", "sql": [
         "UPDATE canonical_events SET attempt_id = ' ' WHERE sequence = "
         "(SELECT MIN(sequence) FROM canonical_events WHERE attempt_id IS NOT NULL)"]},

@@ -59,6 +59,21 @@ CASES: list[tuple[str, bytes]] = [
     ("blank line", (LINE + "\n\n").encode("utf-8")),
     ("foreign session", (text({**row(), "session_id": "session-b"}) + "\n").encode("utf-8")),
     ("nan", (LINE[:-1] + ', "extra": NaN}\n').encode("utf-8")),
+    # `tests/test_private_records_archive.py`'s invalid records, read back instead of written.
+    *[(f"invalid {name}", (text({**row(), **change}) + "\n").encode("utf-8")) for name, change in (
+        ("source order true", {"source_order": True}),
+        ("negative source order", {"source_order": -1}),
+        ("public kind", {"kind": "public"}),
+        ("unknown status", {"status": "done"}),
+        ("empty response", {"response_id": ""}),
+        ("continuation not an object", {"kind": "continuation", "payload": "[]"}),
+        ("continuation duplicate key", {"kind": "continuation", "payload": '{"signature":1,"signature":2}'}),
+    )],
+    ("duplicate identity", (LINE + "\n" + LINE + "\n").encode("utf-8")),
+    ("mixed attempt status", (LINE + "\n" + text(row(1, status="partial")) + "\n").encode("utf-8")),
+    ("deep row", ("[" * 1600 + "0" + "]" * 1600 + "\n").encode("utf-8")),
+    ("deep continuation", (text({**row(), "kind": "continuation",
+                                 "payload": "[" * 1600 + "0" + "]" * 1600}) + "\n").encode("utf-8")),
 ]
 
 

@@ -131,3 +131,63 @@ fn every_backup_scenario_ends_as_it_does_in_python() {
         }
     }
 }
+
+/// Every table's rows, in a stable order, as `common::rows` reads them.
+fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let tables: Vec<String> =
+        common::rows(&connection, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+            .into_iter()
+            .map(|row| row[0].as_str().unwrap().to_owned())
+            .collect();
+    tables
+        .into_iter()
+        .map(|table| {
+            let mut rows: Vec<String> = common::rows(&connection, &format!("SELECT * FROM \"{table}\""))
+                .iter()
+                .map(Json::to_string)
+                .collect();
+            rows.sort();
+            (table, rows)
+        })
+        .collect()
+}
+
+/// What `tests/test_alpha_f5_smoke_backup.py`'s round trip, `test_private_provider_records.py`
+/// and `test_session_reasoning_preferences.py` check of a backup: it holds every row of a played
+/// profile, private provider records and saved reasoning efforts included, and opens again as
+/// an owner store. The source is Python's own story profile (`export_capture/story.sqlite3.gz`).
+#[test]
+fn a_backup_holds_every_row_of_a_played_profile() {
+    use std::io::Read;
+    let folder = common::work_folder("backup-rows");
+    let source = folder.join("authority.sqlite3");
+    let mut bytes = Vec::new();
+    flate2::read::GzDecoder::new(
+        std::fs::File::open(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/export_capture/story.sqlite3.gz"),
+        )
+        .unwrap(),
+    )
+    .read_to_end(&mut bytes)
+    .unwrap();
+    std::fs::write(&source, bytes).unwrap();
+    std::fs::create_dir_all(folder.join("backups")).unwrap();
+    let target = folder.join("backups").join("copy.sqlite3");
+    let mut store = AuthorityStore::open_for_application_owner(&source, None).unwrap();
+    store.update_agent_session_reasoning("dm-1", Some("high"), Some("low")).unwrap();
+    store.backup_database(&target).unwrap();
+    store.close();
+    let (source_rows, copy_rows) = (every_row(&source), every_row(&target));
+    let private =
+        source_rows.iter().find(|(table, _)| table == "provider_private_records").map(|(_, rows)| rows.len());
+    assert!(private.is_some_and(|count| count > 0), "the profile has private provider records");
+    let sessions = &source_rows.iter().find(|(table, _)| table == "agent_sessions").unwrap().1;
+    assert!(
+        sessions.iter().any(|row| row.contains("\"high\"") && row.contains("\"low\"")),
+        "the saved efforts"
+    );
+    assert_eq!(copy_rows, source_rows, "the backup holds exactly the source's rows");
+    let mut reopened = AuthorityStore::open_for_application_owner(&target, None).unwrap();
+    reopened.close();
+}
