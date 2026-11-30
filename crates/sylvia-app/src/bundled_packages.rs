@@ -630,3 +630,33 @@ impl BundledPackages {
         Ok(value)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::package_payload;
+
+    /// `test_bundled_package_text_identity_is_independent_of_checkout_line_endings`: text suffixes
+    /// lose a checkout's CRLF, other files keep their bytes.
+    #[test]
+    fn package_text_is_independent_of_checkout_line_endings() {
+        let root = std::env::temp_dir().join(format!("sylvia-package-payload-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("content")).unwrap();
+        std::fs::create_dir_all(root.join("runtime")).unwrap();
+        std::fs::write(root.join("content/entry.md"), b"first\r\nsecond\r\n").unwrap();
+        std::fs::write(root.join("runtime/contract.yaml"), b"value: one\r\n").unwrap();
+        std::fs::write(root.join("content/opaque.bin"), b"first\r\nsecond\r\n").unwrap();
+        let payload = package_payload(&root).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        let found: Vec<(&str, &[u8])> =
+            payload.iter().map(|(path, data)| (path.as_str(), data.as_slice())).collect();
+        assert_eq!(
+            found,
+            [
+                ("content/entry.md", &b"first\nsecond\n"[..]),
+                ("content/opaque.bin", &b"first\r\nsecond\r\n"[..]),
+                ("runtime/contract.yaml", &b"value: one\n"[..]),
+            ]
+        );
+    }
+}

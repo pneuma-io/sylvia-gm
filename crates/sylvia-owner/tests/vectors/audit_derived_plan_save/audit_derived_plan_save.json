@@ -1,0 +1,149 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner-guided-save-reusable",
+ "database": "guided-save-reusable.sqlite3",
+ "campaign_id": "campaign-draft-1414c35a92bd2ed1294548bf",
+ "builder_session_id": "session-guided-save-reusable",
+ "revision": 8,
+ "plan_files": [
+  [
+   "campaign-draft-1414c35a92bd2ed1294548bf/campaign-plan.json",
+   "5435a28baa6effbd334d1292da2ca0befcff897f4ff426c4efb31ef24795809d"
+  ],
+  [
+   "campaign-draft-1414c35a92bd2ed1294548bf/campaign-plan.md",
+   "bd7818277d1c16d20cdbc023529a958dd604a458a020df808590059410e76143"
+  ]
+ ],
+ "runs": [
+  {
+   "params": {
+    "operation_id": "save-guided-derived-sibling",
+    "campaign_id": "campaign-draft-1414c35a92bd2ed1294548bf",
+    "builder_session_id": "session-guided-save-reusable",
+    "expected_construction_revision": 9,
+    "title": "Reusable Mystery Rift"
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "reusable_campaign_plan_source_unavailable",
+    "message": "Only a current reviewed campaign-local Derived Plan can be saved for reuse"
+   }
+  },
+  {
+   "params": {
+    "operation_id": "save-guided-derived-sibling",
+    "campaign_id": "campaign-draft-1414c35a92bd2ed1294548bf",
+    "builder_session_id": "session-guided-save-reusable",
+    "expected_construction_revision": 8,
+    "title": "Reusable Mystery Rift"
+   },
+   "outcome": {
+    "ok": {
+     "kind": "campaign_plan",
+     "id": "campaign-plan-reusable-cc7bcb4ed659721287ce07a5-eab12dd2f1d10c0f",
+     "title": "Reusable Mystery Rift",
+     "summary": "Find your place in the Severed Lands, a strange world of ancient Doors, dangerous frontiers and people who dream of home. Build friendships, explore its regions and decide whose hopes deserve your trust in an expansive six-act campaign.",
+     "content_sha256": "eab12dd2f1d10c0f5e319ded771d60db6f52b0b2d5c363a874f61d78ec8f2174",
+     "reusable": true,
+     "ruleset": {
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29"
+     },
+     "campaign_setting": {
+      "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1"
+     },
+     "starting_party": {
+      "custom_companions": {
+       "maximum": 5,
+       "minimum": 0
+      },
+      "player_character": {
+       "mode": "compatible"
+      },
+      "required_companions": []
+     },
+     "interview_contribution": null,
+     "setup_id": "the-rift-awakening"
+    }
+   }
+  },
+  {
+   "params": {
+    "operation_id": "save-guided-derived-sibling",
+    "campaign_id": "campaign-draft-1414c35a92bd2ed1294548bf",
+    "builder_session_id": "session-guided-save-reusable",
+    "expected_construction_revision": 8,
+    "title": "Reusable Mystery Rift"
+   },
+   "outcome": {
+    "ok": {
+     "kind": "campaign_plan",
+     "id": "campaign-plan-reusable-cc7bcb4ed659721287ce07a5-eab12dd2f1d10c0f",
+     "title": "Reusable Mystery Rift",
+     "summary": "Find your place in the Severed Lands, a strange world of ancient Doors, dangerous frontiers and people who dream of home. Build friendships, explore its regions and decide whose hopes deserve your trust in an expansive six-act campaign.",
+     "content_sha256": "eab12dd2f1d10c0f5e319ded771d60db6f52b0b2d5c363a874f61d78ec8f2174",
+     "reusable": true,
+     "ruleset": {
+      "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+      "id": "sylvia.srd-lite.bg3",
+      "version": "0.3.29"
+     },
+     "campaign_setting": {
+      "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+      "id": "pneuma.severed-lands",
+      "version": "1.0.0-alpha.2.naming.1"
+     },
+     "starting_party": {
+      "custom_companions": {
+       "maximum": 5,
+       "minimum": 0
+      },
+      "player_character": {
+       "mode": "compatible"
+      },
+      "required_companions": []
+     },
+     "interview_contribution": null,
+     "setup_id": "the-rift-awakening"
+    }
+   }
+  },
+  {
+   "params": {
+    "operation_id": "save-guided-derived-sibling",
+    "campaign_id": "campaign-draft-1414c35a92bd2ed1294548bf",
+    "builder_session_id": "session-guided-save-reusable",
+    "expected_construction_revision": 8
+   },
+   "outcome": {
+    "error": "CommandRejected",
+    "code": "reusable_campaign_plan_invalid",
+    "message": "Derived Campaign Plan could not be generalized safely"
+   }
+  }
+ ],
+ "draft_unchanged": true,
+ "library_files": [
+  [
+   "campaign-plan-reusable-cc7bcb4ed659721287ce07a5-eab12dd2f1d10c0f/plan.json",
+   "4f86e7bb60635c62117c086e054927467409127efe13fc53a43331eaaca3d6a9"
+  ],
+  [
+   "campaign-plan-reusable-cc7bcb4ed659721287ce07a5-eab12dd2f1d10c0f/plan.md",
+   "a9116067ce15b0efdcb789829d6edc575652a1f6c9a3aae378cdd88af7b489b5"
+  ],
+  [
+   "campaign-plan-reusable-cc7bcb4ed659721287ce07a5-eab12dd2f1d10c0f/record.json",
+   "0d1376434a2d9bcbb3f0159d48be7ceb5e19a0726036d0afaed7b0752bfa4d41"
+  ],
+  [
+   "campaign-plan-reusable-cc7bcb4ed659721287ce07a5-eab12dd2f1d10c0f/setting.sylvia-gm-package",
+   "caa74fa83b0a39f84ea4b65a11cfaf54ddd2f0e44f1b85b4a476e161150434e9"
+  ]
+ ],
+ "private_in_library": false
+}

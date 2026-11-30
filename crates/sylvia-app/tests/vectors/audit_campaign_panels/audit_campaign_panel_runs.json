@@ -1,0 +1,465 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner",
+ "scenarios": [
+  {
+   "name": "layout",
+   "runs": [
+    {
+     "step": {
+      "op": "panels",
+      "campaign": "layout-campaign"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "layout-campaign",
+       "revision": 0,
+       "direct_actions_available": true,
+       "ruleset_id": "example.panel-rules",
+       "layout": {
+        "version": 1,
+        "sidebar": null,
+        "windows": [
+         {
+          "id": "tactics",
+          "title": "Tactical play",
+          "tree": {
+           "kind": "split",
+           "id": "main-split",
+           "axis": "row",
+           "ratio": 0.7,
+           "first": {
+            "kind": "tabs",
+            "id": "tabs-map",
+            "panels": [
+             "map"
+            ],
+            "active": "map"
+           },
+           "second": {
+            "kind": "split",
+            "id": "party-split",
+            "axis": "column",
+            "ratio": 0.6,
+            "first": {
+             "kind": "tabs",
+             "id": "tabs-party",
+             "panels": [
+              "party"
+             ],
+             "active": "party"
+            },
+            "second": {
+             "kind": "tabs",
+             "id": "tabs-inventory",
+             "panels": [
+              "inventory"
+             ],
+             "active": "inventory"
+            }
+           }
+          }
+         }
+        ],
+        "hidden": [],
+        "known": [
+         "inventory",
+         "map",
+         "party"
+        ],
+        "panel_sizes": {},
+        "sidebar_width": null,
+        "views": {}
+       },
+       "player_control": null,
+       "response_action": null,
+       "surfaces": [
+        {
+         "id": "map",
+         "title": "Map",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "map",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 0,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        },
+        {
+         "id": "party",
+         "title": "Party",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "party",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 1,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": {
+          "count": 2
+         }
+        },
+        {
+         "id": "inventory",
+         "title": "Inventory",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "inventory",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 2,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        },
+        {
+         "id": "sylvia-inventory",
+         "title": "Inventory",
+         "icon": "\u25a3",
+         "renderer": "generic_inventory",
+         "group": null,
+         "order": 30,
+         "default_size": 220,
+         "minimum_size": 120,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "floating",
+          "window"
+         ],
+         "actions": [],
+         "data": {
+          "characters": []
+         }
+        }
+       ],
+       "shot_effects": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "mechanical",
+   "runs": [
+    {
+     "step": {
+      "op": "panels",
+      "campaign": "inventory"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "inventory",
+       "revision": 0,
+       "direct_actions_available": true,
+       "ruleset_id": "example.panel-rules",
+       "layout": {
+        "version": 1,
+        "sidebar": null,
+        "windows": [
+         {
+          "id": "tactics",
+          "title": "Tactical play",
+          "tree": {
+           "kind": "split",
+           "id": "main-split",
+           "axis": "row",
+           "ratio": 0.7,
+           "first": {
+            "kind": "tabs",
+            "id": "tabs-map",
+            "panels": [
+             "map"
+            ],
+            "active": "map"
+           },
+           "second": {
+            "kind": "split",
+            "id": "party-split",
+            "axis": "column",
+            "ratio": 0.6,
+            "first": {
+             "kind": "tabs",
+             "id": "tabs-party",
+             "panels": [
+              "party"
+             ],
+             "active": "party"
+            },
+            "second": {
+             "kind": "tabs",
+             "id": "tabs-inventory",
+             "panels": [
+              "inventory"
+             ],
+             "active": "inventory"
+            }
+           }
+          }
+         }
+        ],
+        "hidden": [],
+        "known": [
+         "inventory",
+         "map",
+         "party"
+        ],
+        "panel_sizes": {},
+        "sidebar_width": null,
+        "views": {}
+       },
+       "player_control": null,
+       "response_action": null,
+       "surfaces": [
+        {
+         "id": "map",
+         "title": "Map",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "map",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 0,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        },
+        {
+         "id": "party",
+         "title": "Party",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "party",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 1,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        },
+        {
+         "id": "inventory",
+         "title": "Inventory",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 2,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": {
+          "supplies": 3
+         }
+        }
+       ],
+       "shot_effects": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "mechanical-unavailable",
+   "runs": [
+    {
+     "step": {
+      "op": "panels",
+      "campaign": "inventory"
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "inventory",
+       "revision": 0,
+       "direct_actions_available": true,
+       "ruleset_id": "example.panel-rules",
+       "layout": {
+        "version": 1,
+        "sidebar": null,
+        "windows": [
+         {
+          "id": "tactics",
+          "title": "Tactical play",
+          "tree": {
+           "kind": "split",
+           "id": "main-split",
+           "axis": "row",
+           "ratio": 0.7,
+           "first": {
+            "kind": "tabs",
+            "id": "tabs-map",
+            "panels": [
+             "map"
+            ],
+            "active": "map"
+           },
+           "second": {
+            "kind": "split",
+            "id": "party-split",
+            "axis": "column",
+            "ratio": 0.6,
+            "first": {
+             "kind": "tabs",
+             "id": "tabs-party",
+             "panels": [
+              "party"
+             ],
+             "active": "party"
+            },
+            "second": {
+             "kind": "tabs",
+             "id": "tabs-inventory",
+             "panels": [
+              "inventory"
+             ],
+             "active": "inventory"
+            }
+           }
+          }
+         }
+        ],
+        "hidden": [],
+        "known": [
+         "inventory",
+         "map",
+         "party"
+        ],
+        "panel_sizes": {},
+        "sidebar_width": null,
+        "views": {}
+       },
+       "player_control": null,
+       "response_action": null,
+       "surfaces": [
+        {
+         "id": "map",
+         "title": "Map",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "map",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 0,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        },
+        {
+         "id": "party",
+         "title": "Party",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "party",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 1,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        },
+        {
+         "id": "inventory",
+         "title": "Inventory",
+         "icon": "\u25c7",
+         "renderer": "key_value",
+         "source": {
+          "key": "state",
+          "kind": "state",
+          "namespace": "example.panel-rules"
+         },
+         "group": null,
+         "order": 2,
+         "default_size": 180,
+         "minimum_size": 96,
+         "default_placement": "docked",
+         "allowed_placements": [
+          "docked",
+          "window"
+         ],
+         "actions": [],
+         "data": null
+        }
+       ],
+       "shot_effects": []
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -8,6 +8,9 @@ Run with the snapshot's own interpreter, from the repository root:
 - saves: Rift siblings (`save_reusable_rift_plan`) of the bundled Rift Plan, with and without
   its retained snapshot, over title and rendering variants (including `re.sub` template escapes
   in titles), and `save_reusable_campaign_plan` with each validator, setup and contribution;
+  one sibling is saved from a reviewed derived Plan carrying player-private content (a player
+  boundary, preferences and requests in the GM guidance, a party and a customization brief in
+  the Markdown: `test_guided_campaign_draft`'s `private` payload and Markdown), and again;
 - loads with each validator, catalogs with and without an invalid-entry handler, deletions;
 - tampering, each undone before the next: record edits, re-encoded or damaged files, missing
   and extra files, an oversized snapshot, a linked entry (a junction on Windows, a symbolic
@@ -47,6 +50,18 @@ rng = random.Random(20261124)
 B, NL = chr(92), chr(10)
 LINKED_ID = "campaign-plan-reusable-" + "0" * 24 + "-" + "0" * 16
 SECTIONS = ["Selected campaign party", "Player customization brief", "Accepted Campaign Construction"]
+# `test_reviewed_derived_plan_saves_as_an_immutable_reusable_sibling`'s reviewed derived Plan.
+PRIVATE_PAYLOAD = {
+    "boundary": "Player Boundary: no spiders",
+    "instructions": (NL + "Player Preferences: foreground romance" + NL + "Player Specific Requests: call the hero Mira"
+                     + NL + "Accepted plan contribution: opening_emphasis=relationships"),
+    "opening_direction": "Open with a quiet conversation under immediate pressure.",
+}
+PRIVATE_MARKDOWN = (NL + NL + "## Opening direction" + NL + NL
+                    + "Open with a quiet conversation under immediate pressure." + NL
+                    + NL + NL + "## Selected campaign party" + NL + NL + "Mira" + NL
+                    + NL + "## Player customization brief" + NL + NL + "Private request" + NL
+                    + NL + "## Accepted Campaign Construction" + NL + NL + "- Hard Boundaries: no spiders" + NL)
 
 
 def digest(data):
@@ -99,7 +114,19 @@ class Scenario:
             return text.split(NL, 1)[1]
         if variant == "indented":
             return "  # Indented" + NL + text
+        if variant == "private":
+            return text + PRIVATE_MARKDOWN
         raise AssertionError(variant)
+
+    def payload(self, variant: str):
+        """The bundled Rift payload, or `test_guided_campaign_draft`'s reviewed derived Plan."""
+        if variant == "rift":
+            return self.rift.payload
+        payload = json.loads(canonical_json_bytes(self.rift.payload))
+        payload["boundaries"].append(PRIVATE_PAYLOAD["boundary"])
+        payload["gm_guidance"]["instructions"] += PRIVATE_PAYLOAD["instructions"]
+        payload["opening_direction"] = PRIVATE_PAYLOAD["opening_direction"]
+        return payload
 
     def plan_shape(self, plan, files: bool):
         shape = {"artifact_id": plan.artifact_id, "title": plan.title, "summary": plan.summary,
@@ -126,7 +153,7 @@ class Scenario:
         if op == "save_rift":
             return self.outcome(lambda: self.plan_shape(rp.save_reusable_rift_plan(
                 self.storage, operation_id=step["operation_id"], title=step["title"],
-                source_payload=self.rift.payload, source_markdown=self.markdown(step["markdown"]),
+                source_payload=self.payload(step.get("payload", "rift")), source_markdown=self.markdown(step["markdown"]),
                 package_snapshot=self.retained if step["snapshot"] else None), True))
         if op == "save_plan":
             return self.outcome(lambda: self.plan_shape(rp.save_reusable_campaign_plan(
@@ -231,6 +258,9 @@ def scenario_steps(scenario: Scenario) -> list:
         step(op="save_rift", operation_id=f"title-{index}", title=title, markdown="rift", snapshot=False)
     for variant in ["sections", "crlf", "untitled", "indented"]:
         step(op="save_rift", operation_id=f"markdown-{variant}", title="Variant", markdown=variant, snapshot=False)
+    for _ in range(2):
+        step(op="save_rift", operation_id="save-reviewed-sibling-1", title="A Reusable Rift", markdown="private",
+             payload="private", snapshot=False)
     c = save_id(step(op="save_plan", operation_id="plan-c", markdown="rift", validator="snapshot", snapshot=True,
                      setup_id=None, contribution="none"))
     d = save_id(step(op="save_plan", operation_id="plan-d", markdown="rift", validator="snapshot", snapshot=False,
@@ -329,7 +359,8 @@ def main() -> None:
         storage = Path(scratch) / "storage"
         storage.mkdir()
         steps = scenario_steps(Scenario(storage))
-    vectors = {"python": ".".join(sys.version.split()[0].split(".")[:2]), "retained": RETAINED_PATH, "contribution": CONTRIBUTION_PATH, "linked_id": LINKED_ID, "steps": steps,
+    vectors = {"python": ".".join(sys.version.split()[0].split(".")[:2]), "retained": RETAINED_PATH, "contribution": CONTRIBUTION_PATH, "linked_id": LINKED_ID,
+               "private": {**PRIVATE_PAYLOAD, "markdown": PRIVATE_MARKDOWN}, "steps": steps,
                "texts": text_cases()}
     text = json.dumps(vectors, ensure_ascii=True, separators=(",", ":")) + NL
     assert str(ROOT) not in text and str(ROOT).replace(B, "/") not in text and "Temp" + B not in text

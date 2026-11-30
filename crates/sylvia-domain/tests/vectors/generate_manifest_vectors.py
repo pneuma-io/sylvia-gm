@@ -9,7 +9,10 @@ Sources:
   recording, and the small records and declaration files of the other archives in the
   repository (Python admits each archive to read them);
 - mutations of every record and declaration file, stored as edits the Rust test applies;
-- synthetic package graphs.
+- synthetic package graphs;
+- `test_inventory`'s Ruleset inventory bindings: a character-update tool added to the Riichi
+  0.1.0 record whose `pack` field holds shared holdings or strings, holds objects of another
+  shape, or lacks the shared character-update declaration.
 
 Packages of the private Trigger Discipline and Siren work are skipped and never copied here.
 For each case it records Python's outcome: a SHA-256 of the result's field-by-field projection,
@@ -93,7 +96,9 @@ def private(package_id: str) -> bool:
 def archive_material():
     records, documents = {}, {}
     paths = sorted(p for p in glob.glob(str(ROOT / "**/*.sylvia-gm-package"), recursive=True)
-                   if "/.venv/" not in p.replace("\\", "/") and "/target/" not in p.replace("\\", "/"))
+                   if "/.venv/" not in p.replace("\\", "/") and "/target/" not in p.replace("\\", "/")
+                   # Other vector sets' own fixture archives are not repository content.
+                   and "/crates/" not in p.replace("\\", "/"))
     for path in paths:
         with open(path, "rb") as source, admit_package_archive(source) as archive:
             for manifest in archive.manifests:
@@ -339,6 +344,40 @@ def closure_cases(shipped):
     return cases
 
 
+def inventory_binding_cases(records) -> list:
+    """`test_ruleset_inventory_binding_validates_the_projection_shape`, as rehashed record edits."""
+    from sylvia_gm.domain.inventory import inventory_holding_schema
+
+    sha = next(key for key, record in records.items()
+               if record["id"] == "pneuma.riichi-mahjong" and record["version"] == "0.1.0")
+    record = records[sha]
+
+    def schema(format_name, item):
+        return {"type": "object", "additionalProperties": False, "required": ["updates"],
+                "x-sylvia-gm-character-update": {"namespace": record["id"], "key": "characters"},
+                "x-sylvia-gm-inventory": {"field": "pack", "format": format_name},
+                "properties": {"updates": {"type": "array", "items": {
+                    "type": "object", "additionalProperties": False, "required": ["participant_id", "fields"],
+                    "properties": {"participant_id": {"type": "string"}, "fields": {
+                        "type": "object", "additionalProperties": False,
+                        "properties": {"pack": {"type": "array", "items": item}}}}}}}}
+
+    cases = []
+    for format_name, item in (("holdings", inventory_holding_schema()), ("string_list", {"type": "string"}),
+                              ("holdings", {"type": "object", "properties": {}})):
+        for marked in (True, False):
+            input_schema = schema(format_name, item)
+            if not marked:
+                input_schema.pop("x-sylvia-gm-character-update")
+            tool = {**copy.deepcopy(record["tools"][0]), "name": "update_pack", "input_schema": input_schema}
+            edits = [["set", ["tools"], [*record["tools"], tool]]]
+            document = apply(record, edits)
+            document["content_sha256"] = content_root_for_record(document)
+            cases.append({"base": sha, "edits": edits, "rehash": True,
+                          "outcome": outcome(lambda: manifest_from_record(document))})
+    return cases
+
+
 def main() -> None:
     recording = json.loads(RECORDING.read_text(encoding="utf-8"))
     shipped = {row["content_sha256"]: row["canonical_json"]["$json"]
@@ -350,6 +389,7 @@ def main() -> None:
         cases += record_cases(sha, record, 200)
     for sha, record in embedded.items():
         cases += record_cases(sha, record, 120)
+    cases += inventory_binding_cases(embedded)
     all_records = {**shipped, **embedded}
     document_vectors = []
     for name, item in documents.items():

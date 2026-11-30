@@ -20,6 +20,9 @@ records `materialize_plan_snapshot_draft` or `check_plan_draft`:
   removal-list refusal), package record and source selections, and a file where a folder
   belongs;
 - the checks: ready, missing a Setting field, and the same with complete characters required;
+  and, with complete characters required, the edited character file's three mistakes from
+  `test_required_character_completion` (a changed id, a schema without its hash, an authored
+  profile that is an object);
 - a Plan adopting an updated Ruleset candidate (`coin-update`: the Coin rules at 0.2.0 with a
   changed runtime) while keeping its own record edit, rules file and replaced Setting file
   (`test_owned_package_updates.test_plan_adopts_complete_source_and_keeps_explicit_custom_declarations`).
@@ -119,6 +122,20 @@ def write_files(workspace: Path, files: dict) -> None:
 
 def text(value) -> str:
     return canonical_json_bytes(value).decode("utf-8")
+
+
+def _without_schema_hash(character: dict) -> dict:
+    changed = json.loads(json.dumps(character))
+    del changed["schema"]["content_sha256"]
+    return changed
+
+
+# `test_required_completion_rejects_unusable_files_and_preserves_the_original`'s mistakes.
+REQUIRED_MISTAKES = [
+    ("a changed id", lambda character: {**character, "id": "internal-actor-id"}),
+    ("a schema without its hash", _without_schema_hash),
+    ("an object profile", lambda character: {**character, "authored_profile": {"name": "Vela", "background": "Keeper"}}),
+]
 
 
 def cases(plan: dict, markdown: str, character: dict, declarations: dict, ids: dict, runtime: str) -> list[dict]:
@@ -223,6 +240,9 @@ def cases(plan: dict, markdown: str, character: dict, declarations: dict, ids: d
         {"name": "ruleset source", "files": {**base, f"{DRAFT}/ruleset-source.json": source}},
         {"name": "setting source", "files": {**base, f"{DRAFT}/setting-source.json": setting_source}},
         {"name": "check ruleset source", "op": "check", "files": {**base, f"{DRAFT}/ruleset-source.json": source}},
+        *[{"name": f"check required character with {name}", "op": "check", "complete": True,
+           "files": {**vela, f"{DRAFT}/setting-files/characters/vela.json": text(mistake(character))}}
+          for name, mistake in REQUIRED_MISTAKES],
         {"name": "adopt updated ruleset with house edits", "files": {
             **base,
             f"{DRAFT}/ruleset-source.json": text({"candidate_id": ids["update"],

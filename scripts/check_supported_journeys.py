@@ -711,6 +711,7 @@ UI_JOURNEY = [
     'tests/frontend_weapon_card.test.cjs',
     'tests/frontend_webui_bridge.test.cjs',
     'tests/frontend_webui_mobile.test.cjs',
+    'tests/frontend_python_hosted.test.cjs',
     'tests/frontend_chat_start.browser.cjs',
     'tests/frontend_model_settings.browser.cjs',
     'tests/frontend_panel_startup.browser.cjs',

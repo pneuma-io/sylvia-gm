@@ -12,6 +12,10 @@ Sources come in four kinds (the Rust test rebuilds each one's bytes the same way
   targeted edits of it;
 - `text`: YAML written here: anchors and aliases that reach the dumped runtime, merge keys,
   duplicate and non-text keys, YAML-only values, nesting and expansion limits, encodings.
+The `small_edits` include `test_ruleset_source_effects`' compact state declarations (each set of
+required and visibility flags, in both orders) and its non-boolean `required` flags, and
+`test_plan_state_admission`'s required declaration with references. A `text` case is
+`test_panel_starting_layout`'s source with its authored panel layout (`panel_workspaces.v1`).
 A success records the record's canonical hash and key order, each payload's path, hash and
 length in order, and the required engine features; `show` cases also keep the dumped
 `runtime/ruleset.yaml` text. A failure records the class, text, diagnostics and code.
@@ -294,6 +298,42 @@ def main() -> None:
     ]
     for edits in targeted:
         add({"small_edits": edits})
+    # Compact state declarations and the host features they derive (lane 1 test audit, gap AC).
+    for flags in ([{}], [{"required": False}], [{"required": True}],
+                  [{"required": False}, {"required": True}, {}, {"required": True}],
+                  [{"visibility": "engine"}], [{"required": True, "visibility": "engine"}] * 2):
+        declarations = [{"key": f"counter_{index}", "schema": {"type": "integer", "minimum": 0}, "references": [],
+                         **flag} for index, flag in enumerate(flags)]
+        add({"small_edits": [["set", ["state_schemas"], declarations]]})
+        add({"small_edits": [["set", ["state_schemas"], declarations[::-1]]]})
+    for required in (None, 0, 1, "true", "false", [], {}):
+        add({"small_edits": [["set", ["state_schemas"], [
+            {"key": "counter", "schema": {"type": "integer"}, "references": [], "required": required}]]]})
+    add({"small_edits": [["set", ["state_schemas"], [{
+        "key": "state", "required": True, "schema": {"type": "object", "properties": {
+            "private_cost": {"type": "integer", "minimum": 0}, "nodes": {"type": "object"},
+            "operations": {"type": "object"}}},
+        "references": [{"source": ["operations", "$node", "*"], "target_key": "state",
+                        "target": ["nodes", "$node", "*", "$key"]}]}]]]})
+    # `test_panel_starting_layout`'s source: an authored layout compiles to `panel_workspaces.v1`.
+    layout_source = {
+        "format": 1, "id": "example.panel-rules", "version": "1.0.0", "label": "Panel rules",
+        "publisher": "Example author", "mechanic_families": {}, "public_actions": [], "private_mechanics": [],
+        "definitions": {}, "participant_artifacts": [], "operating_guide": None,
+        "ui_surfaces": [{"id": name, "capability": "example.panel-rules.presentation", "title": name.title(),
+                         "renderer": "key_value",
+                         "source": {"kind": "state", "namespace": "example.panel-rules", "key": name},
+                         "allowed_placements": ["docked", "window"]} for name in ("map", "party", "inventory")],
+        "panel_layout": {"version": 1, "sidebar": None, "hidden": [], "windows": [{
+            "id": "tactics", "title": "Tactical play", "tree": {
+                "kind": "split", "id": "main-split", "axis": "row", "ratio": 0.7,
+                "first": {"kind": "tabs", "id": "tabs-map", "panels": ["map"], "active": "map"},
+                "second": {"kind": "split", "id": "party-split", "axis": "column", "ratio": 0.6,
+                           "first": {"kind": "tabs", "id": "tabs-party", "panels": ["party"], "active": "party"},
+                           "second": {"kind": "tabs", "id": "tabs-inventory", "panels": ["inventory"],
+                                      "active": "inventory"}}}}]},
+    }
+    add({"text": yaml.safe_dump(layout_source)})
     for text in anchored_texts():
         add({"text": text, "show": True})
     for index, text in enumerate(raw_texts()):

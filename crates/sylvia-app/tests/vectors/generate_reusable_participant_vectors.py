@@ -188,6 +188,15 @@ def parse_cases(contexts_by_name, scenario):
          envelope0["id"]),
         ("version_true", json.dumps({**envelope0, "format_version": True}), envelope0["id"]),
         ("version_float", json.dumps({**envelope0, "format_version": 2.0}), envelope0["id"]),
+        # `test_required_character_completion`'s mistakes in an edited required character file.
+        ("profile_object", json.dumps({**envelope0, "authored_profile": {"name": "Guide", "background": "Relay veteran"}}),
+         envelope0["id"]),
+        ("schema_without_hash", json.dumps({**envelope0, "schema": {k: v for k, v in envelope0["schema"].items()
+                                                                  if k != "content_sha256"}}), envelope0["id"]),
+        ("internal_id", json.dumps({**envelope0, "id": "internal-actor-id"}), envelope0["id"]),
+        ("version_1_profile_object", json.dumps({**{k: v for k, v in envelope0.items() if k != "setting_data"},
+                                                 "format_version": 1, "authored_profile": {"name": "Guide"}}),
+         envelope0["id"]),
     ]
     for name, text, character_id in sources:
         for context_name in ("current", "legacy"):

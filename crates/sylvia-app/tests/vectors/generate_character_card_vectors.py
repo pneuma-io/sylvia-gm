@@ -18,6 +18,15 @@ Two groups, written to `character_card/card_vectors.json`:
   the 64-preview capacity and the retirement of completed previews. Each step records its
   outcome and every file under the storage folder afterwards (path and SHA-256). An `OSError`
   outcome records its class only: its text names a machine path and differs per platform.
+- `scripts`: `tests/test_character_card_import_lifecycle.py`'s remaining situations, each on a
+  fresh storage folder with its own files, by real conditions rather than monkeypatches: more
+  than 64 completed imports; a profile save that fails (a file where `character-profiles`
+  belongs) and is retried; a pending preview another program holds (Windows only, opened
+  without delete sharing) so it cannot be retired, then retried; a retry against tampered saved
+  bytes; unknown and linked pending entries (a junction on Windows, a symbolic link elsewhere)
+  left alone; a linked preview folder refused; the 256-entry profile library; a missing saved
+  profile; and legacy tamper keeping its pending slot. Steps taken while a link exists record no
+  file list (`no_tree`), so neither side walks through the link.
 It also writes `vela-v2.json` and `vela-v3.png`, the files the `card-import` comparison session
 selects. The output is the same on Windows and Linux. Reference tooling only.
 """
@@ -28,6 +37,8 @@ import base64
 import copy
 import hashlib
 import json
+import os
+import shutil
 import struct
 import sys
 import tempfile
@@ -40,6 +51,9 @@ sys.path.insert(0, str(REPOSITORY / "src"))
 sys.path.insert(0, str(REPOSITORY))
 
 from sylvia_gm.application import character_card_import as importer  # noqa: E402
+from sylvia_gm.application.character_profiles import save_character_profile  # noqa: E402
+from sylvia_gm.domain._content_schema_character_profile import EXAMPLE as PROFILE_EXAMPLE  # noqa: E402
+from sylvia_gm.domain.package_library import canonical_json_bytes  # noqa: E402
 from tests.test_rich_character_profiles import card, png  # noqa: E402
 
 OUT = HERE / "character_card"
@@ -276,6 +290,175 @@ def lifecycle_steps(files: dict[str, bytes]) -> list[dict]:
     return steps
 
 
+def script_files() -> dict[str, bytes]:
+    """`source_file(root, index)`'s cards: version 1, named "Card <index>"."""
+    files = {}
+    for index in range(80):
+        value = card(1)
+        value["name"] = f"Card {index}"
+        files[f"card-{index:02d}.json"] = raw(value)
+    return files
+
+
+def scripts(files: dict[str, bytes]) -> dict[str, list[dict]]:
+    digest = lambda index: hashlib.sha256(files[f"card-{index:02d}.json"]).hexdigest()  # noqa: E731
+    first = digest(0)
+    pending = f"character-card-previews/{first}"
+    many = []
+    for index in range(80):
+        many += [{"op": "stage", "file": f"card-{index:02d}.json"}, {"op": "confirm", "digest": digest(index)},
+                 {"op": "confirm", "digest": digest(index)}]
+    many += [{"op": "load_original", "digest": digest(index)} for index in range(80)]
+    found = {
+        "more than 64 completed": many,
+        "failed profile save": [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "write", "path": "character-profiles", "data": ""},
+            {"op": "confirm", "digest": first},
+            {"op": "load_original", "digest": first},
+            {"op": "stage", "file": "card-01.json"},
+            {"op": "remove", "path": "character-profiles"},
+            {"op": "confirm", "digest": first},
+            {"op": "confirm", "digest": first},
+        ],
+        "held pending preview": [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "hold", "path": pending},
+            {"op": "confirm", "digest": first},
+            {"op": "release"},
+            {"op": "confirm", "digest": first},
+            {"op": "confirm", "digest": first},
+        ],
+        "unknown pending entry": [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "save", "operation_id": f"desktop-card:{first}", "file": "card-00.json"},
+            {"op": "write", "path": "character-card-previews/user-note.txt", "data": "TmV2ZXIgcmVtb3ZlIHVucmVsYXRlZCBkYXRh"},
+            {"op": "stage", "file": "card-01.json"},
+        ],
+        "linked pending entry": [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "save", "operation_id": f"desktop-card:{first}", "file": "card-00.json"},
+            {"op": "remove", "path": pending},
+            {"op": "mkdir", "path": "elsewhere"},
+            {"op": "link", "path": pending, "target": "elsewhere", "no_tree": True},
+            {"op": "stage", "file": "card-01.json", "no_tree": True},
+            {"op": "confirm", "digest": first, "no_tree": True},
+            {"op": "unlink", "path": pending},
+        ],
+        "linked preview folder": [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "move", "path": "character-card-previews", "to": "previews-real"},
+            {"op": "link", "path": "character-card-previews", "target": "previews-real", "no_tree": True},
+            {"op": "stage", "file": "card-00.json", "no_tree": True},
+            {"op": "confirm", "digest": first, "no_tree": True},
+            {"op": "unlink", "path": "character-card-previews"},
+        ],
+        "profile library limit": [
+            *[{"op": "save_profile", "operation_id": f"existing-{index}", "tree_size_only": True} for index in range(256)],
+            {"op": "stage", "file": "card-00.json", "tree_size_only": True},
+            {"op": "confirm", "digest": first},
+        ],
+        "missing saved profile": [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "confirm", "digest": first},
+            {"op": "move_profile", "to": "synthetic-removed-profile"},
+            {"op": "confirm", "digest": first},
+            {"op": "load_original", "digest": first},
+        ],
+    }
+    for which, path in [("original record", f"character-card-imports/{first}/record.json"),
+                        ("profile", "profile.json"), ("profile record", "record.json")]:
+        tamper = ({"op": "tamper", "path": path, "data": "e30="} if which == "original record"
+                  else {"op": "tamper_profile", "name": path, "data": "e30="})
+        found[f"retry over tampered {which}"] = [
+            {"op": "stage", "file": "card-00.json"}, {"op": "confirm", "digest": first}, tamper,
+            {"op": "confirm", "digest": first},
+        ]
+    for which in ("pending", "original", "profile"):
+        tamper = {"pending": {"op": "tamper", "path": pending, "data": "e30="},
+                  "original": {"op": "tamper", "path": f"character-card-imports/{first}/source.bin", "data": "e30="},
+                  "profile": {"op": "tamper_profile", "name": "profile.json", "data": "e30="}}[which]
+        found[f"legacy tamper of {which}"] = [
+            {"op": "stage", "file": "card-00.json"},
+            {"op": "save", "operation_id": f"desktop-card:{first}", "file": "card-00.json"},
+            tamper,
+            {"op": "stage", "file": "card-01.json"},
+        ]
+    return found
+
+
+WINDOWS_ONLY = {"held pending preview"}
+
+
+class Holder:
+    """A file opened as a virus scanner opens it: shared for reading and writing, not deleting."""
+
+    def __init__(self) -> None:
+        self.handle = None
+
+    def hold(self, path: Path) -> None:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateFileW.restype = wintypes.HANDLE
+        kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                         wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        self.kernel32 = kernel32
+        self.handle = kernel32.CreateFileW(str(path), 0x80000000, 0x1 | 0x2, None, 3, 0, None)
+        assert self.handle not in (None, wintypes.HANDLE(-1).value)
+
+    def release(self) -> None:
+        self.kernel32.CloseHandle(self.handle)
+        self.handle = None
+
+
+def link(path: Path, target: Path) -> None:
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(path))
+    else:
+        os.symlink(target, path, target_is_directory=True)
+
+
+def unlink(path: Path) -> None:
+    os.rmdir(path) if os.name == "nt" else os.unlink(path)
+
+
+def run_script_step(step: dict, storage: Path, folder: Path, holder: Holder) -> dict:
+    op = step["op"]
+    if op in ("stage", "confirm", "save", "load_original", "tamper"):
+        return run_step(step, storage, folder)
+    if op == "write":
+        (storage / step["path"]).write_bytes(base64.b64decode(step["data"]))
+    elif op == "remove":
+        target = storage / step["path"]
+        shutil.rmtree(target) if target.is_dir() else target.unlink()
+    elif op == "mkdir":
+        (storage / step["path"]).mkdir()
+    elif op == "move":
+        (storage / step["path"]).rename(storage / step["to"])
+    elif op == "link":
+        link(storage / step["path"], storage / step["target"])
+    elif op == "unlink":
+        unlink(storage / step["path"])
+    elif op == "hold":
+        holder.hold(storage / step["path"])
+    elif op == "release":
+        holder.release()
+    elif op == "save_profile":
+        return outcome(lambda: save_character_profile(
+            storage, operation_id=step["operation_id"], source=canonical_json_bytes(PROFILE_EXAMPLE)).artifact_id)
+    elif op == "tamper_profile":
+        (entry,) = (storage / "character-profiles").iterdir()
+        (entry / step["name"]).write_bytes(base64.b64decode(step["data"]))
+    elif op == "move_profile":
+        (entry,) = (storage / "character-profiles").iterdir()
+        entry.rename(storage / step["to"])
+    else:
+        raise AssertionError(op)
+    return {"ok": None}
+
+
 def run_step(step: dict, storage: Path, folder: Path) -> dict:
     op = step["op"]
     if op == "stage":
@@ -325,6 +508,28 @@ def main() -> None:
             else:
                 result["tree"] = tree(storage)
             steps.append(result)
+    more = script_files()
+    script_runs = {}
+    for name, planned in scripts(more).items():
+        if name in WINDOWS_ONLY and os.name != "nt":
+            raise SystemExit("generate on Windows: the held-file script needs it")
+        with tempfile.TemporaryDirectory() as scratch:
+            storage, folder = Path(scratch) / "storage", Path(scratch) / "files"
+            storage.mkdir()
+            folder.mkdir()
+            for file_name, data in more.items():
+                (folder / file_name).write_bytes(data)
+            holder, ran = Holder(), []
+            for step in planned:
+                result = {**step, "outcome": run_script_step(step, storage, folder, holder)}
+                if step.get("no_tree"):
+                    pass
+                elif step.get("tree_size_only") or (name == "more than 64 completed" and step is not planned[-1]):
+                    result["tree_size"] = len(tree(storage))
+                else:
+                    result["tree"] = tree(storage)
+                ran.append(result)
+        script_runs[name] = {"windows_only": name in WINDOWS_ONLY, "steps": ran}
     record = {
         "python": ".".join(map(str, sys.version_info[:2])),
         "png_chunks": {"signature": base64.b64encode(SIGNATURE).decode(), "ihdr": base64.b64encode(IHDR).decode(),
@@ -332,6 +537,9 @@ def main() -> None:
         "previews": recorded,
         "files": {name: base64.b64encode(data).decode() for name, data in files.items()},
         "lifecycle": steps,
+        "script_files": {name: base64.b64encode(data).decode() for name, data in more.items()},
+        "profile_example": PROFILE_EXAMPLE,
+        "scripts": script_runs,
     }
     (OUT / "card_vectors.json").write_bytes((json.dumps(record, indent=1, ensure_ascii=True) + "\n").encode("utf-8"))
     # The `card-import` comparison session's selected files.

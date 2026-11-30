@@ -1,5 +1,5 @@
 //! Compare `sylvia_app::character_card_import` with the frozen Python: card previews, and the
-//! desktop import lifecycle on one storage folder.
+//! desktop import lifecycle on one storage folder, and the lifecycle scripts on fresh ones.
 //!
 //! Regenerate with `tests/vectors/generate_character_card_vectors.py` (needs the snapshot's
 //! Python).
@@ -186,4 +186,221 @@ fn the_import_lifecycle_keeps_files_as_python_does() {
     }
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(failures.is_empty(), "{} lifecycle steps differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// A file opened as a virus scanner opens it: shared for reading and writing, not deleting.
+#[cfg(windows)]
+fn hold(path: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new().read(true).share_mode(0x1 | 0x2).open(path).unwrap()
+}
+
+#[cfg(not(windows))]
+fn hold(_: &Path) -> std::fs::File {
+    unreachable!("the held-file script runs on Windows only")
+}
+
+#[cfg(windows)]
+fn link(path: &Path, target: &Path) {
+    let status = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(path)
+        .arg(target)
+        .stdout(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success(), "mklink /J failed");
+}
+
+#[cfg(not(windows))]
+fn link(path: &Path, target: &Path) {
+    std::os::unix::fs::symlink(target, path).unwrap();
+}
+
+#[cfg(windows)]
+fn unlink(path: &Path) {
+    std::fs::remove_dir(path).unwrap();
+}
+
+#[cfg(not(windows))]
+fn unlink(path: &Path) {
+    std::fs::remove_file(path).unwrap();
+}
+
+/// The only saved profile's folder.
+fn only_profile(storage: &Path) -> std::path::PathBuf {
+    let entries: Vec<_> = std::fs::read_dir(storage.join("character-profiles")).unwrap().collect();
+    assert_eq!(entries.len(), 1);
+    entries.into_iter().next().unwrap().unwrap().path()
+}
+
+/// `test_character_card_import_lifecycle`'s remaining situations, each script on fresh storage.
+#[test]
+fn import_lifecycle_scripts_keep_files_as_python_does() {
+    use sylvia_app::character_profiles::save_character_profile;
+    use sylvia_domain::package_library::canonical_json_bytes;
+    let record = vectors();
+    let text = |step: &Json, key: &str| step[key].as_str().unwrap().to_owned();
+    let mut failures = Vec::new();
+    let mut ran = 0;
+    for (name, script) in record["scripts"].as_object().unwrap() {
+        if script["windows_only"] == true && !cfg!(windows) {
+            continue;
+        }
+        ran += 1;
+        let scratch = std::env::temp_dir().join(format!("sgcs-{}-{ran}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        let (storage, folder) = (scratch.join("storage"), scratch.join("files"));
+        std::fs::create_dir_all(&storage).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        for (file, data) in record["script_files"].as_object().unwrap() {
+            std::fs::write(folder.join(file), decode(data)).unwrap();
+        }
+        let mut held = None;
+        for (index, step) in script["steps"].as_array().unwrap().iter().enumerate() {
+            let op = text(step, "op");
+            let path = || text(step, "path").split('/').fold(storage.clone(), |path, part| path.join(part));
+            let done = serde_json::json!({ "ok": null });
+            let got = match op.as_str() {
+                "stage" => {
+                    outcome(stage_card_preview(&storage, &folder.join(text(step, "file"))).map(Json::Object))
+                }
+                "confirm" => outcome(confirm_card_preview(&storage, &text(step, "digest")).map(Json::Object)),
+                "save" => {
+                    let source = std::fs::read(folder.join(text(step, "file"))).unwrap();
+                    outcome(
+                        save_character_card_import(&storage, &text(step, "operation_id"), &source)
+                            .map(Json::Object),
+                    )
+                }
+                "load_original" => outcome(
+                    load_import_original(&storage, &text(step, "digest"))
+                        .map(|source| sha256_hex(source).into()),
+                ),
+                "tamper" | "write" => {
+                    std::fs::write(path(), decode(&step["data"])).unwrap();
+                    done
+                }
+                "remove" => {
+                    if path().is_dir() {
+                        std::fs::remove_dir_all(path()).unwrap();
+                    } else {
+                        std::fs::remove_file(path()).unwrap();
+                    }
+                    done
+                }
+                "mkdir" => {
+                    std::fs::create_dir(path()).unwrap();
+                    done
+                }
+                "move" => {
+                    std::fs::rename(path(), storage.join(text(step, "to"))).unwrap();
+                    done
+                }
+                "link" => {
+                    link(&path(), &storage.join(text(step, "target")));
+                    done
+                }
+                "unlink" => {
+                    unlink(&path());
+                    done
+                }
+                "hold" => {
+                    held = Some(hold(&path()));
+                    done
+                }
+                "release" => {
+                    held = None;
+                    done
+                }
+                "save_profile" => outcome(
+                    save_character_profile(
+                        &storage,
+                        &text(step, "operation_id"),
+                        &canonical_json_bytes(&record["profile_example"]),
+                    )
+                    .map(|profile| profile.artifact_id.into()),
+                ),
+                "tamper_profile" => {
+                    std::fs::write(only_profile(&storage).join(text(step, "name")), decode(&step["data"]))
+                        .unwrap();
+                    done
+                }
+                "move_profile" => {
+                    std::fs::rename(only_profile(&storage), storage.join(text(step, "to"))).unwrap();
+                    done
+                }
+                other => panic!("unknown step {other}"),
+            };
+            let label = format!("{name} #{index} {op}");
+            if let Some(difference) = json_difference(&got, &step["outcome"]) {
+                failures.push(format!("{label}: {difference}"));
+            }
+            if step.get("no_tree").is_some() {
+                continue;
+            }
+            let files = tree(&storage);
+            if let Some(size) = step.get("tree_size") {
+                if files.len() as u64 != size.as_u64().unwrap() {
+                    failures.push(format!("{label}: {} files, Python {size}", files.len()));
+                }
+            } else {
+                let got: Vec<Json> =
+                    files.into_iter().map(|(path, digest)| serde_json::json!([path, digest])).collect();
+                if let Some(difference) = json_difference(&Json::Array(got), &step["tree"]) {
+                    failures.push(format!("{label} files: {difference}"));
+                }
+            }
+        }
+        drop(held);
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+    assert!(ran >= 13, "the scripts ran");
+    assert!(failures.is_empty(), "{} script steps differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// `test_concurrent_stage_calls_keep_actual_pending_bound`: 70 sources staged from 8 threads at
+/// once leave exactly 64 previews, and the other 6 calls are refused for capacity.
+#[test]
+fn concurrent_stages_keep_the_pending_bound() {
+    let record = vectors();
+    let scratch = std::env::temp_dir().join(format!("sgcc-concurrent-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    let (storage, folder) = (scratch.join("storage"), scratch.join("files"));
+    std::fs::create_dir_all(&storage).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    let sources: Vec<std::path::PathBuf> = record["script_files"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .take(70)
+        .map(|(file, data)| {
+            let path = folder.join(file);
+            std::fs::write(&path, decode(data)).unwrap();
+            path
+        })
+        .collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(source) = sources.get(index) else { break };
+                let status = match stage_card_preview(&storage, source) {
+                    Ok(staged) => staged["status"].as_str().unwrap().to_owned(),
+                    Err(error) => {
+                        assert!(error.message().contains("capacity"), "{}", error.message());
+                        "capacity".to_owned()
+                    }
+                };
+                results.lock().unwrap().push(status);
+            });
+        }
+    });
+    let results = results.into_inner().unwrap();
+    assert_eq!(results.iter().filter(|status| *status == "preview").count(), 64);
+    assert_eq!(results.iter().filter(|status| *status == "capacity").count(), 6);
+    assert_eq!(std::fs::read_dir(storage.join("character-card-previews")).unwrap().count(), 64);
+    let _ = std::fs::remove_dir_all(&scratch);
 }

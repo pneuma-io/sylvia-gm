@@ -74,6 +74,8 @@ struct Scenario {
     rift: ValidatedCampaignPlan,
     contribution: JsonMap,
     linked_id: String,
+    /// The reviewed derived Plan's player-private additions (`vectors["private"]`).
+    private: Json,
 }
 
 impl Scenario {
@@ -109,8 +111,22 @@ impl Scenario {
             "crlf" => text.replace('\n', "\r\n"),
             "untitled" => text.split_once('\n').unwrap().1.to_owned(),
             "indented" => format!("  # Indented\n{text}"),
+            "private" => format!("{text}{}", self.private["markdown"].as_str().unwrap()),
             other => panic!("{other}"),
         }
+    }
+
+    /// The bundled Rift payload, or the generator's reviewed derived Plan with private additions.
+    fn payload(&self, variant: &str) -> JsonMap {
+        let mut payload = self.rift.payload.clone();
+        if variant == "private" {
+            let text = |key: &str| self.private[key].as_str().unwrap().to_owned();
+            payload["boundaries"].as_array_mut().unwrap().push(Json::from(text("boundary")));
+            let instructions = &mut payload["gm_guidance"]["instructions"];
+            *instructions = Json::from(format!("{}{}", instructions.as_str().unwrap(), text("instructions")));
+            payload.insert("opening_direction".into(), Json::from(text("opening_direction")));
+        }
+        payload
     }
 
     fn error(&self, error: &DomainError) -> Json {
@@ -198,7 +214,7 @@ impl Scenario {
                     &self.bundled,
                     text("operation_id"),
                     text("title"),
-                    &self.rift.payload,
+                    &self.payload(step.get("payload").and_then(Json::as_str).unwrap_or("rift")),
                     &self.markdown(text("markdown")),
                     package_snapshot(),
                 ),
@@ -385,6 +401,7 @@ fn reusable_plans_match_python() {
         rift,
         contribution: contribution.as_object().unwrap().clone(),
         linked_id: vectors["linked_id"].as_str().unwrap().to_owned(),
+        private: vectors["private"].clone(),
     };
     let steps = vectors["steps"].as_array().unwrap();
     assert!(steps.len() > 400);
