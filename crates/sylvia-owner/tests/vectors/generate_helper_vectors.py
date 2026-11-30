@@ -532,6 +532,35 @@ def scenarios():
     yield {"name": "installed: a zero exit with missing files is not success", "distribution": "installed",
            "tree": encoded(installed_tree()), "installer": ["registry-only"],
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"}]}
+    # test_desktop_update_installed_preservation.py: the installed copy keeps newer data, settings and
+    # drafts through a partial installer, its retry and the rollbacks; the old installer never runs before
+    # the data it needs is established.
+    settings = [{"op": "write", "path": "data/config.yaml", "b64": prep.b64(b"fictional-provider: none\n")},
+                {"op": "write", "path": "data/.desktop-drafts.json", "b64": prep.b64(b'{"drafts": "original"}\n')}]
+    newer = [{"op": "write", "path": "data/config.yaml", "b64": prep.b64(b"fictional-provider: still-none\n")},
+             {"op": "write", "path": "data/.desktop-drafts.json", "b64": prep.b64(b'{"drafts": "newer"}\n')}]
+    keep_choice = {"op": "recovery_rollback", "choice": "Keep current data"}
+    restore_choice = {"op": "recovery_rollback", "choice": "Restore pre-update data"}
+    yield {"name": "installed fault: a partial installer retried, then a compatible rollback keeps newer data",
+           "distribution": "installed", "tree": encoded(installed_tree()), "installer": ["partial"],
+           "ops": [*settings, {"op": "new"}, {"op": "prepare"}, {"op": "save_phase", "phase": "closing"},
+                   {"op": "apply"}, {"op": "files"}, {"op": "apply"}, *newer, keep_choice, keep_choice,
+                   {"op": "files"}]}
+    for field in ("InstallLocation", "ProductLocation", "UninstallString"):
+        yield {"name": f"installed fault: {field} changed after a partial apply cannot retarget the retry",
+               "distribution": "installed", "tree": encoded(installed_tree()), "installer": ["partial"],
+               "ops": [*settings, {"op": "new"}, {"op": "prepare"}, {"op": "save_phase", "phase": "closing"},
+                       {"op": "apply"}, {"op": "registry", "field": field, "value": "C:/another-fictional-copy"},
+                       {"op": "apply"}, {"op": "files"}]}
+    yield {"name": "installed fault: a failed data restore never runs the old installer, then retries",
+           "distribution": "installed", "tree": encoded(installed_tree()),
+           "ops": [*settings, {"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   {"op": "write", "path": "data/authority.sqlite3", "b64": prep.b64(prep.NEWER_DATABASE)}, *newer,
+                   keep_choice,
+                   {"op": "fault", "faults": [{"point": "checkpoint.replace", "target": "data/config.yaml",
+                                               "exact": True, "error": "permission"}]},
+                   restore_choice, {"op": "files"}, {"op": "clear_faults"}, restore_choice, restore_choice,
+                   {"op": "files"}]}
     base = f"data/.application-updates/{OP}"
     yield {"name": "installed: a tampered retained installer", "distribution": "installed",
            "tree": encoded({**installed_tree(), f"{base}/previous-installer/artifact.verified": b"tampered"}),
