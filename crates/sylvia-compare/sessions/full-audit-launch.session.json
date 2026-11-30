@@ -1,0 +1,36 @@
+{
+  "name": "full-audit-launch",
+  "description": "A testing launch with SYLVIA_GM_TEST_FULL_AUDIT=1 (owner_process enables Full Audit for the process at startup): the status reads enabled with no traces, it is switched off and on again through the command, then shut down.",
+  "env": {
+    "SYLVIA_GM_TEST_FULL_AUDIT": "1"
+  },
+  "steps": [
+    {
+      "method": "admin_full_audit_status",
+      "params": {}
+    },
+    {
+      "method": "set_admin_full_audit",
+      "params": {
+        "enabled": false
+      }
+    },
+    {
+      "method": "admin_full_audit_status",
+      "params": {}
+    },
+    {
+      "method": "set_admin_full_audit",
+      "params": {
+        "enabled": true
+      }
+    },
+    {
+      "method": "admin_full_audit_status",
+      "params": {}
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

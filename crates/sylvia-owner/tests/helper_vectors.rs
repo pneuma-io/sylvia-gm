@@ -571,7 +571,7 @@ fn process_receipts_parse_like_python() {
 
 struct Scripted {
     identities: BTreeMap<u64, (u64, u64)>,
-    exits: RefCell<VecDeque<bool>>,
+    exits: RefCell<VecDeque<J>>,
     events: Events,
 }
 
@@ -590,7 +590,13 @@ impl ProcessHandles for Scripted {
 
     fn exited(&self, handle: &Token) -> CodedResult<bool> {
         push(&self.events, format!("exited:{}", handle.0));
-        Ok(self.exits.borrow_mut().pop_front().unwrap_or(true))
+        match self.exits.borrow_mut().pop_front().unwrap_or(J::Bool(true)) {
+            J::String(text) if text == "fail" => Err(sylvia_owner::desktop_update::update_error(
+                "process_wait_failed",
+                "The owned process completion could not be verified.",
+            )),
+            value => Ok(value == true),
+        }
     }
 }
 
@@ -606,7 +612,7 @@ fn the_process_barrier_moves_like_python() {
                 (key.parse().unwrap(), (value[0].as_u64().unwrap(), value[1].as_u64().unwrap()))
             })
             .collect();
-        let exits = case["exits"].as_array().unwrap().iter().map(|value| value == true).collect();
+        let exits = case["exits"].as_array().unwrap().iter().cloned().collect();
         let api = Scripted { identities, exits: RefCell::new(exits), events: events.clone() };
         let result = (|| -> CodedResult<J> {
             let receipts = case["receipts"]
@@ -701,4 +707,77 @@ fn helper_failures_report_python_codes() {
         };
         assert_eq!(helper::failure_code(&error), case["code"].as_str().unwrap(), "{}", case["case"]);
     }
+}
+
+/// `run_nsis` on a verified installer Windows cannot start: one attempt, installer_unavailable
+/// with Python's words, no elevation, and the same operation folder afterwards.
+#[cfg(windows)]
+#[test]
+fn an_installer_windows_cannot_start_is_reported_once_like_python() {
+    for case in vectors()["installer_launches"].as_array().unwrap() {
+        let folder = temporary_folder(&format!(
+            "installer-launch-{}",
+            case["name"].as_str().unwrap().replace(' ', "-")
+        ));
+        let operation = folder.0.join("operation");
+        std::fs::create_dir(&operation).unwrap();
+        let artifact = operation.join("artifact.verified");
+        if let Some(text) = case["artifact"].as_str() {
+            std::fs::write(&artifact, text).unwrap();
+        }
+        let live = folder.0.join("app");
+        std::fs::create_dir(&live).unwrap();
+        let got = outcome(installed::run_nsis(&artifact, &live).map(J::from));
+        let mut listing: Vec<String> = walk(&folder.0)
+            .into_iter()
+            .map(|path| path.strip_prefix(&folder.0).unwrap().to_string_lossy().replace('\\', "/"))
+            .collect();
+        listing.sort();
+        sylvia_base::testing::assert_same_json(
+            &json!({"result": got, "listing": listing}),
+            &json!({"result": case["result"], "listing": case["listing"]}),
+            case["name"].as_str().unwrap(),
+        );
+    }
+}
+
+#[cfg(windows)]
+fn walk(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(root).unwrap() {
+        let path = entry.unwrap().path();
+        found.push(path.clone());
+        if path.is_dir() {
+            found.extend(walk(&path));
+        }
+    }
+    found
+}
+
+/// `run_nsis`'s child: the verified installer itself, run from its own folder with only the
+/// listed variables and its own temporary folder (Python's `env`, `cwd` and `executable`).
+/// Windows only: NSIS updating is, and `C:\app` is not an absolute destination elsewhere.
+#[cfg(windows)]
+#[test]
+fn the_installer_child_has_only_the_listed_environment() {
+    let folder = temporary_folder("installer-command");
+    let artifact = folder.0.join("artifact.verified");
+    let temporary = folder.0.join("installer-temp");
+    let command = installed::nsis_command(&artifact, Path::new(r"C:\app"), &temporary).unwrap();
+    assert_eq!(command.get_program(), artifact.as_os_str());
+    assert_eq!(command.get_current_dir(), Some(folder.0.as_path()));
+    let mut names = Vec::new();
+    for (name, value) in command.get_envs() {
+        let name = name.to_string_lossy().to_string();
+        if name == "TEMP" || name == "TMP" {
+            assert_eq!(value, Some(temporary.as_os_str()), "{name}");
+        } else {
+            assert!(
+                ["SystemRoot", "WINDIR", "PATH", "LOCALAPPDATA", "APPDATA"].contains(&name.as_str()),
+                "{name} is not on Python's list"
+            );
+        }
+        names.push(name);
+    }
+    assert!(names.contains(&"TEMP".to_string()) && names.contains(&"TMP".to_string()));
 }

@@ -1,0 +1,1246 @@
+{
+ "name": "stop-resume-contract",
+ "description": "tests/stop_resume_owner_contract.cjs against the Rust host and owner: the four No Ruleset campaigns its fixtures name, made through the interview with the stand-in model narrating as the journeys' scripted GM (holds on [hold] until Stop, fails [fail] once, answers otherwise), then the contract fixtures over the WebUI command adapter.",
+ "webui": true,
+ "standin": true,
+ "standin_narration": "journey",
+ "steps": [
+  {
+   "http": {
+    "method": "GET",
+    "path": "/app.html",
+    "headers": [
+     [
+      "Sec-Fetch-Site",
+      "none"
+     ],
+     [
+      "Sec-Fetch-Mode",
+      "navigate"
+     ],
+     [
+      "Sec-Fetch-Dest",
+      "document"
+     ]
+    ]
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c1",
+     "method": "save_provider_settings",
+     "params": {
+      "provider_id": "standin",
+      "preset_id": "custom",
+      "display_name": "Stand-in",
+      "base_url": "${standin_url}",
+      "credential": "${standin_key}",
+      "model_id": "${standin_model}",
+      "model_name": "Stand-in Narrator",
+      "context_window": 4000000,
+      "configured_context_window": 1000000,
+      "max_output_tokens": 4096,
+      "transport": "chat_completions"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c2",
+     "method": "model_choices"
+    }
+   },
+   "save": {
+    "provider_id": "/json/result/0/provider_id",
+    "model_id": "/json/result/0/model_id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c3",
+     "method": "create_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Stop-draft",
+      "display_name": "Contract Stop",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id",
+    "builder_session_id": "/json/result/builder_session_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c4",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Stop-ruleset",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 0,
+      "current_step": "ruleset",
+      "visible_answer": "{'candidate_id': None}",
+      "answer": {
+       "candidate_id": null
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c5",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Stop-name",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 1,
+      "current_step": "name",
+      "visible_answer": "{'display_name': 'Contract Stop'}",
+      "answer": {
+       "display_name": "Contract Stop"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c6",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Stop-boundaries_preferences",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 2,
+      "current_step": "boundaries_preferences",
+      "visible_answer": "{'boundaries': 'None', 'preferences': 'Mystery'}",
+      "answer": {
+       "boundaries": "None",
+       "preferences": "Mystery"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c7",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Stop-specific_requests",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 3,
+      "current_step": "specific_requests",
+      "visible_answer": "{'no_additional_requests': True, 'requests': ''}",
+      "answer": {
+       "no_additional_requests": true,
+       "requests": ""
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c8",
+     "method": "start_guided_campaign",
+     "params": {
+      "operation_id": "Contract Stop-start",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "display_name": "Contract Stop",
+      "candidate_id": null,
+      "setting_id": null,
+      "plan_id": null,
+      "player_character_id": null,
+      "companion_ids": [],
+      "premise": "A courier shelters from a storm."
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c9",
+     "method": "finalize_campaign_construction",
+     "params": {
+      "campaign_id": "${campaign_id}",
+      "dm_provider_id": "${provider_id}",
+      "dm_model_id": "${model_id}"
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c10",
+     "method": "create_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Retry-draft",
+      "display_name": "Contract Retry",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id",
+    "builder_session_id": "/json/result/builder_session_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c11",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Retry-ruleset",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 0,
+      "current_step": "ruleset",
+      "visible_answer": "{'candidate_id': None}",
+      "answer": {
+       "candidate_id": null
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c12",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Retry-name",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 1,
+      "current_step": "name",
+      "visible_answer": "{'display_name': 'Contract Retry'}",
+      "answer": {
+       "display_name": "Contract Retry"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c13",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Retry-boundaries_preferences",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 2,
+      "current_step": "boundaries_preferences",
+      "visible_answer": "{'boundaries': 'None', 'preferences': 'Mystery'}",
+      "answer": {
+       "boundaries": "None",
+       "preferences": "Mystery"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c14",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Retry-specific_requests",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 3,
+      "current_step": "specific_requests",
+      "visible_answer": "{'no_additional_requests': True, 'requests': ''}",
+      "answer": {
+       "no_additional_requests": true,
+       "requests": ""
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c15",
+     "method": "start_guided_campaign",
+     "params": {
+      "operation_id": "Contract Retry-start",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "display_name": "Contract Retry",
+      "candidate_id": null,
+      "setting_id": null,
+      "plan_id": null,
+      "player_character_id": null,
+      "companion_ids": [],
+      "premise": "A courier shelters from a storm."
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c16",
+     "method": "finalize_campaign_construction",
+     "params": {
+      "campaign_id": "${campaign_id}",
+      "dm_provider_id": "${provider_id}",
+      "dm_model_id": "${model_id}"
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c17",
+     "method": "create_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Apart-draft",
+      "display_name": "Contract Apart",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id",
+    "builder_session_id": "/json/result/builder_session_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c18",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Apart-ruleset",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 0,
+      "current_step": "ruleset",
+      "visible_answer": "{'candidate_id': None}",
+      "answer": {
+       "candidate_id": null
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c19",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Apart-name",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 1,
+      "current_step": "name",
+      "visible_answer": "{'display_name': 'Contract Apart'}",
+      "answer": {
+       "display_name": "Contract Apart"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c20",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Apart-boundaries_preferences",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 2,
+      "current_step": "boundaries_preferences",
+      "visible_answer": "{'boundaries': 'None', 'preferences': 'Mystery'}",
+      "answer": {
+       "boundaries": "None",
+       "preferences": "Mystery"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c21",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Apart-specific_requests",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 3,
+      "current_step": "specific_requests",
+      "visible_answer": "{'no_additional_requests': True, 'requests': ''}",
+      "answer": {
+       "no_additional_requests": true,
+       "requests": ""
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c22",
+     "method": "start_guided_campaign",
+     "params": {
+      "operation_id": "Contract Apart-start",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "display_name": "Contract Apart",
+      "candidate_id": null,
+      "setting_id": null,
+      "plan_id": null,
+      "player_character_id": null,
+      "companion_ids": [],
+      "premise": "A courier shelters from a storm."
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c23",
+     "method": "finalize_campaign_construction",
+     "params": {
+      "campaign_id": "${campaign_id}",
+      "dm_provider_id": "${provider_id}",
+      "dm_model_id": "${model_id}"
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c24",
+     "method": "create_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-draft",
+      "display_name": "Contract Beside",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id",
+    "builder_session_id": "/json/result/builder_session_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c25",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-ruleset",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 0,
+      "current_step": "ruleset",
+      "visible_answer": "{'candidate_id': None}",
+      "answer": {
+       "candidate_id": null
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c26",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-name",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 1,
+      "current_step": "name",
+      "visible_answer": "{'display_name': 'Contract Beside'}",
+      "answer": {
+       "display_name": "Contract Beside"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c27",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-boundaries_preferences",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 2,
+      "current_step": "boundaries_preferences",
+      "visible_answer": "{'boundaries': 'None', 'preferences': 'Mystery'}",
+      "answer": {
+       "boundaries": "None",
+       "preferences": "Mystery"
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c28",
+     "method": "advance_guided_campaign_draft",
+     "params": {
+      "operation_id": "Contract Beside-specific_requests",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "expected_construction_revision": 3,
+      "current_step": "specific_requests",
+      "visible_answer": "{'no_additional_requests': True, 'requests': ''}",
+      "answer": {
+       "no_additional_requests": true,
+       "requests": ""
+      }
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c29",
+     "method": "start_guided_campaign",
+     "params": {
+      "operation_id": "Contract Beside-start",
+      "campaign_id": "${campaign_id}",
+      "builder_session_id": "${builder_session_id}",
+      "display_name": "Contract Beside",
+      "candidate_id": null,
+      "setting_id": null,
+      "plan_id": null,
+      "player_character_id": null,
+      "companion_ids": [],
+      "premise": "A courier shelters from a storm."
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c30",
+     "method": "finalize_campaign_construction",
+     "params": {
+      "campaign_id": "${campaign_id}",
+      "dm_provider_id": "${provider_id}",
+      "dm_model_id": "${model_id}"
+     }
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/stop_resume_owner_contract.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_OWNER_URL": "${origin}"
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

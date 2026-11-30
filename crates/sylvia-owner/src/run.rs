@@ -456,6 +456,12 @@ async fn serve(
         }
         return startup_failed();
     }
+    // Python's `if os.environ.get("SYLVIA_GM_TEST_FULL_AUDIT") == "1":
+    // application_owner.set_admin_full_audit(True)`: a testing launch records Full Audit for
+    // this process from the start (memory only, as the command does).
+    if std::env::var_os("SYLVIA_GM_TEST_FULL_AUDIT").is_some_and(|value| value == "1") {
+        owner.context.store.narration().set_admin_full_audit(true);
+    }
     // Python's `reconcile_builder_source_purges(storage_root, live campaign ids,
     // application_owner.campaign_purge_receipt_exists)`, after storage preparation and the bundled
     // preinstalls and where the legacy Builder chat migration would run (a profile that needs it

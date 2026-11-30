@@ -34,6 +34,10 @@ cargo build -p sylvia-owner -p sylvia-compare
 if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then
   echo "sylvia-owner enables sylvia-engine's vector-hooks feature"; exit 1
 fi
+# The WebUI host's browser-test hooks (sylvia-owner's `browser-hooks`) are test tooling too.
+if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'browser-hooks'; then
+  echo "the shipped sylvia-owner enables its browser-hooks feature"; exit 1
+fi
 
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
@@ -75,3 +79,24 @@ for session in "$sessions"/*.session.json; do
   "$compare" check --session "$session" --reference "$reference" --owner "$program" \
     --work "$work/rust-$name" --limit 0 || true
 done
+
+# Browser tests (tests/*.cjs that drive an owner) against the Rust host and owner. They need
+# the locked Playwright in tests/node_modules (`npm ci` there; scripts/setup_linux_dev.sh
+# installs it with its browser). A failure fails the script.
+echo "== browser tests against the Rust host ($platform)"
+if [ ! -d tests/node_modules/playwright ]; then
+  echo "skipped: no tests/node_modules (run npm ci in tests/)"
+else
+  # Only these sessions use a browser-test hook; they run a host built with browser-hooks
+  # in its own target folder, so every other session runs the ordinary build.
+  hooked="webui-expiry-recovery"
+  cargo build -p sylvia-owner --features browser-hooks --bins --target-dir target/browser
+  browser_failed=0
+  for session in crates/sylvia-compare/browser/*.session.json; do
+    name="$(basename "$session" .session.json)"
+    program="$host"
+    case " $hooked " in *" $name "*) program="target/browser/debug/sylvia-gm$exe" ;; esac
+    "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name" || browser_failed=1
+  done
+  [ "$browser_failed" = 0 ] || { echo "browser tests failed"; exit 1; }
+fi

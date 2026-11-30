@@ -1,0 +1,45 @@
+{
+  "name": "riichi-retained-010",
+  "description": "Startup on a profile with the riichi-mahjong 0.1.0 package and a playing campaign locked to it (fixtures/riichi-preinstall), started twice: the catalog offers the Quick Test plan at 0.1.1 while the campaign's snapshot and its 0.1.0 candidate stay as they were.",
+  "seed_files": [
+    {
+      "path": "data/authority.sqlite3",
+      "copy_from": "crates/sylvia-compare/fixtures/riichi-preinstall/retained-010.sqlite3"
+    }
+  ],
+  "steps": [
+    {
+      "method": "campaign_creation_catalog"
+    },
+    {
+      "method": "package_candidates"
+    },
+    {
+      "method": "display_snapshot",
+      "params": {
+        "campaign_id": "riichi"
+      }
+    },
+    {
+      "method": "shutdown"
+    },
+    {
+      "relaunch": true
+    },
+    {
+      "method": "campaign_creation_catalog"
+    },
+    {
+      "method": "package_candidates"
+    },
+    {
+      "method": "display_snapshot",
+      "params": {
+        "campaign_id": "riichi"
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

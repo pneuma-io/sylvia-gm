@@ -17,6 +17,45 @@ pub struct Scripted {
     pub scripts: serde_json::Map<String, J>,
     pub opened: Mutex<Vec<String>>,
     pub reads: Mutex<Vec<Vec<usize>>>,
+    /// The generator's `entered` and `gate` events: a script's `hold_at` read sets `entered`,
+    /// then waits until `release`.
+    pub held: Hold,
+}
+
+/// A read held in flight until the scenario releases it.
+#[derive(Default)]
+pub struct Hold {
+    state: Mutex<(bool, bool)>,
+    changed: std::sync::Condvar,
+}
+
+impl Hold {
+    fn enter_and_wait(&self) {
+        let mut state = self.state.lock().unwrap();
+        state.0 = true;
+        self.changed.notify_all();
+        let (state, timeout) = self
+            .changed
+            .wait_timeout_while(state, std::time::Duration::from_secs(30), |state| !state.1)
+            .unwrap();
+        assert!(!timeout.timed_out() && state.1, "held read was never released");
+    }
+
+    /// `entered.wait()`: until a held read is in flight.
+    pub fn await_entered(&self) {
+        let state = self.state.lock().unwrap();
+        let (state, timeout) = self
+            .changed
+            .wait_timeout_while(state, std::time::Duration::from_secs(30), |state| !state.0)
+            .unwrap();
+        assert!(!timeout.timed_out() && state.0, "no read was held");
+    }
+
+    /// `gate.set()`.
+    pub fn release(&self) {
+        self.state.lock().unwrap().1 = true;
+        self.changed.notify_all();
+    }
 }
 
 struct ScriptedResponse<'a> {
@@ -25,6 +64,7 @@ struct ScriptedResponse<'a> {
     chunks: std::collections::VecDeque<Vec<u8>>,
     fail_at: Option<u64>,
     cancel_at: Option<u64>,
+    hold_at: Option<u64>,
     count: u64,
     cancel: Cancel,
     requests: Vec<usize>,
@@ -44,6 +84,7 @@ impl Scripted {
             scripts: scripts.as_object().unwrap().clone(),
             opened: Mutex::default(),
             reads: Mutex::default(),
+            held: Hold::default(),
         }
     }
 }
@@ -83,6 +124,7 @@ impl Transport for Scripted {
             chunks,
             fail_at: script.get("fail_at").and_then(J::as_u64),
             cancel_at: script.get("cancel_at").and_then(J::as_u64),
+            hold_at: script.get("hold_at").and_then(J::as_u64),
             count: 0,
             cancel: cancel.clone(),
             requests: Vec::new(),
@@ -101,6 +143,9 @@ impl Response for ScriptedResponse<'_> {
         self.count += 1;
         if self.cancel_at == Some(index) {
             self.cancel.set();
+        }
+        if self.hold_at == Some(index) {
+            self.owner.held.enter_and_wait();
         }
         if self.fail_at == Some(index) {
             return Err(std::io::Error::new(std::io::ErrorKind::ConnectionReset, "dropped"));

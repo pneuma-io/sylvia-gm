@@ -1,0 +1,26 @@
+{
+ "name": "webui-private-proxy",
+ "description": "tests/webui_private_proxy.cjs against the Rust host in private HTTPS mode (Playwright simulates the HTTPS proxy in front of it) and the Rust owner, as tests/test_webui_private_proxy.py runs it against Python's.",
+ "webui": true,
+ "standin": true,
+ "webui_remote": {
+  "origin": "https://sylvia.example.ts.net",
+  "key": "synthetic-private-route-key-for-tests-only-0123456789"
+ },
+ "steps": [
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/webui_private_proxy.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_BACKEND": "http://${address}"
+    }
+   },
+   "timeout_s": 300
+  }
+ ]
+}

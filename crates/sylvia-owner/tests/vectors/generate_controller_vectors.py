@@ -36,6 +36,7 @@ from sylvia_gm.application.desktop_update import service as service_module  # no
 from sylvia_gm.application.desktop_update.controller import UpdateController  # noqa: E402
 from sylvia_gm.application.desktop_update.manifest import KeyRing, UpdateError, Version  # noqa: E402
 from sylvia_gm.application.desktop_update.service import DesktopUpdateService  # noqa: E402
+from sylvia_gm.application.desktop_update.storage import UpdateStore  # noqa: E402
 
 OUTPUT = HERE / "controller_vectors.json"
 STALE = "5" * 32
@@ -68,7 +69,7 @@ def signed_release(key, version, distribution, segments):
 
 
 def release_scripts(key, *, distribution="portable", version="0.4.2", tamper=False, cancel_at=None,
-                    index_error=None, releases=True):
+                    index_error=None, releases=True, hold_at=None, tamper_previous=False):
     """The official index, one release's manifest and its artifact; for an installed copy also
     the running version's recovery manifest and installer."""
     scripts = {}
@@ -88,13 +89,16 @@ def release_scripts(key, *, distribution="portable", version="0.4.2", tamper=Fal
     artifact = {"chunks": chunks, "headers": [["Content-Length", str(len(artifact_bytes(ARTIFACT)))]]}
     if cancel_at is not None:
         artifact["cancel_at"] = cancel_at
+    if hold_at is not None:
+        artifact["hold_at"] = hold_at
     scripts[signed["artifact"]["url"]] = artifact
     if distribution == "installed":
         current = signed_release(key, __version__, "installed", PREVIOUS)
         name = f"sylvia-gm-{__version__}-windows-x86_64-installed-update.json"
         url = f"https://github.com/pneuma-io/sylvia-gm/releases/download/v{__version__}/{name}"
         scripts[url] = {"chunks": common.body(common.envelope(key, current))}
-        scripts[current["artifact"]["url"]] = {"chunks": list(PREVIOUS)}
+        scripts[current["artifact"]["url"]] = {"chunks": [{"fill": "71", "count": 40000}] if tamper_previous
+                                               else list(PREVIOUS)}
     return scripts
 
 
@@ -155,17 +159,19 @@ def run_controller(key, scenario):
         transport = common.ScriptedTransport(scenario["scripts"])
         distribution = scenario.get("distribution", "portable")
 
-        def controller_for():
+        def controller_for(target):
             return UpdateController(root=root / ".application-updates", current=Version.parse(__version__),
-                                    target="windows-x86_64", distribution=distribution, transport=transport,
+                                    target=target, distribution=distribution, transport=transport,
                                     verify=ring.verify)
 
         controller = None
+        seeded = []
+        unstarted = False
 
-        def renew():
+        def renew(target="windows-x86_64"):
             nonlocal controller
             controller = None
-            controller = controller_for()
+            controller = controller_for(target)
             return controller.state()
 
         results.append({"op": "new", "result": outcome(renew)})
@@ -177,7 +183,49 @@ def run_controller(key, scenario):
                 if controller is not None:
                     controller.close()
                     controller.wait()
-                result = outcome(renew)
+                result = outcome(lambda: renew(op.get("target", "windows-x86_64")))
+            elif name == "await_hold":
+                assert transport.entered.wait(30), "no read was held"
+                result = {"ok": None}
+            elif name == "release":
+                transport.gate.set()
+                result = {"ok": None}
+            elif name == "seed":
+                # A separately retained operation, as the tests make one with the store itself.
+                store = UpdateStore(root / ".application-updates")
+                identity, stage = store.create()
+                (stage / op["file"]).write_bytes(bytes.fromhex(op["hex"]))
+                store.save(identity, op["phase"], op.get("version"))
+                seeded.append(identity)
+                result = {"ok": None}
+            elif name == "seed_phase":
+                result = outcome(lambda: UpdateStore(root / ".application-updates").save(
+                    seeded[op.get("index", 0)], op["phase"], op.get("version")))
+            elif name == "prune":
+                result = outcome(lambda: UpdateStore(root / ".application-updates").prune_empty_terminal(
+                    seeded[op.get("index", 0)]))
+            elif name == "check_wait_repeat":
+                # `count` checks, each waited for: the phases they ended in, then the last state.
+                def repeat():
+                    phases = []
+                    for _ in range(op["count"]):
+                        controller.check()
+                        controller.wait()
+                        phases.append(controller.state()["phase"])
+                    return {"phases": sorted(set(phases)), "final": controller.state()}
+                result = outcome(repeat)
+            elif name == "check_without_worker":
+                # The worker thread cannot start (the tests make `Thread.start` raise).
+                original = threading.Thread.start
+
+                def refuse(self):
+                    raise RuntimeError("can't start new thread")
+                threading.Thread.start = refuse
+                try:
+                    result = outcome(controller.check)
+                finally:
+                    threading.Thread.start = original
+                unstarted = True
             elif name == "state":
                 result = outcome(controller.state)
             elif name == "wait":
@@ -208,7 +256,7 @@ def run_controller(key, scenario):
                 raise ValueError(name)
             results.append({"op": name, "result": result})
         results.append({"op": "on_failure_calls", "result": len(failures)})
-        if controller is not None:
+        if controller is not None and not unstarted:
             controller.close()
             controller.wait()
         files = folder_listing(root)
@@ -312,6 +360,47 @@ def controller_scenarios(key):
                  {"op": "new"},
                  {"op": "write", "path": "current.json", "json": {"format_version": 2}},
                  {"op": "new"}]},
+        # Added by the Python test audit (docs/rust-port/test-audit/lane-5.md).
+        {"name": "defer then reopen", "scripts": portable,
+         "ops": [{"op": "check"}, {"op": "wait"}, {"op": "download"}, {"op": "wait"}, {"op": "defer"},
+                 {"op": "new"}, {"op": "state"}]},
+        {"name": "cancel while a read is held", "scripts": release_scripts(key, hold_at=1),
+         "ops": [{"op": "check"}, {"op": "wait"}, {"op": "download"}, {"op": "await_hold"}, {"op": "check"},
+                 {"op": "cancel"}, {"op": "check"}, {"op": "release"}, {"op": "wait"}, {"op": "check"},
+                 {"op": "wait"}, {"op": "download", "stale": True}]},
+        {"name": "interrupted receipts, the other phases", "scripts": portable,
+         "ops": [{"op": "check"}, {"op": "wait"},
+                 {"op": "write", "path": "current.json", "json": {"format_version": 1, "operation_id": "<op>",
+                                                                  "phase": "checking", "version": None,
+                                                                  "error_code": None}},
+                 {"op": "new"},
+                 {"op": "write", "path": "current.json", "json": {"format_version": 1, "operation_id": "<op>",
+                                                                  "phase": "applying", "version": "0.4.2",
+                                                                  "error_code": None}},
+                 {"op": "new"}, {"op": "check"},
+                 {"op": "write", "path": "current.json", "json": {"format_version": 1, "operation_id": "<op>",
+                                                                  "phase": "awaiting_restart", "version": "0.4.2",
+                                                                  "error_code": None}},
+                 {"op": "new"}, {"op": "check"}]},
+        {"name": "reopen on another target", "scripts": portable,
+         "ops": [{"op": "check"}, {"op": "wait"}, {"op": "download"}, {"op": "wait"},
+                 {"op": "new", "target": "windows-aarch64"}, {"op": "state"}]},
+        {"name": "repeated current checks keep a retained recovery", "scripts": release_scripts(key, releases=False),
+         "ops": [{"op": "seed", "phase": "recovery_required", "version": "0.4.2", "file": "previous-binary.fixture",
+                  "hex": b"retained recovery bytes".hex()},
+                 {"op": "check_wait_repeat", "count": 100}, {"op": "new"}]},
+        {"name": "failed checks prune themselves; a partial is kept",
+         "scripts": {common.transport.OFFICIAL_RELEASES: {"chunks": common.body([common.release_row("0.4.2", assets=[])])}},
+         "ops": [{"op": "check_wait_repeat", "count": 70},
+                 {"op": "seed", "phase": "cancelled", "file": "artifact.partial",
+                  "hex": b"never execute this retained partial".hex()},
+                 {"op": "prune"}, {"op": "seed_phase", "phase": "recovery_required", "version": "0.4.2"},
+                 {"op": "prune"}, {"op": "new"}, {"op": "check"}]},
+        {"name": "the worker cannot start", "scripts": portable,
+         "ops": [{"op": "check_without_worker"}, {"op": "state"}]},
+        {"name": "installed: the running version's installer is tampered", "distribution": "installed",
+         "scripts": release_scripts(key, distribution="installed", tamper_previous=True),
+         "ops": [{"op": "check"}, {"op": "wait"}, {"op": "download"}, {"op": "wait"}]},
     ]
 
 

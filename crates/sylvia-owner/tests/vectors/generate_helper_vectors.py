@@ -640,6 +640,8 @@ def barriers():
         ([desktop, {**owner, "pid": 10}], table, []), ([owner, dictation], table, []),
         ([desktop, owner], {101: (10, 1), 102: (11, 9)}, []), ([desktop, owner, dictation], {101: (10, 1), 102: (11, 2)}, []),
         ([desktop, owner, dictation, {**dictation, "role": "owner"}], table, []),
+        # A completion probe that fails is never an exit (the test audit's addition).
+        ([desktop, owner], table, ["fail"]),
     ]
     for rows, identities, exits in cases:
         events = []
@@ -653,14 +655,23 @@ def barriers():
 
             def exited(self, handle):
                 events.append(f"exited:{handle}")
-                return script.pop(0) if script else True
+                value = script.pop(0) if script else True
+                if value == "fail":
+                    raise UpdateError("process_wait_failed", "The owned process completion could not be verified.")
+                return value
 
             def close(self, handle):
                 events.append(f"closed:{handle}")
 
         def build():
             barrier = OwnedProcesses([ProcessReceipt.parse(row) for row in rows], Api())
-            first = barrier.all_exited()
+            try:
+                first = barrier.all_exited()
+            except UpdateError:
+                # A failed probe still releases the handles once (Rust's barrier closes them
+                # when it is dropped; the helper's callers close it explicitly).
+                barrier.close()
+                raise
             barrier.close()
             barrier.close()
             return [first, outcome(barrier.all_exited)]
@@ -699,6 +710,28 @@ def failures():
         yield {"case": label, "winerror": getattr(error, "winerror", None), "code": helper._failure_code(error)}
 
 
+def installer_launches():
+    """`run_nsis` on a verified installer Windows cannot start: a file that is not an executable,
+    and a missing one. Each is one attempt, reported as installer_unavailable, with no
+    elevation; the record is the outcome and what the operation folder holds after."""
+    for name, raw in [("not an executable", b"plain text, not an installer"), ("missing", None)]:
+        folder = Path(tempfile.mkdtemp(prefix="sylvia-installer-launch-")).resolve()
+        try:
+            operation = folder / "operation"
+            operation.mkdir()
+            artifact = operation / "artifact.verified"
+            if raw is not None:
+                artifact.write_bytes(raw)
+            live = folder / "app"
+            live.mkdir()
+            result = outcome(lambda: installed.run_nsis(artifact, live))
+            listing = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*"))
+        finally:
+            shutil.rmtree(folder)
+        yield {"name": name, "artifact": raw.decode() if raw is not None else None, "result": result,
+               "listing": listing}
+
+
 def main() -> None:
     vectors = {
         "python": sys.version.split()[0],
@@ -711,6 +744,7 @@ def main() -> None:
         "failures": list(failures()),
         "registry": [{**case, "result": run_registry(case)} for case in registry_cases()],
         "installer_files": {"new": encoded(NEW_FILES), "old": encoded(OLD_FILES)},
+        "installer_launches": list(installer_launches()),
         "scenarios": [],
     }
     for scenario in scenarios():

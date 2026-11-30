@@ -15,6 +15,7 @@ use sylvia_base::{CodedResult, JsonMap};
 use sylvia_owner::desktop_update::controller::{Setup, UpdateController};
 use sylvia_owner::desktop_update::manifest::{KeyRing, Version, APP_VERSION};
 use sylvia_owner::desktop_update::service::{DesktopUpdateService, Release, Reserved, TransportFactory};
+use sylvia_owner::desktop_update::storage::UpdateStore;
 use sylvia_owner::desktop_update::transport::Transport;
 use sylvia_owner::desktop_update::update_error;
 
@@ -106,10 +107,10 @@ async fn run_controller(scenario: &J, index: usize) -> J {
     std::fs::create_dir(&root).unwrap();
     let transport = Arc::new(Scripted::new(&scenario["scripts"]));
     let distribution = scenario.get("distribution").and_then(J::as_str).unwrap_or("portable").to_string();
-    let make = |transport: Arc<Scripted>| {
+    let make = |transport: Arc<Scripted>, target: &str| {
         let setup = Setup {
             current: current(),
-            target: "windows-x86_64".into(),
+            target: target.into(),
             distribution: distribution.clone(),
             transport: transport as Arc<dyn Transport>,
             keyring: KeyRing::new(keys()),
@@ -118,9 +119,9 @@ async fn run_controller(scenario: &J, index: usize) -> J {
     };
     let mut results = Vec::new();
     let mut controller = None;
-    let renew = |controller: &mut Option<UpdateController>| -> J {
+    let renew = |controller: &mut Option<UpdateController>, target: &str| -> J {
         *controller = None;
-        match make(Arc::clone(&transport)) {
+        match make(Arc::clone(&transport), target) {
             Ok(made) => {
                 let value = made.state();
                 *controller = Some(made);
@@ -129,7 +130,9 @@ async fn run_controller(scenario: &J, index: usize) -> J {
             Err(error) => json!({"error": [error.code, error.message]}),
         }
     };
-    results.push(json!({"op": "new", "result": renew(&mut controller)}));
+    results.push(json!({"op": "new", "result": renew(&mut controller, "windows-x86_64")}));
+    let updates = root.join(".application-updates");
+    let mut seeded: Vec<String> = Vec::new();
     let failures = Arc::new(AtomicUsize::new(0));
     for op in scenario["ops"].as_array().unwrap() {
         let name = op["op"].as_str().unwrap();
@@ -145,7 +148,81 @@ async fn run_controller(scenario: &J, index: usize) -> J {
                     old.close();
                     old.wait().await;
                 }
-                renew(&mut controller)
+                renew(&mut controller, op.get("target").and_then(J::as_str).unwrap_or("windows-x86_64"))
+            }
+            "await_hold" => {
+                transport.held.await_entered();
+                json!({"ok": null})
+            }
+            "release" => {
+                transport.held.release();
+                json!({"ok": null})
+            }
+            "seed" => {
+                let store = UpdateStore::new(&updates).unwrap();
+                let (identity, stage) = store.create().unwrap();
+                std::fs::write(
+                    stage.join(op["file"].as_str().unwrap()),
+                    hex::decode(op["hex"].as_str().unwrap()).unwrap(),
+                )
+                .unwrap();
+                store
+                    .save(
+                        &identity,
+                        op["phase"].as_str().unwrap(),
+                        op.get("version").and_then(J::as_str),
+                        None,
+                    )
+                    .unwrap();
+                seeded.push(identity);
+                json!({"ok": null})
+            }
+            "seed_phase" => {
+                let index = op.get("index").and_then(J::as_u64).unwrap_or(0) as usize;
+                outcome(
+                    UpdateStore::new(&updates)
+                        .and_then(|store| {
+                            store.save(
+                                &seeded[index],
+                                op["phase"].as_str().unwrap(),
+                                op.get("version").and_then(J::as_str),
+                                None,
+                            )
+                        })
+                        .map(|()| J::Null),
+                )
+            }
+            "prune" => {
+                let index = op.get("index").and_then(J::as_u64).unwrap_or(0) as usize;
+                outcome(
+                    UpdateStore::new(&updates)
+                        .and_then(|store| store.prune_empty_terminal(&seeded[index]))
+                        .map(|()| J::Null),
+                )
+            }
+            "check_wait_repeat" => {
+                let controller = controller.as_ref().unwrap();
+                let mut phases = std::collections::BTreeSet::new();
+                let mut failed = None;
+                for _ in 0..op["count"].as_u64().unwrap() {
+                    if let Err(error) = controller.check() {
+                        failed = Some(error);
+                        break;
+                    }
+                    controller.wait().await;
+                    phases.insert(controller.state()["phase"].as_str().unwrap().to_string());
+                }
+                match failed {
+                    Some(error) => json!({"error": [error.code, error.message]}),
+                    None => {
+                        json!({"ok": {"phases": phases.into_iter().collect::<Vec<_>>(), "final": controller.state()}})
+                    }
+                }
+            }
+            "check_without_worker" => {
+                // The worker cannot start: a check made where no async runtime runs.
+                let controller = controller.as_ref().unwrap();
+                state(std::thread::scope(|scope| scope.spawn(|| controller.check()).join().unwrap()))
             }
             "state" => json!({"ok": controller.as_ref().unwrap().state()}),
             "wait" => {

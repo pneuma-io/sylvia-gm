@@ -1,0 +1,452 @@
+{
+ "python": "3.12.11",
+ "drafts": [
+  {
+   "name": "empty",
+   "spec": {},
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "one session",
+   "spec": {
+    "sessions": 1
+   },
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "sessions at the limit",
+   "spec": {
+    "sessions": 128
+   },
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "sessions over the limit",
+   "spec": {
+    "sessions": 129
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "text at the limit",
+   "spec": {
+    "sessions": 1,
+    "text": 262144
+   },
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "text over the limit",
+   "spec": {
+    "sessions": 1,
+    "text": 262145
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "OOC text over the limit",
+   "spec": {
+    "sessions": 1,
+    "ooc_text": 262145
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "questions at the limit",
+   "spec": {
+    "sessions": 1,
+    "questions": 256
+   },
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "questions over the limit",
+   "spec": {
+    "sessions": 1,
+    "questions": 257
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "question text over the limit",
+   "spec": {
+    "sessions": 1,
+    "questions": 1,
+    "question_text": 262145
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent question fields could not be saved."
+    ]
+   }
+  },
+  {
+   "name": "eight full sessions fit",
+   "spec": {
+    "sessions": 7,
+    "text": 262144
+   },
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "nine full sessions are over the total (draft_limit)",
+   "spec": {
+    "sessions": 9,
+    "text": 262144
+   },
+   "result": {
+    "error": [
+     "draft_limit",
+     "Unsent drafts are too large to save. Keep this window open."
+    ]
+   }
+  },
+  {
+   "name": "format version true",
+   "spec": {
+    "format_version": true
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "format version 2",
+   "spec": {
+    "format_version": 2
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "extra field",
+   "spec": {
+    "extra": {
+     "url": "https://example.com"
+    }
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "duplicate session",
+   "spec": {
+    "sessions": 1,
+    "duplicate": true
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "Unsent drafts could not be saved safely."
+    ]
+   }
+  },
+  {
+   "name": "update view",
+   "spec": {
+    "extra": {
+     "update_view": {
+      "operation_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "home",
+      "campaign_id": null,
+      "session_id": null
+     }
+    }
+   },
+   "result": {
+    "ok": true
+   }
+  },
+  {
+   "name": "update view with a campaign at home",
+   "spec": {
+    "extra": {
+     "update_view": {
+      "operation_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "home",
+      "campaign_id": "c",
+      "session_id": null
+     }
+    }
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "The saved update view is invalid."
+    ]
+   }
+  },
+  {
+   "name": "update view of a session without one",
+   "spec": {
+    "extra": {
+     "update_view": {
+      "operation_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kind": "session",
+      "campaign_id": "c",
+      "session_id": null
+     }
+    }
+   },
+   "result": {
+    "error": [
+     "invalid_drafts",
+     "The saved update view is invalid."
+    ]
+   }
+  },
+  {
+   "name": "update view with a bad operation",
+   "spec": {
+    "extra": {
+     "update_view": {
+      "operation_id": "x",
+      "kind": "home",
+      "campaign_id": null,
+      "session_id": null
+     }
+    }
+   },
+   "result": {
+    "error": [
+     "invalid_operation",
+     "The update operation is no longer available."
+    ]
+   }
+  }
+ ],
+ "child_environment": [
+  {
+   "name": "SYLVIA_GM_AUTHORITY_DATABASE",
+   "result": {
+    "error": [
+     "unsupported_launch_override",
+     "Restart this copy without engineering owner/data overrides before applying an update. The selected files have not been changed."
+    ]
+   }
+  },
+  {
+   "name": "SYLVIA_GM_OWNER_EXECUTABLE",
+   "result": {
+    "error": [
+     "unsupported_launch_override",
+     "Restart this copy without engineering owner/data overrides before applying an update. The selected files have not been changed."
+    ]
+   }
+  }
+ ],
+ "phases": {
+  "persistent": [
+   "applying",
+   "available",
+   "awaiting_restart",
+   "cancelled",
+   "checking",
+   "closing",
+   "confirmed",
+   "current",
+   "deferred",
+   "downloading",
+   "error",
+   "interrupted",
+   "prepared",
+   "preparing",
+   "recovery_required",
+   "rollback_awaiting_restart",
+   "rollback_ready",
+   "rolled_back",
+   "rolling_back",
+   "verified"
+  ],
+  "empty_terminal": [
+   "cancelled",
+   "current",
+   "error",
+   "interrupted"
+  ],
+  "moves": {
+   "applying": [
+    "applying",
+    "awaiting_restart",
+    "recovery_required",
+    "rolling_back"
+   ],
+   "available": [
+    "available",
+    "cancelled",
+    "checking",
+    "deferred",
+    "downloading",
+    "error"
+   ],
+   "awaiting_restart": [
+    "applying",
+    "awaiting_restart",
+    "confirmed",
+    "recovery_required",
+    "rolling_back"
+   ],
+   "cancelled": [
+    "cancelled",
+    "checking",
+    "error"
+   ],
+   "checking": [
+    "available",
+    "cancelled",
+    "checking",
+    "current",
+    "error",
+    "interrupted"
+   ],
+   "closing": [
+    "applying",
+    "closing",
+    "recovery_required",
+    "rolling_back"
+   ],
+   "confirmed": [
+    "checking",
+    "confirmed",
+    "rolling_back"
+   ],
+   "current": [
+    "cancelled",
+    "checking",
+    "current",
+    "error"
+   ],
+   "deferred": [
+    "checking",
+    "deferred",
+    "downloading",
+    "error",
+    "preparing"
+   ],
+   "downloading": [
+    "cancelled",
+    "checking",
+    "downloading",
+    "error",
+    "interrupted",
+    "verified"
+   ],
+   "error": [
+    "checking",
+    "error",
+    "preparing"
+   ],
+   "idle": [
+    "available",
+    "cancelled",
+    "checking",
+    "confirmed",
+    "current",
+    "deferred",
+    "error",
+    "interrupted",
+    "recovery_required",
+    "rolled_back",
+    "verified"
+   ],
+   "interrupted": [
+    "checking",
+    "interrupted"
+   ],
+   "prepared": [
+    "applying",
+    "cancelled",
+    "closing",
+    "deferred",
+    "error",
+    "prepared",
+    "recovery_required",
+    "rolling_back",
+    "verified"
+   ],
+   "preparing": [
+    "cancelled",
+    "error",
+    "prepared",
+    "preparing",
+    "recovery_required",
+    "verified"
+   ],
+   "recovery_required": [
+    "recovery_required",
+    "rolling_back"
+   ],
+   "rollback_awaiting_restart": [
+    "recovery_required",
+    "rollback_awaiting_restart",
+    "rolled_back"
+   ],
+   "rollback_ready": [
+    "recovery_required",
+    "rollback_awaiting_restart",
+    "rollback_ready"
+   ],
+   "rolled_back": [
+    "checking",
+    "rolled_back"
+   ],
+   "rolling_back": [
+    "recovery_required",
+    "rollback_ready",
+    "rolling_back"
+   ],
+   "verified": [
+    "cancelled",
+    "checking",
+    "deferred",
+    "error",
+    "preparing",
+    "verified"
+   ]
+  }
+ }
+}

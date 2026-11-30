@@ -310,6 +310,12 @@ def run(scenario):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(base64.b64decode(op["b64"]))
                 result = {"ok": None}
+            elif name == "write_fill":
+                # `count` copies of one byte, for a file too large to keep in the vectors.
+                path = folder / op["path"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(bytes.fromhex(op["byte"]) * op["count"])
+                result = {"ok": None}
             elif name == "delete":
                 (folder / op["path"]).unlink()
                 result = {"ok": None}
@@ -472,6 +478,10 @@ def scenarios():
            "ops": [{"op": "new"}, {"op": "prepare"}]}
     yield {"name": "not selected for preparation", "tree": encoded(base_tree(phase="available")),
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "require_selected"}]}
+    # The settings file is checked for size before it is read (the test audit's addition).
+    yield {"name": "settings too large to checkpoint", "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "write_fill", "path": "app/isolated-data/config.yaml", "byte": "23",
+                                   "count": 8 * 1024 * 1024 + 1}, {"op": "prepare"}]}
     yield {"name": "busy before preparing", "tree": encoded(base_tree()), "quiesced": [False],
            "ops": [{"op": "new"}, {"op": "prepare"}]}
     yield {"name": "work starts during the checkpoint", "tree": encoded(base_tree()), "quiesced": [True, True, False],

@@ -120,6 +120,35 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
             write_recording(&work.join("candidate.recording.json"), &candidate)?;
             report(&session.name, &reference, &candidate, &rules, options.limit)
         }
+        "browse" => {
+            // A browser session against the Rust host: every `run` step must exit 0.
+            require_owner(&options)?;
+            let work = options.work.clone().unwrap_or_else(|| {
+                std::env::temp_dir().join(format!("sylvia-browse-{}-{}", session.name, std::process::id()))
+            });
+            let recording = session::record(&session, &options.owner, &work)?;
+            if let Some(stopped) = recording.get("stopped").and_then(Json::as_str) {
+                return Err(format!("{} did not run to the end: {stopped}", session.name));
+            }
+            let mut failed = false;
+            for step in recording["steps"].as_array().into_iter().flatten() {
+                let Some(argv) = step.get("run") else { continue };
+                let exit = &step["exit"];
+                let log = step["log"].as_str().unwrap_or_default();
+                if exit == &Json::from(0) {
+                    println!("{}: {argv} passed", session.name);
+                } else {
+                    failed = true;
+                    println!("{}: {argv} FAILED (exit {exit})", session.name);
+                    if let Ok(text) = std::fs::read_to_string(log) {
+                        for line in text.lines().rev().take(60).collect::<Vec<_>>().into_iter().rev() {
+                            println!("    {line}");
+                        }
+                    }
+                }
+            }
+            Ok(if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS })
+        }
         "diff" => {
             let [reference, candidate] = options.positional.as_slice() else {
                 return Err("diff needs a reference recording and a candidate recording".into());

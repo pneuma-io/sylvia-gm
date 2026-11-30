@@ -1,0 +1,325 @@
+{
+ "name": "weekend-candidate-private",
+ "description": "tests/weekend_candidate_lite.cjs (private) against the Rust host and owner: an SRD Lite campaign (A Debt in Iron, started from its ready template), a Builder chat and a synthetic model called Synthetic offline test (the stand-in; the test submits nothing), then the phase-one shell at desktop and phone sizes. Python's harness (tests/test_weekend_candidate.py) seeds an imported SRD Lite combat as campaign `lite` instead; the shell checks are the same.",
+ "webui": true,
+ "standin": true,
+ "webui_remote": {
+  "origin": "https://sylvia.example.ts.net",
+  "key": "synthetic-private-route-key-for-tests-only-0123456789"
+ },
+ "steps": [
+  {
+   "http": {
+    "method": "POST",
+    "path": "/auth/login",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "key": "synthetic-private-route-key-for-tests-only-0123456789"
+    }
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c37",
+     "method": "save_provider_settings",
+     "params": {
+      "provider_id": "standin",
+      "preset_id": "custom",
+      "display_name": "Synthetic offline test",
+      "base_url": "${standin_url}",
+      "credential": "${standin_key}",
+      "model_id": "${standin_model}",
+      "model_name": "Synthetic offline test",
+      "context_window": 4000000,
+      "configured_context_window": 1000000,
+      "max_output_tokens": 4096,
+      "transport": "chat_completions"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c38",
+     "method": "model_choices"
+    }
+   },
+   "save": {
+    "provider_id": "/json/result/0/provider_id",
+    "model_id": "/json/result/0/model_id"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c39",
+     "method": "set_default_model",
+     "params": {
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}"
+     }
+    }
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c40",
+     "method": "ready_campaign_catalog"
+    }
+   },
+   "save": {
+    "iron": "/json/result/0/content_sha256"
+   }
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c41",
+     "method": "start_ready_campaign",
+     "params": {
+      "operation_id": "weekend-iron",
+      "template_id": "a-debt-in-iron",
+      "expected_content_sha256": "${iron}",
+      "display_name": "A Debt in Iron",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "model_guidance_override": true
+     }
+    }
+   },
+   "save": {
+    "campaign_id": "/json/result/campaign_id"
+   },
+   "timeout_s": 600
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/command",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "id": "c42",
+     "method": "create_builder_chat",
+     "params": {
+      "operation_id": "builder-synth",
+      "provider_id": "${provider_id}",
+      "model_id": "${model_id}",
+      "display_name": "Synthetic Builder"
+     }
+    }
+   }
+  },
+  {
+   "id": "browser",
+   "run": {
+    "argv": [
+     "node",
+     "--test",
+     "tests/weekend_candidate_lite.cjs"
+    ],
+    "env": {
+     "SYLVIA_TEST_WEBUI_BACKEND": "http://${address}",
+     "SYLVIA_TEST_WEBUI_ORIGIN": "https://sylvia.example.ts.net",
+     "SYLVIA_TEST_WEBUI_PRIVATE": "1",
+     "SYLVIA_TEST_CAMPAIGN_ID": "${campaign_id}",
+     "SYLVIA_WEBUI_QA_OUTPUT": "${work}/browser-screenshots"
+    }
+   },
+   "timeout_s": 600
+  },
+  {
+   "sleep_s": 61
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/auth/login",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {
+     "key": "synthetic-private-route-key-for-tests-only-0123456789"
+    }
+   },
+   "save_cookie": true
+  },
+  {
+   "http": {
+    "method": "POST",
+    "path": "/api/stop",
+    "headers": [
+     [
+      "Origin",
+      "${origin}"
+     ],
+     [
+      "X-Sylvia-WebUI",
+      "1"
+     ],
+     [
+      "Content-Type",
+      "application/json"
+     ],
+     [
+      "Cookie",
+      "${cookie}"
+     ]
+    ],
+    "json": {}
+   }
+  }
+ ]
+}

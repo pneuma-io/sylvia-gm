@@ -61,3 +61,6 @@ test-profiles/
 !tests/fixtures/**/*.sylvia-gm-package
 # The import-repair offer's selected package files (generate_plan_bundle_runs.py).
 !crates/sylvia-app/tests/vectors/plan_bundle/selected/*.sylvia-gm-package
+
+# Profiles the riichi-preinstall owner sessions start from (built by the fixture's generate.py).
+!crates/sylvia-compare/fixtures/riichi-preinstall/*.sqlite3

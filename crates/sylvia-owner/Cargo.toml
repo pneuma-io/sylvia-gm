@@ -65,6 +65,10 @@ required-features = ["dictation"]
 # the LGPL libswresample), Windows only. Off by default: the normal build and check.sh never
 # build or load them.
 dictation = ["dep:ct2rs", "dep:ort", "dep:tokenizers", "dep:flate2", "dep:cpal"]
+# Browser-test hooks in the WebUI host (POST /__test__/expire-session), for the browser tests
+# under crates/sylvia-compare/browser only. Never in a shipped build: check.sh refuses a
+# shipped dependency graph that enables it.
+browser-hooks = []
 
 [dependencies]
 sylvia-base.workspace = true

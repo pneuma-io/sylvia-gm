@@ -1,0 +1,57 @@
+{
+  "name": "riichi-edited-with-setting",
+  "description": "Startup on a profile holding a user-edited copy of the bundled Riichi closure (with its Setting; built by Python's install path, fixtures/riichi-preinstall), started twice: the catalog, the candidates and an export after each start (the edited copy is kept byte for byte, the missing Setting is supplied) and an unrelated authored campaign file left alone.",
+  "seed_files": [
+    {
+      "path": "data/authority.sqlite3",
+      "copy_from": "crates/sylvia-compare/fixtures/riichi-preinstall/edited-with-setting.sqlite3"
+    },
+    {
+      "path": "data/campaigns/user-authored/campaign-plan.md",
+      "text": "# My unfinished campaign\nDo not replace this draft.\n"
+    }
+  ],
+  "steps": [
+    {
+      "method": "campaign_creation_catalog"
+    },
+    {
+      "method": "package_candidates",
+      "save": {
+        "edited": "/result/1/candidate_id"
+      }
+    },
+    {
+      "method": "export_package_candidate",
+      "params": {
+        "candidate_id": "${edited}",
+        "export_id": "edited-first"
+      }
+    },
+    {
+      "method": "shutdown"
+    },
+    {
+      "relaunch": true
+    },
+    {
+      "method": "campaign_creation_catalog"
+    },
+    {
+      "method": "package_candidates",
+      "save": {
+        "edited": "/result/1/candidate_id"
+      }
+    },
+    {
+      "method": "export_package_candidate",
+      "params": {
+        "candidate_id": "${edited}",
+        "export_id": "edited-second"
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}
