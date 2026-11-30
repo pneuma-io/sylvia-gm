@@ -385,7 +385,8 @@ fn run(scenario: &J, index: usize) -> J {
     };
     let mut prepared: Option<PreparedUpdate> = None;
     let mut lock = None;
-    // `remember_nonce`: a recovery restart's nonce, for a later stale retry.
+    // `remember_nonce`: the current recovery restart's nonce (its folder's name), recorded so that
+    // folder is aliased in creation order, and kept for a later stale retry.
     let mut remembered: Option<String> = None;
     let mut results = Vec::new();
     for op in scenario["ops"].as_array().unwrap() {
@@ -439,8 +440,9 @@ fn run(scenario: &J, index: usize) -> J {
             }
             "remember_nonce" => {
                 let handshake = RestartHandshake::new(&data, OP, ATTEMPT, true).unwrap();
-                remembered = Some(handshake.load().unwrap()["nonce"].as_str().unwrap().to_string());
-                json!({"ok": null})
+                let nonce = handshake.load().unwrap()["nonce"].as_str().unwrap().to_string();
+                remembered = Some(nonce.clone());
+                json!({"ok": nonce})
             }
             "set_ticket_phase" => {
                 let handshake = RestartHandshake::new(&data, OP, ATTEMPT, true).unwrap();

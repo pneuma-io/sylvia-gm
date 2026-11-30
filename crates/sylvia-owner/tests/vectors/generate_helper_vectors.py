@@ -360,8 +360,10 @@ def run(scenario):
                 (folder / op["path"]).unlink()
                 result = {"ok": None}
             elif name == "remember_nonce":
+                # Recorded too: the nonce names its generation's folder, so the folders are aliased
+                # in the order they were made, not in their random names' order.
                 state["remembered"] = RestartHandshake(data, OP, ATTEMPT, recovery=True)._load()["nonce"]
-                result = {"ok": None}
+                result = {"ok": state["remembered"]}
             elif name == "set_ticket_phase":
                 handshake = RestartHandshake(data, OP, ATTEMPT, recovery=True)
                 row = handshake._load()
@@ -511,12 +513,13 @@ def scenarios():
                          ("launched", [{**first, "launch": "exit"}])]:
         yield {"name": f"portable: an explicit retry after a recovery start {phase}", "tree": encoded(prep.base_tree()),
                "ops": [*armed, {"op": "helper_apply", "launch": "exit"}, *start, {"op": "error_receipt"},
-                       {"op": "remember_nonce"}, {**first, "nonce": "current"}, {**first, "nonce": "remembered"}]}
+                       {"op": "remember_nonce"}, {**first, "nonce": "current"}, {"op": "remember_nonce"},
+                       {**first, "nonce": "remembered"}]}
     yield {"name": "portable: a failed retry keeps its new generation", "tree": encoded(prep.base_tree()),
            "ops": [*armed, {"op": "helper_apply", "launch": "exit"}, {**first, "launch": "exit"},
                    {"op": "error_receipt"}, {"op": "remember_nonce"},
                    {**first, "nonce": "current", "launch": "fail"}, {**first, "nonce": "remembered"},
-                   {**first, "nonce": "current"}]}
+                   {"op": "remember_nonce"}, {**first, "nonce": "current"}, {"op": "remember_nonce"}]}
     yield {"name": "portable: recovery restores pre-update data", "tree": encoded(prep.base_tree()),
            "ops": [*armed, {"op": "helper_apply", "launch": "exit"},
                    {"op": "write", "path": "app/isolated-data/authority.sqlite3", "b64": prep.b64(prep.NEWER_DATABASE)},
