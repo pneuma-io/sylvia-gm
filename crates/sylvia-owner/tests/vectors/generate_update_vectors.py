@@ -373,6 +373,11 @@ def manifest_vectors(key, other):
         distribution="installed", recovery=True)
     add("recovery manifest of another version", envelope(key, base_signed("installed")), distribution="installed",
         recovery=True)
+    # Only the exact running version (the test audit's additions): older, and the same with build metadata.
+    add("recovery manifest of an older version", envelope(key, base_signed("installed", "0.4.0")),
+        distribution="installed", recovery=True)
+    add("recovery manifest of the running version with build metadata",
+        envelope(key, base_signed("installed", __version__ + "+other")), distribution="installed", recovery=True)
     # Envelope shape and signature.
     signed = base_signed("portable")
     add("not JSON", b"{")
