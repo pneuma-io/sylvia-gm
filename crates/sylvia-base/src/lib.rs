@@ -13,6 +13,7 @@
 //! - [`pyurl`]: `urllib.parse`'s `urlsplit`, `urlunsplit` and strict `unquote`, CPython 3.12.
 //! - [`pyyaml`]: YAML loaded and dumped exactly as PyYAML 6.0.3 does (`SafeLoader`,
 //!   `CSafeLoader`, `safe_dump`).
+//! - [`resources`]: where a packaged build keeps the files it ships beside its programs.
 //! - [`testing`]: test helpers for every crate's tests, such as [`testing::assert_same_json`],
 //!   which checks JSON values and their key order (`assert_eq!` on `Value`s ignores order).
 //! - [`winreg`]: `winreg.QueryValueEx` as CPython 3.12 reads the current user's registry
@@ -26,6 +27,7 @@ pub mod pyre;
 pub mod pystr;
 pub mod pyurl;
 pub mod pyyaml;
+pub mod resources;
 pub mod testing;
 pub mod winreg;
 

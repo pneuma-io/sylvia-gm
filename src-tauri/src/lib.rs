@@ -49,11 +49,14 @@ pub fn development_rust_owner() -> Result<PathBuf, String> {
         .join(OWNER_EXECUTABLE))
 }
 
-/// `SYLVIA_GM_RUST_OWNER=1`: a development build starts the Rust port's owner in place of the
-/// checkout's Python owner. Until cutover the Python owner stays the default.
+/// A development build starts the Rust owner from the checkout's workspace build, as the
+/// released desktop starts its bundled Rust owner. `SYLVIA_GM_PYTHON_OWNER=1` starts the
+/// checkout's Python reference owner instead, for comparing the two; `SYLVIA_GM_RUST_OWNER=1`,
+/// the switch from before the cutover, still selects the Rust owner.
 #[cfg(debug_assertions)]
 pub(crate) fn development_rust_owner_selected() -> bool {
     std::env::var_os("SYLVIA_GM_RUST_OWNER").is_some_and(|value| value == "1")
+        || std::env::var_os("SYLVIA_GM_PYTHON_OWNER").is_none_or(|value| value != "1")
 }
 
 #[cfg(test)]
@@ -75,9 +78,8 @@ mod rust_owner_switch_tests {
         std::env::remove_var("SYLVIA_GM_RUST_OWNER");
         let bridge = bridge.expect("the development build starts the Rust owner");
         assert_eq!(bridge.request("campaign_index", json!({})).unwrap(), json!([]));
-        // Only the Rust owner, which does not answer it yet, refuses this command.
-        let refused = bridge.request("package_candidates", json!({})).unwrap_err();
-        assert!(refused.contains("The Rust owner does not answer package_candidates yet."), "{refused}");
+        // Every owner command is ported, so the Rust owner answers this one too.
+        assert!(bridge.request("package_candidates", json!({})).is_ok());
         let deadline = Instant::now() + Duration::from_secs(8);
         while let Err(error) = bridge.shutdown() {
             assert!(Instant::now() < deadline, "owner was not collected: {error}");

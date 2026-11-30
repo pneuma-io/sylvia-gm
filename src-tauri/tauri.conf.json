@@ -18,6 +18,7 @@
     "active": true,
     "targets": "nsis",
     "resources": {
+      "owner-resources": "resources",
       "../LICENSE": "licenses/LICENSE",
       "../rulesets/srd-lite/ATTRIBUTION.md": "licenses/SRD-5.2.1.md",
       "../campaign-settings/severed-lands/ATTRIBUTION.md": "licenses/Severed-Lands.md",

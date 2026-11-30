@@ -66,11 +66,30 @@ pub fn path_name(path: &Path) -> String {
     }
 }
 
-/// The source checkout the owner runs from: the repository root, two levels above this crate.
-/// The bundled package sources and other shipped files are found under it. Packaging replaces it
-/// with the installed resource root.
+/// The source checkout this crate was built from: the repository root, two levels above it.
+/// Tests read their fixtures and vectors here; the running owner uses [`bundled_root`].
 pub fn source_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+/// Where the running owner reads the files Sylvia ships (the bundled rulesets, Setting, Campaign
+/// Plans and `src/sylvia_gm/campaign` data), laid out as in the repository: a packaged build's
+/// staged resources folder ([`sylvia_base::resources::packaged_root`]), else, in a development
+/// build, the source checkout (a release build expects its stage:
+/// [`sylvia_base::resources::expected_root`]). Python's frozen owner read the same files from
+/// its bundle.
+pub fn bundled_root() -> PathBuf {
+    sylvia_base::resources::packaged_root().unwrap_or_else(unstaged_root)
+}
+
+#[cfg(debug_assertions)]
+fn unstaged_root() -> PathBuf {
+    source_root()
+}
+
+#[cfg(not(debug_assertions))]
+fn unstaged_root() -> PathBuf {
+    sylvia_base::resources::expected_root()
 }
 
 #[cfg(test)]

@@ -5,36 +5,37 @@ use std::io::{stdin, stdout, BufReader, Write};
 fn main() {
     let arguments: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let first = arguments.get(1).and_then(|argument| argument.to_str());
-    // `sylvia_gm_owner_entry.py`: the two update modes take no further argument and open no
-    // storage, provider or database. (Its `--webui` branch, checked first, is the separate
-    // `sylvia-gm` executable here.)
-    if !arguments.iter().skip(1).any(|argument| argument == "--webui") {
-        match first {
-            Some("--desktop-update-helper") => {
-                if arguments.len() != 2 {
-                    std::process::exit(2);
-                }
-                std::process::exit(sylvia_owner::desktop_update::helper::main());
+    // `sylvia_gm_owner_entry.py`: `--webui` anywhere runs `sylvia_gm.main`, the browser launch
+    // the README documents (`sylvia-gm-owner --webui --data-root ...`).
+    if arguments.iter().skip(1).any(|argument| argument == "--webui") {
+        std::process::exit(i32::from(sylvia_owner::webui::cli::run()));
+    }
+    // The two update modes take no further argument and open no storage, provider or database.
+    match first {
+        Some("--desktop-update-helper") => {
+            if arguments.len() != 2 {
+                std::process::exit(2);
             }
-            Some("--desktop-update-identity") => {
-                if arguments.len() != 2 {
-                    std::process::exit(2);
-                }
-                let line = sylvia_owner::desktop_update::identity::identity_line();
-                let mut output = stdout();
-                let written = output.write_all(line.as_bytes()).and_then(|()| output.flush());
-                std::process::exit(if written.is_ok() { 0 } else { 120 });
-            }
-            // `python -m sylvia_gm.config.claude_settings`: the headless Claude Code set-up.
-            Some("claude-settings") => {
-                std::process::exit(sylvia_owner::claude_settings_cli::main(&arguments[2..]));
-            }
-            // The speech worker takes the model folder; the runtime is the owner's own build.
-            Some("--dictation-worker") => {
-                std::process::exit(dictation_worker(&arguments[2..]));
-            }
-            _ => {}
+            std::process::exit(sylvia_owner::desktop_update::helper::main());
         }
+        Some("--desktop-update-identity") => {
+            if arguments.len() != 2 {
+                std::process::exit(2);
+            }
+            let line = sylvia_owner::desktop_update::identity::identity_line();
+            let mut output = stdout();
+            let written = output.write_all(line.as_bytes()).and_then(|()| output.flush());
+            std::process::exit(if written.is_ok() { 0 } else { 120 });
+        }
+        // `python -m sylvia_gm.config.claude_settings`: the headless Claude Code set-up.
+        Some("claude-settings") => {
+            std::process::exit(sylvia_owner::claude_settings_cli::main(&arguments[2..]));
+        }
+        // The speech worker takes the model folder; the runtime is the owner's own build.
+        Some("--dictation-worker") => {
+            std::process::exit(dictation_worker(&arguments[2..]));
+        }
+        _ => {}
     }
     // Python's frozen entry point also serves `--ruleset-test-worker`
     // (`interfaces/ruleset_test_worker.py`), which lane 1's `ruleset_testing` starts.

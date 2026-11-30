@@ -521,8 +521,9 @@ struct Registry {
 #[derive(Default)]
 pub(crate) struct Dictation(Mutex<Registry>, PathBuf);
 
-/// Under the development Rust owner switch (`SYLVIA_GM_RUST_OWNER=1`, development builds only)
-/// the speech worker is that owner's `--dictation-worker` too. A release build never has it.
+/// With the development Rust owner (the default of development builds; see
+/// `development_rust_owner_selected`) the speech worker is that owner's `--dictation-worker` too.
+/// A release build never has it: its worker is the bundled owner.
 #[cfg(debug_assertions)]
 fn development_rust_worker() -> Option<PathBuf> {
     crate::development_rust_owner_selected().then(crate::development_rust_owner).and_then(Result::ok)
