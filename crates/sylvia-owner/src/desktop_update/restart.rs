@@ -4,8 +4,8 @@
 use super::checkpoint::schema_identity;
 use super::manifest::{bounded_json, Version};
 use super::storage::{
-    atomic_receipt, checked_file, directory_identity, ensure_directory, operation_id, operation_id_text,
-    os_error, phase as update_phase, present, Identity,
+    checked_file, directory_identity, ensure_directory, operation_id, operation_id_text, os_error,
+    phase as update_phase, present, Identity,
 };
 use super::update_error;
 use crate::util::uuid4_hex;
@@ -184,13 +184,17 @@ impl RestartHandshake {
         let generation = generations.join(&nonce);
         std::fs::create_dir(&generation).map_err(|error| os_error(&error))?;
         directory_identity(&generation)?;
-        atomic_receipt(&generation.join("restart.json"), &Json::Object(row.clone()))?;
+        super::faults::receipt(
+            "restart.atomic_receipt",
+            &generation.join("restart.json"),
+            &Json::Object(row.clone()),
+        )?;
         self.check()?;
         // Selected last: an interrupted write leaves the earlier intent selected and unchanged.
         let mut selection = JsonMap::new();
         selection.insert("format_version".into(), 1.into());
         selection.insert("nonce".into(), nonce.into());
-        atomic_receipt(&self.selection, &Json::Object(selection))
+        super::faults::receipt("restart.atomic_receipt", &self.selection, &Json::Object(selection))
     }
 
     /// `restart_capacity()`: whether another recovery start may be retained.
@@ -242,7 +246,7 @@ impl RestartHandshake {
         if self.recovery {
             self.select_recovery(&row)?;
         } else {
-            atomic_receipt(&self.ticket()?, &Json::Object(row))?;
+            super::faults::receipt("restart.atomic_receipt", &self.ticket()?, &Json::Object(row))?;
         }
         Ok(nonce)
     }
@@ -325,7 +329,7 @@ impl RestartHandshake {
         }
         let ticket = self.ticket()?;
         row.insert("phase".into(), phase::LAUNCHING.into());
-        atomic_receipt(&ticket, &Json::Object(row.clone()))?;
+        super::faults::receipt("restart.atomic_receipt", &ticket, &Json::Object(row.clone()))?;
         let flag = if self.recovery { "--sylvia-update-recovery-start" } else { "--sylvia-update-start" };
         let arguments = [
             flag.to_string(),
@@ -336,12 +340,12 @@ impl RestartHandshake {
         match launch(&arguments) {
             Ok(process) => {
                 row.insert("phase".into(), phase::LAUNCHED.into());
-                atomic_receipt(&ticket, &Json::Object(row))?;
+                super::faults::receipt("restart.atomic_receipt", &ticket, &Json::Object(row))?;
                 Ok(process)
             }
             Err(_) => {
                 row.insert("phase".into(), phase::LAUNCH_FAILED.into());
-                atomic_receipt(&ticket, &Json::Object(row))?;
+                super::faults::receipt("restart.atomic_receipt", &ticket, &Json::Object(row))?;
                 Err(update_error("restart_failed", "The updated app could not start. Recovery is retained."))
             }
         }
@@ -396,7 +400,7 @@ impl RestartHandshake {
             }
             return Ok(());
         }
-        atomic_receipt(&receipt, &Json::Object(value))
+        super::faults::receipt("restart.atomic_receipt", &receipt, &Json::Object(value))
     }
 
     /// `confirmed()`: whether a consistent acknowledgement exists for this intent.

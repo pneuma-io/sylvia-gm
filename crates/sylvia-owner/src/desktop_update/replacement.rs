@@ -7,8 +7,8 @@ use super::manifest::{
     MANIFEST_LIMIT,
 };
 use super::storage::{
-    atomic_receipt, checked_file, directory_identity, disk_free, ensure_directory, is_relative_to, os_error,
-    present, same_path, stable_digest, Identity,
+    checked_file, directory_identity, disk_free, ensure_directory, is_relative_to, os_error, present,
+    same_path, stable_digest, Identity,
 };
 use super::update_error;
 use crate::util::uuid4_hex;
@@ -272,7 +272,7 @@ impl PortableReplacement {
         row.insert("phase".into(), phase.into());
         row.insert("version".into(), self.manifest.version.text.clone().into());
         row.insert("old".into(), Json::Array(self.old.iter().map(record_value).collect()));
-        atomic_receipt(&self.journal, &Json::Object(row))
+        super::faults::receipt("replacement.atomic_receipt", &self.journal, &Json::Object(row))
     }
 
     /// `prepare()`: retain a verified previous tree. This never alters the application or its
@@ -295,14 +295,23 @@ impl PortableReplacement {
             }
         }
         let needed: u64 = self.old.iter().map(|row| row.size).sum();
-        let free = disk_free(&self.operation).map_err(|error| os_error(&error))?;
+        let free = super::faults::free_space(
+            "replacement.disk_free",
+            &self.operation,
+            disk_free(&self.operation).map_err(|error| os_error(&error))?,
+        );
         if u128::from(free) < u128::from(needed) + 16 * 1024 * 1024 {
             return Err(update_error("disk_full", "There is not enough space to retain the previous app."));
         }
         std::fs::create_dir(&self.previous).map_err(|error| os_error(&error))?;
         self.save(phase::RETAINING)?;
         for row in &self.old {
-            copy_file(&self.live.join(&row.path), &self.previous.join(&row.path), row)?;
+            super::faults::copy(
+                "replacement.copy",
+                &self.live.join(&row.path),
+                &self.previous.join(&row.path),
+                row,
+            )?;
         }
         self.save(phase::PREPARED)
     }
@@ -392,7 +401,7 @@ impl PortableReplacement {
 
     /// `os.replace(source, target)`: rename over an existing target.
     fn replace(source: &Path, target: &Path) -> CodedResult<()> {
-        std::fs::rename(source, target).map_err(|error| os_error(&error))
+        super::faults::rename("replacement.replace", source, target)
     }
 
     /// `apply(processes_exited)`: the native helper supplies the process checks.
@@ -494,7 +503,7 @@ impl PortableReplacement {
                 }
             }
             let temporary = self.operation.join("restoring").join(uuid4_hex()).join(&row.path);
-            copy_file(&self.previous.join(&row.path), &temporary, row)?;
+            super::faults::copy("replacement.copy", &self.previous.join(&row.path), &temporary, row)?;
             Self::replace(&temporary, &target)?;
         }
         for row in &self.manifest.files {

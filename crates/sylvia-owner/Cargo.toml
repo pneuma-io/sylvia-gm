@@ -69,6 +69,10 @@ dictation = ["dep:ct2rs", "dep:ort", "dep:tokenizers", "dep:flate2", "dep:cpal"]
 # under crates/sylvia-compare/browser only. Never in a shipped build: check.sh refuses a
 # shipped dependency graph that enables it.
 browser-hooks = []
+# The desktop update's test-only fault plan (src/desktop_update/faults.rs), for the fault vector
+# scenarios only. Never in a shipped build: check.sh refuses a shipped dependency graph that
+# enables it.
+fault-plan = []
 
 [dependencies]
 sylvia-base.workspace = true

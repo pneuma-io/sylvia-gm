@@ -7,10 +7,10 @@
 
 use super::manifest::{bounded_json, Manifest, PayloadFile, Version, MANIFEST_LIMIT};
 use super::payload::verify_artifact;
-use super::replacement::{copy_file, file_matches};
+use super::replacement::file_matches;
 use super::storage::{
-    atomic_receipt, checked_file, directory_identity, disk_free, ensure_directory, is_relative_to, os_error,
-    present, same_path, Identity,
+    checked_file, directory_identity, disk_free, ensure_directory, is_relative_to, os_error, present,
+    same_path, Identity,
 };
 use super::update_error;
 use crate::util::uuid4_hex;
@@ -417,7 +417,7 @@ impl InstalledReplacement {
         row.insert("phase".into(), phase.into());
         row.insert("version".into(), self.manifest.version.text.clone().into());
         row.insert("previous_version".into(), self.previous.version.text.clone().into());
-        atomic_receipt(&self.journal, &Json::Object(row))
+        super::faults::receipt("installed.atomic_receipt", &self.journal, &Json::Object(row))
     }
 
     /// `_phase()`.
@@ -489,7 +489,11 @@ impl InstalledReplacement {
         }
         self.mixed_files()?;
         let needed: u128 = self.manifest.files.iter().map(|row| u128::from(row.size)).sum();
-        let free = disk_free(&self.live).map_err(|error| os_error(&error))?;
+        let free = super::faults::free_space(
+            "installed.disk_free",
+            &self.live,
+            disk_free(&self.live).map_err(|error| os_error(&error))?,
+        );
         if u128::from(free) < needed + 16 * 1024 * 1024 {
             return Err(update_error("disk_full", "There is not enough space to apply this update safely."));
         }
@@ -528,16 +532,20 @@ impl InstalledReplacement {
                 }
             } else {
                 // A crash between the copy and the unlink keeps both copies.
-                let free = disk_free(&self.operation).map_err(|error| os_error(&error))?;
+                let free = super::faults::free_space(
+                    "installed.disk_free",
+                    &self.operation,
+                    disk_free(&self.operation).map_err(|error| os_error(&error))?,
+                );
                 if u128::from(free) < u128::from(row.size) + 16 * 1024 * 1024 {
                     return Err(update_error("disk_full", "There is not enough recovery storage."));
                 }
                 let temporary = parent.join(format!(".retiring-{}.tmp", uuid4_hex()));
-                copy_file(&target, &temporary, row)?;
+                super::faults::copy("installed.copy", &target, &temporary, row)?;
                 if present(&retained) {
                     return Err(update_error("staging_exists", "An existing retired file is preserved."));
                 }
-                std::fs::rename(&temporary, &retained).map_err(|error| os_error(&error))?;
+                super::faults::rename("installed.replace", &temporary, &retained)?;
             }
             if !processes_exited()? {
                 return Err(update_error("application_busy", "Close owned processes before retiring files."));
@@ -545,7 +553,7 @@ impl InstalledReplacement {
             if !file_matches(&retained, row)? || !file_matches(&target, row)? {
                 return Err(update_error("application_changed", "An obsolete application file changed."));
             }
-            std::fs::remove_file(&target).map_err(|error| os_error(&error))?;
+            super::faults::remove("installed.unlink", &target)?;
         }
         Ok(())
     }

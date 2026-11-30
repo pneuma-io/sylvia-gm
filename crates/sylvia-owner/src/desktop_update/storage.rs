@@ -284,6 +284,8 @@ impl UpdateStore {
         error_code: Option<&str>,
     ) -> CodedResult<()> {
         self.stage(identity)?;
+        super::faults::before("storage.save", None, &self.root.join("current.json"))
+            .map_err(|error| os_error(&error))?;
         if !PHASES.contains(&phase) || error_code.is_some_and(|code| !error_code_valid(code)) {
             return Err(update_error("invalid_journal", "The update state cannot be recorded."));
         }

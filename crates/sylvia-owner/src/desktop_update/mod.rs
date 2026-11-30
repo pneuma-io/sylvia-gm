@@ -17,6 +17,7 @@ pub mod checkpoint;
 pub mod controller;
 pub mod discovery;
 pub mod drafts;
+pub mod faults;
 pub mod helper;
 pub mod https;
 pub mod identity;
