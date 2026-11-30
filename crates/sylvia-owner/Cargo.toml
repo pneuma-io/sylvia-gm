@@ -73,6 +73,10 @@ browser-hooks = []
 # scenarios only. Never in a shipped build: check.sh refuses a shipped dependency graph that
 # enables it.
 fault-plan = []
+# Fixed provider-session identities (SYLVIA_GM_FIXED_IDS) for the comparison sessions that play
+# combat, whose initiative follows action identities. Never in a shipped build: check.sh refuses
+# a shipped dependency graph that enables it.
+fixed-ids = []
 
 [dependencies]
 sylvia-base.workspace = true
