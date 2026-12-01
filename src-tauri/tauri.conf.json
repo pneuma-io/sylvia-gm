@@ -27,7 +27,6 @@
       "../SYLVIA-ADDITIONAL-PERMISSIONS.md": "licenses/SYLVIA-ADDITIONAL-PERMISSIONS.md",
       "../licenses/MIT-PREVIOUS-GRANT.txt": "licenses/MIT-PREVIOUS-GRANT.txt",
       "../dependency-notices.txt": "licenses/dependency-notices.txt",
-      "../licenses/DEPENDENCY-NOTICES-STATUS.md": "licenses/DEPENDENCY-NOTICES-STATUS.md",
       "../licenses/RUST-STDLIB-COPYRIGHT": "licenses/RUST-STDLIB-COPYRIGHT",
       "../licenses/RUST-STDLIB-COPYRIGHT-library.html": "licenses/RUST-STDLIB-COPYRIGHT-library.html",
       "../licenses/RUST-STDLIB-LICENSE-APACHE": "licenses/RUST-STDLIB-LICENSE-APACHE",
@@ -40,12 +39,9 @@
       "../licenses/dictation/FASTER-WHISPER-MIT.txt": "licenses/dictation/FASTER-WHISPER-MIT.txt",
       "../licenses/dictation/WHISPER-MIT.txt": "licenses/dictation/WHISPER-MIT.txt",
       "../licenses/dictation/CTRANSLATE2-MIT.txt": "licenses/dictation/CTRANSLATE2-MIT.txt",
-      "../licenses/dictation/FFMPEG-LGPLv3.txt": "licenses/dictation/FFMPEG-LGPLv3.txt",
       "../licenses/dictation/FFMPEG-LGPLv2.1.txt": "licenses/dictation/FFMPEG-LGPLv2.1.txt",
       "../licenses/dictation/PYAV-LGPL-BUILD.json": "licenses/dictation/PYAV-LGPL-BUILD.json",
-      "../licenses/dictation/REBUILD-CODECS.md": "licenses/dictation/REBUILD-CODECS.md",
-      "../licenses/dictation/GPLv3.txt": "licenses/dictation/GPLv3.txt",
-      "../licenses/dictation/PORTAUDIO-MIT.txt": "licenses/dictation/PORTAUDIO-MIT.txt"
+      "../licenses/dictation/REBUILD-CODECS.md": "licenses/dictation/REBUILD-CODECS.md"
     },
     "externalBin": [
       "binaries/sylvia-gm-owner"

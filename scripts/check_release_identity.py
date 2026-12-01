@@ -42,7 +42,9 @@ def scan_paths(root: Path, paths: list[str], names: tuple[str, ...]) -> dict[str
         lowercase = raw.lower()
         if any(needle in lowercase for needle in needles):
             violations.append("content: " + label)
-        if archive:
+        # A file named like an archive that is not one (a deliberately invalid test fixture) is
+        # scanned as the raw bytes above.
+        if archive and zipfile.is_zipfile(io.BytesIO(raw)):
             if depth > 3:
                 raise ValueError("Archive nesting exceeds the release identity scan bound")
             with zipfile.ZipFile(io.BytesIO(raw)) as package:

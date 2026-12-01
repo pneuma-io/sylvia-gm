@@ -30,6 +30,8 @@
     "audit.js",
     "campaign-plan-browser.js",
     "campaign-rules-update.js",
+    "character-chat.css",
+    "character-chat.js",
     "chat-start.js",
     "desktop-drafts.js",
     "desktop-updates.js",

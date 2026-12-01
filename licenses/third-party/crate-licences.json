@@ -1,0 +1,135 @@
+{
+  "about": "Upstream licence files for shipped crates whose published package carries none. build_notices.py uses an entry only while the crate's version matches.",
+  "crates": {
+    "adobe-cmap-parser": {
+      "version": "0.4.1",
+      "source": "no licence file upstream (jrmuizel/adobe-cmap-parser at ac107d55)",
+      "files": [
+        "jrmuizel/MIT.txt"
+      ]
+    },
+    "alloc-stdlib": {
+      "version": "0.2.4",
+      "source": "github.com/dropbox/rust-alloc-no-stdlib at ae42d220, alloc-stdlib/LICENSE",
+      "files": [
+        "alloc-stdlib/LICENSE"
+      ]
+    },
+    "ct2rs": {
+      "version": "0.10.2",
+      "source": "github.com/jkawamoto/ctranslate2-rs at d4b3377a, ct2rs/LICENSE",
+      "files": [
+        "ct2rs/LICENSE"
+      ]
+    },
+    "dasp_sample": {
+      "version": "0.11.0",
+      "source": "github.com/rustaudio/sample at 97c3bb9b",
+      "files": [
+        "dasp_sample/LICENSE-APACHE",
+        "dasp_sample/LICENSE-MIT"
+      ]
+    },
+    "dlopen2": {
+      "version": "0.8.2",
+      "source": "github.com/OpenByteDev/dlopen2 at cc80e4a0, dlopen2/LICENSE",
+      "files": [
+        "dlopen2/LICENSE"
+      ]
+    },
+    "dlopen2_derive": {
+      "version": "0.4.3",
+      "source": "github.com/OpenByteDev/dlopen2 at cc80e4a0, dlopen2/LICENSE",
+      "files": [
+        "dlopen2/LICENSE"
+      ]
+    },
+    "pdf-extract": {
+      "version": "0.12.1",
+      "source": "no licence file upstream (jrmuizel/pdf-extract at 47b792ba)",
+      "files": [
+        "jrmuizel/MIT.txt"
+      ]
+    },
+    "selectors": {
+      "version": "0.36.1",
+      "source": "servo/stylo has no licence file; the MPL-2.0 text from the Servo project's cssparser 0.36.0 crate",
+      "files": [
+        "selectors/MPL-2.0.txt"
+      ]
+    },
+    "type1-encoding-parser": {
+      "version": "0.1.1",
+      "source": "no licence file upstream (jrmuizel/type1-encoding-parser at 55d193e2)",
+      "files": [
+        "jrmuizel/MIT.txt"
+      ]
+    },
+    "unic-char-property": {
+      "version": "0.9.0",
+      "source": "github.com/open-i18n/rust-unic at 58786053",
+      "files": [
+        "unic/COPYRIGHT.md",
+        "unic/LICENSE-APACHE",
+        "unic/LICENSE-MIT"
+      ]
+    },
+    "unic-char-range": {
+      "version": "0.9.0",
+      "source": "github.com/open-i18n/rust-unic at 58786053",
+      "files": [
+        "unic/COPYRIGHT.md",
+        "unic/LICENSE-APACHE",
+        "unic/LICENSE-MIT"
+      ]
+    },
+    "unic-common": {
+      "version": "0.9.0",
+      "source": "github.com/open-i18n/rust-unic at 58786053",
+      "files": [
+        "unic/COPYRIGHT.md",
+        "unic/LICENSE-APACHE",
+        "unic/LICENSE-MIT"
+      ]
+    },
+    "unic-ucd-ident": {
+      "version": "0.9.0",
+      "source": "github.com/open-i18n/rust-unic at 8a6ce830",
+      "files": [
+        "unic-ucd-ident/COPYRIGHT.md",
+        "unic-ucd-ident/LICENSE-APACHE",
+        "unic-ucd-ident/LICENSE-MIT"
+      ]
+    },
+    "unic-ucd-version": {
+      "version": "0.9.0",
+      "source": "github.com/open-i18n/rust-unic at 58786053",
+      "files": [
+        "unic/COPYRIGHT.md",
+        "unic/LICENSE-APACHE",
+        "unic/LICENSE-MIT"
+      ]
+    },
+    "webview2-com": {
+      "version": "0.38.2",
+      "source": "github.com/wravery/webview2-rs at b74dc5e2",
+      "files": [
+        "webview2-com/LICENSE"
+      ]
+    },
+    "webview2-com-macros": {
+      "version": "0.8.1",
+      "source": "github.com/wravery/webview2-rs at dffa41a8",
+      "files": [
+        "webview2-com-macros/LICENSE"
+      ]
+    },
+    "webview2-com-sys": {
+      "version": "0.38.2",
+      "source": "github.com/wravery/webview2-rs at b74dc5e2",
+      "files": [
+        "webview2-com/LICENSE"
+      ]
+    }
+  }
+}
