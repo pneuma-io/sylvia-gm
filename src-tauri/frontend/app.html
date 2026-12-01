@@ -515,7 +515,6 @@
                      aria-label="Search configured models">
               <div class="chat-model-mode" role="group" aria-label="How to use the model">
                 <button type="button" class="active" data-chat-model-mode="current">Use here</button>
-                <button type="button" data-chat-model-mode="once">Next reply only</button>
                 <button type="button" data-chat-model-mode="global">Here + new chats</button>
               </div>
               <div class="chat-model-results" id="chat-model-results" role="listbox"></div>
@@ -537,8 +536,6 @@
                  role="dialog" aria-label="Reasoning effort and speed" hidden>
               <label for="chat-reasoning-current">Effort · this chat</label>
               <select id="chat-reasoning-current" aria-describedby="chat-reasoning-hint"></select>
-              <label for="chat-reasoning-once">Effort · next reply only</label>
-              <select id="chat-reasoning-once" aria-describedby="chat-reasoning-hint"></select>
               <p class="chat-model-hint" id="chat-reasoning-hint" role="status"></p>
               <label for="chat-speed-current">Speed · this chat</label>
               <select id="chat-speed-current" aria-describedby="chat-speed-hint"></select>

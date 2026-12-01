@@ -269,7 +269,7 @@ test('Home archives a campaign through its existing owner lifecycle and filters 
   assert.match(h.node('home-campaign-count').textContent, /1 ongoing/);
 });
 
-test('reasoning picker shows owner defaults and keeps saved and next-reply controls distinct', async () => {
+test('reasoning picker shows owner defaults and saves the effort for this chat only', async () => {
   const context = reasoningContext();
   const h = await reasoningHarness(context);
   assert.match(h.node('chat-reasoning-btn').title, /X-High \(mode default\)/);
@@ -291,17 +291,7 @@ test('reasoning picker shows owner defaults and keeps saved and next-reply contr
   assert.equal(commands[0].mode, 'current');
   assert.equal(commands[0].effort, 'low');
   assert.match(h.node('chat-reasoning-btn').title, /Low \(this chat\)/);
-  h.node('chat-reasoning-once').value = 'mode_default';
-  h.node('chat-reasoning-once').dispatchEvent({ type: 'change' });
-  await h.flush();
-  assert.equal(commands[1].effort, 'mode_default');
-  assert.equal(h.node('chat-reasoning-current').value, 'low');
-  assert.match(h.node('chat-reasoning-btn').textContent, /X-High · next reply/);
-  h.node('chat-reasoning-once').value = '';
-  h.node('chat-reasoning-once').dispatchEvent({ type: 'change' });
-  await h.flush();
-  assert.equal(commands[2].effort, null);
-  assert.match(h.node('chat-reasoning-btn').title, /Low \(this chat\)/);
+  assert.equal(commands.length, 1, 'only the chat setting is saved');
   await h.showHome();
   assert.equal(h.node('chat-reasoning-btn').disabled, true);
   await h.openBuilderChat('a');
@@ -317,7 +307,6 @@ test('reasoning controls use the next model capabilities and report unknown supp
   assert.match(h.node('chat-reasoning-btn').textContent, /Provider default · next reply/);
   assert.match(h.node('chat-reasoning-hint').textContent, /unknown/);
   assert.match(h.node('chat-reasoning-current').innerHTML, /value="xhigh"/);
-  assert.doesNotMatch(h.node('chat-reasoning-once').innerHTML, /value="xhigh"/);
   context.reasoning_state = { ...context.reasoning_state, current: 'ultra', once: 'ultra', valid: false };
   await h.renderBuilderSession('a');
   assert.match(h.node('chat-reasoning-btn').textContent, /Choose a supported level/);
@@ -338,7 +327,6 @@ test('GM reasoning displays its own High default and refreshes a consumed next-r
   assert.match(h.node('chat-reasoning-btn').textContent, /Low · next reply/);
   context.reasoning_state = { ...context.reasoning_state, once: null, scope: 'mode_default', effective_request: 'high' };
   await h.renderDMSession('campaign', 'gm');
-  assert.equal(h.node('chat-reasoning-once').value, '');
   assert.match(h.node('chat-reasoning-btn').title, /High \(mode default\)/);
 });
 
@@ -2856,3 +2844,10 @@ for (const indexStatus of ['loading', 'error']) {
     }
   });
 }
+
+test('the chat offers no next-reply-only model or effort (Daniel, 2 Dec 2026)', () => {
+  const html = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../src-tauri/frontend/app.html'), 'utf8');
+  assert.doesNotMatch(html, /data-chat-model-mode="once"/);
+  assert.doesNotMatch(html, /chat-reasoning-once/);
+  assert.doesNotMatch(html, /next reply only/i);
+});

@@ -1923,12 +1923,9 @@ const SylviaGMFrontend = (() => {
       $('chat-reasoning-btn').setAttribute('aria-expanded', String(opening));
       if (opening) $('chat-reasoning-current').focus();
     });
-    ['current', 'once'].forEach((mode) => {
-      $(`chat-reasoning-${mode}`).addEventListener('change', () => {
-        const value = $(`chat-reasoning-${mode}`).value;
-        void switchSessionReasoning(mode, value === '' || (mode === 'current' && value === 'mode_default')
-          ? null : value);
-      });
+    $('chat-reasoning-current').addEventListener('change', () => {
+      const value = $('chat-reasoning-current').value;
+      void switchSessionReasoning('current', value === '' || value === 'mode_default' ? null : value);
     });
     $('chat-speed-current').addEventListener('change', () => {
       void switchSessionSpeed($('chat-speed-current').value);
@@ -4054,7 +4051,6 @@ const SylviaGMFrontend = (() => {
   }
 
   function chatModelModeLabel() {
-    if (state.chatModelMode === 'once') return 'Use this model for the next reply only.';
     if (state.chatModelMode === 'global') return 'Use here and make it the default for new chats.';
     return 'Switch this chat while preserving its history.';
   }
@@ -4169,7 +4165,6 @@ const SylviaGMFrontend = (() => {
       Boolean(state.reasoningPending);
     $('chat-reasoning-btn').disabled = disabled;
     $('chat-reasoning-current').disabled = disabled;
-    $('chat-reasoning-once').disabled = disabled;
     if (disabled) closeReasoningPicker();
     const speedName = renderSpeedPicker(reasoning ? saved : null, disabled);
     if (!reasoning) {
@@ -4182,12 +4177,10 @@ const SylviaGMFrontend = (() => {
     const choiceFor = (selection) => state.modelChoices.find((choice) =>
       choice.provider_id === selection?.provider_id && choice.model_id === selection?.model_id);
     const currentChoice = choiceFor(saved.modelState?.current);
-    const nextChoice = choiceFor(reasoning);
     const options = (choice, mode, selected) => {
       const native = Array.isArray(choice?.supported_reasoning_efforts) ? choice.supported_reasoning_efforts : [];
       const mapped = reasoningLabel(choice?.reasoning_mode_defaults?.[state.activeSessionRole]);
       const values = [
-        ...(mode === 'once' ? [['', 'Use chat setting']] : []),
         ['mode_default', `Mode default (${mapped})`], ['provider_default', 'Provider default'],
         ...native.map((value) => [value, reasoningLabel(value)]),
       ];
@@ -4198,8 +4191,6 @@ const SylviaGMFrontend = (() => {
     };
     $('chat-reasoning-current').innerHTML = options(currentChoice, 'current', reasoning.current);
     $('chat-reasoning-current').value = reasoning.current || 'mode_default';
-    $('chat-reasoning-once').innerHTML = options(nextChoice, 'once', reasoning.once);
-    $('chat-reasoning-once').value = reasoning.once || '';
     const scope = reasoning.scope === 'once' ? 'next reply' : reasoning.scope === 'session' ? 'this chat' : 'mode default';
     const actual = reasoningLabel(reasoning.effective_request);
     $('chat-reasoning-btn').textContent = reasoning.valid
@@ -4352,9 +4343,7 @@ const SylviaGMFrontend = (() => {
         await renderPlayerProjection(activity.campaignId, sessionId);
       }
       if (!selectedActivityMatches(activity)) return result;
-      status.textContent = (mode === 'once'
-        ? `Next model turn will use ${selected.model_name || selected.model_id}.`
-        : `This chat now uses ${selected.model_name || selected.model_id}.`) +
+      status.textContent = `This chat now uses ${selected.model_name || selected.model_id}.` +
         (result?.speed_cleared ? ' Speed is back to Standard: this model does not offer the previous speed.' : '');
       closeChatModelPicker();
       renderChatModelPicker();
@@ -13735,22 +13724,19 @@ const SylviaGMFrontend = (() => {
     const flags = parts.slice(1).filter((part) => part.startsWith('--'));
     const references = parts.slice(1).filter((part) => !part.startsWith('--'));
     if (flags.length > 1 || references.length > 1 || parts.length > 3) {
-      setInlineStatus('Use /model [model] [--once|--global]');
+      setInlineStatus('Use /model [model] [--global]');
       return true;
     }
     let mode = 'current';
-    if (flags[0] === '--once') mode = 'once';
-    else if (flags[0] === '--global') mode = 'global';
+    if (flags[0] === '--global') mode = 'global';
     else if (flags.length) {
-      setInlineStatus('Supported model modes are --once and --global');
+      setInlineStatus('The supported model mode is --global');
       return true;
     }
     if (!references.length) {
       state.pendingModelMode = mode;
       openSettings('models');
-      $('model-status').textContent = mode === 'once'
-        ? 'Choose a model, then select Use next turn only.'
-        : mode === 'global'
+      $('model-status').textContent = mode === 'global'
           ? 'Choose a model, then select Switch chat & default.'
           : 'Choose a model, then select Switch this chat.';
       return true;
@@ -13764,9 +13750,7 @@ const SylviaGMFrontend = (() => {
     }
     $('chat-model-choice').value = String(match.index);
     await switchSelectedSessionModel(mode);
-    setInlineStatus(mode === 'once'
-      ? 'Next model turn override staged'
-      : 'Session model switched');
+    setInlineStatus('Session model switched');
     return true;
   }
 
