@@ -136,7 +136,11 @@ packaging off PyInstaller. The release scripts pin its own lock file and target 
    alignment assertions) and `sylvia-owner/src/dictation/openblas/windows.rs` (NumPy's
    scipy-openblas: `scipy_openblas_get_config64_` version gate, `scipy_cblas_sgemm64_`,
    `scipy_cblas_sgemv64_`; no thread-count call, the library reads `OMP_NUM_THREADS` itself
-   as it does under Python).
+   as it does under Python), and `sylvia-owner/src/dictation/ctranslate2/windows.rs` (the one
+   `LoadLibraryExW` of the shipped `ctranslate2.dll`, no `GetProcAddress`: the owner links it
+   delay-loaded, and loading it first by full path is how the delay-load finds it in a packaged
+   build's `resources
+ative`; requested by the 0.4.2 coordinator for #611).
    `sylvia-provider/src/runtime_process/linux.rs`: one `CommandExt::pre_exec` closure for the
    account runtimes' children (Claude Code, Codex), mirroring `_dies_with_owner`'s
    `prctl(PR_SET_PDEATHSIG, SIGKILL)` through rustix's safe
@@ -259,8 +263,11 @@ cargo clippy -p sylvia-owner --features dictation --all-targets -- -D warnings
 ```
 
 `dictation_native` runs itself again under `OMP_NUM_THREADS=2` (the desktop's setting for the
-speech worker) and `OMP_NUM_THREADS=1`; `dictation_engine` and `dictation_transcribe` under
-`OMP_NUM_THREADS=2` with the native folder first on `PATH`. OpenBLAS reads the variable when it
+speech worker) and `OMP_NUM_THREADS=1`; `dictation_engine`, `dictation_transcribe` and
+`dictation_recording` under `OMP_NUM_THREADS=2` with only Windows' own folders on `PATH`, so the
+delay-loaded `ctranslate2.dll` must load from the native folder by full path, as in a packaged
+build (#611). A release build also transcribes a clip with the shipped owner in its packaged
+layouts (`release-build.md`, the dictation check). OpenBLAS reads the variable when it
 loads and its threads decide the bits, so do not set `OPENBLAS_NUM_THREADS` in the shell.
 `dictation_transcribe` compares whole transcriptions with faster-whisper's, segment by segment,
 and the worker's final text; the SAPI clips' hashes are in its vectors, so a different Windows

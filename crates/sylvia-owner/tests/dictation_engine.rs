@@ -7,8 +7,8 @@
 //! `libiomp5md.dll`), `SYLVIA_DICTATION_MODEL_DIR` (the pinned faster-whisper base model, as
 //! `prepare_model` downloads it) and `SYLVIA_DICTATION_SPEECH_DIR` (the SAPI test speech,
 //! `docs/rust-port/tools/sapi_speech.ps1`). It runs itself again under the desktop's settings
-//! for the speech worker (`OMP_NUM_THREADS=2`, `MKL_NUM_THREADS=2`) with the native folder first
-//! on `PATH`, where the delay-loaded engine is found.
+//! for the speech worker (`OMP_NUM_THREADS=2`, `MKL_NUM_THREADS=2`). The native folder is not on
+//! `PATH`: `load_library` loads the delay-loaded engine from it by full path, as the worker does.
 
 use serde_json::Value as J;
 use sha2::{Digest, Sha256};
@@ -43,13 +43,13 @@ fn wav_samples(bytes: &[u8]) -> (u32, Vec<i16>) {
 
 #[cfg(windows)]
 fn check(native: &Path, model: &Path, speech: &Path) -> Vec<String> {
-    use sylvia_owner::dictation::engine::{verify, Engine};
+    use sylvia_owner::dictation::engine::{load_library, Engine};
     use sylvia_owner::dictation::features::{log_mel, N_MELS};
     use sylvia_owner::dictation::openblas::OpenBlas;
 
     let vectors: J = serde_json::from_str(include_str!("vectors/dictation_engine_vectors.json")).unwrap();
     let mut failures = Vec::new();
-    if let Err(error) = verify(native) {
+    if let Err(error) = load_library(native) {
         return vec![format!("engine files: {error:?}")];
     }
     let blas = OpenBlas::load(native).expect("OpenBLAS loads");
@@ -195,21 +195,24 @@ fn main() {
             println!("engine: {}", if failures.is_empty() { "ok" } else { "FAILED" });
             std::process::exit(i32::from(!failures.is_empty()));
         }
-        let mut path = std::ffi::OsString::from(&native);
-        if let Some(rest) = std::env::var_os("PATH") {
-            path.push(";");
-            path.push(rest);
-        }
         let status = Command::new(std::env::current_exe().unwrap())
             .env_remove("OPENBLAS_NUM_THREADS")
             .env_remove("GOTO_NUM_THREADS")
             // As the desktop starts the speech worker (src-tauri/src/dictation.rs).
             .env("OMP_NUM_THREADS", "2")
             .env("MKL_NUM_THREADS", "2")
-            .env("PATH", path)
+            // Only Windows' own folders: cargo puts the link folders (with a ctranslate2.dll) on
+            // PATH, and the natives must load by full path, never through PATH.
+            .env("PATH", system_path())
             .env("SYLVIA_DICTATION_ENGINE_CHILD", "1")
             .status()
             .expect("the harness runs itself");
         std::process::exit(i32::from(!status.success()));
     }
+}
+
+#[cfg(windows)]
+fn system_path() -> String {
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    format!(r"{system}\System32;{system}")
 }
