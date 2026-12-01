@@ -177,6 +177,9 @@ def _public_files(output: Path) -> dict[str, str]:
 
 
 def sums(output: Path) -> None:
+    missing = [text for text in TEXTS if not (output / text).is_file()]
+    if missing:
+        raise lib.ReleaseError(f"Write {', '.join(missing)} first")
     names = _public_files(output)
     for text in TEXTS:
         if MARKER.encode() in (output / text).read_bytes():
@@ -192,8 +195,8 @@ def sums(output: Path) -> None:
     windows = [name for name in names if name not in linux]
     (output / "SHA256SUMS.txt").write_bytes(lib.checksums(output, windows))
     (output / "SHA256SUMS-linux.txt").write_bytes(lib.checksums(output, linux))
-    verify(output)
     print(f"wrote PUBLIC-RELEASE.json assets, SHA256SUMS.txt ({len(windows)}) and SHA256SUMS-linux.txt ({len(linux)})")
+    verify(output)
 
 
 def verify(output: Path) -> None:
