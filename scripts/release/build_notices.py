@@ -266,11 +266,13 @@ def covered_source(crates: list[Crate]) -> tuple[bytes, bytes, bytes]:
         )
     source_map = {"format": 2, "source_files": records}
     members["SOURCE-MAP.json"] = _json_bytes(source_map)
+    # Stored, not deflated: the crate archives are gzip already, and DEFLATE output depends on
+    # the zlib build (CPython 3.14's zlib-ng differs from 3.12's), so the committed bytes must not.
     archive = io.BytesIO()
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as output:
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as output:
         for name in sorted(members):
             info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o100644 << 16
             output.writestr(info, members[name])
     blob = archive.getvalue()

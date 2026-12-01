@@ -68,8 +68,8 @@
     }
   ],
   "archive": {
-    "size_bytes": 151700,
-    "sha256": "ca07fca6ef8a8a4ac5abfc78d11519eeeaf74b8ee45b22f70ed4b9d11a45e532"
+    "size_bytes": 153346,
+    "sha256": "43c85b2a281a39665450a1fe2981f7f2a19d35a5a002cc818c2754e48bd3617e"
   },
   "recipient_readme": "COVERED-SOURCE-README.md"
 }
