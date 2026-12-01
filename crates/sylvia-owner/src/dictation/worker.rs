@@ -432,6 +432,28 @@ pub fn main(args: &[std::ffi::OsString], runtime: &mut dyn Runtime) -> i32 {
     serve(&mut source, &mut output, &worker, runtime)
 }
 
+/// `sylvia-gm-owner --dictation-check <model folder> <WAV file>`: transcribe one WAV as the
+/// worker transcribes a recording (a freshly loaded model, the language detected) and print
+/// `{"text": ...}` or `{"error": <code>}`. The release check runs it in the packaged layout
+/// (`scripts/release/check_release.py windows --dictation-model`). Exit 0 only with text.
+pub fn check<W: Write>(
+    args: &[std::ffi::OsString],
+    runtime: &mut dyn Runtime,
+    output: &mut Replies<W>,
+) -> i32 {
+    let [directory, clip] = args else { return 2 };
+    let Ok(audio) = std::fs::read(clip) else { return 2 };
+    let spec = ModelSpec::shipped();
+    let reply = match transcribe(&audio, Path::new(directory), "auto", &spec, runtime.model_factory()) {
+        Ok(text) => json!({"text": text}),
+        Err(failure) => json!({"error": failure.code()}),
+    };
+    match output.reply(&reply) {
+        Ok(()) if reply.get("text").is_some() => 0,
+        _ => 1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -525,6 +547,28 @@ mod tests {
             answer("{\"mode\":\"prepare\"}\n", &directory, &spec),
             (1, "{\"error\":\"download\"}\n".into())
         );
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    fn checked(args: &[&Path]) -> (i32, String) {
+        let args: Vec<std::ffi::OsString> = args.iter().map(|path| path.as_os_str().to_owned()).collect();
+        let mut output = Replies::with_newline(Vec::new(), "\n");
+        let code = check(&args, &mut Absent::offline(), &mut output);
+        (code, String::from_utf8(output.into_inner()).unwrap())
+    }
+
+    #[test]
+    fn the_check_mode_reports_why_it_has_no_text() {
+        let directory = std::env::temp_dir().join(format!("sylvia-dictation-check-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let clip = directory.join("clip.wav");
+        std::fs::write(&clip, b"RIFF").unwrap();
+        // Wrong arguments or an unreadable clip: usage, nothing printed.
+        assert_eq!(checked(&[&directory]), (2, String::new()));
+        assert_eq!(checked(&[&directory, &directory.join("absent.wav")]), (2, String::new()));
+        // No verified model in the folder.
+        assert_eq!(checked(&[&directory, &clip]), (1, "{\"error\":\"model\"}\n".into()));
         let _ = std::fs::remove_dir_all(&directory);
     }
 }

@@ -2,14 +2,17 @@
 
     python scripts/release/check_release.py source [--forbidden-name-file F]
     python scripts/release/check_release.py windows <release folder> [--forbidden-name-file F]
+        [--dictation-model M]
     python scripts/release/check_release.py linux <release folder> [--forbidden-name-file F]
 
 `source` needs only the checkout, cargo and the crate sources; check.sh runs it. `windows` and
 `linux` check a release folder the build wrote (build_release.py runs them before it finishes):
 the layout and its hashes, the portable ZIP or the AppImage's contents, the payload beside the
-owner, notices, and no private names or build-machine paths in what ships. Each check prints one
-line; the command exits 1 if any fails. docs/rust-port/release-build.md maps each check to the
-Python test it replaces.
+owner, notices, and no private names or build-machine paths in what ships. `--dictation-model`
+(a folder with the pinned speech model, which does not ship) also transcribes a synthesised clip
+with the shipped owner in the portable and installed layouts. Each check prints one line; the
+command exits 1 if any fails. docs/rust-port/release-build.md maps each check to the Python test
+it replaces.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import wave
 from collections.abc import Callable
 from pathlib import Path
 
@@ -341,7 +345,106 @@ def check_payload(files: dict[str, bytes], platform: str) -> str:
     )
 
 
-def check_windows(folder: Path, name_file: Path | None) -> Results:
+# The dictation check's clip: one sentence from Windows' own speech synthesiser (never a recording
+# of a person), and words the pinned model must hear in it.
+DICTATION_SENTENCE = "The ranger draws her bow and aims at the goblin by the bridge."
+DICTATION_WORDS = ("ranger", "goblin", "bridge")
+_SAPI_CLIP = r"""param([string]$Path, [string]$Text)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer
+$english = $speaker.GetInstalledVoices() |
+  Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like 'en-*' } | Select-Object -First 1
+if ($english) { $speaker.SelectVoice($english.VoiceInfo.Name) }
+$format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,
+  [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,
+  [System.Speech.AudioFormat.AudioChannel]::Mono)
+$speaker.SetOutputToWaveFile($Path, $format)
+$speaker.Speak($Text)
+$speaker.Dispose()
+"""
+
+
+def dictation_check(files: dict[str, bytes], model: Path | None) -> Callable[[], str]:
+    """The shipped owner transcribes a clip in the packaged layout (#611).
+
+    `files` are one layout's files by install-folder path. They are written to a fresh folder and
+    the owner runs `--dictation-check` there with the environment the desktop gives its speech
+    worker, except that `PATH` holds only Windows' own folders and nothing else is passed: no
+    `SYLVIA_*` override, so the owner finds `resources\\native` itself, as an installed copy does.
+    """
+
+    def check() -> str:
+        if model is None:
+            return "skipped: no --dictation-model"
+        if os.name != "nt":
+            raise CheckError("the Windows speech runtime can only run on Windows")
+        with tempfile.TemporaryDirectory() as work:
+            base = Path(work)
+            layout = base / "layout"
+            for name, raw in files.items():
+                if name == lib.PORTABLE_OWNER or name.startswith("resources/"):
+                    (layout / name).parent.mkdir(parents=True, exist_ok=True)
+                    (layout / name).write_bytes(raw)
+            script, spoken, clip = base / "clip.ps1", base / "spoken.wav", base / "clip.wav"
+            script.write_text(_SAPI_CLIP, encoding="utf-8")
+            powershell = ["powershell.exe", "-NoProfile", "-NonInteractive"]
+            try:
+                subprocess.run(
+                    [*powershell, "-ExecutionPolicy", "Bypass", "-File", str(script)]
+                    + [str(spoken), DICTATION_SENTENCE],
+                    check=True,
+                    capture_output=True,
+                    timeout=120,
+                )
+                # The worker reads the WAV it writes itself (a 16-byte `fmt ` chunk); SAPI writes
+                # WAVEFORMATEX's 18 bytes, so copy the samples into the worker's form.
+                with wave.open(str(spoken), "rb") as source, wave.open(str(clip), "wb") as target:
+                    target.setparams(source.getparams())
+                    target.writeframes(source.readframes(source.getnframes()))
+            except (subprocess.SubprocessError, wave.Error, EOFError) as error:
+                raise CheckError(f"Windows' speech synthesiser wrote no clip: {error}") from None
+            system = os.environ.get("SYSTEMROOT", r"C:\Windows")
+            environment = {
+                key: os.environ[key]
+                for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LOCALAPPDATA")
+                if key in os.environ
+            }
+            environment.update(
+                PATH=f"{system}\\System32;{system}",
+                OMP_NUM_THREADS="2",
+                MKL_NUM_THREADS="2",
+            )
+            owner = [str(layout / lib.PORTABLE_OWNER), "--dictation-check"]
+            try:
+                # An owner without the mode reads its protocol from stdin: give it none.
+                done = subprocess.run(
+                    [*owner, str(model.resolve()), str(clip)],
+                    cwd=base,
+                    env=environment,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=600,
+                )
+            except subprocess.TimeoutExpired:
+                raise CheckError("the owner did not finish within 10 minutes") from None
+        code = done.returncode & 0xFFFFFFFF
+        if code != 0:
+            output = done.stdout.decode("utf-8", "replace").strip()[:200]
+            raise CheckError(f"the owner exited with 0x{code:08X}: {output or 'no output'}")
+        text = json.loads(done.stdout)["text"]
+        heard = text.lower()
+        missing = [word for word in DICTATION_WORDS if word not in heard]
+        if missing:
+            raise CheckError(f"the transcript {text!r} lacks {missing}")
+        return f"heard {text!r}"
+
+    return check
+
+
+def check_windows(
+    folder: Path, name_file: Path | None, dictation_model: Path | None = None
+) -> Results:
     results: Results = []
     version = lib.release_version()
     manifest: dict = {}
@@ -440,6 +543,18 @@ def check_windows(folder: Path, name_file: Path | None) -> Results:
         return f"{len(installed)} files; payload equals the portable's"
 
     run(results, "installer payload", installer)
+    if portable:
+        run(
+            results,
+            "portable dictation transcribes",
+            dictation_check(portable, dictation_model),
+        )
+    if installed:
+        run(
+            results,
+            "installed dictation transcribes",
+            dictation_check(installed, dictation_model),
+        )
     with tempfile.TemporaryDirectory() as work:
         base = Path(work)
         for name, raw in {
@@ -546,13 +661,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("what", choices=("source", "windows", "linux"))
     parser.add_argument("folder", nargs="?", type=Path, help="the release folder (windows, linux)")
     parser.add_argument("--forbidden-name-file", type=Path, help="external list of private names")
+    parser.add_argument(
+        "--dictation-model", type=Path, help="the pinned speech model's folder (windows)"
+    )
     arguments = parser.parse_args(argv)
     if arguments.what == "source":
         results = source_checks(arguments.forbidden_name_file)
     elif arguments.folder is None:
         parser.error("a release folder is required")
     elif arguments.what == "windows":
-        results = check_windows(arguments.folder.resolve(), arguments.forbidden_name_file)
+        results = check_windows(
+            arguments.folder.resolve(), arguments.forbidden_name_file, arguments.dictation_model
+        )
     else:
         results = check_linux(arguments.folder.resolve(), arguments.forbidden_name_file)
     for name, passed, detail in results:
