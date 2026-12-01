@@ -406,6 +406,82 @@ pub struct Difference {
     pub candidate: String,
 }
 
+/// The version of the Python reference every recording was made from (`sylvia_gm.__version__`).
+pub const REFERENCE_VERSION: &str = "0.4.1";
+
+/// Keys whose value is the running product's version.
+const VERSION_KEYS: [&str; 3] = ["app_version", "build_version", "current_version"];
+
+/// Map a candidate owner's own product version to the reference's, under the keys that carry
+/// it and nowhere else: `app_version`, `build_version` and `current_version`, and `version` in an
+/// object that also has `release_channel` (application info) or `build_version` (a support
+/// report's application). A session's own `${owner_version}` inputs are recorded as the
+/// reference's version already (`session::record`), so they need no mapping here. The same keys are mapped inside JSON text (a report's content, a file
+/// the owner wrote). Returns how many values were mapped; nothing changes when the versions agree.
+pub fn map_product_version(recording: &mut Json, owner: &str, reference: &str) -> Result<usize, String> {
+    if owner.is_empty() || owner == reference {
+        return Ok(0);
+    }
+    let owner_text = regex::escape(owner);
+    let keyed =
+        Regex::new(&format!(r#"("(?:app_version|build_version|current_version)"\s*:\s*")({owner_text})(")"#))
+            .map_err(|error| error.to_string())?;
+    // `regex` has no lookahead: the following `"build_version"` key is matched and kept.
+    let beside = Regex::new(&format!(r#"("version"\s*:\s*")({owner_text})("\s*,\s*"build_version")"#))
+        .map_err(|error| error.to_string())?;
+    let mut count = 0;
+    map_versions(recording, owner, reference, &keyed, &beside, &mut count);
+    Ok(count)
+}
+
+fn map_versions(
+    value: &mut Json,
+    owner: &str,
+    reference: &str,
+    keyed: &Regex,
+    beside: &Regex,
+    count: &mut usize,
+) {
+    match value {
+        Json::Object(map) => {
+            let application = map.contains_key("release_channel") || map.contains_key("build_version");
+            for (key, item) in map.iter_mut() {
+                let named = VERSION_KEYS.contains(&key.as_str()) || (key == "version" && application);
+                match item {
+                    Json::String(text) if named && text == owner => {
+                        *text = reference.to_owned();
+                        *count += 1;
+                    }
+                    _ => map_versions(item, owner, reference, keyed, beside, count),
+                }
+            }
+        }
+        Json::Array(items) => {
+            for item in items {
+                map_versions(item, owner, reference, keyed, beside, count);
+            }
+        }
+        Json::String(text) if text.contains(owner) => {
+            let mut mapped = 0;
+            let replaced = keyed.replace_all(text, |caps: &regex::Captures| {
+                mapped += 1;
+                format!("{}{reference}{}", &caps[1], &caps[3])
+            });
+            let replaced = beside
+                .replace_all(&replaced, |caps: &regex::Captures| {
+                    mapped += 1;
+                    format!("{}{reference}{}", &caps[1], &caps[3])
+                })
+                .into_owned();
+            if mapped > 0 {
+                *text = replaced;
+                *count += mapped;
+            }
+        }
+        _ => {}
+    }
+}
+
 /// List the differences between two normalised recordings, at most `limit`.
 pub fn compare(reference: &Json, candidate: &Json, limit: usize) -> Vec<Difference> {
     let mut found = Vec::new();
@@ -493,6 +569,36 @@ fn visit(reference: &Json, candidate: &Json, pointer: &str, found: &mut Vec<Diff
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_owner_version_maps_only_under_its_keys() {
+        let report = "{\"application\": {\n    \"version\": \"0.4.2\",\n    \"build_version\": \"0.4.2\"}, \"version\": \"0.4.2\"}";
+        let mut recording = json!({
+            "lines": [{"app_version": "0.4.2", "build_version": "0.4.2", "package_version": "0.4.2"}],
+            "info": {"version": "0.4.2", "release_channel": "alpha"},
+            "ruleset": {"version": "0.4.2", "name": "x"},
+            "update": {"current_version": "0.4.2", "version": "0.4.3"},
+            "release": {"version": "0.4.2", "target": "windows-x86_64"},
+            "content": report,
+            "file": "{\"current_version\":\"0.4.2\",\"version\":\"0.4.2\"}",
+        });
+        assert_eq!(map_product_version(&mut recording, "0.4.2", "0.4.1").unwrap(), 7);
+        let mapped = "{\"application\": {\n    \"version\": \"0.4.1\",\n    \"build_version\": \"0.4.1\"}, \"version\": \"0.4.2\"}";
+        assert_eq!(
+            recording,
+            json!({
+                "lines": [{"app_version": "0.4.1", "build_version": "0.4.1", "package_version": "0.4.2"}],
+                "info": {"version": "0.4.1", "release_channel": "alpha"},
+                "ruleset": {"version": "0.4.2", "name": "x"},
+                "update": {"current_version": "0.4.1", "version": "0.4.3"},
+                "release": {"version": "0.4.2", "target": "windows-x86_64"},
+                "content": mapped,
+                "file": "{\"current_version\":\"0.4.1\",\"version\":\"0.4.2\"}",
+            })
+        );
+        let mut same = json!({"app_version": "0.4.1"});
+        assert_eq!(map_product_version(&mut same, "0.4.1", "0.4.1").unwrap(), 0);
+    }
 
     #[test]
     fn aliases_number_identifiers_by_first_appearance() {

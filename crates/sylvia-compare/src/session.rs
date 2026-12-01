@@ -346,6 +346,9 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
         .map_err(|error| format!("could not create {}: {error}", app_root.display()))?;
     variables.insert("app_root".into(), plain_path(&app_root).into());
     variables.insert("work".into(), plain_work.clone().into());
+    // What the owner reports as its own version: where Python's host sent its own version, a
+    // session sends the owner's, so a Rust owner of a later version is asked the same thing.
+    variables.insert("owner_version".into(), command.version.clone().into());
     write_seeds(&work, &session.seed_files, &mut variables)?;
     if let Some(standin) = &standin {
         variables.insert("standin_url".into(), standin.url.clone().into());
@@ -523,7 +526,7 @@ fn run_steps(
             let params = substitute(if step.params.is_null() { &empty } else { &step.params }, variables)?;
             entry.insert("id".into(), id.clone().into());
             entry.insert("method".into(), method.into());
-            entry.insert("params".into(), params.clone());
+            entry.insert("params".into(), recorded_params(&step.params, &empty, variables)?);
             owner.request(&id, method, &params)?;
             if step.background {
                 // A background shutdown is taken as closing; its reply is collected later.
@@ -857,6 +860,14 @@ fn run_webui_steps(
     Ok((Json::Object(ready), recorded, exit_code, stopped))
 }
 
+/// A step's parameters as the recording keeps them: `${owner_version}` written as the Python
+/// reference's version, so a later owner's own version, which it was sent, is not a difference.
+fn recorded_params(params: &Json, empty: &Json, variables: &HashMap<String, Json>) -> Result<Json, String> {
+    let mut recorded = variables.clone();
+    recorded.insert("owner_version".into(), sylvia_compare::diff::REFERENCE_VERSION.into());
+    substitute(if params.is_null() { empty } else { params }, &recorded)
+}
+
 /// Replace `${name}` in every string of `value`. A string that is exactly one placeholder
 /// takes the saved value's own type; otherwise the value is spliced in as text.
 fn substitute(value: &Json, variables: &HashMap<String, Json>) -> Result<Json, String> {
@@ -1021,6 +1032,7 @@ mod tests {
             program: "owner".into(),
             args: Vec::new(),
             env: vec![("HOME".into(), "h".into())],
+            version: String::new(),
         };
         apply_session_env(&session.env, &mut command).unwrap();
         assert_eq!(
@@ -1054,6 +1066,7 @@ mod tests {
             program: "owner".into(),
             args: Vec::new(),
             env: vec![("FLAG".into(), "cli".into())],
+            version: String::new(),
         };
         for (env, message) in [
             (json!({"HOME": "/elsewhere"}), "may not set HOME"),

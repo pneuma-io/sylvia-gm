@@ -22,6 +22,8 @@ pub struct OwnerCommand {
     pub args: Vec<String>,
     /// Extra environment variables.
     pub env: Vec<(String, String)>,
+    /// The product version this owner reports (`${owner_version}` in a session).
+    pub version: String,
 }
 
 /// What a launch gave: a ready owner, or the owner's refusal and its exit code.

@@ -275,10 +275,27 @@ fn resolver_matches_python() {
         seal: Arc::new(FakeSeal),
         env: Environment::default(),
     };
+    // OpenCode's `User-Agent` names the running version; the vectors were recorded from the Python
+    // reference, whose version is 0.4.1. Only a `User-Agent` header of exactly that form is mapped.
+    fn reference_user_agent(value: &mut J) {
+        let running = format!("Sylvia-GM/{}", env!("CARGO_PKG_VERSION"));
+        match value {
+            J::Array(items) => {
+                let header = items.len() == 2 && items[0] == "User-Agent" && items[1] == running.as_str();
+                if header {
+                    items[1] = J::String("Sylvia-GM/0.4.1".into());
+                }
+                items.iter_mut().for_each(reference_user_agent);
+            }
+            J::Object(map) => map.values_mut().for_each(reference_user_agent),
+            _ => {}
+        }
+    }
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
     for case in cases {
-        let actual = token(run_case(case, &sources, &path));
+        let mut actual = token(run_case(case, &sources, &path));
+        reference_user_agent(&mut actual);
         if !same(&actual, case) {
             failures.push(format!("{}\n  expected {case}\n  got      {actual}", case["name"]));
         }
