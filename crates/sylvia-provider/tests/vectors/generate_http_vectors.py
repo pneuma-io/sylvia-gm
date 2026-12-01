@@ -40,6 +40,8 @@ URLS = [
     "https://opencode.ai/zen/v1", "https://opencode.ai/zen/go/v1/", "https://opencode.ai/inference/v1",
     "https://opencode.ai/inference/go/openai/v1", "https://opencode.ai/inference/anthropic/v1?k=1",
     "http://opencode.ai/zen/v1", "https://opencode.ai/inference/unknown/v1", "http://[::1]x/",
+    # Python test audit: a custom OpenCode route, a local server, a saved Gemini-family gateway.
+    "https://opencode.ai/private/v1", "http://127.0.0.1:8000/v1", "https://opencode.ai/inference/google/v1beta",
     "http://host:/", "http://@host/", "http://h%41st/", "http://HOST.%e9.com/",
 ]
 

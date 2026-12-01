@@ -159,6 +159,7 @@ def chat_metadata_cases() -> list[dict[str, object]]:
     metadata_sets: list[tuple[object, bool]] = [
         (None, False), (None, True), ("bad", False),
         ({"reasoning_fields": {"reasoning": "r"}}, False),
+        ({"reasoning_fields": {"reasoning_content": "r"}}, False),
         ({"reasoning_fields": {"other": "r"}}, False), ({"reasoning_fields": {"reasoning": 1}}, False),
         ({"chat_content": [{"type": "text"}]}, False), ({"chat_content": ["x"]}, False),
         ({"responses_output": [{"type": "function_call", "call_id": "c1", "name": "roll",
@@ -184,7 +185,10 @@ def reasoning_cases() -> list[dict[str, object]]:
     cases = []
     for transport, wire in [("chat_completions", "deepseek-chat"), ("chat_completions", "org/Kimi-K3-x"),
                             ("chat_completions", "glm-4.6"), ("chat_completions", "kimi-k2.7-code"),
-                            ("chat_completions", "gpt-5"), ("responses", "deepseek-chat")]:
+                            ("chat_completions", "gpt-5"), ("responses", "deepseek-chat"),
+                            # Python test audit: the spec-contract tests' model names.
+                            *(("chat_completions", wire) for wire in ("kimi-k3", "kimi-k2.7-code-highspeed", "kimi-k2.6",
+                                                                      "deepseek-v4", "glm-4.7"))]:
         for has_tools in (True, False):
             value = model(transport, wire=wire)
             cases.append({"model": model_facts(value), "has_tools": has_tools,

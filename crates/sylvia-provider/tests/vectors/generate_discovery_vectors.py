@@ -150,7 +150,9 @@ CASES = [
     # transport per model on Go and Zen, and a large catalogue searched and paged, not truncated.
     *({"name": f"audit-{preset}-transports", "request": {"provider_id": preset, "preset_id": preset, "base_url": base,
                                                           "credential": "key"},
-       "replies": [ok({"data": [{"id": "gpt-5.6-luna"}, {"id": "qwen3.7-plus"}, {"id": "minimax-m3"}]})]}
+       # `gemini-fixture`: `test_provider_official_spec_contracts.py`, Gemini models keep their own transport.
+       "replies": [ok({"data": [{"id": "gpt-5.6-luna"}, {"id": "qwen3.7-plus"}, {"id": "minimax-m3"},
+                                {"id": "gemini-fixture"}]})]}
       for preset, base in (("opencode_go", "https://opencode.ai/zen/go/v1"), ("opencode_zen", "https://opencode.ai/zen/v1"))),
     {"name": "audit-featherless-large", "request": {"provider_id": "featherless", "preset_id": "featherless",
                                                     "base_url": "https://api.featherless.ai/v1", "credential": "key",
@@ -195,6 +197,14 @@ CASES = [
                  ok({"models": [{"model": "llama3.1:8b", "context_length": 8192}, {"name": "mistral:7b", "context_length": 100}]}),
                  ok({"model_info": {"llama.context_length": 131072, "general.context_length": 4096, "other": 9}}),
                  {"status": 404, "json": {}}]},
+    # Python test audit (`test_provider_official_spec_contracts.py`): the model maximum comes from
+    # /api/show whether /api/ps lists nothing or is unavailable.
+    {"name": "ollama-ps-empty", "request": {"preset_id": "ollama"},
+     "replies": [ok({"data": [{"id": "fixture"}]}), ok({"models": []}),
+                 ok({"model_info": {"fixture.context_length": 32768}})]},
+    {"name": "ollama-ps-unavailable", "request": {"preset_id": "ollama"},
+     "replies": [ok({"data": [{"id": "fixture"}]}), {"status": 503, "json": {"models": []}},
+                 ok({"model_info": {"fixture.context_length": 32768}})]},
     {"name": "ollama-show-fails", "request": {"preset_id": "ollama"},
      "replies": [ok({"data": [{"id": "m"}]}), {"error": "refused"}, {"error": "refused"}]},
     {"name": "claude", "request": {"preset_id": "claude_runtime"}, "replies": []},

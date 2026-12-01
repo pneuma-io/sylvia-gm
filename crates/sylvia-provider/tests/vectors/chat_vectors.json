@@ -3082,6 +3082,1041 @@
    ]
   },
   {
+   "name": "scoped-together-reasoning",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZGF0YTogeyJpZCI6ImMtMSIsIm9iamVjdCI6ImNoYXQuY29tcGxldGlvbi5jaHVuayIsImNyZWF0ZWQiOjEsIm1vZGVsIjoibSIsImNob2ljZXMiOlt7ImluZGV4IjowLCJkZWx0YSI6eyJjb250ZW50IjoiVmlzaWJsZS4iLCJyZWFzb25pbmciOiJTeW50aGV0aWMgcHJpdmF0ZSByZWFzb25pbmcifSwiZmluaXNoX3JlYXNvbiI6InN0b3AifV19CgpkYXRhOiBbRE9ORV0KCg=="
+   ],
+   "provider_key": "together",
+   "base_url": "https://api.together.ai/v1",
+   "kwargs": {
+    "max_tokens": 4096,
+    "tool_choice": "auto"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are the GM."
+    },
+    {
+     "role": "user",
+     "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+    }
+   ],
+   "configured_headers": null,
+   "chunks": [
+    {
+     "content": "Visible.",
+     "reasoning_content": "Synthetic private reasoning",
+     "tool_call_delta": null,
+     "finish_reason": "stop",
+     "chat_completion_metadata": null,
+     "reported_effort": null,
+     "reported_tier": null
+    },
+    {
+     "content": "",
+     "reasoning_content": "",
+     "tool_call_delta": null,
+     "finish_reason": null,
+     "chat_completion_metadata": {
+      "reasoning_fields": {
+       "reasoning": "Synthetic private reasoning"
+      }
+     },
+     "reported_effort": null,
+     "reported_tier": null
+    }
+   ],
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://api.together.ai/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "api.together.ai"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "407"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":4096,\"stream\":true,\"stream_options\":{\"include_usage\":true},\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-together-reasoning_content",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZGF0YTogeyJpZCI6ImMtMSIsIm9iamVjdCI6ImNoYXQuY29tcGxldGlvbi5jaHVuayIsImNyZWF0ZWQiOjEsIm1vZGVsIjoibSIsImNob2ljZXMiOlt7ImluZGV4IjowLCJkZWx0YSI6eyJjb250ZW50IjoiVmlzaWJsZS4iLCJyZWFzb25pbmdfY29udGVudCI6IlN5bnRoZXRpYyBwcml2YXRlIHJlYXNvbmluZyJ9LCJmaW5pc2hfcmVhc29uIjoic3RvcCJ9XX0KCmRhdGE6IFtET05FXQoK"
+   ],
+   "provider_key": "together",
+   "base_url": "https://api.together.ai/v1",
+   "kwargs": {
+    "max_tokens": 4096,
+    "tool_choice": "auto"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are the GM."
+    },
+    {
+     "role": "user",
+     "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+    }
+   ],
+   "configured_headers": null,
+   "chunks": [
+    {
+     "content": "Visible.",
+     "reasoning_content": "Synthetic private reasoning",
+     "tool_call_delta": null,
+     "finish_reason": "stop",
+     "chat_completion_metadata": null,
+     "reported_effort": null,
+     "reported_tier": null
+    },
+    {
+     "content": "",
+     "reasoning_content": "",
+     "tool_call_delta": null,
+     "finish_reason": null,
+     "chat_completion_metadata": {
+      "reasoning_fields": {
+       "reasoning_content": "Synthetic private reasoning"
+      }
+     },
+     "reported_effort": null,
+     "reported_tier": null
+    }
+   ],
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://api.together.ai/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "api.together.ai"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "407"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":4096,\"stream\":true,\"stream_options\":{\"include_usage\":true},\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-cerebras-reasoning",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZGF0YTogeyJpZCI6ImMtMSIsIm9iamVjdCI6ImNoYXQuY29tcGxldGlvbi5jaHVuayIsImNyZWF0ZWQiOjEsIm1vZGVsIjoibSIsImNob2ljZXMiOlt7ImluZGV4IjowLCJkZWx0YSI6eyJjb250ZW50IjoiVmlzaWJsZS4iLCJyZWFzb25pbmciOiJTeW50aGV0aWMgcHJpdmF0ZSByZWFzb25pbmcifSwiZmluaXNoX3JlYXNvbiI6InN0b3AifV19CgpkYXRhOiBbRE9ORV0KCg=="
+   ],
+   "provider_key": "cerebras",
+   "base_url": "https://api.cerebras.ai/v1",
+   "kwargs": {
+    "max_tokens": 4096,
+    "tool_choice": "auto"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are the GM."
+    },
+    {
+     "role": "user",
+     "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+    }
+   ],
+   "configured_headers": null,
+   "chunks": [
+    {
+     "content": "Visible.",
+     "reasoning_content": "Synthetic private reasoning",
+     "tool_call_delta": null,
+     "finish_reason": "stop",
+     "chat_completion_metadata": null,
+     "reported_effort": null,
+     "reported_tier": null
+    },
+    {
+     "content": "",
+     "reasoning_content": "",
+     "tool_call_delta": null,
+     "finish_reason": null,
+     "chat_completion_metadata": {
+      "reasoning_fields": {
+       "reasoning": "Synthetic private reasoning"
+      }
+     },
+     "reported_effort": null,
+     "reported_tier": null
+    }
+   ],
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "cerebras",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "cerebras",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://api.cerebras.ai/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "api.cerebras.ai"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "407"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":4096,\"stream\":true,\"stream_options\":{\"include_usage\":true},\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-groq-reasoning",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZGF0YTogeyJpZCI6ImMtMSIsIm9iamVjdCI6ImNoYXQuY29tcGxldGlvbi5jaHVuayIsImNyZWF0ZWQiOjEsIm1vZGVsIjoibSIsImNob2ljZXMiOlt7ImluZGV4IjowLCJkZWx0YSI6eyJjb250ZW50IjoiVmlzaWJsZS4iLCJyZWFzb25pbmciOiJTeW50aGV0aWMgcHJpdmF0ZSByZWFzb25pbmcifSwiZmluaXNoX3JlYXNvbiI6InN0b3AifV19CgpkYXRhOiBbRE9ORV0KCg=="
+   ],
+   "provider_key": "groq",
+   "base_url": "https://api.groq.com/openai/v1",
+   "kwargs": {
+    "max_tokens": 4096,
+    "tool_choice": "auto"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are the GM."
+    },
+    {
+     "role": "user",
+     "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+    }
+   ],
+   "configured_headers": null,
+   "chunks": [
+    {
+     "content": "Visible.",
+     "reasoning_content": "Synthetic private reasoning",
+     "tool_call_delta": null,
+     "finish_reason": "stop",
+     "chat_completion_metadata": null,
+     "reported_effort": null,
+     "reported_tier": null
+    }
+   ],
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "groq",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "groq",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": true,
+       "max_tokens": 4096,
+       "tool_choice": "auto",
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ],
+       "stream_options": {
+        "include_usage": true
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "https://api.groq.com/openai/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "api.groq.com"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "407"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":4096,\"stream\":true,\"stream_options\":{\"include_usage\":true},\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
    "name": "tool-extra-content",
    "status": 200,
    "response_headers": {
@@ -14759,6 +15794,970 @@
         1,
         4,
         10
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "346"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":256,\"stream\":false,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-together-reasoning",
+   "status": 200,
+   "response_headers": {
+    "content-type": "application/json"
+   },
+   "body": "eyJpZCI6ICJ4IiwgIm9iamVjdCI6ICJjaGF0LmNvbXBsZXRpb24iLCAiY3JlYXRlZCI6IDEsICJtb2RlbCI6ICJtIiwgImNob2ljZXMiOiBbeyJpbmRleCI6IDAsICJmaW5pc2hfcmVhc29uIjogInN0b3AiLCAibWVzc2FnZSI6IHsiY29udGVudCI6ICJWaXNpYmxlLiIsICJyZWFzb25pbmciOiAiU3ludGhldGljIHByaXZhdGUgcmVhc29uaW5nIn19XX0=",
+   "retries": 0,
+   "provider_key": "together",
+   "response": {
+    "content": "Visible.",
+    "reasoning_content": "Synthetic private reasoning",
+    "tool_calls": [],
+    "usage": [
+     0,
+     0,
+     0,
+     null
+    ],
+    "usage_reported": false,
+    "finish_reason": "stop",
+    "cache": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "chat_completion_metadata": {
+     "reasoning_fields": {
+      "reasoning": "Synthetic private reasoning"
+     }
+    },
+    "reported_effort": null,
+    "reported_tier": null
+   },
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": "Visible.",
+       "reasoning_content": "Synthetic private reasoning",
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": {
+        "reasoning_fields": {
+         "reasoning": "Synthetic private reasoning"
+        }
+       },
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "346"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":256,\"stream\":false,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-together-reasoning_content",
+   "status": 200,
+   "response_headers": {
+    "content-type": "application/json"
+   },
+   "body": "eyJpZCI6ICJ4IiwgIm9iamVjdCI6ICJjaGF0LmNvbXBsZXRpb24iLCAiY3JlYXRlZCI6IDEsICJtb2RlbCI6ICJtIiwgImNob2ljZXMiOiBbeyJpbmRleCI6IDAsICJmaW5pc2hfcmVhc29uIjogInN0b3AiLCAibWVzc2FnZSI6IHsiY29udGVudCI6ICJWaXNpYmxlLiIsICJyZWFzb25pbmdfY29udGVudCI6ICJTeW50aGV0aWMgcHJpdmF0ZSByZWFzb25pbmcifX1dfQ==",
+   "retries": 0,
+   "provider_key": "together",
+   "response": {
+    "content": "Visible.",
+    "reasoning_content": "Synthetic private reasoning",
+    "tool_calls": [],
+    "usage": [
+     0,
+     0,
+     0,
+     null
+    ],
+    "usage_reported": false,
+    "finish_reason": "stop",
+    "cache": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "chat_completion_metadata": {
+     "reasoning_fields": {
+      "reasoning_content": "Synthetic private reasoning"
+     }
+    },
+    "reported_effort": null,
+    "reported_tier": null
+   },
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "together",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": "Visible.",
+       "reasoning_content": "Synthetic private reasoning",
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": {
+        "reasoning_fields": {
+         "reasoning_content": "Synthetic private reasoning"
+        }
+       },
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "346"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":256,\"stream\":false,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-cerebras-reasoning",
+   "status": 200,
+   "response_headers": {
+    "content-type": "application/json"
+   },
+   "body": "eyJpZCI6ICJ4IiwgIm9iamVjdCI6ICJjaGF0LmNvbXBsZXRpb24iLCAiY3JlYXRlZCI6IDEsICJtb2RlbCI6ICJtIiwgImNob2ljZXMiOiBbeyJpbmRleCI6IDAsICJmaW5pc2hfcmVhc29uIjogInN0b3AiLCAibWVzc2FnZSI6IHsiY29udGVudCI6ICJWaXNpYmxlLiIsICJyZWFzb25pbmciOiAiU3ludGhldGljIHByaXZhdGUgcmVhc29uaW5nIn19XX0=",
+   "retries": 0,
+   "provider_key": "cerebras",
+   "response": {
+    "content": "Visible.",
+    "reasoning_content": "Synthetic private reasoning",
+    "tool_calls": [],
+    "usage": [
+     0,
+     0,
+     0,
+     null
+    ],
+    "usage_reported": false,
+    "finish_reason": "stop",
+    "cache": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "chat_completion_metadata": {
+     "reasoning_fields": {
+      "reasoning": "Synthetic private reasoning"
+     }
+    },
+    "reported_effort": null,
+    "reported_tier": null
+   },
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "cerebras",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "cerebras",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": "Visible.",
+       "reasoning_content": "Synthetic private reasoning",
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
+       ],
+       "chat_completion_metadata": {
+        "reasoning_fields": {
+         "reasoning": "Synthetic private reasoning"
+        }
+       },
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/chat/completions",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "Authorization",
+       "Bearer test-key-not-a-secret"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncOpenAI/Python 2.53.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "2.53.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "346"
+      ]
+     ],
+     "body": "{\"messages\":[{\"role\":\"system\",\"content\":\"You are the GM.\"},{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"model-a\",\"max_tokens\":256,\"stream\":false,\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"roll\",\"description\":\"Roll dice.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}}}]}"
+    }
+   ]
+  },
+  {
+   "name": "scoped-groq-reasoning",
+   "status": 200,
+   "response_headers": {
+    "content-type": "application/json"
+   },
+   "body": "eyJpZCI6ICJ4IiwgIm9iamVjdCI6ICJjaGF0LmNvbXBsZXRpb24iLCAiY3JlYXRlZCI6IDEsICJtb2RlbCI6ICJtIiwgImNob2ljZXMiOiBbeyJpbmRleCI6IDAsICJmaW5pc2hfcmVhc29uIjogInN0b3AiLCAibWVzc2FnZSI6IHsiY29udGVudCI6ICJWaXNpYmxlLiIsICJyZWFzb25pbmciOiAiU3ludGhldGljIHByaXZhdGUgcmVhc29uaW5nIn19XX0=",
+   "retries": 0,
+   "provider_key": "groq",
+   "response": {
+    "content": "Visible.",
+    "reasoning_content": "Synthetic private reasoning",
+    "tool_calls": [],
+    "usage": [
+     0,
+     0,
+     0,
+     null
+    ],
+    "usage_reported": false,
+    "finish_reason": "stop",
+    "cache": [
+     null,
+     null,
+     null,
+     0
+    ],
+    "chat_completion_metadata": null,
+    "reported_effort": null,
+    "reported_tier": null
+   },
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "groq",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "groq",
+      "model_id": "test/model-a",
+      "message_count": 2,
+      "tool_count": 1,
+      "request_json": {
+       "model": "model-a",
+       "messages": [
+        {
+         "role": "system",
+         "content": "You are the GM."
+        },
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "stream": false,
+       "max_tokens": 256,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "roll",
+          "description": "Roll dice.",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "n": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "n"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      "stream": false,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": "Visible.",
+       "reasoning_content": "Synthetic private reasoning",
+       "tool_calls": [],
+       "usage": [
+        0,
+        0,
+        0,
+        null
+       ],
+       "usage_reported": false,
+       "finish_reason": "stop",
+       "cache": [
+        null,
+        null,
+        null,
+        0
        ],
        "chat_completion_metadata": null,
        "reported_effort": null,

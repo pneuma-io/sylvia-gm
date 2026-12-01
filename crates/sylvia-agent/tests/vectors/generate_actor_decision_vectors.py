@@ -59,7 +59,58 @@ SCENARIOS = [
     ("decisions", None, "anthropic_messages", "minimax-m3", None),
     ("decisions-reasoning", None, "chat_completions", "deepseek-v3.2", None),
     ("another-seat", None, "anthropic_messages", "minimax-m3", "b:0"),
+    # Python test audit (lane 4, `test_isolated_participants.py`'s direct `run_actor_decision`
+    # tests, as GM turns): a seat's prose corrected once, then refused; inference cancelled;
+    # mechanics that disallow the offered action; a stream
+    # interrupted after its thinking.
+    ("audit-prose-corrected", None, "anthropic_messages", "claude-opus-5-5", None, "prose-1"),
+    ("audit-prose-refused", None, "anthropic_messages", "claude-opus-5-5", None, "prose-2"),
+    ("audit-cancelled", None, "chat_completions", "deepseek-v3.2", None, "cancel"),
+    ("audit-blocked", True, "chat_completions", "deepseek-v3.2", None),
+    ("audit-interrupted", None, "anthropic_messages", "minimax-m3", None, "interrupt"),
 ]
+
+
+class AuditedProseProvider(iso.IsolatedFlowProvider):
+    """`test_isolated_participants.py`'s prose-first seat over a whole GM turn: its first
+    `prose_rounds` requests answer in prose without a call (as `ProseFirstActorProvider`), and
+    later ones as the flow provider, without the correction message (as that provider does)."""
+
+    def __init__(self, prose_rounds: int) -> None:
+        super().__init__("anthropic_messages", "claude-opus-5-5")
+        self.prose_rounds = prose_rounds
+
+    def set_audit_context(self, context: object) -> None:
+        self.audit_context = context
+
+    async def generate_stream(self, messages, tools=None, timeout=120, **kwargs):  # type: ignore[no-untyped-def]
+        if self.prose_rounds > 0:
+            self.prose_rounds -= 1
+            yield iso.ProviderStreamChunk(
+                content="Seat A ponders the tokens.",
+                anthropic_content=[{"type": "text", "text": "Seat A ponders the tokens."}],
+                finish_reason="stop")
+            return
+        content = messages[-1].get("content") if messages else None
+        if isinstance(content, str) and content.startswith("SYLVIA_GM_REQUIRED_TOOL_CALL_CORRECTION"):
+            messages = messages[:-1]
+        async for chunk in super().generate_stream(messages, tools, timeout, **kwargs):
+            yield chunk
+
+
+class InterruptedProvider(iso.IsolatedFlowProvider):
+    """`test_actor_thinking_uses_the_private_inspection_sink`'s interrupted provider, failing with
+    a provider error (the test raises a plain `RuntimeError`, which a replay cannot send through
+    Rust's provider; a real interruption is a provider failure)."""
+
+    def set_audit_context(self, context: object) -> None:
+        self.audit_context = context
+
+    async def generate_stream(self, messages, **kwargs):  # type: ignore[no-untyped-def]
+        async for chunk in super().generate_stream(messages, **kwargs):
+            yield chunk
+            from sylvia_gm.provider._exceptions import ProviderUnavailableError
+            raise ProviderUnavailableError("Synthetic interrupted response")
 
 
 class AuditedFlowProvider(iso.IsolatedFlowProvider):
@@ -71,22 +122,31 @@ class AuditedFlowProvider(iso.IsolatedFlowProvider):
         self.audit_context = context
 
 
-def run(name: str, options: object, transport: str, model: str, proposal: object) -> None:
+def run(name: str, options: object, transport: str, model: str, proposal: object,
+        variant: str | None = None) -> None:
     folder = FOLDER / name
     folder.mkdir()
     game = FIXTURE(folder, SimpleNamespace(param=options))
     owner, session, _ = next(game)
     try:
-        provider = AuditedFlowProvider(transport, model)
+        if variant in ("prose-1", "prose-2"):
+            provider = AuditedProseProvider(prose_rounds=int(variant[-1]))
+        elif variant == "interrupt":
+            provider = InterruptedProvider(transport, model)
+        else:
+            provider = AuditedFlowProvider(transport, model)
         if proposal is not None:
             provider.proposal = proposal
+        source = iso.gm_input(owner, session)
+        if variant == "cancel":
+            provider.before_proposal = source.control.cancel
         adapter = ProviderSessionAdapter(
             owner, provider, owner_id="isolated-test",
             gm_system_prompt="GM_PRIVATE_INSTRUCTIONS_SENTINEL",
             campaign_plan={"structure": [{"id": "one", "title": "GM_PLAN_SENTINEL"}], "objectives": []},
         )
         try:
-            for event in adapter.for_turn("turn")(iso.gm_input(owner, session)):
+            for event in adapter.for_turn("turn")(source):
                 if event.kind is ProviderEventKind.ACTION:
                     owner.execute_action(event.action_command)
         except Exception as error:  # noqa: BLE001 - the ending is in the trace

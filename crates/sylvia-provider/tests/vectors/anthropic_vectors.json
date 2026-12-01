@@ -14621,6 +14621,964 @@
    ]
   },
   {
+   "name": "empty",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    ""
+   ],
+   "kwargs": {
+    "max_tokens": 4096
+   },
+   "chunks": [],
+   "error": {
+    "class": "IncompleteProviderStreamError",
+    "message": "Anthropic stream ended before the terminal message_stop event",
+    "retry_after": null
+   },
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_error",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": "IncompleteProviderStreamError",
+      "error": "Anthropic stream ended before the terminal message_stop event",
+      "response": null
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/messages",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "x-stainless-timeout",
+       "NOT_GIVEN"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncAnthropic/Python 0.122.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "0.122.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Api-Key",
+       "test-key-not-a-secret"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "anthropic-version",
+       "2023-06-01"
+      ],
+      [
+       "anthropic-beta",
+       "inline-tools-2026-09-15"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "413"
+      ]
+     ],
+     "body": "{\"max_tokens\":4096,\"messages\":[{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"claude-sonnet-5-5\",\"stream\":true,\"system\":\"You are the GM.\",\"tools\":[{\"name\":\"roll\",\"description\":\"Roll dice.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}},{\"name\":\"later\",\"description\":\"Loaded on demand.\",\"input_schema\":{\"type\":\"object\"},\"defer_loading\":true}]}"
+    }
+   ]
+  },
+  {
+   "name": "start-only",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZXZlbnQ6IG1lc3NhZ2Vfc3RhcnQKZGF0YTogeyJ0eXBlIjogIm1lc3NhZ2Vfc3RhcnQiLCAibWVzc2FnZSI6IHsiaWQiOiAibSIsICJ0eXBlIjogIm1lc3NhZ2UiLCAicm9sZSI6ICJhc3Npc3RhbnQiLCAiY29udGVudCI6IFtdLCAibW9kZWwiOiAiY2xhdWRlLXNvbm5ldC01LTUiLCAidXNhZ2UiOiB7ImlucHV0X3Rva2VucyI6IDEyLCAib3V0cHV0X3Rva2VucyI6IDEsICJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6IDQwfX19Cgo="
+   ],
+   "kwargs": {
+    "max_tokens": 4096
+   },
+   "chunks": [],
+   "error": {
+    "class": "IncompleteProviderStreamError",
+    "message": "Anthropic stream ended before the terminal message_stop event",
+    "retry_after": null
+   },
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_error",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": "IncompleteProviderStreamError",
+      "error": "Anthropic stream ended before the terminal message_stop event",
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        52,
+        1,
+        53,
+        null
+       ],
+       "usage_reported": true,
+       "finish_reason": "stop",
+       "cache": [
+        40,
+        0,
+        12,
+        52
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/messages",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "x-stainless-timeout",
+       "NOT_GIVEN"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncAnthropic/Python 0.122.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "0.122.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Api-Key",
+       "test-key-not-a-secret"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "anthropic-version",
+       "2023-06-01"
+      ],
+      [
+       "anthropic-beta",
+       "inline-tools-2026-09-15"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "413"
+      ]
+     ],
+     "body": "{\"max_tokens\":4096,\"messages\":[{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"claude-sonnet-5-5\",\"stream\":true,\"system\":\"You are the GM.\",\"tools\":[{\"name\":\"roll\",\"description\":\"Roll dice.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}},{\"name\":\"later\",\"description\":\"Loaded on demand.\",\"input_schema\":{\"type\":\"object\"},\"defer_loading\":true}]}"
+    }
+   ]
+  },
+  {
+   "name": "ping-start-only",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZXZlbnQ6IHBpbmcKZGF0YTogeyJ0eXBlIjogInBpbmcifQoKZXZlbnQ6IG1lc3NhZ2Vfc3RhcnQKZGF0YTogeyJ0eXBlIjogIm1lc3NhZ2Vfc3RhcnQiLCAibWVzc2FnZSI6IHsiaWQiOiAibSIsICJ0eXBlIjogIm1lc3NhZ2UiLCAicm9sZSI6ICJhc3Npc3RhbnQiLCAiY29udGVudCI6IFtdLCAibW9kZWwiOiAiY2xhdWRlLXNvbm5ldC01LTUiLCAidXNhZ2UiOiB7ImlucHV0X3Rva2VucyI6IDEyLCAib3V0cHV0X3Rva2VucyI6IDEsICJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6IDQwfX19Cgo="
+   ],
+   "kwargs": {
+    "max_tokens": 4096
+   },
+   "chunks": [],
+   "error": {
+    "class": "IncompleteProviderStreamError",
+    "message": "Anthropic stream ended before the terminal message_stop event",
+    "retry_after": null
+   },
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_error",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": "IncompleteProviderStreamError",
+      "error": "Anthropic stream ended before the terminal message_stop event",
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        52,
+        1,
+        53,
+        null
+       ],
+       "usage_reported": true,
+       "finish_reason": "stop",
+       "cache": [
+        40,
+        0,
+        12,
+        52
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/messages",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "x-stainless-timeout",
+       "NOT_GIVEN"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncAnthropic/Python 0.122.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "0.122.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Api-Key",
+       "test-key-not-a-secret"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "anthropic-version",
+       "2023-06-01"
+      ],
+      [
+       "anthropic-beta",
+       "inline-tools-2026-09-15"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "413"
+      ]
+     ],
+     "body": "{\"max_tokens\":4096,\"messages\":[{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"claude-sonnet-5-5\",\"stream\":true,\"system\":\"You are the GM.\",\"tools\":[{\"name\":\"roll\",\"description\":\"Roll dice.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}},{\"name\":\"later\",\"description\":\"Loaded on demand.\",\"input_schema\":{\"type\":\"object\"},\"defer_loading\":true}]}"
+    }
+   ]
+  },
+  {
+   "name": "start-stop",
+   "status": 200,
+   "response_headers": {
+    "content-type": "text/event-stream"
+   },
+   "pieces": [
+    "ZXZlbnQ6IG1lc3NhZ2Vfc3RhcnQKZGF0YTogeyJ0eXBlIjogIm1lc3NhZ2Vfc3RhcnQiLCAibWVzc2FnZSI6IHsiaWQiOiAibSIsICJ0eXBlIjogIm1lc3NhZ2UiLCAicm9sZSI6ICJhc3Npc3RhbnQiLCAiY29udGVudCI6IFtdLCAibW9kZWwiOiAiY2xhdWRlLXNvbm5ldC01LTUiLCAidXNhZ2UiOiB7ImlucHV0X3Rva2VucyI6IDEyLCAib3V0cHV0X3Rva2VucyI6IDEsICJjYWNoZV9yZWFkX2lucHV0X3Rva2VucyI6IDQwfX19CgpldmVudDogbWVzc2FnZV9zdG9wCmRhdGE6IHsidHlwZSI6ICJtZXNzYWdlX3N0b3AifQoK"
+   ],
+   "kwargs": {
+    "max_tokens": 4096
+   },
+   "chunks": [
+    {
+     "content": "",
+     "reasoning_content": "",
+     "tool_call_delta": null,
+     "finish_reason": null,
+     "chat_completion_metadata": null,
+     "reported_effort": null,
+     "reported_tier": null,
+     "anthropic_content": []
+    }
+   ],
+   "error": null,
+   "hooks": [
+    {
+     "hook": "on_request",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": null,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": null
+     }
+    },
+    {
+     "hook": "on_response",
+     "context": {
+      "provider_key": "byok",
+      "model_id": "test/claude-sonnet-5-5",
+      "message_count": 2,
+      "tool_count": 2,
+      "request_json": {
+       "model": "claude-sonnet-5-5",
+       "messages": [
+        {
+         "role": "user",
+         "content": "I open the door. \u00c9tienne waits \ud83c\udfb2."
+        }
+       ],
+       "max_tokens": 4096,
+       "stream": true,
+       "system": "You are the GM.",
+       "tools": [
+        {
+         "name": "roll",
+         "description": "Roll dice.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "n"
+          ]
+         }
+        },
+        {
+         "name": "later",
+         "description": "Loaded on demand.",
+         "input_schema": {
+          "type": "object"
+         },
+         "defer_loading": true
+        }
+       ],
+       "extra_headers": {
+        "anthropic-beta": "inline-tools-2026-09-15"
+       }
+      },
+      "stream": true,
+      "retry_attempt": 0,
+      "http_status": 200,
+      "response_headers": {},
+      "error_type": null,
+      "error": null,
+      "response": {
+       "content": null,
+       "reasoning_content": null,
+       "tool_calls": [],
+       "usage": [
+        52,
+        1,
+        53,
+        null
+       ],
+       "usage_reported": true,
+       "finish_reason": "stop",
+       "cache": [
+        40,
+        0,
+        12,
+        52
+       ],
+       "chat_completion_metadata": null,
+       "reported_effort": null,
+       "reported_tier": null
+      }
+     }
+    }
+   ],
+   "requests": [
+    {
+     "method": "POST",
+     "url": "http://standin.test/v1/messages",
+     "headers": [
+      [
+       "Host",
+       "standin.test"
+      ],
+      [
+       "Accept-Encoding",
+       "gzip, deflate"
+      ],
+      [
+       "Connection",
+       "keep-alive"
+      ],
+      [
+       "x-stainless-timeout",
+       "NOT_GIVEN"
+      ],
+      [
+       "Accept",
+       "application/json"
+      ],
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "User-Agent",
+       "AsyncAnthropic/Python 0.122.0"
+      ],
+      [
+       "X-Stainless-Lang",
+       "python"
+      ],
+      [
+       "X-Stainless-Package-Version",
+       "0.122.0"
+      ],
+      [
+       "X-Stainless-OS",
+       "Windows"
+      ],
+      [
+       "X-Stainless-Arch",
+       "other:amd64"
+      ],
+      [
+       "X-Stainless-Runtime",
+       "CPython"
+      ],
+      [
+       "X-Stainless-Runtime-Version",
+       "3.12.11"
+      ],
+      [
+       "X-Api-Key",
+       "test-key-not-a-secret"
+      ],
+      [
+       "X-Stainless-Async",
+       "async:asyncio"
+      ],
+      [
+       "anthropic-version",
+       "2023-06-01"
+      ],
+      [
+       "anthropic-beta",
+       "inline-tools-2026-09-15"
+      ],
+      [
+       "x-stainless-retry-count",
+       "0"
+      ],
+      [
+       "x-stainless-read-timeout",
+       "120.0"
+      ],
+      [
+       "Content-Length",
+       "413"
+      ]
+     ],
+     "body": "{\"max_tokens\":4096,\"messages\":[{\"role\":\"user\",\"content\":\"I open the door. \u00c9tienne waits \ud83c\udfb2.\"}],\"model\":\"claude-sonnet-5-5\",\"stream\":true,\"system\":\"You are the GM.\",\"tools\":[{\"name\":\"roll\",\"description\":\"Roll dice.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\"}},\"required\":[\"n\"]}},{\"name\":\"later\",\"description\":\"Loaded on demand.\",\"input_schema\":{\"type\":\"object\"},\"defer_loading\":true}]}"
+    }
+   ]
+  },
+  {
    "name": "error-event",
    "status": 200,
    "response_headers": {
