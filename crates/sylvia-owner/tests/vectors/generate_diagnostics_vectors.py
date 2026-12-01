@@ -1,4 +1,4 @@
-"""Generate diagnostics_vectors.json: local diagnostics against the cases of test_local_diagnostics.py.
+"""Generate diagnostics_vectors.<platform>.json: local diagnostics against test_local_diagnostics.py.
 
 Run with the snapshot's own interpreter, from the repository root:
 
@@ -10,6 +10,10 @@ identifiers (record ids, sessions, preview ids) are aliased in order of appearan
 through the test-only fault plan (fault_plan.py here, sylvia-owner's `fault-plan` feature in Rust); a
 case using one runs in Rust only with that feature. The interrupted-replace and abrupt-death cases
 seed the files a real Python child leaves when it exits at that point, exactly as the tests make them.
+
+The files the writer saves are text, so their bytes follow the platform's line endings: run it on
+each platform (Windows with the snapshot's uv environment, Linux with the reference CPython 3.12.3),
+which writes diagnostics_vectors.windows.json or diagnostics_vectors.linux.json.
 
 This script is reference tooling for the port and is retired with the Python source.
 """
@@ -34,7 +38,7 @@ sys.path.insert(0, str(HERE))
 from sylvia_gm.interfaces import _local_diagnostics as local  # noqa: E402
 import fault_plan  # noqa: E402
 
-OUTPUT = HERE / "diagnostics_vectors.json"
+OUTPUT = HERE / f"diagnostics_vectors.{'windows' if sys.platform == 'win32' else 'linux'}.json"
 HEX = re.compile(r"[0-9a-f]{32}")
 START = 1_800_000_000.0
 PRIVATE_ERROR = "PRIVATE-CREDENTIAL C:\\Private\\name"

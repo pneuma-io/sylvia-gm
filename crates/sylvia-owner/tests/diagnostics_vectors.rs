@@ -9,8 +9,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_owner::diagnostics::{Fields, LocalDiagnostics};
 
+/// This platform's vectors: the writer's files are text, so their bytes follow its line endings.
 fn vectors() -> J {
-    serde_json::from_str(include_str!("vectors/diagnostics_vectors.json")).unwrap()
+    #[cfg(windows)]
+    let text = include_str!("vectors/diagnostics_vectors.windows.json");
+    #[cfg(not(windows))]
+    let text = include_str!("vectors/diagnostics_vectors.linux.json");
+    serde_json::from_str(text).unwrap()
 }
 
 /// The generator's `files_of`: each file as its lines, parsed where they are JSON.
