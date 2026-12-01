@@ -4198,9 +4198,9 @@ const SylviaGMFrontend = (() => {
       : 'Choose a supported level';
     const nextModel = saved.modelState?.once ? ` Next reply model: ${reasoning.model_id}.` : '';
     $('chat-reasoning-hint').textContent = reasoning.valid
-      ? `Next reply requests ${actual} (${scope}).${nextModel} ` +
-        (reasoning.supported === null ? 'Supported levels are unknown; the provider manages reasoning.' :
-          'Next-reply choices clear after an attempted reply, including a stopped or failed reply.')
+      ? `Next reply requests ${actual} (${scope}).${nextModel}` +
+        (reasoning.supported === null ? ' Supported levels are unknown; the provider manages reasoning.' :
+          reasoning.scope === 'once' ? ' A next-reply level saved by an earlier version clears after that reply.' : '')
       : 'The saved level is unavailable for this model. Choose an available level or Mode default.';
     $('chat-reasoning-btn').title = $('chat-reasoning-hint').textContent +
       (speedName ? ` Speed: ${speedName}.` : '');
@@ -4357,7 +4357,7 @@ const SylviaGMFrontend = (() => {
         $('chat-model-choice').value = String(index);
         renderChatModelPicker();
       }
-      status.textContent = 'The model could not be changed. Wait for the reply to finish. If its reasoning levels differ, clear Next reply only and select Mode default before switching.';
+      status.textContent = 'The model could not be changed. Wait for the reply to finish. If its reasoning levels differ, select Mode default before switching.';
       $('chat-model-hint').textContent = status.textContent;
       return null;
     }
