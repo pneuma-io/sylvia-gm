@@ -581,11 +581,11 @@ STAGED_RESOURCES = "owner-resources"
 RESOURCES_MARKER = "sylvia-gm-resources.json"
 
 
-def tauri_resources(root: Path, platform: str, *, require_staged: bool = True) -> dict[str, Path]:
+def tauri_resources(root: Path, platform: str, *, include_staged: bool = True) -> dict[str, Path]:
     """Install-folder path -> source file for every resource the Tauri bundle maps.
 
-    The staged owner resources exist only after a build; `require_staged=False` leaves them out
-    when they are absent (the source checks)."""
+    The staged owner resources exist only after a build, for the platform built last;
+    `include_staged=False` leaves them out (the source checks)."""
     config = json.loads((root / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
     resources = dict(config["bundle"]["resources"])
     if platform == "linux":
@@ -599,10 +599,11 @@ def tauri_resources(root: Path, platform: str, *, require_staged: bool = True) -
     base = root / "src-tauri"
     for source, target in resources.items():
         path = Path(os.path.normpath(base / source))
-        if source.rstrip("/") == STAGED_RESOURCES and not path.is_dir():
-            if require_staged:
+        if source.rstrip("/") == STAGED_RESOURCES:
+            if not include_staged:
+                continue
+            if not path.is_dir():
                 raise ReleaseError("src-tauri/owner-resources is not staged (build_owner_sidecar.py)")
-            continue
         if not path.is_relative_to(root):
             raise ReleaseError(f"Resource {source} is outside the repository")
         if path.is_dir():

@@ -167,7 +167,7 @@ def check_resources() -> str:
     """The Tauri bundle maps only contained files, with the legal texts and notices."""
     total = 0
     for platform in ("windows", "linux"):
-        files = lib.tauri_resources(ROOT, platform, require_staged=False)
+        files = lib.tauri_resources(ROOT, platform, include_staged=False)
         total = max(total, len(files))
         for name in (lib.NOTICES_PATH, *lib.COMPANIONS, *(f"licenses/{n}" for n in lib.LEGAL_FILES)):
             if name not in files:
@@ -175,8 +175,7 @@ def check_resources() -> str:
         native = [name for name in files if name.startswith("resources/native/")]
         if platform == "linux" and native:
             raise Failed("the Linux bundle maps the Windows speech runtime")
-    staged = (ROOT / "src-tauri" / lib.STAGED_RESOURCES).is_dir()
-    return f"{total} mapped files{'' if staged else ' (owner resources not staged here)'}"
+    return f"{total} mapped files besides the owner's staged resources"
 
 
 def check_speech_natives_pinned() -> str:
