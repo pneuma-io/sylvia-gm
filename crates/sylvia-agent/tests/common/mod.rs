@@ -104,7 +104,10 @@ pub fn session_message(message: &J) -> SessionMessage {
 pub fn session_context(value: &J) -> SessionContext {
     SessionContext {
         session: session_record(&value["session"]),
-        messages: value["messages"].as_array().map(|messages| messages.iter().map(session_message).collect()).unwrap_or_default(),
+        messages: value["messages"]
+            .as_array()
+            .map(|messages| messages.iter().map(session_message).collect())
+            .unwrap_or_default(),
     }
 }
 
@@ -337,7 +340,8 @@ pub fn lock_record(value: &J) -> PackageLockRecord {
         campaign_id: stand_in_text(value, "campaign_id", "stand-in.campaign"),
         closure_sha256: stand_in_text(value, "closure_sha256", &"0".repeat(64)),
         package_lock: package_lock(&value["package_lock"]),
-        availability: PackageLockAvailability::parse(&stand_in_text(value, "availability", "available")).unwrap(),
+        availability: PackageLockAvailability::parse(&stand_in_text(value, "availability", "available"))
+            .unwrap(),
         predecessor_lock_id: opt(&value["predecessor_lock_id"]),
         created_revision: value["created_revision"].as_i64().unwrap_or_default(),
     }
@@ -409,7 +413,8 @@ impl Recorded {
 
     /// The same owner, lacking the methods a recorded `owner_lacks` names.
     pub fn lacking(mut self, lacks: &J) -> Self {
-        self.lacks = lacks.as_array().into_iter().flatten().filter_map(J::as_str).map(str::to_owned).collect();
+        self.lacks =
+            lacks.as_array().into_iter().flatten().filter_map(J::as_str).map(str::to_owned).collect();
         self
     }
 
@@ -449,10 +454,11 @@ impl Recorded {
         // Rust has read are passed over.
         let session_read = |read: &J| read["name"] == "session_context";
         if name == "session_context" {
-            let pending = reads.iter().position(|read| mine(read) && session_read(read) && read["args"] == args);
-            let next = reads.iter().position(|read| mine(read));
-            if pending.is_some() && pending != next {
-                let read = reads.remove(pending.unwrap());
+            let pending =
+                reads.iter().position(|read| mine(read) && session_read(read) && read["args"] == args);
+            let next = reads.iter().position(&mine);
+            if let Some(at) = pending.filter(|_| pending != next) {
+                let read = reads.remove(at);
                 self.sessions_read.lock().unwrap().push(args.clone());
                 self.session_answers.lock().unwrap().push((args.clone(), read.clone()));
                 self.trail.lock().unwrap().push(name.to_owned());
@@ -468,7 +474,7 @@ impl Recorded {
             self.sessions_read.lock().unwrap().push(args.clone());
         } else {
             let read_already = self.sessions_read.lock().unwrap().clone();
-            while let Some(at) = reads.iter().position(|read| mine(read)) {
+            while let Some(at) = reads.iter().position(&mine) {
                 if session_read(&reads[at]) && read_already.contains(&reads[at]["args"]) {
                     reads.remove(at);
                 } else {
@@ -481,7 +487,9 @@ impl Recorded {
             Some(actor) => reads.iter().position(|read| read.get("actor") == Some(actor)),
             None => (!reads.is_empty()).then_some(0),
         };
-        let Some(position) = position else { panic!("Rust made an extra call: {name} {args} (caller {actor:?})") };
+        let Some(position) = position else {
+            panic!("Rust made an extra call: {name} {args} (caller {actor:?})")
+        };
         let read = reads.remove(position);
         if read["name"] == "session_context" {
             self.session_answers.lock().unwrap().push((read["args"].clone(), read.clone()));
@@ -494,7 +502,11 @@ impl Recorded {
             "Rust's next call differs from Python's after {} calls (last: {:?}); Rust's arguments {args}",
             trail.len(),
             // `AUDIT_FULL_TRAIL=1` shows every call answered so far.
-            &trail[if std::env::var_os("AUDIT_FULL_TRAIL").is_some() { 0 } else { trail.len().saturating_sub(4) }..]
+            &trail[if std::env::var_os("AUDIT_FULL_TRAIL").is_some() {
+                0
+            } else {
+                trail.len().saturating_sub(4)
+            }..]
         );
         self.trail.lock().unwrap().push(name.to_owned());
         let mut recorded = read["args"].as_array().cloned().unwrap_or_default();
@@ -570,7 +582,10 @@ impl Recorded {
 pub fn unmarked(value: &J) -> J {
     match value {
         J::Object(map) => J::Object(
-            map.iter().filter(|(key, _)| *key != "__class__").map(|(key, item)| (key.clone(), unmarked(item))).collect(),
+            map.iter()
+                .filter(|(key, _)| *key != "__class__")
+                .map(|(key, item)| (key.clone(), unmarked(item)))
+                .collect(),
         ),
         J::Array(items) => J::Array(items.iter().map(unmarked).collect()),
         other => other.clone(),
@@ -645,7 +660,9 @@ pub fn session_failure_fields(error: &sylvia_agent::session_loop::SessionFailure
         SessionFailure::Turn(TurnFailure::Provider(error)) => serde_json::json!({
             "class": error.kind.class_name(), "message": error.message,
         }),
-        SessionFailure::AgentLoop { message, .. } => serde_json::json!({"class": "AgentLoopError", "message": message}),
+        SessionFailure::AgentLoop { message, .. } => {
+            serde_json::json!({"class": "AgentLoopError", "message": message})
+        }
     }
 }
 
@@ -658,7 +675,8 @@ pub fn retry_input(value: &J) -> sylvia_domain::authority::RetryNarrationInput {
         failed_attempt_id: value["failed_attempt_id"].as_str().unwrap().to_owned(),
         canonical_high_water: value["canonical_high_water"].as_i64().unwrap(),
         turn_id: value["turn_id"].as_str().unwrap().to_owned(),
-        action_receipt: (!value["action_receipt"].is_null()).then(|| replay::action_receipt(&value["action_receipt"])),
+        action_receipt: (!value["action_receipt"].is_null())
+            .then(|| replay::action_receipt(&value["action_receipt"])),
     }
 }
 
@@ -727,14 +745,19 @@ impl OpeningReads for Recorded {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>> {
         if self.lacks("session_context") {
             // Python's ledger reads the request's history instead.
-            return Box::pin(async { Err(sylvia_base::CodedError::new("internal_error", "no session_context")) });
+            return Box::pin(async {
+                Err(sylvia_base::CodedError::new("internal_error", "no session_context"))
+            });
         }
         let result = self.next_result("session_context", serde_json::json!([session_id]));
         // A test's stand-in owner may answer `None`: Python's caller then fails on `.messages`
         // (an `AttributeError` the ledger's read catches, falling back to the request's history).
         Box::pin(async move {
             result.and_then(|value| match value {
-                J::Null => Err(sylvia_base::CodedError::new("internal_error", "'NoneType' object has no attribute 'messages'")),
+                J::Null => Err(sylvia_base::CodedError::new(
+                    "internal_error",
+                    "'NoneType' object has no attribute 'messages'",
+                )),
                 value => Ok(session_context(&value)),
             })
         })
@@ -1098,7 +1121,8 @@ impl TurnOwner for Recorded {
         message_id: &'a str,
         choice: &'a JsonMap,
     ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
-        let outcome = self.outcome("campaign_ending_choice_text", serde_json::json!([session_id, message_id, choice]));
+        let outcome =
+            self.outcome("campaign_ending_choice_text", serde_json::json!([session_id, message_id, choice]));
         Box::pin(async move { outcome.map(|value| value.as_str().unwrap().to_owned()) })
     }
     fn player_action_response_basis<'a>(
@@ -1107,7 +1131,8 @@ impl TurnOwner for Recorded {
         action_id: &'a str,
         automatic: bool,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
-        let outcome = self.outcome("player_action_response_basis", serde_json::json!([session_id, action_id, automatic]));
+        let outcome = self
+            .outcome("player_action_response_basis", serde_json::json!([session_id, action_id, automatic]));
         Box::pin(async move { outcome.map(|value| map(&value)) })
     }
     fn unresolved_session_interruption<'a>(
@@ -1138,8 +1163,10 @@ impl TurnOwner for Recorded {
         interruption_id: &'a str,
     ) -> BoxFuture<'a, Result<NarrationInterruption, AuthorityFailure>> {
         // Python passes these by keyword, in this order.
-        let outcome = self
-            .outcome("redirect_narration", serde_json::json!([session_id, message_id, interruption_id, content]));
+        let outcome = self.outcome(
+            "redirect_narration",
+            serde_json::json!([session_id, message_id, interruption_id, content]),
+        );
         Box::pin(async move { outcome.map(|value| interruption(&value)) })
     }
     fn saved_action_receipt<'a>(
@@ -1211,7 +1238,8 @@ impl TurnOwner for Recorded {
         attempt_id: &'a str,
         action_id: &'a str,
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>> {
-        let outcome = self.outcome("bind_narration_action", serde_json::json!([campaign_id, attempt_id, action_id]));
+        let outcome =
+            self.outcome("bind_narration_action", serde_json::json!([campaign_id, attempt_id, action_id]));
         Box::pin(async move { outcome.map(|_| ()) })
     }
     fn complete_narration_attempt<'a>(
@@ -1219,8 +1247,11 @@ impl TurnOwner for Recorded {
         campaign_id: &'a str,
         attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
-        let outcome = self.outcome("complete_narration_attempt", serde_json::json!([campaign_id, attempt_id]));
-        Box::pin(async move { outcome.map(|value| value.as_array().unwrap().iter().map(canonical_event).collect()) })
+        let outcome =
+            self.outcome("complete_narration_attempt", serde_json::json!([campaign_id, attempt_id]));
+        Box::pin(async move {
+            outcome.map(|value| value.as_array().unwrap().iter().map(canonical_event).collect())
+        })
     }
     fn interrupt_narration<'a>(
         &'a self,
@@ -1252,15 +1283,13 @@ impl TurnOwner for Recorded {
             serde_json::json!([campaign_id, attempt_id, now, acknowledged_sequence]),
         );
         Box::pin(async move {
-            outcome.map(|value| {
-                CanonicalReplay {
-                    canonical: value["canonical"].as_array().unwrap().iter().map(canonical_event).collect(),
-                    provisional: value["provisional"]
-                        .as_array()
-                        .map(|items| items.iter().map(player_projection).collect())
-                        .unwrap_or_default(),
-                    high_water: value["high_water"].as_i64().unwrap_or_default(),
-                }
+            outcome.map(|value| CanonicalReplay {
+                canonical: value["canonical"].as_array().unwrap().iter().map(canonical_event).collect(),
+                provisional: value["provisional"]
+                    .as_array()
+                    .map(|items| items.iter().map(player_projection).collect())
+                    .unwrap_or_default(),
+                high_water: value["high_water"].as_i64().unwrap_or_default(),
             })
         })
     }
@@ -1333,8 +1362,10 @@ impl TurnOwner for Recorded {
     > {
         use sylvia_agent::provider_session::reads::RetryRefusal;
         self.cancels.lock().unwrap().push(call.cancel.clone());
-        let read = self
-            .next_read("manual_retry", serde_json::json!([call.campaign_id, call.interruption_id, call.retry_id]));
+        let read = self.next_read(
+            "manual_retry",
+            serde_json::json!([call.campaign_id, call.interruption_id, call.retry_id]),
+        );
         let Some(steps) = read.get("inner").and_then(J::as_array).cloned() else {
             // A recording without the owner's steps ends at the loop's admission (#537's): the
             // real owner starts the attempt, then calls `on_attempt_started`, and its refusal is
@@ -1369,8 +1400,11 @@ impl TurnOwner for Recorded {
                         }
                     }
                     "narrate" => {
-                        let emits: Vec<J> =
-                            steps[index..].iter().take_while(|step| step["step"] == "emit").cloned().collect();
+                        let emits: Vec<J> = steps[index..]
+                            .iter()
+                            .take_while(|step| step["step"] == "emit")
+                            .cloned()
+                            .collect();
                         index += emits.len();
                         let mut stream = RetryStreamReplay { emits: emits.into() };
                         let outcome = narrator.narrate(retry_input(&step["input"]), &mut stream).await;
@@ -1382,8 +1416,14 @@ impl TurnOwner for Recorded {
                             (Ok(()), None) => {}
                             (Err(error), Some(raised)) => {
                                 let found = session_failure_fields(&error);
-                                assert_eq!(found["class"], raised["class"], "the narrator's failure class: {error:?}");
-                                assert_eq!(found["message"], raised["message"], "the narrator's failure message");
+                                assert_eq!(
+                                    found["class"], raised["class"],
+                                    "the narrator's failure class: {error:?}"
+                                );
+                                assert_eq!(
+                                    found["message"], raised["message"],
+                                    "the narrator's failure message"
+                                );
                                 narrator_error = Some(error);
                             }
                             (found, raised) => {

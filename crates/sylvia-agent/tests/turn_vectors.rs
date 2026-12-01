@@ -18,7 +18,9 @@ mod common;
 use common::replay::{self, adapter, check_ending, uuids, Callbacks, Loop, Scripted};
 use common::{turn_state, Recorded};
 use std::sync::Arc;
-use sylvia_agent::provider_turn::turn::{prepare_turn_recovery, restore_saved_turn_progress, resume_exchange_results};
+use sylvia_agent::provider_turn::turn::{
+    prepare_turn_recovery, restore_saved_turn_progress, resume_exchange_results,
+};
 use sylvia_agent::provider_turn::TurnFailure;
 
 #[tokio::test]

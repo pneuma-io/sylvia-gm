@@ -457,10 +457,12 @@ impl Provider for Scripted {
             assert!(!streams.is_empty(), "Rust sent more requests than Python");
             streams.remove(0)
         };
-        let stops = chunks
-            .last()
-            .is_some_and(|row| row["event"] == "provider_chunk_error" && !provider_class(row["class"].as_str().unwrap()));
-        if let Some(abandoned) = chunks.last().filter(|row| row["event"] == "provider_stream_abandoned").cloned() {
+        let stops = chunks.last().is_some_and(|row| {
+            row["event"] == "provider_chunk_error" && !provider_class(row["class"].as_str().unwrap())
+        });
+        if let Some(abandoned) =
+            chunks.last().filter(|row| row["event"] == "provider_stream_abandoned").cloned()
+        {
             // Python's turn left this stream open: its control was cancelled from another thread
             // while the stream ran, and the turn returned. Rust's gets the chunks, the same
             // cancellation, then a stream that never ends.
@@ -468,13 +470,15 @@ impl Provider for Scripted {
             let before: Vec<ProviderResult<ProviderStreamChunk>> =
                 chunks[..chunks.len() - 1].iter().map(|row| Ok(chunk(&row["chunk"]))).collect();
             let control = self.control.lock().unwrap().clone();
-            return Box::pin(futures_util::stream::iter(before).chain(futures_util::stream::once(async move {
-                if abandoned["cancelled"] == true {
-                    let _ = control.expect("a bound control").cancel();
-                }
-                std::future::pending::<()>().await;
-                unreachable!("the abandoned stream is dropped")
-            })));
+            return Box::pin(futures_util::stream::iter(before).chain(futures_util::stream::once(
+                async move {
+                    if abandoned["cancelled"] == true {
+                        let _ = control.expect("a bound control").cancel();
+                    }
+                    std::future::pending::<()>().await;
+                    unreachable!("the abandoned stream is dropped")
+                },
+            )));
         }
         if stops {
             // The test's own exception ended Python's turn while this stream ran: Rust's turn
@@ -483,14 +487,13 @@ impl Provider for Scripted {
             let before: Vec<ProviderResult<ProviderStreamChunk>> =
                 chunks[..chunks.len() - 1].iter().map(|row| Ok(chunk(&row["chunk"]))).collect();
             let stopped = Arc::clone(&self.stopped);
-            return Box::pin(
-                futures_util::stream::iter(before)
-                    .chain(futures_util::stream::once(async move {
-                        stopped.notify_one();
-                        std::future::pending::<()>().await;
-                        unreachable!("the stopped turn is dropped")
-                    })),
-            );
+            return Box::pin(futures_util::stream::iter(before).chain(futures_util::stream::once(
+                async move {
+                    stopped.notify_one();
+                    std::future::pending::<()>().await;
+                    unreachable!("the stopped turn is dropped")
+                },
+            )));
         }
         // Claude Code's provider takes the context ledger's native route for its request and
         // hands it what the CLI's session file held (`native_collected`), in the stream's order.
@@ -652,12 +655,20 @@ pub fn adapter(
 }
 
 /// A phase's or turn's ending against Python's: done, or its refusal's class, code and message.
-pub fn check_ending(name: &str, outcome: Result<(), sylvia_agent::provider_turn::TurnFailure>, raised: Option<&J>) {
+pub fn check_ending(
+    name: &str,
+    outcome: Result<(), sylvia_agent::provider_turn::TurnFailure>,
+    raised: Option<&J>,
+) {
     use sylvia_agent::provider_turn::TurnFailure;
     match (outcome, raised) {
         (Ok(()), None) => {}
         (Err(TurnFailure::Coded(error)), Some(raised)) if raised["class"] != "GeneratorExit" => {
-            assert_eq!(J::from(error.error_type.unwrap_or("CommandRejected")), raised["class"], "{name}: the class");
+            assert_eq!(
+                J::from(error.error_type.unwrap_or("CommandRejected")),
+                raised["class"],
+                "{name}: the class"
+            );
             // An uncaught exception has no `code`; the owner reports it as `internal_error`.
             let code = raised["code"].as_str().unwrap_or("internal_error");
             assert_eq!(error.code.as_str(), code, "{name}: the code");
@@ -665,7 +676,11 @@ pub fn check_ending(name: &str, outcome: Result<(), sylvia_agent::provider_turn:
         }
         // Python's consumer closed the generator after its last event; Rust's stopped it there.
         (Err(TurnFailure::Coded(error)), Some(raised)) if raised["class"] == "GeneratorExit" => {
-            assert_eq!(error.code.as_str(), CONSUMER_CLOSED, "{name}: the turn ends where its consumer stopped");
+            assert_eq!(
+                error.code.as_str(),
+                CONSUMER_CLOSED,
+                "{name}: the turn ends where its consumer stopped"
+            );
         }
         (Err(TurnFailure::Provider(error)), Some(raised)) => {
             assert_eq!(J::from(error.kind.class_name()), raised["class"], "{name}: the class");
@@ -740,8 +755,12 @@ pub async fn replay_turn_group(cases: &[(String, J)]) {
         let mut sink = Loop::new(events);
         sink.closes_after_last = case["raised"]["class"] == "GeneratorExit";
         let stopped = Arc::clone(&provider.stopped);
-        let turn =
-            sylvia_agent::provider_turn::turn::turn_events(&adapter, &input, case["turn_id"].as_str().unwrap(), &mut sink);
+        let turn = sylvia_agent::provider_turn::turn::turn_events(
+            &adapter,
+            &input,
+            case["turn_id"].as_str().unwrap(),
+            &mut sink,
+        );
         let outcome = tokio::select! {
             outcome = turn => Some(outcome),
             () = stopped.notified() => None,
@@ -771,16 +790,19 @@ pub async fn replay_turn_group(cases: &[(String, J)]) {
     }
 }
 
+/// A test, its adapter instance, and the named cases that ran on it.
+type AdapterGroup = (String, J, Vec<(String, J)>);
+
 /// Each test's cases grouped by the adapter they ran on (`adapter_instance`), in recorded order.
 pub fn adapter_groups(cases: Vec<J>) -> Vec<Vec<(String, J)>> {
-    let mut groups: Vec<(String, J, Vec<(String, J)>)> = Vec::new();
+    let mut groups: Vec<AdapterGroup> = Vec::new();
     for case in cases {
         let name = case["scenario"].as_str().unwrap().to_owned();
-        let test = case["test"].clone();
+        let test = case["test"].to_string();
         let instance = case["adapter_instance"].clone();
-        match groups.iter_mut().find(|(t, i, _)| *t == test.to_string() && *i == instance && !instance.is_null()) {
+        match groups.iter_mut().find(|(t, i, _)| *t == test && *i == instance && !instance.is_null()) {
             Some((_, _, group)) => group.push((name, case)),
-            None => groups.push((test.to_string(), instance, vec![(name, case)])),
+            None => groups.push((test, instance, vec![(name, case)])),
         }
     }
     groups.into_iter().map(|(_, _, group)| group).collect()

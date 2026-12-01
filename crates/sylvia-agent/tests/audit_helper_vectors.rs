@@ -10,17 +10,17 @@ use sylvia_agent::builder::runner::{BuilderLoopGuard, TurnError};
 use sylvia_agent::builder::turn::streamed_builder_messages;
 use sylvia_agent::provider_session::arguments::{missing_required_arguments, normalize_state_references};
 use sylvia_agent::provider_session::campaign_file::{project_response_blocks, validated_raw_response_blocks};
-use sylvia_agent::provider_session::narration_facts::mechanics_narration_facts;
 use sylvia_agent::provider_session::context::{bounded_markdown_section, bounded_reference_excerpt};
+use sylvia_agent::provider_session::narration_facts::mechanics_narration_facts;
 use sylvia_agent::provider_turn::decisions::looks_like_private_deliberation;
 use sylvia_agent::stateless_mcp::campaign_file::campaign_file_updates;
-use sylvia_agent::stateless_mcp::listing::fixed_campaign_file_schema;
-use sylvia_agent::tool_exposure::{exposure_conditions, scoped_spell_choices, ExposureContext};
 use sylvia_agent::stateless_mcp::execute::validation_issues_from_payload;
+use sylvia_agent::stateless_mcp::listing::fixed_campaign_file_schema;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
-use sylvia_domain::error::DomainError;
+use sylvia_agent::tool_exposure::{exposure_conditions, scoped_spell_choices, ExposureContext};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
+use sylvia_domain::error::DomainError;
 
 fn object(value: &J) -> JsonMap {
     value.as_object().cloned().unwrap_or_default()
@@ -42,8 +42,9 @@ fn refusal(error: AuthorityFailure) -> J {
             let mut value = json!({"class": error.python_class(), "message": error.message(), "code": code});
             if let Some(details) = mechanics {
                 value["field_paths"] = json!(details.field_paths);
-                value["validation_issues"] =
-                    J::Array(details.validation_issues.iter().map(|issue| J::Object(issue.as_payload())).collect());
+                value["validation_issues"] = J::Array(
+                    details.validation_issues.iter().map(|issue| J::Object(issue.as_payload())).collect(),
+                );
                 value["state_changed"] = J::Bool(details.state_changed);
                 value["refusal_reasons"] = json!(details.refusal_reasons);
             }
@@ -62,7 +63,9 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
     match function {
         "looks_like_private_deliberation" => Ok(json!(looks_like_private_deliberation(text("text")))),
         "bounded_reference_excerpt" => Ok(json!(bounded_reference_excerpt(text("value"), limit()))),
-        "bounded_markdown_section" => Ok(json!(bounded_markdown_section(text("value"), text("heading"), limit()))),
+        "bounded_markdown_section" => {
+            Ok(json!(bounded_markdown_section(text("value"), text("heading"), limit())))
+        }
         "validated_raw_response_blocks" => validated_raw_response_blocks(
             &arguments["value"],
             // Python's default when the call leaves it out.
@@ -73,7 +76,10 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
         "mechanics_narration_facts" => {
             let names: Option<indexmap::IndexMap<String, String>> =
                 arguments["entity_display_names"].as_object().map(|names| {
-                    names.iter().map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned())).collect()
+                    names
+                        .iter()
+                        .map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned()))
+                        .collect()
                 });
             mechanics_narration_facts(
                 text("tool_name"),
@@ -87,9 +93,10 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
             .map(J::Object)
             .map_err(coded)
         }
-        "missing_required_arguments" => {
-            Ok(json!(missing_required_arguments(&object(&arguments["parameters"]), &object(&arguments["schema"]))))
-        }
+        "missing_required_arguments" => Ok(json!(missing_required_arguments(
+            &object(&arguments["parameters"]),
+            &object(&arguments["schema"])
+        ))),
         "normalize_state_references" => normalize_state_references(
             &object(&arguments["parameters"]),
             &object(&arguments["schema"]),
@@ -97,9 +104,11 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
         )
         .map(J::Object)
         .map_err(coded),
-        "campaign_file_updates" => campaign_file_updates(&object(&arguments["arguments"]), &object(&arguments["options"]))
-            .map(|updates| json!(updates))
-            .map_err(refusal),
+        "campaign_file_updates" => {
+            campaign_file_updates(&object(&arguments["arguments"]), &object(&arguments["options"]))
+                .map(|updates| json!(updates))
+                .map_err(refusal)
+        }
         "validation_issues_from_payload" => Ok(J::Array(
             validation_issues_from_payload(Some(&arguments["value"]))
                 .iter()
@@ -107,7 +116,9 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
                 .collect(),
         )),
         "streamed_builder_messages" => {
-            let maps = |key: &str| -> Vec<JsonMap> { arguments[key].as_array().unwrap().iter().map(object).collect() };
+            let maps = |key: &str| -> Vec<JsonMap> {
+                arguments[key].as_array().unwrap().iter().map(object).collect()
+            };
             streamed_builder_messages(
                 text("message_id"),
                 &maps("visible"),
@@ -135,7 +146,10 @@ fn call(function: &str, arguments: &J) -> Result<J, J> {
             };
             let roles: Option<std::collections::HashMap<String, String>> =
                 arguments["party_roles"].as_object().map(|roles| {
-                    roles.iter().map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned())).collect()
+                    roles
+                        .iter()
+                        .map(|(key, value)| (key.clone(), value.as_str().unwrap().to_owned()))
+                        .collect()
                 });
             project_response_blocks(&blocks, &participants, &continuity, roles.as_ref())
                 .map(|(settled, blocks)| json!([settled, blocks]))

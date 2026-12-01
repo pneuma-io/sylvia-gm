@@ -27,7 +27,9 @@ fn python_test_turns_match_python() {
         .map(|entry| entry.unwrap().path())
         .filter(|path| {
             let name = path.to_string_lossy();
-            name.ends_with(".json.gz") && !name.ends_with(".loops.json.gz") && !name.ends_with(".direct.json.gz")
+            name.ends_with(".json.gz")
+                && !name.ends_with(".loops.json.gz")
+                && !name.ends_with(".direct.json.gz")
         })
         .collect();
     files.sort();

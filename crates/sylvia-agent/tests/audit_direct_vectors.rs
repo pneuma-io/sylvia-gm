@@ -42,14 +42,17 @@ fn error_json(error: &AuthorityFailure) -> J {
             let mut value = json!({"class": error.python_class(), "message": error.message(), "code": code});
             if let Some(details) = mechanics {
                 value["field_paths"] = json!(details.field_paths);
-                value["validation_issues"] =
-                    J::Array(details.validation_issues.iter().map(|issue| J::Object(issue.as_payload())).collect());
+                value["validation_issues"] = J::Array(
+                    details.validation_issues.iter().map(|issue| J::Object(issue.as_payload())).collect(),
+                );
                 value["state_changed"] = J::Bool(details.state_changed);
                 value["refusal_reasons"] = json!(details.refusal_reasons);
             }
             value
         }
-        AuthorityFailure::Domain(error) => json!({"class": error.python_class(), "message": error.message(), "code": null}),
+        AuthorityFailure::Domain(error) => {
+            json!({"class": error.python_class(), "message": error.message(), "code": null})
+        }
         AuthorityFailure::Coded(error) => json!({
             "class": error.error_type.unwrap_or("CommandRejected"), "message": error.message, "code": error.code,
         }),
@@ -58,7 +61,8 @@ fn error_json(error: &AuthorityFailure) -> J {
 
 /// Python's refusal as [`error_json`] gives Rust's.
 fn expected_error(raised: &J) -> J {
-    let mut expected = json!({"class": raised["class"], "message": raised["message"], "code": raised["code"]});
+    let mut expected =
+        json!({"class": raised["class"], "message": raised["message"], "code": raised["code"]});
     if raised["class"] == "ExceptionGroup" {
         // The client's exception group: an internal fault for the owner.
         expected["code"] = J::from("internal_error");
@@ -95,7 +99,10 @@ async fn mcp(name: &str, case: &J) {
         .collect();
     let owner = Recorded::new(&calls).lacking(&case["start"]["owner_lacks"]);
     let ids = Mutex::new(
-        rows.iter().filter(|row| row["event"] == "direct_uuid").map(|row| row["hex"].as_str().unwrap().to_owned()).collect::<Vec<_>>(),
+        rows.iter()
+            .filter(|row| row["event"] == "direct_uuid")
+            .map(|row| row["hex"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>(),
     );
     let draw = || {
         let mut ids = ids.lock().unwrap();
@@ -118,12 +125,12 @@ async fn mcp(name: &str, case: &J) {
         .await
         .map(|tools| J::Array(tools.iter().map(tool_json).collect()))
         .map_err(AuthorityFailure::Coded),
-        "execute_action" => execute_action(&owner, &recorded_command(&arguments["command"]), &draw)
-            .await
-            .map(|receipt| {
+        "execute_action" => {
+            execute_action(&owner, &recorded_command(&arguments["command"]), &draw).await.map(|receipt| {
                 assert_eq!(receipt, recorded_execution(&case["end"]["result"]), "{name}: the receipt");
                 J::Null
-            }),
+            })
+        }
         "commit_campaign_file" => commit_campaign_file(
             &owner,
             text("campaign_id"),
@@ -150,11 +157,15 @@ async fn mcp(name: &str, case: &J) {
             .await
             .map(J::Object)
         }
-        "read_reference" => {
-            read_reference(&owner, text("campaign_id"), text("source"), text("path"), arguments["session_id"].as_str())
-                .await
-                .map(J::Object)
-        }
+        "read_reference" => read_reference(
+            &owner,
+            text("campaign_id"),
+            text("source"),
+            text("path"),
+            arguments["session_id"].as_str(),
+        )
+        .await
+        .map(J::Object),
         "call_action_sequence_tool" => call_action_sequence_tool(
             &owner,
             text("campaign_id"),
@@ -290,7 +301,10 @@ fn adapter_method(name: &str, case: &J, adapter: &ProviderSessionAdapter) {
             let catalog: Vec<ModelMechanicsTool> =
                 arguments["catalog"].as_array().unwrap().iter().map(common::tool).collect();
             sylvia_agent::provider_session::tools::provider_tools(&catalog).map(|(tools, aliases)| {
-                json!([tools, aliases.iter().map(|(alias, tool)| json!([alias, tool.name])).collect::<Vec<_>>()])
+                json!([
+                    tools,
+                    aliases.iter().map(|(alias, tool)| json!([alias, tool.name])).collect::<Vec<_>>()
+                ])
             })
         }
         other => panic!("{name}: no adapter helper {other}"),
@@ -407,7 +421,8 @@ fn python_test_direct_calls_match_python() {
             // alias changes, context ledgers); the turns are replayed by `audit_turn_vectors`, on
             // their own adapter. Such a group still runs; only if it then differs is it listed.
             if group.iter().any(|(_, case)| case["after_turns"] == true) {
-                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| adapter_group(&group)));
+                let outcome =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| adapter_group(&group)));
                 if outcome.is_err() {
                     skipped.push(format!("{name} (the adapter ran turns first)"));
                 }
@@ -417,9 +432,14 @@ fn python_test_direct_calls_match_python() {
         }
     }
     if !skipped.is_empty() {
-        eprintln!("not replayable (the adapter's earlier turns set its caches):
-  {}", skipped.join("
-  "));
+        eprintln!(
+            "not replayable (the adapter's earlier turns set its caches):
+  {}",
+            skipped.join(
+                "
+  "
+            )
+        );
     }
     replay::report(&failures);
 }

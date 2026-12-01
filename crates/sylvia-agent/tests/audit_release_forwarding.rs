@@ -122,7 +122,10 @@ async fn the_full_gm_chain_forwards_release_to_the_concrete_provider() {
 #[tokio::test]
 async fn the_default_release_does_nothing_and_leaves_the_provider_usable() {
     Silent.release_idle().await;
-    let fake = FakeProvider::new(vec![ProviderResponse { content: Some("still here".into()), ..Default::default() }], Vec::new());
+    let fake = FakeProvider::new(
+        vec![ProviderResponse { content: Some("still here".into()), ..Default::default() }],
+        Vec::new(),
+    );
     fake.release_idle().await;
     let response = fake
         .generate(ProviderRequest {

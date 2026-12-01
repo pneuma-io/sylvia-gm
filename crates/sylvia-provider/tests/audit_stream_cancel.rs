@@ -16,14 +16,14 @@
 use futures_util::StreamExt;
 use serde_json::json;
 use std::sync::Arc;
+use std::time::Duration;
+use sylvia_provider::error::ErrorKind;
 use sylvia_provider::factory::{ClientBuilder, DefaultProviderFactory};
 use sylvia_provider::http::{HttpTransport, Piece, ScriptedReply, ScriptedTransport};
 use sylvia_provider::openai_compat::SdkEnvironment;
 use sylvia_provider::registry::ProviderFactory;
 use sylvia_provider::types::{ModelInfo, ProviderConfig, RetryConfig, TimeoutConfig};
-use sylvia_provider::error::ErrorKind;
 use sylvia_provider::ProviderRequest;
-use std::time::Duration;
 
 fn chunk_bytes(content: &str, finish: Option<&str>) -> Vec<u8> {
     format!(
@@ -99,9 +99,12 @@ async fn timeout_resets_when_stream_chunks_arrive() {
         }
         // Python's test fakes the SDK iterator, which ends at the wire's `[DONE]`: both variants
         // end there, so only the finish reason differs.
-        pieces.push(Piece::Bytes(b"data: [DONE]
+        pieces.push(Piece::Bytes(
+            b"data: [DONE]
 
-".to_vec()));
+"
+            .to_vec(),
+        ));
         let transport = event_stream(pieces);
         let provider = provider_over(&transport);
         let started = tokio::time::Instant::now();

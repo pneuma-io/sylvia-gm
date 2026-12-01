@@ -35,8 +35,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use sylvia_agent::provider_turn::TurnFailure;
 use sylvia_agent::session_loop::campaign::{
-    BuilderPersist, CampaignSessionLoop, LifecycleFinished, LifecycleStarted, LoopHooks, NarrationStream, ProviderFactory,
-    RetryNarrator, RetryRequest,
+    BuilderPersist, CampaignSessionLoop, LifecycleFinished, LifecycleStarted, LoopHooks, NarrationStream,
+    ProviderFactory, RetryNarrator, RetryRequest,
 };
 use sylvia_agent::session_loop::{
     ProviderActionFeedback, ProviderControl, ProviderEvent, SessionEvents, SessionFailure, SessionInputKind,
@@ -78,7 +78,9 @@ fn failure_json(error: &SessionFailure) -> J {
         SessionFailure::Turn(TurnFailure::Provider(error)) => json!({
             "class": error.kind.class_name(), "message": error.message, "code": null,
         }),
-        SessionFailure::AgentLoop { message, .. } => json!({"class": "AgentLoopError", "message": message, "code": null}),
+        SessionFailure::AgentLoop { message, .. } => {
+            json!({"class": "AgentLoopError", "message": message, "code": null})
+        }
     }
 }
 
@@ -92,7 +94,10 @@ fn expected_raise(row: &J) -> J {
     let raised = &row["raised"];
     // An exception without a code (Python's `KeyError`, `TypeError`) is an internal error to the
     // owner; Rust's refusal carries that code with Python's class.
-    let code = if raised["code"].is_null() && raised["class"] != "ProviderError" && !provider_class(&raised["class"]) {
+    let code = if raised["code"].is_null()
+        && raised["class"] != "ProviderError"
+        && !provider_class(&raised["class"])
+    {
         J::from("internal_error")
     } else {
         raised["code"].clone()
@@ -115,7 +120,10 @@ fn provider_failure(row: &J) -> SessionProviderError {
     if let Some(kind) = ErrorKind::ALL.into_iter().find(|kind| kind.class_name() == class) {
         let mut error = ProviderError::new(kind, message);
         error.retry_after = fields["retry_after"].as_f64();
-        return SessionProviderError { error: SessionFailure::Turn(TurnFailure::Provider(error)), loop_reason: cause };
+        return SessionProviderError {
+            error: SessionFailure::Turn(TurnFailure::Provider(error)),
+            loop_reason: cause,
+        };
     }
     if class == "AgentLoopError" {
         let reason = fields["reason"].as_str().unwrap_or_default().to_owned();
@@ -135,7 +143,9 @@ fn leak(class: &str) -> &'static str {
 fn provider_event(value: &J) -> ProviderEvent {
     let text = || value["text"].as_str().unwrap_or_default().to_owned();
     match value["kind"].as_str().unwrap() {
-        "private_reasoning" => ProviderEvent::PrivateReasoning { text: text(), response_id: opt(&value["response_id"]) },
+        "private_reasoning" => {
+            ProviderEvent::PrivateReasoning { text: text(), response_id: opt(&value["response_id"]) }
+        }
         "private_continuation" => ProviderEvent::PrivateContinuation {
             text: text(),
             response_id: value["response_id"].as_str().unwrap().to_owned(),
@@ -165,12 +175,25 @@ fn provider_event(value: &J) -> ProviderEvent {
 type Timeline = Arc<Mutex<VecDeque<J>>>;
 
 const TIMELINE: &[&str] = &[
-    "provider_call", "provider_event", "provider_feedback", "provider_return", "provider_raise", "provider_closed",
-    "control", "narrator_call", "narrator_emit", "persist", "provider_callback",
+    "provider_call",
+    "provider_event",
+    "provider_feedback",
+    "provider_return",
+    "provider_raise",
+    "provider_closed",
+    "control",
+    "narrator_call",
+    "narrator_emit",
+    "persist",
+    "provider_callback",
 ];
 
 fn next_row(timeline: &Timeline, name: &str) -> J {
-    timeline.lock().unwrap().pop_front().unwrap_or_else(|| panic!("{name}: Rust's run went past Python's timeline"))
+    timeline
+        .lock()
+        .unwrap()
+        .pop_front()
+        .unwrap_or_else(|| panic!("{name}: Rust's run went past Python's timeline"))
 }
 
 fn peek(timeline: &Timeline) -> Option<J> {
@@ -217,7 +240,9 @@ fn nested_control(row: &J, next: Option<&J>) -> bool {
             row["args"].as_array().map(Vec::len) == Some(1)
                 && row["args"][0] == if hinted { "compacting" } else { "working" }
         }
-        (Some("ProviderControl"), Some("take_steering"), Some("wait_for_steering")) => row["result"] == next["result"],
+        (Some("ProviderControl"), Some("take_steering"), Some("wait_for_steering")) => {
+            row["result"] == next["result"]
+        }
         _ => false,
     }
 }
@@ -226,20 +251,29 @@ async fn apply_control(name: &str, control: &ProviderControl, row: &J) {
     let args = &row["args"];
     let text = |index: usize| args[index].as_str().map(str::to_owned);
     match (row["target"].as_str().unwrap(), row["op"].as_str().unwrap()) {
-        ("ProviderControl", "cancel") => control.cancel().map(|_| ()).unwrap_or_else(|error| panic!("{name}: {error:?}")),
+        ("ProviderControl", "cancel") => {
+            control.cancel().map(|_| ()).unwrap_or_else(|error| panic!("{name}: {error:?}"))
+        }
         ("ProviderControl", "set_status_hint") => control.set_status_hint(text(0).as_deref()).unwrap(),
         ("ProviderControl", "take_steering") => {
             let taken = control.take_steering().await;
             assert_same_json(&json!(taken), &unclassed(&row["result"]), format!("{name}: take_steering"));
         }
         ("ProviderControl", "wait_for_steering") => {
-            let timeout = args[0].as_f64().or_else(|| row["kwargs"]["timeout"].as_f64()).map(std::time::Duration::from_secs_f64);
+            let timeout = args[0]
+                .as_f64()
+                .or_else(|| row["kwargs"]["timeout"].as_f64())
+                .map(std::time::Duration::from_secs_f64);
             let taken = control.wait_for_steering(timeout).await;
             assert_same_json(&json!(taken), &unclassed(&row["result"]), format!("{name}: wait_for_steering"));
         }
         ("ProviderControl", "take_steering_or_close") => {
             let taken = control.take_steering_or_close().await;
-            assert_same_json(&json!(taken), &unclassed(&row["result"]), format!("{name}: take_steering_or_close"));
+            assert_same_json(
+                &json!(taken),
+                &unclassed(&row["result"]),
+                format!("{name}: take_steering_or_close"),
+            );
         }
         ("AttemptProgress", "update") => {
             let tool = row["kwargs"]["tool"].as_str().or_else(|| args[1].as_str());
@@ -307,9 +341,18 @@ impl SessionProvider for ReplayProvider {
             let name = &player.name;
             let call = player.step(&input.control).await;
             assert_eq!(call["event"], "provider_call", "{name}: the provider's call");
-            assert_eq!(J::from(input.basis_message_id.clone()), call["basis_message_id"], "{name}: the basis");
-            assert_eq!(J::from(input.recovery_kind.clone()), call["recovery_kind"], "{name}: the recovery kind");
-            let history: Vec<&str> = input.history.messages.iter().map(|message| message.message_id()).collect();
+            assert_eq!(
+                J::from(input.basis_message_id.clone()),
+                call["basis_message_id"],
+                "{name}: the basis"
+            );
+            assert_eq!(
+                J::from(input.recovery_kind.clone()),
+                call["recovery_kind"],
+                "{name}: the recovery kind"
+            );
+            let history: Vec<&str> =
+                input.history.messages.iter().map(|message| message.message_id()).collect();
             assert_eq!(json!(history), call["history"], "{name}: the provider's history");
             loop {
                 let row = player.step(&input.control).await;
@@ -333,9 +376,12 @@ impl SessionProvider for ReplayProvider {
                         }
                         // Python's provider read the action's channel when the loop resumed it
                         // (an action without one reads none).
-                        if action && peek(&player.timeline).is_some_and(|next| next["event"] == "provider_feedback") {
+                        if action
+                            && peek(&player.timeline).is_some_and(|next| next["event"] == "provider_feedback")
+                        {
                             let written = next_row(&player.timeline, name);
-                            let rejection = feedback.map(|feedback| json!(feedback.rejection())).unwrap_or(J::Null);
+                            let rejection =
+                                feedback.map(|feedback| json!(feedback.rejection())).unwrap_or(J::Null);
                             assert_same_json(
                                 &rejection,
                                 &unclassed(&written["rejection"]),
@@ -347,7 +393,9 @@ impl SessionProvider for ReplayProvider {
                     "provider_feedback" => panic!("{name}: a rejection after a non-action event"),
                     "provider_return" => return Ok(()),
                     "provider_raise" => return Err(provider_failure(&row)),
-                    "provider_closed" => panic!("{name}: Python's loop closed the provider before Rust's did"),
+                    "provider_closed" => {
+                        panic!("{name}: Python's loop closed the provider before Rust's did")
+                    }
                     other => panic!("{name}: an unexpected {other} in the provider's timeline"),
                 }
             }
@@ -363,16 +411,24 @@ async fn input_callback(name: &str, input: &SessionProviderInput, row: &J) {
     let found: Result<J, J> = match callback {
         // The test replaced the mechanics method behind it: Python's answer, as recorded.
         _ if row["replaced"] == json!(true) => match row.get("raised") {
-            Some(raised) => Err(json!({"class": raised["class"], "message": raised["message"], "code": raised["code"]})),
-            None if callback == "catalog_supplier" => {
-                Ok(json!(row["result"].as_array().unwrap().iter().map(|tool| tool["name"].clone()).collect::<Vec<_>>()))
+            Some(raised) => {
+                Err(json!({"class": raised["class"], "message": raised["message"], "code": raised["code"]}))
             }
+            None if callback == "catalog_supplier" => Ok(json!(row["result"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|tool| tool["name"].clone())
+                .collect::<Vec<_>>())),
             None => Ok(unclassed(&row["result"])),
         },
-        "catalog_supplier" => (input.catalog_supplier.as_ref().expect("Rust's loop installs the callback Python's did"))(text(0))
-            .await
-            .map(|tools| json!(tools.iter().map(|tool| tool.name.clone()).collect::<Vec<_>>()))
-            .map_err(|error| coded_json(&error)),
+        "catalog_supplier" => (input
+            .catalog_supplier
+            .as_ref()
+            .expect("Rust's loop installs the callback Python's did"))(text(0))
+        .await
+        .map(|tools| json!(tools.iter().map(|tool| tool.name.clone()).collect::<Vec<_>>()))
+        .map_err(|error| coded_json(&error)),
         "knowledge_searcher" => {
             let sources = arguments[1]
                 .as_array()
@@ -387,20 +443,29 @@ async fn input_callback(name: &str, input: &SessionProviderInput, row: &J) {
             .map(J::Object)
             .map_err(|error| coded_json(&error))
         }
-        "reference_reader" => (input.reference_reader.as_ref().expect("Rust's loop installs the callback Python's did"))(text(0), text(1))
+        "reference_reader" => {
+            (input.reference_reader.as_ref().expect("Rust's loop installs the callback Python's did"))(
+                text(0),
+                text(1),
+            )
             .await
             .map(J::Object)
-            .map_err(|error| coded_json(&error)),
-        "narrative_writer" => (input.narrative_writer.as_ref().expect("Rust's loop installs the callback Python's did"))(
-            arguments[0].as_object().unwrap().clone(),
-        )
-        .await
-        .map(J::Object)
-        .map_err(|error| coded_json(&error.into_coded())),
+            .map_err(|error| coded_json(&error))
+        }
+        "narrative_writer" => {
+            (input.narrative_writer.as_ref().expect("Rust's loop installs the callback Python's did"))(
+                arguments[0].as_object().unwrap().clone(),
+            )
+            .await
+            .map(J::Object)
+            .map_err(|error| coded_json(&error.into_coded()))
+        }
         other => panic!("{name}: no input callback {other}"),
     };
     let expected = match row.get("raised") {
-        Some(raised) => Err(json!({"class": raised["class"], "message": raised["message"], "code": raised["code"]})),
+        Some(raised) => {
+            Err(json!({"class": raised["class"], "message": raised["message"], "code": raised["code"]}))
+        }
         None if callback == "catalog_supplier" => Ok(json!(row["result"]
             .as_array()
             .unwrap()
@@ -410,8 +475,12 @@ async fn input_callback(name: &str, input: &SessionProviderInput, row: &J) {
         None => Ok(unclassed(&row["result"])),
     };
     match (found, expected) {
-        (Ok(found), Ok(expected)) => assert_same_json(&found, &expected, format!("{name}: {callback}'s answer")),
-        (Err(found), Err(expected)) => assert_same_json(&found, &expected, format!("{name}: {callback}'s refusal")),
+        (Ok(found), Ok(expected)) => {
+            assert_same_json(&found, &expected, format!("{name}: {callback}'s answer"))
+        }
+        (Err(found), Err(expected)) => {
+            assert_same_json(&found, &expected, format!("{name}: {callback}'s refusal"))
+        }
         (found, expected) => panic!("{name}: {callback}: Rust {found:?}, Python {expected:?}"),
     }
 }
@@ -431,15 +500,19 @@ impl RetryNarrator for ReplayNarrator {
             let control = ProviderControl::new();
             let call = player.step(&control).await;
             assert_eq!(call["event"], "narrator_call", "{name}: the narrator's call");
-            assert_eq!(J::from(input.retry_id.as_str()), call["input"]["retry_id"], "{name}: the Retry input");
+            assert_eq!(
+                J::from(input.retry_id.as_str()),
+                call["input"]["retry_id"],
+                "{name}: the Retry input"
+            );
             loop {
                 let row = player.step(&control).await;
                 match row["event"].as_str().unwrap() {
                     "narrator_emit" => {
                         let channel = ProseChannel::parse(row["channel"].as_str().unwrap()).unwrap();
-                        let blocks = row["response_blocks"]
-                            .as_array()
-                            .map(|blocks| blocks.iter().map(|block| block.as_object().unwrap().clone()).collect());
+                        let blocks = row["response_blocks"].as_array().map(|blocks| {
+                            blocks.iter().map(|block| block.as_object().unwrap().clone()).collect()
+                        });
                         stream
                             .emit(channel, row["token"].as_str().unwrap(), blocks)
                             .await
@@ -457,7 +530,13 @@ impl RetryNarrator for ReplayNarrator {
 /// A recorded `SessionRunRequest`.
 fn run_request(value: &J) -> SessionRunRequest {
     let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
-    let mut request = SessionRunRequest::new(text("session_id"), text("turn_id"), text("attempt_id"), text("message_id"), text("user_text"));
+    let mut request = SessionRunRequest::new(
+        text("session_id"),
+        text("turn_id"),
+        text("attempt_id"),
+        text("message_id"),
+        text("user_text"),
+    );
     request.ooc_text = opt(&value["ooc_text"]);
     if let Some(kind) = value["input_kind"].as_str() {
         request.input_kind = SessionInputKind::parse(kind).unwrap();
@@ -528,10 +607,15 @@ fn call<'a>(
                         let row = next_row(&persist_timeline, &persist_name);
                         assert_eq!(row["event"], "persist", "{persist_name}: persist");
                         if let Some(raised) = row.get("raised") {
-                            return Err(CodedError::new(raised["code"].as_str().unwrap_or("internal_error"), raised["message"].as_str().unwrap())
-                                .with_error_type(leak(raised["class"].as_str().unwrap())));
+                            return Err(CodedError::new(
+                                raised["code"].as_str().unwrap_or("internal_error"),
+                                raised["message"].as_str().unwrap(),
+                            )
+                            .with_error_type(leak(raised["class"].as_str().unwrap())));
                         }
-                        Ok(row["result"].as_array().map(|messages| messages.iter().map(session_message).collect()))
+                        Ok(row["result"]
+                            .as_array()
+                            .map(|messages| messages.iter().map(session_message).collect()))
                     })
                 });
                 match session_loop.run_builder(run_request(&start["args"][0]), provider, persist).await {
@@ -541,33 +625,43 @@ fn call<'a>(
             }
             "run_compaction" => {
                 let provider: Arc<dyn SessionProvider> = Arc::new(ReplayProvider(player()));
-                match session_loop.run_compaction(&text(0, "session_id"), &text(1, "attempt_id"), provider).await {
+                match session_loop
+                    .run_compaction(&text(0, "session_id"), &text(1, "attempt_id"), provider)
+                    .await
+                {
                     Ok(()) => json!({"result": null}),
                     Err(error) => raised(&error),
                 }
             }
             "retry" => {
                 let kwargs = &start["kwargs"];
-                let control = kwargs["has_control"].as_bool().unwrap().then(|| Arc::new(ProviderControl::new()));
-                let cancel: Arc<dyn Fn() + Send + Sync> = match (&control, kwargs["cancel_is_control"].as_bool().unwrap()) {
-                    (Some(control), true) => {
-                        let control = Arc::clone(control);
-                        Arc::new(move || {
-                            let _ = control.cancel();
-                        })
-                    }
-                    _ => Arc::new(|| {}),
-                };
-                let factory: Option<ProviderFactory> = kwargs["has_provider_factory"].as_bool().unwrap().then(|| {
-                    let timeline = Arc::clone(timeline.unwrap());
-                    let name = name.clone();
-                    let probes = Probes { session_loop: Arc::downgrade(session_loop), owner: Arc::clone(owner) };
-                    let factory: ProviderFactory = Arc::new(move |_turn_id: &str| {
-                        Arc::new(ReplayProvider(Player { name: name.clone(), timeline: Arc::clone(&timeline), probes: probes.clone() }))
-                            as Arc<dyn SessionProvider>
+                let control =
+                    kwargs["has_control"].as_bool().unwrap().then(|| Arc::new(ProviderControl::new()));
+                let cancel: Arc<dyn Fn() + Send + Sync> =
+                    match (&control, kwargs["cancel_is_control"].as_bool().unwrap()) {
+                        (Some(control), true) => {
+                            let control = Arc::clone(control);
+                            Arc::new(move || {
+                                let _ = control.cancel();
+                            })
+                        }
+                        _ => Arc::new(|| {}),
+                    };
+                let factory: Option<ProviderFactory> =
+                    kwargs["has_provider_factory"].as_bool().unwrap().then(|| {
+                        let timeline = Arc::clone(timeline.unwrap());
+                        let name = name.clone();
+                        let probes =
+                            Probes { session_loop: Arc::downgrade(session_loop), owner: Arc::clone(owner) };
+                        let factory: ProviderFactory = Arc::new(move |_turn_id: &str| {
+                            Arc::new(ReplayProvider(Player {
+                                name: name.clone(),
+                                timeline: Arc::clone(&timeline),
+                                probes: probes.clone(),
+                            })) as Arc<dyn SessionProvider>
+                        });
+                        factory
                     });
-                    factory
-                });
                 let request = RetryRequest {
                     retry_id: kwargs["retry_id"].as_str().unwrap().to_owned(),
                     interruption_id: opt(&kwargs["interruption_id"]),
@@ -584,7 +678,10 @@ fn call<'a>(
                     Err(error) => raised(&error),
                 }
             }
-            "steer" => match session_loop.steer(&text(0, "session_id"), &text(1, "text"), &text(2, "message_id")).await {
+            "steer" => match session_loop
+                .steer(&text(0, "session_id"), &text(1, "text"), &text(2, "message_id"))
+                .await
+            {
                 Ok(()) => json!({"result": null}),
                 Err(error) => coded(&error),
             },
@@ -592,7 +689,9 @@ fn call<'a>(
                 let found = if start["method"] == "stop" {
                     session_loop.stop(&text(0, "session_id")).await
                 } else {
-                    session_loop.expire(&text(0, "session_id"), argument(start, 1, "now").as_f64().unwrap()).await
+                    session_loop
+                        .expire(&text(0, "session_id"), argument(start, 1, "now").as_f64().unwrap())
+                        .await
                 };
                 match found {
                     Ok(result) => json!({"result": {
@@ -603,10 +702,15 @@ fn call<'a>(
                 }
             }
             "stop_agent_session" => match session_loop.stop_agent_session(&text(0, "session_id")).await {
-                Ok(record) => json!({"result": {"session_id": record.session_id(), "status": record.fields().status.as_str()}}),
+                Ok(record) => {
+                    json!({"result": {"session_id": record.session_id(), "status": record.fields().status.as_str()}})
+                }
                 Err(error) => coded(&error),
             },
-            "disconnect" => match session_loop.disconnect(&text(0, "session_id"), argument(start, 1, "now").as_f64().unwrap()).await {
+            "disconnect" => match session_loop
+                .disconnect(&text(0, "session_id"), argument(start, 1, "now").as_f64().unwrap())
+                .await
+            {
                 Ok(deadline) => json!({"result": deadline}),
                 Err(error) => coded(&error),
             },
@@ -642,7 +746,9 @@ fn call<'a>(
                 Ok(()) => json!({"result": null}),
                 Err(error) => coded(&error),
             },
-            "context_status_hint" => json!({"result": session_loop.context_status_hint(&text(0, "session_id"))}),
+            "context_status_hint" => {
+                json!({"result": session_loop.context_status_hint(&text(0, "session_id"))})
+            }
             "provisional_session_projection" => {
                 json!({"result": session_loop.provisional_session_projection(&text(0, "session_id"))})
             }
@@ -663,7 +769,9 @@ fn expected(start: &J, end: &J) -> J {
             "interruption": result["interruption"],
         }),
         "retry" => json!({"canonical": result["canonical"], "replayed": result["replayed"]}),
-        "stop" | "expire" => json!({"interruption": result["interruption"], "cancellation_count": result["cancellation_count"]}),
+        "stop" | "expire" => {
+            json!({"interruption": result["interruption"], "cancellation_count": result["cancellation_count"]})
+        }
         "stop_agent_session" => json!({"session_id": result["session_id"], "status": result["status"]}),
         "reconnect" => json!({
             "canonical": result["canonical"],
@@ -677,20 +785,29 @@ fn expected(start: &J, end: &J) -> J {
 
 /// The hooks the test gave its loop: each call checked against the next recorded one.
 fn hooks(case: &J, rows: Arc<Mutex<VecDeque<J>>>) -> LoopHooks {
-    let given: Vec<&str> = case["hooks"].as_array().unwrap().iter().map(|hook| hook.as_str().unwrap()).collect();
-    let next = move |rows: &Mutex<VecDeque<J>>, name: &str, campaign_id: &str, attempt_id: &str| -> Option<J> {
-        let row = rows.lock().unwrap().pop_front().unwrap_or_else(|| panic!("Rust called {name} more often than Python"));
-        assert_eq!(row["name"], name, "the hook called");
-        assert_eq!(row["args"], json!([campaign_id, attempt_id]), "{name}'s arguments");
-        row.get("raised").cloned()
-    };
+    let given: Vec<&str> =
+        case["hooks"].as_array().unwrap().iter().map(|hook| hook.as_str().unwrap()).collect();
+    let next =
+        move |rows: &Mutex<VecDeque<J>>, name: &str, campaign_id: &str, attempt_id: &str| -> Option<J> {
+            let row = rows
+                .lock()
+                .unwrap()
+                .pop_front()
+                .unwrap_or_else(|| panic!("Rust called {name} more often than Python"));
+            assert_eq!(row["name"], name, "the hook called");
+            assert_eq!(row["args"], json!([campaign_id, attempt_id]), "{name}'s arguments");
+            row.get("raised").cloned()
+        };
     let started = |name: &'static str| -> Option<LifecycleStarted> {
         given.contains(&name).then(|| {
             let rows = Arc::clone(&rows);
             let hook: LifecycleStarted = Arc::new(move |campaign_id: &str, attempt_id: &str, _cancel| {
                 match next(&rows, name, campaign_id, attempt_id) {
-                    Some(raised) => Err(CodedError::new(raised["code"].as_str().unwrap_or("command_rejected"), raised["message"].as_str().unwrap())
-                        .with_error_type(leak(raised["class"].as_str().unwrap()))),
+                    Some(raised) => Err(CodedError::new(
+                        raised["code"].as_str().unwrap_or("command_rejected"),
+                        raised["message"].as_str().unwrap(),
+                    )
+                    .with_error_type(leak(raised["class"].as_str().unwrap()))),
                     None => Ok(()),
                 }
             });
@@ -701,7 +818,10 @@ fn hooks(case: &J, rows: Arc<Mutex<VecDeque<J>>>) -> LoopHooks {
         given.contains(&name).then(|| {
             let rows = Arc::clone(&rows);
             let hook: LifecycleFinished = Arc::new(move |campaign_id: &str, attempt_id: &str| {
-                assert!(next(&rows, name, campaign_id, attempt_id).is_none(), "a finished hook never refuses");
+                assert!(
+                    next(&rows, name, campaign_id, attempt_id).is_none(),
+                    "a finished hook never refuses"
+                );
             });
             hook
         })
@@ -764,7 +884,9 @@ fn calls(rows: &[J]) -> Option<Vec<Call>> {
                     for later in &rows[index..] {
                         if later["event"] == "loop_end"
                             && probes.contains(&later["call"])
-                            && !timeline.iter().any(|row| row["event"] == "loop_end" && row["call"] == later["call"])
+                            && !timeline
+                                .iter()
+                                .any(|row| row["event"] == "loop_end" && row["call"] == later["call"])
                         {
                             timeline.push_back(later.clone());
                         }
@@ -782,7 +904,11 @@ fn calls(rows: &[J]) -> Option<Vec<Call>> {
                 _ => {}
             }
         }
-        found.push(Call { start: row.clone(), timeline: Arc::new(Mutex::new(timeline)), end: end.expect("the call ended") });
+        found.push(Call {
+            start: row.clone(),
+            timeline: Arc::new(Mutex::new(timeline)),
+            end: end.expect("the call ended"),
+        });
     }
     Some(found)
 }
@@ -825,15 +951,19 @@ async fn replay_loop(name: &str, case: &J, skipped: &Mutex<Vec<String>>) {
     let owner = Arc::new(Recorded::with_fixed_timing(&owner_rows));
     // Recordings that name each call's caller answer each caller from its own calls.
     let actors = owner_rows.iter().any(|row| row.get("actor").is_some_and(|actor| !actor.is_null()));
-    let hook_rows = Arc::new(Mutex::new(rows.iter().filter(|row| row["event"] == "loop_hook").cloned().collect()));
+    let hook_rows =
+        Arc::new(Mutex::new(rows.iter().filter(|row| row["event"] == "loop_hook").cloned().collect()));
     let ids: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(
-        rows.iter().filter(|row| row["event"] == "loop_uuid").map(|row| row["hex"].as_str().unwrap().to_owned()).collect(),
+        rows.iter()
+            .filter(|row| row["event"] == "loop_uuid")
+            .map(|row| row["hex"].as_str().unwrap().to_owned())
+            .collect(),
     ));
     let draw = Arc::clone(&ids);
     let session_loop = Arc::new(
-        CampaignSessionLoop::new(owner.clone(), hooks(&case, Arc::clone(&hook_rows))).with_ids(Arc::new(move || {
-            draw.lock().unwrap().pop_front().expect("Rust drew more uuid4 values than Python")
-        })),
+        CampaignSessionLoop::new(owner.clone(), hooks(case, Arc::clone(&hook_rows))).with_ids(Arc::new(
+            move || draw.lock().unwrap().pop_front().expect("Rust drew more uuid4 values than Python"),
+        )),
     );
     for recorded in &calls {
         let label = format!("{name}: {}", recorded.start["method"]);
@@ -843,7 +973,7 @@ async fn replay_loop(name: &str, case: &J, skipped: &Mutex<Vec<String>>) {
         let left: Vec<J> = recorded.timeline.lock().unwrap().iter().cloned().collect();
         assert!(left.is_empty(), "{label}: Rust's run ended before Python's timeline: {left:?}");
     }
-    owner.check(&name);
+    owner.check(name);
     assert!(hook_rows.lock().unwrap().is_empty(), "{name}: Rust called the hooks less often than Python");
     assert!(ids.lock().unwrap().is_empty(), "{name}: Rust drew fewer uuid4 values than Python");
 }
