@@ -25,6 +25,8 @@ pub struct OwnerCommand {
     /// Append the owner's stderr to this file instead of passing it through (a session's
     /// `record_stderr`).
     pub stderr_file: Option<std::path::PathBuf>,
+    /// The product version this owner reports (`${owner_version}` in a session).
+    pub version: String,
 }
 
 /// What a launch gave: a ready owner, or the owner's refusal and its exit code.

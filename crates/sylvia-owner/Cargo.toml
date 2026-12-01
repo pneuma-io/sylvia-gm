@@ -60,6 +60,24 @@ name = "dictation_recording"
 harness = false
 required-features = ["dictation"]
 
+# Recorded from the Python reference at its version: they run in check.sh's target/faults build
+# with `reference-version`.
+[[test]]
+name = "update_vectors"
+required-features = ["reference-version"]
+
+[[test]]
+name = "controller_vectors"
+required-features = ["reference-version"]
+
+[[test]]
+name = "helper_vectors"
+required-features = ["reference-version"]
+
+[[test]]
+name = "preparation_vectors"
+required-features = ["reference-version"]
+
 [features]
 # faster-whisper dictation on its native libraries (CTranslate2, ONNX Runtime, NumPy's OpenBLAS,
 # the LGPL libswresample), Windows only. Off by default: the normal build and check.sh never
@@ -77,6 +95,10 @@ fault-plan = []
 # combat, whose initiative follows action identities. Never in a shipped build: check.sh refuses
 # a shipped dependency graph that enables it.
 fixed-ids = []
+# The desktop update's running version pinned to the Python reference's (0.4.1), for the update
+# vectors recorded from it (update, controller, helper and preparation vectors) only. Never in a
+# shipped build: check.sh refuses a shipped dependency graph that enables it.
+reference-version = []
 
 [dependencies]
 sylvia-base.workspace = true

@@ -5,7 +5,7 @@
 
 app:
   name: "Sylvia GM"
-  version: "0.4.1"
+  version: "0.4.2"
   data_dir: "data"
   campaigns_dir: "campaigns"
 

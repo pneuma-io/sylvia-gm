@@ -2853,7 +2853,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "sylvia-agent"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "fancy-regex",
  "flate2",
@@ -2877,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-app"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "fancy-regex",
  "flate2",
@@ -2894,7 +2894,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-base"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "hex",
  "regex",
@@ -2907,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-compare"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "getrandom 0.2.17",
  "hex",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-domain"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "fancy-regex",
  "flate2",
@@ -2938,7 +2938,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-engine"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "flate2",
  "getrandom 0.2.17",
@@ -2957,7 +2957,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-owner"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "bytes",
  "cpal",
@@ -2999,7 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-provider"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "aes-gcm",
  "futures-util",
@@ -3019,7 +3019,7 @@ dependencies = [
 
 [[package]]
 name = "sylvia-store"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "flate2",
  "getrandom 0.2.17",
