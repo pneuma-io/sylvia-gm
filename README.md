@@ -94,10 +94,9 @@ use **Stop local WebUI** in the browser or Ctrl+C in the host terminal to stop i
 process to exit before reopening the same data directory. A desktop or another host already
 using that directory is rejected by the owner's writer lock.
 
-Source users can use `python -m sylvia_gm --webui --data-root "D:\Sylvia-browser-data"`
-with the existing project environment. Both paths use the same host and owner contracts. The
-Linux AppImage has no separate host program beside it; on Linux, use the source command with a
-Linux data folder.
+From a source checkout, run the same command through cargo:
+`cargo run -p sylvia-owner --bin sylvia-gm-owner -- --webui --data-root "D:\Sylvia-browser-data"`.
+On Linux, use that command with a Linux data folder.
 
 For a private user-managed Tailscale HTTPS proxy, choose a fixed loopback port and supply
 the exact lowercase HTTPS origin and your access-key file:
@@ -165,97 +164,62 @@ These are future directions, not features included in the current Alpha. Priorit
 
 ## Build from source
 
-These instructions are for Windows source development. Playing an existing build does not require
-the development toolchain. On Linux, one script sets up a development machine; see
-[Linux development](docs/operations/linux-development.md). The Linux desktop build is described
-in the [Linux release checklist](docs/operations/linux-release-checklist.md).
+Sylvia is written in Rust: the owner program (`crates/`, built as `sylvia-gm-owner`) holds the
+campaigns and talks to the models, and the desktop host (`src-tauri/`) shows the web frontend
+(`src-tauri/frontend/`). Playing an existing build does not need any of this. On Linux, one
+script sets up a development machine; see [Linux development](docs/operations/linux-development.md).
 
 Install these prerequisites:
 
-- Windows and [Git](https://git-scm.com/install/windows). Tested on Windows 11; other Windows versions have not been verified.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 or newer, as required by [pyproject.toml](pyproject.toml).
-- Rust with the MSVC toolchain, Microsoft C++ Build Tools with the **Desktop development with C++** workload, and a Windows SDK. Follow the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows) and [Windows SDK guidance](https://learn.microsoft.com/en-us/windows/apps/windows-sdk/).
-- The Tauri 2 CLI. Its [official installation command](https://v2.tauri.app/reference/cli/) is `cargo install tauri-cli --version "^2.0.0" --locked`.
-- The seven x64 LGPL FFmpeg 8.1.2 DLLs identified by the [codec input manifest](licenses/dictation/PYAV-LGPL-BUILD.json).
-  Obtain the matching `DICTATION-CODEC-SOURCE.zip` supplement and follow the
-  [Windows codec build and recombination instructions](licenses/dictation/REBUILD-CODECS.md).
-  Keep its DLL output in a separate directory. `uv sync` supplies Python dependencies;
-  the codec DLL directory is a required external build input. The frozen recipe was
-  verified with x64 Python 3.12.11 and the locked PyAV 18.0.0 bindings.
+- Git, and on Windows Git Bash.
+- Rust through [rustup](https://rustup.rs). `rust-toolchain.toml` pins the version; on Windows
+  run `rustup override set <that version>-x86_64-pc-windows-msvc` in the checkout once.
+- On Windows, Microsoft C++ Build Tools with the **Desktop development with C++** workload and a
+  Windows SDK ([Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows)).
+  On Linux, the libraries in the [Linux release checklist](docs/operations/linux-release-checklist.md#1-the-build-machine).
+- The Tauri 2 CLI: `cargo install tauri-cli --version "^2.0.0" --locked`.
 
-Open an x64 Visual Studio Developer PowerShell with the existing MSVC build tools
-available. Clone the repository, then set the codec directory and run the development
-commands in that same terminal. Replace the example codec path with your DLL output directory:
+Build the owner, then start the desktop app from the checkout:
 
-```powershell
+```bash
 git clone https://github.com/pneuma-io/sylvia-gm.git
 cd sylvia-gm
-uv sync --locked --all-extras
-$env:SYLVIA_FFMPEG_LGPL_DIR = 'C:\Sylvia-codecs\ffmpeg-lgpl\bin'
-uv run --locked --all-extras python src-tauri/scripts/build_owner_sidecar.py
+cargo build -p sylvia-owner
 cd src-tauri
 cargo tauri dev
 ```
 
-Keep `SYLVIA_FFMPEG_LGPL_DIR` set for the Tauri command too: its build hook invokes
-the owner builder again. The builder checks the selected DLL identities against the
-manifest and stages the LGPL libraries with the PyAV bindings in invocation-owned work.
-The recombination instructions explain how to identify ABI-compatible modified libraries
-in a separate personal source copy.
+A development desktop starts the workspace's owner (`target/debug/sylvia-gm-owner`) and reads
+Rulesets and campaigns from the checkout. Release builds are made with
+`scripts/release/build_release.py`, which also builds the owner with its speech runtime and the
+installer or AppImage; see [The Rust release build](docs/rust-port/release-build.md).
 
-Keep the checked-in lockfiles. The `--locked` Python commands reject an outdated lockfile instead
-of rewriting it. The `sylvia-gm` Python command provides `--help` and `--version`; launch the desktop
-with the Tauri command above.
+Keep the checked-in lockfiles: builds use `--locked`, and the release build refuses a checkout
+with uncommitted changes.
 
 ### Developer tests
 
-See [How Sylvia is checked before release](docs/operations/local-checks-and-release.md)
-for focused, affected and full local checks, their evidence, and the separate release acceptance steps.
+[`docs/rust-port/check.sh`](docs/rust-port/check.sh) is the check, in Git Bash on Windows or a
+shell on Linux, from the repository root:
 
-From the repository root, after syncing the Python dependencies:
-
-```powershell
-$env:PYTHONDONTWRITEBYTECODE=1
-$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
-.venv/Scripts/python.exe -m pytest -s -p pytest_asyncio.plugin -p no:cacheprovider
+```bash
+bash docs/rust-port/check.sh
 ```
 
-Append a test file to run a focused check, for example
-`tests/test_srd_lite_dispel_decision_widgets.py`. Root pytest supplies the import paths and
-default fixture; its disposable data stays outside the checkout.
+It checks formatting and lints, runs the workspace tests, plays every recorded session against
+the Rust owner and compares it with the frozen Python reference, checks what a release would
+ship (`scripts/release/check_release.py source`, which needs Python 3.11 or newer) and runs the
+browser tests. The browser tests need [Node.js LTS](https://nodejs.org/en/download) and
+`npm --prefix tests ci` once; without them they are skipped. Run it on Windows and on Linux
+before a change is merged; a Linux run can go to a cloud sandbox
+([Linux development](docs/operations/linux-development.md)). [`docs/rust-port/README.md`](docs/rust-port/README.md)
+explains the checks, the comparison sessions and the extra speech-runtime checks on Windows.
 
-The supported-journey gate runs on your own machine, or split across several Linux machines
-([Split a complete run across machines](docs/operations/linux-development.md#split-a-complete-run-across-machines)).
-GitHub Actions is dispatch-only: pushing a branch or opening a PR does not start it. To select
-affected checks against current main, choose a fresh output directory for each run and use:
+For a focused check while working, run the tests of one crate, for example
+`cargo test -p sylvia-owner`.
 
-```powershell
-# The runner uses normal plugin autoload after the direct-pytest example above.
-$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD=$null
-git fetch origin
-.venv/Scripts/python.exe scripts/select_checks.py --base origin/main --output ../checks/run-1/selection.json
-.venv/Scripts/python.exe scripts/check_supported_journeys.py --selection-manifest ../checks/run-1/selection.json --jobs 2 --case-workers 1 --scheduler case --output-dir ../checks/run-1/journeys
-```
-
-For complete Python/Node qualification, replace `--base origin/main` with `--full`. That also
-selects the longer tests reserved for a full run. Record the checked head commit, results,
-elapsed time and gaps in the PR description. Known strict expected failures remain listed
-defects; an unexpected pass requires removing or reviewing that entry.
-
-After the selected PRs merge, check the combined main again and build from that same clean
-commit. Packaging, Rust, genuine-provider and installed/native acceptance are separate checks
-selected for the candidate; the Python/Node gate alone does not qualify a release.
-
-Node and browser checks also need a supported [Node.js LTS](https://nodejs.org/en/download) with
-npm. The [browser-test lockfile](tests/package-lock.json) requires Node 20 or newer and pins
-Playwright 1.62.1. Install those dependencies from the repository root with `npm --prefix tests ci`.
-Windows browser checks use Microsoft Edge; Linux browser checks use Playwright's Chromium, which
-`scripts/setup_linux_dev.sh` installs. See the [Playwright browser setup](https://playwright.dev/docs/browsers)
-for browser installation details. These are test prerequisites, separate from running Sylvia.
-
-See the [development process](docs/operations/quality-preserving-development-process.md) for
-focused verification and the [architecture contract](docs/architecture/alpha-architecture-contract.md)
-for implementation details.
+The Python code under `src/sylvia_gm` and `tests/` is the frozen 0.4.1 reference the Rust port is
+compared with. It does not ship and its tests are not the gate.
 
 ## Documentation
 
