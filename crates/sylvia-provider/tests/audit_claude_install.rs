@@ -123,10 +123,19 @@ fn the_status_reports_a_download_and_cancel_stops_it() {
     assert_eq!(seen, expected);
     installer.cancel();
     wait_for(&installer, "idle");
+    // Python's `_finish` reports idle before its `finally` removes the partial download, as the
+    // port does; wait for that clean-up rather than racing it.
     let install = home.join("install");
-    let left: Vec<_> = std::fs::read_dir(&install)
-        .map(|entries| entries.map(|entry| entry.unwrap().path()).collect())
-        .unwrap_or_default();
+    let listing = || -> Vec<_> {
+        std::fs::read_dir(&install)
+            .map(|entries| entries.map(|entry| entry.unwrap().path()).collect())
+            .unwrap_or_default()
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !listing().is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let left = listing();
     assert!(left.is_empty(), "nothing installed: {left:?}");
     // Only the published addresses: the release folder and, on Linux, the signing key.
     assert!(transport
