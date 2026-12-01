@@ -99,7 +99,16 @@ def shipped_crates() -> list[Crate]:
             packages[(package["name"], package["version"])] = package
     crates: dict[tuple[str, str], Crate] = {}
     for platform, target, manifest, package, features in SHIPPED:
-        arguments = ["tree", "--locked", "-e", "normal,no-proc-macro", "--target", target, "-p", package]
+        arguments = [
+            "tree",
+            "--locked",
+            "-e",
+            "normal,no-proc-macro",
+            "--target",
+            target,
+            "-p",
+            package,
+        ]
         arguments += ["--prefix", "none", "--format", "{p}"]
         if features:
             arguments += ["--features", ",".join(features)]
@@ -150,7 +159,11 @@ def licence_files(crate: Crate, fallbacks: dict[str, dict]) -> list[tuple[str, s
     """(name, text) of each licence file the crate carries, or its recorded upstream copy."""
 
     files = sorted(
-        (path for path in crate.folder.iterdir() if path.is_file() and LICENCE_FILE.match(path.name)),
+        (
+            path
+            for path in crate.folder.iterdir()
+            if path.is_file() and LICENCE_FILE.match(path.name)
+        ),
         key=lambda path: path.name.casefold(),
     )
     found = [(path.name, _text(path.read_bytes(), f"{crate.key} {path.name}")) for path in files]
@@ -170,7 +183,12 @@ def licence_files(crate: Crate, fallbacks: dict[str, dict]) -> list[tuple[str, s
     result = []
     for relative in entry["files"]:
         path = THIRD_PARTY / "crates" / relative
-        result.append((f"{Path(relative).name} (upstream, {entry['source']})", _text(path.read_bytes(), relative)))
+        result.append(
+            (
+                f"{Path(relative).name} (upstream, {entry['source']})",
+                _text(path.read_bytes(), relative),
+            )
+        )
     return result
 
 
@@ -195,15 +213,19 @@ def render_notices(crates: list[Crate]) -> str:
             bodies[number - 1][2].append(f"{crate.key} ({name})")
             refs.append(f"T{number}")
         platforms = ", ".join(sorted(crate.platforms))
-        table.append(f"{crate.key} | {crate.licence or 'no licence field'} | {platforms} | {' '.join(refs)}")
+        table.append(
+            f"{crate.key} | {crate.licence or 'no licence field'} | {platforms} | {' '.join(refs)}"
+        )
 
     out = io.StringIO()
     out.write("Sylvia GM: third-party notices\n\n")
     out.write(
         "Sylvia GM's own terms are in LICENSE. This file covers the third-party software in the\n"
-        "desktop program and the owner program that Sylvia GM ships for Windows x86_64 and Linux\n"
+        "desktop program and the owner program that Sylvia GM ships for Windows x86_64 and "
+        "Linux\n"
         "x86_64. A Linux AppImage also carries libraries copied from the system it was built on;\n"
-        "LINUX-BUNDLED-LIBRARIES.txt beside it lists them with their own notices. The Rust standard\n"
+        "LINUX-BUNDLED-LIBRARIES.txt beside it lists them with their own notices. The Rust "
+        "standard\n"
         "library's notices are in the licenses folder (RUST-STDLIB-*), and the source of the\n"
         "MPL-2.0 crates is in licenses/COVERED-SOURCE.zip.\n\n"
         "Parts:\n"
@@ -214,18 +236,22 @@ def render_notices(crates: list[Crate]) -> str:
     )
     out.write(_section("1. Rust crates"))
     out.write(
-        "\nEach crate: name and version | licence as the crate declares it | platforms it ships on |\n"
+        "\nEach crate: name and version | licence as the crate declares it | "
+        "platforms it ships on |\n"
         "the licence texts below that it carries (T<n>). Each distinct text is printed once.\n\n"
     )
     out.write("\n".join(table) + "\n\n")
     for number, text, users in bodies:
         out.write(_section(f"T{number}"))
-        out.write(textwrap.fill(
-            "Carried by: " + "; ".join(users),
-            width=96,
-            break_on_hyphens=False,
-            break_long_words=False,
-        ) + "\n\n")
+        out.write(
+            textwrap.fill(
+                "Carried by: " + "; ".join(users),
+                width=96,
+                break_on_hyphens=False,
+                break_long_words=False,
+            )
+            + "\n\n"
+        )
         out.write(text + "\n")
     out.write(_section("2. Other components"))
     out.write("\n")
@@ -251,7 +277,9 @@ def covered_source(crates: list[Crate]) -> tuple[bytes, bytes, bytes]:
         registry = crate.folder.parent.parent.parent  # <cargo home>/registry/src/<index>/<crate>
         archive = registry / "cache" / crate.folder.parent.name / f"{crate.folder.name}.crate"
         if not archive.is_file():
-            raise NoticeError(f"{crate.key}: {archive.name} is not in the cargo cache (cargo fetch)")
+            raise NoticeError(
+                f"{crate.key}: {archive.name} is not in the cargo cache (cargo fetch)"
+            )
         raw = archive.read_bytes()
         name = f"crates/{crate.folder.name}.crate"
         members[name] = raw
@@ -304,7 +332,9 @@ def outputs() -> dict[Path, bytes]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("action", choices=("write", "check"))
     arguments = parser.parse_args(argv)
     try:
@@ -312,15 +342,21 @@ def main(argv: list[str] | None = None) -> int:
     except NoticeError as error:
         print(f"notices: {error}", file=sys.stderr)
         return 2
-    stale = [path for path, raw in expected.items() if not path.is_file() or path.read_bytes() != raw]
+    stale = [
+        path for path, raw in expected.items() if not path.is_file() or path.read_bytes() != raw
+    ]
     if arguments.action == "write":
         for path in stale:
             path.write_bytes(expected[path])
         for path in expected:
-            print(f"{'wrote' if path in stale else 'unchanged'} {path.relative_to(ROOT).as_posix()}")
+            print(
+                f"{'wrote' if path in stale else 'unchanged'} {path.relative_to(ROOT).as_posix()}"
+            )
         return 0
     for path in stale:
-        print(f"notices: {path.relative_to(ROOT).as_posix()} is out of date (build_notices.py write)")
+        print(
+            f"notices: {path.relative_to(ROOT).as_posix()} is out of date (build_notices.py write)"
+        )
     return 1 if stale else 0
 
 

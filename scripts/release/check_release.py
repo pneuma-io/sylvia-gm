@@ -53,10 +53,10 @@ SPEECH_NATIVES = {
 }
 # Shipped text that must never present WebView2 as a requirement (Windows 11 has it).
 NO_WEBVIEW2_REQUIREMENT = ("README.md",)
-_REFERENCE = re.compile(r'''(?:src|href)="([^"#?:]+)"|url\(\s*['"]?([^'")#?:]+)['"]?\s*\)''')
+_REFERENCE = re.compile(r"""(?:src|href)="([^"#?:]+)"|url\(\s*['"]?([^'")#?:]+)['"]?\s*\)""")
 
 
-class Failed(Exception):
+class CheckError(Exception):
     """One check's failure, with the reason."""
 
 
@@ -67,7 +67,14 @@ def run(results: Results, name: str, check: Callable[[], str | None]) -> None:
     try:
         detail = check() or ""
         results.append((name, True, detail))
-    except (Failed, lib.ReleaseError, build_notices.NoticeError, OSError, ValueError, KeyError) as error:
+    except (
+        CheckError,
+        lib.ReleaseError,
+        build_notices.NoticeError,
+        OSError,
+        ValueError,
+        KeyError,
+    ) as error:
         results.append((name, False, str(error) or type(error).__name__))
 
 
@@ -77,7 +84,9 @@ def run(results: Results, name: str, check: Callable[[], str | None]) -> None:
 
 def check_versions() -> str:
     version = lib.release_version()
-    return f"{version.version} on the {version.channel} channel; installer {version.windows_installer}"
+    return (
+        f"{version.version} on the {version.channel} channel; installer {version.windows_installer}"
+    )
 
 
 def check_notices() -> str:
@@ -87,7 +96,7 @@ def check_notices() -> str:
         if not path.is_file() or path.read_bytes() != raw
     ]
     if stale:
-        raise Failed(f"out of date (run build_notices.py write): {', '.join(stale)}")
+        raise CheckError(f"out of date (run build_notices.py write): {', '.join(stale)}")
     lib.notice_files(ROOT)
     return "dependency-notices.txt and the covered source match the locked crates"
 
@@ -102,13 +111,15 @@ def check_stdlib_notice() -> str:
     if not toolchain.is_file():
         return "skipped: this toolchain has no share/doc/rust/COPYRIGHT-library.html"
     if toolchain.read_bytes() != shipped:
-        raise Failed("licenses/RUST-STDLIB-COPYRIGHT-library.html is not the pinned toolchain's")
+        raise CheckError(
+            "licenses/RUST-STDLIB-COPYRIGHT-library.html is not the pinned toolchain's"
+        )
     return f"matches {Path(sysroot).name}"
 
 
 def _png_size(raw: bytes) -> list[int]:
     if raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[25] != 6:
-        raise Failed("not an RGBA PNG")
+        raise CheckError("not an RGBA PNG")
     return list(struct.unpack(">II", raw[16:24]))
 
 
@@ -119,27 +130,27 @@ def check_tutorial_assets() -> str:
     for sheet in manifest["sheets"]:
         raw = (ROOT / sheet["file"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != sheet["sha256"] or _png_size(raw) != sheet["size"]:
-            raise Failed(f"{sheet['file']} differs from its record")
+            raise CheckError(f"{sheet['file']} differs from its record")
     for sprite in manifest["sprites"]:
         raw = (ROOT / sprite["file"]).read_bytes()
         if hashlib.sha256(raw).hexdigest() != sprite["sha256"] or _png_size(raw) != sprite["size"]:
-            raise Failed(f"{sprite['file']} differs from its record")
+            raise CheckError(f"{sprite['file']} differs from its record")
         left, top, right, bottom = sprite["source_bounds"]
         if sprite["size"] != [right - left + 12, bottom - top + 12]:
-            raise Failed(f"{sprite['file']} is not its source crop")
+            raise CheckError(f"{sprite['file']} is not its source crop")
         runtime = Path(sprite["file"]).relative_to("src-tauri/frontend").as_posix()
         if runtime not in inventory:
-            raise Failed(f"{runtime} is not in the WebUI inventory")
+            raise CheckError(f"{runtime} is not in the WebUI inventory")
     return f"{len(manifest['sheets'])} sheets, {len(manifest['sprites'])} crops"
 
 
 def webui_inventory() -> list[str]:
     inventory = json.loads(WEBUI_INVENTORY.read_text(encoding="utf-8"))
     if inventory.get("format") != 1 or set(inventory) != {"format", "files"}:
-        raise Failed("webui-data-files.json is not format 1")
+        raise CheckError("webui-data-files.json is not format 1")
     files = inventory["files"]
     if files != sorted(set(files)):
-        raise Failed("webui-data-files.json must list each file once, sorted")
+        raise CheckError("webui-data-files.json must list each file once, sorted")
     for name in files:
         lib.safe_member(name)
     return files
@@ -159,7 +170,7 @@ def check_webui_inventory() -> str:
                 continue
             target = (Path(page).parent / reference).as_posix()
             if target not in listed:
-                raise Failed(f"{page} uses {target}, which the inventory leaves out")
+                raise CheckError(f"{page} uses {target}, which the inventory leaves out")
     return f"{len(files)} files; every page reference listed"
 
 
@@ -169,12 +180,16 @@ def check_resources() -> str:
     for platform in ("windows", "linux"):
         files = lib.tauri_resources(ROOT, platform, include_staged=False)
         total = max(total, len(files))
-        for name in (lib.NOTICES_PATH, *lib.COMPANIONS, *(f"licenses/{n}" for n in lib.LEGAL_FILES)):
+        for name in (
+            lib.NOTICES_PATH,
+            *lib.COMPANIONS,
+            *(f"licenses/{n}" for n in lib.LEGAL_FILES),
+        ):
             if name not in files:
-                raise Failed(f"the {platform} bundle does not map {name}")
+                raise CheckError(f"the {platform} bundle does not map {name}")
         native = [name for name in files if name.startswith("resources/native/")]
         if platform == "linux" and native:
-            raise Failed("the Linux bundle maps the Windows speech runtime")
+            raise CheckError("the Linux bundle maps the Windows speech runtime")
     return f"{total} mapped files besides the owner's staged resources"
 
 
@@ -184,9 +199,9 @@ def check_speech_natives_pinned() -> str:
     table = (ROOT / "docs/rust-port/third-party-ports.md").read_text(encoding="utf-8")
     for name, digest in SPEECH_NATIVES.items():
         if f"{digest}  {name}" not in script:
-            raise Failed(f"stage_dictation_natives.sh does not pin {name}")
+            raise CheckError(f"stage_dictation_natives.sh does not pin {name}")
         if digest not in table:
-            raise Failed(f"third-party-ports.md does not pin {name}")
+            raise CheckError(f"third-party-ports.md does not pin {name}")
     return f"{len(SPEECH_NATIVES)} files"
 
 
@@ -194,10 +209,10 @@ def check_no_webview2_requirement() -> str:
     for name in NO_WEBVIEW2_REQUIREMENT:
         text = (ROOT / name).read_text(encoding="utf-8")
         if re.search(r"WebView2[^.\n]*(required|must)|(requires?|need)[^.\n]*WebView2", text, re.I):
-            raise Failed(f"{name} presents WebView2 as a requirement")
+            raise CheckError(f"{name} presents WebView2 as a requirement")
     for raw, label in ((lib.PORTABLE_README, "README-PORTABLE.txt"),):
         if b"WebView2" in raw:
-            raise Failed(f"{label} mentions WebView2")
+            raise CheckError(f"{label} mentions WebView2")
     return "none"
 
 
@@ -217,13 +232,15 @@ def identity_check(name_file: Path | None, paths: list[tuple[Path, str]]) -> Cal
             else:
                 # Links (an AppImage holds library links) point at files scanned in their own right.
                 relative = sorted(
-                    p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file() and not p.is_symlink()
+                    p.relative_to(base).as_posix()
+                    for p in base.rglob("*")
+                    if p.is_file() and not p.is_symlink()
                 )
                 result = identity.scan_paths(base, relative, names)
             violations += result["violations"]
             scanned += result["files_scanned"]
         if violations:
-            raise Failed(f"{len(violations)} private name(s): {violations[:5]}")
+            raise CheckError(f"{len(violations)} private name(s): {violations[:5]}")
         return f"{scanned} files"
 
     return check
@@ -254,7 +271,12 @@ def build_path_needles() -> list[bytes]:
     for variable in ("CARGO_HOME", "RUSTUP_HOME"):
         if os.environ.get(variable):
             texts |= {os.environ[variable], Path(os.environ[variable]).as_posix()}
-    texts |= {str(home / ".cargo"), str(home / ".rustup"), (home / ".cargo").as_posix(), (home / ".rustup").as_posix()}
+    texts |= {
+        str(home / ".cargo"),
+        str(home / ".rustup"),
+        (home / ".cargo").as_posix(),
+        (home / ".rustup").as_posix(),
+    }
     needles = []
     for text in sorted(texts):
         if len(text) >= 6:
@@ -264,9 +286,11 @@ def build_path_needles() -> list[bytes]:
 
 def scan_build_paths(files: dict[str, bytes]) -> str:
     needles = build_path_needles()
-    found = [name for name, raw in files.items() if any(needle in raw.lower() for needle in needles)]
+    found = [
+        name for name, raw in files.items() if any(needle in raw.lower() for needle in needles)
+    ]
     if found:
-        raise Failed(f"build-machine paths in: {found[:5]}")
+        raise CheckError(f"build-machine paths in: {found[:5]}")
     return f"{len(files)} programs clean"
 
 
@@ -277,32 +301,44 @@ def check_payload(files: dict[str, bytes], platform: str) -> str:
     expected = lib.tauri_resources(ROOT, platform)
     for name, path in expected.items():
         if name not in files:
-            raise Failed(f"{name} is missing")
+            raise CheckError(f"{name} is missing")
         if files[name] != path.read_bytes():
-            raise Failed(f"{name} differs from the source's")
+            raise CheckError(f"{name} differs from the source's")
     staged = {name.split("/", 1)[1] for name in expected if name.startswith("resources/")}
     marker = json.loads(files[f"resources/{lib.RESOURCES_MARKER}"])
     if marker.get("format") != 1 or set(marker.get("files", [])) != staged - {lib.RESOURCES_MARKER}:
-        raise Failed("the resources marker does not list exactly the staged files")
+        raise CheckError("the resources marker does not list exactly the staged files")
     shipped = {name.split("/", 1)[1] for name in files if name.startswith("resources/")}
     if shipped != staged:
-        raise Failed(f"shipped resources differ from the stage: {sorted(shipped ^ staged)[:5]}")
-    webui = {name[len("webui/"):] for name in staged if name.startswith("webui/")}
+        raise CheckError(f"shipped resources differ from the stage: {sorted(shipped ^ staged)[:5]}")
+    webui = {name[len("webui/") :] for name in staged if name.startswith("webui/")}
     if webui != set(webui_inventory()):
-        raise Failed("resources/webui is not exactly the WebUI inventory")
-    native = {name[len("native/"):]: files[f"resources/{name}"] for name in staged if name.startswith("native/")}
+        raise CheckError("resources/webui is not exactly the WebUI inventory")
+    native = {
+        name[len("native/") :]: files[f"resources/{name}"]
+        for name in staged
+        if name.startswith("native/")
+    }
     if platform == "windows":
         if set(native) != set(SPEECH_NATIVES):
-            raise Failed(f"resources/native is not the eight speech files: {sorted(set(native) ^ set(SPEECH_NATIVES))}")
+            odd = sorted(set(native) ^ set(SPEECH_NATIVES))
+            raise CheckError(f"resources/native is not the eight speech files: {odd}")
         for name, digest in SPEECH_NATIVES.items():
             if hashlib.sha256(native[name]).hexdigest() != digest:
-                raise Failed(f"speech runtime {name} changed")
+                raise CheckError(f"speech runtime {name} changed")
     elif native:
-        raise Failed("the Linux build carries the Windows speech runtime")
-    for required in ("config/config.yaml", "rulesets/srd-lite", "campaign-plans", "campaign-settings/severed-lands"):
+        raise CheckError("the Linux build carries the Windows speech runtime")
+    for required in (
+        "config/config.yaml",
+        "rulesets/srd-lite",
+        "campaign-plans",
+        "campaign-settings/severed-lands",
+    ):
         if not any(name == required or name.startswith(required + "/") for name in staged):
-            raise Failed(f"resources/{required} is missing")
-    return f"{len(expected)} files, {len(staged)} resources ({len(webui)} WebUI, {len(native)} speech)"
+            raise CheckError(f"resources/{required} is missing")
+    return (
+        f"{len(expected)} files, {len(staged)} resources ({len(webui)} WebUI, {len(native)} speech)"
+    )
 
 
 def check_windows(folder: Path, name_file: Path | None) -> Results:
@@ -325,59 +361,98 @@ def check_windows(folder: Path, name_file: Path | None) -> Results:
         portable.update(lib.read_zip(names["portable-exe-zip"]))
         identity = json.loads(portable["BUILD-IDENTITY.json"])
         if identity["source"] != manifest["provenance"]:
-            raise Failed("the portable ZIP was built from another commit")
+            raise CheckError("the portable ZIP was built from another commit")
         inputs = json.loads(portable["SOURCE-INPUTS.json"])
-        if (ROOT / ".git").exists() and lib.git(ROOT, "rev-parse", "HEAD").strip() == identity["source"]["source_commit"]:
-            if inputs != lib.source_inputs(ROOT):
-                raise Failed("SOURCE-INPUTS.json differs from this checkout")
+        built_here = (ROOT / ".git").exists() and (
+            lib.git(ROOT, "rev-parse", "HEAD").strip() == identity["source"]["source_commit"]
+        )
+        if built_here and inputs != lib.source_inputs(ROOT):
+            raise CheckError("SOURCE-INPUTS.json differs from this checkout")
         rebuilt = folder.parent / f".rebuilt-{os.getpid()}.zip"
         try:
             lib.write_zip(rebuilt, portable)
             if rebuilt.read_bytes() != names["portable-exe-zip"].read_bytes():
-                raise Failed("the portable ZIP is not reproducible from its own members")
+                raise CheckError("the portable ZIP is not reproducible from its own members")
         finally:
             rebuilt.unlink(missing_ok=True)
         return f"{len(portable)} files; deterministic; marker and identity verified"
 
     run(results, "portable ZIP recipe", portable_zip)
     if portable:
-        run(results, "portable payload matches the source", lambda: check_payload(portable, "windows"))
-        run(results, "no build-machine paths in the programs", lambda: scan_build_paths(
-            {name: portable[name] for name in (lib.PORTABLE_DESKTOP, lib.PORTABLE_OWNER)}))
+        run(
+            results,
+            "portable payload matches the source",
+            lambda: check_payload(portable, "windows"),
+        )
+        run(
+            results,
+            "no build-machine paths in the programs",
+            lambda: scan_build_paths(
+                {name: portable[name] for name in (lib.PORTABLE_DESKTOP, lib.PORTABLE_OWNER)}
+            ),
+        )
     installed: dict[str, bytes] = {}
 
     def installer() -> str:
         seven = shutil.which("7z") or next(
-            (str(p) for p in (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "7-Zip/7z.exe",) if p.is_file()), None)
+            (
+                str(p)
+                for p in (
+                    Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "7-Zip/7z.exe",
+                )
+                if p.is_file()
+            ),
+            None,
+        )
         if seven is None:
             return "skipped: 7-Zip is not installed, so the installer's payload was not opened"
         with tempfile.TemporaryDirectory() as work:
-            subprocess.run([seven, "x", "-y", f"-o{work}", str(names["nsis-installer"])], check=True,
-                           capture_output=True)
+            subprocess.run(
+                [seven, "x", "-y", f"-o{work}", str(names["nsis-installer"])],
+                check=True,
+                capture_output=True,
+            )
             base = Path(work)
             for path in base.rglob("*"):
                 if path.is_file() and not path.relative_to(base).as_posix().startswith("$"):
                     installed[path.relative_to(base).as_posix()] = path.read_bytes()
-        expected = {name for name in portable if name not in
-                    {lib.PORTABLE_MARKER, "README-PORTABLE.txt", *lib.LEGAL_FILES, *lib.PORTABLE_METADATA,
-                     "ENTRY-HASHES.json", lib.PORTABLE_DESKTOP}}
+        expected = {
+            name
+            for name in portable
+            if name
+            not in {
+                lib.PORTABLE_MARKER,
+                "README-PORTABLE.txt",
+                *lib.LEGAL_FILES,
+                *lib.PORTABLE_METADATA,
+                "ENTRY-HASHES.json",
+                lib.PORTABLE_DESKTOP,
+            }
+        }
         missing = sorted(expected - set(installed))
         if missing:
-            raise Failed(f"the installer lacks {missing[:5]}")
+            raise CheckError(f"the installer lacks {missing[:5]}")
         for name in expected:
             if name != lib.PORTABLE_OWNER and installed[name] != portable[name]:
-                raise Failed(f"the installer's {name} differs from the portable's")
+                raise CheckError(f"the installer's {name} differs from the portable's")
         if installed[lib.PORTABLE_OWNER] != portable[lib.PORTABLE_OWNER]:
-            raise Failed("the installed owner differs from the portable owner")
+            raise CheckError("the installed owner differs from the portable owner")
         return f"{len(installed)} files; payload equals the portable's"
 
     run(results, "installer payload", installer)
     with tempfile.TemporaryDirectory() as work:
         base = Path(work)
-        for name, raw in {**portable, **{f"installer/{k}": v for k, v in installed.items()}}.items():
+        for name, raw in {
+            **portable,
+            **{f"installer/{k}": v for k, v in installed.items()},
+        }.items():
             (base / name).parent.mkdir(parents=True, exist_ok=True)
             (base / name).write_bytes(raw)
-        run(results, "no private names in the release", identity_check(name_file, [(folder, "files"), (base, "files")]))
+        run(
+            results,
+            "no private names in the release",
+            identity_check(name_file, [(folder, "files"), (base, "files")]),
+        )
     return results
 
 
@@ -399,43 +474,75 @@ def check_linux(folder: Path, name_file: Path | None) -> Results:
 
         def extract() -> str:
             if not sys.platform.startswith("linux"):
-                raise Failed("the AppImage can only be opened on Linux")
-            subprocess.run([str(appimage), "--appimage-extract"], cwd=work, check=True, capture_output=True,
-                           env={**os.environ, "APPIMAGE_EXTRACT_AND_RUN": "1"})
+                raise CheckError("the AppImage can only be opened on Linux")
+            subprocess.run(
+                [str(appimage), "--appimage-extract"],
+                cwd=work,
+                check=True,
+                capture_output=True,
+                env={**os.environ, "APPIMAGE_EXTRACT_AND_RUN": "1"},
+            )
             base = Path(work) / "squashfs-root"
             for path in base.rglob("*"):
                 if path.is_file() and not path.is_symlink():
                     files[path.relative_to(base).as_posix()] = path.read_bytes()
             for name in ("usr/bin/sylvia-gm", "usr/bin/sylvia-gm-owner"):
                 if name not in files:
-                    raise Failed(f"the AppImage lacks {name}")
+                    raise CheckError(f"the AppImage lacks {name}")
             return f"{len(files)} files"
 
         run(results, "AppImage opens", extract)
         if files:
             prefix = "usr/lib/Sylvia GM/"
-            run(results, "AppImage payload matches the source", lambda: check_payload(
-                {name[len(prefix):]: raw for name, raw in files.items() if name.startswith(prefix)}, "linux"))
-            run(results, "no build-machine paths in the programs", lambda: scan_build_paths(
-                {name: files[name] for name in ("usr/bin/sylvia-gm", "usr/bin/sylvia-gm-owner")}))
+            run(
+                results,
+                "AppImage payload matches the source",
+                lambda: check_payload(
+                    {
+                        name[len(prefix) :]: raw
+                        for name, raw in files.items()
+                        if name.startswith(prefix)
+                    },
+                    "linux",
+                ),
+            )
+            run(
+                results,
+                "no build-machine paths in the programs",
+                lambda: scan_build_paths(
+                    {name: files[name] for name in ("usr/bin/sylvia-gm", "usr/bin/sylvia-gm-owner")}
+                ),
+            )
 
             def bundled() -> str:
-                notices = (folder / "licenses/LINUX-BUNDLED-LIBRARIES.txt").read_text(encoding="utf-8")
-                libraries = {Path(name).name for name in files if re.search(r"\.so(\.[0-9]+)*$", name)
-                             and not name.startswith(prefix)}
+                notices = (folder / "licenses/LINUX-BUNDLED-LIBRARIES.txt").read_text(
+                    encoding="utf-8"
+                )
+                libraries = {
+                    Path(name).name
+                    for name in files
+                    if re.search(r"\.so(\.[0-9]+)*$", name) and not name.startswith(prefix)
+                }
                 missing = sorted(name for name in libraries if name not in notices)
                 if missing:
-                    raise Failed(f"libraries without notices: {missing[:5]}")
+                    raise CheckError(f"libraries without notices: {missing[:5]}")
                 return f"{len(libraries)} bundled libraries named"
 
             run(results, "every bundled library has its notice", bundled)
-            run(results, "no private names in the release",
-                identity_check(name_file, [(folder, "files"), (Path(work) / "squashfs-root", "files")]))
+            run(
+                results,
+                "no private names in the release",
+                identity_check(
+                    name_file, [(folder, "files"), (Path(work) / "squashfs-root", "files")]
+                ),
+            )
     return results
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("what", choices=("source", "windows", "linux"))
     parser.add_argument("folder", nargs="?", type=Path, help="the release folder (windows, linux)")
     parser.add_argument("--forbidden-name-file", type=Path, help="external list of private names")

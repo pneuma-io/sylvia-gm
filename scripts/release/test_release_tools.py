@@ -20,7 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_lib as lib  # noqa: E402
 
 VERSION = lib.Version("0.4.2", "alpha")
-SOURCE = {"source_commit": "a" * 40, "source_tree": "b" * 40, "source_timestamp_utc": "2026-12-01T00:00:00Z"}
+SOURCE = {
+    "source_commit": "a" * 40,
+    "source_tree": "b" * 40,
+    "source_timestamp_utc": "2026-12-01T00:00:00Z",
+}
 TOOLS = {"cargo": "cargo 1.100.0", "rustc": "rustc 1.100.0", "tauri_cli": "tauri-cli 2.11.0"}
 
 
@@ -37,12 +41,17 @@ class Layouts(unittest.TestCase):
         shutil.rmtree(self.work, ignore_errors=True)
 
     def windows(self, name: str = "release", **changes: object) -> Path:
-        arguments = dict(
-            output=self.work / name, platform=lib.WINDOWS, version=VERSION,
-            artifacts=[(self.installer, "nsis-installer"), (self.portable, "portable-exe-zip")],
-            source=SOURCE, toolchain=TOOLS, qualification={"windows_10": "pending", "windows_11": "pending"},
-            notices=self.notices, license_bytes=b"licence\n",
-        )
+        arguments = {
+            "output": self.work / name,
+            "platform": lib.WINDOWS,
+            "version": VERSION,
+            "artifacts": [(self.installer, "nsis-installer"), (self.portable, "portable-exe-zip")],
+            "source": SOURCE,
+            "toolchain": TOOLS,
+            "qualification": {"windows_10": "pending", "windows_11": "pending"},
+            "notices": self.notices,
+            "license_bytes": b"licence\n",
+        }
         arguments.update(changes)
         lib.assemble_layout(**arguments)  # type: ignore[arg-type]
         return self.work / name
@@ -95,10 +104,12 @@ class Portables(unittest.TestCase):
     def setUp(self) -> None:
         self.work = Path(tempfile.mkdtemp())
         self.members = {
-            lib.PORTABLE_DESKTOP: b"MZ desktop", lib.PORTABLE_OWNER: b"MZ owner",
-            lib.PORTABLE_MARKER: lib.PORTABLE_MARKER_BYTES, "README-PORTABLE.txt": lib.PORTABLE_README,
+            lib.PORTABLE_DESKTOP: b"MZ desktop",
+            lib.PORTABLE_OWNER: b"MZ owner",
+            lib.PORTABLE_MARKER: lib.PORTABLE_MARKER_BYTES,
+            "README-PORTABLE.txt": lib.PORTABLE_README,
             "resources/config/config.yaml": b"app: {}\n",
-            **{name: raw for name, raw in lib.notice_files(lib.ROOT).items()},
+            **dict(lib.notice_files(lib.ROOT).items()),
         }
 
     def tearDown(self) -> None:
@@ -106,7 +117,9 @@ class Portables(unittest.TestCase):
 
     def build(self, name: str, members: dict[str, bytes]) -> Path:
         path = self.work / name
-        lib.assemble_portable(path, members=members, source=SOURCE, toolchain=TOOLS, inputs={"LICENSE": "0" * 64})
+        lib.assemble_portable(
+            path, members=members, source=SOURCE, toolchain=TOOLS, inputs={"LICENSE": "0" * 64}
+        )
         return path
 
     def test_the_recipe_is_deterministic(self) -> None:
@@ -114,7 +127,12 @@ class Portables(unittest.TestCase):
         self.assertEqual(first.read_bytes(), second.read_bytes())
 
     def test_personal_data_and_undeclared_files_are_refused(self) -> None:
-        for name in ("isolated-data/authority.sqlite3", "resources/campaign.sqlite3", "notes.txt", ".env"):
+        for name in (
+            "isolated-data/authority.sqlite3",
+            "resources/campaign.sqlite3",
+            "notes.txt",
+            ".env",
+        ):
             with self.assertRaises(lib.ReleaseError, msg=name):
                 self.build(name.replace("/", "_") + ".zip", {**self.members, name: b"x"})
 
@@ -163,8 +181,14 @@ class Versions(unittest.TestCase):
     def test_a_disagreeing_stamp_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
-            for name in ("Cargo.toml", "Cargo.lock", "config/config.yaml", "src-tauri/Cargo.toml",
-                         "src-tauri/Cargo.lock", "src-tauri/tauri.conf.json"):
+            for name in (
+                "Cargo.toml",
+                "Cargo.lock",
+                "config/config.yaml",
+                "src-tauri/Cargo.toml",
+                "src-tauri/Cargo.lock",
+                "src-tauri/tauri.conf.json",
+            ):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(lib.ROOT / name, root / name)
             config = json.loads((root / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))

@@ -42,11 +42,15 @@ COVERED_COMPANIONS = (
 COMPANIONS = STDLIB_COMPANIONS + COVERED_COMPANIONS
 QUALIFICATION_STATES = ("pending", "passed", "failed", "not_available")
 TOOLCHAIN_KEYS = frozenset({"cargo", "rustc", "tauri_cli"})
-_VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-alpha\.([1-9][0-9]*))?$")
+_VERSION = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-alpha\.([1-9][0-9]*))?$"
+)
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _GIT_ID = re.compile(r"^[0-9a-f]{40}$")
 _UTC = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
-_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10)}
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10)
+}
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
 
@@ -99,7 +103,11 @@ def version_sources(root: Path = ROOT) -> dict[str, str]:
     workspace = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
     host = tomllib.loads((root / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))
     tauri = json.loads((root / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
-    config = re.findall(r'^  version: "([^"]*)"$', (root / "config/config.yaml").read_text(encoding="utf-8"), re.MULTILINE)
+    config = re.findall(
+        r'^  version: "([^"]*)"$',
+        (root / "config/config.yaml").read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
     sources = {
         "Cargo.toml [workspace.package]": workspace["workspace"]["package"]["version"],
         "src-tauri/Cargo.toml": host["package"]["version"],
@@ -121,7 +129,9 @@ def release_version(root: Path = ROOT) -> Version:
         detail = ", ".join(f"{name}={value}" for name, value in sources.items())
         raise ReleaseError(f"Release version sources disagree: {detail}")
     version = values.pop()
-    host_channel = _declared_channel(root, "src-tauri/src/lib.rs", r'^const RELEASE_CHANNEL: &str = "([a-z0-9]+)";')
+    host_channel = _declared_channel(
+        root, "src-tauri/src/lib.rs", r'^const RELEASE_CHANNEL: &str = "([a-z0-9]+)";'
+    )
     owner_channel = _declared_channel(
         root,
         "crates/sylvia-owner/src/desktop_update/manifest.rs",
@@ -154,7 +164,9 @@ def sha256(raw: bytes) -> str:
 
 
 def canonical_json(value: object) -> bytes:
-    return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    return (
+        json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode()
 
 
 def checksums(directory: Path, names: Iterable[str]) -> bytes:
@@ -199,7 +211,9 @@ def safe_member(name: str) -> str:
     return name
 
 
-def write_zip(output: Path, members: Mapping[str, bytes], *, executable: Iterable[str] = ()) -> None:
+def write_zip(
+    output: Path, members: Mapping[str, bytes], *, executable: Iterable[str] = ()
+) -> None:
     """A deterministic ZIP: sorted names, fixed times, deflate level 9, no directories."""
     executable = set(executable)
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -229,7 +243,11 @@ def read_zip(path: Path) -> dict[str, bytes]:
 def git(root: Path, *arguments: str) -> str:
     try:
         return subprocess.run(
-            ["git", *arguments], cwd=root, check=True, capture_output=True, text=True,
+            ["git", *arguments],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
             env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
         ).stdout
     except (OSError, subprocess.CalledProcessError) as error:
@@ -276,7 +294,11 @@ def source_zip(root: Path, output: Path) -> dict[str, object]:
         if mode == "100755":
             executable.append(name)
     write_zip(output, members, executable=executable)
-    return {"entries": len(members), "sha256": sha256_file(output), "size_bytes": output.stat().st_size}
+    return {
+        "entries": len(members),
+        "sha256": sha256_file(output),
+        "size_bytes": output.stat().st_size,
+    }
 
 
 # ---------------------------------------------------------------------------------------------
@@ -331,7 +353,8 @@ LINUX = Platform(
     artifact_suffix={"appimage": ".appimage"},
     required_kinds=frozenset({"appimage"}),
     qualification_keys=frozenset({"ubuntu_22_04", "ubuntu_24_04"}),
-    toolchain_keys=TOOLCHAIN_KEYS | {"appimage_tools_sha256", "appimage_tools_source", "build_system", "glibc"},
+    toolchain_keys=TOOLCHAIN_KEYS
+    | {"appimage_tools_sha256", "appimage_tools_source", "build_system", "glibc"},
     disclosure=(
         "This Sylvia GM Alpha prerelease is unsigned. Verify the AppImage SHA-256 against "
         "release-manifest.json or SHA256SUMS.txt before running it."
@@ -371,14 +394,22 @@ def check_notice_files(files: Mapping[str, bytes]) -> None:
             raw = archive.read(row["path"])
             if (len(raw), sha256(raw)) != (row["size_bytes"], row["sha256"]):
                 raise ReleaseError(f"COVERED-SOURCE.zip {row['path']} does not match its map")
-    outer = {key: value for key, value in source_map.items() if key not in ("archive", "recipient_readme")}
+    outer = {
+        key: value
+        for key, value in source_map.items()
+        if key not in ("archive", "recipient_readme")
+    }
     if outer != inner:
         raise ReleaseError("COVERED-SOURCE-MAP.json and the archive's own map differ")
 
 
 def _records(directory: Path, names: Iterable[str]) -> list[dict[str, object]]:
     return [
-        {"path": name, "sha256": sha256_file(directory / name), "size_bytes": (directory / name).stat().st_size}
+        {
+            "path": name,
+            "sha256": sha256_file(directory / name),
+            "size_bytes": (directory / name).stat().st_size,
+        }
         for name in names
     ]
 
@@ -401,8 +432,13 @@ def assemble_layout(
         raise ReleaseError("Bundled library notices are required on Linux and refused on Windows")
     kinds = [kind for _path, kind in artifacts]
     if len(set(kinds)) != len(kinds) or set(kinds) != platform.required_kinds:
-        raise ReleaseError(f"A {platform.name} release needs exactly: {sorted(platform.required_kinds)}")
-    if set(toolchain) != platform.toolchain_keys or set(qualification) != platform.qualification_keys:
+        raise ReleaseError(
+            f"A {platform.name} release needs exactly: {sorted(platform.required_kinds)}"
+        )
+    if (
+        set(toolchain) != platform.toolchain_keys
+        or set(qualification) != platform.qualification_keys
+    ):
         raise ReleaseError("Release toolchain or qualification fields are incomplete or unknown")
     if any(state not in QUALIFICATION_STATES for state in qualification.values()):
         raise ReleaseError("Release qualification state is invalid")
@@ -423,15 +459,23 @@ def assemble_layout(
             shutil.copyfile(source_path, staging / name)
             if kind in platform.executable_kinds:
                 (staging / name).chmod(0o755)
-            records.append({"kind": kind, "name": name, "sha256": sha256_file(staging / name),
-                            "size_bytes": (staging / name).stat().st_size})
+            records.append(
+                {
+                    "kind": kind,
+                    "name": name,
+                    "sha256": sha256_file(staging / name),
+                    "size_bytes": (staging / name).stat().st_size,
+                }
+            )
         (staging / "LICENSE").write_bytes(license_bytes)
         (staging / "licenses").mkdir()
         for name, raw in notices.items():
             (staging / name).write_bytes(raw)
         if bundled_notices is not None:
             (staging / str(platform.bundled_notices)).write_bytes(bundled_notices)
-        (staging / "UNSIGNED.txt").write_text(platform.disclosure + "\n", encoding="utf-8", newline="\n")
+        (staging / "UNSIGNED.txt").write_text(
+            platform.disclosure + "\n", encoding="utf-8", newline="\n"
+        )
         manifest: dict[str, object] = {
             "artifacts": records,
             "dependency_notices": {
@@ -461,22 +505,40 @@ def assemble_layout(
 
 
 def layout_names(manifest: Mapping[str, object], platform: Platform) -> set[str]:
-    names = {"LICENSE", "SHA256SUMS.txt", "UNSIGNED.txt", "release-manifest.json", NOTICES_PATH, *COMPANIONS}
+    names = {
+        "LICENSE",
+        "SHA256SUMS.txt",
+        "UNSIGNED.txt",
+        "release-manifest.json",
+        NOTICES_PATH,
+        *COMPANIONS,
+    }
     names |= {record["name"] for record in manifest["artifacts"]}  # type: ignore[index, union-attr]
     if platform.bundled_notices is not None:
         names.add(platform.bundled_notices)
     return names
 
 
-def verify_layout(directory: Path, platform: Platform, version: Version | None = None) -> dict[str, object]:
+def verify_layout(
+    directory: Path, platform: Platform, version: Version | None = None
+) -> dict[str, object]:
     """Check every declared byte, and that nothing undeclared is present."""
     directory = directory.resolve(strict=True)
     raw = (directory / "release-manifest.json").read_bytes()
     manifest = json.loads(raw)
     if raw != canonical_json(manifest):
         raise ReleaseError("release-manifest.json is not canonical")
-    expected_keys = {"artifacts", "dependency_notices", "format_id", "format_version", "product",
-                     "provenance", "qualification", "signing", "toolchain"}
+    expected_keys = {
+        "artifacts",
+        "dependency_notices",
+        "format_id",
+        "format_version",
+        "product",
+        "provenance",
+        "qualification",
+        "signing",
+        "toolchain",
+    }
     if platform.bundled_notices is not None:
         expected_keys.add("bundled_library_notices")
     if set(manifest) != expected_keys:
@@ -489,20 +551,36 @@ def verify_layout(directory: Path, platform: Platform, version: Version | None =
     if manifest["signing"] != platform.signing:
         raise ReleaseError("The unsigned disclosure is not the expected text")
     source = manifest["provenance"]
-    if (set(source) != {"source_commit", "source_tree", "source_timestamp_utc"}
-            or not _GIT_ID.fullmatch(source["source_commit"]) or not _GIT_ID.fullmatch(source["source_tree"])
-            or not _UTC.fullmatch(source["source_timestamp_utc"])):
+    if (
+        set(source) != {"source_commit", "source_tree", "source_timestamp_utc"}
+        or not _GIT_ID.fullmatch(source["source_commit"])
+        or not _GIT_ID.fullmatch(source["source_tree"])
+        or not _UTC.fullmatch(source["source_timestamp_utc"])
+    ):
         raise ReleaseError("The release's source identity is invalid")
-    if set(manifest["toolchain"]) != platform.toolchain_keys or set(manifest["qualification"]) != platform.qualification_keys:
+    if (
+        set(manifest["toolchain"]) != platform.toolchain_keys
+        or set(manifest["qualification"]) != platform.qualification_keys
+    ):
         raise ReleaseError("The release's toolchain or qualification fields are wrong")
     if any(state not in QUALIFICATION_STATES for state in manifest["qualification"].values()):
         raise ReleaseError("The release's qualification state is invalid")
     records = manifest["artifacts"]
-    if [record["name"] for record in records] != sorted((record["name"] for record in records), key=str.casefold):
+    if [record["name"] for record in records] != sorted(
+        (record["name"] for record in records), key=str.casefold
+    ):
         raise ReleaseError("Artifact records are not sorted")
-    if {record["kind"] for record in records} != platform.required_kinds or len(records) != len(platform.required_kinds):
-        raise ReleaseError(f"A {platform.name} release needs exactly: {sorted(platform.required_kinds)}")
-    declared = [*records, manifest["dependency_notices"], *manifest["dependency_notices"]["companions"]]
+    if {record["kind"] for record in records} != platform.required_kinds or len(records) != len(
+        platform.required_kinds
+    ):
+        raise ReleaseError(
+            f"A {platform.name} release needs exactly: {sorted(platform.required_kinds)}"
+        )
+    declared = [
+        *records,
+        manifest["dependency_notices"],
+        *manifest["dependency_notices"]["companions"],
+    ]
     if platform.bundled_notices is not None:
         declared.append(manifest["bundled_library_notices"])
     for record in declared:
@@ -512,27 +590,42 @@ def verify_layout(directory: Path, platform: Platform, version: Version | None =
             raise ReleaseError(f"{name} is missing")
         if path.stat().st_size != record["size_bytes"] or sha256_file(path) != record["sha256"]:
             raise ReleaseError(f"{name} does not match the manifest")
-        if "kind" in record and path.suffix.casefold() != platform.artifact_suffix.get(record["kind"]):
+        if "kind" in record and path.suffix.casefold() != platform.artifact_suffix.get(
+            record["kind"]
+        ):
             raise ReleaseError(f"{name} has the wrong extension for a {record['kind']}")
-    if [row["path"] for row in manifest["dependency_notices"]["companions"]] != list(COMPANIONS) or \
-            manifest["dependency_notices"]["path"] != NOTICES_PATH:
+    if [row["path"] for row in manifest["dependency_notices"]["companions"]] != list(
+        COMPANIONS
+    ) or manifest["dependency_notices"]["path"] != NOTICES_PATH:
         raise ReleaseError("The notice records are not the expected files")
-    check_notice_files({name: (directory / name).read_bytes() for name in (NOTICES_PATH, *COMPANIONS)})
+    check_notice_files(
+        {name: (directory / name).read_bytes() for name in (NOTICES_PATH, *COMPANIONS)}
+    )
     expected = layout_names(manifest, platform)
     actual = set()
     for path in directory.rglob("*"):
-        if path.is_symlink() or (path.is_dir() and path.relative_to(directory).as_posix() != "licenses"):
-            raise ReleaseError(f"Undeclared folder or link: {path.relative_to(directory).as_posix()}")
+        if path.is_symlink() or (
+            path.is_dir() and path.relative_to(directory).as_posix() != "licenses"
+        ):
+            raise ReleaseError(
+                f"Undeclared folder or link: {path.relative_to(directory).as_posix()}"
+            )
         if path.is_file():
             actual.add(path.relative_to(directory).as_posix())
     if actual != expected:
         raise ReleaseError(f"Layout files differ from the manifest: {sorted(actual ^ expected)}")
     if (directory / "UNSIGNED.txt").read_bytes() != (platform.disclosure + "\n").encode():
         raise ReleaseError("UNSIGNED.txt is not the disclosure")
-    if (directory / "SHA256SUMS.txt").read_bytes() != checksums(directory, expected - {"SHA256SUMS.txt"}):
+    if (directory / "SHA256SUMS.txt").read_bytes() != checksums(
+        directory, expected - {"SHA256SUMS.txt"}
+    ):
         raise ReleaseError("SHA256SUMS.txt does not match the layout")
     for record in records:
-        if record["kind"] in platform.executable_kinds and os.name != "nt" and not os.access(directory / record["name"], os.X_OK):
+        if (
+            record["kind"] in platform.executable_kinds
+            and os.name != "nt"
+            and not os.access(directory / record["name"], os.X_OK)
+        ):
             raise ReleaseError(f"{record['name']} is not executable")
     return manifest
 
@@ -603,7 +696,9 @@ def tauri_resources(root: Path, platform: str, *, include_staged: bool = True) -
             if not include_staged:
                 continue
             if not path.is_dir():
-                raise ReleaseError("src-tauri/owner-resources is not staged (build_owner_sidecar.py)")
+                raise ReleaseError(
+                    "src-tauri/owner-resources is not staged (build_owner_sidecar.py)"
+                )
         if not path.is_relative_to(root):
             raise ReleaseError(f"Resource {source} is outside the repository")
         if path.is_dir():
@@ -641,8 +736,14 @@ def portable_members(root: Path, *, desktop: Path, owner: Path) -> dict[str, byt
     return members
 
 
-def assemble_portable(output: Path, *, members: Mapping[str, bytes], source: Mapping[str, str],
-                      toolchain: Mapping[str, str], inputs: Mapping[str, str]) -> dict[str, object]:
+def assemble_portable(
+    output: Path,
+    *,
+    members: Mapping[str, bytes],
+    source: Mapping[str, str],
+    toolchain: Mapping[str, str],
+    inputs: Mapping[str, str],
+) -> dict[str, object]:
     files = dict(members)
     files["SOURCE-INPUTS.json"] = canonical_json(dict(inputs))
     identity = {
@@ -681,16 +782,27 @@ def verify_portable(path: Path) -> dict[str, object]:
             raise ReleaseError(f"Portable {name} does not match ENTRY-HASHES.json")
     for name in files:
         top = name.split("/", 1)[0]
-        allowed = {PORTABLE_DESKTOP, PORTABLE_OWNER, PORTABLE_MARKER, "README-PORTABLE.txt",
-                   *LEGAL_FILES, *PORTABLE_METADATA, "ENTRY-HASHES.json", "licenses", "resources"}
+        allowed = {
+            PORTABLE_DESKTOP,
+            PORTABLE_OWNER,
+            PORTABLE_MARKER,
+            "README-PORTABLE.txt",
+            *LEGAL_FILES,
+            *PORTABLE_METADATA,
+            "ENTRY-HASHES.json",
+            "licenses",
+            "resources",
+        }
         if top not in allowed or MUTABLE_NAMES.search(name):
             raise ReleaseError(f"The portable ZIP carries an unexpected file: {name}")
     if files.get(PORTABLE_MARKER) != PORTABLE_MARKER_BYTES:
         raise ReleaseError("The portable marker is missing or changed")
     identity = json.loads(files["BUILD-IDENTITY.json"])
-    if identity["desktop_sha256"] != sha256(files[PORTABLE_DESKTOP]) or \
-            identity["owner_sha256"] != sha256(files[PORTABLE_OWNER]) or \
-            identity["source_manifest_sha256"] != sha256(files["SOURCE-INPUTS.json"]):
+    if (
+        identity["desktop_sha256"] != sha256(files[PORTABLE_DESKTOP])
+        or identity["owner_sha256"] != sha256(files[PORTABLE_OWNER])
+        or identity["source_manifest_sha256"] != sha256(files["SOURCE-INPUTS.json"])
+    ):
         raise ReleaseError("The portable identity is stale")
     check_notice_files({name: files[name] for name in (NOTICES_PATH, *COMPANIONS)})
     return identity

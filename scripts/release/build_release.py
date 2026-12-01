@@ -35,16 +35,34 @@ TRIPLES = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-unknown-linux-g
 BASELINE_GLIBC = (2, 35)
 # The GStreamer plug-ins the web view needs for sound (WebAudio) and nothing else; without a
 # folder of its own the bundler copies every plug-in the build machine has.
-MEDIA_PLUGINS = ("app", "audioconvert", "audiomixer", "audiorate", "audioresample", "autodetect",
-                 "coreelements", "interleave", "playback", "pulseaudio", "typefindfunctions", "volume")
+MEDIA_PLUGINS = (
+    "app",
+    "audioconvert",
+    "audiomixer",
+    "audiorate",
+    "audioresample",
+    "autodetect",
+    "coreelements",
+    "interleave",
+    "playback",
+    "pulseaudio",
+    "typefindfunctions",
+    "volume",
+)
 
 
-def _run(command: list[str], *, cwd: Path, env: dict[str, str] | None = None, capture: bool = False) -> str:
+def _run(
+    command: list[str], *, cwd: Path, env: dict[str, str] | None = None, capture: bool = False
+) -> str:
     print("+ " + " ".join(command), flush=True)
     try:
-        done = subprocess.run(command, cwd=cwd, env=env, check=True, text=True, capture_output=capture)
+        done = subprocess.run(
+            command, cwd=cwd, env=env, check=True, text=True, capture_output=capture
+        )
     except (OSError, subprocess.CalledProcessError) as error:
-        raise lib.ReleaseError(f"{command[0]} {command[1] if len(command) > 1 else ''} failed") from error
+        raise lib.ReleaseError(
+            f"{command[0]} {command[1] if len(command) > 1 else ''} failed"
+        ) from error
     return done.stdout.strip() if capture else ""
 
 
@@ -60,21 +78,33 @@ def build_environment(work: Path, platform: str) -> dict[str, str]:
     """Cargo's target in the work folder, and no build-machine path in panic locations."""
     environment = dict(os.environ, CARGO_TARGET_DIR=str(work / "target"), CARGO_INCREMENTAL="0")
     if environment.get("RUSTFLAGS", "").strip():
-        raise lib.ReleaseError("Pass extra Rust flags through CARGO_ENCODED_RUSTFLAGS, not RUSTFLAGS")
+        raise lib.ReleaseError(
+            "Pass extra Rust flags through CARGO_ENCODED_RUSTFLAGS, not RUSTFLAGS"
+        )
     cargo_home = Path(environment.get("CARGO_HOME") or Path.home() / ".cargo")
     rustup_home = Path(environment.get("RUSTUP_HOME") or Path.home() / ".rustup")
-    remaps = [(ROOT, "/sylvia/source"), (cargo_home, "/cargo"), (rustup_home, "/rustup"), (Path.home(), "/build-home")]
+    remaps = [
+        (ROOT, "/sylvia/source"),
+        (cargo_home, "/cargo"),
+        (rustup_home, "/rustup"),
+        (Path.home(), "/build-home"),
+    ]
     flags = [flag for flag in environment.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if flag]
     for path, replacement in remaps:
         for spelling in {str(path), path.as_posix()}:
             flags.append(f"--remap-path-prefix={spelling}={replacement}")
     if platform == "windows":
-        flags += ["-C", "link-arg=/PDBALTPATH:%_PDB%"]  # no build path in the program's debug record
+        flags += [
+            "-C",
+            "link-arg=/PDBALTPATH:%_PDB%",
+        ]  # no build path in the program's debug record
         # C and C++ that crates compile with cl.exe (CTranslate2's cxx bridge) keep __FILE__ in
         # assertions; trim the build folders off it as --remap-path-prefix does for Rust.
         # The folders can hold spaces, so the flags are shell-quoted (single quotes keep the
         # backslashes) and cc is told to read them that way.
-        trims = " ".join(shlex.quote(f"/d1trimfile:{path}\\") for path in (work / "target", ROOT, cargo_home))
+        trims = " ".join(
+            shlex.quote(f"/d1trimfile:{path}\\") for path in (work / "target", ROOT, cargo_home)
+        )
         environment["CC_SHELL_ESCAPED_FLAGS"] = "1"
         for name in ("CFLAGS", "CXXFLAGS"):
             variable = f"{name}_x86_64_pc_windows_msvc"
@@ -107,8 +137,16 @@ def _tools_digest(folder: Path) -> str:
     return digest.hexdigest()
 
 
-def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_newer_glibc: bool,
-          qualification: dict[str, str], tools_copy: Path | None = None, tools_sha256: str | None = None) -> None:
+def build(
+    platform: str,
+    output: Path,
+    name_file: Path,
+    keep_work: bool,
+    allow_newer_glibc: bool,
+    qualification: dict[str, str],
+    tools_copy: Path | None = None,
+    tools_sha256: str | None = None,
+) -> None:
     version = lib.release_version()
     lib.require_clean_tree(ROOT)
     if output.exists():
@@ -117,12 +155,16 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
         if not sys.platform.startswith("linux"):
             raise lib.ReleaseError("Build the Linux release on Linux")
         if _glibc() > BASELINE_GLIBC and not allow_newer_glibc:
-            raise lib.ReleaseError("Build Linux releases on Ubuntu 22.04 (glibc 2.35) so they run on older systems")
+            raise lib.ReleaseError(
+                "Build Linux releases on Ubuntu 22.04 (glibc 2.35) so they run on older systems"
+            )
     elif os.name != "nt":
         raise lib.ReleaseError("Build the Windows release on Windows")
     source_failures = [row for row in check_release.source_checks(name_file) if not row[1]]
     if source_failures:
-        raise lib.ReleaseError(f"Source checks failed: {[row[0] + ': ' + row[2] for row in source_failures]}")
+        raise lib.ReleaseError(
+            f"Source checks failed: {[row[0] + ': ' + row[2] for row in source_failures]}"
+        )
     inputs = lib.source_inputs(ROOT)
     notices = lib.notice_files(ROOT)
     source = lib.provenance(ROOT)
@@ -133,14 +175,20 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
     environment = build_environment(work, platform)
     command = ["cargo", "tauri", "build", "--ci", "--no-sign", "--bundles"]
     if platform == "windows":
-        command += ["nsis", "--config", json.dumps({"version": version.windows_installer}, separators=(",", ":"))]
+        command += [
+            "nsis",
+            "--config",
+            json.dumps({"version": version.windows_installer}, separators=(",", ":")),
+        ]
     else:
         environment["XDG_CACHE_HOME"] = str(work / "cache")
         if tools_copy is not None:
             # A kept copy of the bundling tools an earlier build ran; the bundler downloads them
             # (one from a moving "continuous" release) only when its cache lacks them.
             if _tools_digest(tools_copy) != tools_sha256:
-                raise lib.ReleaseError("The kept AppImage tools do not match their recorded SHA-256")
+                raise lib.ReleaseError(
+                    "The kept AppImage tools do not match their recorded SHA-256"
+                )
             (work / "cache/tauri").mkdir(parents=True)
             for item in sorted(tools_copy.iterdir()):
                 if item.is_file() and not item.is_symlink():
@@ -151,7 +199,10 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
         plugins.mkdir()
         system = Path(f"/usr/lib/{os.uname().machine}-linux-gnu/gstreamer-1.0")
         for name in MEDIA_PLUGINS:
-            shutil.copyfile(lib.regular_file(system / f"libgst{name}.so", f"GStreamer plug-in {name}"), plugins / f"libgst{name}.so")
+            shutil.copyfile(
+                lib.regular_file(system / f"libgst{name}.so", f"GStreamer plug-in {name}"),
+                plugins / f"libgst{name}.so",
+            )
         environment["GSTREAMER_PLUGINS_DIR"] = str(plugins)
         environment.pop("GSTREAMER_INCLUDE_BAD_PLUGINS", None)
         command += ["appimage"]
@@ -165,12 +216,21 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
             raise lib.ReleaseError("Tauri must produce exactly one NSIS installer")
         portable = work / f"sylvia-gm-{version.version}-windows-x86_64-portable.zip"
         owner = ROOT / f"src-tauri/binaries/sylvia-gm-owner-{TRIPLES['windows']}.exe"
-        members = lib.portable_members(ROOT, desktop=work / "target/release/sylvia-gm.exe", owner=owner)
-        lib.assemble_portable(portable, members=members, source=source, toolchain=tools, inputs=inputs)
+        members = lib.portable_members(
+            ROOT, desktop=work / "target/release/sylvia-gm.exe", owner=owner
+        )
+        lib.assemble_portable(
+            portable, members=members, source=source, toolchain=tools, inputs=inputs
+        )
         lib.assemble_layout(
-            output=output, platform=lib.WINDOWS, version=version,
+            output=output,
+            platform=lib.WINDOWS,
+            version=version,
             artifacts=[(installers[0], "nsis-installer"), (portable, "portable-exe-zip")],
-            source=source, toolchain=tools, qualification=qualification, notices=notices,
+            source=source,
+            toolchain=tools,
+            qualification=qualification,
+            notices=notices,
             license_bytes=(ROOT / "LICENSE").read_bytes(),
         )
         results = check_release.check_windows(output, name_file)
@@ -181,7 +241,9 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
         appdirs = sorted(path for path in (bundle / "appimage").glob("*.AppDir") if path.is_dir())
         if len(images) != 1 or len(appdirs) != 1:
             raise lib.ReleaseError("Tauri must produce exactly one AppImage and its AppDir")
-        product = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["productName"]
+        product = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))[
+            "productName"
+        ]
         system = _os_release()
         notice_path = work / bundled.NOTICES_NAME
         bundled.write_notices(appdirs[0], notice_path, own_folder=str(product), build_system=system)
@@ -190,12 +252,21 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
         if tools_sha256 is not None and digest != tools_sha256:
             raise lib.ReleaseError("The bundler replaced or added to the kept AppImage tools")
         lib.assemble_layout(
-            output=output, platform=lib.LINUX, version=version, artifacts=[(images[0], "appimage")],
+            output=output,
+            platform=lib.LINUX,
+            version=version,
+            artifacts=[(images[0], "appimage")],
             source=source,
-            toolchain={**tools, "appimage_tools_sha256": digest,
-                       "appimage_tools_source": "kept copy" if tools_copy else "downloaded by the bundler", "build_system": system,
-                       "glibc": f"{glibc[0]}.{glibc[1]}"},
-            qualification=qualification, notices=notices, license_bytes=(ROOT / "LICENSE").read_bytes(),
+            toolchain={
+                **tools,
+                "appimage_tools_sha256": digest,
+                "appimage_tools_source": "kept copy" if tools_copy else "downloaded by the bundler",
+                "build_system": system,
+                "glibc": f"{glibc[0]}.{glibc[1]}",
+            },
+            qualification=qualification,
+            notices=notices,
+            license_bytes=(ROOT / "LICENSE").read_bytes(),
             bundled_notices=notice_path.read_bytes(),
         )
         results = check_release.check_linux(output, name_file)
@@ -209,24 +280,41 @@ def build(platform: str, output: Path, name_file: Path, keep_work: bool, allow_n
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("platform", choices=("windows", "linux"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--forbidden-name-file", type=Path, required=True)
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--allow-newer-glibc", action="store_true", help="trial Linux builds only")
-    parser.add_argument("--qualification", default="pending", choices=lib.QUALIFICATION_STATES,
-                        help="the state recorded for every qualification field (default pending)")
-    parser.add_argument("--appimage-tools", type=Path, help="a kept copy of the AppImage bundling tools")
-    parser.add_argument("--appimage-tools-sha256", help="the appimage_tools_sha256 an earlier build recorded for it")
+    parser.add_argument(
+        "--qualification",
+        default="pending",
+        choices=lib.QUALIFICATION_STATES,
+        help="the state recorded for every qualification field (default pending)",
+    )
+    parser.add_argument(
+        "--appimage-tools", type=Path, help="a kept copy of the AppImage bundling tools"
+    )
+    parser.add_argument(
+        "--appimage-tools-sha256", help="the appimage_tools_sha256 an earlier build recorded for it"
+    )
     arguments = parser.parse_args(argv)
     if (arguments.appimage_tools is None) != (arguments.appimage_tools_sha256 is None):
         parser.error("--appimage-tools and --appimage-tools-sha256 go together")
     keys = lib.PLATFORMS[arguments.platform].qualification_keys
     try:
-        build(arguments.platform, arguments.output.resolve(), arguments.forbidden_name_file,
-              arguments.keep_work, arguments.allow_newer_glibc, {key: arguments.qualification for key in keys},
-              arguments.appimage_tools, arguments.appimage_tools_sha256)
+        build(
+            arguments.platform,
+            arguments.output.resolve(),
+            arguments.forbidden_name_file,
+            arguments.keep_work,
+            arguments.allow_newer_glibc,
+            dict.fromkeys(keys, arguments.qualification),
+            arguments.appimage_tools,
+            arguments.appimage_tools_sha256,
+        )
     except lib.ReleaseError as error:
         print(f"release build: {error}", file=sys.stderr)
         return 1

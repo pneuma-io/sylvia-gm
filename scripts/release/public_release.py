@@ -49,7 +49,7 @@ def public_names(version: lib.Version, windows: dict, linux: dict, commit: str) 
         f"sylvia-gm-{v}-linux-release-manifest.json": "linux-manifest",
         f"sylvia-gm-{v}-linux-UNSIGNED.txt": "linux-unsigned",
         "LINUX-BUNDLED-LIBRARIES.txt": "linux-notices",
-        **{name: "text" for name in TEXTS},
+        **dict.fromkeys(TEXTS, "text"),
     }
 
 
@@ -68,24 +68,24 @@ def install_text(version: lib.Version, names: dict[str, str]) -> str:
     by_kind = {kind: name for name, kind in names.items()}
     return f"""# Sylvia GM {version.version}
 
-Sylvia GM {version.version} is an unsigned alpha prerelease for Windows x64 and x86_64 Linux. Check each
-download against `SHA256SUMS.txt` (Windows files) or `SHA256SUMS-linux.txt` (the Linux files)
-before running it.
+Sylvia GM {version.version} is an unsigned alpha prerelease for Windows x64 and x86_64 Linux.
+Check each download against `SHA256SUMS.txt` (Windows files) or `SHA256SUMS-linux.txt`
+(the Linux files) before running it.
 
 ## Windows
 
-For an installed copy, run `{by_kind['installer']}`. When an earlier Sylvia is installed, the
+For an installed copy, run `{by_kind["installer"]}`. When an earlier Sylvia is installed, the
 installer offers **Uninstall before installing**; your campaigns and settings are kept, because
 the uninstaller's **Delete the application data** box is unticked by default.
 
-For a portable copy, extract the whole `{by_kind['portable']}` to a writable folder and open
+For a portable copy, extract the whole `{by_kind["portable"]}` to a writable folder and open
 `Sylvia GM.exe`. Keep the programs, the `resources` and `licenses` folders and the other files
 together. Campaigns and settings live in the adjacent `isolated-data` folder. Close Sylvia
 normally before moving or updating that folder.
 
 ## Linux
 
-Download `{by_kind['appimage']}`, make it executable (`chmod +x` on the file), then run it. It
+Download `{by_kind["appimage"]}`, make it executable (`chmod +x` on the file), then run it. It
 needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later) and FUSE 2 (`libfuse2`
 on Ubuntu and Debian); without FUSE 2, run it with `--appimage-extract-and-run`.
 
@@ -96,8 +96,8 @@ folder. Existing campaigns open on the rules version they were created with.
 
 ## Notices and source
 
-`{by_kind['notices']}` holds Sylvia GM's licence and the third-party notices. The source of this
-build is `{by_kind['source']}`; `{DICTATION}` holds the source of the FFmpeg libraries the Windows
+`{by_kind["notices"]}` holds Sylvia GM's licence and the third-party notices. The source of this
+build is `{by_kind["source"]}`; `{DICTATION}` holds the source of the FFmpeg libraries the Windows
 speech runtime uses.
 """
 
@@ -135,7 +135,9 @@ def stage(windows: Path, linux: Path, supplement: Path, output: Path) -> None:
     (output / "INSTALL.md").write_text(install_text(version, names), encoding="utf-8", newline="\n")
     portable = lib.read_zip(output / by_kind["portable"])
     identity = json.loads(portable["BUILD-IDENTITY.json"])
-    record = json.loads((ROOT / "rulesets/srd-lite/package-record.json").read_text(encoding="utf-8"))
+    record = json.loads(
+        (ROOT / "rulesets/srd-lite/package-record.json").read_text(encoding="utf-8")
+    )
     facts = {
         "product": "Sylvia GM",
         "version": version.version,
@@ -150,18 +152,28 @@ def stage(windows: Path, linux: Path, supplement: Path, output: Path) -> None:
         "owner_sha256": identity["owner_sha256"],
         "appimage_sha256": lin["artifacts"][0]["sha256"],
         "qualification": MARKER + ": the installed and portable checks, and both Ubuntu checks]",
-        "installer_filename_mapping": {"built": artifacts["nsis-installer"].name, "public": by_kind["installer"]},
-        "appimage_filename_mapping": {"built": lin["artifacts"][0]["name"], "public": by_kind["appimage"]},
+        "installer_filename_mapping": {
+            "built": artifacts["nsis-installer"].name,
+            "public": by_kind["installer"],
+        },
+        "appimage_filename_mapping": {
+            "built": lin["artifacts"][0]["name"],
+            "public": by_kind["appimage"],
+        },
         "assets": [],
     }
-    (output / "PUBLIC-RELEASE.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (output / "PUBLIC-RELEASE.json").write_text(
+        json.dumps(facts, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     (output / "QUALIFICATION.md").write_text(
         f"# Sylvia GM {version.version} qualification\n\nExact binary source `{commit}` (tree "
-        f"`{win['provenance']['source_tree']}`). The bundled Ruleset is SRD Lite {record['version']}, content "
-        f"`{record['content_sha256']}`. The release payload checks (`scripts/release/check_release.py`) "
-        f"passed on both release folders when they were built.\n\n{MARKER}: installed, portable and "
+        f"`{win['provenance']['source_tree']}`). The bundled Ruleset is SRD Lite "
+        f"{record['version']}, content `{record['content_sha256']}`. The release payload checks "
+        "(`scripts/release/check_release.py`) passed on both release folders when they were "
+        f"built.\n\n{MARKER}: installed, portable and "
         "Ubuntu results, what was not checked]\n",
-        encoding="utf-8", newline="\n",
+        encoding="utf-8",
+        newline="\n",
     )
     print(f"staged {output}; write RELEASE-NOTES.md and fill the markers, then run sums")
 
@@ -170,7 +182,10 @@ def _public_files(output: Path) -> dict[str, str]:
     version = lib.release_version()
     facts = json.loads((output / "PUBLIC-RELEASE.json").read_text(encoding="utf-8"))
     names = public_names(version, {}, {}, facts["binary_source"])
-    present = {path.name for path in output.iterdir() if path.is_file()} - {"SHA256SUMS.txt", "SHA256SUMS-linux.txt"}
+    present = {path.name for path in output.iterdir() if path.is_file()} - {
+        "SHA256SUMS.txt",
+        "SHA256SUMS-linux.txt",
+    }
     if present != set(names):
         raise lib.ReleaseError(f"Files differ from the release set: {sorted(present ^ set(names))}")
     return names
@@ -186,16 +201,26 @@ def sums(output: Path) -> None:
             raise lib.ReleaseError(f"{text} still has a {MARKER} marker")
     facts = json.loads((output / "PUBLIC-RELEASE.json").read_text(encoding="utf-8"))
     facts["assets"] = [
-        {"name": name, "size_bytes": (output / name).stat().st_size, "sha256": lib.sha256_file(output / name)}
-        for name in sorted(names, key=str.casefold) if name != "PUBLIC-RELEASE.json"
+        {
+            "name": name,
+            "size_bytes": (output / name).stat().st_size,
+            "sha256": lib.sha256_file(output / name),
+        }
+        for name in sorted(names, key=str.casefold)
+        if name != "PUBLIC-RELEASE.json"
     ]
-    (output / "PUBLIC-RELEASE.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (output / "PUBLIC-RELEASE.json").write_text(
+        json.dumps(facts, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     linux = [name for name, kind in names.items() if kind in LINUX_SET and kind != "linux-notices"]
     linux.append("LINUX-BUNDLED-LIBRARIES.txt")
     windows = [name for name in names if name not in linux]
     (output / "SHA256SUMS.txt").write_bytes(lib.checksums(output, windows))
     (output / "SHA256SUMS-linux.txt").write_bytes(lib.checksums(output, linux))
-    print(f"wrote PUBLIC-RELEASE.json assets, SHA256SUMS.txt ({len(windows)}) and SHA256SUMS-linux.txt ({len(linux)})")
+    print(
+        f"wrote PUBLIC-RELEASE.json assets, SHA256SUMS.txt ({len(windows)}) and "
+        f"SHA256SUMS-linux.txt ({len(linux)})"
+    )
     verify(output)
 
 
@@ -206,11 +231,15 @@ def verify(output: Path) -> None:
     if set(assets) != set(names) - {"PUBLIC-RELEASE.json"}:
         raise lib.ReleaseError("PUBLIC-RELEASE.json's assets are not the release's files")
     for name, row in assets.items():
-        if (row["size_bytes"], row["sha256"]) != ((output / name).stat().st_size, lib.sha256_file(output / name)):
+        if (row["size_bytes"], row["sha256"]) != (
+            (output / name).stat().st_size,
+            lib.sha256_file(output / name),
+        ):
             raise lib.ReleaseError(f"{name} does not match PUBLIC-RELEASE.json")
     linux = {name for name, kind in names.items() if kind in LINUX_SET}
-    if (output / "SHA256SUMS.txt").read_bytes() != lib.checksums(output, set(names) - linux) or \
-            (output / "SHA256SUMS-linux.txt").read_bytes() != lib.checksums(output, linux):
+    if (output / "SHA256SUMS.txt").read_bytes() != lib.checksums(output, set(names) - linux) or (
+        output / "SHA256SUMS-linux.txt"
+    ).read_bytes() != lib.checksums(output, linux):
         raise lib.ReleaseError("The SHA256SUMS files do not match")
     version = lib.release_version()
     if facts["version"] != version.version or facts["tag"] != version.tag or " " in "".join(names):
@@ -219,7 +248,9 @@ def verify(output: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("action", choices=("stage", "sums", "verify"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--windows", type=Path)
@@ -230,8 +261,12 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.action == "stage":
             if not (arguments.windows and arguments.linux and arguments.dictation_supplement):
                 parser.error("stage needs --windows, --linux and --dictation-supplement")
-            stage(arguments.windows.resolve(), arguments.linux.resolve(), arguments.dictation_supplement,
-                  arguments.output.resolve())
+            stage(
+                arguments.windows.resolve(),
+                arguments.linux.resolve(),
+                arguments.dictation_supplement,
+                arguments.output.resolve(),
+            )
         elif arguments.action == "sums":
             sums(arguments.output.resolve())
         else:
