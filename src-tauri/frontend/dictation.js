@@ -11,6 +11,7 @@
     device: 'The selected microphone could not be opened. Check the device and Windows microphone access in Settings, then try again. Your draft is kept.',
     unavailable: 'Local dictation is unavailable. Check dictation settings, or keep typing. Your draft is kept.',
     runtime: 'The local speech runtime is unavailable. Reinstall the updated Sylvia application, or keep typing. Your draft is kept.',
+    crashed: 'The local speech runtime could not start. Try again, or reinstall Sylvia if this keeps happening. Your draft is kept.',
     model: 'Download the local speech model in dictation settings, then try again. Your draft is kept.',
     download: 'The local speech model could not be downloaded. Check your connection and retry in dictation settings. Your draft is kept.',
     storage: 'There is not enough space for the local speech model. Free some space and retry. Your draft is kept.',
