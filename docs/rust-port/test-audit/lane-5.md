@@ -21,9 +21,10 @@ Python files: 88 on the list (676 tests), plus the groups passed on by lanes 1, 
 | --- | --- |
 | Covered | 171 |
 | Not applicable (in the tables) | 9 |
-| Gaps found and closed (parts 1 to 3) | 95 |
+| Gaps found and closed (parts 1 to 4) | 106 |
+| Gaps moved to lane 4 (G-CDX) | 4 |
 | Gaps left to the Friday installed-app check (flagged) | 13 |
-| Gaps still open | 65 (48 distinct gap ids) |
+| Gaps still open | 50 (33 distinct gap ids) |
 
 Whole files classified without a table: 25 tooling files (not applicable), 12 release-payload
 files or cases (not applicable to the owner, **flagged**: the Rust release build needs its own check), and
@@ -79,6 +80,14 @@ that allows a non-archive only under `tests/vectors/`.
   `webui-stop-exited`, `webui-stop-stuck`) check the Rust host against the values of Python's tests, cited in each
   session. `frontend_settings_layout.browser.cjs` takes the host's envelope from `SYLVIA_TEST_HOST_RECEIPT`.
 - **Reasoning effort (G-RSN-2, G-RSN-3):** left to the Friday installed-app check, with the reason below.
+
+## What part 4 adds (branch rust/lane-5/test-audit-4)
+
+- **Local diagnostics (G-DIA-1 to -10):** `diagnostics_vectors` (an injected clock; the fault plan's diagnostics
+  points; the files a real Python child leaves when it dies), OS-name vectors, and the sessions `startup-failure`
+  (`record_stderr`) and `diagnostics-injection` (`must_not_contain`).
+- **G-CHK-1:** a committed WAL from an unclean exit, retained byte for byte.
+- **G-CDX:** moved to lane 4.
 
 ## What part 3 adds
 
@@ -384,7 +393,7 @@ that allows a non-archive only under `tests/vectors/`.
 | incompatible restore keeps post-checkpoint data, idempotent | covered | preparation "recovery restores pre-update data" |
 | interrupted restore resumes its saved phases | gap closed (G-FLT-20) | Closed by preparation_vectors "fault: interrupted restore resumes its saved phases" (fault plan (sylvia-owner's test-only `fault-plan` feature; check.sh runs it in target/faults)) |
 | manual settings during an interrupted restore never overwritten (checkpoint_changed) | gap closed (G-FLT-21) | Closed by preparation_vectors "fault: settings changed by hand during an interrupted restore are kept" (checkpoint_changed) |
-| committed WAL from an unclean exit retained before restore | gap open (G-CHK-1) |  |
+| committed WAL from an unclean exit retained before restore | gap closed (G-CHK-1) | Closed by preparation_vectors "fault: a committed WAL from an unclean exit is retained before the restore" (the files a real WAL-mode writer leaves when it exits without closing; retained byte for byte) |
 | live owner lock refuses restore even if the caller claims exit | gap open (G-ADM-1) | the helper lock is recorded (helper "a second helper cannot overtake"); the owner's own lock is not |
 | tampered checkpoint never a restore source (invalid_checkpoint) | covered | preparation "checkpoint database changed" |
 | oversized settings rejected before reading (checkpoint_limit) | gap closed (G-CHK-2) | Closed by preparation_vectors "settings too large to checkpoint" (checkpoint_limit) |
@@ -480,21 +489,21 @@ that allows a non-archive only under `tests/vectors/`.
 | allowlist excludes content, nested objects, paths, fake error names | covered | diagnostics.rs projection_keeps_only_fixed_categories; local-services |
 | report is an exact frozen snapshot; cancel invalidates | covered | local-services (preview, cancel, save) |
 | client faults only fixed categories | covered | local-services renderer faults; diagnostics.rs reports_and_faults_check_their_inputs_with_pythons_messages |
-| failed save keeps preview, omits OS error text | gap open (G-DIA-1) |  |
-| repeat counts, ranges, rotation, expiry, owned files only | gap open (G-DIA-2) | repeat counts: diagnostics.rs records_aggregate_by_minute_and_survive_a_restart; rotation, expiry and owned files only are not tested |
-| disk full and stalled writer never block capture | gap open (G-DIA-3) |  |
-| interrupt during atomic replace keeps the committed snapshot | gap open (G-DIA-4) |  |
-| abrupt process death categorised on restart (owner_interrupted) | gap open (G-DIA-8) | owner_interrupted appears in no recording or test |
-| writer start failure keeps bounded memory diagnostics | gap open (G-DIA-5) |  |
-| legacy, oversize, partial, unapproved fields never in reports | gap open (G-DIA-6) |  |
-| platform names the OS from a fixed set (×n); this machine | gap open (G-DIA-7) | the mapping for other systems is not tested (only this machine's name, through the sessions) |
+| failed save keeps preview, omits OS error text | gap closed (G-DIA-1) | Closed by diagnostics_vectors "a failed save keeps the preview and omits the OS error" (the fault plan: diagnostics.replace) |
+| repeat counts, ranges, rotation, expiry, owned files only | gap closed (G-DIA-2) | Closed by diagnostics_vectors "repeat counts, ranges, rotation and expiry" (an injected clock; 20,001 repeats, 2,000 rotations, expiry; other files untouched) |
+| disk full and stalled writer never block capture | gap closed (G-DIA-3) | Closed by diagnostics_vectors "a failing writer never blocks capture" (the fault plan: diagnostics.write; storage unavailable, 10,000 captures kept). The stalled-writer timing is not recorded |
+| interrupt during atomic replace keeps the committed snapshot | gap closed (G-DIA-4) | Closed by diagnostics_vectors "an interrupted atomic replace keeps the committed snapshot" (the files a real Python child leaves when it exits at the replace) |
+| abrupt process death categorised on restart (owner_interrupted) | gap closed (G-DIA-8) | Closed by diagnostics_vectors "an abrupt death is categorised on restart" (the files a real Python child leaves when it dies after its first write; owner_interrupted) |
+| writer start failure keeps bounded memory diagnostics | gap closed (G-DIA-5) | Closed by diagnostics_vectors "a writer that cannot start keeps memory diagnostics" (the fault plan: diagnostics.writer_start) |
+| legacy, oversize, partial, unapproved fields never in reports | gap closed (G-DIA-6) | Closed by diagnostics_vectors "legacy, oversize, partial and unapproved fields never enter reports" |
+| platform names the OS from a fixed set (×n); this machine | gap closed (G-DIA-7) | Closed by small_vectors os_names (Python's _platform() for each sys.platform beside Rust's os_name(target_os)) and this machine's name |
 
 ### test_local_diagnostics_owner.py
 
 | Group | Classification | Evidence |
 | --- | --- | --- |
-| owner errors, reports and tool rejections exclude injected content | gap open (G-DIA-10) | the internal-fault reply: run.rs an_internal_fault_has_the_fixed_reply_and_no_diagnostics_list; injected content in reports and tool rejections is not tested |
-| unexpected startup failure prints only "Sylvia GM owner startup failed" | gap open (G-DIA-9) | the printed text is in run.rs but no test reads it |
+| owner errors, reports and tool rejections exclude injected content | gap closed (G-DIA-10) | Closed by session diagnostics-injection (must_not_contain: the private string and the work folder's path are absent from stderr and every kept file). The test's injected internal error needs a monkeypatched dispatch and is not recorded |
+| unexpected startup failure prints only "Sylvia GM owner startup failed" | gap closed (G-DIA-9) | Closed by session startup-failure (record_stderr: exit code 2 and only "Sylvia GM owner startup failed") |
 
 ### test_command_registry.py
 
@@ -509,11 +518,11 @@ that allows a non-archive only under `tests/vectors/`.
 | Group | Classification | Evidence |
 | --- | --- | --- |
 | child environment excludes other logins (CODEX_HOME, no private vars) | covered | sylvia-provider runtime_vectors.json (the Codex child environment, CODEX_HOME) |
-| RPC denies unsolicited host commands | gap open (G-CDX-1) | codex_rpc.rs denies them; no vector sends one |
+| RPC denies unsolicited host commands | gap, moved to lane 4 (G-CDX-1) | codex_rpc.rs denies them; no vector sends one; moved to lane 4 by the manager (deterministic at provider level with its codex_rpc test gate) |
 | RPC errors do not expose server text | covered | chatgpt_vectors accounts "runtime-rejects" (the runtime's "no" is not passed on; Python's sentence is) |
-| boot/initialize observer spans; observer failure does not change the connection | gap open (G-CDX-3) | no vector records the spans or a failing observer |
-| cancel pending RPC collects the child | gap open (G-CDX-4) |  |
-| timed-out connection restarts without stale responses | gap open (G-CDX-2) | the timeout message exists in codex_rpc.rs; no vector times a connection out |
+| boot/initialize observer spans; observer failure does not change the connection | gap, moved to lane 4 (G-CDX-3) | no vector records the spans or a failing observer; moved to lane 4 by the manager (deterministic at provider level with its codex_rpc test gate) |
+| cancel pending RPC collects the child | gap, moved to lane 4 (G-CDX-4) | moved to lane 4 by the manager (deterministic at provider level with its codex_rpc test gate) |
+| timed-out connection restarts without stale responses | gap, moved to lane 4 (G-CDX-2) | the timeout message exists in codex_rpc.rs; no vector times a connection out; moved to lane 4 by the manager (deterministic at provider level with its codex_rpc test gate) |
 | managed login status and logout exclude tokens | covered | chatgpt_vectors accounts "status-signed-in", "login-completes", "logout" |
 | model list explains unsupported capabilities | covered | chatgpt_vectors facts and settings "models" (the text-input reason) |
 | model discovery keeps native efforts | covered | chatgpt_vectors (supported_reasoning_efforts and default_reasoning_effort on each model) |
@@ -956,7 +965,6 @@ Closed in part 3 through the test-only fault plan, except G-FLT-16 (disk full du
 
 G-CHK-4 is closed. G-CHK-1 (a committed WAL left by an unclean exit) is deterministic with a crashed-writer fixture, not yet written. G-CHK-3 (a reparse-point database): Python's test fakes the file attribute; a real one needs a file symbolic link, which Windows allows only with developer mode or admin, so it is not deterministic on the Windows check machine.
 
-- **G-CHK-1**: test_desktop_update_checkpoint.py: committed WAL from an unclean exit retained before restore
 - **G-CHK-3**: test_desktop_update_checkpoint.py: reparse-point database rejected before open (unsafe_checkpoint)
 
 ### G-ADM: the authority owner's own lock during update steps
@@ -987,21 +995,6 @@ Owner faults behind the host are closed by the scripted owner (G-WEB-2, G-WEB-5)
 - **G-WEB-6**: test_webui_upload_bounds.py: cancelled handler keeps uploaded bytes until the owner finishes
 - **G-WEB-7**: test_webui.py: stream reconnect, Stop and a saved manual retry through the host
 
-### G-DIA: local diagnostics
-
-All deterministic, none needs an account: the writer faults (G-DIA-1, 3, 4, 5) by fault points in the diagnostics writer like the update's fault plan; rotation and expiry (G-DIA-2) and unapproved fields (G-DIA-6) with seeded files and times; the OS mapping (G-DIA-7) as vectors; owner_interrupted (G-DIA-8) with a session step that kills the owner, then relaunches; the startup-failure text (G-DIA-9) with a refused launch; injected content (G-DIA-10) with crafted inputs. Not yet written.
-
-- **G-DIA-1**: test_local_diagnostics.py: failed save keeps preview, omits OS error text
-- **G-DIA-10**: test_local_diagnostics_owner.py: owner errors, reports and tool rejections exclude injected content
-- **G-DIA-2**: test_local_diagnostics.py: repeat counts, ranges, rotation, expiry, owned files only
-- **G-DIA-3**: test_local_diagnostics.py: disk full and stalled writer never block capture
-- **G-DIA-4**: test_local_diagnostics.py: interrupt during atomic replace keeps the committed snapshot
-- **G-DIA-5**: test_local_diagnostics.py: writer start failure keeps bounded memory diagnostics
-- **G-DIA-6**: test_local_diagnostics.py: legacy, oversize, partial, unapproved fields never in reports
-- **G-DIA-7**: test_local_diagnostics.py: platform names the OS from a fixed set (×n); this machine
-- **G-DIA-8**: test_local_diagnostics.py: abrupt process death categorised on restart (owner_interrupted)
-- **G-DIA-9**: test_local_diagnostics_owner.py: unexpected startup failure prints only "Sylvia GM owner startup failed"
-
 ### G-STOP: stopping live Builder and provider work
 
 G-STOP-1 and G-STOP-2 are closed. G-STOP-3 needs the Builder held between two segments of one reply; planned with the G-FLT fault plan.
@@ -1013,15 +1006,6 @@ G-STOP-1 and G-STOP-2 are closed. G-STOP-3 needs the Builder held between two se
 G-RSN-2 and G-RSN-3 are left to the Friday installed-app check (see that section). G-RSN-1: the other transports' saved-session projections, not yet recorded.
 
 - **G-RSN-1**: test_provider_session_transport_projection.py: each admitted transport has a safe saved-session projection (×transports ×roles); test_provider_session_transport_projection.py: native Gemini invents no reasoning capability; test_provider_session_transport_projection.py: native Gemini Builder history survives reopen
-
-### G-CDX: the Codex RPC connection
-
-All deterministic at provider level, with a scripted app-server and lane 4's codex_rpc test gate (lane 4's ChatGPT provider harness already plays exit, drop and hold); proposed to move to lane 4.
-
-- **G-CDX-1**: test_pes82_chatgpt_connection.py: RPC denies unsolicited host commands
-- **G-CDX-2**: test_pes82_chatgpt_connection.py: timed-out connection restarts without stale responses
-- **G-CDX-3**: test_pes82_chatgpt_connection.py: boot/initialize observer spans; observer failure does not change the connection
-- **G-CDX-4**: test_pes82_chatgpt_connection.py: cancel pending RPC collects the child
 
 ### G-DRF
 

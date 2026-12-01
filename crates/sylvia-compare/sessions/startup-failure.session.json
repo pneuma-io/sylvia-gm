@@ -1,0 +1,70 @@
+{
+  "name": "startup-failure",
+  "description": "Owner launches that fail before any reply (test_local_diagnostics_owner.py): a desktop update context whose version is not a version, then one whose distribution is a private-looking name. Each ends without a reply, with exit code 2, and the owner's stderr is only \"Sylvia GM owner startup failed\": no traceback, error name, path or envelope.",
+  "record_stderr": true,
+  "seed_files": [
+    {
+      "path": "data/.application-updates/0123456789abcdef0123456789abcdef/attempts/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/prepared-update.json",
+      "json": {
+        "format_version": 2,
+        "current_version": "0.4.1",
+        "version": "0.4.2"
+      }
+    },
+    {
+      "path": "data/.application-updates/0123456789abcdef0123456789abcdef/selected-attempt.json",
+      "json": {
+        "format_version": 1,
+        "attempt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "path": "data/.application-updates/0123456789abcdef0123456789abcdef/manifest.json",
+      "json": {
+        "signed": {
+          "version": "0.4.2"
+        },
+        "key_id": "release-key",
+        "signature": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+Pw=="
+      }
+    },
+    {
+      "path": "data/.application-updates/current.json",
+      "json": {
+        "format_version": 1,
+        "operation_id": "0123456789abcdef0123456789abcdef",
+        "phase": "applying",
+        "version": "0.4.2",
+        "error_code": null
+      }
+    }
+  ],
+  "launch": {
+    "desktop_update_context": {
+      "live": "${app_root}",
+      "data_root": "${data_root}",
+      "version": "not a version",
+      "target": "windows-x86_64",
+      "distribution": "installed"
+    }
+  },
+  "rules": {
+    "volatile_files": [
+      "^diagnostics/"
+    ]
+  },
+  "steps": [
+    {
+      "relaunch": true,
+      "launch": {
+        "desktop_update_context": {
+          "live": "${app_root}",
+          "data_root": "${data_root}",
+          "version": "0.4.1",
+          "target": "windows-x86_64",
+          "distribution": "PrivatePlayer-story-input"
+        }
+      }
+    }
+  ]
+}

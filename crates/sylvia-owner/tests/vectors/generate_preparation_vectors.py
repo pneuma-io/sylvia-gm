@@ -492,6 +492,24 @@ def snapshot(tree, ops, *, storage_compatibility):
         shutil.rmtree(folder)
 
 
+def crashed_wal_files() -> dict[str, bytes]:
+    """The database files a WAL-mode writer leaves when it commits and exits without closing."""
+    import subprocess
+    folder = Path(tempfile.mkdtemp(prefix="sylvia-prep-wal-"))
+    try:
+        database = folder / "authority.sqlite3"
+        database.write_bytes(DATABASE)
+        subprocess.run([sys.executable, "-I", "-c",
+                        "import os,sqlite3,sys; c=sqlite3.connect(sys.argv[1]); "
+                        "c.execute('PRAGMA journal_mode=WAL'); "
+                        "c.execute('CREATE TABLE committed_wal_progress(value TEXT)'); "
+                        "c.execute(\"INSERT INTO committed_wal_progress VALUES ('committed WAL progress')\"); "
+                        "c.commit(); os._exit(0)", str(database)], check=True)
+        return {path.name: path.read_bytes() for path in sorted(folder.iterdir())}
+    finally:
+        shutil.rmtree(folder)
+
+
 def b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode()
 
@@ -839,6 +857,17 @@ def scenarios():
            "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"},
                    {"op": "write", "path": database, "b64": b64(NEWER_DATABASE)}, {"op": "recovery_new"},
                    {"op": "hard_link", "source": "other-owned-empty-file", "link": lock}, restore, {"op": "files"}]}
+
+    # test_desktop_update_checkpoint.py: a WAL committed by a writer that then exited abruptly is
+    # retained byte for byte before the restore. The generator makes the files once: a child process
+    # commits in WAL mode on a copy of the live database and exits without closing.
+    crashed = crashed_wal_files()
+    yield {"name": "fault: a committed WAL from an unclean exit is retained before the restore",
+           "tree": encoded(base_tree()),
+           "ops": [{"op": "new"}, {"op": "prepare"}, {"op": "apply"},
+                   *[{"op": "write", "path": f"app/isolated-data/{name}", "b64": b64(raw)}
+                     for name, raw in crashed.items()],
+                   {"op": "recovery_new"}, {"op": "files"}, restore, {"op": "recovery_inspect"}, {"op": "files"}]}
 
     # Archive checks, each through extract_portable on its own download.
     new = payload(NEW, extra=("licenses/NEW-NOTICE.md",))

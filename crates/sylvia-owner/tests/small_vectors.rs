@@ -189,6 +189,24 @@ fn paths_through_an_alias_are_refused_like_python() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// The diagnostics' fixed OS names, and this machine's.
+#[test]
+fn os_names_are_python_s_fixed_set() {
+    for row in vectors()["os_names"].as_array().unwrap() {
+        if let Some(target) = row["rust"].as_str() {
+            assert_eq!(sylvia_owner::diagnostics::os_name(target), row["os"].as_str().unwrap(), "{row}");
+        }
+    }
+    let named = sylvia_owner::diagnostics::platform()["os"].clone();
+    let expected = match std::env::consts::OS {
+        "windows" => "windows",
+        "linux" => "linux",
+        "macos" => "macos",
+        _ => "other",
+    };
+    assert_eq!(named, json!(expected));
+}
+
 /// `recovery_line(spec)` of the generator.
 fn recovery_line(spec: &J) -> String {
     let pad = "x".repeat(usize::try_from(spec["pad"].as_u64().unwrap()).unwrap());

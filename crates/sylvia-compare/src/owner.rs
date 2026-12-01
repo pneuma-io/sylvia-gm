@@ -22,6 +22,9 @@ pub struct OwnerCommand {
     pub args: Vec<String>,
     /// Extra environment variables.
     pub env: Vec<(String, String)>,
+    /// Append the owner's stderr to this file instead of passing it through (a session's
+    /// `record_stderr`).
+    pub stderr_file: Option<std::path::PathBuf>,
 }
 
 /// What a launch gave: a ready owner, or the owner's refusal and its exit code.
@@ -68,7 +71,16 @@ impl Owner {
             .current_dir(database.parent().ok_or("database path has no parent folder")?)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
+            .stderr(match &command.stderr_file {
+                Some(path) => Stdio::from(
+                    std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(path)
+                        .map_err(|error| format!("could not open {}: {error}", path.display()))?,
+                ),
+                None => Stdio::inherit(),
+            });
         let mut child =
             process.spawn().map_err(|error| format!("could not start {}: {error}", command.program))?;
         let stdin = child.stdin.take().expect("stdin is piped");

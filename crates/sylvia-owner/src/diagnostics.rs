@@ -131,19 +131,21 @@ fn float(value: f64) -> Json {
     serde_json::Number::from_f64(value).map_or(Json::Null, Json::Number)
 }
 
+/// `_OS_NAMES`: the fixed OS name for a Rust `target_os` (`std::env::consts::OS`), as Python
+/// names its `sys.platform` (`win32`, `linux`, `darwin`); anything else is `other`.
+pub fn os_name(target_os: &str) -> &'static str {
+    match target_os {
+        "windows" => "windows",
+        "linux" => "linux",
+        "macos" => "macos",
+        _ => "other",
+    }
+}
+
 /// `_platform()`: a fixed OS name and, on Windows, the numeric OS version.
 pub fn platform() -> Json {
     let mut result = JsonMap::new();
-    let name = if cfg!(windows) {
-        "windows"
-    } else if cfg!(target_os = "linux") {
-        "linux"
-    } else if cfg!(target_os = "macos") {
-        "macos"
-    } else {
-        "other"
-    };
-    result.insert("os".into(), name.into());
+    result.insert("os".into(), os_name(std::env::consts::OS).into());
     #[cfg(windows)]
     {
         let version = windows_version::OsVersion::current();
@@ -312,9 +314,12 @@ impl LocalDiagnostics {
         diagnostics.record("owner_started", Fields::default());
         let (done, finished) = mpsc::channel();
         let shared = Arc::clone(&diagnostics.shared);
-        let started = std::thread::Builder::new().name("local-diagnostics".into()).spawn(move || {
-            writer(&shared);
-            let _ = done.send(());
+        let refused = crate::desktop_update::faults::before("diagnostics.writer_start", None, &shared.path);
+        let started = refused.and_then(|()| {
+            std::thread::Builder::new().name("local-diagnostics".into()).spawn(move || {
+                writer(&shared);
+                let _ = done.send(());
+            })
         });
         match started {
             Ok(_) => *diagnostics.finished.lock().expect("diagnostics lock") = Some(finished),
@@ -555,6 +560,7 @@ impl LocalDiagnostics {
             stream.flush()?;
             stream.sync_all()?;
             drop(stream);
+            crate::desktop_update::faults::before("diagnostics.replace", Some(&path), destination)?;
             std::fs::rename(&path, destination)
         })();
         if let Some(path) = temporary {
@@ -664,6 +670,7 @@ fn snapshot(shared: &Shared) -> (u64, Vec<JsonMap>) {
 
 /// `_write_snapshot(rows)`: flush a replacement, then publish it atomically.
 fn write_snapshot(shared: &Shared, mut rows: Vec<JsonMap>) -> std::io::Result<()> {
+    crate::desktop_update::faults::before("diagnostics.write", None, &shared.path)?;
     let mut data = encode(&rows);
     while data.len() > MAX_SNAPSHOT_BYTES {
         rows.remove(0);
@@ -678,6 +685,7 @@ fn write_snapshot(shared: &Shared, mut rows: Vec<JsonMap>) -> std::io::Result<()
         stream.flush()?;
         stream.sync_all()?;
     }
+    crate::desktop_update::faults::before("diagnostics.replace", Some(&shared.pending_path), &shared.path)?;
     std::fs::rename(&shared.pending_path, &shared.path)?;
     // The prior journal owner's sole backup, never a campaign or audit export.
     match std::fs::remove_file(shared.path.with_file_name("runtime.previous.jsonl")) {
