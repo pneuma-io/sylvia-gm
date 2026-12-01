@@ -53,7 +53,9 @@ done
 # target/faults, which also pins the update's running version to the reference's for the vectors
 # recorded from it.
 echo "== desktop-update vectors (sylvia-owner fault-plan and reference-version, target/faults)"
-cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults   --test preparation_vectors --test helper_vectors --test small_vectors   --test update_vectors --test controller_vectors --test diagnostics_vectors
+cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
+  --test preparation_vectors --test helper_vectors --test small_vectors \
+  --test update_vectors --test controller_vectors --test diagnostics_vectors
 
 # What a release ships, checked from the source: versions, notices, the WebUI inventory, the
 # bundle's resources (docs/rust-port/release-build.md). Needs Python 3.11 or newer; the release
