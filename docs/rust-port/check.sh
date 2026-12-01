@@ -17,6 +17,8 @@ case "$(uname -s)" in
   Linux) platform=linux; exe=""; python="$PWD/.venv/bin/python" ;;
   *) platform=windows; exe=".exe"; python="$(pwd -W 2>/dev/null || pwd)/.venv/Scripts/python.exe" ;;
 esac
+# The checkout as the Python interpreter names it (a Windows path in Git Bash).
+root="$(pwd -W 2>/dev/null || pwd)"
 command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 
 echo "== format"
@@ -36,15 +38,18 @@ cargo build -p sylvia-owner -p sylvia-compare
 if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then
   echo "sylvia-owner enables sylvia-engine's vector-hooks feature"; exit 1
 fi
-# The WebUI host's browser-test hooks (sylvia-owner's `browser-hooks`) are test tooling too.
-if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'browser-hooks'; then
-  echo "the shipped sylvia-owner enables its browser-hooks feature"; exit 1
-fi
-# The desktop update's fault plan (sylvia-owner's `fault-plan`) is test tooling too. Its fault
-# scenarios in the preparation and helper vectors run only in their own build, in target/faults.
-if cargo tree -p sylvia-owner -e features,no-dev | grep -q 'fault-plan'; then
-  echo "the shipped sylvia-owner enables its fault-plan feature"; exit 1
-fi
+# The WebUI host's browser-test hooks (sylvia-owner's `browser-hooks`), the desktop update's
+# fault plan (`fault-plan`) and the fixed provider-session identities (`fixed-ids`) are test
+# tooling too. `-i sylvia-owner` lists the root's own enabled features (its `default`
+# included), which the plain tree leaves out.
+owner_features="$(cargo tree -p sylvia-owner -e features,no-dev -i sylvia-owner)"
+for feature in browser-hooks fault-plan fixed-ids; do
+  if grep -q "feature \"$feature\"" <<<"$owner_features"; then
+    echo "the shipped sylvia-owner enables its $feature feature"; exit 1
+  fi
+done
+# The fault plan's scenarios in the preparation and helper vectors run only in their own build,
+# in target/faults.
 echo "== desktop-update fault scenarios (sylvia-owner fault-plan, target/faults)"
 cargo test -p sylvia-owner --features fault-plan --target-dir target/faults \
   --test preparation_vectors --test helper_vectors --test small_vectors --test diagnostics_vectors
@@ -60,6 +65,12 @@ trap 'rm -rf "${work:?}"' EXIT
 python_owner=(--owner "$python" --arg -B --arg -m --arg sylvia_gm.interfaces.owner_process)
 python_host=(--owner "$python" --arg -B --arg -m --arg sylvia_gm.main)
 is_webui() { grep -q '"webui": true' "$1"; }
+# Sessions that set SYLVIA_GM_FIXED_IDS (the combat sessions, whose initiative follows action
+# identities) run Python's owner through the fixed-identity wrapper, and a Rust owner built with
+# `fixed-ids` in its own target folder, so every other session runs the ordinary build.
+python_fixed=(--owner "$python" --arg -B --arg "$root/crates/sylvia-compare/fixtures/fixed-ids/owner.py")
+fixed_owner="target/fixed-ids/debug/sylvia-gm-owner$exe"
+uses_fixed_ids() { grep -q '"SYLVIA_GM_FIXED_IDS"' "$1"; }
 
 if [ "${1:-}" = "--record-python" ]; then
   echo "== record from the Python owner ($platform)"
@@ -68,6 +79,7 @@ if [ "${1:-}" = "--record-python" ]; then
   for session in "$sessions"/*.session.json; do
     name="$(basename "$session" .session.json)"
     if is_webui "$session"; then python_command=("${python_host[@]}"); else python_command=("${python_owner[@]}"); fi
+    if uses_fixed_ids "$session"; then python_command=("${python_fixed[@]}"); fi
     "$compare" record --session "$session" --out "$work/record-$name" "${python_command[@]}"
     # A reference is only kept if Python reproduces it: anything that varies between two
     # Python runs must be declared in the session's rules first.
@@ -80,6 +92,7 @@ fi
 echo "== Rust owner against the Python recordings ($platform)"
 # Sessions that wait on real timers for minutes run only with SYLVIA_CHECK_SLOW=1.
 slow_sessions=" webui-remote-capacity "
+cargo build -p sylvia-owner --features fixed-ids --bins --target-dir target/fixed-ids
 for session in "$sessions"/*.session.json; do
   name="$(basename "$session" .session.json)"
   if [ "${SYLVIA_CHECK_SLOW:-}" != 1 ] && [[ "$slow_sessions" == *" $name "* ]]; then
@@ -92,6 +105,7 @@ for session in "$sessions"/*.session.json; do
     continue
   fi
   program="$owner"; if is_webui "$session"; then program="$host"; fi
+  if uses_fixed_ids "$session"; then program="$fixed_owner"; fi
   "$compare" check --session "$session" --reference "$reference" --owner "$program" \
     --work "$work/rust-$name" --limit 0 || true
 done

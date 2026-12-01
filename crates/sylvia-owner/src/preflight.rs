@@ -17,7 +17,7 @@ use futures_util::future::BoxFuture;
 use serde_json::{json, Value as Json};
 use std::sync::Arc;
 use sylvia_agent::campaign_memory::{KnowledgeReference, RankReferences};
-use sylvia_agent::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
+use sylvia_agent::provider_session::context::SessionProviderInput;
 use sylvia_agent::provider_session::reads::OpeningReads;
 use sylvia_agent::provider_session::tools::provider_tools;
 use sylvia_agent::session_loop::ProviderControl;
@@ -179,7 +179,7 @@ pub async fn preflight_guided_start(
         Some(plan) => Some(reads.campaign_knowledge_catalog_for_plan(campaign_id, plan).await?),
         None => None,
     };
-    let adapter = ProviderSessionAdapter::new(
+    let adapter = crate::provider_adapter::provider_adapter(
         Arc::clone(&reads) as Arc<dyn OpeningReads>,
         Arc::clone(&preflight_provider) as Arc<dyn Provider>,
         request.owner_id,
