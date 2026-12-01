@@ -1266,7 +1266,8 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_resolved_generation_clears_the_once_only_effort_whatever_its_outcome() {
         let (store, thread, folder) = reasoning_store("cleared");
-        let outcomes: Vec<(&str, fn() -> DispatchResult)> = vec![
+        type Outcome = (&'static str, fn() -> DispatchResult);
+        let outcomes: Vec<Outcome> = vec![
             ("a reply", || Ok(json!({"ok": true}))),
             ("a provider failure", || Err(Failure::Provider(ProviderError::connection("refused", None)))),
             ("a refusal", || Err(sylvia_base::CodedError::rejected("Refused").into())),
