@@ -92,11 +92,8 @@ fn run(case: &J, index: usize) -> J {
     for (relative, raw) in case.get("seed").and_then(J::as_object).into_iter().flatten() {
         let path = folder.join(relative);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(
-            path,
-            sylvia_owner::desktop_update::manifest::b64decode_strict(raw.as_str().unwrap()).unwrap(),
-        )
-        .unwrap();
+        let seeded = sylvia_owner::desktop_update::manifest::b64decode_strict(raw.as_str().unwrap()).unwrap();
+        std::fs::write(path, seed_as_this_version(&seeded)).unwrap();
     }
     let now = Arc::new(Mutex::new(case.get("clock").and_then(J::as_f64).unwrap_or(1_800_000_000.0)));
     let mut instance: Option<LocalDiagnostics> = None;
@@ -255,6 +252,39 @@ mod support_faults {
     }
 }
 
+/// The Python reference's version (`sylvia_gm.__version__`) these vectors were recorded at.
+const REFERENCE_VERSION: &str = "0.4.1";
+
+/// Rows seeded as the reference wrote them, but with this build's version: a seed stands for
+/// rows the running build wrote earlier, which the owner keeps (rows of another version are a
+/// different case). As `sylvia-compare` sends `${owner_version}` where Python's host sent its own.
+fn seed_as_this_version(seeded: &[u8]) -> Vec<u8> {
+    let Ok(text) = std::str::from_utf8(seeded) else { return seeded.to_vec() };
+    let mut text = text.to_owned();
+    for key in ["app_version", "build_version"] {
+        text = text.replace(
+            &format!("\"{key}\":\"{REFERENCE_VERSION}\""),
+            &format!("\"{key}\":\"{}\"", sylvia_owner::diagnostics::VERSION),
+        );
+    }
+    text.into_bytes()
+}
+
+/// This build's product version mapped back to the reference's throughout a case's output. In
+/// these vectors the product version is the only such string (in rows, support reports and their
+/// line-by-line previews), so the vectors keep testing the same behaviour when it moves, as
+/// `sylvia-compare --owner-version` does for the sessions.
+fn map_product_version(value: &mut J) {
+    match value {
+        J::Object(map) => map.values_mut().for_each(map_product_version),
+        J::Array(items) => items.iter_mut().for_each(map_product_version),
+        J::String(text) if text.contains(sylvia_owner::diagnostics::VERSION) => {
+            *text = text.replace(sylvia_owner::diagnostics::VERSION, REFERENCE_VERSION);
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn local_diagnostics_behave_like_python() {
     for (index, case) in vectors()["cases"].as_array().unwrap().iter().enumerate() {
@@ -262,7 +292,8 @@ fn local_diagnostics_behave_like_python() {
         if faulted && !cfg!(feature = "fault-plan") {
             continue;
         }
-        let got = run(case, index);
+        let mut got = run(case, index);
+        map_product_version(&mut got);
         sylvia_base::testing::assert_same_json(&got, &case["recorded"], case["name"].as_str().unwrap());
     }
 }
