@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -214,8 +215,21 @@ def build_owner(repository_root: Path, target_triple: str, link_path: Path | Non
     flags = environment.pop("RUSTFLAGS", "").split()
     flags += [f"--remap-path-prefix={source}={alias}" for source, alias in remaps.items()]
     environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
-    subprocess.run(command, cwd=repository_root, env=environment, check=True)
     target_dir = Path(environment.get("CARGO_TARGET_DIR") or repository_root / "target")
+    # C and C++ compiled by build scripts (ct2rs's cxx bridge on Windows) keep `__FILE__`, which
+    # --remap-path-prefix doesn't reach: MSVC trims the same folders with /d1trimfile, GCC and
+    # Clang with -ffile-prefix-map. CC_SHELL_ESCAPED_FLAGS lets the quoted paths keep their spaces.
+    folders = [target_dir.resolve(), *remaps]
+    if windows:
+        c_flags = [f"/d1trimfile:{folder}\\" for folder in folders]
+    else:
+        c_flags = [f"-ffile-prefix-map={folder}=." for folder in folders]
+    triple = target_triple.replace("-", "_")
+    for name in (f"CFLAGS_{triple}", f"CXXFLAGS_{triple}"):
+        existing = environment.get(name, "").strip()
+        environment[name] = " ".join(filter(None, [existing, *(shlex.quote(flag) for flag in c_flags)]))
+    environment["CC_SHELL_ESCAPED_FLAGS"] = "1"
+    subprocess.run(command, cwd=repository_root, env=environment, check=True)
     built = target_dir / target_triple / "release" / f"sylvia-gm-owner{'.exe' if windows else ''}"
     if not built.is_file() or built.stat().st_size == 0:
         raise RuntimeError(f"cargo did not create {built}")
