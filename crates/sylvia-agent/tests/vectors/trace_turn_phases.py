@@ -317,6 +317,10 @@ class AuditedProvider:
 
     def __init__(self, target: object) -> None:
         object.__setattr__(self, "_target", target)
+        # Each stream opened, in order: whether it ended (normally or by failing).
+        object.__setattr__(self, "_trace_streams", [])
+        # The running turn's control, when the turn tracer set it.
+        object.__setattr__(self, "_trace_control", None)
 
     def __getattr__(self, name: str) -> object:
         value = getattr(object.__getattribute__(self, "_target"), name)
@@ -330,16 +334,27 @@ class AuditedProvider:
                 log({"event": "provider_stream", "messages": plain(messages), "tools": plain(tools),
                      "timeout": timeout, "options": plain(options)})
                 inner = value(messages, tools=tools, timeout=timeout, **options)
+                state = {"ended": False}
+                object.__getattribute__(self, "_trace_streams").append(state)
+
+                control = object.__getattribute__(self, "_trace_control")
 
                 async def chunks():  # type: ignore[no-untyped-def]
                     try:
                         async for chunk in inner:
-                            log({"event": "provider_chunk", "chunk": plain(chunk)})
+                            row = {"event": "provider_chunk", "chunk": plain(chunk)}
+                            if control is not None and control.cancelled:
+                                # The turn's control was cancelled while this stream ran (a
+                                # Stop, or the provider cancelling it): the replay cancels too.
+                                row["cancelled"] = True
+                            log(row)
                             yield chunk
                     except BaseException as error:
+                        state["ended"] = True
                         log({"event": "provider_chunk_error", "class": type(error).__name__,
                              "message": str(error)})
                         raise
+                    state["ended"] = True
                 return chunks()
             return stream
         if name == "generate":
@@ -386,6 +401,12 @@ class Uuids:
 
 _provider_turn_phases.uuid = Uuids()  # type: ignore[assignment]
 _provider_session.uuid = Uuids()  # type: ignore[assignment]
+# The context ledger's record ids and an actor decision's attempt ids come from the turn's own
+# identities in Rust (`ProviderSessionAdapter::ids`), so they are drawn and logged here too.
+from sylvia_gm.agent import _actor_decisions, _context_ledger  # noqa: E402
+
+_context_ledger.uuid = Uuids()  # type: ignore[assignment]
+_actor_decisions.uuid = Uuids()  # type: ignore[assignment]
 from sylvia_gm.agent import _working_context  # noqa: E402
 
 _working_context.uuid4 = Uuids.uuid4  # type: ignore[assignment]
@@ -1702,6 +1723,18 @@ def wrap_campaign_file() -> None:
 TURN = "turn_events"
 
 
+def log_abandoned_streams(audited: object, provider_input: object) -> None:
+    """Each stream the turn left open (`after`: how many of the turn's streams were opened after
+    it), and whether the turn's control was cancelled by then."""
+    if not isinstance(audited, AuditedProvider):
+        return
+    opened = object.__getattribute__(audited, "_trace_streams")
+    for index, state in enumerate(opened):
+        if not state["ended"]:
+            log({"event": "provider_stream_abandoned", "after": len(opened) - 1 - index,
+                 "cancelled": bool(provider_input.control.cancelled)})  # type: ignore[attr-defined]
+
+
 def wrap_turn() -> None:
     from sylvia_gm.agent._session_loop import ProviderEventKind
 
@@ -1717,14 +1750,19 @@ def wrap_turn() -> None:
             provider_input = dataclasses.replace(provider_input, catalog_supplier=logged)
         provider_input = logged_callbacks(provider_input)
         provider = self._provider  # noqa: SLF001
-        self._provider = AuditedProvider(provider)  # noqa: SLF001
+        audited = AuditedProvider(provider)
+        self._provider = audited  # noqa: SLF001
+        object.__setattr__(audited, "_trace_control", provider_input.control)
+        from trace_direct_calls import owner_lacks
         log({"event": "turn_start", "turn_id": turn_id,
+             "owner_lacks": owner_lacks(self._owner),  # noqa: SLF001
              "adapter": getattr(self, "_trace_adapter", None),
              "model": plain(getattr(provider, "model_info", None)),
              "input": dump_input(provider_input)})
         ACTIVE["value"] = True
+        events = original(self, provider_input, turn_id=turn_id)
         try:
-            for event in original(self, provider_input, turn_id=turn_id):
+            for event in events:
                 log({"event": "phase_event", "value": plain(event)})
                 ACTIVE["value"] = False
                 yield event
@@ -1734,12 +1772,20 @@ def wrap_turn() -> None:
                     log({"event": "action_handled",
                          "rejection": plain(feedback.rejection) if feedback is not None else None})
         except BaseException as error:
+            if isinstance(error, GeneratorExit):
+                # The consumer closed the turn: close the turn's own generator now, so what it
+                # does on closing (it releases the provider, reads a receipt, draws ids) is the
+                # turn's and is traced, as in production.
+                ACTIVE["value"] = True
+                events.close()
             ACTIVE["value"] = False
+            log_abandoned_streams(audited, provider_input)
             log({"event": "turn_end", "raised": refusal_fields(error)})
             raise
         finally:
             ACTIVE["value"] = False
             self._provider = provider  # noqa: SLF001
+        log_abandoned_streams(audited, provider_input)
         log({"event": "turn_end"})
 
     _provider_session.ProviderSessionAdapter._turn_events = traced  # noqa: SLF001

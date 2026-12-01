@@ -58,6 +58,17 @@ pub struct Session {
     /// packages, which takes the Python owner well over a minute.
     #[serde(default = "default_ready_timeout")]
     pub ready_timeout_s: u64,
+    /// Owner sessions: record the owner's stderr, as its lines, in the recording's `stderr` (for
+    /// the startup failure's fixed text). Off by default, so other recordings are unchanged.
+    #[serde(default)]
+    pub record_stderr: bool,
+    /// Owner sessions: strings that must reach nothing the owner kept or printed. After the
+    /// session, the owner's stderr and every file under the work folder (diagnostics, saved
+    /// reports, the database) are searched for each (as is and JSON-escaped; placeholders filled
+    /// in); the recording's `must_not_contain` says `absent` or `present` for each. Replies are not
+    /// searched: a refusal may name what the caller sent, as Python's does.
+    #[serde(default)]
+    pub must_not_contain: Vec<String>,
     /// Regular expressions for tables recorded as a row count and one hash of their rows
     /// instead of every row. Use it for bulk content another session already records in
     /// full (the installed packages), and only for tables without run-specific values.
@@ -330,6 +341,10 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
         }
     }
     apply_session_env(&session.env, &mut command)?;
+    let stderr_file = work.join("owner-stderr.txt");
+    if session.record_stderr {
+        command.stderr_file = Some(stderr_file.clone());
+    }
     let command = &command;
 
     let standin = if session.standin {
@@ -376,6 +391,44 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
     recording.insert("ready".into(), ready);
     recording.insert("steps".into(), Json::Array(steps));
     recording.insert("exit_code".into(), exit_code.map_or(Json::Null, Json::from));
+    if session.record_stderr {
+        let text = std::fs::read_to_string(&stderr_file).unwrap_or_default();
+        recording.insert(
+            "stderr".into(),
+            Json::Array(text.lines().map(|line| Json::String(line.into())).collect()),
+        );
+    }
+    if !session.must_not_contain.is_empty() {
+        let mut haystack: Vec<u8> = Vec::new();
+        if let Some(stderr) = recording.get("stderr") {
+            haystack.extend_from_slice(stderr.to_string().as_bytes());
+        }
+        let mut pending = vec![work.clone()];
+        while let Some(folder) = pending.pop() {
+            for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else if path != stderr_file || session.record_stderr {
+                    haystack.extend_from_slice(&std::fs::read(&path).unwrap_or_default());
+                }
+            }
+        }
+        let found = |needle: &[u8]| {
+            !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
+        };
+        let mut verdicts = JsonMap::new();
+        for text in &session.must_not_contain {
+            // Placeholders (such as `${work}`) are filled in; the verdict keeps the template.
+            let needle = substitute(&Json::String(text.clone()), &variables)?;
+            let needle = needle.as_str().unwrap_or_default().to_owned();
+            let escaped = Json::String(needle.clone()).to_string();
+            let escaped = &escaped[1..escaped.len() - 1];
+            let present = found(needle.as_bytes()) || found(escaped.as_bytes());
+            verdicts.insert(text.clone(), if present { "present" } else { "absent" }.into());
+        }
+        recording.insert("must_not_contain".into(), Json::Object(verdicts));
+    }
     recording.insert("model_requests".into(), Json::Array(model_requests));
     let mut dumped = if database.exists() { dbdump::dump(&database)? } else { Json::Null };
     summarise_tables(&mut dumped, &session.summarise_tables)?;
@@ -1032,6 +1085,7 @@ mod tests {
             program: "owner".into(),
             args: Vec::new(),
             env: vec![("HOME".into(), "h".into())],
+            stderr_file: None,
             version: String::new(),
         };
         apply_session_env(&session.env, &mut command).unwrap();
@@ -1066,6 +1120,7 @@ mod tests {
             program: "owner".into(),
             args: Vec::new(),
             env: vec![("FLAG".into(), "cli".into())],
+            stderr_file: None,
             version: String::new(),
         };
         for (env, message) in [

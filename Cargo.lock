@@ -2856,6 +2856,7 @@ name = "sylvia-agent"
 version = "0.4.2"
 dependencies = [
  "fancy-regex",
+ "flate2",
  "futures-util",
  "getrandom 0.2.17",
  "hex",

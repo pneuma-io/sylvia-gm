@@ -183,6 +183,36 @@ def owner_outcomes():
     ]
 
 
+def navigation_authority(count: int) -> dict:
+    """`test_builder_source_navigation.py`'s `source_tool(count)`: that many Setting sources."""
+    paths = [f"lore/place-{i:04d}.md" for i in range(count)]
+    return {**AUTHORITY, "setting_paths": paths, "setting_files": dict.fromkeys(paths, "# Selected source")}
+
+
+def navigation_cases() -> list[dict]:
+    """Python test audit (lane 4): `test_builder_source_navigation.py`'s calls, on its catalogs."""
+    source = "inspect_campaign_sources"
+    invalid = [{"offset": -1}, {"offset": True}, {"offset": "0"}, {"offset": 9999}, {"limit": 0},
+               {"limit": -1}, {"limit": True}, {"limit": "10"}, {"limit": 513}]
+    base = {"tool": "plan", "deferred": False, "publisher": None, "checker": None, "files": {}}
+    return [
+        {**base, "authority": navigation_authority(520), "calls": [
+            [source, {"action": "list"}], [source, {"action": "list", "offset": 512}],
+            [source, {"action": "list", "query": "place-051", "offset": 512}],
+            *([source, {"action": "list", "query": "PLACE-051", "offset": offset, "limit": 3}]
+              for offset in (0, 3, 6, 9)),
+            *([source, {"action": "list", **page}] for page in invalid),
+            [source, {"action": "list", "offset": 512, "limit": 1}],
+            [source, {"action": "read", "path": "setting/lore/place-0509.md"}],
+            [source, {"action": "read", "path": "setting/lore/place-0519.md"}]]},
+        {**base, "authority": navigation_authority(2), "calls": [
+            [source, {"action": "list", "query": "absent"}], [source, {"action": "list", "offset": 5}]]},
+        {**base, "authority": navigation_authority(1), "calls": [
+            [source, {"action": "read", "path": "setting/lore/place-0000.md", "offset": 0}],
+            [source, {"action": "read", "path": "setting/lore/place-0000.md", "limit": 5}]]},
+    ]
+
+
 def cases():
     publisher_outcomes = [
         {"raise": {"class": "CommandRejected", "message": "Plan invalid because " + "a" * 300, "code": "x",
@@ -192,7 +222,7 @@ def cases():
         {"raise": {"class": "StaleRevision", "message": "old"}},
         "published", "published-without-artifact",
     ]
-    return [
+    return navigation_cases() + [
         {"tool": "plan", "authority": AUTHORITY, "deferred": False, "publisher": None, "checker": None,
          "files": {}, "calls": plan_calls() + [["publish_campaign_plan", {}]]},
         {"tool": "plan", "authority": AUTHORITY, "deferred": False, "publisher": None, "checker": None,

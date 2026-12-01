@@ -564,6 +564,97 @@
    }
   },
   {
+   "name": "session_provider_changed",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET provider_id = 'tampered-provider' WHERE session_id = 'builder-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_model_changed",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET model_id = 'tampered-model' WHERE session_id = 'dm-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_status_changed",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET status = 'completed' WHERE session_id = 'builder-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_role_changed",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET role = 'dm' WHERE session_id = 'builder-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_parent_self",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET parent_session_id = 'builder-2' WHERE session_id = 'builder-2'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_skill_changed",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET selected_skill = 'BUILD RULESET' WHERE session_id = 'builder-1'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
+   "name": "session_campaign_changed",
+   "base": "story",
+   "sql": [
+    "PRAGMA ignore_check_constraints = ON",
+    "UPDATE agent_sessions SET campaign_id = 'campaign-story' WHERE session_id = 'builder-2'"
+   ],
+   "outcome": {
+    "error": "SchemaIdentityError",
+    "code": "schema_identity_mismatch",
+    "message": "Saved campaign records failed an integrity check"
+   }
+  },
+  {
    "name": "plan_revision_gap",
    "base": "story",
    "sql": [

@@ -14,6 +14,8 @@ Run with the snapshot's own interpreter, from the repository root:
   test_desktop_update_drafts.py patches it) keeps the previous snapshot.
 - `path_safety`: `ensure_directory` and `_copy` through a real directory alias (a junction on
   Windows), a nested owned folder twice, and a relative path (test_desktop_update_path_safety.py).
+- `os_names`: `_local_diagnostics._platform()["os"]` for each `sys.platform` of
+  test_local_diagnostics.py, beside the Rust `target_os` that stands for it (none for cygwin).
 - `recovery_reads`: `recovery_service._read` on request lines built from a recipe (padding,
   shape, newline), around its 64 KiB bound (test_desktop_update_recovery_service.py: the size is
   bounded before JSON decode).
@@ -159,6 +161,22 @@ def path_safety():
     return cases
 
 
+def os_names():
+    from sylvia_gm.interfaces import _local_diagnostics as local
+    pairs = [("win32", "windows"), ("linux", "linux"), ("darwin", "macos"), ("freebsd14", "freebsd"),
+             ("cygwin", None)]
+    saved = local.sys.platform
+    rows = []
+    try:
+        for python, rust in pairs:
+            local.sys.platform = python
+            name = local._platform()["os"]
+            rows.append({"python": python, "rust": rust, "os": name})
+    finally:
+        local.sys.platform = saved
+    return rows
+
+
 def recovery_line(spec):
     """A request line from a recipe; tests/small_vectors.rs builds the same."""
     pad = "x" * spec["pad"]
@@ -190,6 +208,7 @@ def main() -> None:
         "recovery_reads": list(recovery_read_cases()),
         "draft_write_fault": draft_write_fault(),
         "path_safety": path_safety(),
+        "os_names": os_names(),
         "phases": {
             "persistent": sorted(phase.value for phase in storage.PHASES),
             "empty_terminal": sorted(phase.value for phase in storage.EMPTY_TERMINAL_PHASES),

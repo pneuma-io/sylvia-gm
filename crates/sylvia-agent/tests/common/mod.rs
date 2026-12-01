@@ -61,21 +61,32 @@ pub fn strings(value: &J) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// A text field a test's stand-in record may leave out (the Python test-suite audit replays
+/// turns over the tests' own owners, whose records hold only what Python's code reads): its
+/// placeholder then. Every real recording carries the field.
+pub fn stand_in_text(value: &J, key: &str, placeholder: &str) -> String {
+    match value.get(key) {
+        Some(field) => field.as_str().unwrap().to_owned(),
+        None => placeholder.to_owned(),
+    }
+}
+
 pub fn session_record(value: &J) -> SessionRecord {
+    // A test's stand-in session may hold only what Python reads (its campaign).
     SessionRecord::new(SessionRecordFields {
-        session_id: value["session_id"].as_str().unwrap().into(),
+        session_id: stand_in_text(value, "session_id", "stand-in-session"),
         campaign_id: opt(&value["campaign_id"]),
-        role: WriterRole::parse(value["role"].as_str().unwrap()).unwrap(),
-        provider_id: value["provider_id"].as_str().unwrap().into(),
-        model_id: value["model_id"].as_str().unwrap().into(),
-        status: SessionStatus::parse(value["status"].as_str().unwrap()).unwrap(),
+        role: WriterRole::parse(&stand_in_text(value, "role", "dm")).unwrap(),
+        provider_id: stand_in_text(value, "provider_id", "stand-in"),
+        model_id: stand_in_text(value, "model_id", "stand-in"),
+        status: SessionStatus::parse(&stand_in_text(value, "status", "active")).unwrap(),
         parent_session_id: opt(&value["parent_session_id"]),
         selected_skill: opt(&value["selected_skill"]),
         scope: strings(&value["scope"]),
         reasoning_effort: opt(&value["reasoning_effort"]),
         reasoning_effort_once: opt(&value["reasoning_effort_once"]),
     })
-    .expect("a valid recorded session")
+    .unwrap_or_else(|error| panic!("a valid recorded session: {error:?} in {value}"))
 }
 
 pub fn session_message(message: &J) -> SessionMessage {
@@ -93,21 +104,33 @@ pub fn session_message(message: &J) -> SessionMessage {
 pub fn session_context(value: &J) -> SessionContext {
     SessionContext {
         session: session_record(&value["session"]),
-        messages: value["messages"].as_array().unwrap().iter().map(session_message).collect(),
+        messages: value["messages"]
+            .as_array()
+            .map(|messages| messages.iter().map(session_message).collect())
+            .unwrap_or_default(),
     }
 }
 
 pub fn participant(value: &J) -> Participant {
+    // A test's stand-in participant may hold only its identity, kind and data.
+    let stand_in = value.get("package_id").is_none();
+    let identity = |key: &str, placeholder: &str| {
+        if stand_in {
+            opt(&value[key]).or_else(|| Some(placeholder.to_owned()))
+        } else {
+            opt(&value[key])
+        }
+    };
     Participant::new(ParticipantFields {
         participant_id: value["participant_id"].as_str().unwrap().into(),
         kind: value["kind"].as_str().unwrap().into(),
-        package_id: value["package_id"].as_str().unwrap().into(),
-        package_version: value["package_version"].as_str().unwrap().into(),
+        package_id: stand_in_text(value, "package_id", "stand-in.package"),
+        package_version: stand_in_text(value, "package_version", "1"),
         data: map(&value["data"]),
-        package_sha256: opt(&value["package_sha256"]),
-        schema_id: opt(&value["schema_id"]),
-        schema_sha256: opt(&value["schema_sha256"]),
-        validation_status: value["validation_status"].as_str().unwrap().into(),
+        package_sha256: identity("package_sha256", &"0".repeat(64)),
+        schema_id: identity("schema_id", "stand-in.schema"),
+        schema_sha256: identity("schema_sha256", &"0".repeat(64)),
+        validation_status: stand_in_text(value, "validation_status", "validated"),
         adaptation_id: opt(&value["adaptation_id"]),
     })
     .expect("a valid recorded participant")
@@ -160,8 +183,8 @@ pub fn campaign_state(value: &J) -> CampaignState {
     CampaignState {
         campaign_id: value["campaign_id"].as_str().unwrap().into(),
         display_name: value["display_name"].as_str().unwrap().into(),
-        lifecycle: LifecycleState::parse(value["lifecycle"].as_str().unwrap()).unwrap(),
-        writer: WriterRole::parse(value["writer"].as_str().unwrap()).unwrap(),
+        lifecycle: LifecycleState::parse(&stand_in_text(value, "lifecycle", "active")).unwrap(),
+        writer: WriterRole::parse(&stand_in_text(value, "writer", "dm")).unwrap(),
         revision: value["revision"].as_i64().unwrap(),
         package_lock: package_lock(&value["package_lock"]),
         state: map(&value["state"]),
@@ -183,22 +206,23 @@ pub fn continuity(value: &J) -> CampaignContinuityView {
 }
 
 pub fn continuity_record(value: &J) -> CampaignContinuityRecord {
+    // A test's stand-in record may hold only what Python reads.
     CampaignContinuityRecord {
-        entry_id: value["entry_id"].as_str().unwrap().into(),
-        record_id: value["record_id"].as_str().unwrap().into(),
-        kind: value["kind"].as_str().unwrap().into(),
-        status: value["status"].as_str().unwrap().into(),
-        payload: map(&value["payload"]),
+        entry_id: stand_in_text(value, "entry_id", "stand-in-entry"),
+        record_id: stand_in_text(value, "record_id", "stand-in-record"),
+        kind: stand_in_text(value, "kind", "fact"),
+        status: stand_in_text(value, "status", "active"),
+        payload: value["payload"].as_object().cloned().unwrap_or_default(),
         basis_message_ids: strings(&value["basis_message_ids"]),
-        admitted_revision: value["admitted_revision"].as_i64().unwrap(),
+        admitted_revision: value["admitted_revision"].as_i64().unwrap_or_default(),
         operation_id: opt(&value["operation_id"]),
     }
 }
 
 pub fn turns(value: &J) -> Vec<(String, TurnStatus)> {
-    value
-        .as_object()
-        .unwrap()
+    // A test's stand-in snapshot may have no turns.
+    let Some(turns) = value.as_object() else { return Vec::new() };
+    turns
         .iter()
         .filter(|(key, _)| *key != "__class__")
         .map(|(key, status)| (key.clone(), TurnStatus::parse(status.as_str().unwrap()).unwrap()))
@@ -253,17 +277,18 @@ pub fn snapshot(value: &J) -> CampaignSnapshot {
 }
 
 pub fn construction_basis(value: &J) -> CampaignConstructionBasis {
+    // A test's stand-in basis may hold only what Python reads (its input and plan).
     CampaignConstructionBasis {
-        campaign_id: value["campaign_id"].as_str().unwrap().into(),
-        display_name: value["display_name"].as_str().unwrap().into(),
-        lane: value["lane"].as_str().unwrap().into(),
-        canonical_input: map(&value["canonical_input"]),
+        campaign_id: stand_in_text(value, "campaign_id", "stand-in-campaign"),
+        display_name: stand_in_text(value, "display_name", "Stand-in campaign"),
+        lane: stand_in_text(value, "lane", "guided"),
+        canonical_input: value["canonical_input"].as_object().cloned().unwrap_or_default(),
         canonical_plan: value["canonical_plan"].as_object().cloned(),
-        authority_turn_id: value["authority_turn_id"].as_str().unwrap().into(),
-        package_lock_id: value["package_lock_id"].as_str().unwrap().into(),
+        authority_turn_id: stand_in_text(value, "authority_turn_id", "stand-in-turn"),
+        package_lock_id: stand_in_text(value, "package_lock_id", "stand-in-lock"),
         package_candidate_id: opt(&value["package_candidate_id"]),
-        builder_session_id: value["builder_session_id"].as_str().unwrap().into(),
-        begin_revision: value["begin_revision"].as_i64().unwrap(),
+        builder_session_id: stand_in_text(value, "builder_session_id", "stand-in-builder"),
+        begin_revision: value["begin_revision"].as_i64().unwrap_or_default(),
         completion_revision: value["completion_revision"].as_i64(),
         canonical_representation_sha256: opt(&value["canonical_representation_sha256"]),
     }
@@ -312,12 +337,13 @@ pub fn tool(value: &J) -> ModelMechanicsTool {
 pub fn lock_record(value: &J) -> PackageLockRecord {
     PackageLockRecord {
         lock_id: value["lock_id"].as_str().unwrap().into(),
-        campaign_id: value["campaign_id"].as_str().unwrap().into(),
-        closure_sha256: value["closure_sha256"].as_str().unwrap().into(),
+        campaign_id: stand_in_text(value, "campaign_id", "stand-in.campaign"),
+        closure_sha256: stand_in_text(value, "closure_sha256", &"0".repeat(64)),
         package_lock: package_lock(&value["package_lock"]),
-        availability: PackageLockAvailability::parse(value["availability"].as_str().unwrap()).unwrap(),
+        availability: PackageLockAvailability::parse(&stand_in_text(value, "availability", "available"))
+            .unwrap(),
         predecessor_lock_id: opt(&value["predecessor_lock_id"]),
-        created_revision: value["created_revision"].as_i64().unwrap(),
+        created_revision: value["created_revision"].as_i64().unwrap_or_default(),
     }
 }
 
@@ -344,13 +370,57 @@ pub struct Recorded {
     /// The recording ran on a fixed activity clock: Rust's `activity_timing` durations are read
     /// as 0 ms before the arguments are compared.
     pub fixed_timing: bool,
+    /// The `cancel` handles the loop gave this owner, in order: a recorded call that invoked one
+    /// (`callbacks`, numbered from 1) invokes it again.
+    pub cancels: Mutex<Vec<std::sync::Arc<dyn Fn() + Send + Sync>>>,
+    /// The calls answered so far, by name, for a failure's context.
+    pub trail: Mutex<Vec<String>>,
+    /// The caller now running (a session loop's call: its run, or a Stop made inside it) when
+    /// the recording names each call's caller (`actor`): each caller is answered from its own
+    /// calls, in their order, as Python's ran on their own threads.
+    pub actor: Mutex<Option<J>>,
+    /// The sessions Rust has read whole (`session_context`): a pure read whose timing differs
+    /// (see [`Recorded::next_read`]).
+    pub sessions_read: Mutex<Vec<J>>,
+    /// Each session's last recorded `session_context` read, for a Rust read Python did not make.
+    pub session_answers: Mutex<Vec<(J, J)>>,
+    /// The probed owner methods the test's stand-in owner lacked (`owner_lacks`): Python took
+    /// its path without them, so Rust's call is answered that way and consumes no read.
+    pub lacks: Vec<String>,
 }
 
 impl Recorded {
     /// The `call` events of a recording.
     pub fn new(events: &[J]) -> Self {
         let reads = events.iter().filter(|event| event["event"] == "call").cloned().collect();
-        Self { reads: Mutex::new(reads), failures: Mutex::default(), fixed_timing: false }
+        Self::from_reads(reads)
+    }
+
+    /// The given reads, already the `call` rows, answered in order.
+    pub fn from_reads(reads: Vec<J>) -> Self {
+        Self {
+            reads: Mutex::new(reads),
+            failures: Mutex::default(),
+            fixed_timing: false,
+            cancels: Mutex::default(),
+            trail: Mutex::default(),
+            actor: Mutex::default(),
+            sessions_read: Mutex::default(),
+            session_answers: Mutex::default(),
+            lacks: Vec::new(),
+        }
+    }
+
+    /// The same owner, lacking the methods a recorded `owner_lacks` names.
+    pub fn lacking(mut self, lacks: &J) -> Self {
+        self.lacks =
+            lacks.as_array().into_iter().flatten().filter_map(J::as_str).map(str::to_owned).collect();
+        self
+    }
+
+    /// The stand-in owner had no `name`.
+    fn lacks(&self, name: &str) -> bool {
+        self.lacks.iter().any(|lacked| lacked == name)
     }
 
     /// The `call` events of a recording made on a fixed activity clock.
@@ -358,19 +428,92 @@ impl Recorded {
         Self { fixed_timing: true, ..Self::new(events) }
     }
 
-    pub fn next(&self, name: &str, mut args: J) -> J {
+    pub fn next(&self, name: &str, args: J) -> J {
+        self.next_read(name, args)["result"].clone()
+    }
+
+    /// The next recorded call, whole (its result, what it raised, its inner steps), checked
+    /// against `name` and `args`.
+    pub fn next_read(&self, name: &str, mut args: J) -> J {
+        if std::env::var_os("AUDIT_RUST_CALLS").is_some() {
+            // Each owner call Rust makes, as it makes it (with an append's message id).
+            let detail = if name == "append_agent_message" { args[1].to_string() } else { String::new() };
+            eprintln!("RUST CALL {name} {detail}");
+        }
         if self.fixed_timing {
             zero_activity_durations(&mut args);
         }
         let mut reads = self.reads.lock().unwrap();
-        assert!(!reads.is_empty(), "Rust made an extra call: {name} {args}");
-        let read = reads.remove(0);
+        let actor = self.actor.lock().unwrap().clone();
+        let mine = |read: &J| actor.as_ref().is_none_or(|actor| read.get("actor") == Some(actor));
+        // Differences row 56: the context ledger reads the saved session (`session_context`)
+        // once before it plans each request; Python reads it lazily inside a plan, only when a
+        // journal starts. The read is pure, so it is matched by its session: Rust's read takes
+        // Python's next read of that session; with none pending, the session's last recorded
+        // read answers it (its records are then unused); Python's repeated reads of a session
+        // Rust has read are passed over.
+        let session_read = |read: &J| read["name"] == "session_context";
+        if name == "session_context" {
+            let pending =
+                reads.iter().position(|read| mine(read) && session_read(read) && read["args"] == args);
+            let next = reads.iter().position(&mine);
+            if let Some(at) = pending.filter(|_| pending != next) {
+                let read = reads.remove(at);
+                self.sessions_read.lock().unwrap().push(args.clone());
+                self.session_answers.lock().unwrap().push((args.clone(), read.clone()));
+                self.trail.lock().unwrap().push(name.to_owned());
+                return read;
+            }
+            if pending.is_none() {
+                let answers = self.session_answers.lock().unwrap();
+                if let Some((_, read)) = answers.iter().rev().find(|(session, _)| *session == args) {
+                    self.trail.lock().unwrap().push(name.to_owned());
+                    return read.clone();
+                }
+            }
+            self.sessions_read.lock().unwrap().push(args.clone());
+        } else {
+            let read_already = self.sessions_read.lock().unwrap().clone();
+            while let Some(at) = reads.iter().position(&mine) {
+                if session_read(&reads[at]) && read_already.contains(&reads[at]["args"]) {
+                    reads.remove(at);
+                } else {
+                    break;
+                }
+            }
+        }
+        let position = match &actor {
+            // The caller's own next call.
+            Some(actor) => reads.iter().position(|read| read.get("actor") == Some(actor)),
+            None => (!reads.is_empty()).then_some(0),
+        };
+        let Some(position) = position else {
+            panic!("Rust made an extra call: {name} {args} (caller {actor:?})")
+        };
+        let read = reads.remove(position);
+        if read["name"] == "session_context" {
+            self.session_answers.lock().unwrap().push((read["args"].clone(), read.clone()));
+        }
         // A different call would be answered with another call's result: stop here.
-        assert_eq!(read["name"].as_str(), Some(name), "Rust's next call differs from Python's");
+        let trail = self.trail.lock().unwrap().clone();
+        assert_eq!(
+            read["name"].as_str(),
+            Some(name),
+            "Rust's next call differs from Python's after {} calls (last: {:?}); Rust's arguments {args}",
+            trail.len(),
+            // `AUDIT_FULL_TRAIL=1` shows every call answered so far.
+            &trail[if std::env::var_os("AUDIT_FULL_TRAIL").is_some() {
+                0
+            } else {
+                trail.len().saturating_sub(4)
+            }..]
+        );
+        self.trail.lock().unwrap().push(name.to_owned());
         let mut recorded = read["args"].as_array().cloned().unwrap_or_default();
         recorded.extend(read["kwargs"].as_object().into_iter().flat_map(|kwargs| kwargs.values().cloned()));
+        // The tracer's `__class__` markers are its own metadata; the values are compared.
         if read["name"].as_str() != Some(name)
-            || json_difference(&args, &J::Array(recorded.clone())).is_some()
+            || json_difference(&unmarked(&args), &unmarked(&J::Array(recorded.clone()))).is_some()
         {
             self.failures.lock().unwrap().push(format!(
                 "call differs: Python {}({}), Rust {name}({args})",
@@ -378,7 +521,16 @@ impl Recorded {
                 J::Array(recorded)
             ));
         }
-        read["result"].clone()
+        drop(reads);
+        // The `cancel` handles Python's owner invoked during this call.
+        if let Some(callbacks) = read.get("callbacks").and_then(J::as_array) {
+            let cancels = self.cancels.lock().unwrap().clone();
+            for number in callbacks {
+                let index = usize::try_from(number.as_u64().unwrap() - 1).unwrap();
+                (cancels.get(index).expect("the owner invoked a handle Rust's loop never gave it"))();
+            }
+        }
+        read
     }
 
     /// The next call's result, or the refusal Python's call raised.
@@ -398,12 +550,45 @@ impl Recorded {
         }
     }
 
+    /// The next call's answer, or the refusal Python's owner raised, rebuilt in its class.
+    pub fn outcome(&self, name: &str, args: J) -> Result<J, AuthorityFailure> {
+        let read = self.next_read(name, args);
+        match read.get("raised") {
+            Some(raised) => Err(recorded_failure(raised)),
+            None => Ok(read["result"].clone()),
+        }
+    }
+
     /// Every recorded call was made, and each as Python made it.
     pub fn check(&self, name: &str) {
         let failures = self.failures.lock().unwrap().clone();
         assert!(failures.is_empty(), "{name}: {}", failures.join("\n"));
-        let left = self.reads.lock().unwrap().clone();
+        // Differences row 56: Python's later reads of a session Rust has already read are passed
+        // over, the last ones too.
+        let read_already = self.sessions_read.lock().unwrap().clone();
+        let left: Vec<J> = self
+            .reads
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|read| !(read["name"] == "session_context" && read_already.contains(&read["args"])))
+            .cloned()
+            .collect();
         assert!(left.is_empty(), "{name}: Rust made fewer calls than Python; next {}", left[0]);
+    }
+}
+
+/// `value` without the tracer's `__class__` markers.
+pub fn unmarked(value: &J) -> J {
+    match value {
+        J::Object(map) => J::Object(
+            map.iter()
+                .filter(|(key, _)| *key != "__class__")
+                .map(|(key, item)| (key.clone(), unmarked(item)))
+                .collect(),
+        ),
+        J::Array(items) => J::Array(items.iter().map(unmarked).collect()),
+        other => other.clone(),
     }
 }
 
@@ -433,6 +618,89 @@ fn zero_activity_durations(value: &mut J) {
 /// A session-loop owner call no recorded phase makes.
 fn loop_call<'a, T: Send + 'a>(name: &'static str) -> BoxFuture<'a, Result<T, AuthorityFailure>> {
     Box::pin(async move { panic!("no recorded phase reaches the session loop's {name}") })
+}
+
+/// The owner's Retry stream, answering the narrator's emissions from the recorded ones.
+struct RetryStreamReplay {
+    emits: std::collections::VecDeque<J>,
+}
+
+impl sylvia_agent::session_loop::campaign::NarrationStream for RetryStreamReplay {
+    fn emit<'a>(
+        &'a mut self,
+        channel: ProseChannel,
+        token: &'a str,
+        response_blocks: Option<Vec<JsonMap>>,
+    ) -> BoxFuture<'a, CodedResult<()>> {
+        let step = self.emits.pop_front().expect("Rust's narrator emitted more than Python's");
+        assert_eq!(step["channel"], channel.as_str(), "the emitted channel");
+        assert_eq!(step["token"], token, "the emitted token");
+        let blocks = response_blocks.map(|blocks| J::Array(blocks.into_iter().map(J::Object).collect()));
+        assert_eq!(step["response_blocks"], blocks.unwrap_or(J::Null), "the emitted response blocks");
+        let outcome = match step.get("raised") {
+            Some(raised) => Err(sylvia_base::CodedError::new(
+                raised["code"].as_str().unwrap_or("internal_error"),
+                raised["message"].as_str().unwrap_or(""),
+            )
+            .with_error_type("CommandRejected")),
+            None => Ok(()),
+        };
+        Box::pin(async move { outcome })
+    }
+}
+
+/// A session failure's Python class and message.
+pub fn session_failure_fields(error: &sylvia_agent::session_loop::SessionFailure) -> J {
+    use sylvia_agent::provider_turn::TurnFailure;
+    use sylvia_agent::session_loop::SessionFailure;
+    match error {
+        SessionFailure::Turn(TurnFailure::Coded(error)) => serde_json::json!({
+            "class": error.error_type.unwrap_or("CommandRejected"), "message": error.message,
+        }),
+        SessionFailure::Turn(TurnFailure::Provider(error)) => serde_json::json!({
+            "class": error.kind.class_name(), "message": error.message,
+        }),
+        SessionFailure::AgentLoop { message, .. } => {
+            serde_json::json!({"class": "AgentLoopError", "message": message})
+        }
+    }
+}
+
+/// A recorded `RetryNarrationInput`.
+pub fn retry_input(value: &J) -> sylvia_domain::authority::RetryNarrationInput {
+    sylvia_domain::authority::RetryNarrationInput {
+        campaign_id: value["campaign_id"].as_str().unwrap().to_owned(),
+        interruption_id: value["interruption_id"].as_str().unwrap().to_owned(),
+        retry_id: value["retry_id"].as_str().unwrap().to_owned(),
+        failed_attempt_id: value["failed_attempt_id"].as_str().unwrap().to_owned(),
+        canonical_high_water: value["canonical_high_water"].as_i64().unwrap(),
+        turn_id: value["turn_id"].as_str().unwrap().to_owned(),
+        action_receipt: (!value["action_receipt"].is_null())
+            .then(|| replay::action_receipt(&value["action_receipt"])),
+    }
+}
+
+/// A recorded `ManualRetryResult`.
+pub fn manual_retry_result(value: &J) -> sylvia_domain::authority::ManualRetryResult {
+    sylvia_domain::authority::ManualRetryResult {
+        input: retry_input(&value["input"]),
+        canonical: value["canonical"].as_array().unwrap().iter().map(canonical_event).collect(),
+        replayed: value["replayed"].as_bool().unwrap(),
+    }
+}
+
+/// A recorded `PlayerProjection`.
+pub fn player_projection(value: &J) -> sylvia_domain::authority::PlayerProjection {
+    sylvia_domain::authority::PlayerProjection {
+        kind: sylvia_domain::authority::PlayerProjectionKind::parse(value["kind"].as_str().unwrap()).unwrap(),
+        sequence: value["sequence"].as_i64(),
+        text: opt(&value["text"]),
+        safe_payload: value["safe_payload"].as_object().cloned().unwrap_or_default(),
+        collapsed_by_default: value["collapsed_by_default"].as_bool().unwrap_or(false),
+        provisional: value["provisional"].as_bool().unwrap_or(false),
+        action_id: opt(&value["action_id"]),
+        attempt_id: opt(&value["attempt_id"]),
+    }
 }
 
 /// A recorded `NarrationInterruption`.
@@ -475,7 +743,24 @@ pub fn ready<'a, T: Send + 'a>(value: T) -> BoxFuture<'a, CodedResult<T>> {
 
 impl OpeningReads for Recorded {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>> {
-        ready(session_context(&self.next("session_context", serde_json::json!([session_id]))))
+        if self.lacks("session_context") {
+            // Python's ledger reads the request's history instead.
+            return Box::pin(async {
+                Err(sylvia_base::CodedError::new("internal_error", "no session_context"))
+            });
+        }
+        let result = self.next_result("session_context", serde_json::json!([session_id]));
+        // A test's stand-in owner may answer `None`: Python's caller then fails on `.messages`
+        // (an `AttributeError` the ledger's read catches, falling back to the request's history).
+        Box::pin(async move {
+            result.and_then(|value| match value {
+                J::Null => Err(sylvia_base::CodedError::new(
+                    "internal_error",
+                    "'NoneType' object has no attribute 'messages'",
+                )),
+                value => Ok(session_context(&value)),
+            })
+        })
     }
     fn model_context_owner<'a>(
         &'a self,
@@ -520,7 +805,9 @@ impl OpeningReads for Recorded {
                 .map(|events| events.iter().map(canonical_event).collect())
                 .unwrap_or_default(),
             provisional: Vec::new(),
-            high_water: result["high_water"].as_i64().unwrap(),
+            // A test's stand-in owner may answer only `canonical`, the one field Python's turn
+            // reads (a read of another would have raised in Python).
+            high_water: result["high_water"].as_i64().unwrap_or_default(),
         })
     }
     fn ruleset_gm_operating_guide<'a>(
@@ -587,11 +874,17 @@ impl TurnOwner for Recorded {
         ready(lock_record(&self.next("current_package_lock", serde_json::json!([campaign_id]))))
     }
     fn record_admin_full_audit(&self, payload: JsonMap) -> CodedResult<()> {
+        if self.lacks("record_admin_full_audit") {
+            return Ok(()); // Python records nothing for an owner without the recorder.
+        }
         let result = self.next("record_admin_full_audit", serde_json::json!([payload]));
         assert!(result.is_null(), "the recorder returns None");
         Ok(())
     }
     fn record_mechanics_diagnostic(&self, diagnostic: JsonMap) -> CodedResult<()> {
+        if self.lacks("record_mechanics_diagnostic") {
+            return Ok(()); // Python records nothing for an owner without the recorder.
+        }
         // Python passes the fields as keywords; the payload adds its two constant keys.
         assert_eq!(diagnostic["kind"], "mechanics_rejection");
         assert_eq!(diagnostic["privacy"], "safe_metadata_only");
@@ -625,14 +918,17 @@ impl TurnOwner for Recorded {
         &'a self,
         request: &'a sylvia_app::action_sequences::ComposeRequest,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
-        let mut arguments = JsonMap::new();
-        arguments.insert("sequence_id".into(), J::from(request.sequence_id.as_str()));
-        arguments.insert("expected_revision".into(), request.expected_revision.clone());
-        arguments.insert("expected_version".into(), request.expected_version.clone());
-        arguments.insert("steps".into(), request.steps.clone());
+        // Python passes every argument by keyword, in this order.
         let result = self.next_result(
             "_compose_action_sequence_from_agent",
-            serde_json::json!([request.campaign_id, request.session_id, arguments]),
+            serde_json::json!([
+                request.campaign_id,
+                request.session_id,
+                request.sequence_id,
+                request.expected_revision,
+                request.expected_version,
+                request.steps
+            ]),
         );
         Box::pin(async move { Ok(map(&result?)) })
     }
@@ -640,13 +936,16 @@ impl TurnOwner for Recorded {
         &'a self,
         request: &'a sylvia_app::action_sequences::ExecuteRequest,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
-        let mut arguments = JsonMap::new();
-        arguments.insert("sequence_id".into(), J::from(request.sequence_id.as_str()));
-        arguments.insert("expected_version".into(), request.expected_version.clone());
-        arguments.insert("confirmation".into(), request.confirmation.clone().map_or(J::Null, J::from));
+        // Python passes every argument by keyword, in this order.
         let result = self.next_result(
             "_execute_action_sequence_from_agent",
-            serde_json::json!([request.campaign_id, request.session_id, arguments]),
+            serde_json::json!([
+                request.campaign_id,
+                request.session_id,
+                request.sequence_id,
+                request.expected_version,
+                request.confirmation
+            ]),
         );
         Box::pin(async move { Ok(map(&result?)) })
     }
@@ -686,6 +985,12 @@ impl TurnOwner for Recorded {
         kind: SessionMessageKind,
         content: &'a JsonMap,
     ) -> BoxFuture<'a, CodedResult<SessionMessage>> {
+        if self.lacks("append_agent_message") {
+            // Python journals nothing for an owner that cannot append (`persistent` is false).
+            let message = serde_json::json!({"session_id": session_id, "sequence": 1, "message_id": message_id,
+                                             "kind": kind.as_str(), "content": content});
+            return ready(session_message(&message));
+        }
         let result = self.next(
             "append_agent_message",
             serde_json::json!([session_id, message_id, kind.as_str(), content]),
@@ -709,6 +1014,10 @@ impl TurnOwner for Recorded {
         )
     }
     fn accepted_campaign_plan<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
+        if self.lacks("accepted_campaign_plan") {
+            // Python reads no Plan (`None`); Rust's callers treat a refusal the same way.
+            return Box::pin(async { Err(sylvia_base::CodedError::rejected("no accepted_campaign_plan")) });
+        }
         let result = self.next_result("accepted_campaign_plan", serde_json::json!([campaign_id]));
         Box::pin(async move { result.map(|plan| map(&plan["content"])) })
     }
@@ -794,31 +1103,37 @@ impl TurnOwner for Recorded {
         &'a self,
         session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
-        let result = self.next("agent_session_work", serde_json::json!([session_id]));
-        Box::pin(async move { Ok(held_work(&result)) })
+        // Python's owner may refuse the work (a session no longer active): its refusal, in class.
+        let result = self.outcome("agent_session_work", serde_json::json!([session_id]));
+        Box::pin(async move { result.map(|value| held_work(&value)) })
     }
     fn builder_session_work<'a>(
         &'a self,
         session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
-        let result = self.next("builder_session_work", serde_json::json!([session_id]));
-        Box::pin(async move { Ok(held_work(&result)) })
+        // Python's owner may refuse the work (a session no longer active): its refusal, in class.
+        let result = self.outcome("builder_session_work", serde_json::json!([session_id]));
+        Box::pin(async move { result.map(|value| held_work(&value)) })
     }
     fn campaign_ending_choice_text<'a>(
         &'a self,
-        _session_id: &'a str,
-        _message_id: &'a str,
-        _choice: &'a JsonMap,
+        session_id: &'a str,
+        message_id: &'a str,
+        choice: &'a JsonMap,
     ) -> BoxFuture<'a, Result<String, AuthorityFailure>> {
-        loop_call("campaign_ending_choice_text")
+        let outcome =
+            self.outcome("campaign_ending_choice_text", serde_json::json!([session_id, message_id, choice]));
+        Box::pin(async move { outcome.map(|value| value.as_str().unwrap().to_owned()) })
     }
     fn player_action_response_basis<'a>(
         &'a self,
-        _session_id: &'a str,
-        _action_id: &'a str,
-        _automatic: bool,
+        session_id: &'a str,
+        action_id: &'a str,
+        automatic: bool,
     ) -> BoxFuture<'a, Result<JsonMap, AuthorityFailure>> {
-        loop_call("player_action_response_basis")
+        let outcome = self
+            .outcome("player_action_response_basis", serde_json::json!([session_id, action_id, automatic]));
+        Box::pin(async move { outcome.map(|value| map(&value)) })
     }
     fn unresolved_session_interruption<'a>(
         &'a self,
@@ -842,12 +1157,17 @@ impl TurnOwner for Recorded {
     }
     fn redirect_narration<'a>(
         &'a self,
-        _session_id: &'a str,
-        _message_id: &'a str,
-        _content: &'a JsonMap,
-        _interruption_id: &'a str,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+        interruption_id: &'a str,
     ) -> BoxFuture<'a, Result<NarrationInterruption, AuthorityFailure>> {
-        loop_call("redirect_narration")
+        // Python passes these by keyword, in this order.
+        let outcome = self.outcome(
+            "redirect_narration",
+            serde_json::json!([session_id, message_id, interruption_id, content]),
+        );
+        Box::pin(async move { outcome.map(|value| interruption(&value)) })
     }
     fn saved_action_receipt<'a>(
         &'a self,
@@ -869,8 +1189,11 @@ impl TurnOwner for Recorded {
         &self,
         start: NarrationAttemptStart,
     ) -> BoxFuture<'_, Result<(), AuthorityFailure>> {
+        self.cancels.lock().unwrap().push(start.cancel.clone());
         // `cancel` is a callable: Python records the other keywords.
-        let result = self.next(
+        // A recorded refusal (an attempt that already has output) is raised as Python's owner
+        // raised it.
+        let outcome = self.outcome(
             "start_narration_attempt",
             serde_json::json!([
                 start.campaign_id,
@@ -880,73 +1203,104 @@ impl TurnOwner for Recorded {
                 start.interruption_id
             ]),
         );
-        assert!(result.is_null(), "start_narration_attempt returns None");
-        Box::pin(async { Ok(()) })
+        if let Ok(result) = &outcome {
+            assert!(result.is_null(), "start_narration_attempt returns None");
+        }
+        Box::pin(async move { outcome.map(|_| ()) })
     }
     fn emit_narration_token<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
-        _channel: ProseChannel,
-        _token: &'a str,
-        _response_blocks: Option<&'a J>,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        channel: ProseChannel,
+        token: &'a str,
+        response_blocks: Option<&'a J>,
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>> {
-        loop_call("emit_narration_token")
+        // Python passes `response_blocks` only with a TALK token.
+        let mut args = serde_json::json!([campaign_id, attempt_id, channel.as_str(), token]);
+        if channel == ProseChannel::Talk {
+            args.as_array_mut().unwrap().push(response_blocks.cloned().unwrap_or(J::Null));
+        }
+        let outcome = self.outcome("emit_narration_token", args);
+        Box::pin(async move { outcome.map(|_| ()) })
     }
     fn flush_narration<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>> {
-        loop_call("flush_narration")
+        let outcome = self.outcome("flush_narration", serde_json::json!([campaign_id, attempt_id]));
+        Box::pin(async move { outcome.map(|_| ()) })
     }
     fn bind_narration_action<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
-        _action_id: &'a str,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        action_id: &'a str,
     ) -> BoxFuture<'a, Result<(), AuthorityFailure>> {
-        loop_call("bind_narration_action")
+        let outcome =
+            self.outcome("bind_narration_action", serde_json::json!([campaign_id, attempt_id, action_id]));
+        Box::pin(async move { outcome.map(|_| ()) })
     }
     fn complete_narration_attempt<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<Vec<CanonicalEvent>, AuthorityFailure>> {
-        loop_call("complete_narration_attempt")
+        let outcome =
+            self.outcome("complete_narration_attempt", serde_json::json!([campaign_id, attempt_id]));
+        Box::pin(async move {
+            outcome.map(|value| value.as_array().unwrap().iter().map(canonical_event).collect())
+        })
     }
     fn interrupt_narration<'a>(
         &'a self,
         campaign_id: &'a str,
         attempt_id: &'a str,
     ) -> BoxFuture<'a, Result<NarrationInterruption, AuthorityFailure>> {
-        let result = self.next("interrupt_narration", serde_json::json!([campaign_id, attempt_id]));
-        Box::pin(async move { Ok(interruption(&result)) })
+        // A recorded refusal (the attempt already ended) is raised as Python's owner raised it.
+        let result = self.outcome("interrupt_narration", serde_json::json!([campaign_id, attempt_id]));
+        Box::pin(async move { result.map(|value| interruption(&value)) })
     }
     fn disconnect_narration<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
-        _now: f64,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        now: f64,
     ) -> BoxFuture<'a, Result<f64, AuthorityFailure>> {
-        loop_call("disconnect_narration")
+        let outcome = self.outcome("disconnect_narration", serde_json::json!([campaign_id, attempt_id, now]));
+        Box::pin(async move { outcome.map(|value| value.as_f64().unwrap()) })
     }
     fn reconnect_narration<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
-        _now: f64,
-        _acknowledged_sequence: i64,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        now: f64,
+        acknowledged_sequence: i64,
     ) -> BoxFuture<'a, Result<CanonicalReplay, AuthorityFailure>> {
-        loop_call("reconnect_narration")
+        let outcome = self.outcome(
+            "reconnect_narration",
+            serde_json::json!([campaign_id, attempt_id, now, acknowledged_sequence]),
+        );
+        Box::pin(async move {
+            outcome.map(|value| CanonicalReplay {
+                canonical: value["canonical"].as_array().unwrap().iter().map(canonical_event).collect(),
+                provisional: value["provisional"]
+                    .as_array()
+                    .map(|items| items.iter().map(player_projection).collect())
+                    .unwrap_or_default(),
+                high_water: value["high_water"].as_i64().unwrap_or_default(),
+            })
+        })
     }
     fn expire_narration<'a>(
         &'a self,
-        _campaign_id: &'a str,
-        _attempt_id: &'a str,
-        _now: f64,
+        campaign_id: &'a str,
+        attempt_id: &'a str,
+        now: f64,
     ) -> BoxFuture<'a, Result<NarrationInterruption, AuthorityFailure>> {
-        loop_call("expire_narration")
+        let outcome = self.outcome("expire_narration", serde_json::json!([campaign_id, attempt_id, now]));
+        Box::pin(async move { outcome.map(|value| interruption(&value)) })
     }
     // Written by the turn itself for an isolated participant's exchange (T6b); the session
     // loop's own private records are its events, which no phase vector answers here.
@@ -983,18 +1337,22 @@ impl TurnOwner for Recorded {
     }
     fn append_live_steering_message<'a>(
         &'a self,
-        _session_id: &'a str,
-        _message_id: &'a str,
-        _kind: SessionMessageKind,
-        _content: &'a JsonMap,
+        session_id: &'a str,
+        message_id: &'a str,
+        kind: SessionMessageKind,
+        content: &'a JsonMap,
     ) -> BoxFuture<'a, Result<SessionMessage, AuthorityFailure>> {
-        loop_call("append_live_steering_message")
+        let outcome = self.outcome(
+            "append_live_steering_message",
+            serde_json::json!([session_id, message_id, kind.as_str(), content]),
+        );
+        Box::pin(async move { outcome.map(|value| session_message(&value)) })
     }
     fn manual_retry<'a>(
         &'a self,
         call: sylvia_agent::provider_session::reads::ManualRetryCall,
         on_attempt_started: sylvia_agent::provider_session::reads::AttemptStarted<'a>,
-        _narrator: Box<dyn sylvia_agent::provider_session::reads::LoopRetryNarration + 'a>,
+        narrator: Box<dyn sylvia_agent::provider_session::reads::LoopRetryNarration + 'a>,
     ) -> BoxFuture<
         'a,
         Result<
@@ -1002,15 +1360,95 @@ impl TurnOwner for Recorded {
             sylvia_agent::provider_session::reads::RetryRefusal,
         >,
     > {
-        // A recorded Retry ends at the loop's admission: the real owner starts the attempt, then
-        // calls `on_attempt_started`, and its refusal is the narrator's failure.
-        let result = self
-            .next("manual_retry", serde_json::json!([call.campaign_id, call.interruption_id, call.retry_id]));
-        assert!(result.is_null(), "a recorded Retry raises at its admission");
+        use sylvia_agent::provider_session::reads::RetryRefusal;
+        self.cancels.lock().unwrap().push(call.cancel.clone());
+        let read = self.next_read(
+            "manual_retry",
+            serde_json::json!([call.campaign_id, call.interruption_id, call.retry_id]),
+        );
+        let Some(steps) = read.get("inner").and_then(J::as_array).cloned() else {
+            // A recording without the owner's steps ends at the loop's admission (#537's): the
+            // real owner starts the attempt, then calls `on_attempt_started`, and its refusal is
+            // the narrator's failure.
+            assert!(read["result"].is_null(), "a recorded Retry raises at its admission");
+            return Box::pin(async move {
+                match on_attempt_started().await {
+                    Err(error) => Err(RetryRefusal::Narrator(error)),
+                    Ok(()) => panic!("no recorded Retry is admitted past its started hook"),
+                }
+            });
+        };
+        // The owner's steps, as Python's owner took them: the admission, then the loop's narrator
+        // over the owner's stream, each emission checked; then the owner's answer.
+        let mut narrator = narrator;
         Box::pin(async move {
-            match on_attempt_started().await {
-                Err(error) => Err(sylvia_agent::provider_session::reads::RetryRefusal::Narrator(error)),
-                Ok(()) => panic!("no recorded Retry is admitted past its started hook"),
+            let mut admit = Some(on_attempt_started);
+            let mut narrator_error = None;
+            let mut index = 0;
+            while index < steps.len() {
+                let step = &steps[index];
+                index += 1;
+                match step["step"].as_str().unwrap() {
+                    "admit" => {
+                        let admitted = (admit.take().expect("one admission"))().await;
+                        match (admitted, step.get("raised")) {
+                            (Ok(()), None) => {}
+                            (Err(error), Some(_)) => return Err(RetryRefusal::Narrator(error)),
+                            (found, raised) => {
+                                panic!("the Retry's admission: Rust {found:?}, Python raised {raised:?}")
+                            }
+                        }
+                    }
+                    "narrate" => {
+                        let emits: Vec<J> = steps[index..]
+                            .iter()
+                            .take_while(|step| step["step"] == "emit")
+                            .cloned()
+                            .collect();
+                        index += emits.len();
+                        let mut stream = RetryStreamReplay { emits: emits.into() };
+                        let outcome = narrator.narrate(retry_input(&step["input"]), &mut stream).await;
+                        assert!(stream.emits.is_empty(), "Rust's narrator emitted less than Python's");
+                        let ended = &steps[index];
+                        index += 1;
+                        assert_eq!(ended["step"], "narrated", "the narrator's ending");
+                        match (outcome, ended.get("raised")) {
+                            (Ok(()), None) => {}
+                            (Err(error), Some(raised)) => {
+                                let found = session_failure_fields(&error);
+                                assert_eq!(
+                                    found["class"], raised["class"],
+                                    "the narrator's failure class: {error:?}"
+                                );
+                                assert_eq!(
+                                    found["message"], raised["message"],
+                                    "the narrator's failure message"
+                                );
+                                narrator_error = Some(error);
+                            }
+                            (found, raised) => {
+                                panic!("the Retry's narrator: Rust {found:?}, Python raised {raised:?}")
+                            }
+                        }
+                    }
+                    "callback" => {
+                        // The owner invoked a `cancel` handle the loop gave it.
+                        let index = usize::try_from(step["handle"].as_u64().unwrap() - 1).unwrap();
+                        let cancel = self.cancels.lock().unwrap()[index].clone();
+                        cancel();
+                    }
+                    other => panic!("an unexpected Retry step {other}"),
+                }
+            }
+            match read.get("raised") {
+                None => Ok(manual_retry_result(&read["result"])),
+                Some(raised) => match narrator_error {
+                    // The owner let the narrator's failure through.
+                    Some(error) if session_failure_fields(&error)["message"] == raised["message"] => {
+                        Err(RetryRefusal::Narrator(error))
+                    }
+                    _ => Err(RetryRefusal::Owner(recorded_failure(raised))),
+                },
             }
         })
     }
@@ -1025,9 +1463,10 @@ impl TurnOwner for Recorded {
     }
     fn stop_agent_session<'a>(
         &'a self,
-        _session_id: &'a str,
+        session_id: &'a str,
     ) -> BoxFuture<'a, Result<SessionRecord, AuthorityFailure>> {
-        loop_call("stop_agent_session")
+        let outcome = self.outcome("stop_agent_session", serde_json::json!([session_id]));
+        Box::pin(async move { outcome.map(|value| session_record(&value)) })
     }
     fn current_open_turn<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Option<String>>> {
         ready(opt(&self.next("current_open_turn", serde_json::json!([campaign_id]))))
@@ -1192,7 +1631,11 @@ pub fn recorded_failure(raised: &J) -> AuthorityFailure {
             .map(|items| items.iter().map(|item| item.as_str().unwrap().to_owned()).collect())
             .unwrap_or_default()
     };
-    let mechanics = raised.get("validation_issues").and_then(J::as_array).map(|issues| {
+    // The turn tracer logs a `MechanicsRejected`'s fields beside its class; the loop tracer
+    // keeps the exception's attributes under `fields`.
+    let details = if raised.get("validation_issues").is_some() { raised } else { &raised["fields"] };
+    let mechanics = details.get("validation_issues").and_then(J::as_array).map(|issues| {
+        let raised = details;
         Box::new(MechanicsDetails {
             field_paths: texts(&raised["field_paths"]),
             validation_issues: issues

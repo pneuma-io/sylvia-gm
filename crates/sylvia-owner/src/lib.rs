@@ -29,6 +29,7 @@ pub mod owner_reads;
 pub mod preflight;
 pub mod preinstall;
 pub mod protocol;
+mod provider_adapter;
 pub mod providers;
 pub mod ruleset_test_worker;
 pub mod run;

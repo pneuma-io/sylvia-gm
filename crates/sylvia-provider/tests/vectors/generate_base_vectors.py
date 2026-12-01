@@ -183,6 +183,9 @@ def context_vectors() -> list[list]:
         "too many tokenſ", "INPUT TOKEN LIMIT reached", "context window",
         "Kontext window", "CONTEXT_LENGTH_EXCEEDED", "İnput token limit", "maßimum",
         "context length exceeded!", "The context exceeded the limit",
+        # Python test audit: option and schema errors are not context overflow.
+        "Unknown parameter: max_tokens", "Invalid JSON schema maxLength", "maximum context length exceeded",
+        "prompt is too long",
     ]
     return [[text, exceptions.is_context_rejection(text)] for text in texts]
 
@@ -269,7 +272,7 @@ def delay_vectors() -> list[dict]:
     for name, config in configs.items():
         for attempt in range(1, 8):
             for unit in (0.0, 0.5, 0.999):
-                for server in (None, 2.5, -1.0, float("inf"), 0.0):
+                for server in (None, 2.5, -1.0, float("inf"), 0.0, 75.0):
                     retry.random = FixedRandom(unit)
                     out.append({
                         "config": name, "attempt": attempt, "unit": unit,

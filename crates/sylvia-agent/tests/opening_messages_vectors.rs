@@ -13,7 +13,7 @@ mod common;
 use common::{model, opt, session_context, session_record, text, Recorded};
 use futures_util::FutureExt;
 use serde_json::Value as J;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use sylvia_agent::campaign_memory::KnowledgeReference;
 use sylvia_agent::provider_session::context::{
     ProviderSessionAdapter, SessionProviderInput, LEDGER_MODE, MODE_ENV,
@@ -57,11 +57,7 @@ fn no_facts(_query: &str, references: &[KnowledgeReference]) -> CodedResult<Vec<
 /// Assemble one case's request in one mode and compare the reads, the messages and the tags.
 fn check(case: &J, mode: &str, recorded: &J, environment: &Environment) {
     let name = format!("{} ({mode})", case["name"].as_str().unwrap());
-    let reads = Arc::new(Recorded {
-        reads: Mutex::new(recorded["reads"].as_array().unwrap().clone()),
-        failures: Mutex::default(),
-        fixed_timing: false,
-    });
+    let reads = Arc::new(Recorded::from_reads(recorded["reads"].as_array().unwrap().clone()));
     let adapter_args = &case["adapter"];
     let adapter = ProviderSessionAdapter::new(
         Arc::clone(&reads) as Arc<dyn OpeningReads>,

@@ -190,6 +190,18 @@ def chunk(delta=None, finish=None, **extra):
             "choices": [choice], **extra}
 
 
+SCOPED_REASONING = [("together", "reasoning"), ("together", "reasoning_content"), ("cerebras", "reasoning"),
+                    ("groq", "reasoning")]
+
+
+def _preset_urls() -> dict[str, str]:
+    from sylvia_gm.config import provider_settings
+    return {key: provider_settings._PROVIDER_PRESETS[key]["base_url"] for key in ("together", "cerebras", "groq")}
+
+
+PRESET_URLS = _preset_urls()
+
+
 USAGE = {"id": "c-1", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [],
          "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150,
                    "prompt_tokens_details": {"cached_tokens": 100},
@@ -243,6 +255,11 @@ def stream_scenarios() -> list[dict]:
         {"name": "casefold-length", "pieces": [folded]},
         {"name": "openrouter-details", "pieces": [openrouter], "provider_key": "openrouter"},
         {"name": "mistral-blocks", "pieces": [mistral], "provider_key": "mistral"},
+        # Python test audit (`test_provider_official_spec_contracts.py`): which providers keep a
+        # private reasoning field for replay, on each provider's own endpoint.
+        *({"name": f"scoped-{key}-{field}", "pieces": [sse(chunk({"content": "Visible.", field: "Synthetic private reasoning"},
+                                                              finish="stop"))],
+           "provider_key": key, "base_url": PRESET_URLS[key]} for key, field in SCOPED_REASONING),
         {"name": "tool-extra-content", "pieces": [gemini]},
         {"name": "no-done", "pieces": [sse(chunk({"content": "Hi"}), chunk(finish="stop"), done=False)]},
         {"name": "no-finish", "pieces": [sse(chunk({"content": "Hi"}))]},
@@ -360,6 +377,9 @@ def completion_scenarios() -> list[dict]:
             "prompt_tokens": 10, "completion_tokens": 4, "total_tokens": 14,
             "completion_tokens_details": {"reasoning_tokens": None},
             "prompt_tokens_details": {"cached_tokens": 6, "cache_write_tokens": 1}})},
+        *({"name": f"scoped-{key}-{field}", "provider_key": key,
+           "body": completion({"content": "Visible.", field: "Synthetic private reasoning"})}
+          for key, field in SCOPED_REASONING),
         {"name": "openrouter-details", "provider_key": "openrouter", "body": completion({
             "content": "A", "reasoning": "R", "reasoning_details": [{"type": "reasoning.encrypted", "data": "xyz", "id": "r1"}]})},
         # Audit (`test_provider_continuation_metadata.py`): a response carrying both kinds of

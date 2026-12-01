@@ -415,6 +415,48 @@
    "error": "Invalid IPv6 URL"
   },
   {
+   "url": "https://opencode.ai/private/v1",
+   "parts": [
+    "https",
+    "opencode.ai",
+    "/private/v1",
+    "",
+    ""
+   ],
+   "hostname": "opencode.ai",
+   "port": null,
+   "port_error": null,
+   "unsplit": "https://opencode.ai/private/v1"
+  },
+  {
+   "url": "http://127.0.0.1:8000/v1",
+   "parts": [
+    "http",
+    "127.0.0.1:8000",
+    "/v1",
+    "",
+    ""
+   ],
+   "hostname": "127.0.0.1",
+   "port": 8000,
+   "port_error": null,
+   "unsplit": "http://127.0.0.1:8000/v1"
+  },
+  {
+   "url": "https://opencode.ai/inference/google/v1beta",
+   "parts": [
+    "https",
+    "opencode.ai",
+    "/inference/google/v1beta",
+    "",
+    ""
+   ],
+   "hostname": "opencode.ai",
+   "port": null,
+   "port_error": null,
+   "unsplit": "https://opencode.ai/inference/google/v1beta"
+  },
+  {
    "url": "http://host:/",
    "parts": [
     "http",
@@ -759,6 +801,114 @@
    "claude_code",
    true,
    "https://opencode.ai/inference/unknown/v1"
+  ],
+  [
+   "https://opencode.ai/private/v1",
+   "chat_completions",
+   false,
+   "https://opencode.ai/private/v1"
+  ],
+  [
+   "https://opencode.ai/private/v1",
+   "responses",
+   false,
+   "https://opencode.ai/private/v1"
+  ],
+  [
+   "https://opencode.ai/private/v1",
+   "anthropic_messages",
+   false,
+   "https://opencode.ai/private/v1"
+  ],
+  [
+   "https://opencode.ai/private/v1",
+   "gemini_generate_content",
+   false,
+   "https://opencode.ai/private/v1"
+  ],
+  [
+   "https://opencode.ai/private/v1",
+   "codex_app_server",
+   false,
+   "https://opencode.ai/private/v1"
+  ],
+  [
+   "https://opencode.ai/private/v1",
+   "claude_code",
+   false,
+   "https://opencode.ai/private/v1"
+  ],
+  [
+   "http://127.0.0.1:8000/v1",
+   "chat_completions",
+   false,
+   "http://127.0.0.1:8000/v1"
+  ],
+  [
+   "http://127.0.0.1:8000/v1",
+   "responses",
+   false,
+   "http://127.0.0.1:8000/v1"
+  ],
+  [
+   "http://127.0.0.1:8000/v1",
+   "anthropic_messages",
+   false,
+   "http://127.0.0.1:8000/v1"
+  ],
+  [
+   "http://127.0.0.1:8000/v1",
+   "gemini_generate_content",
+   false,
+   "http://127.0.0.1:8000/v1"
+  ],
+  [
+   "http://127.0.0.1:8000/v1",
+   "codex_app_server",
+   false,
+   "http://127.0.0.1:8000/v1"
+  ],
+  [
+   "http://127.0.0.1:8000/v1",
+   "claude_code",
+   false,
+   "http://127.0.0.1:8000/v1"
+  ],
+  [
+   "https://opencode.ai/inference/google/v1beta",
+   "chat_completions",
+   true,
+   "https://opencode.ai/inference/openai/v1"
+  ],
+  [
+   "https://opencode.ai/inference/google/v1beta",
+   "responses",
+   true,
+   "https://opencode.ai/inference/openai/v1"
+  ],
+  [
+   "https://opencode.ai/inference/google/v1beta",
+   "anthropic_messages",
+   true,
+   "https://opencode.ai/inference/anthropic/v1"
+  ],
+  [
+   "https://opencode.ai/inference/google/v1beta",
+   "gemini_generate_content",
+   true,
+   "https://opencode.ai/inference/google/v1beta"
+  ],
+  [
+   "https://opencode.ai/inference/google/v1beta",
+   "codex_app_server",
+   true,
+   "https://opencode.ai/inference/google/v1beta"
+  ],
+  [
+   "https://opencode.ai/inference/google/v1beta",
+   "claude_code",
+   true,
+   "https://opencode.ai/inference/google/v1beta"
   ]
  ],
  "sdk_urls": [

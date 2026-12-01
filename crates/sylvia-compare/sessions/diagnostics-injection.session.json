@@ -1,0 +1,189 @@
+{
+  "name": "diagnostics-injection",
+  "description": "Injected content never reaches diagnostics (test_local_diagnostics_owner.py): a private string in unused params, a renderer fault's message and stack, invalid fault counts and categories, an unknown method and a tool name; then a model-feedback report previewed and saved, another cancelled and refused for saving, and Full Audit still off. must_not_contain checks the owner's stderr and every file it kept (diagnostics, the saved report, the database) for the string and the work folder's path. The test's injected internal error needs a monkeypatched dispatch, so it is not in this session.",
+  "record_stderr": true,
+  "must_not_contain": [
+    "private_story_input",
+    "${work}"
+  ],
+  "rules": {
+    "ignore_keys": [
+      "content",
+      "diagnostic_id",
+      "preview_id",
+      "bytes"
+    ],
+    "volatile_files": [
+      "^diagnostics/",
+      "^selected-report\\.json$"
+    ]
+  },
+  "steps": [
+    {
+      "method": "campaign_index",
+      "params": {
+        "unused_prompt": "private_story_input"
+      }
+    },
+    {
+      "method": "admin_full_audit_status",
+      "params": {}
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": 10000,
+        "message": "private_story_input",
+        "stack": "${work}"
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": true
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": false
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": null
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": "1"
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": 1.0
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": 0
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": -1
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": 65536
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": {
+          "input": "private_story_input"
+        }
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "renderer_error",
+        "delta": [
+          1
+        ]
+      }
+    },
+    {
+      "method": "record_local_fault",
+      "params": {
+        "category": "private_story_input",
+        "delta": 1
+      }
+    },
+    {
+      "method": "private_story_input",
+      "params": {
+        "nested": {
+          "prompt": "private_story_input"
+        }
+      }
+    },
+    {
+      "method": "execute_action",
+      "params": {
+        "tool_name": "private_story_input",
+        "arguments": {
+          "input": "private_story_input"
+        }
+      }
+    },
+    {
+      "method": "preview_local_report",
+      "params": {
+        "kind": "model_feedback",
+        "reproduction": "Choose Continue.",
+        "feedback": "Repeated choice."
+      },
+      "save": {
+        "preview_id": "/result/preview_id"
+      }
+    },
+    {
+      "method": "save_local_report",
+      "params": {
+        "preview_id": "${preview_id}",
+        "destination_path": "${data_root}/selected-report.json"
+      }
+    },
+    {
+      "method": "preview_local_report",
+      "params": {
+        "kind": "app_problem",
+        "reproduction": "",
+        "feedback": ""
+      },
+      "save": {
+        "cancelled_id": "/result/preview_id"
+      }
+    },
+    {
+      "method": "cancel_local_report",
+      "params": {
+        "preview_id": "${cancelled_id}"
+      }
+    },
+    {
+      "method": "save_local_report",
+      "params": {
+        "preview_id": "${cancelled_id}",
+        "destination_path": "${data_root}/cancelled.json"
+      }
+    },
+    {
+      "method": "admin_full_audit_status",
+      "params": {}
+    },
+    {
+      "method": "shutdown"
+    }
+  ]
+}

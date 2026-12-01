@@ -302,6 +302,14 @@ def stream_scenarios() -> list[dict]:
                 usage={"input_tokens": 2, "output_tokens": 9})})]},
         {"name": "failed", "pieces": [stream_events(
             {"type": "response.failed", "response": response_body([], status="failed")})]},
+        # Python test audit: a failed or incomplete terminal response carrying reported usage
+        # reaches the error hook once, with that usage and no content.
+        *({"name": f"{status}-with-usage", "pieces": [stream_events(
+            {"type": f"response.{status}", "response": response_body(
+                [], status=status, error={"code": "server_error", "message": "synthetic"},
+                incomplete_details={"reason": "content_filter"},
+                usage={"input_tokens": 12, "output_tokens": 3, "total_tokens": 15})})]}
+          for status in ("failed", "incomplete")),
         {"name": "error-event", "pieces": [stream_events(
             {"type": "response.output_text.delta", "delta": "x"},
             {"type": "error", "code": "server_error", "message": "boom", "sequence_number": 2})]},

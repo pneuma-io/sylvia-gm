@@ -94,6 +94,12 @@ SCENARIOS: dict[str, list[dict[str, object]]] = {
     ],
     "characters": [
         launch("complete-characters", "plan", 4),
+        # Python test audit (lane 4, `test_saved_builder_sessions.py`): Character chats launched
+        # at `participants`, two of each purpose, each seeded with the campaign's selections.
+        *(launch(f"launch-{purpose}-{index}", purpose, 4,
+                 visible_answer="New Character" if purpose == "player_character" else "New Companion",
+                 child_session_id=f"{purpose}-chat-{index}")
+          for purpose in ("player_character", "companion") for index in range(2)),
     ],
     "changed": [
         back("ruleset", 4),

@@ -947,7 +947,7 @@ pub async fn handle_submit_session_input(
                 let reads = crate::owner_reads::OwnerReads::for_owner(store.clone(), owner_id.clone());
                 let (provider, owner_id) = (Arc::clone(&adapter_provider), owner_id.clone());
                 Box::pin(async move {
-                    let adapter = sylvia_agent::provider_session::context::ProviderSessionAdapter::new(
+                    let adapter = crate::provider_adapter::provider_adapter(
                         Arc::new(reads) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
                         provider,
                         &owner_id,
@@ -1038,7 +1038,7 @@ pub async fn handle_submit_session_input(
     };
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, campaign_id, &session_id).await?;
     let adapter = Arc::new(
-        sylvia_agent::provider_session::context::ProviderSessionAdapter::new(
+        crate::provider_adapter::provider_adapter(
             Arc::new(reads) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
             provider,
             &ctx.owner_id,
@@ -1183,7 +1183,7 @@ fn dm_adapter(
 ) -> CodedResult<Arc<sylvia_agent::provider_session::context::ProviderSessionAdapter>> {
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     Ok(Arc::new(
-        sylvia_agent::provider_session::context::ProviderSessionAdapter::new(
+        crate::provider_adapter::provider_adapter(
             Arc::new(reads) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
             provider,
             &ctx.owner_id,
@@ -1376,7 +1376,7 @@ pub async fn handle_manual_retry_session(
     }
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     let adapter = Arc::new(
-        sylvia_agent::provider_session::context::ProviderSessionAdapter::new(
+        crate::provider_adapter::provider_adapter(
             Arc::new(reads.clone()) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
             provider,
             &ctx.owner_id,

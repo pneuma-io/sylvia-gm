@@ -39,6 +39,12 @@
   },
   {
    "op": "delete_builder_chat",
+   "session_id": "chat-a.",
+   "busy": false,
+   "confirmation": "permanently delete chat-a."
+  },
+  {
+   "op": "delete_builder_chat",
    "session_id": "a/b",
    "busy": false,
    "confirmation": "permanently delete a/b"
@@ -255,6 +261,11 @@
    "error": "CommandRejected",
    "code": "invalid_authority_identity",
    "message": "Builder chat identity is invalid"
+  },
+  {
+   "error": "CommandRejected",
+   "code": "session_unavailable",
+   "message": "Builder chat is unavailable"
   },
   {
    "error": "CommandRejected",

@@ -26,14 +26,14 @@ Lane 1's share of the audit of Python's test suite against the Rust port (130 te
 
 | Measure | Count |
 | --- | --- |
-| Groups covered | 264 |
+| Groups covered | 265 |
 | Groups not applicable | 10 |
 | Groups whose subject is another lane's | 4 |
-| Groups that were gaps | 61 |
+| Groups that were gaps | 60 |
 | Gaps found | 34 |
-| Gaps closed | 33 |
+| Gaps closed | 34 |
 | Gaps partly closed (open parts named below) | 0 |
-| Gaps handed to another lane | 1 |
+| Gaps handed to another lane | 0 |
 | Gaps open | 0 |
 
 ## Rust behaviour fixed
@@ -50,7 +50,7 @@ Lane 1's share of the audit of Python's test suite against the Rust port (130 te
 | D | closed | `test_builder_source_selection` | "different source snapshot" and "different Setting snapshot": `setting_snapshot_vectors` selection steps after a second candidate is installed. |
 | E | closed | `test_builder_library`, `test_character_profiles` | No half-saved character listed; a failed profile publish leaves nothing: `audit_library_files.rs`, `character_profiles` unit test. |
 | F | closed | `test_bundled_metadata_reuse` | A failed bundled admission is admitted again: `audit_library_files.rs`. |
-| G | other lane | `test_bundled_riichi` (preinstall) | Startup on a profile with an edited Riichi candidate: sent to lane 5, who took it (`sylvia-owner` preinstall). |
+| G | closed | `test_bundled_riichi` (preinstall) | Startup on a profile with an edited Riichi candidate, with or without its Setting, and a playing 0.1.0 campaign keeping its candidate: closed by lane 5's owner sessions `riichi-edited-with-setting`, `riichi-edited-without-setting` and `riichi-retained-010` (`crates/sylvia-compare/fixtures/riichi-preinstall/generate.py`), same on both platforms. |
 | I | closed | `test_campaign_character_updates`, `test_campaign_inventory` | Campaign File save failures roll back (`campaign_file_save_failed`), made by a real SQLite trigger: `generate_audit_campaign_file_runs.py` / `tests/audit_campaign_file.rs`. |
 | J | closed | `test_campaign_library_selection` | Guided start: exact repeat, resumed start, changed intent, premise or name refused ("basis differs"): session `guided-start-repeats`. |
 | L | closed | `test_campaign_rules_update_knowledge`, `test_campaign_rules_update_bindings` | Knowledge collisions with the Plan and retained adventures, and additive knowledge adopted (`generate_audit_sequel_runs.py` / `tests/audit_campaign_sequels.rs`); an SRD Lite level-up earned after an adopted update and kept when the original rules are adopted back, and a compatible update's Plan consumers read the same before, from a backup and after a recovery, the adoption replaying (`generate_audit_rules_update_portable_runs.py` / `tests/audit_rules_update.rs`, Rust's own export, backup and recovery; databases compared row for row). |
@@ -275,7 +275,7 @@ Owner-transport journeys; covered by composition, each piece proven separately:
 | --- | --- | --- |
 | Shipped Riichi archive is the validated tile-presentation package (hash, manifests, format 4) | C | `bundled_vectors` |
 | Fresh owner offers SRD and Riichi; reopen installs nothing more | C | `sylvia-owner/tests/preinstall.rs`; first-launch databases compared byte for byte in every session |
-| Startup keeps an edited Riichi candidate and a user's draft, supplies a missing Setting; a playing 0.1.0 campaign keeps its candidate | Gap G (other lane) | Found: preinstall.rs covers only a fresh and a repeated launch. Closed by: see gap G above. |
+| Startup keeps an edited Riichi candidate and a user's draft, supplies a missing Setting; a playing 0.1.0 campaign keeps its candidate | C (gap G closed by lane 5) | sessions `riichi-edited-with-setting`, `riichi-edited-without-setting`, `riichi-retained-010` (`fixtures/riichi-preinstall/generate.py`) |
 
 ### test_bundled_srd_identity.py (4 tests)
 

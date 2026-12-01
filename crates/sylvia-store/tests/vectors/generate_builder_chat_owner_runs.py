@@ -53,6 +53,9 @@ def rename(session_id: str, display_name: str, automatic: bool = False, busy: bo
 OPERATIONS: list[dict[str, object]] = [
     # Identity refusals come before the confirmation check.
     delete(""), delete("   "), delete(" chat-a"), delete("chat-a "), delete("."), delete(".."),
+    # Python test audit (lane 4, `test_saved_builder_sessions.py`): a Windows alias of an
+    # existing chat's folder.
+    delete("chat-a."),
     delete("a/b"), delete("a\\b"), delete("a:b"), delete("../chat-a"), delete("C:chat"),
     delete(".", confirmation="wrong"), delete("a/b", confirmation=""),
     # The confirmation must be exact.
