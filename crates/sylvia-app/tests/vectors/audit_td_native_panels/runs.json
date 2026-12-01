@@ -1,0 +1,4174 @@
+{
+ "python": "3.12.11",
+ "owner_id": "owner",
+ "fixture": "tests\\fixtures\\td-native-panels-0.1.6.sylvia-gm-package",
+ "scenarios": [
+  {
+   "name": "controls",
+   "runs": [
+    {
+     "name": "stance-crouched previewed",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-0-stance-crouched",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-crouched"
+      },
+      "selection": {
+       "actor": "vesper"
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "td-native",
+       "revision": 0,
+       "label": "Crouch",
+       "selection": {
+        "actor": "vesper"
+       },
+       "actor": {
+        "id": "vesper",
+        "name": "Vesper"
+       },
+       "confirmation_required": false,
+       "confirmation": "90324ce1f89c76853d556edfd59c81a6a17a4b8ee795f21dbded6cdd40bd1be0",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "AP cost",
+          "value": 1,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Action preview",
+        "actions": []
+       },
+       "map_preview": null
+      }
+     }
+    },
+    {
+     "name": "stance-crouched executed",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-0-stance-crouched",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-crouched"
+      },
+      "selection": {
+       "actor": "vesper"
+      },
+      "confirmation": "90324ce1f89c76853d556edfd59c81a6a17a4b8ee795f21dbded6cdd40bd1be0",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "td-native",
+       "action_id": "qa-0-stance-crouched",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "change_stance",
+        "context": {
+         "actor": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 5,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           2.5,
+           2.5,
+           0.575
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "vesper",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 0.5,
+          "muzzle": [
+           2.91,
+           2.5,
+           0.8944444444444444
+          ],
+          "name": "Vesper",
+          "position_cell": [
+           2,
+           2
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 6,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "CROUCHED",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "vesper-service_rifle-magazine-0",
+            "rounds": 30
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "vesper-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "vesper-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_actor_id": "vesper",
+         "_stance_changed": true,
+         "_stance_profile": {
+          "height": 1.15,
+          "label": "crouched",
+          "movement_m_per_ap": 0.5
+         },
+         "_stance_height": 1.15,
+         "_stance_movement": 0.5,
+         "_stance_label": {
+          "stance": "crouched"
+         }
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "spatial_evidence": [
+         {
+          "operation": "snapshot",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "f2ebe1d65f2679005f02f2fce5c47956ed827df19067bf81eb8014c30df35c3e",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "ordered_result_sha256": "d90e0594f2da7f2b387bfa6ee4678e20e555c08dbb8ae179ccace48b2e28401b"
+         },
+         {
+          "operation": "scene_mutation",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 2,
+          "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "expected_revision": 1,
+           "map_id": "td-authored-low-edge-yard",
+           "patch": {
+            "height": 1.15,
+            "metadata": {
+             "player": {
+              "kind": "unit",
+              "label": "Vesper",
+              "side": "allies",
+              "stance": "crouched"
+             }
+            }
+           },
+           "target": {
+            "id": "vesper",
+            "kind": "entity"
+           }
+          },
+          "ordered_result_sha256": "6cb453b4acb87e6a3b653e6ed88426142fc40d340f26c14aafe3d5cbe88d7af4",
+          "target": {
+           "kind": "entity",
+           "id": "vesper"
+          },
+          "before": {
+           "geometry_revision": 1,
+           "snapshot_id": "f2ebe1d65f2679005f02f2fce5c47956ed827df19067bf81eb8014c30df35c3e",
+           "scene_sha256": "3451058ed2634ffa2a6b934c59c5aa2f08987e1de7f764dc4279316b524dce39",
+           "target_sha256": "9a038c73d5c774f4b965a645fe4c41f168700ea1a62bdf103dded2dd741648fc"
+          },
+          "after": {
+           "geometry_revision": 2,
+           "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+           "scene_sha256": "3c6736a50fc66dade80e6e2484f728b49cd5d77af7d6d053603cba02a44512b8",
+           "target_sha256": "14d2a3c5ca288c1f64816d3ec24a5c7f8c12f81db3a624e35cff56b7a70b7cb2"
+          }
+         }
+        ],
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Actor",
+           "value": "Vesper",
+           "emphasis": false
+          },
+          {
+           "label": "Stance",
+           "value": "CROUCHED",
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "AP remaining",
+           "value": 5,
+           "emphasis": false
+          },
+          {
+           "label": "Metres per AP",
+           "value": 0.5,
+           "emphasis": false
+          }
+         ],
+         "title": "Stance",
+         "actions": []
+        }
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "stance-crouched retried exactly",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-0-stance-crouched",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-crouched"
+      },
+      "selection": {
+       "actor": "vesper"
+      },
+      "confirmation": "90324ce1f89c76853d556edfd59c81a6a17a4b8ee795f21dbded6cdd40bd1be0",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "td-native",
+       "action_id": "qa-0-stance-crouched",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_actor_id": "vesper",
+         "_stance_changed": true,
+         "_stance_height": 1.15,
+         "_stance_label": {
+          "stance": "crouched"
+         },
+         "_stance_movement": 0.5,
+         "_stance_profile": {
+          "height": 1.15,
+          "label": "crouched",
+          "movement_m_per_ap": 0.5
+         },
+         "actor": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 5,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           2.5,
+           2.5,
+           0.575
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "vesper",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 0.5,
+          "muzzle": [
+           2.91,
+           2.5,
+           0.8944444444444444
+          ],
+          "name": "Vesper",
+          "position_cell": [
+           2,
+           2
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 6,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "CROUCHED",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "vesper-service_rifle-magazine-0",
+            "rounds": 30
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "vesper-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "vesper-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         }
+        },
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "result_card": {
+         "actions": [],
+         "details": [
+          {
+           "emphasis": false,
+           "label": "AP remaining",
+           "value": 5
+          },
+          {
+           "emphasis": false,
+           "label": "Metres per AP",
+           "value": 0.5
+          }
+         ],
+         "summary": [
+          {
+           "emphasis": false,
+           "label": "Actor",
+           "value": "Vesper"
+          },
+          {
+           "emphasis": false,
+           "label": "Stance",
+           "value": "CROUCHED"
+          }
+         ],
+         "title": "Stance",
+         "version": 1
+        },
+        "spatial_evidence": [
+         {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 1,
+          "map_id": "td-authored-low-edge-yard",
+          "operation": "snapshot",
+          "ordered_result_sha256": "d90e0594f2da7f2b387bfa6ee4678e20e555c08dbb8ae179ccace48b2e28401b",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "snapshot_id": "f2ebe1d65f2679005f02f2fce5c47956ed827df19067bf81eb8014c30df35c3e"
+         },
+         {
+          "after": {
+           "geometry_revision": 2,
+           "scene_sha256": "3c6736a50fc66dade80e6e2484f728b49cd5d77af7d6d053603cba02a44512b8",
+           "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+           "target_sha256": "14d2a3c5ca288c1f64816d3ec24a5c7f8c12f81db3a624e35cff56b7a70b7cb2"
+          },
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "before": {
+           "geometry_revision": 1,
+           "scene_sha256": "3451058ed2634ffa2a6b934c59c5aa2f08987e1de7f764dc4279316b524dce39",
+           "snapshot_id": "f2ebe1d65f2679005f02f2fce5c47956ed827df19067bf81eb8014c30df35c3e",
+           "target_sha256": "9a038c73d5c774f4b965a645fe4c41f168700ea1a62bdf103dded2dd741648fc"
+          },
+          "geometry_revision": 2,
+          "map_id": "td-authored-low-edge-yard",
+          "operation": "scene_mutation",
+          "ordered_result_sha256": "6cb453b4acb87e6a3b653e6ed88426142fc40d340f26c14aafe3d5cbe88d7af4",
+          "query": {
+           "expected_revision": 1,
+           "map_id": "td-authored-low-edge-yard",
+           "patch": {
+            "height": 1.15,
+            "metadata": {
+             "player": {
+              "kind": "unit",
+              "label": "Vesper",
+              "side": "allies",
+              "stance": "crouched"
+             }
+            }
+           },
+           "target": {
+            "id": "vesper",
+            "kind": "entity"
+           }
+          },
+          "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+          "target": {
+           "id": "vesper",
+           "kind": "entity"
+          }
+         }
+        ],
+        "status": "committed",
+        "tool": "change_stance"
+       },
+       "resulting_revision": 1
+      }
+     }
+    },
+    {
+     "name": "stance-standing previewed",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-1-stance-standing",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-standing"
+      },
+      "selection": {
+       "actor": "vesper"
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "td-native",
+       "revision": 1,
+       "label": "Stand",
+       "selection": {
+        "actor": "vesper"
+       },
+       "actor": {
+        "id": "vesper",
+        "name": "Vesper"
+       },
+       "confirmation_required": false,
+       "confirmation": "4cc814d676aafea406cdc68a99728f1c039e4558d45b8b372a6639ad9c1eabab",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "AP cost",
+          "value": 1,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Action preview",
+        "actions": []
+       },
+       "map_preview": null
+      }
+     }
+    },
+    {
+     "name": "stance-standing executed",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-1-stance-standing",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-standing"
+      },
+      "selection": {
+       "actor": "vesper"
+      },
+      "confirmation": "4cc814d676aafea406cdc68a99728f1c039e4558d45b8b372a6639ad9c1eabab",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "td-native",
+       "action_id": "qa-1-stance-standing",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "change_stance",
+        "context": {
+         "actor": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           2.5,
+           2.5,
+           0.9
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "vesper",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           2.91,
+           2.5,
+           1.4000000000000001
+          ],
+          "name": "Vesper",
+          "position_cell": [
+           2,
+           2
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 6,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "vesper-service_rifle-magazine-0",
+            "rounds": 30
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "vesper-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "vesper-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_actor_id": "vesper",
+         "_stance_changed": true,
+         "_stance_profile": {
+          "height": 1.8,
+          "label": "standing",
+          "movement_m_per_ap": 1.0
+         },
+         "_stance_height": 1.8,
+         "_stance_movement": 1.0,
+         "_stance_label": {
+          "stance": "standing"
+         }
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "spatial_evidence": [
+         {
+          "operation": "snapshot",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 2,
+          "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "ordered_result_sha256": "f7fa113ec707053235756ffb73876a4f75fd4cf35b1ea385233cdfe4869a5a6c"
+         },
+         {
+          "operation": "scene_mutation",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 3,
+          "snapshot_id": "427edb7210506d3b193219b91cbd48e658992ebaee7e4564f291e2e70288aabe",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "expected_revision": 2,
+           "map_id": "td-authored-low-edge-yard",
+           "patch": {
+            "height": 1.8,
+            "metadata": {
+             "player": {
+              "kind": "unit",
+              "label": "Vesper",
+              "side": "allies",
+              "stance": "standing"
+             }
+            }
+           },
+           "target": {
+            "id": "vesper",
+            "kind": "entity"
+           }
+          },
+          "ordered_result_sha256": "83b762a1b23d3d761a1bea38793b415556c323d9dd5b3532132cedc7e4827e1d",
+          "target": {
+           "kind": "entity",
+           "id": "vesper"
+          },
+          "before": {
+           "geometry_revision": 2,
+           "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+           "scene_sha256": "3c6736a50fc66dade80e6e2484f728b49cd5d77af7d6d053603cba02a44512b8",
+           "target_sha256": "14d2a3c5ca288c1f64816d3ec24a5c7f8c12f81db3a624e35cff56b7a70b7cb2"
+          },
+          "after": {
+           "geometry_revision": 3,
+           "snapshot_id": "427edb7210506d3b193219b91cbd48e658992ebaee7e4564f291e2e70288aabe",
+           "scene_sha256": "ee5071db36d4f063982ce0f8006bc0f8f5a2815958c005888886de6a2314e885",
+           "target_sha256": "9a038c73d5c774f4b965a645fe4c41f168700ea1a62bdf103dded2dd741648fc"
+          }
+         }
+        ],
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Actor",
+           "value": "Vesper",
+           "emphasis": false
+          },
+          {
+           "label": "Stance",
+           "value": "STANDING",
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "AP remaining",
+           "value": 4,
+           "emphasis": false
+          },
+          {
+           "label": "Metres per AP",
+           "value": 1.0,
+           "emphasis": false
+          }
+         ],
+         "title": "Stance",
+         "actions": []
+        }
+       },
+       "resulting_revision": 2
+      }
+     }
+    },
+    {
+     "name": "stance-standing retried exactly",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-1-stance-standing",
+      "expected_revision": 1,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-standing"
+      },
+      "selection": {
+       "actor": "vesper"
+      },
+      "confirmation": "4cc814d676aafea406cdc68a99728f1c039e4558d45b8b372a6639ad9c1eabab",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "td-native",
+       "action_id": "qa-1-stance-standing",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_actor_id": "vesper",
+         "_stance_changed": true,
+         "_stance_height": 1.8,
+         "_stance_label": {
+          "stance": "standing"
+         },
+         "_stance_movement": 1.0,
+         "_stance_profile": {
+          "height": 1.8,
+          "label": "standing",
+          "movement_m_per_ap": 1.0
+         },
+         "actor": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           2.5,
+           2.5,
+           0.9
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "vesper",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           2.91,
+           2.5,
+           1.4000000000000001
+          ],
+          "name": "Vesper",
+          "position_cell": [
+           2,
+           2
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 6,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "vesper-service_rifle-magazine-0",
+            "rounds": 30
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "vesper-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "vesper-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         }
+        },
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "result_card": {
+         "actions": [],
+         "details": [
+          {
+           "emphasis": false,
+           "label": "AP remaining",
+           "value": 4
+          },
+          {
+           "emphasis": false,
+           "label": "Metres per AP",
+           "value": 1.0
+          }
+         ],
+         "summary": [
+          {
+           "emphasis": false,
+           "label": "Actor",
+           "value": "Vesper"
+          },
+          {
+           "emphasis": false,
+           "label": "Stance",
+           "value": "STANDING"
+          }
+         ],
+         "title": "Stance",
+         "version": 1
+        },
+        "spatial_evidence": [
+         {
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "geometry_revision": 2,
+          "map_id": "td-authored-low-edge-yard",
+          "operation": "snapshot",
+          "ordered_result_sha256": "f7fa113ec707053235756ffb73876a4f75fd4cf35b1ea385233cdfe4869a5a6c",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2"
+         },
+         {
+          "after": {
+           "geometry_revision": 3,
+           "scene_sha256": "ee5071db36d4f063982ce0f8006bc0f8f5a2815958c005888886de6a2314e885",
+           "snapshot_id": "427edb7210506d3b193219b91cbd48e658992ebaee7e4564f291e2e70288aabe",
+           "target_sha256": "9a038c73d5c774f4b965a645fe4c41f168700ea1a62bdf103dded2dd741648fc"
+          },
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "before": {
+           "geometry_revision": 2,
+           "scene_sha256": "3c6736a50fc66dade80e6e2484f728b49cd5d77af7d6d053603cba02a44512b8",
+           "snapshot_id": "e2a4bc1f7c07e3d48f21f0b8f6d7c8a90d7b3117bb59d8b66c529fdb0d9c56d2",
+           "target_sha256": "14d2a3c5ca288c1f64816d3ec24a5c7f8c12f81db3a624e35cff56b7a70b7cb2"
+          },
+          "geometry_revision": 3,
+          "map_id": "td-authored-low-edge-yard",
+          "operation": "scene_mutation",
+          "ordered_result_sha256": "83b762a1b23d3d761a1bea38793b415556c323d9dd5b3532132cedc7e4827e1d",
+          "query": {
+           "expected_revision": 2,
+           "map_id": "td-authored-low-edge-yard",
+           "patch": {
+            "height": 1.8,
+            "metadata": {
+             "player": {
+              "kind": "unit",
+              "label": "Vesper",
+              "side": "allies",
+              "stance": "standing"
+             }
+            }
+           },
+           "target": {
+            "id": "vesper",
+            "kind": "entity"
+           }
+          },
+          "snapshot_id": "427edb7210506d3b193219b91cbd48e658992ebaee7e4564f291e2e70288aabe",
+          "target": {
+           "id": "vesper",
+           "kind": "entity"
+          }
+         }
+        ],
+        "status": "committed",
+        "tool": "change_stance"
+       },
+       "resulting_revision": 2
+      }
+     }
+    },
+    {
+     "name": "reload-retain previewed",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-2-reload-retain",
+      "expected_revision": 2,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "reload-retain"
+      },
+      "selection": {
+       "actor": "hex"
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "td-native",
+       "revision": 2,
+       "label": "Reload \u00b7 retain magazine",
+       "selection": {
+        "actor": "hex"
+       },
+       "actor": {
+        "id": "hex",
+        "name": "Hex"
+       },
+       "confirmation_required": false,
+       "confirmation": "25fac54ff4fb02b267a8cdeadc5f0abedd2ae2bb25524a1a89440cfaf4715d4d",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "AP cost",
+          "value": 2,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Action preview",
+        "actions": []
+       },
+       "map_preview": null
+      }
+     }
+    },
+    {
+     "name": "reload-retain executed",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-2-reload-retain",
+      "expected_revision": 2,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "reload-retain"
+      },
+      "selection": {
+       "actor": "hex"
+      },
+      "confirmation": "25fac54ff4fb02b267a8cdeadc5f0abedd2ae2bb25524a1a89440cfaf4715d4d",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "td-native",
+       "action_id": "qa-2-reload-retain",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "reload_weapon",
+        "context": {
+         "actor": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 2
+          },
+          "center": [
+           2.5,
+           3.5,
+           0.9
+          ],
+          "class_id": "HACKER",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hex",
+          "intrusion_ap_discount": 1,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": true,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           2.91,
+           3.5,
+           1.4
+          ],
+          "name": "Hex",
+          "position_cell": [
+           2,
+           3
+          ],
+          "recoil_recovery_per_ap": 1,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 6,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 4,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 6,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [
+           "specialty.networker.entry.map_the_links",
+           "specialty.networker.tier_1.pivot",
+           "specialty.networker.tier_1.quiet_enumeration",
+           "specialty.networker.tier_2.foothold",
+           "specialty.networker.tier_2.segment_map"
+          ],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hex-service_rifle-magazine-2",
+            "rounds": 30
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-0",
+             "rounds": 30
+            }
+           ],
+           "spare_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-1",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_actor_id": "hex",
+         "_spare_magazines": [
+          {
+           "id": "hex-service_rifle-magazine-1",
+           "rounds": 30
+          }
+         ],
+         "_ejected_magazine": {
+          "id": "hex-service_rifle-magazine-0",
+          "rounds": 30
+         },
+         "_replacement_magazine": {
+          "id": "hex-service_rifle-magazine-2",
+          "rounds": 30
+         },
+         "_retained_magazines": [
+          {
+           "id": "hex-service_rifle-magazine-0",
+           "rounds": 30
+          }
+         ]
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": []
+       },
+       "resulting_revision": 3
+      }
+     }
+    },
+    {
+     "name": "reload-retain retried exactly",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "qa-2-reload-retain",
+      "expected_revision": 2,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "reload-retain"
+      },
+      "selection": {
+       "actor": "hex"
+      },
+      "confirmation": "25fac54ff4fb02b267a8cdeadc5f0abedd2ae2bb25524a1a89440cfaf4715d4d",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "td-native",
+       "action_id": "qa-2-reload-retain",
+       "status": "committed",
+       "result": {
+        "context": {
+         "_actor_id": "hex",
+         "_ejected_magazine": {
+          "id": "hex-service_rifle-magazine-0",
+          "rounds": 30
+         },
+         "_replacement_magazine": {
+          "id": "hex-service_rifle-magazine-2",
+          "rounds": 30
+         },
+         "_retained_magazines": [
+          {
+           "id": "hex-service_rifle-magazine-0",
+           "rounds": 30
+          }
+         ],
+         "_spare_magazines": [
+          {
+           "id": "hex-service_rifle-magazine-1",
+           "rounds": 30
+          }
+         ],
+         "actor": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 2
+          },
+          "center": [
+           2.5,
+           3.5,
+           0.9
+          ],
+          "class_id": "HACKER",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hex",
+          "intrusion_ap_discount": 1,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": true,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           2.91,
+           3.5,
+           1.4
+          ],
+          "name": "Hex",
+          "position_cell": [
+           2,
+           3
+          ],
+          "recoil_recovery_per_ap": 1,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 6,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 4,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 6,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [
+           "specialty.networker.entry.map_the_links",
+           "specialty.networker.tier_1.pivot",
+           "specialty.networker.tier_1.quiet_enumeration",
+           "specialty.networker.tier_2.foothold",
+           "specialty.networker.tier_2.segment_map"
+          ],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hex-service_rifle-magazine-2",
+            "rounds": 30
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-0",
+             "rounds": 30
+            }
+           ],
+           "spare_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-1",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         }
+        },
+        "logs": [],
+        "narrative_directives": [],
+        "narrative_hooks": {},
+        "status": "committed",
+        "tool": "reload_weapon"
+       },
+       "resulting_revision": 3
+      }
+     }
+    },
+    {
+     "name": "an enemy selected through the panel",
+     "request": {
+      "campaign_id": "td-native",
+      "session_id": null,
+      "operation_id": "hostile-rejected",
+      "expected_revision": 3,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.character",
+       "action_id": "stance-standing"
+      },
+      "selection": {
+       "actor": "hostile_alpha"
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "error": "CommandRejected",
+      "code": "command_rejected",
+      "message": "This actor is not currently controlled by the player"
+     }
+    }
+   ]
+  },
+  {
+   "name": "cover-vertical-protected",
+   "runs": [
+    {
+     "name": "the fire control previewed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        6.5,
+        2.5,
+        0.225
+       ],
+       "map_revision": 1
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "cover",
+       "revision": 0,
+       "label": "Fire",
+       "selection": {
+        "actor": "hex",
+        "target": "hostile_alpha",
+        "aim_point": [
+         6.5,
+         2.5,
+         0.225
+        ],
+        "map_revision": 1
+       },
+       "actor": {
+        "id": "hex",
+        "name": "Hex"
+       },
+       "confirmation_required": true,
+       "confirmation": "fafd0dfe7b572a67b90f50d832c91a74eb66735ebc48d0e1980ba87960f71a95",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "Character",
+          "value": "Hex",
+          "emphasis": false
+         },
+         {
+          "label": "Target",
+          "value": "Hostile Alpha",
+          "emphasis": false
+         },
+         {
+          "label": "Aim point",
+          "value": [
+           6.5,
+           2.5,
+           0.225
+          ],
+          "emphasis": false
+         },
+         {
+          "label": "AP cost",
+          "value": 2,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Confirm fire",
+        "actions": []
+       },
+       "map_preview": {
+        "notice": "Based on the visible map. The action rechecks current game state.",
+        "map_id": "td-authored-low-edge-yard",
+        "map_revision": 1,
+        "exposure": {
+         "fraction": 0.0,
+         "cover_ids": [
+          "quarter-edge-vertical"
+         ]
+        },
+        "ray": {
+         "origin": [
+          2.91,
+          2.5,
+          1.4000000000000001
+         ],
+         "destination": [
+          6.5,
+          2.5,
+          0.225
+         ],
+         "contacts": [
+          {
+           "kind": "geometry",
+           "id": "quarter-edge-vertical",
+           "point": [
+            6.0,
+            2.5,
+            0.38864902507
+           ]
+          },
+          {
+           "kind": "entity",
+           "id": "hostile_alpha",
+           "point": [
+            6.1,
+            2.5,
+            0.355919220056
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "the fire control executed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        6.5,
+        2.5,
+        0.225
+       ],
+       "map_revision": 1
+      },
+      "confirmation": "fafd0dfe7b572a67b90f50d832c91a74eb66735ebc48d0e1980ba87960f71a95",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "cover",
+       "action_id": "native-fire",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "fire_single",
+        "context": {
+         "attacker": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 2
+          },
+          "center": [
+           2.5,
+           2.5,
+           0.9
+          ],
+          "class_id": "HACKER",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hex",
+          "intrusion_ap_discount": 1,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": true,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           2.91,
+           2.5,
+           1.4000000000000001
+          ],
+          "name": "Hex",
+          "position_cell": [
+           2,
+           2
+          ],
+          "recoil_recovery_per_ap": 1,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 6,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 4,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 6,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [
+           "specialty.networker.entry.map_the_links",
+           "specialty.networker.tier_1.pivot",
+           "specialty.networker.tier_1.quiet_enumeration",
+           "specialty.networker.tier_2.foothold",
+           "specialty.networker.tier_2.segment_map"
+          ],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 2,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hex-service_rifle-magazine-0",
+            "rounds": 29
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "hex-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_attacker_id": "hex",
+         "target": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 6,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           6.5,
+           2.5,
+           0.225
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hostile_alpha",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           6.91,
+           2.5,
+           0.35000000000000003
+          ],
+          "name": "Hostile Alpha",
+          "position_cell": [
+           6,
+           2
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "hostiles",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "PRONE",
+          "weapon": {
+           "chamber": "SPENT",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 1,
+           "cyclic_rate_rpm": null,
+           "damage": 7,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SINGLE"
+           ],
+           "id": "manual_precision_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hostile_alpha-manual_precision_rifle-magazine-0",
+            "rounds": 5
+           },
+           "material_pen": 5,
+           "mechanism": "MANUAL_ACTION",
+           "needs_cycle": true,
+           "range_breakpoints_m": [
+            300,
+            650,
+            1000
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 4,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-1",
+             "rounds": 5
+            },
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-2",
+             "rounds": 5
+            }
+           ],
+           "target_pen": 4
+          }
+         },
+         "_target_id": "hostile_alpha",
+         "_card_attack_outcome": "MISS",
+         "_card_attack_roll": 14,
+         "_card_attack_total": 20,
+         "_card_attack_difficulty": 14,
+         "_card_attack_rounds": 1,
+         "_first_intersection_id": "quarter-edge-vertical",
+         "_cover_intersection_id": "quarter-edge-vertical",
+         "_range_distance": 3.356516747321,
+         "_range_modifier": 0,
+         "_attack": {
+          "sides": 20,
+          "count": 1,
+          "results": [
+           14
+          ],
+          "total": 14,
+          "modifier": 0
+         },
+         "_aim_offset": 0,
+         "_cover_offset": 0,
+         "_open_solution_difficulty": 14,
+         "_actual_difficulty": 14,
+         "_attack_total": 20,
+         "_margin": 6,
+         "_quality": "MISS",
+         "_damage": 5,
+         "_target_pen": 2,
+         "_material_pen": 3,
+         "_fx_single_contacts": [],
+         "_fx_single_cover_intercept": false,
+         "_hp_bypass": 2,
+         "_ordinary_damage": 3,
+         "_res_damage": 3,
+         "_hp_overflow": 0,
+         "_total_hp_damage": 2,
+         "_fx_miss": true,
+         "_fx_delay": 0
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "spatial_evidence": [
+         {
+          "operation": "snapshot",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "4dd34cb3437beebd1073be1efa00d86b9e9444eef61ea4f5366f11c5951f5ce5",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "ordered_result_sha256": "bf199ff61d4544c3c32a3925a840fbdd485cc68221ee770eda0510157545ca73"
+         },
+         {
+          "operation": "exposure",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "4dd34cb3437beebd1073be1efa00d86b9e9444eef61ea4f5366f11c5951f5ce5",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "exposure",
+           "map_id": "td-authored-low-edge-yard",
+           "observer": {
+            "point": [
+             2.91,
+             2.5,
+             1.4000000000000001
+            ]
+           },
+           "target": {
+            "entity_id": "hostile_alpha"
+           },
+           "samples": {
+            "horizontal": 3,
+            "vertical": 3
+           },
+           "include": [
+            "geometry",
+            "entities"
+           ]
+          },
+          "ordered_result_sha256": "18093364a6b86e326a29acc48bf92d96de9b3131f7ae9688f8e370ba87965a1d"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "4dd34cb3437beebd1073be1efa00d86b9e9444eef61ea4f5366f11c5951f5ce5",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            2.91,
+            2.5,
+            1.4000000000000001
+           ],
+           "destination": [
+            6.5,
+            2.5,
+            0.225
+           ],
+           "include": [
+            "geometry",
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "5782bd3e72d875716f49042e5ce8bdd1ba577008cb3ab4c9b6c11152f4340875"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "4dd34cb3437beebd1073be1efa00d86b9e9444eef61ea4f5366f11c5951f5ce5",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            2.91,
+            2.5,
+            1.4000000000000001
+           ],
+           "destination": [
+            6.5,
+            2.5,
+            0.225
+           ],
+           "include": [
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "344a2e7faf058dca5b8fa2f151682d43a64a094d4da6d5c052f4789b8f0723dc"
+         }
+        ],
+        "shot_effects": {
+         "version": 1,
+         "shots": [
+          {
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            2.91,
+            2.5,
+            1.4000000000000001
+           ],
+           "destination": [
+            5.999596,
+            2.9648921880877745,
+            0.5014170049504951
+           ],
+           "delay_ms": 0,
+           "miss": true,
+           "contacts": [],
+           "style": {
+            "color": "#F2C14E",
+            "width": 2,
+            "travel_ms": 90,
+            "impact_ms": 140,
+            "fire_sound": {
+             "waveform": "noise",
+             "frequency": 180,
+             "end_frequency": 70,
+             "duration_ms": 80,
+             "volume": 0.65
+            },
+            "cues": {
+             "character": {
+              "color": "#D95D39",
+              "sound": null
+             },
+             "cover": {
+              "color": "#8D99AE",
+              "sound": null
+             },
+             "penetration": {
+              "color": "#F4A261",
+              "sound": null
+             },
+             "stop": {
+              "color": "#6C757D",
+              "sound": null
+             }
+            }
+           }
+          }
+         ],
+         "unavailable": false
+        },
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Outcome",
+           "value": "Miss",
+           "emphasis": true
+          },
+          {
+           "label": "Total",
+           "value": 20,
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "Attacker",
+           "value": "Hex",
+           "emphasis": false
+          },
+          {
+           "label": "Target",
+           "value": "Hostile Alpha",
+           "emphasis": false
+          },
+          {
+           "label": "Roll",
+           "value": 14,
+           "emphasis": false
+          },
+          {
+           "label": "Difficulty",
+           "value": 14,
+           "emphasis": false
+          },
+          {
+           "label": "Rounds fired",
+           "value": 1,
+           "emphasis": false
+          }
+         ],
+         "title": "Fire",
+         "actions": []
+        }
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "cover-vertical-open",
+   "runs": [
+    {
+     "name": "the fire control previewed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        6.5,
+        2.5,
+        0.225
+       ],
+       "map_revision": 1
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "cover",
+       "revision": 0,
+       "label": "Fire",
+       "selection": {
+        "actor": "hex",
+        "target": "hostile_alpha",
+        "aim_point": [
+         6.5,
+         2.5,
+         0.225
+        ],
+        "map_revision": 1
+       },
+       "actor": {
+        "id": "hex",
+        "name": "Hex"
+       },
+       "confirmation_required": true,
+       "confirmation": "fafd0dfe7b572a67b90f50d832c91a74eb66735ebc48d0e1980ba87960f71a95",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "Character",
+          "value": "Hex",
+          "emphasis": false
+         },
+         {
+          "label": "Target",
+          "value": "Hostile Alpha",
+          "emphasis": false
+         },
+         {
+          "label": "Aim point",
+          "value": [
+           6.5,
+           2.5,
+           0.225
+          ],
+          "emphasis": false
+         },
+         {
+          "label": "AP cost",
+          "value": 2,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Confirm fire",
+        "actions": []
+       },
+       "map_preview": {
+        "notice": "Based on the visible map. The action rechecks current game state.",
+        "map_id": "td-authored-low-edge-yard",
+        "map_revision": 1,
+        "exposure": {
+         "fraction": 1.0,
+         "cover_ids": []
+        },
+        "ray": {
+         "origin": [
+          8.09,
+          2.5,
+          1.4000000000000001
+         ],
+         "destination": [
+          6.5,
+          2.5,
+          0.225
+         ],
+         "contacts": [
+          {
+           "kind": "entity",
+           "id": "hostile_alpha",
+           "point": [
+            6.804468085106,
+            2.5,
+            0.45
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "the fire control executed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        6.5,
+        2.5,
+        0.225
+       ],
+       "map_revision": 1
+      },
+      "confirmation": "fafd0dfe7b572a67b90f50d832c91a74eb66735ebc48d0e1980ba87960f71a95",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "cover",
+       "action_id": "native-fire",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "fire_single",
+        "context": {
+         "attacker": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 2
+          },
+          "center": [
+           8.5,
+           2.5,
+           0.9
+          ],
+          "class_id": "HACKER",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hex",
+          "intrusion_ap_discount": 1,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": true,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           8.09,
+           2.5,
+           1.4000000000000001
+          ],
+          "name": "Hex",
+          "position_cell": [
+           8,
+           2
+          ],
+          "recoil_recovery_per_ap": 1,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 6,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 4,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 6,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [
+           "specialty.networker.entry.map_the_links",
+           "specialty.networker.tier_1.pivot",
+           "specialty.networker.tier_1.quiet_enumeration",
+           "specialty.networker.tier_2.foothold",
+           "specialty.networker.tier_2.segment_map"
+          ],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 2,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hex-service_rifle-magazine-0",
+            "rounds": 29
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "hex-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_attacker_id": "hex",
+         "target": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 6,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           6.5,
+           2.5,
+           0.225
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 8,
+          "id": "hostile_alpha",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           6.91,
+           2.5,
+           0.35000000000000003
+          ],
+          "name": "Hostile Alpha",
+          "position_cell": [
+           6,
+           2
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 8,
+          "resuscitation_kit_capable": false,
+          "side": "hostiles",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "PRONE",
+          "weapon": {
+           "chamber": "SPENT",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 1,
+           "cyclic_rate_rpm": null,
+           "damage": 7,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SINGLE"
+           ],
+           "id": "manual_precision_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hostile_alpha-manual_precision_rifle-magazine-0",
+            "rounds": 5
+           },
+           "material_pen": 5,
+           "mechanism": "MANUAL_ACTION",
+           "needs_cycle": true,
+           "range_breakpoints_m": [
+            300,
+            650,
+            1000
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 4,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-1",
+             "rounds": 5
+            },
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-2",
+             "rounds": 5
+            }
+           ],
+           "target_pen": 4
+          }
+         },
+         "_target_id": "hostile_alpha",
+         "_card_attack_outcome": "CLEAN_HIT",
+         "_card_attack_roll": 14,
+         "_card_attack_total": 20,
+         "_card_attack_difficulty": 14,
+         "_card_attack_rounds": 1,
+         "_first_intersection_id": "hostile_alpha",
+         "_cover_intersection_id": null,
+         "_cover_intersection": null,
+         "_fx_cover_point": null,
+         "_range_distance": 1.59846560933,
+         "_range_modifier": 0,
+         "_attack": {
+          "sides": 20,
+          "count": 1,
+          "results": [
+           14
+          ],
+          "total": 14,
+          "modifier": 0
+         },
+         "_aim_offset": 0,
+         "_cover_offset": 0,
+         "_open_solution_difficulty": 14,
+         "_actual_difficulty": 14,
+         "_attack_total": 20,
+         "_margin": 6,
+         "_quality": "CLEAN_HIT",
+         "_damage": 5,
+         "_target_pen": 3,
+         "_material_pen": 3,
+         "_fx_single_cover_intercept": false,
+         "_single_route_continues": false,
+         "_single_route_target_reached": true,
+         "_single_route_material_outcome": "TARGET",
+         "_single_route_geometry_revision": 1,
+         "_hp_bypass": 3,
+         "_ordinary_damage": 2,
+         "_res_damage": 2,
+         "_hp_overflow": 0,
+         "_total_hp_damage": 3,
+         "_fx_miss": false,
+         "_fx_delay": 0
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "spatial_evidence": [
+         {
+          "operation": "snapshot",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "91c7c7aed418328e92008ee33de422ec9fb8d188cafd93cbd51ecd50ab25b340",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "ordered_result_sha256": "383f23ae46c3d2c90e066aa4a5981c58f9b645a54c2324b8d58a922f22abeb48"
+         },
+         {
+          "operation": "exposure",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "91c7c7aed418328e92008ee33de422ec9fb8d188cafd93cbd51ecd50ab25b340",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "exposure",
+           "map_id": "td-authored-low-edge-yard",
+           "observer": {
+            "point": [
+             8.09,
+             2.5,
+             1.4000000000000001
+            ]
+           },
+           "target": {
+            "entity_id": "hostile_alpha"
+           },
+           "samples": {
+            "horizontal": 3,
+            "vertical": 3
+           },
+           "include": [
+            "geometry",
+            "entities"
+           ]
+          },
+          "ordered_result_sha256": "a3ee2fd3c63358be0c6dbfa468f9d22b4118667e1527e9089d5f90b8aee8a214"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "91c7c7aed418328e92008ee33de422ec9fb8d188cafd93cbd51ecd50ab25b340",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            8.09,
+            2.5,
+            1.4000000000000001
+           ],
+           "destination": [
+            6.5,
+            2.5,
+            0.225
+           ],
+           "include": [
+            "geometry",
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "c04148cff2c1be3dda88b8f3016f61ce78aa5055c7ab129a3a28c1556d4d0c79"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "91c7c7aed418328e92008ee33de422ec9fb8d188cafd93cbd51ecd50ab25b340",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            8.09,
+            2.5,
+            1.4000000000000001
+           ],
+           "destination": [
+            6.5,
+            2.5,
+            0.225
+           ],
+           "include": [
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "c04148cff2c1be3dda88b8f3016f61ce78aa5055c7ab129a3a28c1556d4d0c79"
+         }
+        ],
+        "shot_effects": {
+         "version": 1,
+         "shots": [
+          {
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            8.09,
+            2.5,
+            1.4000000000000001
+           ],
+           "destination": [
+            6.804468085106,
+            2.5,
+            0.45
+           ],
+           "delay_ms": 0,
+           "miss": false,
+           "contacts": [
+            {
+             "point": [
+              6.804468085106,
+              2.5,
+              0.45
+             ],
+             "cue": "character"
+            }
+           ],
+           "style": {
+            "color": "#F2C14E",
+            "width": 2,
+            "travel_ms": 90,
+            "impact_ms": 140,
+            "fire_sound": {
+             "waveform": "noise",
+             "frequency": 180,
+             "end_frequency": 70,
+             "duration_ms": 80,
+             "volume": 0.65
+            },
+            "cues": {
+             "character": {
+              "color": "#D95D39",
+              "sound": null
+             },
+             "cover": {
+              "color": "#8D99AE",
+              "sound": null
+             },
+             "penetration": {
+              "color": "#F4A261",
+              "sound": null
+             },
+             "stop": {
+              "color": "#6C757D",
+              "sound": null
+             }
+            }
+           }
+          }
+         ],
+         "unavailable": false
+        },
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Outcome",
+           "value": "Clean hit",
+           "emphasis": true
+          },
+          {
+           "label": "Total",
+           "value": 20,
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "Attacker",
+           "value": "Hex",
+           "emphasis": false
+          },
+          {
+           "label": "Target",
+           "value": "Hostile Alpha",
+           "emphasis": false
+          },
+          {
+           "label": "Roll",
+           "value": 14,
+           "emphasis": false
+          },
+          {
+           "label": "Difficulty",
+           "value": 14,
+           "emphasis": false
+          },
+          {
+           "label": "Rounds fired",
+           "value": 1,
+           "emphasis": false
+          }
+         ],
+         "title": "Fire",
+         "actions": []
+        }
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "cover-horizontal-protected",
+   "runs": [
+    {
+     "name": "the fire control previewed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        5.5,
+        6.5,
+        0.575
+       ],
+       "map_revision": 1
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "cover",
+       "revision": 0,
+       "label": "Fire",
+       "selection": {
+        "actor": "hex",
+        "target": "hostile_alpha",
+        "aim_point": [
+         5.5,
+         6.5,
+         0.575
+        ],
+        "map_revision": 1
+       },
+       "actor": {
+        "id": "hex",
+        "name": "Hex"
+       },
+       "confirmation_required": true,
+       "confirmation": "35a78f3a297dcdd28da963a618ad1b225feaeffe12eac8a65f5af1078a3fdef9",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "Character",
+          "value": "Hex",
+          "emphasis": false
+         },
+         {
+          "label": "Target",
+          "value": "Hostile Alpha",
+          "emphasis": false
+         },
+         {
+          "label": "Aim point",
+          "value": [
+           5.5,
+           6.5,
+           0.575
+          ],
+          "emphasis": false
+         },
+         {
+          "label": "AP cost",
+          "value": 2,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Confirm fire",
+        "actions": []
+       },
+       "map_preview": {
+        "notice": "Based on the visible map. The action rechecks current game state.",
+        "map_id": "td-authored-low-edge-yard",
+        "map_revision": 1,
+        "exposure": {
+         "fraction": 0.0,
+         "cover_ids": [
+          "half-edge-horizontal"
+         ]
+        },
+        "ray": {
+         "origin": [
+          5.5,
+          2.91,
+          1.4000000000000001
+         ],
+         "destination": [
+          5.5,
+          6.5,
+          0.575
+         ],
+         "contacts": [
+          {
+           "kind": "geometry",
+           "id": "half-edge-horizontal",
+           "point": [
+            5.5,
+            6.0,
+            0.689902506964
+           ]
+          },
+          {
+           "kind": "entity",
+           "id": "hostile_alpha",
+           "point": [
+            5.5,
+            6.1,
+            0.666922005571
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "the fire control executed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        5.5,
+        6.5,
+        0.575
+       ],
+       "map_revision": 1
+      },
+      "confirmation": "35a78f3a297dcdd28da963a618ad1b225feaeffe12eac8a65f5af1078a3fdef9",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "cover",
+       "action_id": "native-fire",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "fire_single",
+        "context": {
+         "attacker": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 2
+          },
+          "center": [
+           5.5,
+           2.5,
+           0.9
+          ],
+          "class_id": "HACKER",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hex",
+          "intrusion_ap_discount": 1,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": true,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           5.5,
+           2.91,
+           1.4000000000000001
+          ],
+          "name": "Hex",
+          "position_cell": [
+           5,
+           2
+          ],
+          "recoil_recovery_per_ap": 1,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 6,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 4,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 6,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [
+           "specialty.networker.entry.map_the_links",
+           "specialty.networker.tier_1.pivot",
+           "specialty.networker.tier_1.quiet_enumeration",
+           "specialty.networker.tier_2.foothold",
+           "specialty.networker.tier_2.segment_map"
+          ],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 2,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hex-service_rifle-magazine-0",
+            "rounds": 29
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "hex-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_attacker_id": "hex",
+         "target": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 6,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           5.5,
+           6.5,
+           0.575
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hostile_alpha",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           5.91,
+           6.5,
+           0.8944444444444444
+          ],
+          "name": "Hostile Alpha",
+          "position_cell": [
+           5,
+           6
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "hostiles",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "CROUCHED",
+          "weapon": {
+           "chamber": "SPENT",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 1,
+           "cyclic_rate_rpm": null,
+           "damage": 7,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SINGLE"
+           ],
+           "id": "manual_precision_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hostile_alpha-manual_precision_rifle-magazine-0",
+            "rounds": 5
+           },
+           "material_pen": 5,
+           "mechanism": "MANUAL_ACTION",
+           "needs_cycle": true,
+           "range_breakpoints_m": [
+            300,
+            650,
+            1000
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 4,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-1",
+             "rounds": 5
+            },
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-2",
+             "rounds": 5
+            }
+           ],
+           "target_pen": 4
+          }
+         },
+         "_target_id": "hostile_alpha",
+         "_card_attack_outcome": "WIDE_MISS",
+         "_card_attack_roll": 7,
+         "_card_attack_total": 13,
+         "_card_attack_difficulty": 14,
+         "_card_attack_rounds": 1,
+         "_first_intersection_id": "half-edge-horizontal",
+         "_cover_intersection_id": "half-edge-horizontal",
+         "_range_distance": 3.273148842616,
+         "_range_modifier": 0,
+         "_attack": {
+          "sides": 20,
+          "count": 1,
+          "results": [
+           7
+          ],
+          "total": 7,
+          "modifier": 0
+         },
+         "_aim_offset": 0,
+         "_cover_offset": 0,
+         "_open_solution_difficulty": 14,
+         "_actual_difficulty": 14,
+         "_attack_total": 13,
+         "_margin": -1,
+         "_quality": "MISS",
+         "_damage": 5,
+         "_target_pen": 2,
+         "_material_pen": 3,
+         "_fx_single_contacts": [],
+         "_fx_single_cover_intercept": false,
+         "_hp_bypass": 2,
+         "_ordinary_damage": 3,
+         "_res_damage": 3,
+         "_hp_overflow": 0,
+         "_total_hp_damage": 2,
+         "_fx_miss": true,
+         "_fx_delay": 0
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "spatial_evidence": [
+         {
+          "operation": "snapshot",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "599e824c51fa830d701cc565e6e8fd702ec1a4cc636c8c3a8fb508e03ad8454f",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "ordered_result_sha256": "79d43b9194ce2565843e4bcb3a1d22d5ed162d71d8b4c9f4130926d7890d6544"
+         },
+         {
+          "operation": "exposure",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "599e824c51fa830d701cc565e6e8fd702ec1a4cc636c8c3a8fb508e03ad8454f",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "exposure",
+           "map_id": "td-authored-low-edge-yard",
+           "observer": {
+            "point": [
+             5.5,
+             2.91,
+             1.4000000000000001
+            ]
+           },
+           "target": {
+            "entity_id": "hostile_alpha"
+           },
+           "samples": {
+            "horizontal": 3,
+            "vertical": 3
+           },
+           "include": [
+            "geometry",
+            "entities"
+           ]
+          },
+          "ordered_result_sha256": "cf77bb6de402162ac1c5764309dee47ce529f77b2f2bdfb62ab0427df059b8e4"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "599e824c51fa830d701cc565e6e8fd702ec1a4cc636c8c3a8fb508e03ad8454f",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            5.5,
+            2.91,
+            1.4000000000000001
+           ],
+           "destination": [
+            5.5,
+            6.5,
+            0.575
+           ],
+           "include": [
+            "geometry",
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "853f23162809366b05220a22a36ea2c6c668e16644f512dc57017cfd10a44720"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "599e824c51fa830d701cc565e6e8fd702ec1a4cc636c8c3a8fb508e03ad8454f",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            5.5,
+            2.91,
+            1.4000000000000001
+           ],
+           "destination": [
+            5.5,
+            6.5,
+            0.575
+           ],
+           "include": [
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "fb5d0fa7a77efcc1182950339059758faa61871ead71469a9bbb6ec285c598c4"
+         }
+        ],
+        "shot_effects": {
+         "version": 1,
+         "shots": [
+          {
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            5.5,
+            2.91,
+            1.4000000000000001
+           ],
+           "destination": [
+            5.0351078119122255,
+            5.999596,
+            0.7690800247524753
+           ],
+           "delay_ms": 0,
+           "miss": true,
+           "contacts": [],
+           "style": {
+            "color": "#F2C14E",
+            "width": 2,
+            "travel_ms": 90,
+            "impact_ms": 140,
+            "fire_sound": {
+             "waveform": "noise",
+             "frequency": 180,
+             "end_frequency": 70,
+             "duration_ms": 80,
+             "volume": 0.65
+            },
+            "cues": {
+             "character": {
+              "color": "#D95D39",
+              "sound": null
+             },
+             "cover": {
+              "color": "#8D99AE",
+              "sound": null
+             },
+             "penetration": {
+              "color": "#F4A261",
+              "sound": null
+             },
+             "stop": {
+              "color": "#6C757D",
+              "sound": null
+             }
+            }
+           }
+          }
+         ],
+         "unavailable": false
+        },
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Outcome",
+           "value": "Wide miss",
+           "emphasis": true
+          },
+          {
+           "label": "Total",
+           "value": 13,
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "Attacker",
+           "value": "Hex",
+           "emphasis": false
+          },
+          {
+           "label": "Target",
+           "value": "Hostile Alpha",
+           "emphasis": false
+          },
+          {
+           "label": "Roll",
+           "value": 7,
+           "emphasis": false
+          },
+          {
+           "label": "Difficulty",
+           "value": 14,
+           "emphasis": false
+          },
+          {
+           "label": "Rounds fired",
+           "value": 1,
+           "emphasis": false
+          }
+         ],
+         "title": "Fire",
+         "actions": []
+        }
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "cover-horizontal-open",
+   "runs": [
+    {
+     "name": "the fire control previewed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        5.5,
+        6.5,
+        0.575
+       ],
+       "map_revision": 1
+      },
+      "confirmation": null,
+      "preview_only": true
+     },
+     "outcome": {
+      "ok": {
+       "campaign_id": "cover",
+       "revision": 0,
+       "label": "Fire",
+       "selection": {
+        "actor": "hex",
+        "target": "hostile_alpha",
+        "aim_point": [
+         5.5,
+         6.5,
+         0.575
+        ],
+        "map_revision": 1
+       },
+       "actor": {
+        "id": "hex",
+        "name": "Hex"
+       },
+       "confirmation_required": true,
+       "confirmation": "35a78f3a297dcdd28da963a618ad1b225feaeffe12eac8a65f5af1078a3fdef9",
+       "response": "on_request",
+       "preview": {
+        "version": 1,
+        "summary": [
+         {
+          "label": "Character",
+          "value": "Hex",
+          "emphasis": false
+         },
+         {
+          "label": "Target",
+          "value": "Hostile Alpha",
+          "emphasis": false
+         },
+         {
+          "label": "Aim point",
+          "value": [
+           5.5,
+           6.5,
+           0.575
+          ],
+          "emphasis": false
+         },
+         {
+          "label": "AP cost",
+          "value": 2,
+          "emphasis": false
+         }
+        ],
+        "details": [],
+        "title": "Confirm fire",
+        "actions": []
+       },
+       "map_preview": {
+        "notice": "Based on the visible map. The action rechecks current game state.",
+        "map_id": "td-authored-low-edge-yard",
+        "map_revision": 1,
+        "exposure": {
+         "fraction": 1.0,
+         "cover_ids": []
+        },
+        "ray": {
+         "origin": [
+          5.5,
+          9.09,
+          1.4000000000000001
+         ],
+         "destination": [
+          5.5,
+          6.5,
+          0.575
+         ],
+         "contacts": [
+          {
+           "kind": "entity",
+           "id": "hostile_alpha",
+           "point": [
+            5.5,
+            6.9,
+            0.702413127413
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "name": "the fire control executed",
+     "request": {
+      "campaign_id": "cover",
+      "session_id": null,
+      "operation_id": "native-fire",
+      "expected_revision": 0,
+      "source": {
+       "kind": "panel",
+       "surface_id": "operations.map",
+       "action_id": "fire"
+      },
+      "selection": {
+       "actor": "hex",
+       "target": "hostile_alpha",
+       "aim_point": [
+        5.5,
+        6.5,
+        0.575
+       ],
+       "map_revision": 1
+      },
+      "confirmation": "35a78f3a297dcdd28da963a618ad1b225feaeffe12eac8a65f5af1078a3fdef9",
+      "preview_only": false
+     },
+     "outcome": {
+      "ok": {
+       "__class__": "ActionReceipt",
+       "campaign_id": "cover",
+       "action_id": "native-fire",
+       "status": "committed",
+       "result": {
+        "status": "committed",
+        "tool": "fire_single",
+        "context": {
+         "attacker": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 4,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 2
+          },
+          "center": [
+           5.5,
+           9.5,
+           0.9
+          ],
+          "class_id": "HACKER",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hex",
+          "intrusion_ap_discount": 1,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": true,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           5.5,
+           9.09,
+           1.4000000000000001
+          ],
+          "name": "Hex",
+          "position_cell": [
+           5,
+           9
+          ],
+          "recoil_recovery_per_ap": 1,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "allies",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 6,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 4,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 6,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [
+           "specialty.networker.entry.map_the_links",
+           "specialty.networker.tier_1.pivot",
+           "specialty.networker.tier_1.quiet_enumeration",
+           "specialty.networker.tier_2.foothold",
+           "specialty.networker.tier_2.segment_map"
+          ],
+          "stance": "STANDING",
+          "weapon": {
+           "chamber": "LIVE",
+           "controlled_by": null,
+           "current_recoil": 2,
+           "cycle_ap": 0,
+           "cyclic_rate_rpm": 750,
+           "damage": 5,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SEMI_AUTO",
+            "BURST",
+            "FULL_AUTO"
+           ],
+           "id": "service_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hex-service_rifle-magazine-0",
+            "rounds": 29
+           },
+           "material_pen": 3,
+           "mechanism": "SELF_LOADING",
+           "needs_cycle": false,
+           "range_breakpoints_m": [
+            120,
+            250,
+            400
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 2,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hex-service_rifle-magazine-1",
+             "rounds": 30
+            },
+            {
+             "id": "hex-service_rifle-magazine-2",
+             "rounds": 30
+            }
+           ],
+           "target_pen": 2
+          }
+         },
+         "_attacker_id": "hex",
+         "target": {
+          "active": true,
+          "aim": {
+           "ap": 0,
+           "point": null,
+           "target": null
+          },
+          "ap": 6,
+          "aptitudes": {
+           "acuity": 0,
+           "force": 1,
+           "nerve": 0,
+           "precision": 2,
+           "presence": 0,
+           "reason": 1
+          },
+          "center": [
+           5.5,
+           6.5,
+           0.575
+          ],
+          "class_id": "RIFLEMAN",
+          "control": null,
+          "downed": false,
+          "hp": 11,
+          "id": "hostile_alpha",
+          "intrusion_ap_discount": 0,
+          "level": 10,
+          "life_threatening": {
+           "state": "NONE",
+           "within_reversible_window": false
+          },
+          "local_access": false,
+          "max_ap": 6,
+          "medical_kit_capable": false,
+          "medicine_bonus": 0,
+          "movement_m_per_ap": 1.0,
+          "muzzle": [
+           5.91,
+           6.5,
+           0.8944444444444444
+          ],
+          "name": "Hostile Alpha",
+          "position_cell": [
+           5,
+           6
+          ],
+          "recoil_recovery_per_ap": 2,
+          "res": 10,
+          "resuscitation_kit_capable": false,
+          "side": "hostiles",
+          "skills": {
+           "athletics": 0,
+           "cqc": 3,
+           "drone_operations": 0,
+           "engineering": 0,
+           "grenades": 0,
+           "influence": 0,
+           "investigation": 0,
+           "local_hacking": 0,
+           "marksmanship": 4,
+           "medicine": 2,
+           "networking": 0,
+           "recon": 0,
+           "social_read": 0,
+           "stealth": 0,
+           "tactics": 0,
+           "vehicles": 0
+          },
+          "specialties": [],
+          "stance": "CROUCHED",
+          "weapon": {
+           "chamber": "SPENT",
+           "controlled_by": null,
+           "current_recoil": 0,
+           "cycle_ap": 1,
+           "cyclic_rate_rpm": null,
+           "damage": 7,
+           "feed": "DETACHABLE_MAGAZINE",
+           "fire_modes": [
+            "SINGLE"
+           ],
+           "id": "manual_precision_rifle",
+           "location": "READY",
+           "magazine": {
+            "id": "hostile_alpha-manual_precision_rifle-magazine-0",
+            "rounds": 5
+           },
+           "material_pen": 5,
+           "mechanism": "MANUAL_ACTION",
+           "needs_cycle": true,
+           "range_breakpoints_m": [
+            300,
+            650,
+            1000
+           ],
+           "range_modifiers": [
+            0,
+            2,
+            5,
+            8
+           ],
+           "recoil": 4,
+           "reload_ap": 2,
+           "retained_magazines": [],
+           "spare_magazines": [
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-1",
+             "rounds": 5
+            },
+            {
+             "id": "hostile_alpha-manual_precision_rifle-magazine-2",
+             "rounds": 5
+            }
+           ],
+           "target_pen": 4
+          }
+         },
+         "_target_id": "hostile_alpha",
+         "_card_attack_outcome": "WIDE_MISS",
+         "_card_attack_roll": 7,
+         "_card_attack_total": 13,
+         "_card_attack_difficulty": 14,
+         "_card_attack_rounds": 1,
+         "_first_intersection_id": "hostile_alpha",
+         "_cover_intersection_id": null,
+         "_cover_intersection": null,
+         "_fx_cover_point": null,
+         "_range_distance": 2.29841846599,
+         "_range_modifier": 0,
+         "_attack": {
+          "sides": 20,
+          "count": 1,
+          "results": [
+           7
+          ],
+          "total": 7,
+          "modifier": 0
+         },
+         "_aim_offset": 0,
+         "_cover_offset": 0,
+         "_open_solution_difficulty": 14,
+         "_actual_difficulty": 14,
+         "_attack_total": 13,
+         "_margin": -1,
+         "_quality": "MISS",
+         "_damage": 5,
+         "_target_pen": 2,
+         "_material_pen": 3,
+         "_fx_single_contacts": [],
+         "_fx_single_cover_intercept": false,
+         "_hp_bypass": 2,
+         "_ordinary_damage": 3,
+         "_res_damage": 3,
+         "_hp_overflow": 0,
+         "_total_hp_damage": 2,
+         "_fx_miss": true,
+         "_fx_delay": 0
+        },
+        "narrative_hooks": {},
+        "narrative_directives": [],
+        "logs": [],
+        "spatial_evidence": [
+         {
+          "operation": "snapshot",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "34b391a5ed6a20ef7fd8bdfe740cb8e178c00b16a06472721589786e18764374",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "snapshot",
+           "map_id": "td-authored-low-edge-yard"
+          },
+          "ordered_result_sha256": "b0e40deccb6cc8d1cec4b435437b6060c27f1af34e4ab25a8348b107d21503f9"
+         },
+         {
+          "operation": "exposure",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "34b391a5ed6a20ef7fd8bdfe740cb8e178c00b16a06472721589786e18764374",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "exposure",
+           "map_id": "td-authored-low-edge-yard",
+           "observer": {
+            "point": [
+             5.5,
+             9.09,
+             1.4000000000000001
+            ]
+           },
+           "target": {
+            "entity_id": "hostile_alpha"
+           },
+           "samples": {
+            "horizontal": 3,
+            "vertical": 3
+           },
+           "include": [
+            "geometry",
+            "entities"
+           ]
+          },
+          "ordered_result_sha256": "23f36c29180fc35452052cdcdccef4f12de676d44ef13def13fd89bb6a563552"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "34b391a5ed6a20ef7fd8bdfe740cb8e178c00b16a06472721589786e18764374",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            5.5,
+            9.09,
+            1.4000000000000001
+           ],
+           "destination": [
+            5.5,
+            6.5,
+            0.575
+           ],
+           "include": [
+            "geometry",
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "fe9837613da77c8729a4ebc43f754fa1426120ca7e0993b389e465693d937565"
+         },
+         {
+          "operation": "ray",
+          "map_id": "td-authored-low-edge-yard",
+          "geometry_revision": 1,
+          "snapshot_id": "34b391a5ed6a20ef7fd8bdfe740cb8e178c00b16a06472721589786e18764374",
+          "algorithm_version": "sylvia.spatial.supercover.v2",
+          "query": {
+           "kind": "ray",
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            5.5,
+            9.09,
+            1.4000000000000001
+           ],
+           "destination": [
+            5.5,
+            6.5,
+            0.575
+           ],
+           "include": [
+            "entities"
+           ],
+           "max_intersections": 64
+          },
+          "ordered_result_sha256": "fe9837613da77c8729a4ebc43f754fa1426120ca7e0993b389e465693d937565"
+         }
+        ],
+        "shot_effects": {
+         "version": 1,
+         "shots": [
+          {
+           "map_id": "td-authored-low-edge-yard",
+           "origin": [
+            5.5,
+            9.09,
+            1.4000000000000001
+           ],
+           "destination": [
+            4.840340602739726,
+            6.080304,
+            0.5832239473684209
+           ],
+           "delay_ms": 0,
+           "miss": true,
+           "contacts": [],
+           "style": {
+            "color": "#F2C14E",
+            "width": 2,
+            "travel_ms": 90,
+            "impact_ms": 140,
+            "fire_sound": {
+             "waveform": "noise",
+             "frequency": 180,
+             "end_frequency": 70,
+             "duration_ms": 80,
+             "volume": 0.65
+            },
+            "cues": {
+             "character": {
+              "color": "#D95D39",
+              "sound": null
+             },
+             "cover": {
+              "color": "#8D99AE",
+              "sound": null
+             },
+             "penetration": {
+              "color": "#F4A261",
+              "sound": null
+             },
+             "stop": {
+              "color": "#6C757D",
+              "sound": null
+             }
+            }
+           }
+          }
+         ],
+         "unavailable": false
+        },
+        "result_card": {
+         "version": 1,
+         "summary": [
+          {
+           "label": "Outcome",
+           "value": "Wide miss",
+           "emphasis": true
+          },
+          {
+           "label": "Total",
+           "value": 13,
+           "emphasis": false
+          }
+         ],
+         "details": [
+          {
+           "label": "Attacker",
+           "value": "Hex",
+           "emphasis": false
+          },
+          {
+           "label": "Target",
+           "value": "Hostile Alpha",
+           "emphasis": false
+          },
+          {
+           "label": "Roll",
+           "value": 7,
+           "emphasis": false
+          },
+          {
+           "label": "Difficulty",
+           "value": 14,
+           "emphasis": false
+          },
+          {
+           "label": "Rounds fired",
+           "value": 1,
+           "emphasis": false
+          }
+         ],
+         "title": "Fire",
+         "actions": []
+        }
+       },
+       "resulting_revision": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
