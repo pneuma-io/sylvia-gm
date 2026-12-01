@@ -15,19 +15,6 @@
       "sha256": "dae61cf9c0abb83bd659dab65b7e4e38d8236824c85f0f804f173567bda257d2"
     },
     {
-      "path": "crates/cssparser-macros-0.6.1.crate",
-      "crate": "cssparser-macros",
-      "version": "0.6.1",
-      "licence": "MPL-2.0",
-      "platforms": [
-        "linux",
-        "windows"
-      ],
-      "repository": "https://github.com/servo/rust-cssparser",
-      "size_bytes": 7914,
-      "sha256": "13b588ba4ac1a99f7f2964d24b3d896ddc6bf847ee3855dbd4366f058cfcd331"
-    },
-    {
       "path": "crates/dtoa-short-0.3.5.crate",
       "crate": "dtoa-short",
       "version": "0.3.5",
@@ -68,8 +55,8 @@
     }
   ],
   "archive": {
-    "size_bytes": 153346,
-    "sha256": "43c85b2a281a39665450a1fe2981f7f2a19d35a5a002cc818c2754e48bd3617e"
+    "size_bytes": 144894,
+    "sha256": "bd6d3fb5970b73a2ff8810e5659819eb4e23adbb290d8a541cb24dea27b5fd5e"
   },
   "recipient_readme": "COVERED-SOURCE-README.md"
 }

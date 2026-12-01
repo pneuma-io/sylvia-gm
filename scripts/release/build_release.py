@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -69,6 +70,15 @@ def build_environment(work: Path, platform: str) -> dict[str, str]:
             flags.append(f"--remap-path-prefix={spelling}={replacement}")
     if platform == "windows":
         flags += ["-C", "link-arg=/PDBALTPATH:%_PDB%"]  # no build path in the program's debug record
+        # C and C++ that crates compile with cl.exe (CTranslate2's cxx bridge) keep __FILE__ in
+        # assertions; trim the build folders off it as --remap-path-prefix does for Rust.
+        # The folders can hold spaces, so the flags are shell-quoted (single quotes keep the
+        # backslashes) and cc is told to read them that way.
+        trims = " ".join(shlex.quote(f"/d1trimfile:{path}\\") for path in (work / "target", ROOT, cargo_home))
+        environment["CC_SHELL_ESCAPED_FLAGS"] = "1"
+        for name in ("CFLAGS", "CXXFLAGS"):
+            variable = f"{name}_x86_64_pc_windows_msvc"
+            environment[variable] = " ".join(filter(None, [environment.get(variable, ""), trims]))
     environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
     return environment
 

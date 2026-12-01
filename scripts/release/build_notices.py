@@ -85,7 +85,10 @@ def _cargo(arguments: list[str], manifest: str) -> str:
 
 
 def shipped_crates() -> list[Crate]:
-    """Third-party crates in the normal (not build or dev) graphs of the shipped programs."""
+    """Third-party crates linked into the shipped programs: their normal dependency graphs
+    without build, dev or proc-macro dependencies. Proc-macros run only while compiling, and
+    cargo resolves their dependencies for the build machine, so including them would make the
+    list depend on where it was written."""
 
     packages: dict[tuple[str, str], dict] = {}
     for manifest in sorted({row[2] for row in SHIPPED}):
@@ -96,7 +99,7 @@ def shipped_crates() -> list[Crate]:
             packages[(package["name"], package["version"])] = package
     crates: dict[tuple[str, str], Crate] = {}
     for platform, target, manifest, package, features in SHIPPED:
-        arguments = ["tree", "--locked", "-e", "normal", "--target", target, "-p", package]
+        arguments = ["tree", "--locked", "-e", "normal,no-proc-macro", "--target", target, "-p", package]
         arguments += ["--prefix", "none", "--format", "{p}"]
         if features:
             arguments += ["--features", ",".join(features)]
