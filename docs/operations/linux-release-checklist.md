@@ -52,67 +52,50 @@ one hash over the tools that were downloaded and run.
 
 ## 2. Run the checks on Linux
 
-Run the complete local check run on the selected commit
-([Run the checks](linux-development.md#run-the-checks)): `scripts/setup_linux_dev.sh --full-run`.
-It may be run on any supported Linux machine; it does not have to be the build machine. Expect
-`platform` `linux`, `passed` and `complete_gate` true and `unexpected_skips` 0 in `summary.json`.
-
-Also run the desktop shell's own tests on the build machine:
-
-```bash
-(cd src-tauri && cargo test --locked)
-```
+Run [`docs/rust-port/check.sh`](../rust-port/check.sh) on the selected commit on Linux (a
+boat.dev sandbox or the build machine). It formats, lints and tests the workspace, plays the
+recorded sessions, runs the browser tests and the release source checks.
 
 ## 3. Release build
 
+The release tools need Python 3.11 or newer; Ubuntu 22.04 has 3.10, so run them with uv's 3.12.
 In a clean checkout of the selected commit:
 
 ```bash
-git status --short          # must print nothing; the builder refuses a dirty tree
+git status --short          # must print nothing; the build refuses a dirty tree
 git rev-parse HEAD          # record this commit
-uv sync --locked --all-extras
-uv run --locked --all-extras python scripts/check_release_identity.py --forbidden-name-file EXTERNAL_FILE
-uv run --locked --all-extras python scripts/build_linux_prerelease.py --dependency-notices-sha256 SHA256 --forbidden-name-file EXTERNAL_FILE
+uv run --no-project --python 3.12 python -I scripts/release/build_release.py linux --output ../release-linux --forbidden-name-file EXTERNAL_FILE
 ```
 
-`EXTERNAL_FILE` and `SHA256` are the same external literal-name list and notice pin as for the
-[Windows release build](windows-release-checklist.md#3-release-build).
-
-The builder writes the AppImage, `release-manifest.json`, `SHA256SUMS.txt`, `UNSIGNED.txt`, the
-licence and the notices to `dist/sylvia-gm-<version>-linux-x86_64` unless `--output` names
-another new folder. The notices include `licenses/LINUX-BUNDLED-LIBRARIES.txt`, which the builder
-writes from the bundle it has just made
-([What the Linux build carries](#4-what-the-linux-build-carries-and-leaves-out)). The manifest's format is `sylvia-gm-linux-release-manifest`; besides what the
-Windows manifest records, its toolchain section names the build machine's system and glibc. The
-`--ubuntu-22-04` and `--ubuntu-24-04` options record qualification states and default to
-`pending`. `--allow-newer-glibc` is for trial builds on a newer machine only; such a build does
-not start on older distributions and must not be released.
+`EXTERNAL_FILE` is the same external list of private names as for the
+[Windows release build](windows-release-checklist.md#3-release-build). The build runs the source
+checks, builds the owner and stages its resources (Tauri's `beforeBuildCommand`; Linux builds
+without dictation), bundles the AppImage, writes `licenses/LINUX-BUNDLED-LIBRARIES.txt` from the
+bundle it has just made ([What the Linux build carries](#4-what-the-linux-build-carries-and-leaves-out)),
+assembles the release folder and runs `check_release.py linux` over it, which opens the AppImage
+and checks its payload. The manifest's toolchain section names the build machine's system and
+glibc. `--allow-newer-glibc` is for trial builds on a newer machine only; such a build does not
+start on older distributions and must not be released.
 
 The bundler downloads its AppImage tools (linuxdeploy and its plug-ins, one of them from a moving
 "continuous" release on GitHub) into the build's own empty cache. The manifest records one hash
-over them as `appimage_tools_sha256`, and `appimage_tools_source` says where they came from. If
-GitHub is unreachable or the release has changed, give the builder a kept copy of the exact tools
-an earlier build ran, with the hash that build recorded:
-`--appimage-tools FOLDER --appimage-tools-sha256 HASH`. The builder uses the copy only while it
-still matches, refuses the build if the bundler then replaces or adds to it, and records
+over them as `appimage_tools_sha256`. If GitHub is unreachable or the release has changed, give
+the build a kept copy of the exact tools an earlier build ran, with the hash that build recorded:
+`--appimage-tools FOLDER --appimage-tools-sha256 HASH`. The build uses the copy only while it
+still matches, refuses the result if the bundler replaces or adds to it, and records
 `appimage_tools_source` as `kept copy`.
-
-Check the folder afterwards:
-
-```bash
-cd dist/sylvia-gm-<version>-linux-x86_64 && sha256sum -c SHA256SUMS.txt
-```
 
 ## 4. What the Linux build carries and leaves out
 
-- **Same as Windows:** the desktop shell, the bundled authority program, Rulesets and prepared
-  campaigns.
+- **Same as Windows:** the desktop shell, the Rust owner (`usr/bin/sylvia-gm-owner`), and its
+  `resources` folder (`usr/lib/Sylvia GM/resources`): Rulesets, prepared campaigns, the shipped
+  settings and the WebUI files.
 - **Left out:** local dictation. Settings says it is not available in the Linux app yet and the
   Dictate button is off. The speech runtime and its notices are not in the bundle.
 - **Sound:** the web view plays Sylvia's shot sound effects through GStreamer, and the AppImage
   tells GStreamer to look for plug-ins only inside itself. The release script therefore hands
   the bundler a folder with just the plug-ins sound needs (`MEDIA_PLUGINS` in
-  `scripts/build_linux_prerelease.py`: the web view's audio pipeline and the PulseAudio output,
+  `scripts/release/build_release.py`: the web view's audio pipeline and the PulseAudio output,
   which PipeWire desktops also provide). Without that folder the bundler copies every plug-in on
   the build machine, including some that bring GPL or Berkeley DB libraries for features the
   app never uses. A system with neither PulseAudio nor PipeWire plays no sound; the app works
@@ -133,15 +116,13 @@ cd dist/sylvia-gm-<version>-linux-x86_64 && sha256sum -c SHA256SUMS.txt
   message says how to fix that.
 - **Bundled system libraries:** the AppImage carries the web view (WebKitGTK), GTK and the
   libraries they need, copied from the build machine's packages. `dependency-notices.txt`
-  describes the Python and Rust components, not these. The builder therefore writes
+  describes the Rust crates and the other third-party code, not these. The builder therefore writes
   `licenses/LINUX-BUNDLED-LIBRARIES.txt` for every build: each package behind a bundled file,
   with its version, its Ubuntu source package and its copyright file, where to get the source and
   how a person can replace a library. The build stops if a bundled shared library belongs to no
   installed package or a package has no copyright file. The file ships in the release folder and
   the manifest records its hash; publish it with the AppImage. It can also be written for any
   unpacked AppImage with `scripts/build_linux_bundled_notices.py`.
-- **Not covered by either notices file:** the libraries built into the Python runtime of the
-  Linux build.
 
 ## 5. Installed-application pass
 
@@ -222,9 +203,10 @@ signature and checksum checks and the sign-in opens the desktop's browser.
 
 ## 6. Publish
 
-Publishing is the release owner's step and is the same for both systems: attach the AppImage,
-`release-manifest.json`, `SHA256SUMS.txt` and `LINUX-BUNDLED-LIBRARIES.txt` to the GitHub release
-that holds the Windows files, marked Pre-release. Say in the release notes which distributions
+Publishing is the release owner's step and is the same for both systems:
+`scripts/release/public_release.py` stages the Linux set (the AppImage, its manifest, its unsigned
+disclosure, `LINUX-BUNDLED-LIBRARIES.txt` and `SHA256SUMS-linux.txt`) beside the Windows files
+in one GitHub release, marked Pre-release ([Windows checklist](windows-release-checklist.md#5-stage-the-github-release)). Say in the release notes which distributions
 the build was checked on, what the Linux build leaves out
 ([section 4](#4-what-the-linux-build-carries-and-leaves-out)), and how a person starts a
 downloaded AppImage: `chmod +x` first, and FUSE 2 or `--appimage-extract-and-run`

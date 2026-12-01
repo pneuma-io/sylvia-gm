@@ -17,12 +17,9 @@
       "../licenses/dictation/FASTER-WHISPER-MIT.txt": null,
       "../licenses/dictation/WHISPER-MIT.txt": null,
       "../licenses/dictation/CTRANSLATE2-MIT.txt": null,
-      "../licenses/dictation/FFMPEG-LGPLv3.txt": null,
       "../licenses/dictation/FFMPEG-LGPLv2.1.txt": null,
       "../licenses/dictation/PYAV-LGPL-BUILD.json": null,
-      "../licenses/dictation/REBUILD-CODECS.md": null,
-      "../licenses/dictation/GPLv3.txt": null,
-      "../licenses/dictation/PORTAUDIO-MIT.txt": null
+      "../licenses/dictation/REBUILD-CODECS.md": null
     }
   }
 }
