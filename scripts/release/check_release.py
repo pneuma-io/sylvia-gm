@@ -215,7 +215,10 @@ def identity_check(name_file: Path | None, paths: list[tuple[Path, str]]) -> Cal
             if kind == "source":
                 result = identity.check_source(ROOT, name_file)
             else:
-                relative = sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+                # Links (an AppImage holds library links) point at files scanned in their own right.
+                relative = sorted(
+                    p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file() and not p.is_symlink()
+                )
                 result = identity.scan_paths(base, relative, names)
             violations += result["violations"]
             scanned += result["files_scanned"]
