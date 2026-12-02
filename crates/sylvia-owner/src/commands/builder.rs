@@ -1,6 +1,6 @@
 //! Builder chat commands: `interfaces/commands/builder.py`.
 
-use crate::dispatch::DispatchContext;
+use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::session::{BuilderChatRecord, SessionRecord};
 
@@ -35,8 +35,11 @@ pub(crate) fn builder_chat_value(chat: &BuilderChatRecord) -> Json {
 /// `_operation()` around the store's read. Parameters are not read.
 pub async fn handle_builder_chat_index(ctx: &DispatchContext, _params: &JsonMap) -> CodedResult<Json> {
     let _operation = super::operation(ctx)?;
-    let chats =
-        ctx.store.call(|store| store.builder_chat_index()).await.map_err(super::campaigns::store_error)?;
+    let chats = ctx
+        .store
+        .call(|store| store.builder_chat_index())
+        .await
+        .map_err(crate::commands::params::store_error)?;
     Ok(Json::Array(chats.iter().map(builder_chat_value).collect()))
 }
 
@@ -71,29 +74,30 @@ pub async fn handle_create_builder_chat(ctx: &DispatchContext, params: &JsonMap)
     let (provider_id, model_id) = chat_model(ctx, params)?;
     let start = crate::chat_start::chat_start_for(ctx, "builder", &provider_id, &model_id, params).await?;
     let replayed = crate::chat_start::session_exists(ctx, &session_id).await?;
-    let display_name =
-        super::campaigns::optional_text(params, "display_name")?.unwrap_or_else(|| "New chat".to_owned());
+    let display_name = crate::commands::params::optional_text(params, "display_name")?
+        .unwrap_or_else(|| "New chat".to_owned());
     let chat = ctx
         .store
         .call(move |store| store.create_builder_chat(&session_id, &provider_id, &model_id, &display_name))
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     started_builder_chat(ctx, &chat, &start, replayed).await
 }
 
 /// A new chat's `provider_id` and `model_id`: both given, or else both from Settings' default
 /// model (a missing or non-object default refuses).
 fn chat_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<(String, String)> {
-    let provider_id = super::campaigns::optional_text(params, "provider_id")?;
-    let model_id = super::campaigns::optional_text(params, "model_id")?;
+    let provider_id = crate::commands::params::optional_text(params, "provider_id")?;
+    let model_id = crate::commands::params::optional_text(params, "model_id")?;
     if let (Some(provider_id), Some(model_id)) = (provider_id, model_id) {
         return Ok((provider_id, model_id));
     }
-    let path = super::providers::config_path(ctx);
-    let settings = super::providers::with_sources(|sources| {
+    let path = crate::commands::provider_config::config_path(ctx);
+    let settings = crate::commands::provider_config::with_sources(|sources| {
         sylvia_provider::config::provider_settings::provider_settings(sources, &path)
     })?;
-    let settings = sylvia_provider::config::reply_json(&settings).map_err(super::providers::config_error)?;
+    let settings = sylvia_provider::config::reply_json(&settings)
+        .map_err(crate::commands::provider_config::config_error)?;
     let Some(Json::Object(default)) = settings.get("default_model") else {
         return Err(sylvia_base::CodedError::rejected("Configure a default model before creating a chat"));
     };
@@ -113,7 +117,7 @@ pub async fn handle_start_import_repair(ctx: &DispatchContext, params: &JsonMap)
             .store
             .call(|store| store.builder_chat_index())
             .await
-            .map_err(super::campaigns::store_error)?;
+            .map_err(crate::commands::params::store_error)?;
         chats.iter().map(|chat| chat.session().fields().session_id.clone()).collect()
     };
     let repair_id = required(params, "repair_id")?;
@@ -127,15 +131,15 @@ pub async fn handle_start_import_repair(ctx: &DispatchContext, params: &JsonMap)
         &model_id,
     )
     .await
-    .map_err(super::campaigns::store_error)?;
+    .map_err(crate::commands::params::store_error)?;
     let replayed = existing.contains(&chat.session().fields().session_id);
     started_builder_chat(ctx, &chat, &start, replayed).await
 }
 
 /// `_required_text(params, key)` as a handler's error.
 fn required(params: &JsonMap, key: &str) -> CodedResult<String> {
-    crate::dispatch::required_text(params, key).map_err(|failure| match failure {
-        crate::dispatch::Failure::Rejected(error) => error,
+    crate::dispatch_types::required_text(params, key).map_err(|failure| match failure {
+        crate::dispatch_types::Failure::Rejected(error) => error,
         _ => unreachable!("a missing parameter is a rejection"),
     })
 }
@@ -150,7 +154,7 @@ pub async fn handle_rename_builder_chat(ctx: &DispatchContext, params: &JsonMap)
         .store
         .rename_builder_chat(&session_id, &display_name, false)
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     Ok(builder_chat_value(&chat))
 }
 
@@ -164,7 +168,7 @@ pub async fn handle_delete_builder_chat(ctx: &DispatchContext, params: &JsonMap)
         .store
         .delete_builder_chat(&session_id, &confirmation)
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     Ok(builder_chat_value(&chat))
 }
 
@@ -175,14 +179,14 @@ pub async fn handle_delete_builder_chat(ctx: &DispatchContext, params: &JsonMap)
 pub async fn handle_archive_builder_chat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let session_id = required(params, "session_id")?;
     let archived = ctx.method == "archive_builder_chat";
-    let session_loop = std::sync::Arc::clone(super::sessions::campaign_loop(ctx)?);
+    let session_loop = std::sync::Arc::clone(crate::commands::sessions::common::campaign_loop(ctx)?);
     let store = ctx.store.clone();
     let runtime = tokio::runtime::Handle::current();
     let chat = tokio::task::spawn_blocking(move || {
         session_loop.excluding_admitted_work(&session_id, || {
             runtime
                 .block_on(store.set_builder_chat_archived(&session_id, archived))
-                .map_err(super::campaigns::store_error)
+                .map_err(crate::commands::params::store_error)
         })
     })
     .await
@@ -199,7 +203,7 @@ pub async fn handle_ingest_builder_sources(ctx: &DispatchContext, params: &JsonM
         ingest_builder_sources, rollback_builder_source_batch, MAX_SOURCE_FILES,
     };
     let session_id = required(params, "session_id")?;
-    let ingestion_id = super::campaigns::required_artifact_id(params, "ingestion_id")?;
+    let ingestion_id = crate::commands::params::required_artifact_id(params, "ingestion_id")?;
     let paths: Vec<std::path::PathBuf> = match params.get("source_paths") {
         Some(Json::Array(items))
             if (1..=MAX_SOURCE_FILES).contains(&items.len())
@@ -214,14 +218,15 @@ pub async fn handle_ingest_builder_sources(ctx: &DispatchContext, params: &JsonM
             .with_error_type("OwnerProtocolError"))
         }
     };
-    let held = ctx.store.builder_session_work(&session_id).await.map_err(super::campaigns::store_error)?;
+    let held =
+        ctx.store.builder_session_work(&session_id).await.map_err(crate::commands::params::store_error)?;
     let workspace = sylvia_agent::builder::submit::builder_workspace(&ctx.storage_root, &held.context)?;
     let batch_id = ingestion_id.clone();
     let batch =
         tokio::task::spawn_blocking(move || ingest_builder_sources(&workspace, &paths, Some(&batch_id)))
             .await
             .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
-            .map_err(super::campaigns::store_error)?;
+            .map_err(crate::commands::params::store_error)?;
     let safe_sources: Vec<Json> =
         batch.sources.iter().map(|source| Json::Object(source.safe_projection())).collect();
     let mut result = JsonMap::new();
@@ -250,9 +255,9 @@ pub async fn handle_ingest_builder_sources(ctx: &DispatchContext, params: &JsonM
             let rolled = tokio::task::spawn_blocking(move || rollback_builder_source_batch(&batch)).await;
             if let Ok(Err(rollback)) = rolled {
                 // A failing rollback raises from the `except` block, replacing the save's error.
-                return Err(super::campaigns::store_error(rollback));
+                return Err(crate::commands::params::store_error(rollback));
             }
-            return Err(super::campaigns::store_error(error));
+            return Err(crate::commands::params::store_error(error));
         }
     };
     drop(held);

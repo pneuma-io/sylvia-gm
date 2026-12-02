@@ -2,8 +2,8 @@
 //! arguments are read in Python's order, then the application owner runs it
 //! (`LocalOwnerSupervisor` only forwards to it).
 
-use super::campaigns::{required, required_nonnegative_int, store_error};
-use crate::dispatch::DispatchContext;
+use crate::commands::params::{required, required_nonnegative_int, store_error};
+use crate::dispatch_types::DispatchContext;
 use sylvia_app::authority::actions::{ActionError, ActionExecution};
 use sylvia_base::{pystr, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
@@ -164,7 +164,7 @@ pub async fn handle_execute_player_action(ctx: &DispatchContext, params: &JsonMa
     let session_id = required(params, "session_id")?;
     let operation_id = required(params, "operation_id")?;
     let expected_revision = required_nonnegative_int(params, "expected_revision")?;
-    let confirmation = super::campaigns::optional_text(params, "confirmation")?;
+    let confirmation = crate::commands::params::optional_text(params, "confirmation")?;
     let request = PlayerActionRequest {
         campaign_id,
         source,
@@ -191,7 +191,8 @@ pub async fn handle_execute_player_action(ctx: &DispatchContext, params: &JsonMa
 /// nonnegative integer is refused here, before the owner's own revision check.
 pub async fn handle_campaign_panels(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = required(params, "campaign_id")?;
-    let after_revision = super::sessions::optional_nonnegative_int(params, "after_revision")?.map(Json::from);
+    let after_revision =
+        crate::commands::params::optional_nonnegative_int(params, "after_revision")?.map(Json::from);
     sylvia_app::authority::campaign_panels::campaign_panels(&ctx.store, &campaign_id, after_revision.as_ref())
         .await
         .map(Json::Object)
@@ -216,7 +217,7 @@ pub async fn handle_action_sequence(ctx: &DispatchContext, params: &JsonMap) -> 
     use sylvia_app::action_sequences::action_sequence;
     use sylvia_app::authority::sequence_owner::AuthoritySequences;
     let session_id = required(params, "session_id")?;
-    let sequence_id = super::campaigns::optional_text(params, "sequence_id")?;
+    let sequence_id = crate::commands::params::optional_text(params, "sequence_id")?;
     let owner = AuthoritySequences::new(&ctx.store, &ctx.owner_id);
     let queue = action_sequence(&owner, &session_id, sequence_id.as_deref()).await.map_err(action_error)?;
     crate::owner_json::json_value(&queue.map_or(Json::Null, Json::Object))
@@ -247,7 +248,7 @@ pub async fn handle_compose_action_sequence(ctx: &DispatchContext, params: &Json
         };
         compose_action_sequence(&owner, &request, false).await
     } else {
-        let confirmation = super::campaigns::optional_text(params, "confirmation")?;
+        let confirmation = crate::commands::params::optional_text(params, "confirmation")?;
         let request = ExecuteRequest {
             campaign_id,
             session_id,
@@ -274,7 +275,7 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
     let operation_id = required(params, "operation_id")?;
     let expected_revision = required_nonnegative_int(params, "expected_revision")?;
     let selection = optional_payload(params, "selection")?;
-    let session_id = super::campaigns::optional_text(params, "session_id")?;
+    let session_id = crate::commands::params::optional_text(params, "session_id")?;
     if ctx.method == "panel_action_receipt" {
         use sylvia_app::authority::direct_actions::{panel_action_receipt, PanelActionReceipt};
         let request = PanelActionReceipt {
@@ -293,7 +294,7 @@ pub async fn handle_execute_panel_action(ctx: &DispatchContext, params: &JsonMap
     }
     let preview_only = ctx.method == "preview_panel_action";
     let confirmation =
-        if preview_only { None } else { super::campaigns::optional_text(params, "confirmation")? };
+        if preview_only { None } else { crate::commands::params::optional_text(params, "confirmation")? };
     let mut source = JsonMap::new();
     source.insert("kind".into(), "panel".into());
     source.insert("surface_id".into(), surface_id.into());

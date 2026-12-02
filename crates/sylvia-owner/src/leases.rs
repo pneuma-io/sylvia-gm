@@ -26,6 +26,10 @@ use sylvia_domain::authority::{CanonicalReplay, NarrationInterruption};
 use sylvia_store::StoreHandle;
 use tokio::task::JoinHandle;
 
+/// `local_owner.DEFAULT_DISCONNECT_GRACE_SECONDS`: how long a dropped narration stream may
+/// reconnect before its attempt is interrupted.
+pub const DEFAULT_DISCONNECT_GRACE_SECONDS: f64 = 30.0;
+
 /// `DEFAULT_ATTACHMENT_LEASE_SECONDS`: the renderer heartbeats every two seconds, but a busy
 /// WebView can delay a beat by several; page unload still disconnects at once.
 pub const DEFAULT_ATTACHMENT_LEASE_SECONDS: f64 = 15.0;
@@ -171,7 +175,7 @@ impl Leases {
     pub fn with_defaults(store: StoreHandle) -> Self {
         Self::new(
             store,
-            crate::run::DEFAULT_DISCONNECT_GRACE_SECONDS,
+            DEFAULT_DISCONNECT_GRACE_SECONDS,
             DEFAULT_ATTACHMENT_LEASE_SECONDS,
             DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS,
             monotonic(),

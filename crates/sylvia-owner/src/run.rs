@@ -24,13 +24,15 @@
 //! At launch a profile holding former campaign-creation content chats has them migrated
 //! (`migrate_legacy_builder_chats`, lane 1) against the owner's campaign creation catalog.
 
+use crate::commands::sessions::model_settings::model_slash_command;
 use crate::desktop_update::drafts::DraftStore;
 use crate::desktop_update::launch::Installation;
 use crate::desktop_update::service::DesktopUpdateService;
 use crate::desktop_update::startup::{owner_startup_context, AuthorizedStartup};
 use crate::desktop_update::storage::operation_id;
 use crate::diagnostics::{Fields, LocalDiagnostics};
-use crate::dispatch::{self, required_text, DispatchContext, DispatchResult, Failure};
+use crate::dispatch;
+use crate::dispatch_types::{required_text, DispatchContext, DispatchResult, Failure};
 use crate::display_reads::DisplayReads;
 use crate::protocol::{self, Frame};
 use crate::services::WorkGuard;
@@ -39,7 +41,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{Json, JsonMap};
 use sylvia_store::launch::{acquire_owner, derive_owner_response};
 use sylvia_store::{StoreError, StoreThread};
 use tokio::sync::mpsc;
@@ -127,31 +129,6 @@ impl UpdateGates {
     }
 }
 
-/// `_model_slash_command(user_text)`: the bounded `/model [reference] [--once|--global]`
-/// command, as `(reference, mode)`, or `None` when the text is not one.
-pub fn model_slash_command(user_text: &str) -> Result<Option<(Option<String>, &'static str)>, Failure> {
-    // `str.split()`: runs of Python whitespace, no empty parts.
-    let parts: Vec<&str> = user_text.split(pystr::is_space).filter(|part| !part.is_empty()).collect();
-    if parts.is_empty() || pystr::casefold(parts[0]) != "/model" {
-        return Ok(None);
-    }
-    if parts.len() > 3 {
-        return Err(Failure::protocol("Model command accepts one model and one optional mode"));
-    }
-    let flags: Vec<&str> = parts[1..].iter().copied().filter(|part| part.starts_with("--")).collect();
-    let references: Vec<&str> = parts[1..].iter().copied().filter(|part| !part.starts_with("--")).collect();
-    if flags.len() > 1 || references.len() > 1 {
-        return Err(Failure::protocol("Model command is ambiguous"));
-    }
-    let mode = match flags.first() {
-        None => "current",
-        Some(&"--once") => "once",
-        Some(&"--global") => "global",
-        Some(_) => return Err(Failure::protocol("Model command mode is unsupported")),
-    };
-    Ok(Some((references.first().map(|reference| (*reference).to_owned()), mode)))
-}
-
 /// `_generation_session(method, params)`: the session whose provider work a command reserves.
 /// `/model` is only a settings command.
 pub fn generation_session(method: &str, params: &JsonMap) -> Result<Option<String>, Failure> {
@@ -229,10 +206,6 @@ const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, not 
 Previously saved work is kept. Try the action again; if it repeats, report this error with the action you were taking.";
 
 /// Exit code of a clean shutdown.
-/// `local_owner.DEFAULT_DISCONNECT_GRACE_SECONDS`: how long a dropped narration stream may
-/// reconnect before its attempt is interrupted.
-pub const DEFAULT_DISCONNECT_GRACE_SECONDS: f64 = 30.0;
-
 pub const EXIT_OK: i32 = 0;
 /// Exit code Python's `main` returns when startup fails.
 pub const EXIT_STARTUP_FAILED: i32 = 2;
@@ -373,7 +346,7 @@ impl Owner {
             let target = target.to_path_buf();
             store
                 .call_blocking(move |store| store.backup_database(&target))
-                .map_err(crate::commands::campaigns::store_error)
+                .map_err(crate::commands::params::store_error)
         });
         let service = Arc::new(DesktopUpdateService::new(
             &self.context.storage_root,
@@ -1067,7 +1040,7 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
     // `AuthorityOwner(..., disconnect_grace_seconds=...)`: the supervisor's narration
     // disconnect grace (`DEFAULT_DISCONNECT_GRACE_SECONDS`), without which starting or
     // disconnecting an attempt is refused.
-    if store.narration().set_disconnect_grace(crate::run::DEFAULT_DISCONNECT_GRACE_SECONDS).is_err() {
+    if store.narration().set_disconnect_grace(crate::leases::DEFAULT_DISCONNECT_GRACE_SECONDS).is_err() {
         return Err(LaunchFailure::Other);
     }
     // `CampaignSessionLoop(owner, on_narration_started=supervisor.track_narration_attempt, ...)`:

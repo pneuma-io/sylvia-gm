@@ -22,6 +22,7 @@ pub mod desktop_update;
 pub mod diagnostics;
 pub mod dictation;
 pub mod dispatch;
+pub mod dispatch_types;
 pub mod display_reads;
 pub mod leases;
 pub mod owner_json;

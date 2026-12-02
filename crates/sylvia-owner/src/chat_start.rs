@@ -4,11 +4,11 @@
 //! `explicit_effort` and `explicit_speed` were ported by lane 4 beside `set_chat_defaults`
 //! (`commands::providers`); this module adds the rest of the file.
 
-use crate::commands::campaigns::store_error;
-use crate::commands::providers::{
+use crate::commands::params::store_error;
+use crate::commands::provider_config::{
     catalog_model_info, config_path, explicit_effort, explicit_speed, model_choices, with_sources,
 };
-use crate::dispatch::DispatchContext;
+use crate::dispatch_types::DispatchContext;
 use sylvia_base::pyyaml::Data;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_provider::config::provider_settings::provider_settings;

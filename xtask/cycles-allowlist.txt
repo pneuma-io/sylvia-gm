@@ -12,24 +12,6 @@ crates/sylvia-engine/src/exec/procedures.rs
 crates/sylvia-engine/src/exec/time.rs
 crates/sylvia-engine/src/exec/tool.rs
 
-# Broken in #634.
-[sylvia-owner commands]
-crates/sylvia-owner/src/builder_owner.rs
-crates/sylvia-owner/src/chat_start.rs
-crates/sylvia-owner/src/commands/actions.rs
-crates/sylvia-owner/src/commands/builder.rs
-crates/sylvia-owner/src/commands/campaigns.rs
-crates/sylvia-owner/src/commands/character_chat.rs
-crates/sylvia-owner/src/commands/packages.rs
-crates/sylvia-owner/src/commands/providers.rs
-crates/sylvia-owner/src/commands/sessions.rs
-crates/sylvia-owner/src/dispatch.rs
-crates/sylvia-owner/src/leases.rs
-crates/sylvia-owner/src/owner_reads.rs
-crates/sylvia-owner/src/preflight.rs
-crates/sylvia-owner/src/run.rs
-crates/sylvia-owner/src/session_reasoning.rs
-
 # Broken in #635.
 [sylvia-agent session loop and stateless MCP]
 crates/sylvia-agent/src/provider_session/reads.rs

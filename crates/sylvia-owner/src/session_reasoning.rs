@@ -2,7 +2,7 @@
 //! the configured catalog's safe capability projection. `catalog_model_info` is lane 4's
 //! (`commands::providers::catalog_model_info`, ported with `set_chat_defaults`).
 
-use crate::commands::providers::catalog_model_info;
+use crate::commands::provider_config::catalog_model_info;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::reasoning::select_reasoning;

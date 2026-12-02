@@ -2,7 +2,7 @@
 //! character. The chats themselves are lane 4's `sylvia_app::character_chat`; the reply is
 //! lane 4's `sylvia_agent::character_chat::collect_reply` on the chat's own provider.
 
-use crate::dispatch::{DispatchContext, DispatchResult, Failure};
+use crate::dispatch_types::{DispatchContext, DispatchResult, Failure};
 use std::sync::Arc;
 use std::time::Duration;
 use sylvia_app::character_chat::{
@@ -32,11 +32,11 @@ fn domain(error: &sylvia_domain::DomainError) -> Failure {
 }
 
 fn required(params: &JsonMap, key: &str) -> Result<String, Failure> {
-    super::campaigns::required(params, key).map_err(Failure::from)
+    crate::commands::params::required(params, key).map_err(Failure::from)
 }
 
 fn optional_text(params: &JsonMap, key: &str) -> Result<Option<String>, Failure> {
-    super::campaigns::optional_text(params, key).map_err(Failure::from)
+    crate::commands::params::optional_text(params, key).map_err(Failure::from)
 }
 
 /// `handle_character_chat`: list cards and chats, open a saved chat, or start a new one.
@@ -53,12 +53,12 @@ pub async fn handle_character_chat(ctx: &DispatchContext, params: &JsonMap) -> D
             let mut provider_id = optional_text(params, "provider_id")?;
             let mut model_id = optional_text(params, "model_id")?;
             if provider_id.is_none() || model_id.is_none() {
-                let path = super::providers::config_path(ctx);
-                let settings = super::providers::with_sources(|sources| {
+                let path = crate::commands::provider_config::config_path(ctx);
+                let settings = crate::commands::provider_config::with_sources(|sources| {
                     sylvia_provider::config::provider_settings::provider_settings(sources, &path)
                 })?;
-                let settings =
-                    sylvia_provider::config::reply_json(&settings).map_err(super::providers::config_error)?;
+                let settings = sylvia_provider::config::reply_json(&settings)
+                    .map_err(crate::commands::provider_config::config_error)?;
                 let Some(Json::Object(default)) = settings.get("default_model") else {
                     return Err(Failure::from(
                         CodedError::new(
@@ -72,7 +72,7 @@ pub async fn handle_character_chat(ctx: &DispatchContext, params: &JsonMap) -> D
                 model_id = Some(required(default, "model_id")?);
             }
             let (provider_id, model_id) = (provider_id.unwrap_or_default(), model_id.unwrap_or_default());
-            let choices = super::providers::model_choices(ctx).await?;
+            let choices = crate::commands::provider_config::model_choices(ctx).await?;
             let (provider_id, model_id) =
                 validate_model_choice(&choices, &provider_id, &model_id).map_err(|error| domain(&error))?;
             let operation_id = required(params, "operation_id")?;
