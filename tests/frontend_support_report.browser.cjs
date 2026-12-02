@@ -24,8 +24,8 @@ test('Settings report previews exact text, cancels, saves, and keeps Full Audit 
         'shot-playback.js', 'panel-host.js', 'tile-faces.js', 'tile-table.js', 'piece-table.js',
         'campaign-plan-browser.js', 'dictation.js', 'tile-table.css'].includes(name)) return route.abort();
       const body = frontendFile(name, { init: false, expose: { reportTest: ['state', 'wireControls', 'openSettings'] },
-        inject: [['localSupportReport',
-          'window.reportTest = { connectReport() { localSupportReport = window.SylviaSupportReport.init(state.bridge); } };']] });
+        inject: [['controllers',
+          'window.reportTest = { connectReport() { controllers.localSupportReport = window.SylviaSupportReport.init(state.bridge); } };']] });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
         name.endsWith('.css') ? 'text/css' : 'text/html' });
     });

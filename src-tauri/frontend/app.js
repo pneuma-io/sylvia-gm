@@ -21,14 +21,14 @@
 const SylviaGMFrontend = (() => {
   'use strict';
 
-  // Shared state (app-state.js), DOM lookup and escaping (dom.js).
-  const { state } = window.SylviaState;
+  // ---- Imports ----
+  const { controllers, state } = window.SylviaState;
   const {
-    $, escapeHtml, renderNarrationMarkdown, narrationProjectionIdentity, ownerErrorText, friendlyCommandError,
-    uploadCommandError,
+    $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, ownerErrorText,
+    renderNarrationMarkdown, uploadCommandError,
   } = window.SylviaDom;
+  // ---- End of imports ----
 
-  // ---- DOM helpers ----
   let dictation = null;
   let dictationRevision = 0;
   let dictationModelJob = null;
@@ -195,6 +195,22 @@ const SylviaGMFrontend = (() => {
     window.addEventListener('pagehide', () => { dictation.cancel('', { announce: false }); cancelDictationDownload(); });
   }
 
+  // The dictation controller once initDictation has made it, or null.
+  function currentDictation() {
+    return dictation;
+  }
+
+  // The composer's text was replaced outside dictation: dictation must not write over it.
+  function composerTextReplaced() {
+    dictationRevision += 1;
+    dictation?.sync();
+  }
+
+  // Whether a dictation model download is in progress.
+  function dictationModelDownloading() {
+    return Boolean(dictationModelJob);
+  }
+
   function toggleDictation() {
     if (!dictation || $('dictation-toggle').disabled) return;
     if (dictation.snapshot().phase === 'recording') void dictation.stop();
@@ -248,6 +264,21 @@ const SylviaGMFrontend = (() => {
       status: (text) => { setInlineStatus(ownerErrorText(text), 'panels'); },
     });
     return panelHost;
+  }
+
+  // The panel host once gamePanels() has made it, or null; never makes one.
+  function existingPanelHost() {
+    return panelHost;
+  }
+
+  // Tell detached panel windows the main window's current presentation.
+  function publishPanelWorkspace() {
+    if (panelHost && !panelHost.isChild) void panelHost.publish().catch(() => {});
+  }
+
+  // The campaign, session and Ruleset the panels last rendered for.
+  function currentPanelRenderContext() {
+    return panelRenderContext;
   }
 
   // Redraw the current timeline into whichever map DOM exists after layout or camera changes.
@@ -622,10 +653,7 @@ const SylviaGMFrontend = (() => {
   const PANEL_LAYOUT_KEY = 'sylvia-gm-panel-layout-v1';
   const PENDING_PARTY_SELECTION_KEY = 'sylvia-gm-pending-party-selection-v1';
   let settingsReturnFocus = null;
-  let tutorials = null;
-  let readyCampaigns = null;
   let characterChat = null;
-  let chatStart = null;
 
   // Keep every provider turn's renderer-owned lifecycle under its session identity.
   function ensureSessionActivity({
@@ -877,7 +905,7 @@ const SylviaGMFrontend = (() => {
             return result;
           } finally { if (!closing) frame.inert = wasInert; }
         });
-      localSupportReport = window.SylviaSupportReport?.init(state.bridge);
+      controllers.localSupportReport = window.SylviaSupportReport?.init(state.bridge);
       initTheme();
       initSidebarResize();
       await gamePanels().init();
@@ -1056,12 +1084,12 @@ const SylviaGMFrontend = (() => {
     });
     $('open-account-signin-btn').addEventListener('click', () => {
       state.pendingChatGPTModelId = '';
-      accountView = 'chatgpt';
+      state.accountView = 'chatgpt';
       showSettingsTab('accounts');
     });
     $('open-claude-signin-btn').addEventListener('click', () => {
       state.pendingClaudeModel = { id: '', context_window: null };
-      accountView = 'claude';
+      state.accountView = 'claude';
       showSettingsTab('accounts');
     });
     document.querySelectorAll('[data-account-view]').forEach((button) => {
@@ -1174,11 +1202,11 @@ const SylviaGMFrontend = (() => {
     $('home-new-campaign-btn').addEventListener('click', () => {
       void startCampaignBuilder();
     });
-    chatStart = window.SylviaChatStart?.create({
+    controllers.chatStart = window.SylviaChatStart?.create({
       document, models: () => state.modelChoices,
       defaults: () => state.providerSettings?.chat_defaults || {},
     }) || null;
-    readyCampaigns = window.SylviaReadyCampaigns?.create({
+    controllers.readyCampaigns = window.SylviaReadyCampaigns?.create({
       document, storage: window.localStorage, uuid: () => crypto.randomUUID(),
       catalog: () => state.bridge.ready_campaign_catalog(),
       start: command => state.bridge.start_ready_campaign(command),
@@ -1203,7 +1231,7 @@ const SylviaGMFrontend = (() => {
           '. Each character is an independent editable copy.', 'construction');
       },
     });
-    $('home-ready-campaign-btn').addEventListener('click', () => { void readyCampaigns?.open(); });
+    $('home-ready-campaign-btn').addEventListener('click', () => { void controllers.readyCampaigns?.open(); });
     // Character chat is created on first use, so startup does no extra work.
     $('home-character-chat-btn')?.addEventListener('click', () => {
       characterChat ||= window.SylviaCharacterChat?.create({
@@ -1439,8 +1467,8 @@ const SylviaGMFrontend = (() => {
     // Each tab starts at its own top; another panel's scroll offset never applies.
     const content = document.querySelector('.settings-content');
     if (content) content.scrollTop = 0;
-    chatgptPageVisible = tab === 'accounts' && accountView === 'chatgpt';
-    claudePageVisible = tab === 'accounts' && accountView === 'claude';
+    chatgptPageVisible = tab === 'accounts' && state.accountView === 'chatgpt';
+    claudePageVisible = tab === 'accounts' && state.accountView === 'claude';
     clearTimeout(chatgptStatusTimer);
     clearTimeout(claudeStatusTimer);
     document.querySelectorAll('[data-settings-tab]').forEach((button) => {
@@ -1464,8 +1492,8 @@ const SylviaGMFrontend = (() => {
     if (chatgptPageVisible) void updateChatGPTConnection('status');
     if (claudePageVisible) resumeClaudeConnection();
     state.desktopUpdater?.setVisible(tab === 'about');
-    tutorials?.refresh();
-    if (tab === 'dictation' && !dictationModelJob) {
+    controllers.tutorials?.refresh();
+    if (tab === 'dictation' && !dictationModelDownloading()) {
       void refreshDictationOptions(state.bridge).catch(() => {
         // The browser never offers recording; only the desktop app can lack its speech runtime.
         $('dictation-model-status').textContent = window.__sylviaBrowserInvoke
@@ -1489,11 +1517,9 @@ const SylviaGMFrontend = (() => {
     // Models is where a default speed is chosen, so saved ChatGPT models learn their tiers here.
     if (selectedTab === 'models') void refreshSavedSubscriptionCapabilities();
   }
-
-  let localSupportReport = null;
   function closeSettings() {
     if ($('settings-overlay').hidden) return;
-    if (localSupportReport?.close() === false) return;
+    if (controllers.localSupportReport?.close() === false) return;
     $('settings-overlay').hidden = true;
     // An unsaved model setup ends with Settings, so Models (and any Builder refusal) reopens on its overview.
     resetModelsPage();
@@ -1944,7 +1970,7 @@ const SylviaGMFrontend = (() => {
       btn.classList.toggle('active', btn.dataset.theme === theme);
       btn.setAttribute('aria-pressed', String(btn.dataset.theme === theme));
     });
-    if (panelHost && !panelHost.isChild) void panelHost.publish().catch(() => {});
+    publishPanelWorkspace();
   }
 
   function initTheme() {
@@ -1999,14 +2025,14 @@ const SylviaGMFrontend = (() => {
     const provider = state.providerSettings?.configured?.find(item => item.provider_id === providerId);
     if (provider?.preset_id === 'chatgpt_subscription') {
       state.pendingChatGPTModelId = modelId;
-      accountView = 'chatgpt';
+      state.accountView = 'chatgpt';
       showSettingsTab('accounts');
       return;
     }
     if (provider?.preset_id === CLAUDE_RUNTIME_PRESET) {
       const saved = provider.models?.find(item => item.id === modelId);
       state.pendingClaudeModel = { id: saved?.id || '', context_window: saved?.configured_context_window || null };
-      accountView = 'claude';
+      state.accountView = 'claude';
       showSettingsTab('accounts');
       return;
     }
@@ -2405,6 +2431,11 @@ const SylviaGMFrontend = (() => {
   let chatgptStatusTimer = null;
   let chatgptAccountStatus = {};
 
+  // The last ChatGPT account status the owner reported.
+  function chatgptAccountSnapshot() {
+    return chatgptAccountStatus;
+  }
+
   // The exact advertised model supplies automatic facts; saved explicit overrides remain separate.
   function selectedChatGPTFacts() {
     const id = $('chatgpt-model-choice').value;
@@ -2535,7 +2566,6 @@ const SylviaGMFrontend = (() => {
   }
 
   const CLAUDE_RUNTIME_PRESET = 'claude_runtime';
-  let accountView = 'chatgpt';
   let claudeRequestBusy = false;
   let claudePageVisible = false;
   let claudeStatusTimer = null;
@@ -2546,17 +2576,17 @@ const SylviaGMFrontend = (() => {
   // Claude Code; only its buttons do, plus the read-only poll while a download or sign-in is unfinished.
   function showAccountView(view) {
     if (view !== 'chatgpt' && view !== 'claude') return;
-    accountView = view;
+    state.accountView = view;
     if (!$('settings-panel-accounts').hidden) showSettingsTab('accounts');
   }
 
   function renderAccountView() {
     document.querySelectorAll('[data-account-view]').forEach((button) =>
-      button.setAttribute('aria-pressed', button.dataset.accountView === accountView ? 'true' : 'false'));
+      button.setAttribute('aria-pressed', button.dataset.accountView === state.accountView ? 'true' : 'false'));
     document.querySelectorAll('[data-account-panel]').forEach((panel) => {
-      panel.hidden = panel.dataset.accountPanel !== accountView;
+      panel.hidden = panel.dataset.accountPanel !== state.accountView;
     });
-    if (accountView === 'claude' && state.pendingClaudeModel) {
+    if (state.accountView === 'claude' && state.pendingClaudeModel) {
       $('claude-model-id').value = state.pendingClaudeModel.id || '';
       $('claude-model-context').value = state.pendingClaudeModel.context_window || '';
       $('claude-model-advanced').open = false;
@@ -3492,8 +3522,8 @@ const SylviaGMFrontend = (() => {
     const model = request.model || defaultModelChoice() || state.modelChoices[0] || null;
     if (!model) return {};
     // Without the chooser the chat still starts from the saved Settings defaults.
-    if (!chatStart) return { provider_id: model.provider_id, model_id: model.model_id };
-    return chatStart.choose({ ...request, model });
+    if (!controllers.chatStart) return { provider_id: model.provider_id, model_id: model.model_id };
+    return controllers.chatStart.choose({ ...request, model });
   }
 
   function chatModelModeLabel() {
@@ -3811,8 +3841,8 @@ const SylviaGMFrontend = (() => {
 
   // Tutorials observe safe projections and navigate existing pages; they own no application commands.
   function initTutorials() {
-    if (tutorials || !window.SylviaTutorials) return;
-    tutorials = window.SylviaTutorials.create({
+    if (controllers.tutorials || !window.SylviaTutorials) return;
+    controllers.tutorials = window.SylviaTutorials.create({
       document,
       context: () => {
         const campaign = state.view === 'session' && state.activeSessionRole === 'dm';
@@ -3828,7 +3858,7 @@ const SylviaGMFrontend = (() => {
           builder: state.view === 'session' && state.activeSessionRole === 'builder' && !state.activeCampaignId,
           modelReady: Boolean(defaultModelChoice()),
           hasModels: state.modelChoices.length > 0,
-          signedIn: chatgptAccountStatus.signed_in === true,
+          signedIn: chatgptAccountSnapshot().signed_in === true,
           subscriptionModel: state.modelChoices.some(choice =>
             state.providerSettings?.configured?.some(provider =>
               provider.provider_id === choice.provider_id && provider.preset_id === 'chatgpt_subscription')),
@@ -3845,14 +3875,14 @@ const SylviaGMFrontend = (() => {
           closeSettings();
           if (!state.activeCampaignId || state.activeCampaignId !== state.constructionDraftId ||
               state.activeSessionRole !== 'builder') showHome();
-        } else if (route === 'ready') { closeSettings(); await readyCampaigns?.open(); }
+        } else if (route === 'ready') { closeSettings(); await controllers.readyCampaigns?.open(); }
         else if (route === 'api' || route === 'local') {
           openSettings('models');
           // Retain an already-open editor and anything the player has entered.
           if ($('provider-editor').hidden || state.modelEditor.route !== route) beginModelConnection(route);
         } else {
           // Account guides target the ChatGPT flow, so the switch shows it.
-          if (route === 'accounts') accountView = 'chatgpt';
+          if (route === 'accounts') state.accountView = 'chatgpt';
           openSettings(route);
         }
       },
@@ -3870,7 +3900,7 @@ const SylviaGMFrontend = (() => {
   }
 
   function showHome() {
-    dictation?.cancel('', { announce: false });
+    currentDictation()?.cancel('', { announce: false });
     state.displayHistory = null;
     cancelCampaignOpening();
     gamePanels().leave();
@@ -3894,7 +3924,7 @@ const SylviaGMFrontend = (() => {
     renderBuilderChatRail();
     renderSidebarState();
     renderHome();
-    tutorials?.maybeWelcome();
+    controllers.tutorials?.maybeWelcome();
   }
 
   function recentCampaign(campaigns) {
@@ -6786,8 +6816,8 @@ const SylviaGMFrontend = (() => {
   // Reserve the last preview's space while refreshing so layout cannot clamp the map camera.
   function captureTacticalPreviewHeights(container, nextProjection) {
     const heights = new Map();
-    if (panelRenderContext?.campaignId !== nextProjection?.campaign_id ||
-        panelRenderContext?.sessionId !== state.activeSessionId) return heights;
+    if (currentPanelRenderContext()?.campaignId !== nextProjection?.campaign_id ||
+        currentPanelRenderContext()?.sessionId !== state.activeSessionId) return heights;
     container.querySelectorAll('.ruleset-map-panel').forEach((panel) => {
       const id = panel.dataset.panelId;
       const previous = state.panelProjection?.surfaces.find((surface) => surface.id === id);
@@ -7919,7 +7949,7 @@ const SylviaGMFrontend = (() => {
           localStorage.setItem(panelRecoveryKey(), JSON.stringify(confirmedCommand));
           state.panelCommitPending = true;
           const receipt = await state.bridge.execute_panel_action(confirmedCommand);
-          if (receipt.status === 'committed') tutorials?.notify('action-committed', sessionId);
+          if (receipt.status === 'committed') controllers.tutorials?.notify('action-committed', sessionId);
           if (selectedActivityMatches(activity)) clearPanelRecovery();
           if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
           selectedStatus(activity, receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed', 'panels');
@@ -8021,7 +8051,7 @@ const SylviaGMFrontend = (() => {
   }
 
   function refreshQueuePresentation() {
-    if (panelHost && state.panelProjection && !state.panelProjection.loading && !window.__sylviaPanelContext)
+    if (existingPanelHost() && state.panelProjection && !state.panelProjection.loading && !window.__sylviaPanelContext)
       renderRulesetPanelProjection(state.panelProjection);
   }
 
@@ -8260,7 +8290,7 @@ const SylviaGMFrontend = (() => {
     });
     context.check();
     state.actionSequence = result;
-    if (result.committed_action_ids?.length) tutorials?.notify('action-committed', context.sessionId);
+    if (result.committed_action_ids?.length) controllers.tutorials?.notify('action-committed', context.sessionId);
     refreshQueuePresentation();
     await refreshSelectedCampaign();
     context.check();
@@ -12357,7 +12387,7 @@ const SylviaGMFrontend = (() => {
       if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
       if (atReadySelection()) {
         setInlineStatus('Campaign ready. The Game Master is preparing the opening.');
-        tutorials?.notify('ready-started', result.dm_session_id);
+        controllers.tutorials?.notify('ready-started', result.dm_session_id);
       }
       if (!state.bridge.start_dm_session) return;
       activity = beginSessionActivity(ensureSessionActivity({
@@ -12706,8 +12736,8 @@ const SylviaGMFrontend = (() => {
     $('composer-steering-hint').hidden = !canSubmit || !activityIsWorking(activity) ||
       state.activeSessionRole !== 'builder';
     $('ooc-note').classList.toggle('has-note', Boolean($('ooc-input').value.trim()));
-    tutorials?.refresh();
-    dictation?.sync();
+    controllers.tutorials?.refresh();
+    currentDictation()?.sync();
     return canSubmit;
   }
 
@@ -13151,8 +13181,7 @@ const SylviaGMFrontend = (() => {
   }
 
   function restoreSelectedSessionDraft() {
-    dictationRevision += 1;
-    dictation?.sync();
+    composerTextReplaced();
     const input = $('player-input');
     if (!input) return;
     const draft = state.sessionDrafts.get(state.activeSessionId) || {};
@@ -13307,7 +13336,7 @@ const SylviaGMFrontend = (() => {
       if (builderQuestionAnswers) return;
       if (!state.bridge.steer_session || activity.stopRequestedAttemptId || !text.trim()) return;
       if (selectedActivityMatches(activity)) {
-        dictation?.cancel('', { announce: false });
+        currentDictation()?.cancel('', { announce: false });
       }
       saveSelectedSessionDraft();
       try {
@@ -13355,7 +13384,7 @@ const SylviaGMFrontend = (() => {
         ? activity.retryBasis?.interruption_id || null : null,
     };
     if (!playerAction && !builderStart && !campaignEndingChoice && !compact && state.activeSessionId === sessionId) {
-      dictation?.cancel('', { announce: false });
+      currentDictation()?.cancel('', { announce: false });
     }
     if (state.activeSessionId === sessionId) {
       setWebResearchPermission(false);
@@ -13378,7 +13407,7 @@ const SylviaGMFrontend = (() => {
       if (!currentActivity(activity)) return;
       clearAcceptedInput(activity);
       if (!playerAction && !compact && !campaignEndingChoice && !builderQuestionAnswers) {
-        tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
+        controllers.tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
       }
       const stopped = activity.stopRequestedAttemptId === command.attempt_id;
       const interrupted = result && (result.interruption || result.status === 'interrupted');
@@ -13424,7 +13453,7 @@ const SylviaGMFrontend = (() => {
 
   function refreshActivityControls(activity) {
     if (!selectedActivityMatches(activity)) return;
-    if (panelHost && !panelHost.isChild) void panelHost.publish().catch(() => {});
+    publishPanelWorkspace();
     const canSubmit = refreshSessionInputAdmission();
     updateModelSwitchButtons();
     updateCampaignSetupControl();

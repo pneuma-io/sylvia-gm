@@ -160,7 +160,7 @@ const chosen = { provider_id: 'chatgpt', model_id: 'chatgpt/gpt-6.1-sol', reason
 test('chooseChatStart never blocks a start that has nothing to choose', async () => {
   const code = slice('  async function chooseChatStart(request) {', '  function chatModelModeLabel() {');
   const make = (chatStart, models) => {
-    const context = { state: { modelChoices: models }, chatStart, defaultModelChoice: () => models[0] || null };
+    const context = { state: { modelChoices: models }, controllers: { chatStart }, defaultModelChoice: () => models[0] || null };
     vm.runInNewContext(code, context);
     return context.chooseChatStart;
   };

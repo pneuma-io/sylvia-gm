@@ -4,6 +4,8 @@
    returned, the selected campaign and session, and presentation choices. No secrets, no paths. */
 (() => {
   'use strict';
+  // ---- Imports ----
+  // ---- End of imports ----
 
   // ---- State: only authoritative projections; no secrets, no paths ----
   const state = {
@@ -93,8 +95,32 @@
     campaignConfirmationPending: false,
     campaignHandoffPending: false,
     sequelDialog: null,
+    accountView: 'chatgpt',   // which account Settings shows: chatgpt or claude
   };
 
+  // The page's controllers, set once init and wireControls make them: the tutorials, the ready
+  // campaign and chat-start dialogs, and the local support report.
+  const controllers = {
+    tutorials: null,
+    readyCampaigns: null,
+    chatStart: null,
+    localSupportReport: null,
+  };
+
+  // How the page's scripts call one another regardless of load order: a script reaches a function
+  // defined in a script that loads after it through that script's namespace, when it calls it.
+  /**
+   * @param {string} namespace
+   * @param {string[]} names
+   * @returns {Record<string, (...args: any[]) => any>}
+   */
+  function lateBound(namespace, names) {
+    const page = /** @type {any} */ (window);
+    return Object.fromEntries(names.map((name) => [name, (...args) => page[namespace][name](...args)]));
+  }
+
   // ---- Public API ----
-  window.SylviaState = { state };
+  window.SylviaState = {
+    controllers, lateBound, state,
+  };
 })();

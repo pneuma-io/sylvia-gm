@@ -357,7 +357,7 @@ for (const navigated of [false, true]) test(`an interrupted opening preserves it
   const code = section('  async function openReadyCampaign(result) {', '  async function startCampaignBuilder(');
   const finishes = [], statuses = [], tutorialEvents = [];
   const context = {
-    tutorials: { notify: (...args) => tutorialEvents.push(args) },
+    controllers: { tutorials: { notify: (...args) => tutorialEvents.push(args) } },
     state: { view: 'home', activeCampaignId: null, activeSessionId: null,
       bridge: { start_dm_session: async () => ({ interruption: { code: 'scripted' } }) } },
     refreshCampaignIndex: async () => {
