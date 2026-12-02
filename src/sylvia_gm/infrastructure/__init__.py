@@ -1,1 +1,0 @@
-"""Alpha SQLite infrastructure package."""

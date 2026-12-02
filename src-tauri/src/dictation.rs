@@ -105,7 +105,7 @@ impl ProcessJob {
         }
     }
 
-    // Kill the one-file Python bootloader and its worker together when capture is cancelled.
+    // Kill the speech worker and anything it started together when capture is cancelled.
     pub(crate) fn own(child: &Child) -> Result<Self, String> {
         use std::os::windows::io::AsRawHandle;
         use windows_sys::Win32::System::JobObjects::*;
@@ -439,7 +439,7 @@ impl Capture {
         }
     }
 
-    // A terminal protocol reply precedes the one-file bootloader's extraction cleanup.
+    // A terminal protocol reply precedes the worker's exit.
     fn finish(&self) {
         if let Ok(mut finished) = self.finished.lock() {
             if let Some(finished) = finished.take() {

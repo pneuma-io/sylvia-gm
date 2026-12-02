@@ -2,22 +2,46 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const vm = require('node:vm');
-const {spawnSync} = require('node:child_process');
 
-test('real saved choice commitment removes the generic receipt and retains reopened state and narration', t => {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'sylvia-choice-receipt-'));
-  t.after(() => fs.rmSync(scratch, {recursive: true, force: true}));
-  const database = path.join(scratch, 'authority.sqlite3');
-  const fixture = path.join(__dirname, 'frontend_saved_choice_fixture.py');
+// The authority's answers and the player's projections at each stage are a recording of a real
+// admitted package on a real SQLite authority (crates/sylvia-app/tests/vectors/audit_saved_choice,
+// recorded from the 0.4.1 owner): crates/sylvia-app/tests/audit_saved_choice.rs replays it on the
+// Rust authority and requires every answer, projection and the final database to be the same.
+// Here the frontend renders those projections and must send the recorded command.
+const recording = JSON.parse(fs.readFileSync(path.join(__dirname,
+  '../crates/sylvia-app/tests/vectors/audit_saved_choice/runs.json'), 'utf8'));
+const recorded = name => {
+  const step = recording.steps.find(item => item.name === name);
+  assert(step, name);
+  return step;
+};
+const projections = name => recorded(name).outcome.ok;
+
+test('real saved choice commitment removes the generic receipt and retains reopened state and narration', () => {
+  let resolutions = 0;
   const invoke = (mode, command) => {
-    const child = spawnSync(process.env.SYLVIA_TEST_PYTHON || 'python', [fixture, mode, database], {
-      input: command ? JSON.stringify(command) : undefined, encoding: 'utf8', windowsHide: true,
-      env: {...process.env, PYTHONPATH: [path.resolve(__dirname, '../src'), path.resolve(__dirname, '..')].join(path.delimiter)},
-    });
-    assert.equal(child.status, 0, child.stderr || child.error?.message);
-    return JSON.parse(child.stdout);
+    if (mode === 'init') return {projections: projections('the projection with the saved choice')};
+    if (mode === 'resolve') {
+      const step = recorded(resolutions === 0 ? 'the choice answered' : 'the answer retried');
+      resolutions += 1;
+      // The frontend's command is the recorded one, field for field; its resolution id is its own.
+      assert.deepEqual({campaign_id: command.campaignId, action_id: command.actionId,
+        expected_revision: command.expectedRevision, choice_id: command.choiceId,
+        option_id: command.optionId, choice_sequence: command.choiceSequence},
+      {campaign_id: step.command.campaign_id, action_id: step.command.action_id,
+        expected_revision: step.command.expected_revision, choice_id: step.command.choice_id,
+        option_id: step.command.option_id, choice_sequence: step.command.choice_sequence});
+      assert.equal(typeof command.resolutionId, 'string');
+      const receipt = step.outcome.ok;
+      // Each committed action of this campaign advances its revision by one, so the resulting
+      // revision counts its actions; a retry that recommitted would move it on.
+      return {status: receipt.status, revision: receipt.resulting_revision,
+        action_count: receipt.resulting_revision, projections: projections('the projection after the commit')};
+    }
+    if (mode === 'narrate') return {projections: projections('the projection after the response')};
+    if (mode === 'reopen') return {projections: projections('the projection after the reopen')};
+    throw new Error(mode);
   };
   const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
   const sandbox = {window: {}, document: {addEventListener() {}}};
@@ -63,8 +87,8 @@ test('real saved choice commitment removes the generic receipt and retains reope
     assert.match(html, /The grounded relay steadies/);
     assert.doesNotMatch(html, /Operation |Advance|<summary>Details|mechanics-choice-card|tool-card/);
     const target = process.env.SYLVIA_RECEIPT_EVIDENCE;
-    if (target) fs.writeFileSync(target, JSON.stringify({layer: 'source frontend VM + real admitted SQLite authority; seeded local narration; no browser/native/provider',
-      database, command, pending, committed, reopened, committed_html: currentHTML, reopened_html: html,
+    if (target) fs.writeFileSync(target, JSON.stringify({layer: 'source frontend VM + recorded real admitted SQLite authority (audit_saved_choice); seeded local narration; no browser/native/provider',
+      command, pending, committed, reopened, committed_html: currentHTML, reopened_html: html,
       status: 'PASS'}, null, 2));
   });
 });

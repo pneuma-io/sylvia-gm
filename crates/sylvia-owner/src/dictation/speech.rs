@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// The decode and feature libraries beside the owner, with the SHA-256 they must have
-/// (`docs/rust-port/tools/stage_dictation_natives.sh`).
+/// (`cargo xtask dictation-natives`).
 pub const AUDIO_FILES: [(&str, &str); 3] = [
     ("swresample-6.dll", "3d950dfb94a55fc3b25fdd55ea4c49aa0361506d0c304d2615d3fa49a21634ad"),
     ("avutil-60.dll", "4afe3a74c43b9860d64ebdbdaef30b8758d907a1d3128ff8fc0e28d3b7227008"),

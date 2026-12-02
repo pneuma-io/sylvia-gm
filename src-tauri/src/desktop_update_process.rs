@@ -1,5 +1,5 @@
 //! Create only the retained updater, inheriting an explicit wait/query handle list.
-//! PyInstaller's one-file child inherits those same handle values from its bootloader.
+//! The owner, one process, inherits those same handle values.
 use serde_json::Value;
 use std::fs::File;
 use std::path::Path;
@@ -209,7 +209,7 @@ pub(crate) fn spawn_owned(
     }
     let process_handle = unsafe { OwnedHandle::from_raw_handle(process.hProcess) };
     let _thread = unsafe { OwnedHandle::from_raw_handle(process.hThread) };
-    // Child and bootloader-child retain the copied handles. Parent copies close by RAII here.
+    // The child retains the copied handles. Parent copies close by RAII here.
     Ok((
         HelperProcess(process_handle),
         File::from(parent_write),

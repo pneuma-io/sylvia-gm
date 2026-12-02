@@ -883,7 +883,8 @@ async fn owner_request_async(
 }
 
 // The release channel is declared, not read from the version. It must match
-// __release_channel__ in src/sylvia_gm/__init__.py; the release version check compares them.
+// RELEASE_CHANNEL in crates/sylvia-owner/src/desktop_update/manifest.rs; the release version check
+// (`cargo xtask check-release source`) compares them.
 const RELEASE_CHANNEL: &str = "alpha";
 
 fn application_info_projection() -> Value {

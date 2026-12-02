@@ -10,20 +10,19 @@
 
 set -euo pipefail
 
-# Pinned versions. Each is declared once here; everything below derives from these.
-readonly UV_VERSION="0.11.6"
+# Pinned versions. Each is declared once here; everything below derives from these. The Rust
+# toolchain is the one rust-toolchain.toml pins.
 readonly NODE_VERSION="24.16.0"
-readonly PYTHON_VERSION="3.12"
 # The Playwright release locked in tests/package-lock.json requires Node 20 or newer.
 readonly NODE_MIN_MAJOR=20
 
 # Every address this script downloads from itself.
-readonly UV_INSTALLER_URL="https://astral.sh/uv/${UV_VERSION}/install.sh"
+readonly RUSTUP_INIT_URL="https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init"
 readonly NODE_DIST_URL="https://nodejs.org/dist/v${NODE_VERSION}"
 # The tools it runs contact these as well:
 #   apt-get                    the package mirrors configured in /etc/apt on this machine
-#   uv installer               github.com (the uv release archive)
-#   uv sync                    github.com (the Python build), pypi.org, files.pythonhosted.org
+#   rustup                     static.rust-lang.org (the pinned toolchain)
+#   cargo                      index.crates.io and static.crates.io (the locked crates)
 #   npm ci                     registry.npmjs.org
 #   playwright install         Playwright's browser download servers (cdn.playwright.dev)
 #   playwright install-deps    the apt mirrors above
@@ -31,20 +30,18 @@ readonly NODE_DIST_URL="https://nodejs.org/dist/v${NODE_VERSION}"
 readonly WARN_DISK_GB=40
 readonly FULL_RUN_DISK_GB=25
 readonly WARN_MEMORY_GB=8
-readonly SMOKE_TEST="tests/test_command_registry.py"
-# libportaudio2 is the audio library the dictation checks load; the rest fetch and unpack tools.
-readonly REQUIRED_PACKAGES=(git curl ca-certificates xz-utils libportaudio2)
-readonly STEP_COUNT=11
+# build-essential and pkg-config build the C the crates carry (SQLite, zlib, Oniguruma, ring);
+# the rest fetch and unpack tools.
+readonly REQUIRED_PACKAGES=(git curl ca-certificates xz-utils build-essential pkg-config)
+readonly STEP_COUNT=10
 
 CHECKOUT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CHECKS_DIR="$(dirname -- "$CHECKOUT")/$(basename -- "$CHECKOUT")-checks"
 TESTS_DIR="$CHECKOUT/tests"
-VENV_PYTHON="$CHECKOUT/.venv/bin/python"
 PLAYWRIGHT_CLI="$TESTS_DIR/node_modules/playwright/cli.js"
 NODE_ARCHIVE="node-v${NODE_VERSION}-linux-x64.tar.xz"
-readonly CHECKOUT CHECKS_DIR TESTS_DIR VENV_PYTHON PLAYWRIGHT_CLI NODE_ARCHIVE
-UV_SYNC_ARGS=(sync --frozen --extra dev --extra dictation --python "$PYTHON_VERSION")
-readonly UV_SYNC_ARGS
+RUST_CHANNEL="$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$CHECKOUT/rust-toolchain.toml")"
+readonly CHECKOUT CHECKS_DIR TESTS_DIR PLAYWRIGHT_CLI NODE_ARCHIVE RUST_CHANNEL
 
 # Launch headless Chromium once through the locked Playwright and render a page.
 readonly CHROMIUM_PROBE_JS='const { chromium } = require("playwright");
@@ -69,12 +66,11 @@ SCRATCH_DIRS=()
 MISSING_PACKAGES=()
 CREATED_CHECKS_DIR=0
 DRY_RUN_STOP=""
-UV_DIR=""
+CARGO_DIR=""
 TOOLS_DIR=""
 NODE_DIR=""
-UV_BIN=""
-UV_FOUND_VERSION=""
-UV_REJECTED=""
+CARGO_BIN=""
+RUSTUP_BIN=""
 NODE_BIN=""
 NPM_BIN=""
 NODE_FOUND_VERSION=""
@@ -90,8 +86,6 @@ OS_NAME=""
 FS_PROBLEM=""
 FS_DESC=""
 SCRATCH=""
-JOBS=1
-CASE_WORKERS=1
 
 usage() {
   cat <<'USAGE'
@@ -103,12 +97,12 @@ Prepare this Linux machine for Sylvia GM's complete local check run.
                Safe to run again: steps that are already satisfied are skipped.
   --check      Verify only. Print one line per requirement and exit non-zero if any is missing.
   --dry-run    Print the steps the default mode would take on this machine, without doing them.
-  --full-run   Set up, then run the complete check run and report its time and result.
-               Exits with the check runner's exit code.
+  --full-run   Set up, then run the complete check run (docs/rust-port/check.sh) and report
+               its time and result. Exits with the check run's exit code.
   --machine-share I/N
-               With --full-run: run only share I of N of the complete run on this machine.
-               Start the other shares on copies of this machine, then join the N output
-               folders with scripts/merge_machine_shares.py.
+               With --full-run: run only share I of N of the complete run on this machine
+               (check.sh --share I/N). Start the other shares on copies of this machine; the
+               run passed when all N passed.
   --help       Show this help.
 
 Supported: Linux on x86_64 with apt, tested on Ubuntu 24.04. Run as a normal user, not root.
@@ -286,7 +280,7 @@ filesystem_type() {
   printf '%s' "${type:-unknown}"
 }
 
-# The saved-file checks admit only these (src/sylvia_gm/infrastructure/safe_file.py).
+# The saved-file checks admit only these (crates/sylvia-store's safe-file primitives).
 probe_filesystem() {
   local checkout_type output_type output_target=$CHECKS_DIR
   FS_PROBLEM=""
@@ -335,31 +329,28 @@ collect_missing_packages() {
   done
 }
 
-# uv on PATH if new enough, else the copy this script installs.
-find_uv() {
-  UV_BIN=""
-  UV_REJECTED=""
-  local candidate out version
-  for candidate in "$(command -v uv 2>/dev/null || true)" "$UV_DIR/uv"; do
-    if [ -z "$candidate" ] || [ ! -x "$candidate" ]; then
-      continue
-    fi
-    out=$("$candidate" --version 2>/dev/null) || continue
-    read -r _ version _ <<<"$out"
-    if [ -n "$version" ] && version_at_least "$version" "$UV_VERSION"; then
-      UV_BIN=$candidate
-      UV_FOUND_VERSION=$version
+# cargo and rustup on PATH, else the copies this script installs in ~/.cargo/bin.
+find_cargo() {
+  CARGO_BIN=""
+  RUSTUP_BIN=""
+  local folder
+  for folder in "$(dirname -- "$(command -v cargo 2>/dev/null || echo /nonexistent/cargo)")" "$CARGO_DIR/bin"; do
+    if [ -x "$folder/cargo" ] && [ -x "$folder/rustup" ]; then
+      CARGO_BIN="$folder/cargo"
+      RUSTUP_BIN="$folder/rustup"
       return 0
     fi
-    UV_REJECTED="$candidate is uv ${version:-of unknown version}"
   done
   return 1
 }
 
-probe_python_env() {
-  [ -n "$UV_BIN" ] && [ -x "$VENV_PYTHON" ] || return 1
-  (cd -- "$CHECKOUT" && "$UV_BIN" "${UV_SYNC_ARGS[@]}" --check --offline --no-python-downloads) \
-    >/dev/null 2>&1
+# The toolchain rust-toolchain.toml pins, with clippy and rustfmt, is installed.
+probe_toolchain() {
+  [ -n "$RUSTUP_BIN" ] && [ -n "$RUST_CHANNEL" ] || return 1
+  local installed
+  installed=$("$RUSTUP_BIN" toolchain list 2>/dev/null) || return 1
+  grep -q "^$RUST_CHANNEL-x86_64-unknown-linux-gnu" <<<"$installed" || return 1
+  (cd -- "$CHECKOUT" && "$CARGO_BIN" clippy --version && "$CARGO_BIN" fmt --version) >/dev/null 2>&1
 }
 
 # node on PATH if its major version is new enough, else the copy this script installs.
@@ -444,7 +435,8 @@ chromium_downloaded() {
     >/dev/null 2>&1)
 }
 
-# The place tests/test_claude_native_protocol.py looks for a published Claude Code binary.
+# The place crates/sylvia-provider/tests/audit_claude_publisher.rs looks for a published Claude
+# Code binary.
 claude_binary_path() {
   if [ -n "${SYLVIA_TEST_CLAUDE_CODE:-}" ]; then
     printf '%s' "$SYLVIA_TEST_CLAUDE_CODE"
@@ -454,29 +446,7 @@ claude_binary_path() {
 }
 
 claude_binary_hint() {
-  printf '%s' "tests/test_claude_native_protocol.py copies a published Claude Code binary from \$SYLVIA_TEST_CLAUDE_CODE, or from ~/.local/bin/claude when that variable is unset. Without it that case skips, and the complete run fails. This script does not install it."
-}
-
-choose_workers() {
-  local cores best=0 jobs workers
-  cores=$(nproc 2>/dev/null) || cores=1
-  JOBS=1
-  CASE_WORKERS=1
-  if [ "$cores" -ge 12 ]; then
-    JOBS=4
-    CASE_WORKERS=3
-    return 0
-  fi
-  for jobs in 4 3 2 1; do
-    workers=$((cores / jobs))
-    [ "$workers" -gt 3 ] && workers=3
-    [ "$workers" -ge 1 ] || continue
-    if [ $((jobs * workers)) -gt "$best" ]; then
-      best=$((jobs * workers))
-      JOBS=$jobs
-      CASE_WORKERS=$workers
-    fi
-  done
+  printf '%s' "crates/sylvia-provider/tests/audit_claude_publisher.rs checks a published Claude Code binary from \$SYLVIA_TEST_CLAUDE_CODE, or from ~/.local/bin/claude when that variable is unset. Without it that case passes without checking it. This script does not install it."
 }
 
 # Print the commands an administrator must run, then stop.
@@ -546,19 +516,19 @@ check_requirements() {
     missing "System packages" "${MISSING_PACKAGES[*]} not installed. Run this script, or have an administrator run: $(apt_admin_command)"
   fi
 
-  if find_uv; then
-    ok "uv $UV_FOUND_VERSION: $UV_BIN$(on_original_path "$(dirname -- "$UV_BIN")" || printf ' (not on PATH; see the export line below)')"
-    use_tool_dir "$(dirname -- "$UV_BIN")"
+  if find_cargo; then
+    ok "cargo and rustup: $(dirname -- "$CARGO_BIN")$(on_original_path "$(dirname -- "$CARGO_BIN")" || printf ' (not on PATH; see the export line below)')"
+    use_tool_dir "$(dirname -- "$CARGO_BIN")"
   else
-    missing "uv" "uv $UV_VERSION or newer not found${UV_REJECTED:+ ($UV_REJECTED)}. Run this script to install uv $UV_VERSION into $UV_DIR."
+    missing "Rust" "cargo and rustup not found. Run this script to install rustup into $CARGO_DIR."
   fi
 
-  if probe_python_env; then
-    ok "Python environment: $CHECKOUT/.venv matches uv.lock (dev and dictation extras)"
-  elif [ -z "$UV_BIN" ]; then
-    missing "Python environment" "cannot be checked without uv. Run this script."
+  if probe_toolchain; then
+    ok "Rust toolchain $RUST_CHANNEL with clippy and rustfmt (rust-toolchain.toml)"
+  elif [ -z "$RUSTUP_BIN" ]; then
+    missing "Rust toolchain" "cannot be checked without rustup. Run this script."
   else
-    missing "Python environment" "$CHECKOUT/.venv is missing or out of date. Run this script (it runs: uv $(quote_command "${UV_SYNC_ARGS[@]}"))."
+    missing "Rust toolchain" "$RUST_CHANNEL with clippy and rustfmt is not installed. Run this script (it runs: rustup toolchain install $RUST_CHANNEL --profile minimal --component clippy,rustfmt)."
   fi
 
   if find_node; then
@@ -594,7 +564,7 @@ report_disk_and_memory() {
   free=$(free_kb "$CHECKS_DIR")
   memory=$(memory_kb)
   if [ "$free" -lt $((WARN_DISK_GB * 1048576)) ]; then
-    warn "Disk: $(as_gb "$free") GB free for the checkout and check output; below $WARN_DISK_GB GB. One complete run writes about 20 GB."
+    warn "Disk: $(as_gb "$free") GB free for the checkout and check output; below $WARN_DISK_GB GB. A complete run's Rust builds need about 25 GB."
   else
     ok "Disk: $(as_gb "$free") GB free for the checkout and check output"
   fi
@@ -665,38 +635,40 @@ ensure_system_packages() {
   ok "Installed: ${REQUIRED_PACKAGES[*]}"
 }
 
-ensure_uv() {
-  if find_uv; then
-    ok "Using uv $UV_FOUND_VERSION at $UV_BIN"
-    use_tool_dir "$(dirname -- "$UV_BIN")"
+ensure_rust() {
+  if find_cargo; then
+    ok "Using cargo and rustup in $(dirname -- "$CARGO_BIN")"
+  else
+    info "Installing rustup into $CARGO_DIR from $RUSTUP_INIT_URL"
+    mkdir -p -- "$TOOLS_DIR"
+    new_scratch "$TOOLS_DIR"
+    download "$RUSTUP_INIT_URL" "$SCRATCH/rustup-init"
+    download "$RUSTUP_INIT_URL.sha256" "$SCRATCH/rustup-init.sha256"
+    local expected actual
+    expected=$(awk '{ print $1 }' "$SCRATCH/rustup-init.sha256")
+    actual=$(sha256sum -- "$SCRATCH/rustup-init" | awk '{ print $1 }')
+    if [ "${#expected}" -ne 64 ] || [ "$actual" != "$expected" ]; then
+      die "SHA-256 mismatch for rustup-init: expected ${expected:-nothing}, downloaded $actual. Nothing was run."
+    fi
+    ok "SHA-256 of rustup-init matches rustup-init.sha256"
+    chmod +x "$SCRATCH/rustup-init"
+    env CARGO_HOME="$CARGO_DIR" "$SCRATCH/rustup-init" -y --no-modify-path --profile minimal \
+      --default-toolchain none || die "rustup-init failed."
+    rm -rf -- "$SCRATCH"
+    find_cargo || die "rustup-init finished, but $CARGO_DIR/bin has no cargo and rustup."
+    ok "Installed rustup in $(dirname -- "$CARGO_BIN")"
+  fi
+  use_tool_dir "$(dirname -- "$CARGO_BIN")"
+  if probe_toolchain; then
+    ok "Rust $RUST_CHANNEL with clippy and rustfmt already installed"
     return 0
   fi
-  [ -z "$UV_REJECTED" ] || info "Found $UV_REJECTED, older than $UV_VERSION."
-  info "Installing uv $UV_VERSION into $UV_DIR from $UV_INSTALLER_URL"
-  mkdir -p -- "$UV_DIR" "$TOOLS_DIR"
-  new_scratch "$TOOLS_DIR"
-  download "$UV_INSTALLER_URL" "$SCRATCH/uv-installer.sh"
-  env UV_INSTALL_DIR="$UV_DIR" UV_NO_MODIFY_PATH=1 INSTALLER_NO_MODIFY_PATH=1 \
-    sh "$SCRATCH/uv-installer.sh" || die "The uv $UV_VERSION installer failed."
-  rm -rf -- "$SCRATCH"
-  if ! find_uv || [ "$UV_BIN" != "$UV_DIR/uv" ]; then
-    die "The uv installer finished, but $UV_DIR/uv is not uv $UV_VERSION or newer."
-  fi
-  ok "Installed uv $UV_FOUND_VERSION at $UV_BIN"
-  use_tool_dir "$UV_DIR"
-}
-
-ensure_python_env() {
-  if probe_python_env; then
-    ok "$CHECKOUT/.venv already matches uv.lock"
-    return 0
-  fi
-  info "Running: uv $(quote_command "${UV_SYNC_ARGS[@]}")"
-  (cd -- "$CHECKOUT" && "$UV_BIN" "${UV_SYNC_ARGS[@]}") || die "uv sync failed."
-  if ! probe_python_env; then
-    die "uv sync finished, but $CHECKOUT/.venv still does not match uv.lock."
-  fi
-  ok "$CHECKOUT/.venv matches uv.lock"
+  [ -n "$RUST_CHANNEL" ] || die "rust-toolchain.toml names no channel."
+  info "Running: rustup toolchain install $RUST_CHANNEL --profile minimal --component clippy,rustfmt"
+  "$RUSTUP_BIN" toolchain install "$RUST_CHANNEL" --profile minimal --component clippy,rustfmt ||
+    die "rustup toolchain install failed."
+  probe_toolchain || die "Rust $RUST_CHANNEL was installed, but cargo clippy or cargo fmt does not run."
+  ok "Installed Rust $RUST_CHANNEL with clippy and rustfmt"
 }
 
 ensure_node() {
@@ -787,16 +759,11 @@ verify() {
   if [ "${#MISSING[@]}" -ne 0 ]; then
     die "still missing after setup: $(join_by ', ' "${MISSING[@]}")"
   fi
-  info "Smoke test: importing sylvia_gm"
-  (cd -- "$CHECKOUT" && "$VENV_PYTHON" -c 'import sylvia_gm') ||
-    die "The sylvia_gm package does not import from $CHECKOUT/.venv."
-  info "Smoke test: $SMOKE_TEST"
-  (cd -- "$CHECKOUT" &&
-    env -u PYTEST_DISABLE_PLUGIN_AUTOLOAD -u SRD_LITE_CANDIDATE \
-      PYTHONDONTWRITEBYTECODE=1 SYLVIA_RETAIN_SUCCESSFUL_FIXTURES=0 \
-      "$VENV_PYTHON" -m pytest -q -p no:cacheprovider "$SMOKE_TEST") ||
-    die "The smoke test $SMOKE_TEST failed."
-  ok "Smoke test passed: package import, $SMOKE_TEST, headless Chromium"
+  info "Smoke test: cargo fetch --locked (the workspace and src-tauri)"
+  (cd -- "$CHECKOUT" && "$CARGO_BIN" fetch --locked --quiet &&
+    "$CARGO_BIN" fetch --locked --quiet --manifest-path src-tauri/Cargo.toml) ||
+    die "cargo could not fetch the locked crates."
+  ok "Smoke test passed: the locked crates are fetched, headless Chromium starts"
 }
 
 print_path_line() {
@@ -812,21 +779,16 @@ print_path_line() {
 }
 
 print_next_steps() {
-  choose_workers
-  local stamp
-  stamp=$(date +%Y%m%d-%H%M%S)
   print_path_line
   info "Then, in the checkout:"
   info ""
   info "  cd $(printf '%q' "$CHECKOUT")"
-  info "  export PYTHONDONTWRITEBYTECODE=1 SYLVIA_RETAIN_SUCCESSFUL_FIXTURES=0"
-  info "  unset PYTEST_DISABLE_PLUGIN_AUTOLOAD SRD_LITE_CANDIDATE"
   info ""
-  info "Focused check (one file; append ::test_name for one case):"
-  info "  .venv/bin/python -m pytest -s -p no:cacheprovider $SMOKE_TEST"
+  info "Focused check (one crate; add --test NAME or a test name filter):"
+  info "  cargo test -p sylvia-domain"
   info ""
-  info "Complete run (measured at 2 h 40 min on 16 cores; its output needs about 20 GB):"
-  info "  $(quote_command .venv/bin/python scripts/check_supported_journeys.py --jobs "$JOBS" --case-workers "$CASE_WORKERS" --output-dir "$CHECKS_DIR/full-$stamp")"
+  info "Complete run (docs/rust-port/check.sh; --share I/N runs one of N parts):"
+  info "  docs/rust-port/check.sh"
   info ""
   info "Or let this script run it and report the time and result:"
   info "  scripts/setup_linux_dev.sh --full-run"
@@ -836,44 +798,33 @@ run_full() {
   printf '\n==> Complete check run\n'
   ensure_checks_dir
   local free
-  free=$(free_kb "$CHECKS_DIR")
+  free=$(free_kb "$CHECKOUT")
   if [ "$free" -lt $((FULL_RUN_DISK_GB * 1048576)) ]; then
-    die "Only $(as_gb "$free") GB free at $CHECKS_DIR. The complete run needs at least $FULL_RUN_DISK_GB GB for its output; free some space first."
+    die "Only $(as_gb "$free") GB free at $CHECKOUT. The complete run needs at least $FULL_RUN_DISK_GB GB for its builds; free some space first."
   fi
-  if [ ! -f "$(claude_binary_path)" ]; then
-    warn "No Claude Code binary at $(claude_binary_path). $(claude_binary_hint)"
-  fi
-  choose_workers
   local output_dir
   output_dir="$CHECKS_DIR/full-$(date +%Y%m%d-%H%M%S)"
   if [ -n "$MACHINE_SHARE" ]; then
     output_dir+="-share-${MACHINE_SHARE%/*}-of-${MACHINE_SHARE#*/}"
   fi
   mkdir -- "$output_dir" || die "Could not create a new empty output folder $output_dir."
-  local command=("$VENV_PYTHON" scripts/check_supported_journeys.py --jobs "$JOBS"
-    --case-workers "$CASE_WORKERS" --output-dir "$output_dir")
+  local command=(docs/rust-port/check.sh)
   if [ -n "$MACHINE_SHARE" ]; then
-    command+=(--machine-share "$MACHINE_SHARE")
+    command+=(--share "$MACHINE_SHARE")
   fi
-  info "Output: $output_dir"
+  info "Log: $output_dir/check.log"
   info "Running: $(quote_command "${command[@]}")"
   local started=$SECONDS status=0
-  (cd -- "$CHECKOUT" &&
-    env -u PYTEST_DISABLE_PLUGIN_AUTOLOAD -u SRD_LITE_CANDIDATE \
-      PYTHONDONTWRITEBYTECODE=1 SYLVIA_RETAIN_SUCCESSFUL_FIXTURES=0 \
-      "${command[@]}") || status=$?
+  (cd -- "$CHECKOUT" && "${command[@]}") 2>&1 | tee "$output_dir/check.log" || status=${PIPESTATUS[0]}
   local elapsed=$((SECONDS - started))
   local result="PASS" what="Complete check run"
   [ "$status" -eq 0 ] || result="FAIL"
   if [ -n "$MACHINE_SHARE" ]; then
     what="Share ${MACHINE_SHARE%/*} of ${MACHINE_SHARE#*/} of the complete check run"
   fi
-  printf '\n%s: %s (runner exit code %d) after %dh %02dm %02ds.\n' \
+  printf '\n%s: %s (exit code %d) after %dh %02dm %02ds.\n' \
     "$what" "$result" "$status" $((elapsed / 3600)) $((elapsed % 3600 / 60)) $((elapsed % 60))
-  printf 'Result: %s\n' "$output_dir/summary.json"
-  if [ -n "$MACHINE_SHARE" ]; then
-    printf 'Join all %s output folders with scripts/merge_machine_shares.py.\n' "${MACHINE_SHARE#*/}"
-  fi
+  printf 'Log: %s\n' "$output_dir/check.log"
   exit "$status"
 }
 
@@ -886,10 +837,8 @@ run_setup() {
   report_disk_and_memory
   step "System packages"
   ensure_system_packages
-  step "uv"
-  ensure_uv
-  step "Python environment"
-  ensure_python_env
+  step "Rust toolchain"
+  ensure_rust
   step "Node.js"
   ensure_node
   step "Browser test dependencies"
@@ -959,19 +908,16 @@ run_dry_run() {
     would "or, if sudo needs a password, print those commands for an administrator and stop"
   fi
 
-  step "uv"
-  if find_uv; then
-    ok "uv $UV_FOUND_VERSION at $UV_BIN; would skip"
+  step "Rust toolchain"
+  if find_cargo; then
+    ok "cargo and rustup in $(dirname -- "$CARGO_BIN"); would skip installing rustup"
   else
-    [ -z "$UV_REJECTED" ] || info "Found $UV_REJECTED, older than $UV_VERSION."
-    would "download $UV_INSTALLER_URL and run it with UV_INSTALL_DIR=$UV_DIR and UV_NO_MODIFY_PATH=1"
+    would "download $RUSTUP_INIT_URL and its .sha256, verify the SHA-256, run it with CARGO_HOME=$CARGO_DIR --no-modify-path --default-toolchain none"
   fi
-
-  step "Python environment"
-  if probe_python_env; then
-    ok "$CHECKOUT/.venv already matches uv.lock; would skip"
+  if probe_toolchain; then
+    ok "Rust $RUST_CHANNEL with clippy and rustfmt installed; would skip"
   else
-    would "run in the checkout: uv $(quote_command "${UV_SYNC_ARGS[@]}")"
+    would "run: rustup toolchain install $RUST_CHANNEL --profile minimal --component clippy,rustfmt"
   fi
 
   step "Node.js"
@@ -999,7 +945,7 @@ run_dry_run() {
   report_claude_binary
 
   step "Verify"
-  would "repeat the --check requirement list, then import sylvia_gm and run $SMOKE_TEST"
+  would "repeat the --check requirement list, then cargo fetch --locked"
 
   step "Next steps"
   would "print the PATH line and the commands for a focused check, the complete run and --full-run"
@@ -1012,7 +958,7 @@ run_dry_run() {
   fi
 }
 
-# I/N in plain digits with 1 <= I <= N <= 64, the form the check runner accepts.
+# I/N in plain digits with 1 <= I <= N <= 64, the form check.sh --share accepts.
 valid_machine_share() {
   local index count
   case "$1" in
@@ -1078,11 +1024,9 @@ main() {
   parse_args "$@"
   trap cleanup EXIT
   # Tool locations depend on HOME; an unusable HOME is reported by the preconditions.
-  UV_DIR="${HOME:-/nonexistent}/.local/bin"
+  CARGO_DIR="${CARGO_HOME:-${HOME:-/nonexistent}/.cargo}"
   TOOLS_DIR="${HOME:-/nonexistent}/.local/share/sylvia-gm-dev"
   NODE_DIR="$TOOLS_DIR/node-v${NODE_VERSION}-linux-x64"
-  # The checks use the checkout's own .venv.
-  unset UV_PROJECT_ENVIRONMENT
   case "$MODE" in
     check) run_check ;;
     dry-run) run_dry_run ;;

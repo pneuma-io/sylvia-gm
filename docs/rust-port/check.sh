@@ -1,154 +1,273 @@
 #!/usr/bin/env bash
-# The Rust port's check command. Run from anywhere inside the checkout, on Linux or in Git Bash.
+# Sylvia GM's complete check run. Run from anywhere inside the checkout, on Linux or in Git Bash
+# on Windows. It needs cargo (the pinned toolchain), Node.js and the locked Playwright in
+# tests/node_modules (`npm ci` there; scripts/setup_linux_dev.sh sets a Linux machine up). It
+# uses no Python.
 #
-#   docs/rust-port/check.sh                  format, lint, tests, then the Rust owner against
-#                                            every recorded session for this platform
-#   docs/rust-port/check.sh --record-python  also (re)record every session from the Python
-#                                            owner first; needs the snapshot's .venv
-#   SYLVIA_CHECK_SLOW=1 docs/rust-port/check.sh  also run the sessions that wait minutes on
-#                                            real timers (webui-remote-capacity)
+#   docs/rust-port/check.sh                  every part below, one after another
+#   docs/rust-port/check.sh --share I/N      only the parts of share I of N, for a run split
+#                                            across N machines (each part belongs to one share)
+#   docs/rust-port/check.sh --part NAME ...  only the named parts
+#   docs/rust-port/check.sh --list           the parts and the share each belongs to, for --share N
+#   SYLVIA_CHECK_SLOW=1 docs/rust-port/check.sh  also the sessions that wait minutes on real
+#                                            timers (webui-remote-capacity)
 #
-# Format, lint and test failures fail the script. Session differences do not: they are the
-# port's remaining work, printed one line per session. Report those lines in the pull request.
+# The parts:
+#   lint                 rustfmt and clippy on every crate, and the shipped owner's feature gates
+#   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
+#                        inventory, the bundle's resources (docs/rust-port/release-build.md)
+#   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
+#                        tests the whole workspace at once instead)
+#   update-vectors       the desktop update's fault-plan vectors (target/faults)
+#   sessions             the Rust owner against every recorded comparison session
+#   browser              the browser sessions (tests/*.cjs that drive the Rust host and owner)
+#   frontend             the frontend tests (tests/frontend_*.cjs, node --test)
+#
+# Every part's failure fails the script, a session that differs from its recording included.
+# The last line is "PASS" or "FAIL: <parts>".
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 case "$(uname -s)" in
-  Linux) platform=linux; exe=""; python="$PWD/.venv/bin/python" ;;
-  *) platform=windows; exe=".exe"; python="$(pwd -W 2>/dev/null || pwd)/.venv/Scripts/python.exe" ;;
+  Linux) platform=linux; exe="" ;;
+  *) platform=windows; exe=".exe" ;;
 esac
-# The checkout as the Python interpreter names it (a Windows path in Git Bash).
-root="$(pwd -W 2>/dev/null || pwd)"
 command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 
-echo "== format"
-# One package at a time: `cargo fmt --all` passes every target to rustfmt on one command line,
-# which passed Windows' 32,767-character limit in deep worktrees (os error 206).
-for manifest in crates/*/Cargo.toml; do
-  cargo fmt --manifest-path "$manifest" --check
-done
-echo "== lint"
-cargo clippy --workspace --all-targets -- -D warnings
-echo "== tests"
-cargo test --workspace
-echo "== build"
-cargo build -p sylvia-owner -p sylvia-compare
-# Vector hooks (sylvia-engine's `vector-hooks`) are test tooling: the shipped owner must not
-# contain them, so its dependency graph without dev-dependencies must not enable the feature.
-if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then
-  echo "sylvia-owner enables sylvia-engine's vector-hooks feature"; exit 1
-fi
-# Test-only features of the owner: the WebUI host's browser-test hooks (`browser-hooks`), the
-# desktop update's fault plan (`fault-plan`), the fixed provider-session identities (`fixed-ids`)
-# and the update's running version pinned to the Python reference's (`reference-version`). The
-# shipped owner must enable none of them. `-i sylvia-owner` makes cargo tree print the root
-# crate's own features, which a plain `-p` tree leaves out.
-owner_features="$(cargo tree -p sylvia-owner -i sylvia-owner -e features,no-dev)"
-for feature in browser-hooks fault-plan fixed-ids reference-version; do
-  if grep -q "feature \"$feature\"" <<<"$owner_features"; then
-    echo "the shipped sylvia-owner enables its $feature feature"; exit 1
-  fi
-done
-# The fault scenarios in the preparation and helper vectors run only in their own build, in
-# target/faults, which also pins the update's running version to the reference's for the vectors
-# recorded from it.
-echo "== desktop-update vectors (sylvia-owner fault-plan and reference-version, target/faults)"
-cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
-  --test preparation_vectors --test helper_vectors --test small_vectors \
-  --test update_vectors --test controller_vectors --test diagnostics_vectors
+# Each part with a rough weight in minutes (a 4-vCPU Linux machine, warm cache), which --share
+# uses to balance machines.
+CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
+  sylvia-agent sylvia-owner sylvia-compare xtask)
+declare -A WEIGHT=(
+  [lint]=8 [release-inputs]=3 [update-vectors]=6 [sessions]=25 [browser]=10 [frontend]=8
+  [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
+  [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
+  [tests-sylvia-compare]=3 [tests-xtask]=2
+)
+PARTS=(lint release-inputs)
+for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
+PARTS+=(update-vectors sessions browser frontend)
 
-# What a release ships, checked from the source: versions, notices, the WebUI inventory, the
-# bundle's resources (docs/rust-port/release-build.md). Needs Python 3.11 or newer; the release
-# artifacts themselves are checked by the release build.
-echo "== release inputs"
-release_python=""
-for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
-    release_python="$candidate"; break
-  fi
-done
-if [ -z "$release_python" ]; then
-  echo "skipped: no Python 3.11 or newer"
-else
-  cargo fetch --locked --quiet
-  cargo fetch --locked --quiet --manifest-path src-tauri/Cargo.toml
-  "$release_python" -I scripts/release/test_release_tools.py
-  "$release_python" -I scripts/release/check_release.py source
-fi
+# Greedy balancing: the heaviest part first, each to the share with the least so far.
+share_of() {
+  local count=$1 name part best i
+  local -a load
+  local -A owner
+  for ((i = 1; i <= count; i++)); do load[i]=0; done
+  for part in $(for name in "${PARTS[@]}"; do printf '%s %s\n' "${WEIGHT[$name]}" "$name"; done |
+    sort -k1,1nr -k2,2 | awk '{print $2}'); do
+    best=1
+    for ((i = 2; i <= count; i++)); do
+      if [ "${load[i]}" -lt "${load[best]}" ]; then best=$i; fi
+    done
+    owner[$part]=$best
+    load[best]=$((load[best] + WEIGHT[$part]))
+  done
+  for part in "${PARTS[@]}"; do printf '%s %s\n' "$part" "${owner[$part]}"; done
+}
 
+selected=()
+whole=1
+case "${1:-}" in
+  --list)
+    count="${2:-1}"
+    share_of "$count" | while read -r part share; do
+      printf '%-24s share %s of %s (about %s min)\n' "$part" "$share" "$count" "${WEIGHT[$part]}"
+    done
+    exit 0
+    ;;
+  --share)
+    [[ "${2:-}" =~ ^([0-9]+)/([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] &&
+      [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] || { echo "--share needs I/N" >&2; exit 2; }
+    index=${BASH_REMATCH[1]}
+    count=${BASH_REMATCH[2]}
+    while read -r part share; do
+      [ "$share" = "$index" ] && selected+=("$part")
+    done < <(share_of "$count")
+    whole=0
+    ;;
+  --part)
+    shift
+    [ "$#" -gt 0 ] || { echo "--part needs part names (--list shows them)" >&2; exit 2; }
+    for part in "$@"; do
+      [ -n "${WEIGHT[$part]:-}" ] || { echo "unknown part $part (--list shows them)" >&2; exit 2; }
+      selected+=("$part")
+    done
+    whole=0
+    ;;
+  "") selected=("${PARTS[@]}") ;;
+  *) echo "usage: docs/rust-port/check.sh [--share I/N | --part NAME... | --list [N]]" >&2; exit 2 ;;
+esac
+
+work="$(mktemp -d)"
+trap 'rm -rf "${work:?}"' EXIT
 compare="target/debug/sylvia-compare$exe"
 owner="target/debug/sylvia-gm-owner$exe"
 # WebUI host sessions ("webui": true) run the host instead of the owner.
 host="target/debug/sylvia-gm$exe"
-sessions=crates/sylvia-compare/sessions
-recordings="crates/sylvia-compare/recordings/$platform"
-work="$(mktemp -d)"
-trap 'rm -rf "${work:?}"' EXIT
-python_owner=(--owner "$python" --arg -B --arg -m --arg sylvia_gm.interfaces.owner_process)
-python_host=(--owner "$python" --arg -B --arg -m --arg sylvia_gm.main)
-is_webui() { grep -q '"webui": true' "$1"; }
-# Sessions that set SYLVIA_GM_FIXED_IDS (the combat sessions, whose initiative follows action
-# identities) run Python's owner through the fixed-identity wrapper, and a Rust owner built with
-# `fixed-ids` in its own target folder, so every other session runs the ordinary build.
-python_fixed=(--owner "$python" --arg -B --arg "$root/crates/sylvia-compare/fixtures/fixed-ids/owner.py")
-fixed_owner="target/fixed-ids/debug/sylvia-gm-owner$exe"
-uses_fixed_ids() { grep -q '"SYLVIA_GM_FIXED_IDS"' "$1"; }
+failed=()
 
-if [ "${1:-}" = "--record-python" ]; then
-  echo "== record from the Python owner ($platform)"
-  [ -x "$python" ] || { echo "no Python reference environment at $python"; exit 2; }
-  mkdir -p "$recordings"
-  for session in "$sessions"/*.session.json; do
-    name="$(basename "$session" .session.json)"
-    if is_webui "$session"; then python_command=("${python_host[@]}"); else python_command=("${python_owner[@]}"); fi
-    if uses_fixed_ids "$session"; then python_command=("${python_fixed[@]}"); fi
-    "$compare" record --session "$session" --out "$work/record-$name" "${python_command[@]}"
-    # A reference is only kept if Python reproduces it: anything that varies between two
-    # Python runs must be declared in the session's rules first.
-    "$compare" check --session "$session" --reference "$work/record-$name/$name.recording.json" \
-      --work "$work/again-$name" --owner-version 0.4.1 "${python_command[@]}"
-    cp "$work/record-$name/$name.recording.json" "$recordings/"
+part_lint() {
+  # One package at a time: `cargo fmt --all` passes every target to rustfmt on one command line,
+  # which passed Windows' 32,767-character limit in deep worktrees (os error 206).
+  for manifest in crates/*/Cargo.toml xtask/Cargo.toml; do
+    cargo fmt --manifest-path "$manifest" --check || return 1
   done
-fi
-
-echo "== Rust owner against the Python recordings ($platform)"
-# Sessions that wait on real timers for minutes run only with SYLVIA_CHECK_SLOW=1.
-slow_sessions=" webui-remote-capacity "
-cargo build -p sylvia-owner --features fixed-ids --bins --target-dir target/fixed-ids
-for session in "$sessions"/*.session.json; do
-  name="$(basename "$session" .session.json)"
-  if [ "${SYLVIA_CHECK_SLOW:-}" != 1 ] && [[ "$slow_sessions" == *" $name "* ]]; then
-    echo "$name: slow, skipped (SYLVIA_CHECK_SLOW=1 runs it)"
-    continue
+  cargo clippy --workspace --all-targets -- -D warnings || return 1
+  # Vector hooks (sylvia-engine's `vector-hooks`) are test tooling: the shipped owner must not
+  # contain them, so its dependency graph without dev-dependencies must not enable the feature.
+  if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then
+    echo "sylvia-owner enables sylvia-engine's vector-hooks feature"
+    return 1
   fi
-  reference="$recordings/$name.recording.json"
-  if [ ! -f "$reference" ]; then
-    echo "$name: no $platform recording yet"
-    continue
-  fi
-  program="$owner"; if is_webui "$session"; then program="$host"; fi
-  if uses_fixed_ids "$session"; then program="$fixed_owner"; fi
-  "$compare" check --session "$session" --reference "$reference" --owner "$program" \
-    --work "$work/rust-$name" --limit 0 || true
-done
+  # Test-only features of the owner: the WebUI host's browser-test hooks (`browser-hooks`), the
+  # desktop update's fault plan (`fault-plan`), the fixed provider-session identities
+  # (`fixed-ids`) and the update's running version pinned to the reference's
+  # (`reference-version`). The shipped owner must enable none of them. `-i sylvia-owner` makes
+  # cargo tree print the root crate's own features, which a plain `-p` tree leaves out.
+  local owner_features
+  owner_features="$(cargo tree -p sylvia-owner -i sylvia-owner -e features,no-dev)" || return 1
+  for feature in browser-hooks fault-plan fixed-ids reference-version; do
+    if grep -q "feature \"$feature\"" <<<"$owner_features"; then
+      echo "the shipped sylvia-owner enables its $feature feature"
+      return 1
+    fi
+  done
+}
 
-# Browser tests (tests/*.cjs that drive an owner) against the Rust host and owner. They need
-# the locked Playwright in tests/node_modules (`npm ci` there; scripts/setup_linux_dev.sh
-# installs it with its browser). A failure fails the script.
-echo "== browser tests against the Rust host ($platform)"
-if [ ! -d tests/node_modules/playwright ]; then
-  echo "skipped: no tests/node_modules (run npm ci in tests/)"
-else
-  # Only these sessions use a browser-test hook; they run a host built with browser-hooks
-  # in its own target folder, so every other session runs the ordinary build.
-  hooked="webui-expiry-recovery"
-  cargo build -p sylvia-owner --features browser-hooks --bins --target-dir target/browser
-  browser_failed=0
+# What a release ships, checked from the source: versions, notices, the WebUI inventory, the
+# bundle's resources (docs/rust-port/release-build.md). The release artifacts themselves are
+# checked by the release build.
+part_release_inputs() {
+  cargo fetch --locked --quiet || return 1
+  cargo fetch --locked --quiet --manifest-path src-tauri/Cargo.toml || return 1
+  cargo xtask check-release source
+}
+
+part_tests() {
+  cargo test -p "$1"
+}
+
+# The fault scenarios in the preparation and helper vectors run only in their own build, in
+# target/faults, which also pins the update's running version to the reference's for the vectors
+# recorded from it.
+part_update_vectors() {
+  cargo test -p sylvia-owner --features fault-plan,reference-version --target-dir target/faults \
+    --test preparation_vectors --test helper_vectors --test small_vectors \
+    --test update_vectors --test controller_vectors --test diagnostics_vectors
+}
+
+# The Rust owner against every session recorded for this platform (comparison-tool.md). Sessions
+# that set SYLVIA_GM_FIXED_IDS (the combat sessions, whose initiative follows action identities)
+# run an owner built with `fixed-ids` in its own target folder.
+part_sessions() {
+  cargo build -p sylvia-owner -p sylvia-compare || return 1
+  cargo build -p sylvia-owner --features fixed-ids --bins --target-dir target/fixed-ids || return 1
+  local fixed_owner="target/fixed-ids/debug/sylvia-gm-owner$exe"
+  local recordings="crates/sylvia-compare/recordings/$platform"
+  # Sessions that wait on real timers for minutes run only with SYLVIA_CHECK_SLOW=1.
+  local slow_sessions=" webui-remote-capacity "
+  local same=0 skipped=0 status=0 session name program reference result
+  local -a different=()
+  for session in crates/sylvia-compare/sessions/*.session.json; do
+    name="$(basename "$session" .session.json)"
+    if [ "${SYLVIA_CHECK_SLOW:-}" != 1 ] && [[ "$slow_sessions" == *" $name "* ]]; then
+      echo "$name: slow, skipped (SYLVIA_CHECK_SLOW=1 runs it)"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    reference="$recordings/$name.recording.json"
+    if [ ! -f "$reference" ]; then
+      echo "$name: no $platform recording"
+      different+=("$name")
+      continue
+    fi
+    program="$owner"
+    if grep -q '"webui": true' "$session"; then program="$host"; fi
+    if grep -q '"SYLVIA_GM_FIXED_IDS"' "$session"; then program="$fixed_owner"; fi
+    result=0
+    "$compare" check --session "$session" --reference "$reference" --owner "$program" \
+      --work "$work/rust-$name" --limit 20 || result=$?
+    if [ "$result" = 0 ]; then same=$((same + 1)); else different+=("$name"); fi
+  done
+  echo "sessions: $same same, ${#different[@]} different or not run, $skipped slow ones skipped"
+  if [ "${#different[@]}" -ne 0 ]; then
+    echo "sessions that differ or could not run: ${different[*]}"
+    status=1
+  fi
+  return "$status"
+}
+
+need_playwright() {
+  if [ ! -d tests/node_modules/playwright ]; then
+    echo "no tests/node_modules/playwright: run npm ci in tests/ (scripts/setup_linux_dev.sh does)"
+    return 1
+  fi
+}
+
+# Browser sessions (tests/*.cjs that drive an owner) against the Rust host and owner. Only the
+# sessions in `hooked` use a browser-test hook; they run a host built with browser-hooks in its
+# own target folder, so every other session runs the ordinary build.
+part_browser() {
+  need_playwright || return 1
+  cargo build -p sylvia-owner -p sylvia-compare || return 1
+  cargo build -p sylvia-owner --features browser-hooks --bins --target-dir target/browser || return 1
+  local hooked="webui-expiry-recovery" status=0 session name program
   for session in crates/sylvia-compare/browser/*.session.json; do
     name="$(basename "$session" .session.json)"
     program="$host"
     case " $hooked " in *" $name "*) program="target/browser/debug/sylvia-gm$exe" ;; esac
-    "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name" || browser_failed=1
+    "$compare" browse --session "$session" --owner "$program" --work "$work/browse-$name" || status=1
   done
-  [ "$browser_failed" = 0 ] || { echo "browser tests failed"; exit 1; }
+  return "$status"
+}
+
+# The frontend tests: the shipped frontend in Node and in a headless browser, no owner. Three of
+# them need a running host and are skipped here; the browser sessions above run them.
+part_frontend() {
+  need_playwright || return 1
+  node --test --test-concurrency=2 tests/frontend_*.cjs
+}
+
+run_part() {
+  local part=$1 started=$SECONDS status=0
+  echo
+  echo "== $part"
+  case "$part" in
+    lint) part_lint || status=$? ;;
+    release-inputs) part_release_inputs || status=$? ;;
+    tests-*) part_tests "${part#tests-}" || status=$? ;;
+    update-vectors) part_update_vectors || status=$? ;;
+    sessions) part_sessions || status=$? ;;
+    browser) part_browser || status=$? ;;
+    frontend) part_frontend || status=$? ;;
+  esac
+  echo "== $part: $([ "$status" = 0 ] && echo passed || echo FAILED) in $((SECONDS - started)) s"
+  [ "$status" = 0 ] || failed+=("$part")
+}
+
+if [ "$whole" = 1 ]; then
+  run_part lint
+  run_part release-inputs
+  echo
+  echo "== tests (the whole workspace)"
+  started=$SECONDS
+  if cargo test --workspace; then
+    echo "== tests: passed in $((SECONDS - started)) s"
+  else
+    echo "== tests: FAILED in $((SECONDS - started)) s"
+    failed+=(tests)
+  fi
+  for part in update-vectors sessions browser frontend; do run_part "$part"; done
+else
+  echo "parts: ${selected[*]}"
+  for part in "${selected[@]}"; do run_part "$part"; done
+fi
+
+echo
+if [ "${#failed[@]}" -eq 0 ]; then
+  echo "PASS"
+else
+  echo "FAIL: ${failed[*]}"
+  exit 1
 fi
