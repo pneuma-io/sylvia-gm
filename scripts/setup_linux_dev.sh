@@ -341,6 +341,12 @@ find_cargo() {
     if [ -x "$folder/cargo" ] && [ -x "$folder/rustup" ]; then
       CARGO_BIN="$folder/cargo"
       RUSTUP_BIN="$folder/rustup"
+      # A system-wide install (/usr/local/cargo, as in container images) without CARGO_HOME set
+      # makes rustup look for itself in ~/.cargo and fail; name its own folder.
+      if [ -z "${CARGO_HOME:-}" ] && [ "$folder" != "$HOME/.cargo/bin" ]; then
+        export CARGO_HOME
+        CARGO_HOME="$(dirname -- "$folder")"
+      fi
       return 0
     fi
   done
