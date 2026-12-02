@@ -13,7 +13,11 @@
 //! - `optional_files`: data-folder files whose very presence varies, left out on both sides.
 //!   Only for a file nothing reads, such as a replacement an interrupted atomic write leaves;
 //! - `ignore_headers_row_8` and `header_name_case_row_40`: the two that cover agreed Rust
-//!   differences (`differences.md` rows 8 and 40) in model requests' headers.
+//!   differences (`differences.md` rows 8 and 40) in model requests' headers;
+//! - `canonical_only`: keys naming the JSON formatting a text was written in, of which only
+//!   "canonical or not" is compared. The defaults ignore a model request's `body_encoding` and
+//!   compare a stored JSON value's `$encoding` this way, because only canonical text is hashed:
+//!   the other formattings are not something a player sees (the parsed value still is).
 //!
 //! Anything not covered by a rule must match exactly.
 
@@ -51,7 +55,18 @@ pub struct Rules {
     /// sides; values and order are still compared exactly.
     #[serde(rename = "header_name_case_row_40")]
     pub header_name_case_row_next: bool,
+    /// Keys whose value names the JSON formatting that reproduces a recorded text (`$encoding`
+    /// of a stored JSON value). Only whether it is `canonical`, the formatting Sylvia hashes,
+    /// is compared: every other name becomes `<not canonical>` on both sides. The parsed value
+    /// beside it is still compared exactly.
+    pub canonical_only: Vec<String>,
 }
+
+/// The formatting name `canonical_only` keeps: Sylvia's hashed canonical JSON.
+pub const CANONICAL_FORMAT: &str = "canonical";
+
+/// What every other formatting name becomes under `canonical_only`.
+pub const NOT_CANONICAL: &str = "<not canonical>";
 
 /// One `scrub` rule.
 #[derive(Debug, Clone, Deserialize)]
@@ -86,12 +101,17 @@ impl Rules {
             // refusals share one only within a minute, and a run that crosses a minute between
             // them gives the later one a fresh identity, in Python as in Rust. Its presence is
             // still compared.
+            //
+            // `body_encoding` names the formatting options of a model request's or a WebUI
+            // response's JSON body. The body itself is recorded parsed and compared exactly;
+            // its spacing and escaping are not hashed and not seen by a player.
             ignore_keys: vec![
                 "duration_ms".into(),
                 "elapsed_seconds".into(),
                 "first_seen".into(),
                 "last_seen".into(),
                 "diagnostic_id".into(),
+                "body_encoding".into(),
             ],
             ignore_pointers: Vec::new(),
             scrub: vec![
@@ -118,6 +138,9 @@ impl Rules {
             optional_files: Vec::new(),
             ignore_headers_row_8: Vec::new(),
             header_name_case_row_next: false,
+            // A stored JSON value's formatting: canonical text is hashed (package identities,
+            // payload hashes, locks), so it must stay canonical; any other formatting may change.
+            canonical_only: vec!["$encoding".into()],
         }
     }
 
@@ -132,6 +155,7 @@ impl Rules {
         self.optional_files.extend(other.optional_files);
         self.ignore_headers_row_8.extend(other.ignore_headers_row_8);
         self.header_name_case_row_next |= other.header_name_case_row_next;
+        self.canonical_only.extend(other.canonical_only);
         self
     }
 }
@@ -143,6 +167,7 @@ struct Compiled {
     alias: Vec<(String, Regex, Vec<String>)>,
     volatile_files: Vec<Regex>,
     optional_files: Vec<Regex>,
+    canonical_only: Vec<String>,
 }
 
 fn compile(rules: &Rules) -> Result<Compiled, String> {
@@ -171,6 +196,7 @@ fn compile(rules: &Rules) -> Result<Compiled, String> {
             .iter()
             .map(|pattern| regex(pattern))
             .collect::<Result<_, String>>()?,
+        canonical_only: rules.canonical_only.clone(),
     })
 }
 
@@ -353,6 +379,13 @@ fn walk(
                 if rules.ignore_keys.contains(key) || scoped || rules.ignore_pointers.contains(&child) {
                     out.insert(key.clone(), Json::String("<ignored>".into()));
                     continue;
+                }
+                if rules.canonical_only.contains(key) {
+                    if let Json::String(format) = item {
+                        let kept = if format == CANONICAL_FORMAT { CANONICAL_FORMAT } else { NOT_CANONICAL };
+                        out.insert(key.clone(), Json::String(kept.into()));
+                        continue;
+                    }
                 }
                 // Identifiers are also used as object keys.
                 let value = walk(item, &child, Some(key), rules, seen, counts);
@@ -847,6 +880,70 @@ mod tests {
         let differences = compare(&normal("1", "a"), &normal("1", "b"), 10);
         assert_eq!(differences.len(), 1);
         assert_eq!(differences[0].pointer, "/requests/0/headers/0/1");
+    }
+
+    #[test]
+    fn only_canonical_or_not_is_compared_of_a_texts_formatting() {
+        let rules = Rules::defaults();
+        let normal = |value: Json| normalise(&value, &rules).unwrap();
+        let request = |format: &str, hp: i64| json!({"model_requests": [{"body": {"hp": hp}, "body_encoding": format}]});
+        let stored = |format: &str, hp: Json| json!({"database": {"tables": {"t": {"rows": [{"payload": {"$encoding": format, "$json": {"hp": hp}}}]}}}});
+        // A model request's body formatting is not compared at all; its parsed body is.
+        assert!(compare(&normal(request("wire", 7)), &normal(request("default", 7)), 10).is_empty());
+        assert!(compare(&normal(request("compact_unicode", 7)), &normal(request("other", 7)), 10).is_empty());
+        let changed = compare(&normal(request("wire", 7)), &normal(request("wire", 8)), 10);
+        assert_eq!(changed.len(), 1);
+        assert_eq!(changed[0].pointer, "/model_requests/0/body/hp");
+        // The body formatting key must still be there.
+        let missing = json!({"model_requests": [{"body": {"hp": 7}}]});
+        assert_eq!(compare(&normal(request("wire", 7)), &normal(missing), 10).len(), 1);
+
+        // A stored value's formatting: any non-canonical name may change into another...
+        assert!(
+            compare(&normal(stored("wire", json!(7))), &normal(stored("default", json!(7))), 10).is_empty()
+        );
+        assert!(
+            compare(&normal(stored("indent2", json!(7))), &normal(stored("other", json!(7))), 10).is_empty()
+        );
+        // ...but canonical (hashed) text must stay canonical, either way round.
+        let pointer = "/database/tables/t/rows/0/payload/$encoding";
+        for (left, right) in [("canonical", "wire"), ("default", "canonical"), ("canonical", "other")] {
+            let found = compare(&normal(stored(left, json!(7))), &normal(stored(right, json!(7))), 10);
+            assert_eq!(found.len(), 1, "{left} against {right}");
+            assert_eq!(found[0].pointer, pointer);
+        }
+        // The parsed value is still compared exactly, integer and float apart.
+        for other in [json!(8), json!(7.0), json!("7")] {
+            let found =
+                compare(&normal(stored("canonical", json!(7))), &normal(stored("canonical", other)), 10);
+            assert_eq!(found.len(), 1);
+            assert_eq!(found[0].pointer, "/database/tables/t/rows/0/payload/$json/hp");
+        }
+        let found = compare(&normal(stored("wire", json!(7))), &normal(stored("default", json!(8))), 10);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].pointer, "/database/tables/t/rows/0/payload/$json/hp");
+    }
+
+    #[test]
+    fn canonical_only_keys_add_up_and_leave_other_keys_alone() {
+        let rules =
+            Rules::default().merged(Rules { canonical_only: vec!["format".into()], ..Rules::default() });
+        let normal = |value: Json| normalise(&value, &rules).unwrap();
+        assert!(
+            compare(&normal(json!({"format": "wire"})), &normal(json!({"format": "default"})), 10).is_empty()
+        );
+        assert_eq!(
+            compare(&normal(json!({"style": "wire"})), &normal(json!({"style": "default"})), 10).len(),
+            1
+        );
+        // Without the defaults, `$encoding` is compared exactly.
+        assert_eq!(
+            compare(&normal(json!({"$encoding": "wire"})), &normal(json!({"$encoding": "default"})), 10)
+                .len(),
+            1
+        );
+        let parsed: Rules = serde_json::from_value(json!({"canonical_only": ["format"]})).unwrap();
+        assert_eq!(parsed.canonical_only, vec!["format".to_owned()]);
     }
 
     #[test]
