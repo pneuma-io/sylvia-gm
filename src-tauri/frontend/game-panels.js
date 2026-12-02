@@ -1,0 +1,1584 @@
+// @ts-check
+/* Sylvia GM — the game panel host, panel layout, shared panel pieces and the panel projection (window.SylviaGamePanels). */
+(() => {
+  'use strict';
+  // ---- Imports ----
+  const { PANEL_LAYOUT_KEY, controllers, lateBound, state } = window.SylviaState;
+  const { $, escapeHtml, friendlyCommandError, ownerErrorText } = window.SylviaDom;
+  const {
+    ensureSessionActivity, selectedActivity, selectedActivityMatches, selectedSessionIsWorking,
+    selectedStatus, setInlineStatus,
+  } = window.SylviaSessionActivity;
+  // Defined in scripts that load after this one: looked up when called.
+  const {
+    cancelRigRuns, playCommittedRigMotion,
+  } = lateBound('SylviaRigMotion', [
+    'cancelRigRuns', 'playCommittedRigMotion',
+  ]);
+  const {
+    inventoryEquipmentSelection, personalResourceMarkup, renderCharacterPanel, renderEncounterPanel,
+    renderGenericInventoryPanel, renderGenericPanel, renderInventoryPanel, renderObjectivesPanel,
+    renderPartyPanel,
+  } = lateBound('SylviaPanelCards', [
+    'inventoryEquipmentSelection', 'personalResourceMarkup', 'renderCharacterPanel',
+    'renderEncounterPanel', 'renderGenericInventoryPanel', 'renderGenericPanel', 'renderInventoryPanel',
+    'renderObjectivesPanel', 'renderPartyPanel',
+  ]);
+  const {
+    captureTacticalPreviewHeights, disconnectTacticalObservers, renderTacticalGridPanel,
+    tacticalActionSelection, tacticalDimensions, tacticalPreviewState, tacticalSelection,
+    tacticalSelectionGuidance, tacticalWorldPoint, updateTacticalPreviewDisplay, wireTacticalGrid,
+  } = lateBound('SylviaTacticalMap', [
+    'captureTacticalPreviewHeights', 'disconnectTacticalObservers', 'renderTacticalGridPanel',
+    'tacticalActionSelection', 'tacticalDimensions', 'tacticalPreviewState', 'tacticalSelection',
+    'tacticalSelectionGuidance', 'tacticalWorldPoint', 'updateTacticalPreviewDisplay',
+    'wireTacticalGrid',
+  ]);
+  const {
+    networkAccessPreview, networkActionSelection, networkControlsActor, networkSelection,
+    renderNetworkGraphPanel, wireNetworkGraph,
+  } = lateBound('SylviaNetworkGraph', [
+    'networkAccessPreview', 'networkActionSelection', 'networkControlsActor', 'networkSelection',
+    'renderNetworkGraphPanel', 'wireNetworkGraph',
+  ]);
+  const {
+    appendQueuedAction, nativePanelProjection, queueOperation, queueProjection, queueView,
+    queueWeaponReload, queueWeaponReloadSteps, sequenceMarkup, sequenceModeActive, wireSequence,
+  } = lateBound('SylviaActionQueue', [
+    'appendQueuedAction', 'nativePanelProjection', 'queueOperation', 'queueProjection', 'queueView',
+    'queueWeaponReload', 'queueWeaponReloadSteps', 'sequenceMarkup', 'sequenceModeActive',
+    'wireSequence',
+  ]);
+  const {
+    applySidebarWidth, campaignDisplayPending, refreshSelectedCampaign, respondToPlayerAction,
+    rulesetCardMarkup, submitInput,
+  } = lateBound('SylviaApp', [
+    'applySidebarWidth', 'campaignDisplayPending', 'refreshSelectedCampaign', 'respondToPlayerAction',
+    'rulesetCardMarkup', 'submitInput',
+  ]);
+  // ---- End of imports ----
+
+  let panelHost = null;
+  let shotFrame = null;
+  let panelRenderContext = null;
+  const ACTION_QUEUE_PANEL_ID = 'sylvia.action-queue';
+  const queueProjectionSources = new WeakMap();
+  function gamePanels() {
+    if (!panelHost) panelHost = window.SylviaPanelHost.create({
+      state, renderPanel: panelMarkup,
+      render: (projection = state.panelProjection) => renderRulesetPanelProjection(projection),
+      dispatch: dispatchPanelWindowRequest, selection: applyPanelSelection,
+      visible: (surface) => !['encounter', 'inventory'].includes(surface.renderer) || Boolean(panelContent(surface)),
+      busy: () => selectedSessionIsWorking() || campaignDisplayPending(),
+      // A rejected panel request arrives as the host's error; show only the owner's words.
+      status: (text) => { setInlineStatus(ownerErrorText(text), 'panels'); },
+    });
+    return panelHost;
+  }
+  // The panel host once gamePanels() has made it, or null; never makes one.
+  function existingPanelHost() {
+    return panelHost;
+  }
+  // Tell detached panel windows the main window's current presentation.
+  function publishPanelWorkspace() {
+    if (panelHost && !panelHost.isChild) void panelHost.publish().catch(() => {});
+  }
+  // The campaign, session and Ruleset the panels last rendered for.
+  function currentPanelRenderContext() {
+    return panelRenderContext;
+  }
+  // Redraw the current timeline into whichever map DOM exists after layout or camera changes.
+  function animateShots() {
+    if (shotFrame !== null) return;
+    const draw = () => {
+      shotFrame = null;
+      const effects = gamePanels().effects;
+      document.querySelectorAll?.('[data-shot-overlay]').forEach((overlay) => {
+        const surfaceId = overlay.closest('[data-panel-id]')?.dataset.panelId;
+        const surface = state.panelProjection?.surfaces.find((item) => item.id === surfaceId);
+        const dimensions = surface && tacticalDimensions(surface.data);
+        overlay.innerHTML = dimensions ? effects.frame(surface.data.map.id,
+          (point) => tacticalWorldPoint(point, dimensions)) : '';
+      });
+      if (effects.snapshot().active.length && window.requestAnimationFrame) {
+        shotFrame = window.requestAnimationFrame(draw);
+      }
+    };
+    draw();
+  }
+  function shotControlsMarkup() {
+    const settings = gamePanels().effects.preferences();
+    return `<details class="shot-controls"><summary>Effects</summary>` +
+      `<label>Visuals <select data-shot-visual aria-label="Shot visual effects">` +
+      [['motion', 'Moving tracers'], ['static', 'Static lines'], ['off', 'Off']].map(([value, label]) =>
+        `<option value="${value}" ${settings.visual === value ? 'selected' : ''}>${label}</option>`
+      ).join('') + `</select></label>` +
+      `<label>Volume <input data-shot-volume type="range" min="0" max="100" ` +
+      `value="${Math.round(settings.volume * 100)}" aria-label="Effects volume"></label>` +
+      `<label><input data-shot-muted type="checkbox" ${settings.muted ? 'checked' : ''}>Mute effects</label>` +
+      `<button type="button" class="btn btn-secondary btn-sm" data-shot-skip>Skip current effects</button></details>`;
+  }
+  function panelRenderScope(projection) {
+    return projection?.campaign_id && state.activeSessionId
+      ? { campaignId: projection.campaign_id, sessionId: state.activeSessionId, rulesetId: projection.ruleset_id || null }
+      : null;
+  }
+  // Owner replies can redraw a detached inspection control after its local event has finished.
+  function captureCharacterFocus(container) {
+    const active = document.activeElement;
+    if (!active || !container.contains(active)) return null;
+    const surfaceId = active.closest('[data-panel-id]')?.dataset.panelId;
+    if (!surfaceId) return null;
+    const attribute = ['data-party-select-actor', 'data-character-actor', 'data-inventory-character', 'data-tactical-cell']
+      .find(name => active.hasAttribute(name));
+    if (attribute) return { surfaceId, selector: `[${attribute}="${CSS.escape(active.getAttribute(attribute))}"]` };
+    const details = active.parentElement;
+    if (active.tagName === 'SUMMARY' && details?.hasAttribute('data-character-expansion')) {
+      return { surfaceId, selector: `[data-character-expansion="${CSS.escape(details.dataset.characterExpansion)}"] > summary` };
+    }
+    return null;
+  }
+  // Keep transient Effects UI state when the same panel DOM is replaced.
+  function captureShotControls(container) {
+    if (!panelRenderContext) return null;
+    const active = document.activeElement;
+    const controls = Array.from(container.querySelectorAll('.shot-controls')).map((details) => {
+      const panelId = details.closest('[data-panel-id]')?.dataset.panelId;
+      if (!panelId) return null;
+      const focused = details.contains(active)
+        ? ['visual', 'volume', 'muted', 'skip'].find((name) =>
+            active?.hasAttribute?.(`data-shot-${name}`)) || null
+        : null;
+      return details.open || focused ? { panelId, open: details.open, focused } : null;
+    }).filter(Boolean);
+    return controls.length ? { scope: { ...panelRenderContext }, controls } : null;
+  }
+  // Restore disclosure and keyboard focus only inside the same session and panel.
+  function restoreShotControls(container, saved, nextScope) {
+    if (!saved || !nextScope ||
+        saved.scope.campaignId !== nextScope.campaignId ||
+        saved.scope.sessionId !== nextScope.sessionId) return;
+    const panels = Array.from(container.querySelectorAll('[data-panel-id]'));
+    saved.controls.forEach((entry) => {
+      const panel = panels.find((item) => item.dataset.panelId === entry.panelId);
+      const details = panel?.querySelector('.shot-controls');
+      if (!details) return;
+      if (entry.open || entry.focused) details.open = true;
+      if (entry.focused) {
+        panel.querySelector(`[data-shot-${entry.focused}]`)?.focus({ preventScroll: true });
+      }
+    });
+  }
+  // Map tools are local interaction state, scoped like the Effects disclosure above.
+  function captureMapTools(container) {
+    if (!panelRenderContext) return null;
+    const active = document.activeElement;
+    const attributes = ['data-coordinate-axis', 'data-tactical-actor',
+      'data-tactical-target', 'data-network-entity'];
+    const controls = Array.from(container.querySelectorAll('.map-detail-controls')).map((details) => {
+      const panelId = details.closest('[data-panel-id]')?.dataset.panelId;
+      if (!panelId) return null;
+      let focused = null;
+      if (details.contains(active)) {
+        if (active === details.querySelector('summary')) focused = { summary: true };
+        else {
+          const attribute = attributes.find((name) => active?.hasAttribute?.(name));
+          if (attribute) focused = { attribute, value: active.getAttribute(attribute) };
+        }
+      }
+      return details.open || focused ? { panelId, open: details.open, focused } : null;
+    }).filter(Boolean);
+    return controls.length ? { scope: { ...panelRenderContext }, controls } : null;
+  }
+  function restoreMapTools(container, saved, nextScope) {
+    if (!saved || !nextScope ||
+        saved.scope.campaignId !== nextScope.campaignId ||
+        saved.scope.sessionId !== nextScope.sessionId) return;
+    const panels = Array.from(container.querySelectorAll('[data-panel-id]'));
+    saved.controls.forEach((entry) => {
+      const panel = panels.find((item) => item.dataset.panelId === entry.panelId);
+      const details = panel?.querySelector('.map-detail-controls');
+      if (!details) return;
+      details.open = entry.open;
+      if (entry.focused) {
+        const field = entry.focused.summary ? details.querySelector('summary')
+          : Array.from(details.querySelectorAll('[' + entry.focused.attribute + ']')).find((item) =>
+              item.getAttribute(entry.focused.attribute) === entry.focused.value);
+        field?.focus({ preventScroll: true });
+      }
+    });
+  }
+  // Extra windows submit the same declared panel commands through the currently selected main session.
+  async function dispatchPanelWindowRequest(method, args, scope) {
+    const current = () => scope.current() && state.activeCampaignId === scope.campaign_id &&
+      state.activeSessionId === scope.session_id && state.activeSessionRole === 'dm';
+    if (!current()) throw new Error('This campaign session is no longer selected.');
+    if (method === 'snapshot') {
+      const snapshot = await state.bridge.snapshot(scope.campaign_id);
+      return { revision: snapshot.revision };
+    }
+    if (method === 'campaign_panels') return state.panelProjection;
+    if (method === 'refresh') {
+      await refreshSelectedCampaign();
+      return null;
+    }
+    if (method === 'respond') {
+      if (campaignDisplayPending()) throw new Error('Game state is still loading.');
+      if (args.automatic) void respondToPlayerAction(scope.campaign_id, scope.session_id, args.actionId);
+      else void submitInput('', { playerAction: { campaignId: scope.campaign_id,
+        sessionId: scope.session_id, actionId: args.actionId, automatic: false } });
+      return null;
+    }
+    if (method === 'queue_sequence_operation') {
+      const allowed = ['campaign_id','session_id','surface_id','operation','sequence_id','expected_version','step_id','response_action_id'];
+      if (!args || typeof args !== 'object' || Array.isArray(args) ||
+          Object.keys(args).some(key => !allowed.includes(key)) ||
+          args.campaign_id !== scope.campaign_id || args.session_id !== scope.session_id ||
+          args.surface_id !== ACTION_QUEUE_PANEL_ID || !scope.owns(ACTION_QUEUE_PANEL_ID) ||
+          !['execute','remove','review'].includes(args.operation) ||
+          !(typeof args.sequence_id === 'string' && args.sequence_id && args.sequence_id.length <= 512 ||
+            args.operation === 'execute' && args.sequence_id === null && args.expected_version === 0) ||
+          (args.operation !== 'execute' && args.response_action_id !== undefined) ||
+          (args.response_action_id !== undefined && args.response_action_id !== null &&
+            (args.operation !== 'execute' || typeof args.response_action_id !== 'string' || !args.response_action_id || args.response_action_id.length > 512)) ||
+          !Number.isSafeInteger(args.expected_version) || args.expected_version < 0 ||
+          (args.operation === 'remove' ? typeof args.step_id !== 'string' || !args.step_id || args.step_id.length > 512 : args.step_id !== undefined)) {
+        throw new Error('This queued-action panel request is invalid or the panel has moved.');
+      }
+      const result = await queueOperation(args.operation, args.step_id, {
+        current: () => current() && scope.owns(ACTION_QUEUE_PANEL_ID),
+        expected: {sequence_id:args.sequence_id,version:args.expected_version},
+        responseActionId: args.response_action_id || null,
+      });
+      return queueView(result);
+    }
+    if (!['player_action_availability', 'preview_panel_action', 'queue_panel_action', 'queue_weapon_reload',
+      'panel_action_receipt'].includes(method)) {
+      throw new Error('This operation is unavailable in a panel window.');
+    }
+    if (args.campaign_id !== scope.campaign_id ||
+        (args.session_id && args.session_id !== scope.session_id)) {
+      throw new Error('The action belongs to another session.');
+    }
+    if (method === 'queue_weapon_reload') {
+      if (args.campaign_id !== scope.campaign_id || args.session_id !== scope.session_id || !scope.owns(args.surface_id))
+        throw new Error('The action panel has moved or is unavailable.');
+      return queueWeaponReloadSteps(args.surface_id, args.actor, { current: () => current() && scope.owns(args.surface_id) });
+    }
+    const sources = method === 'player_action_availability'
+      ? args.requests?.map((request) => request.source) : [{ kind: 'panel', surface_id: args.surface_id }];
+    if (!Array.isArray(sources) || !sources.length || sources.some((source) =>
+      source?.kind !== 'panel' || !scope.owns(source.surface_id))) {
+      throw new Error('The action panel has moved or is unavailable.');
+    }
+    if (campaignDisplayPending()) throw new Error('Game state is still loading.');
+    if (selectedSessionIsWorking()) throw new Error('Sylvia is working. Wait for her response to finish.');
+    if (['preview_panel_action', 'queue_panel_action'].includes(method) && panelIntentPending()) {
+      throw new Error('Finish the pending panel action before starting another.');
+    }
+    if (method === 'queue_panel_action') {
+      const action = state.panelProjection?.surfaces.find(surface => surface.id === args.surface_id)
+        ?.actions?.find(action => action.id === args.panel_action_id);
+      if (!action || action.available === false) throw new Error('This declared panel action is unavailable.');
+      return appendQueuedAction({operation_id:args.operation_id,
+        source:{kind:'panel',surface_id:args.surface_id,action_id:args.panel_action_id},selection:args.selection},
+        {flush:action.response_policy === 'automatic',current:() => current() && scope.owns(args.surface_id)});
+    }
+    return state.bridge[method](args);
+  }
+  function panelWindowBridge() {
+    const request = (method, args) => gamePanels().request(method, args);
+    return {
+      snapshot: () => request('snapshot', {}),
+      campaign_panels: () => request('campaign_panels', {}),
+      player_action_availability: (command) => request('player_action_availability', command),
+      preview_panel_action: (command) => request('preview_panel_action', command),
+      queue_panel_action: (command) => request('queue_panel_action', command),
+      queue_weapon_reload: (command) => request('queue_weapon_reload', command),
+      queue_sequence_operation: (command) => request('queue_sequence_operation', command),
+      panel_action_receipt: (command) => request('panel_action_receipt', command),
+    };
+  }
+  // Inspection uses only admitted player-visible records and never grants action control.
+  function inspectableCharacters() {
+    const choices = new Map();
+    for (const surface of state.panelProjection?.surfaces || []) {
+      if (['party', 'unit_list', 'inventory'].includes(surface.renderer)) {
+        for (const member of surface.data?.participants || []) {
+          choices.set(member.id, { id: member.id, name: member.data?.name || surface.data?.entities?.[member.id]?.name || member.id });
+        }
+        for (const actor of state.panelProjection?.player_control?.actors || []) {
+          if (surface.data?.entities?.[actor.id] && !choices.has(actor.id)) {
+            choices.set(actor.id, { id: actor.id, name: surface.data.entities[actor.id].name || actor.name || actor.id });
+          }
+        }
+      } else if (surface.renderer === 'generic_inventory') {
+        for (const character of surface.data?.characters || []) choices.set(character.id, character);
+      }
+    }
+    return Array.from(choices.values());
+  }
+  // One campaign/Ruleset inspection context survives panel placement, never stale roster identity.
+  function characterInspection() {
+    const campaignId = state.panelProjection?.campaign_id || state.activeCampaignId;
+    const rulesetId = state.panelProjection?.ruleset_id || null;
+    const choices = inspectableCharacters();
+    let inspection = state.characterInspection;
+    if (!inspection || inspection.campaignId !== campaignId || inspection.rulesetId !== rulesetId) {
+      const prior = inspection ? null : state.panelProjection?.surfaces.filter((surface) => ['unit_list', 'inventory'].includes(surface.renderer))
+        .map((surface) => state.tacticalSelections[surface.id]?.actor).find(Boolean) ||
+        state.panelProjection?.surfaces.filter((surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer))
+          .map((surface) => tacticalActorId(surface, state.tacticalSelections[surface.id]?.actor)).find(Boolean);
+      const focused = state.panelProjection?.player_control?.focused_actor_id;
+      inspection = state.characterInspection = { campaignId, rulesetId,
+        id: prior || (choices.some((item) => item.id === focused) ? focused : choices[0]?.id) || null,
+        unavailableId: null, expanded: [] };
+    }
+    if (inspection.id && !choices.some((item) => item.id === inspection.id)) {
+      inspection.unavailableId = inspection.id;
+      inspection.id = null;
+    }
+    inspection.expanded = (inspection.expanded || []).filter((id) => choices.some((item) => item.id === id));
+    return inspection;
+  }
+  function inspectCharacter(characterId) {
+    if (characterId !== null && !inspectableCharacters().some((item) => item.id === characterId)) return;
+    const inspection = characterInspection();
+    inspection.id = characterId;
+    inspection.unavailableId = null;
+  }
+  // Party is the shared picker; Rulesets without a roster retain an accessible common picker.
+  function characterPickerMarkup() {
+    const party = state.panelProjection?.surfaces.find((surface) => surface.renderer === 'party');
+    if (party) return '';
+    const inspection = characterInspection();
+    return `<label class="character-picker">Inspect character <select data-character-actor>` +
+      '<option value="">Choose a character</option>' + inspectableCharacters().map((item) =>
+        `<option value="${escapeHtml(item.id)}"${item.id === inspection.id ? ' selected' : ''}>${escapeHtml(item.name)}</option>`).join('') + '</select></label>';
+  }
+  // Acting-character/target choices and inspection are distinct presentation requests.
+  function applyPanelSelection(surfaceId, patch) {
+    const surface = state.panelProjection?.surfaces.find((item) => item.id === surfaceId);
+    if (!surface || !patch || typeof patch !== 'object') return;
+    if ('character' in patch) {
+      inspectCharacter(patch.character);
+      return;
+    }
+    if (patch.expansion && surface.renderer === 'party' &&
+        (surface.data?.participants?.some((member) => member.id === patch.expansion.id) ||
+          surface.data?.entities?.[patch.expansion.id] && playerControlsActor(patch.expansion.id)) &&
+        typeof patch.expansion.open === 'boolean') {
+      const inspection = characterInspection();
+      inspection.expanded = inspection.expanded.filter((id) => id !== patch.expansion.id);
+      if (patch.expansion.open) inspection.expanded.push(patch.expansion.id);
+      return;
+    }
+    if (['party', 'unit_list', 'inventory', 'generic_inventory'].includes(surface.renderer)) {
+      if ('actor' in patch) inspectCharacter(patch.actor);
+      return;
+    }
+    if (surface.renderer === 'network_graph') {
+      const allowed = ['node', 'link', 'remote_function', 'route_step'];
+      const chosen = Object.fromEntries(Object.entries(patch).filter(([key]) => allowed.includes(key)));
+      if ('actor' in patch && (patch.actor === null ||
+          (typeof patch.actor === 'string' && networkControlsActor(patch.actor)))) {
+        chosen.actor = patch.actor;
+      }
+      Object.assign(networkSelection(surface), chosen);
+      if ('actor' in chosen) synchronizePanelActor(chosen.actor);
+      return;
+    }
+    const actorRef = ['tactical_grid', 'coordinate_map'].includes(surface.renderer)
+      ? tacticalActorId(surface, patch.actor) : patch.actor;
+    if ('actor' in patch && (patch.actor === null || playerControlsActor(actorRef))) synchronizePanelActor(actorRef);
+    const maps = state.panelProjection.surfaces.filter((item) => ['tactical_grid', 'coordinate_map'].includes(item.renderer));
+    maps.forEach((map) => {
+      const shared = {};
+      for (const key of ['actor', 'target']) {
+        if (!(key in patch)) continue;
+        let value = patch[key];
+        if (key === 'actor' && value !== null) {
+          value = map.data.entities.find((item) => tacticalActorId(map, item.id) === actorRef)?.id;
+        }
+        if (value === null || (typeof value === 'string' && map.data.entities.some((item) => item.id === value) &&
+            (key !== 'actor' || tacticalControlsActor(map, value)))) shared[key] = value;
+      }
+      if (map.id === surfaceId) {
+        for (const key of ['destination', 'aim_point', 'area', 'orientation']) {
+          if (key in patch) shared[key] = patch[key];
+        }
+        for (const [key, records] of [['zone', map.data.zones], ['device', map.data.entities]]) {
+          if (key in patch && (patch[key] === null || records?.some((item) => item.id === patch[key]))) {
+            shared[key] = patch[key];
+          }
+        }
+      }
+      Object.assign(tacticalSelection(map), shared);
+    });
+  }
+  // Share valid actor identities across views without moving a camera or writing campaign state.
+  function synchronizePanelActor(actorId) {
+    inspectCharacter(actorId);
+    for (const panel of state.panelProjection?.surfaces || []) {
+      if (panel.renderer === 'network_graph' && (actorId === null || networkControlsActor(actorId))) {
+        networkSelection(panel).actor = actorId;
+      } else if (['tactical_grid', 'coordinate_map'].includes(panel.renderer)) {
+        const body = panel.data?.entities?.find((item) => tacticalActorId(panel, item.id) === actorId);
+        if (actorId === null || body) tacticalSelection(panel).actor = body?.id || null;
+      }
+    }
+  }
+  function panelLayout() {
+    const current = panelHost?.snapshot();
+    if (current) return current;
+    try {
+      const value = JSON.parse(localStorage.getItem(PANEL_LAYOUT_KEY) || '{}');
+      return value && typeof value === 'object' ? value : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function savePanelLayout(patch) {
+    if (panelHost?.snapshot()) {
+      if (patch.sidebar_width != null) void panelHost.changed({ type: 'sidebar-width', width: patch.sidebar_width });
+      for (const [panelId, height] of Object.entries(patch.panel_sizes || {})) {
+        void panelHost.changed({ type: 'size', panelId, height });
+      }
+      return;
+    }
+    const next = { ...panelLayout(), ...patch };
+    localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(next));
+  }
+  // Resolve a panel's saved height within its declared package bounds.
+  function panelSize(surface) {
+    const minimum = Number.isInteger(surface.minimum_size) ? surface.minimum_size : 96;
+    const declared = Number.isInteger(surface.default_size) ? surface.default_size : 180;
+    const rosterCount = new Set([...(surface.data?.participants || []).map(item => item.id),
+      ...(state.panelProjection?.player_control?.actors || []).filter(item => surface.data?.entities?.[item.id]).map(item => item.id)]).size;
+    const preferred = ['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? Math.max(declared, 520)
+      : surface.renderer === 'unit_list' ? Math.max(declared, 300)
+        : surface.renderer === 'party' && rosterCount ? Math.min(declared, Math.max(minimum, rosterCount * 90 + 30)) : declared;
+    const savedSizes = panelLayout().panel_sizes;
+    const saved = savedSizes && Number(savedSizes[surface.id]);
+    return Math.max(minimum, Math.min(2000, Number.isFinite(saved) ? saved : preferred));
+  }
+  function hpPanelMarkup(entity) {
+    const hp = Number.isFinite(entity && entity.hp) ? entity.hp : null;
+    const maxHp = Number.isFinite(entity && entity.max_hp) ? entity.max_hp : null;
+    if (hp == null) return '';
+    if (maxHp == null || maxHp <= 0) return `<div class="hp-meter"><div class="panel-unit-meta">HP ${hp}</div></div>`;
+    const percent = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+    return `<div class="hp-meter"><div class="panel-unit-meta">HP ${hp} / ${maxHp}</div>` +
+      `<div class="panel-hp-bar"><div class="panel-hp-fill"${percent <= 35 ? ' data-level="low"' : ''} ` +
+      `style="width:${percent.toFixed(1)}%"></div></div></div>`;
+  }
+  function conditionPanelMarkup(entity) {
+    const conditions = entity && Array.isArray(entity.conditions) ? entity.conditions : [];
+    if (!conditions.length) return '';
+    return `<div class="panel-condition-list">${conditions.map((condition) =>
+      `<span class="panel-condition">${escapeHtml(condition)}</span>`).join('')}</div>`;
+  }
+  function actionBindsActor(action) {
+    return Boolean(action && action.bindings && typeof action.bindings === 'object' &&
+      Object.values(action.bindings).includes('actor'));
+  }
+  // The owner projects the Ruleset's current control scope; absent declarations retain legacy use.
+  function playerControlsActor(actorId) {
+    const scope = state.panelProjection && state.panelProjection.player_control;
+    return !scope || (scope.available === true && Array.isArray(scope.actors) &&
+      scope.actors.some((actor) => actor.id === actorId));
+  }
+  // Keep body IDs in map intent; use the owner's declared reference for character controls.
+  function tacticalActorId(surface, bodyId) {
+    const body = surface.data?.entities?.find((item) => item.id === bodyId);
+    if (!body) return null;
+    return surface.data.actor_reference ? body.actor_ref : body.id;
+  }
+  function tacticalControlsActor(surface, bodyId) {
+    const actorId = tacticalActorId(surface, bodyId);
+    return Boolean(actorId) && playerControlsActor(actorId);
+  }
+  function panelRecoveryKey() {
+    return `sylvia-panel-recovery-v1:${state.activeCampaignId}:${state.activeSessionId}`;
+  }
+  function pendingPanelCommand() {
+    try {
+      const value = JSON.parse(localStorage.getItem(panelRecoveryKey()) || 'null');
+      return value?.campaign_id === state.activeCampaignId && value.session_id === state.activeSessionId
+        && typeof value.operation_id === 'string' ? value : null;
+    } catch (_) { return null; }
+  }
+  function clearPanelRecovery() {
+    localStorage.removeItem(panelRecoveryKey());
+    state.panelRecoveryAbsent = null;
+  }
+  async function recoverPanelAction(retry = false, dismiss = false) {
+    const command = pendingPanelCommand(), activity = selectedActivity();
+    if (!command || state.panelCommitPending || selectedSessionIsWorking()) return;
+    state.panelCommitPending = true;
+    try {
+      const receipt = retry ? await state.bridge.execute_panel_action(command)
+        : await state.bridge.panel_action_receipt(command);
+      if (!selectedActivityMatches(activity)) return;
+      if (receipt) {
+        clearPanelRecovery();
+        selectedStatus(activity, receipt.status === 'awaiting_choice'
+          ? 'Action saved; resolve the pending choice.' : 'Recovered the saved action.', 'panels');
+        await refreshSelectedCampaign();
+      } else if (dismiss) {
+        clearPanelRecovery();
+        selectedStatus(activity, 'No saved result was found. The pending send was dismissed.', 'panels');
+      } else {
+        state.panelRecoveryAbsent = command.operation_id;
+        selectedStatus(activity, 'No saved result was found. Retry the original action or dismiss it.', 'panels');
+      }
+    } catch (error) {
+      selectedStatus(activity, friendlyCommandError('Action recovery could not finish', error), 'panels');
+    } finally {
+      state.panelCommitPending = false;
+      if (selectedActivityMatches(activity)) await renderRulesetPanels(command.campaign_id, true);
+    }
+  }
+  function panelActionAvailable(surface, action, partyActorId = null, pieceId = null) {
+    if (!state.activeSessionId || state.panelCommitPending || panelIntentPending() || pendingPanelCommand() ||
+        selectedSessionIsWorking() || campaignDisplayPending() || action.available === false) return false;
+    if ((!sequenceModeActive() || surface.renderer === 'piece_table') && action.checks_required && !state.panelActionChecks.get(
+      panelActionCheckKey(surface, action, partyActorId, pieceId)
+    )?.available) return false;
+    const bindings = action.bindings || {};
+    if (surface.renderer === 'piece_table' && Object.values(bindings).includes('piece') &&
+        !window.SylviaPieceTable.selection(surface.data, action, pieceId)) return false;
+    const actorParameter = action.actor_parameter ||
+      Object.keys(bindings).find((key) => bindings[key] === 'actor');
+    if (!actorParameter) return true;
+    const actorId = bindings[actorParameter] === 'actor'
+      ? ['party', 'unit_list', 'inventory'].includes(surface.renderer) ? partyActorId
+        : ['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? tacticalSelection(surface).actor
+          : surface.renderer === 'network_graph' ? networkSelection(surface).actor : null
+      : action.params && action.params[actorParameter];
+    return Boolean(actorId) && (['tactical_grid', 'coordinate_map'].includes(surface.renderer)
+      && bindings[actorParameter] === 'actor' ? tacticalControlsActor(surface, actorId)
+        : playerControlsActor(actorId));
+  }
+  function panelIntentPending() {
+    return state.panelIntentPending?.campaignId === state.activeCampaignId &&
+      state.panelIntentPending?.sessionId === state.activeSessionId;
+  }
+  // A delayed preview retains its captured binding only while its original context is valid.
+  function panelActionStillCurrent(command, projectionRevision) {
+    if (command.campaign_id !== state.activeCampaignId || command.session_id !== state.activeSessionId) return false;
+    const surface = state.panelProjection?.surfaces.find((item) => item.id === command.surface_id);
+    const action = surface?.actions?.find((item) => item.id === command.panel_action_id);
+    if (!action || action.available === false) return false;
+    if (state.panelProjection.revision !== projectionRevision) return false;
+    if (surface.renderer === 'piece_table' && Object.values(action.bindings || {}).includes('piece')) {
+      return Boolean(window.SylviaPieceTable.selection(surface.data, action, command.selection?.piece));
+    }
+    if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
+      if (command.selection?.map_revision !== surface.data.map_revision) return false;
+      if (command.selection?.target && !surface.data.entities?.some((item) => item.id === command.selection.target)) return false;
+      return !actionBindsActor(action) || tacticalControlsActor(surface, command.selection?.actor) &&
+        surface.data.entities?.some((item) => item.id === command.selection?.actor);
+    }
+    if (surface.renderer === 'network_graph') {
+      if (command.selection?.graph_revision !== surface.data.graph_revision) return false;
+      if (command.selection?.node && !surface.data.nodes?.some((item) => item.id === command.selection.node)) return false;
+      if (command.selection?.link && !surface.data.links?.some((item) => item.id === command.selection.link)) return false;
+      return !actionBindsActor(action) || networkControlsActor(command.selection?.actor);
+    }
+    if (!actionBindsActor(action)) return true;
+    const actor = command.selection?.actor;
+    return playerControlsActor(actor) && (surface.data?.participants?.some((item) => item.id === actor) ||
+      Boolean(surface.data?.entities?.[actor]));
+  }
+  function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
+    if (surface.renderer === 'piece_table') return window.SylviaPieceTable.selection(surface.data, action, pieceId);
+    if (['party', 'unit_list'].includes(surface.renderer) && partyActorId) return { actor: partyActorId };
+    if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) return tacticalActionSelection(surface, action);
+    if (surface.renderer === 'network_graph') return networkActionSelection(surface, action);
+    if (surface.renderer === 'inventory' && partyActorId) return inventoryEquipmentSelection(surface, action, partyActorId);
+    return null;
+  }
+  function panelActionCheckKey(surface, action, partyActorId = null, pieceId = null) {
+    return JSON.stringify([state.activeCampaignId, state.activeSessionId,
+      state.panelProjection?.revision, surface.id, action.id,
+      panelActionSelection(surface, action, partyActorId, pieceId)]);
+  }
+  async function refreshPanelActionChecks(projection, container) {
+    if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
+    const sessionId = state.activeSessionId;
+    const currentButtons = () => Array.from(container.querySelectorAll('[data-panel-action-id]'))
+      .map((button) => {
+        const surface = projection.surfaces.find((item) =>
+          item.id === button.closest('[data-panel-id]')?.dataset.panelId);
+        const action = surface?.actions?.find((item) => item.id === button.dataset.panelActionId);
+        if (!action || (!action.checks_required && !action.map_preview_enabled)) return null;
+        return { button, surface, action, actor: button.dataset.panelActorId,
+          piece: button.dataset.panelPieceId,
+          key: panelActionCheckKey(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId) };
+      }).filter(Boolean);
+    const apply = () => currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
+      const reason = state.panelActionChecks.get(key)?.reason || '';
+      button.disabled = !panelActionAvailable(surface, action, actor, piece);
+      button.title = panelPlayerReason(reason);
+      button.setAttribute('aria-description', reason);
+      // Show only a current owner-derived price; keep native no-confirmation policy unchanged.
+      if (surface.renderer === 'unit_list' && actionBindsActor(action)) {
+        const baseLabel = button.dataset.priceBaseLabel || button.textContent;
+        button.dataset.priceBaseLabel = baseLabel;
+        const check = state.panelActionChecks.get(key);
+        const prices = (check?.preview?.summary || []).filter((row) => row.label === 'AP cost' &&
+          typeof row.value === 'number' && Number.isFinite(row.value));
+        button.textContent = check?.available === true && prices.length === 1
+          ? baseLabel.replace(/\s*·\s*\d+(?:\.\d+)?\s+AP$/, '') + ` · ${prices[0].value} AP` : baseLabel;
+      }
+    });
+    const pending = currentButtons().filter((item) => !state.panelActionChecks.has(item.key));
+    if (!pending.length) { apply(); return; }
+    const pendingEntries = new Map();
+    pending.forEach(({ key }) => {
+      const entry = { available: false, pending: true, reason: 'Checking action availability…' };
+      pendingEntries.set(key, entry);
+      state.panelActionChecks.set(key, entry);
+    });
+    const projectionIsCurrent = () => state.activeSessionId === sessionId &&
+      state.activeCampaignId === projection.campaign_id &&
+      state.panelProjection?.campaign_id === projection.campaign_id &&
+      state.panelProjection?.revision === projection.revision;
+    const releasePending = () => pendingEntries.forEach((entry, key) => {
+      if (state.panelActionChecks.get(key) === entry) state.panelActionChecks.delete(key);
+    });
+    apply();
+    try {
+      const response = await state.bridge.player_action_availability({
+        campaign_id: projection.campaign_id, expected_revision: projection.revision,
+        requests: pending.map(({ surface, action, actor, piece }) => ({
+          source: { kind: 'panel', surface_id: surface.id, action_id: action.id },
+          selection: panelActionSelection(surface, action, actor, piece),
+        })),
+      });
+      if (!projectionIsCurrent()) { releasePending(); return; }
+      if (response.campaign_id !== projection.campaign_id || response.revision !== projection.revision ||
+          !Array.isArray(response.results) || response.results.length !== pending.length) {
+        throw new Error('Action availability changed; refresh the campaign.');
+      }
+      pending.forEach(({ key }, index) => {
+        if (state.panelActionChecks.get(key) !== pendingEntries.get(key)) return;
+        state.panelActionChecks.set(key, {
+          available: response.results[index].available === true,
+          reason: typeof response.results[index].reason === 'string' ? response.results[index].reason : '',
+          preview: response.results[index].preview || null,
+          map_preview: response.results[index].map_preview || null,
+        });
+      });
+    } catch (_) {
+      if (!projectionIsCurrent()) { releasePending(); return; }
+      pending.forEach(({ key }) => {
+        if (state.panelActionChecks.get(key) === pendingEntries.get(key)) {
+          state.panelActionChecks.set(key, { available: false,
+            reason: 'Could not check this action. Refresh the campaign to try again.' });
+        }
+      });
+    }
+    apply();
+    projection.surfaces.filter((surface) => ['tactical_grid', 'coordinate_map'].includes(surface.renderer)).forEach((surface) => {
+      const panel = container.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"]`);
+      if (panel) updateTacticalPreviewDisplay(panel, surface);
+    });
+    projection.surfaces.filter((surface) => surface.renderer === 'network_graph').forEach((surface) => {
+      const panel = container.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"]`);
+      const preview = panel?.querySelector('[data-network-access-preview]');
+      if (preview) preview.innerHTML = networkAccessPreview(surface);
+    });
+  }
+  // Humanize identifier-only fallbacks; authored labels and ordinary names stay verbatim.
+  function panelPlayerReason(value) {
+    const reason = String(value || '');
+    if (reason.startsWith('Required Ruleset decision:')) {
+      return 'Paused for a rules decision. Resolve it before continuing.';
+    }
+    return reason.replace(/\bactor\b/gi, word => word[0] === 'A' ? 'Character' : 'character');
+  }
+  // Display an upper-case engine value such as SEMI_AUTO as words; authored names keep their text.
+  function displayIdentifier(value) {
+    const text = String(value ?? '');
+    return /^[A-Z0-9]+(?:[_-][A-Z0-9]+)*$/.test(text)
+      ? text.toLowerCase().replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : panelIdentifierLabel(text);
+  }
+  function panelIdentifierLabel(value) {
+    const text = String(value ?? '');
+    return /^[a-z0-9]+(?:[_-][a-z0-9]+)+$/.test(text)
+      ? text.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : text;
+  }
+  // Present only the selected actor's saved values; selection never runs mechanics.
+  function selectedMapActorMarkup(surface, selection) {
+    const actorId = tacticalActorId(surface, selection.actor);
+    const body = surface.data.entities.find((item) => item.id === selection.actor);
+    if (!body) return '<div class="map-turn-strip panel-empty"><span>Choose an acting character on the map. Inspect characters in Party.</span>' + mapTurnLabelMarkup() + '<!--map-turn-end--></div>';
+    const source = state.panelProjection?.surfaces.find((item) =>
+      ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId]);
+    const entity = source?.data.entities[actorId] || {};
+    const actingName = source?.data.participants?.find(member => member.id === actorId)?.data?.name || body.display?.label || entity.name || actorId;
+    return `<div class="map-turn-strip" data-selected-actor="${escapeHtml(actorId)}">${actorTokenMarkup(actorId, actingName)}` +
+      `<strong>Acting: ${escapeHtml(actingName)}</strong>` +
+      personalResourceMarkup(entity) + actionReadinessMarkup(entity, actorId) + mapTurnLabelMarkup() + '<!--map-turn-end--></div>';
+  }
+  // Labels reflect admitted actions and the selected saved loadout, never prototype mechanics.
+  function mapActionLabel(surface, action) {
+    const selection = tacticalSelection(surface);
+    const actorId = tacticalActorId(surface, selection.actor);
+    const entity = state.panelProjection?.surfaces.find((item) =>
+      ['party', 'unit_list'].includes(item.renderer) && item.data?.entities?.[actorId])?.data.entities[actorId];
+    if (['fire', 'burst', 'full-auto'].includes(action.id) && entity?.weapon?.id) {
+      return `${action.label || action.id} · ${panelIdentifierLabel(entity.weapon.id)}`;
+    }
+    const set = entity?.weapon_sets?.[entity.weapon_sets.active_set];
+    if (action.id.startsWith('attack-') && set?.main_hand &&
+        ((action.params?.attack_mode === 'ranged' && entity.weapon_sets.active_set === 'ranged') ||
+         (action.params?.attack_mode === 'melee' && entity.weapon_sets.active_set !== 'ranged'))) {
+      return `${panelIdentifierLabel(set.main_hand)} · ${action.label || action.id}`;
+    }
+    return action.id === 'end-turn' ? 'End turn' : action.label || action.id;
+  }
+  // A key-value status surface the layout hides stays readable as compact map-bar chips.
+  function mapStatusMarkup() {
+    const hidden = gamePanels().snapshot?.()?.hidden || [];
+    const rows = (state.panelProjection?.surfaces || []).filter((surface) => surface.renderer === 'key_value' &&
+      hidden.includes(surface.id) && surface.data && typeof surface.data === 'object' && !Array.isArray(surface.data))
+      .flatMap((surface) => Object.entries(surface.data))
+      .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value)).slice(0, 6);
+    return rows.length ? `<div class="map-status-chips" role="group" aria-label="Status">${rows.map(([label, value]) =>
+      `<span class="panel-tag"><small>${escapeHtml(label)}</small> ${escapeHtml(panelIdentifierLabel(String(value).toLowerCase()))}</span>`
+    ).join('')}</div>` : '';
+  }
+  // Group a declared map action by what it binds; this is ruleset-neutral presentation only.
+  function mapActionGroup(action) {
+    const bindings = action.bindings || {};
+    const keys = Object.keys(bindings), values = Object.values(bindings);
+    if (values.includes('device')) return 'devices';
+    if (values.includes('zone')) return 'area';
+    if (keys.includes('destination') || values.includes('destination')) return 'move';
+    if (values.includes('target') || values.includes('aim_point')) return 'target';
+    return 'self';
+  }
+  function mapActionPalette(surface) {
+    const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
+    const button = action => `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
+      `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
+      `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
+      `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
+    const groups = [['self', 'Self'], ['move', 'Move'], ['target', 'Target'], ['area', 'Area'], ['devices', 'Devices']]
+      .map(([id, label]) => [id, label, selected.actions.filter((action) => mapActionGroup(action) === id)])
+      .filter(([, , actions]) => actions.length);
+    return `<div class="map-action-palette" aria-label="Choose an action">` + groups.map(([id, label, actions]) =>
+      `<div class="map-action-group" role="group" aria-label="${label} actions" data-action-group="${id}">` +
+      `<span class="map-action-group-label" aria-hidden="true">${label}</span><div class="map-action-group-buttons">` +
+      actions.map(button).join('') + '</div></div>').join('') + '</div>';
+  }
+  // The projected record for a map body's actor (party/character surfaces), or {}.
+  function projectedActorEntity(actorId) {
+    return state.panelProjection?.surfaces.find((item) => ['party', 'unit_list'].includes(item.renderer) &&
+      item.data?.entities?.[actorId])?.data.entities[actorId] || {};
+  }
+  // Token dressing from projected values only: an AP ring when AP and its maximum are projected, and a facing mark
+  // from the body's projected facing vector.
+  function mapTokenDecorations(surface, item) {
+    if (!surface) return '';
+    const entity = projectedActorEntity(tacticalActorId(surface, item.id));
+    const parts = [];
+    if (Number.isInteger(entity.ap) && Number.isInteger(entity.max_ap) && entity.max_ap > 0 && entity.max_ap <= 12) {
+      const r = 21, arcs = Array.from({ length: entity.max_ap }, (_, index) => {
+        const a0 = -Math.PI / 2 + index * (Math.PI * 2 / entity.max_ap) + 0.1, a1 = a0 + Math.PI * 2 / entity.max_ap - 0.2;
+        const point = (angle) => `${(Math.cos(angle) * r).toFixed(2)} ${(Math.sin(angle) * r).toFixed(2)}`;
+        return `<path class="${index < entity.ap ? 'on' : ''}" d="M${point(a0)} A${r} ${r} 0 0 1 ${point(a1)}"/>`;
+      }).join('');
+      parts.push(`<svg class="map-token-ap" viewBox="-25 -25 50 50" aria-hidden="true">${arcs}</svg>`);
+    }
+    if (Array.isArray(item.facing) && item.facing.length >= 2 && (item.facing[0] || item.facing[1])) {
+      const angle = Math.atan2(item.facing[1], item.facing[0]) * 180 / Math.PI;
+      parts.push(`<span class="map-token-facing" style="--facing:${angle.toFixed(1)}deg" aria-hidden="true"></span>`);
+    }
+    return parts.join('');
+  }
+  // A key for what this map draws: the tones of its bodies and the kinds of its geometry.
+  function mapLegendMarkup(data, continuous) {
+    const tones = new Set((data.entities || []).map((item) => entityTone(item.id, item.display)));
+    const kinds = new Set((data.geometry || []).filter((item) => item.active).map((item) => String(item.display?.kind || '').toLowerCase()));
+    const items = [tones.has('ally') && ['ally', continuous ? 'Party' : 'Squad'], tones.has('hostile') && ['hostile', 'Hostile'],
+      tones.has('device') && ['device', 'Device'], kinds.has('cover') && ['cover', 'Cover'], kinds.has('wall') && ['wall', 'Wall'],
+      kinds.has('door') && ['door', 'Door']].filter(Boolean);
+    return items.length ? `<span class="map-legend" aria-hidden="true">${items.map(([kind, label]) =>
+      `<span class="map-legend-item" data-legend="${kind}">${label}</span>`).join('')}</span>` : '';
+  }
+  // Whose turn and the saved revision, read from projected status/encounter values only.
+  function mapTurnLabelMarkup() {
+    const projection = state.panelProjection;
+    const status = (projection?.surfaces || []).filter((item) => item.renderer === 'key_value' && item.data && typeof item.data === 'object')
+      .reduce((all, item) => Object.assign(all, item.data), {});
+    const combat = projection?.surfaces.find((item) => item.renderer === 'encounter')?.data?.combat;
+    const side = typeof status['Active side'] === 'string' ? status['Active side'] : '';
+    const encounter = projection?.surfaces.find((item) => item.renderer === 'encounter')?.data;
+    const currentId = combat?.encounter_active ? combat.current_actor || combat.active_actor : null;
+    const currentName = currentId ? encounter?.participants?.find((item) => item.id === currentId)?.data?.name ||
+      encounter?.entities?.[currentId]?.name || null : null;
+    const label = currentName ? `${currentName}’s turn` : side ? `${side.charAt(0).toUpperCase()}${side.slice(1)}’ turn` : '';
+    const round = Number.isFinite(combat?.round) ? `Round ${combat.round}` : '';
+    const lead = label || round;
+    return `<span class="map-turn-label">${lead ? `<b data-side="${escapeHtml(side.toLowerCase())}">${escapeHtml(lead)}</b>${label && round ? ` · ${escapeHtml(round)}` : ''}` : ''}` +
+      (Number.isFinite(projection?.revision) ? `<span class="map-turn-revision" title="Saved game revision. Selection and layout never change it.">Game r${escapeHtml(projection.revision)}</span>` : '') + '</span>';
+  }
+  // Hide calculation residue in presentation; authoritative values stay untouched. Near-integers show
+  // as whole numbers, short exact fractions (up to three decimals, such as 2.125 or 1/8) as they are,
+  // and longer values at most two decimals (a diagonal 7.95649… ft move reads 7.96).
+  function presentNumber(value) {
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
+    return Number(value.toFixed(2));
+  }
+  // A remaining budget never reads as more than is left: as presentNumber, except that longer
+  // values floor to two decimals (4.9964 ft left reads 4.99, not 5). The small guard keeps a value
+  // whose cents land a hair under a whole cent from being knocked down one.
+  function presentBudget(value) {
+    if (!Number.isFinite(value)) return value;
+    if (Math.abs(value - Math.round(value)) < 1e-9) return Math.round(value);
+    if (Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6) return Math.round(value * 1000) / 1000;
+    return Math.floor(value * 100 + 1e-9) / 100;
+  }
+  function actionReadinessMarkup(entity, actorId) {
+    const combat = state.panelProjection?.surfaces.find((item) => item.renderer === 'encounter')?.data?.combat;
+    if (!combat?.encounter_active) return '';
+    const active = combat.turn_active && combat.active_actor === actorId;
+    const fields = [active ? `Action ${combat.action_available ? 'ready' : 'spent'}` : 'Waiting for turn',
+      typeof entity.bonus_action_available === 'boolean' ? `Bonus ${entity.bonus_action_available ? 'ready' : 'spent'}` : '',
+      typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
+      active && Number.isFinite(combat.movement_remaining) ? `Move remaining ${presentBudget(combat.movement_remaining)}` : ''].filter(Boolean);
+    return `<span class="panel-unit-meta" data-action-readiness="${escapeHtml(actorId)}">${fields.map((field) =>
+      `<span class="panel-tag" data-tone="${/ready|remaining/i.test(field) ? 'good' : 'neutral'}" ` +
+      `data-econ="${/^Action/.test(field) ? 'action' : /^Bonus/.test(field) ? 'bonus' : /^Reaction/.test(field) ? 'reaction' : /^Move/.test(field) ? 'move' : 'wait'}" ` +
+      `data-econ-state="${/ready|remaining/i.test(field) ? 'on' : 'off'}">${escapeHtml(field)}</span>`).join(' ')}</span>`;
+  }
+  // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
+  function weaponSetMarkup(sets) {
+    if (!sets || typeof sets !== 'object') return '';
+    const active = sets.active_set;
+    const held = active ? [sets[active]?.main_hand, sets[active]?.off_hand].filter(Boolean).map(panelIdentifierLabel) : [];
+    if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
+    return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
+  }
+  function weaponReadinessMarkup(entity) {
+    const weapon = entity.weapon;
+    if (!weapon || typeof weapon !== 'object') return '';
+    const fields = [Number.isFinite(weapon.magazine?.rounds) ? `Rounds ${weapon.magazine.rounds}` : '',
+      typeof weapon.chamber === 'string' ? `Chamber ${panelIdentifierLabel(weapon.chamber.toLowerCase())}` : '',
+      Number.isFinite(weapon.current_recoil) ? `Recoil ${weapon.current_recoil}` : '',
+      weapon.needs_cycle === true ? 'Cycle required' : ''].filter(Boolean);
+    return fields.length ? `<span class="panel-unit-meta">${fields.map(escapeHtml).join(' · ')}</span>` : '';
+  }
+  function actorInitials(name) {
+    return String(name || '?').trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
+  }
+  function mapBodyForActor(actorId) {
+    for (const surface of state.panelProjection?.surfaces || []) {
+      if (!['tactical_grid', 'coordinate_map'].includes(surface.renderer) || !Array.isArray(surface.data?.entities)) continue;
+      const body = surface.data.entities.find((item) => tacticalActorId(surface, item.id) === actorId);
+      if (body) return body;
+    }
+    return null;
+  }
+  // Presentation tone from the projected side/kind or player control only; unknown stays neutral.
+  function entityTone(id, display = mapBodyForActor(id)?.display) {
+    const kind = String(display?.kind || '').toLowerCase();
+    const side = String(display?.side || '').toLowerCase();
+    if (kind === 'device') return 'device';
+    if (/hostile|enem|oppos/.test(side)) return 'hostile';
+    if (/^all|party|friend|player/.test(side) ||
+        state.panelProjection?.player_control?.actors?.some((actor) => actor.id === id)) return 'ally';
+    return 'neutral';
+  }
+  function actorTokenMarkup(id, name) {
+    const display = mapBodyForActor(id)?.display;
+    return `<span class="panel-actor-token" data-tone="${entityTone(id, display)}"` +
+      `${display?.kind === 'drone' ? ' data-token-kind="drone"' : ''} aria-hidden="true">${escapeHtml(actorInitials(name || id))}</span>`;
+  }
+  // ---- Game panel suite (accepted mockup ebf068e6): shared presentation pieces. Every value comes from the
+  // projection; an absent maximum shows the number alone and never becomes a guessed bar. ----
+  const SUITE_ICON = {
+    stand: '<svg viewBox="0 0 20 20"><circle cx="10" cy="3.5" r="2.2"/><path d="M10 6v7M10 13l-3 5M10 13l3 5M6 9h8"/></svg>',
+    crouch: '<svg viewBox="0 0 20 20"><circle cx="9" cy="6" r="2.2"/><path d="M9 8.5l1.5 4.5M10.5 13l4 1M10.5 13l-3 4.5M14.5 14l-1 4M6 11h7"/></svg>',
+    prone: '<svg viewBox="0 0 20 20"><circle cx="3.5" cy="12" r="2"/><path d="M6 12.5h10M10 12.5l3 3M16 12.5l2 2M7 10.5l4-1"/></svg>',
+    move: '<svg viewBox="0 0 20 20"><path d="M3 15c3-1 4-6 8-6h5M13 6l3 3-3 3"/></svg>',
+    aim: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5"/></svg>',
+    fire: '<svg viewBox="0 0 20 20"><path d="M2 10h9M13 7l5 3-5 3"/><circle cx="11" cy="10" r="1.4"/></svg>',
+    burst: '<svg viewBox="0 0 20 20"><path d="M2 6h7M2 10h9M2 14h7M13 7l5 3-5 3"/></svg>',
+    auto: '<svg viewBox="0 0 20 20"><path d="M1 5h6M1 8h7M1 11h8M1 14h7M12 6l6 4-6 4"/></svg>',
+    drone: '<svg viewBox="0 0 20 20"><circle cx="4" cy="5" r="2.4"/><circle cx="16" cy="5" r="2.4"/><circle cx="4" cy="15" r="2.4"/><circle cx="16" cy="15" r="2.4"/><rect x="7" y="7.5" width="6" height="5" rx="1"/></svg>',
+    eye: '<svg viewBox="0 0 20 20"><path d="M1 10s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="10" cy="10" r="2.5"/></svg>',
+    wave: '<svg viewBox="0 0 20 20"><path d="M2 14c2-4 4-4 6 0s4 4 6 0 3-3 4-2M2 8c2-4 4-4 6 0s4 4 6 0 3-3 4-2"/></svg>',
+    cycle: '<svg viewBox="0 0 20 20"><path d="M4 10a6 6 0 0 1 10.5-4M16 10a6 6 0 0 1-10.5 4M14 2.5v4h-4M6 17.5v-4h4"/></svg>',
+    reload: '<svg viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="12" rx="1"/><path d="M8 5h4M8 8h4M8 11h4M10 16v3M7 17l3 2 3-2"/></svg>',
+    drop: '<svg viewBox="0 0 20 20"><rect x="7" y="2" width="6" height="10" rx="1" transform="rotate(18 10 7)"/><path d="M3 18h14"/></svg>',
+    recoil: '<svg viewBox="0 0 20 20"><path d="M3 15l5-5 3 3 6-7M13 6h4v4"/></svg>',
+    shell: '<svg viewBox="0 0 20 20"><rect x="5" y="4" width="10" height="5" rx="1.5"/><rect x="5" y="4" width="3" height="5"/><path d="M10 11v6M7 15l3 3 3-3"/></svg>',
+    end: '<svg viewBox="0 0 20 20"><path d="M5 4v12M9 4l7 6-7 6z"/></svg>',
+    dash: '<svg viewBox="0 0 20 20"><path d="M2 10h8M4 6h6M4 14h6M12 5l6 5-6 5"/></svg>',
+    fly: '<svg viewBox="0 0 20 20"><path d="M2 12c4-1 6-6 8-6s4 5 8 6M10 6v10"/></svg>',
+    climb: '<svg viewBox="0 0 20 20"><path d="M6 2v16M14 2v16M6 6h8M6 10h8M6 14h8"/></svg>',
+    swim: '<svg viewBox="0 0 20 20"><path d="M1 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0M8 9l4-3 3 3"/></svg>',
+    sword: '<svg viewBox="0 0 20 20"><path d="M3 17l10-10M13 3h4v4L7 17M5 13l2 2M3 17l2-2"/></svg>',
+    bow: '<svg viewBox="0 0 20 20"><path d="M4 2c8 3 8 13 0 16M4 2v16M4 10h13M14 7l3 3-3 3"/></svg>',
+    flame: '<svg viewBox="0 0 20 20"><path d="M10 2c1 4 6 6 6 10a6 6 0 0 1-12 0c0-3 2-4 3-6 0 2 1 3 2 3 0-3 1-5 1-7z"/></svg>',
+    frost: '<svg viewBox="0 0 20 20"><path d="M10 2v16M3 6l14 8M17 6L3 14M8 3l2 2 2-2M8 17l2-2 2 2"/></svg>',
+    missile: '<svg viewBox="0 0 20 20"><path d="M2 16c4-2 8-8 14-12M2 11c3-1 6-4 9-7M6 18c4-1 7-4 11-9"/></svg>',
+    burstarea: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="4"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3M3.5 3.5l2 2M14.5 14.5l2 2M3.5 16.5l2-2M14.5 5.5l2-2"/></svg>',
+    network: '<svg viewBox="0 0 20 20"><circle cx="4" cy="10" r="2.4"/><circle cx="16" cy="5" r="2.4"/><circle cx="16" cy="15" r="2.4"/><path d="M6.2 9l7.6-3.2M6.2 11l7.6 3.2"/></svg>',
+    gear: '<svg viewBox="0 0 20 20"><path d="M4 7h12v10H4zM7 7V4h6v3M4 11h12"/></svg>',
+  };
+  // A declared action's icon, from its declared intent/params/id (never from mechanics).
+  function suiteActionIcon(action) {
+    const id = String(action?.id || ''), intent = String(action?.intent || ''), stance = String(action?.params?.stance || '').toLowerCase();
+    if (/stand/.test(stance) || /stance-standing/.test(id)) return 'stand';
+    if (/crouch/.test(stance) || /crouch/.test(id)) return 'crouch';
+    if (/prone/.test(stance) || /prone/.test(id)) return 'prone';
+    if (intent === 'cycle_weapon' || id === 'cycle') return 'cycle';
+    if (intent === 'reload_weapon' || /^reload/.test(id)) return /drop/.test(id) ? 'drop' : 'reload';
+    if (intent === 'recover_recoil' || /recoil/.test(id)) return 'recoil';
+    if (/shell/.test(id)) return 'shell';
+    if (/end.*turn/.test(id)) return 'end';
+    if (/fly/.test(id)) return 'fly';
+    if (/climb/.test(id)) return 'climb';
+    if (/swim/.test(id)) return 'swim';
+    if (/^dash$/.test(id)) return 'dash';
+    if (/^move|walk/.test(id)) return 'move';
+    if (/^aim/.test(id)) return 'aim';
+    if (/burst/.test(id)) return 'burst';
+    if (/full-auto|auto$/.test(id) && !/drone/.test(id)) return 'auto';
+    if (/drone|fpv/.test(id)) return 'drone';
+    if (/overwatch|watch/.test(id)) return 'eye';
+    if (/suppress/.test(id)) return 'wave';
+    if (/fire_bolt|fire-bolt/.test(id)) return 'flame';
+    if (/frost/.test(id)) return 'frost';
+    if (/missile/.test(id)) return 'missile';
+    if (/fireball/.test(id)) return 'burstarea';
+    if (/melee/.test(id)) return 'sword';
+    if (/ranged|thrown/.test(id)) return /thrown/.test(id) ? 'sword' : 'bow';
+    if (/fire$|^fire/.test(id)) return 'fire';
+    return '';
+  }
+  function suiteIcon(name) {
+    return SUITE_ICON[name] ? `<span class="suite-ico" aria-hidden="true">${SUITE_ICON[name]}</span>` : '';
+  }
+  function suitePips(value, maximum, extra = '') {
+    if (!Number.isInteger(value) || !Number.isInteger(maximum) || maximum < 1 || maximum > 12) return '';
+    return `<span class="suite-pips ${extra}" role="img" aria-label="${value} of ${maximum}">` +
+      Array.from({ length: maximum }, (_, index) => `<i${index < value ? ' class="on"' : ''}></i>`).join('') + '</span>';
+  }
+  function suiteBar(value, maximum, tone, label) {
+    if (!Number.isFinite(value) || !Number.isFinite(maximum) || maximum <= 0) return '';
+    const segments = Math.max(1, Math.min(Math.round(maximum), 14));
+    const lit = Math.round(Math.max(0, Math.min(1, value / maximum)) * segments);
+    return `<span class="suite-bar" data-tone="${tone}" role="meter" aria-valuemin="0" aria-valuemax="${maximum}" aria-valuenow="${value}" ` +
+      `aria-label="${escapeHtml(label)} ${value} of ${maximum}">` + Array.from({ length: segments }, (_, index) =>
+      `<i${index < lit ? ' class="on"' : ''}></i>`).join('') + '</span>';
+  }
+  // HP/RES/AP row: a bar or pips when a maximum is projected, otherwise the bare value.
+  function suiteStatRow(label, entity, field, tone) {
+    const value = entity?.[field];
+    if (!Number.isFinite(value)) return '';
+    const maximum = entity[`max_${field}`];
+    const meter = field === 'ap' ? suitePips(value, maximum, 'big') : suiteBar(value, maximum, tone, label);
+    return `<div class="suite-stat" data-suite-stat="${field}"><span class="k">${label}</span>${meter || '<span class="suite-stat-gap"></span>'}` +
+      `<span class="v">${escapeHtml(value)}${Number.isFinite(maximum) ? `<small>/${escapeHtml(maximum)}</small>` : ''}</span></div>`;
+  }
+  // A weapon line for roster cards: chamber light, label and rounds as projected.
+  function suiteWeaponLine(weapon) {
+    if (!weapon || typeof weapon !== 'object') return '';
+    const chamber = typeof weapon.chamber === 'string' ? weapon.chamber.toLowerCase() : '';
+    const rounds = weapon.magazine?.rounds;
+    const capacity = weapon.feed === 'TUBE' ? weapon.tube_capacity : weapon.magazine?.capacity;
+    const warn = weapon.needs_cycle === true ? '<span class="suite-tag" data-tone="intent">Needs cycle</span>'
+      : weapon.chamber === 'EMPTY' && rounds === 0 ? '<span class="suite-tag" data-tone="bad">Dry</span>' : '';
+    return `<span class="sq-weap">${chamber ? `<i class="cdot" data-chamber="${escapeHtml(chamber)}" title="Chamber ${escapeHtml(chamber)}"></i>` : ''}` +
+      `${escapeHtml(panelIdentifierLabel(weapon.label || weapon.id || 'Weapon'))}` +
+      `${Number.isFinite(rounds) ? ` · ${escapeHtml(rounds)}${Number.isFinite(capacity) ? `/${escapeHtml(capacity)}` : ''}` : ''} ${warn}</span>`;
+  }
+  function suiteMedal(id, name, entity, size) {
+    const fraction = Number.isFinite(entity?.hp) && Number.isFinite(entity?.max_hp) && entity.max_hp > 0
+      ? Math.max(0, Math.min(1, entity.hp / entity.max_hp)) : null;
+    return `<span class="suite-medal" data-tone="${entityTone(id)}" style="--s:${size}px" aria-hidden="true">` +
+      `<svg viewBox="0 0 40 40"><circle class="m-rim" cx="20" cy="20" r="18"/>` +
+      (fraction === null ? '' : `<circle class="m-hp" cx="20" cy="20" r="18" style="stroke-dasharray:${(113.1 * fraction).toFixed(2)} 200"/>`) +
+      `<circle class="m-face" cx="20" cy="20" r="14.5"/></svg><b>${escapeHtml(actorInitials(name || id))}</b></span>`;
+  }
+  // Pips only when the projection supplies a current value and a small declared maximum.
+  function resourcePipsMarkup(value, maximum) {
+    if (!Number.isInteger(value) || !Number.isInteger(maximum) || maximum < 1 || maximum > 12) return '';
+    return `<span class="resource-pips" aria-hidden="true">${Array.from({ length: maximum }, (_, index) =>
+      `<i${index < value ? '' : ' class="off"'}></i>`).join('')}</span>`;
+  }
+  // The acting character chosen on the first map; a local presentation choice, not game state.
+  function mapActingActorId() {
+    const surface = state.panelProjection?.surfaces?.find((item) => ['tactical_grid', 'coordinate_map'].includes(item.renderer));
+    const actor = surface ? state.tacticalSelections?.[surface.id]?.actor : null;
+    return actor ? tacticalActorId(surface, actor) : null;
+  }
+  // Ready-weapon card from the projected carried weapon; absent fields are omitted, never estimated.
+  // A side-profile drawing of the ready weapon, built only from projected fields: the feed and mechanism pick the
+  // silhouette, and the chamber and magazine/tube count draw the state. It shows authority; it never animates
+  // manipulations the owner did not commit.
+  function weaponRigMarkup(weapon) {
+    if (!weapon || typeof weapon !== 'object' || !weapon.feed) return '';
+    const kind = weapon.feed === 'TUBE' ? 'pump' : weapon.mechanism === 'SELF_LOADING' ? 'rifle' : 'bolt';
+    const rounds = Number.isInteger(weapon.magazine?.rounds) ? weapon.magazine.rounds : null;
+    const spares = Array.isArray(weapon.spare_magazines) ? weapon.spare_magazines.map((item) => item?.rounds).filter(Number.isInteger) : [];
+    const capacityValue = weapon.feed === 'TUBE' ? weapon.tube_capacity : weapon.magazine?.capacity;
+    const capacity = Number.isInteger(capacityValue) && capacityValue > 0 ? capacityValue : Math.max(rounds || 0, ...spares, 1);
+    const slots = Math.min(capacity, 30);
+    const filled = rounds === null ? 0 : Math.round(Math.min(rounds, capacity) / capacity * slots);
+    const strip = (x, y, w, h, vertical) => Array.from({ length: slots }, (_, index) => {
+      const on = index < filled;
+      if (vertical) { const step = (h - 2) / slots; return `<rect x="${x + 1}" y="${(y + h - 1 - (index + 1) * step + 0.4).toFixed(2)}" width="${w - 2}" height="${Math.max(0.6, step - 0.8).toFixed(2)}" rx="0.6" class="${on ? 'rig-brass' : 'rig-slot'}"/>`; }
+      const step = (w - 2) / slots;
+      return `<rect x="${(x + 1 + index * step + 0.4).toFixed(2)}" y="${y + 1}" width="${Math.max(0.6, step - 0.8).toFixed(2)}" height="${h - 2}" rx="0.6" class="${on ? 'rig-brass' : 'rig-slot'}"/>`;
+    }).join('');
+    const chamber = (x, y) => weapon.chamber === 'LIVE'
+      ? `<g data-rig-chamber="live"><rect x="${x}" y="${y}" width="16" height="6" rx="2" class="rig-brass"/><rect x="${x + 13}" y="${y + 0.5}" width="5" height="5" rx="2.4" class="rig-tip"/></g>`
+      : weapon.chamber === 'SPENT'
+        ? `<g data-rig-chamber="spent"><rect x="${x}" y="${y}" width="15" height="6" rx="1.4" class="rig-spent"/><circle cx="${x + 1.5}" cy="${y + 3}" r="1.2" class="rig-hole"/></g>`
+        : '<g data-rig-chamber="empty"></g>';
+    const body = {
+      bolt: '<path class="rig-poly" d="M8 70 L58 63 L132 60 L136 88 L116 92 L98 98 L66 114 L20 118 L8 110 Z"/>' +
+        '<rect class="rig-metal" x="134" y="56" width="114" height="26" rx="4"/><rect class="rig-metal" x="246" y="63" width="142" height="8" rx="2"/>' +
+        '<rect class="rig-metal" x="384" y="59" width="26" height="16" rx="3"/><rect class="rig-optic" x="150" y="32" width="102" height="14" rx="7"/>' +
+        '<path class="rig-optic" d="M252 30 h26 a4 4 0 0 1 4 4 v12 a4 4 0 0 1 -4 4 h-26 z"/><circle class="rig-lens" cx="279" cy="40" r="5"/>' +
+        '<path class="rig-hi" d="M154 35 h94 M138 58 h106 M250 64.5 h132"/><rect class="rig-port" x="194" y="58" width="30" height="11" rx="2"/>' +
+        chamber(201, 60.5) + '<g data-rig-part="bolt-handle" style="transform-origin:172px 64px"><rect class="rig-steel" x="176" y="60" width="20" height="7" rx="2"/><path class="rig-steel" d="M168 64 L176 64 L188 86 L182 89 Z"/>' +
+        '<circle class="rig-knob" cx="186" cy="90" r="6"/></g><path class="rig-metal" d="M150 82 h28 v4 c0 10 -26 12 -28 0 z"/><path class="rig-trigger" d="M162 84 q4 6 0 10"/>' +
+        `<g data-rig-feed><rect class="rig-mag" x="204" y="81" width="34" height="27" rx="3"/>${strip(208, 86, 26, 6)}</g>`,
+      rifle: '<path class="rig-poly" d="M10 60 h70 l14 4 v26 l-14 6 h-58 l-12 -8 z"/><rect class="rig-metal" x="92" y="64" width="50" height="11" rx="3"/>' +
+        '<rect class="rig-metal" x="140" y="50" width="132" height="27" rx="3"/><path class="rig-metal" d="M150 76 h104 l-6 15 h-90 z"/>' +
+        '<rect class="rig-poly" x="270" y="53" width="92" height="22" rx="3"/><rect class="rig-metal" x="360" y="60" width="44" height="7" rx="2"/>' +
+        '<rect class="rig-metal" x="400" y="57" width="16" height="13" rx="2"/><rect class="rig-optic" x="184" y="34" width="40" height="17" rx="3"/>' +
+        '<circle class="rig-lens" cx="220" cy="42" r="4"/><path class="rig-hi" d="M142 52 h126 M362 61 h40"/><rect class="rig-port" x="210" y="57" width="30" height="11" rx="2"/>' +
+        chamber(217, 59.5) + '<rect class="rig-steel" data-rig-part="charging" x="144" y="53" width="12" height="5" rx="1.5"/><path class="rig-poly" d="M168 88 l20 0 l6 34 l-16 2 z"/><path class="rig-metal" d="M156 88 h26 v3 c0 10 -24 10 -26 0 z"/><path class="rig-trigger" d="M168 90 q4 6 0 10"/>' +
+        `<g data-rig-feed><path class="rig-mag" d="M222 88 h30 l10 46 l-28 6 z"/><g transform="rotate(-12 240 110)">${strip(234, 92, 7, 40, true)}</g></g>`,
+      pump: '<path class="rig-poly" d="M8 66 L64 62 L120 60 L124 86 L104 92 L60 112 L18 116 L8 108 Z"/><rect class="rig-metal" x="120" y="56" width="100" height="30" rx="4"/>' +
+        '<rect class="rig-metal" x="218" y="57" width="192" height="9" rx="2"/><rect class="rig-metal" x="218" y="68" width="160" height="9" rx="3"/>' +
+        `<g data-rig-feed>${strip(222, 69, 152, 7)}</g><path class="rig-hi" d="M124 59 h92 M222 58.5 h184"/><rect class="rig-port" x="156" y="59" width="30" height="11" rx="2"/>` +
+        chamber(163, 61.5) + '<rect class="rig-poly" data-rig-part="pump" x="256" y="64" width="78" height="19" rx="5"/><path class="rig-metal" d="M136 86 h28 v3 c0 10 -26 12 -28 0 z"/><path class="rig-trigger" d="M148 88 q4 6 0 10"/>',
+    }[kind];
+    const feedName = weapon.feed === 'TUBE' ? 'tube' : 'magazine';
+    const chamberName = typeof weapon.chamber === 'string' ? weapon.chamber.toLowerCase() : 'unknown';
+    const muzzle = { bolt: [412, 67], rifle: [418, 63.5], pump: [412, 61.5] }[kind];
+    return `<svg class="weapon-rig" viewBox="0 22 424 124" role="img" data-rig="${kind}" aria-label="Weapon: chamber ${escapeHtml(chamberName)}` +
+      `${rounds === null ? '' : `, ${rounds} in ${feedName}`}"><g data-rig-part="body">${body}</g>` +
+      `<g data-rig-part="flash" opacity="0" style="transform-origin:${muzzle[0]}px ${muzzle[1]}px"><ellipse class="rig-flash" cx="${muzzle[0] + 7}" cy="${muzzle[1]}" rx="8" ry="2.6"/>` +
+      `<path class="rig-flash-prong" d="M${muzzle[0] + 2} ${muzzle[1]} l7 -5 M${muzzle[0] + 2} ${muzzle[1]} l7 5"/></g>` +
+      `<circle data-rig-part="smoke" class="rig-smoke" cx="${muzzle[0] + 10}" cy="${muzzle[1] - 2}" r="5" opacity="0"/><g data-rig-part="fx"></g></svg>`;
+  }
+  // The active Ruleset's PanelSystem look (architecture contract §10.5.1): neutral when none is declared, and
+  // neutral styles when the looks table is not loaded (the neutral styles share the tactical markup).
+  const NEUTRAL_WIDGETS = { party: 'roster', unit_list: 'sheet', encounter: 'turn-list', coordinate_map: 'plain', tactical_grid: 'plain' };
+  let resolvedPanelLook = null;
+  function panelLook() {
+    const rulesetId = state.panelProjection?.ruleset_id || null;
+    if (!globalThis.SylviaPanelLooks) return null;
+    if (!resolvedPanelLook || resolvedPanelLook.key !== rulesetId)
+      resolvedPanelLook = { key: rulesetId, look: globalThis.SylviaPanelLooks.resolve(rulesetId) };
+    return resolvedPanelLook.look;
+  }
+  // The PanelWidget style (and its declared fields) a renderer draws with under the active look.
+  function panelWidget(renderer) {
+    const look = panelLook();
+    return look ? globalThis.SylviaPanelLooks.widget(look, renderer) : { style: NEUTRAL_WIDGETS[renderer] || 'plain', fields: {} };
+  }
+  function panelContent(surface) {
+    if (surface.renderer === 'piece_table') {
+      return window.SylviaPieceTable.render(surface.data, surface.actions);
+    }
+    if (surface.id === ACTION_QUEUE_PANEL_ID && surface.renderer === 'action_queue')
+      return sequenceMarkup(state.queuePreviousCards || new Set(), surface.data);
+    if (surface.renderer === 'party') return renderPartyPanel(surface.data, surface);
+    if (surface.renderer === 'unit_list' && Array.isArray(surface.data?.participants)) {
+      return renderCharacterPanel(surface);
+    }
+    if (surface.renderer === 'encounter') return renderEncounterPanel(surface.data);
+    if (surface.renderer === 'inventory') return renderInventoryPanel(surface.data, surface);
+    if (surface.renderer === 'generic_inventory') return renderGenericInventoryPanel(surface);
+    if (surface.renderer === 'objectives') return renderObjectivesPanel(surface.data);
+    if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
+      return renderTacticalGridPanel(surface.data, surface.id);
+    }
+    if (surface.renderer === 'network_graph') {
+      return renderNetworkGraphPanel(surface.data, surface.id);
+    }
+    return renderGenericPanel(surface.data);
+  }
+  // Confirmations and short text entry in the app's own dialog shell instead of the browser's prompt
+  // boxes. Resolves true/false, or the entered text (null when cancelled). `match` keeps the confirm
+  // button disabled until the exact text is typed.
+  let askInAppCount = 0;
+  function askInApp({ title = '', message = '', confirmLabel = 'OK', cancelLabel = 'Cancel', danger = false,
+    field = null } = {}) {
+    const id = `ask-dialog-${++askInAppCount}`;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'app-dialog ask-dialog';
+    if (title) dialog.setAttribute('aria-labelledby', `${id}-title`);
+    else dialog.setAttribute('aria-label', confirmLabel);
+    if (message) dialog.setAttribute('aria-describedby', `${id}-message`);
+    const phrase = field?.match ? `<code class="ask-dialog-phrase">${escapeHtml(field.match)}</code>` : '';
+    dialog.innerHTML = (title ? `<h2 id="${id}-title">${escapeHtml(title)}</h2>` : '') +
+      (message ? `<p class="ask-dialog-message${title ? '' : ' ask-dialog-lead'}" id="${id}-message">` +
+        `${escapeHtml(message)}</p>` : '') +
+      phrase +
+      (field ? (field.label ? `<label for="${id}-field">${escapeHtml(field.label)}</label>` : '') +
+        `<input id="${id}-field" type="text" autocomplete="off" spellcheck="false">` : '') +
+      '<form method="dialog" class="app-dialog-actions">' +
+      (cancelLabel ? `<button class="btn btn-secondary" value="cancel">${escapeHtml(cancelLabel)}</button>` : '') +
+      `<button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" value="confirm">${escapeHtml(confirmLabel)}` +
+      '</button></form>';
+    const input = field ? dialog.querySelector('input') : null;
+    const confirm = dialog.querySelector('button[value="confirm"]');
+    if (input) {
+      input.value = field.value || '';
+      if (!field.label) input.setAttribute('aria-label', field.match ? `Type ${field.match}` : message);
+      const check = () => {
+        confirm.disabled = field.match ? input.value !== field.match : !input.value.trim();
+      };
+      input.addEventListener('input', check);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !confirm.disabled) { event.preventDefault(); dialog.close('confirm'); }
+      });
+      check();
+    }
+    document.body.appendChild(dialog);
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => {
+        const accepted = dialog.returnValue === 'confirm';
+        const value = input ? input.value : null;
+        dialog.remove();
+        resolve(input ? (accepted ? value : null) : accepted);
+      }, { once: true });
+      dialog.showModal();
+      if (input) { input.focus(); input.select(); } else confirm.focus();
+    });
+  }
+  // Show the Ruleset's proposal before authorizing the exact prepared request.
+  function confirmPlayerAction(proposal) {
+    if (!proposal.confirmation_required) return Promise.resolve(true);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'player-action-dialog app-dialog';
+    const actorName = proposal.actor?.name;
+    const actor = actorName
+      ? `<dl><dt>Actor</dt><dd>${escapeHtml(actorName)}</dd></dl>` : '';
+    const fallback = Object.entries(proposal.selection || {})
+      .filter(([key]) => !key.endsWith('_revision') && !(actorName && key === 'actor'))
+      .map(([key, value]) => `<dt>${escapeHtml(key.replace(/_/g, ' '))}</dt>` +
+        `<dd>${escapeHtml(typeof value === 'string' ? value : JSON.stringify(value))}</dd>`).join('');
+    const preview = rulesetCardMarkup(proposal.preview, 'action-preview') || `<dl>${fallback}</dl>`;
+    dialog.innerHTML = `<h2>${escapeHtml(proposal.label || 'Confirm action')}</h2>${actor}${preview}` +
+      '<form method="dialog"><button class="btn btn-secondary" value="cancel">Cancel</button>' +
+      '<button class="btn btn-primary" value="confirm">Confirm</button></form>';
+    document.body.appendChild(dialog);
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => {
+        const accepted = dialog.returnValue === 'confirm';
+        dialog.remove();
+        resolve(accepted);
+      }, { once: true });
+      dialog.showModal();
+    });
+  }
+  function panelMarkup(surface, includeHeader = true) {
+    if (surface.loading) return `<section class="ruleset-panel" data-panel-id="${escapeHtml(surface.id)}">` +
+      `<p class="panel-empty" role="status">${surface.loading === 'error'
+        ? 'Game panels could not be loaded. Retry loading in the campaign chat.'
+        : 'Loading game panels…'}</p></section>`;
+    const content = panelContent(surface);
+    if (['encounter', 'inventory'].includes(surface.renderer) && !content) return '';
+    const minimum = Number.isInteger(surface.minimum_size) ? surface.minimum_size : 96;
+    const preferred = panelSize(surface);
+    const header = includeHeader
+      ? `<div class="ruleset-panel-header"><span class="ruleset-panel-icon">` +
+        `${escapeHtml(surface.icon || '◆')}</span>${escapeHtml(surface.title || surface.id)}</div>`
+      : '';
+    const hidden = gamePanels().snapshot?.()?.hidden || [];
+    const mapShown = (state.panelProjection?.surfaces || []).some((item) => ['tactical_grid', 'coordinate_map'].includes(item.renderer) &&
+      !hidden.includes(item.id));
+    const footerActions = Array.isArray(surface.actions) ? surface.actions.filter(
+      (action) => (!['party', 'unit_list', 'inventory'].includes(surface.renderer) || !actionBindsActor(action)) &&
+        !(mapShown && ['party', 'unit_list', 'encounter'].includes(surface.renderer) && /end.*turn/i.test(action.label || action.id)) &&
+        !(surface.renderer === 'piece_table' && Object.values(action.bindings || {}).includes('piece'))
+    ) : [];
+    const mapSurface = ['tactical_grid', 'coordinate_map'].includes(surface.renderer);
+    const selectedAction = mapSurface ? tacticalPreviewState(surface, state.tacticalViews[surface.id] || {}).action : null;
+    const shownActions = mapSurface ? footerActions.filter((action) => !actionBindsActor(action)) : footerActions;
+    const contextual = mapSurface ? (state.panelProjection?.surfaces || [])
+      .filter((item) => item.id !== surface.id && ['party', 'unit_list', 'encounter'].includes(item.renderer))
+      .flatMap((owner) => (owner.actions || []).filter((action) => !actionBindsActor(action) && /end.*turn/i.test(action.label || action.id))
+        .map((action) => `<span data-panel-id="${escapeHtml(owner.id)}"><button type="button" class="btn btn-secondary ruleset-panel-action map-end-turn" ` +
+          `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionAvailable(owner, action) ? '' : 'disabled'}>` +
+          `${escapeHtml(action.label || action.id)}</button></span>`)).join('') : '';
+    const turnSlot = mapSurface && panelContent(surface).includes('<!--map-turn-end-->');
+    const endTurns = turnSlot ? shownActions.filter((action) => /end.*turn/i.test(action.label || action.id)) : [];
+    const actions = shownActions.filter((action) => !endTurns.includes(action)).map((action) =>
+      `<button class="btn btn-secondary ruleset-panel-action${mapSurface ? ' map-end-turn' : ''}" type="button" ` +
+      `data-panel-action-id="${escapeHtml(action.id || '')}" ${panelActionAvailable(surface, action) ? '' : 'disabled'}>` +
+      `${escapeHtml(mapSurface ? mapActionLabel(surface, action) : action.label || action.id || 'Action')}</button>`).join('');
+    const commit = mapSurface && selectedAction ? `<div class="map-commit-strip">` +
+      `<span><strong>${escapeHtml(mapActionLabel(surface, selectedAction))}</strong>` +
+      `<small>${escapeHtml(tacticalSelection(surface).target ? 'Target: ' + (surface.data.entities.find((entity) => entity.id === tacticalSelection(surface).target)?.display?.label || tacticalSelection(surface).target) :
+        tacticalSelectionGuidance(surface, selectedAction) || 'Review the preview before committing.')}</small></span>` +
+      `<button type="button" class="btn btn-primary ruleset-panel-action" data-panel-action-id="${escapeHtml(selectedAction.id)}" ` +
+      `${panelActionAvailable(surface, selectedAction) ? '' : 'disabled'}>${sequenceModeActive() ? 'Queue' : 'Commit'} ${escapeHtml(mapActionLabel(surface, selectedAction))}</button></div>` : '';
+    return `<section class="ruleset-panel ${surface.id === ACTION_QUEUE_PANEL_ID ? 'ruleset-queue-panel' : ''} ${['tactical_grid', 'coordinate_map'].includes(surface.renderer) ? 'ruleset-map-panel' : surface.renderer === 'party' ? 'ruleset-roster-panel' : surface.renderer === 'unit_list' ? 'ruleset-character-panel' : ''}" data-panel-id="${escapeHtml(surface.id)}" ` +
+      `data-panel-widget="${escapeHtml(panelWidget(surface.renderer).style)}" style="min-height:${minimum}px"><div>${header}` +
+      `<div class="ruleset-panel-content" data-panel-size-id="${escapeHtml(surface.id)}" ` +
+      `style="height:${preferred}px;min-height:${minimum}px">${mapSurface ? content.replace('<!--map-turn-end-->', contextual || endTurns.length
+        ? `<span class="map-turn-end">${contextual}${endTurns.map((action) => `<button class="btn btn-secondary ruleset-panel-action map-end-turn" type="button" ` +
+          `data-panel-action-id="${escapeHtml(action.id)}" ${panelActionAvailable(surface, action) ? '' : 'disabled'}>${escapeHtml(action.label || action.id)}</button>`).join('')}</span>` : '') : content}</div>` +
+      (mapSurface ? `<div class="map-command-deck"><div class="map-command-row">${mapActionPalette(surface)}${actions}${content.includes('<!--map-turn-end-->') ? '' : contextual}</div>${commit}</div>` :
+        actions ? `<div class="ruleset-panel-actions contextual-action-bar" aria-label="Available actions">${actions}</div>` : '') +
+      `</div></section>`;
+  }
+  // Scroll positions a panel redraw would lose: every scrolled element around the panels (the panel column) and each
+  // panel's content, by panel id.
+  function capturePanelScroll(container) {
+    const around = [];
+    for (let node = container.parentElement; node; node = node.parentElement) {
+      if (node.scrollTop || node.scrollLeft) around.push({ node, top: node.scrollTop, left: node.scrollLeft });
+    }
+    const panels = new Map(/** @type {[string, { top: number, left: number }][]} */ (Array.from(
+      container.querySelectorAll('[data-panel-id] .ruleset-panel-content'), (content) =>
+        [content.closest('[data-panel-id]').dataset.panelId, { top: content.scrollTop, left: content.scrollLeft }])
+      .filter(([, place]) => place.top || place.left)));
+    return { around, panels };
+  }
+  function restorePanelScroll(container, saved) {
+    for (const [panelId, place] of saved.panels) {
+      const content = container.querySelector(`[data-panel-id="${CSS.escape(panelId)}"] .ruleset-panel-content`);
+      if (content) Object.assign(content, { scrollTop: place.top, scrollLeft: place.left });
+    }
+    for (const { node, top, left } of saved.around) {
+      if (node.isConnected) Object.assign(node, { scrollTop: top, scrollLeft: left });
+    }
+  }
+  function renderRulesetPanelProjection(projection) {
+    projection = queueProjection(projection);
+    if (window.__sylviaPanelContext && state.activeSessionId) ensureSessionActivity();
+    const host = $('ruleset-panel-host');
+    const container = $('ruleset-panels');
+    const savedShotControls = captureShotControls(container);
+    const savedMapTools = captureMapTools(container);
+    const savedPreviewHeights = captureTacticalPreviewHeights(container, projection);
+    const nextPanelRenderContext = panelRenderScope(projection);
+    const sameCharacterScope = panelRenderContext && nextPanelRenderContext &&
+      panelRenderContext.campaignId === nextPanelRenderContext.campaignId &&
+      panelRenderContext.sessionId === nextPanelRenderContext.sessionId &&
+      panelRenderContext.rulesetId === nextPanelRenderContext.rulesetId;
+    const savedCharacterFocus = sameCharacterScope ? captureCharacterFocus(container) : null;
+    // Native disclosure toggles can still be queued when another projection redraws the DOM.
+    if (sameCharacterScope && !window.__sylviaPanelContext) {
+      container.querySelectorAll('[data-character-expansion]').forEach((details) => {
+        applyPanelSelection(details.closest('[data-panel-id]')?.dataset.panelId,
+          { expansion: { id: details.dataset.characterExpansion, open: details.open } });
+      });
+    }
+    const savedCharacterGroups = sameCharacterScope ? Array.from(container.querySelectorAll('[data-character-stat]'), (details) => ({
+      surfaceId: details.closest('[data-panel-id]')?.dataset.panelId, stat: details.dataset.characterStat,
+      open: details.open, focused: document.activeElement === details.querySelector('summary'),
+    })) : [];
+    // A redraw replaces every panel. Within the same campaign and session, keep where the player had scrolled: the
+    // column the panels sit in and each panel's own content (a hand choice once threw both back to the top).
+    const savedScroll = sameCharacterScope ? capturePanelScroll(container) : null;
+    const nativeProjection = nativePanelProjection(projection);
+    if (state.panelProjectionSource !== nativeProjection) state.panelActionChecks.clear();
+    state.panelProjectionSource = nativeProjection;
+    state.panelProjection = projection;
+    if (globalThis.SylviaPanelLooks) globalThis.SylviaPanelLooks.apply(document.documentElement, panelLook());
+    state.queuePreviousCards = new Set(Array.from(container.querySelectorAll('[data-sequence-step]'), node => node.dataset.sequenceStep));
+    const markup = gamePanels().markup(projection);
+    applySidebarWidth();
+    const effectsNotice = projection?.shot_effects?.some((record) => record.unavailable)
+      ? '<p class="shot-effects-notice" role="status">Some shot effects are unavailable. The action result is saved.</p>' : '';
+    const pendingCommand = pendingPanelCommand();
+    const recovery = pendingCommand && state.bridge?.panel_action_receipt
+      ? `<div class="panel-action-recovery" role="status"><span>The last action's reply was not confirmed.</span>` +
+        `<button type="button" class="btn btn-secondary btn-sm" data-panel-recover ${state.panelCommitPending || selectedSessionIsWorking() ? 'disabled' : ''}>Recover action</button>` +
+        (state.panelRecoveryAbsent === pendingCommand.operation_id
+          ? '<button type="button" class="btn btn-secondary btn-sm" data-panel-retry-original>Retry original action</button><button type="button" class="btn btn-secondary btn-sm" data-panel-dismiss-recovery>Dismiss</button>' : '') + '</div>' : '';
+    const queueIssueKey = issue => JSON.stringify([
+      issue.closest('.action-sequence')?.dataset.sequenceId,
+      issue.closest('.sequence-step')?.querySelector('[data-sequence-step]')?.dataset.sequenceStep || null,
+      issue.querySelector('p')?.textContent,
+    ]);
+    const openQueueIssues = new Set(Array.from(container.querySelectorAll('.sequence-issue[open]'), queueIssueKey));
+    const previousList = container.querySelector('.sequence-cards');
+    const queueScroll = previousList ? {top:previousList.scrollTop,
+      atEnd:previousList.scrollTop + previousList.clientHeight >= previousList.scrollHeight - 2} : null;
+    disconnectTacticalObservers();
+    container.innerHTML = recovery + markup + effectsNotice;
+    for (const saved of savedCharacterGroups) {
+      const panel = container.querySelector(`[data-panel-id="${CSS.escape(saved.surfaceId)}"]`);
+      const details = panel?.querySelector(`[data-character-stat="${CSS.escape(saved.stat)}"]`);
+      if (details) {
+        details.open = saved.open;
+        if (saved.focused) details.querySelector('summary')?.focus({ preventScroll: true });
+      }
+    }
+    if (savedCharacterFocus) {
+      container.querySelector(`[data-panel-id="${CSS.escape(savedCharacterFocus.surfaceId)}"]`)
+        ?.querySelector(savedCharacterFocus.selector)?.focus({ preventScroll: true });
+    }
+    container.querySelectorAll('.sequence-issue').forEach(issue => { issue.open = openQueueIssues.has(queueIssueKey(issue)); });
+    const nextList = container.querySelector('.sequence-cards');
+    if (nextList && queueScroll) nextList.scrollTop = queueScroll.atEnd ? nextList.scrollHeight : queueScroll.top;
+    wireSequence(container);
+    container.querySelector('[data-panel-recover]')?.addEventListener('click', () => void recoverPanelAction());
+    container.querySelector('[data-panel-retry-original]')?.addEventListener('click', () => void recoverPanelAction(true));
+    container.querySelector('[data-panel-dismiss-recovery]')?.addEventListener('click', () => void recoverPanelAction(false, true));
+    panelRenderContext = nextPanelRenderContext;
+    restoreShotControls(container, savedShotControls, nextPanelRenderContext);
+    restoreMapTools(container, savedMapTools, nextPanelRenderContext);
+    host.hidden = !(markup || recovery || effectsNotice);
+    gamePanels().wire(container);
+    container.querySelectorAll('[data-equipment-slot]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const surfaceId = select.closest('[data-panel-id]')?.dataset.panelId;
+        const key = JSON.stringify([surfaceId, select.dataset.equipmentOwner, select.dataset.equipmentSet]);
+        const draft = state.equipmentDrafts.get(key);
+        if (!draft) return;
+        const [item, serial] = select.value ? JSON.parse(select.value) : ['', null];
+        draft[select.dataset.equipmentSlot] = item;
+        draft[select.dataset.equipmentSlot === 'main_hand' ? 'main_copy' : 'off_copy'] = serial;
+        if (select.dataset.equipmentSlot === 'main_hand' && projection.surfaces.find((item) => item.id === surfaceId)?.data?.equipment?.weapons?.find((weapon) => weapon.id === item)?.hands === 2) {
+          draft.off_hand = item;
+          draft.off_copy = serial;
+        }
+        renderRulesetPanelProjection(projection);
+      });
+    });
+    container.querySelectorAll('[data-inventory-character]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const surfaceId = select.closest('[data-panel-id]')?.dataset.panelId;
+        gamePanels().choose(surfaceId, { character: select.value });
+        renderRulesetPanelProjection(projection);
+      });
+    });
+    container.querySelectorAll('[data-shot-visual], [data-shot-volume], [data-shot-muted]')
+      .forEach((control) => control.addEventListener('change', () => {
+        const patch = control.hasAttribute('data-shot-visual') ? { visual: control.value }
+          : control.hasAttribute('data-shot-volume') ? { volume: Number(control.value) / 100 }
+            : { muted: control.checked };
+        if (patch.visual && patch.visual !== 'motion') cancelRigRuns();
+        void Promise.resolve(gamePanels().configureEffects(patch)).catch((error) => {
+          setInlineStatus(friendlyCommandError('Effects settings could not be updated', error), 'panels');
+        });
+      }));
+    container.querySelectorAll('[data-shot-skip]').forEach((button) => {
+      button.addEventListener('click', () => {
+        cancelRigRuns();
+        void Promise.resolve(gamePanels().skipEffects()).then(animateShots);
+      });
+    });
+    container.querySelectorAll('[data-character-actor]').forEach((select) => {
+      select.addEventListener('change', () => {
+        const surfaceId = select.closest('[data-panel-id]')?.dataset.panelId;
+        gamePanels().choose(surfaceId, { character: select.value || null });
+        renderRulesetPanelProjection(projection);
+        container.querySelector('[data-character-actor]')?.focus({ preventScroll: true });
+      });
+    });
+    container.querySelectorAll('[data-party-select-actor]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surfaceId = button.closest('[data-panel-id]')?.dataset.panelId;
+        gamePanels().choose(surfaceId, { character: button.dataset.partySelectActor });
+        renderRulesetPanelProjection(projection);
+        container.querySelector(`[data-party-select-actor="${CSS.escape(button.dataset.partySelectActor)}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    container.querySelectorAll('[data-grimoire-cast]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surface = projection?.surfaces.find((item) => item.id === button.dataset.grimoireMap);
+        if (!surface) return;
+        const view = state.tacticalViews[surface.id] ||= { zoom: 1, scrollLeft: 0, scrollTop: 0, coverInfo: false, selectedGeometry: null, initialFocus: true };
+        view.previewActionId = button.dataset.grimoireCast;
+        renderRulesetPanelProjection(projection);
+        document.querySelector(`[data-panel-id="${CSS.escape(surface.id)}"] [data-tactical-action="${CSS.escape(button.dataset.grimoireCast)}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    container.querySelectorAll('[data-operator-pick]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const surfaceId = button.closest('[data-panel-id]')?.dataset.panelId;
+        gamePanels().choose(surfaceId, { character: button.dataset.operatorPick });
+        renderRulesetPanelProjection(projection);
+        container.querySelector(`[data-operator-pick="${CSS.escape(button.dataset.operatorPick)}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    container.querySelectorAll('[data-character-action-panel]').forEach((button) => {
+      button.addEventListener('click', () => void gamePanels().reveal(button.dataset.characterActionPanel));
+    });
+    container.querySelectorAll('[data-character-expansion]').forEach((details) => {
+      details.addEventListener('toggle', () => {
+        if (!details.isConnected) return;
+        const id = details.dataset.characterExpansion;
+        if (characterInspection().expanded.includes(id) === details.open) return;
+        gamePanels().choose(details.closest('[data-panel-id]')?.dataset.panelId,
+          { expansion: { id, open: details.open } });
+      });
+    });
+    window.SylviaTileTable?.attach(container, () => void refreshPanelActionChecks(projection, container),
+      () => !state.panelCommitPending && !panelIntentPending() && !pendingPanelCommand() &&
+        !selectedSessionIsWorking() && !campaignDisplayPending());
+    new Set([...container.querySelectorAll('[data-panel-action-id]'),
+      ...container.querySelectorAll('[data-table-discard]')]).forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (button.disabled || !state.activeCampaignId || !state.activeSnapshot || selectedSessionIsWorking() ||
+            (!sequenceModeActive() && (!state.bridge.execute_panel_action || !state.bridge.preview_panel_action))) return;
+        const activity = selectedActivity();
+        const campaignId = state.activeCampaignId;
+        const panel = button.closest('[data-panel-id]');
+        const sessionId = state.activeSessionId;
+        const surface = projection.surfaces.find((entry) => entry.id === panel.dataset.panelId);
+        const action = surface && Array.isArray(surface.actions)
+          ? surface.actions.find((entry) => entry.id === button.dataset.panelActionId) : null;
+        if (!action || !panelActionAvailable(surface, action, button.dataset.panelActorId, button.dataset.panelPieceId)) return;
+        button.disabled = true;
+        const selection = JSON.parse(JSON.stringify(panelActionSelection(surface, action,
+          button.dataset.panelActorId, button.dataset.panelPieceId)));
+        const projectionRevision = projection.revision;
+        const pendingIntent = { campaignId, sessionId };
+        state.panelIntentPending = pendingIntent;
+        try {
+          if (sequenceModeActive()) {
+            const command = {campaign_id:campaignId,session_id:sessionId,surface_id:surface.id,
+              panel_action_id:action.id,operation_id:`panel-${crypto.randomUUID()}`,selection};
+            if (window.__sylviaPanelContext) await state.bridge.queue_panel_action(command);
+            else await appendQueuedAction({operation_id:command.operation_id,
+              source:{kind:'panel',surface_id:surface.id,action_id:action.id},selection},
+              {flush:action.response_policy === 'automatic'});
+            return;
+          }
+          // Streamed mechanics can advance after the last full campaign refresh.
+          const actionSnapshot = await state.bridge.snapshot(campaignId);
+          if (selectedActivityMatches(activity)) state.activeSnapshot = actionSnapshot;
+          const command = {
+            campaign_id: campaignId,
+            surface_id: panel.dataset.panelId,
+            panel_action_id: button.dataset.panelActionId,
+            operation_id: `panel-${crypto.randomUUID()}`,
+            expected_revision: actionSnapshot.revision,
+            selection,
+            session_id: sessionId,
+          };
+          if (!selectedActivityMatches(activity) || !panelActionStillCurrent(command, projectionRevision)) return;
+          const proposal = await state.bridge.preview_panel_action(command);
+          if (!selectedActivityMatches(activity) || !panelActionStillCurrent(command, projectionRevision) || !await confirmPlayerAction(proposal)) return;
+          if (!selectedActivityMatches(activity) || selectedSessionIsWorking() || !panelActionStillCurrent(command, projectionRevision)) return;
+          const confirmedCommand = { ...command, confirmation: proposal.confirmation };
+          localStorage.setItem(panelRecoveryKey(), JSON.stringify(confirmedCommand));
+          state.panelCommitPending = true;
+          const receipt = await state.bridge.execute_panel_action(confirmedCommand);
+          if (receipt.status === 'committed') controllers.tutorials?.notify('action-committed', sessionId);
+          if (selectedActivityMatches(activity)) clearPanelRecovery();
+          if (receipt.status !== 'failed' && surface.renderer === 'inventory') state.equipmentDrafts?.clear();
+          selectedStatus(activity, receipt.status === 'failed' ? 'Panel action failed' : 'Panel action completed', 'panels');
+          if (selectedActivityMatches(activity)) {
+            try { await refreshSelectedCampaign(); }
+            catch (error) { selectedStatus(activity, 'Action saved; refresh the campaign display', 'panels'); }
+          }
+          await respondToPlayerAction(campaignId, sessionId, command.operation_id);
+        } catch (error) {
+          selectedStatus(activity, friendlyCommandError('Panel action could not be completed', error), 'panels');
+        } finally {
+          if (state.panelIntentPending === pendingIntent) state.panelIntentPending = null;
+          state.panelCommitPending = false;
+          button.disabled = false;
+          if (selectedActivityMatches(activity)) await renderRulesetPanels(campaignId, true);
+        }
+      });
+    });
+    container.querySelectorAll('[data-weapon-reload]').forEach((button) => {
+      button.addEventListener('click', () => { void queueWeaponReload(button, projection); });
+    });
+    wireTacticalGrid(container, projection, savedPreviewHeights);
+    wireNetworkGraph(container, projection);
+    void refreshPanelActionChecks(projection, container);
+    container.querySelectorAll('[data-panel-size-id]').forEach((content) => {
+      if (window.__sylviaPanelContext) return;
+      let resizeStart = null;
+      content.addEventListener('mousedown', (event) => {
+        const rect = content.getBoundingClientRect();
+        resizeStart = event.button === 0 && getComputedStyle(content).resize !== 'none' &&
+          event.clientX >= rect.right - 18 && event.clientY >= rect.bottom - 18
+          ? Math.round(rect.height) : null;
+      });
+      content.addEventListener('mouseup', () => {
+        const previousHeight = resizeStart;
+        resizeStart = null;
+        if (previousHeight === null) return;
+        const height = Math.round(content.getBoundingClientRect().height);
+        if (height === previousHeight) return;
+        void gamePanels().changed({ type: 'size', panelId: content.dataset.panelSizeId,
+          height });
+      });
+    });
+    if (savedScroll) restorePanelScroll(container, savedScroll);
+    playCommittedRigMotion(projection, container);
+    // Let replacement maps paint before the shared audio and visual timeline starts.
+    if (!gamePanels().presentEffects(projection, animateShots)) animateShots();
+  }
+  async function renderRulesetPanels(campaignId, force = false, loadId = null) {
+    const requestId = ++state.panelProjectionRequestId;
+    if (!campaignId || !state.bridge || !state.bridge.campaign_panels) {
+      renderRulesetPanelProjection(null);
+      return true;
+    }
+    const selectedSession = state.activeSessionId;
+    try {
+      const projection = await state.bridge.campaign_panels(campaignId, gamePanels().effectRevision(), loadId);
+      const sequence = selectedSession && state.activeSessionRole === 'dm' && state.bridge.action_sequence && !window.__sylviaPanelContext
+        ? await state.bridge.action_sequence({session_id:selectedSession}) : null;
+
+      if (requestId !== state.panelProjectionRequestId ||
+          state.activeCampaignId !== campaignId || state.activeSessionId !== selectedSession) return;
+      state.actionSequence = sequence;
+      if (state.panelProjection?.campaign_id === campaignId &&
+          projection.revision < state.panelProjection.revision) return;
+      // Finishing a response changes control availability without changing saved game state.
+      const key = JSON.stringify([campaignId, selectedSession, projection?.revision,
+        selectedSessionIsWorking(), Boolean(state.sequencePending), sequence?.sequence_id, sequence?.version, sequence?.status, projection?.player_control, projection?.response_action,
+        projection?.surfaces.map((surface) => [surface.id,
+          surface.actions?.map((action) => [action.id, action.available])]),
+      ]);
+      if (!force && state.panelProjectionKey === key) return;
+      state.panelProjectionKey = key;
+      renderRulesetPanelProjection(projection);
+      return true;
+    } catch (e) {
+      if (requestId !== state.panelProjectionRequestId ||
+          state.activeCampaignId !== campaignId || state.activeSessionId !== selectedSession) return;
+      state.panelProjectionKey = null;
+      if (!loadId) renderRulesetPanelProjection(null);
+      return false;
+    }
+  }
+
+  // ---- Public API ----
+  window.SylviaGamePanels = {
+    ACTION_QUEUE_PANEL_ID, actionBindsActor, actionReadinessMarkup, actorInitials, actorTokenMarkup,
+    askInApp, characterInspection, characterPickerMarkup, conditionPanelMarkup, confirmPlayerAction,
+    currentPanelRenderContext, displayIdentifier, entityTone, existingPanelHost, gamePanels,
+    hpPanelMarkup, inspectableCharacters, mapActingActorId, mapBodyForActor, mapLegendMarkup,
+    mapStatusMarkup, mapTokenDecorations, panelActionAvailable, panelActionCheckKey,
+    panelActionSelection, panelIdentifierLabel, panelLayout, panelPlayerReason, panelRenderScope,
+    panelWidget, panelWindowBridge, pendingPanelCommand, playerControlsActor, presentNumber,
+    projectedActorEntity, publishPanelWorkspace, queueProjectionSources, renderRulesetPanelProjection,
+    renderRulesetPanels, resourcePipsMarkup, savePanelLayout, selectedMapActorMarkup,
+    shotControlsMarkup, suiteActionIcon, suiteBar, suiteIcon, suiteMedal, suitePips, suiteStatRow,
+    suiteWeaponLine, tacticalActorId, tacticalControlsActor, weaponReadinessMarkup, weaponRigMarkup,
+    weaponSetMarkup,
+  };
+})();

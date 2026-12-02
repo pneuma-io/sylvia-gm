@@ -1,0 +1,692 @@
+// @ts-check
+/* Sylvia GM — the party, character, grimoire, operator, encounter, objectives and inventory panels (window.SylviaPanelCards). */
+(() => {
+  'use strict';
+  // ---- Imports ----
+  const { lateBound, state } = window.SylviaState;
+  const { escapeHtml } = window.SylviaDom;
+  const {
+    actionBindsActor, actionReadinessMarkup, actorInitials, actorTokenMarkup, characterInspection,
+    characterPickerMarkup, conditionPanelMarkup, displayIdentifier, entityTone, hpPanelMarkup,
+    inspectableCharacters, mapActingActorId, mapBodyForActor, panelActionAvailable, panelActionCheckKey,
+    panelIdentifierLabel, panelWidget, playerControlsActor, resourcePipsMarkup, suiteActionIcon,
+    suiteBar, suiteIcon, suiteMedal, suitePips, suiteStatRow, suiteWeaponLine, tacticalActorId,
+    weaponReadinessMarkup, weaponRigMarkup, weaponSetMarkup,
+  } = window.SylviaGamePanels;
+  const { weaponCardMarkup, weaponReloadPlan } = window.SylviaRigMotion;
+  // Defined in scripts that load after this one: looked up when called.
+  const { tacticalPostureText } = lateBound('SylviaTacticalMap', ['tacticalPostureText']);
+  const { sequenceModeActive } = lateBound('SylviaActionQueue', ['sequenceModeActive']);
+  // ---- End of imports ----
+
+  function renderPartyPanel(data, surface) {
+    const recorded = data && Array.isArray(data.participants) ? data.participants : [];
+    const participants = [...recorded, ...(state.panelProjection?.player_control?.actors || [])
+      .filter((item) => data?.entities?.[item.id] && !recorded.some((member) => member.id === item.id))
+      .map((item) => ({ id: item.id, kind: '', data: { name: data.entities[item.id].name || item.name || item.id } }))];
+    const entities = data && data.entities && typeof data.entities === 'object'
+      ? data.entities : {};
+    const playerControl = state.panelProjection && state.panelProjection.player_control;
+    const controlledActorIds = playerControl && Array.isArray(playerControl.actors)
+      ? new Set(playerControl.actors.map((actor) => actor.id)) : null;
+    const actorActions = surface && Array.isArray(surface.actions)
+      ? surface.actions.filter(actionBindsActor) : [];
+    if (!participants.length) return '<div class="panel-empty">No party members.</div>';
+    const ordered = [
+      ...participants.filter((participant) => (participant.data?.party_role || participant.kind) === 'player_character'),
+      ...participants.filter((participant) => (participant.data?.party_role || participant.kind) !== 'player_character'),
+    ];
+    const acting = mapActingActorId();
+    const partyStyle = panelWidget('party').style;
+    const cards = ordered.map((participant) => {
+      const details = participant.data || {};
+      const detailSurface = state.panelProjection?.surfaces.find((item) => item.renderer === 'unit_list' &&
+        (item.data?.entities?.[participant.id] || item.data?.participants?.some((member) => member.id === participant.id))) || surface;
+      // Namespaced content kinds identify definitions, not player-facing party roles.
+      const role = details.party_role ||
+        (typeof participant.kind === 'string' && !participant.kind.includes('.') ? participant.kind : '');
+      const entity = detailSurface?.data?.entities?.[participant.id] || entities[participant.id] || {};
+      const resources = entity.resources && typeof entity.resources === 'object'
+        ? Object.entries(entity.resources).map(([name, value]) =>
+          `${panelIdentifierLabel(name)}: ${value}`).join(' · ')
+        : '';
+      const playerControlled = controlledActorIds && controlledActorIds.has(participant.id);
+      const combat = state.panelProjection?.surfaces.find((item) => item.renderer === 'encounter')?.data?.combat;
+      const currentActor = combat?.encounter_active && (combat.current_actor || combat.active_actor) === participant.id;
+      const controlLabels = [
+        playerControlled ? 'Player controlled' : '',
+        currentActor ? 'Current turn' : '',
+      ].filter(Boolean);
+      const controls = actorActions.map((action) => {
+        const available = panelActionAvailable(surface, action, participant.id);
+        return `<button class="btn btn-secondary btn-sm ruleset-panel-action" type="button" ` +
+          `data-panel-action-id="${escapeHtml(action.id || '')}" ` +
+          `data-panel-actor-id="${escapeHtml(participant.id)}" ` +
+          `${available ? '' : 'disabled'}>${escapeHtml(action.label || action.id || 'Action')}</button>`;
+      }).join('');
+      const maps = state.panelProjection?.surfaces.filter((item) => ['tactical_grid', 'coordinate_map'].includes(item.renderer) &&
+        Array.isArray(item.data?.entities) &&
+        item.data.entities.some((member) => tacticalActorId(item, member.id) === participant.id)) || [];
+      const selectedOnMap = characterInspection().id === participant.id;
+      const mapBody = maps[0]?.data.entities.find((member) => tacticalActorId(maps[0], member.id) === participant.id);
+      const posture = tacticalPostureText(mapBody, maps[0]?.data);
+      const selectActor = inspectableCharacters().some((item) => item.id === participant.id)
+        ? `<button type="button" class="btn btn-secondary btn-sm" ` +
+          `data-party-select-actor="${escapeHtml(participant.id)}" aria-pressed="${selectedOnMap}" aria-label="${selectedOnMap ? 'Inspecting' : 'Inspect'} ${escapeHtml(details.name || participant.id)}">` +
+          `${selectedOnMap ? 'Inspecting' : 'Inspect'}</button>` : '';
+      const referencedActions = detailSurface === surface ? [] : (detailSurface.actions || [])
+        .filter((action) => actionBindsActor(action) && !actorActions.some((item) => item.id === action.id));
+      const detailActions = referencedActions.length ? `<div class="panel-unit-meta">` + referencedActions.map((action) =>
+        `${escapeHtml(action.label || action.id)}${panelActionAvailable(detailSurface, action, participant.id) ? '' : ' (unavailable)'}`).join(' · ') +
+        `</div><button type="button" class="btn btn-secondary btn-sm" data-character-action-panel="${escapeHtml(detailSurface.id)}">` +
+        `Open ${escapeHtml(detailSurface.title || 'Character')} actions</button>` : '';
+      const inspection = characterInspection();
+      const classLevel = [details.class_id || details.class || entity.class_id,
+        Number.isFinite(details.level ?? entity.level) ? `Level ${details.level ?? entity.level}` : '']
+        .filter(Boolean).map((value) => panelIdentifierLabel(value)).join(' · ');
+      // Suite card: the whole card face is the inspect control; vitals, AP and weapon read at a glance.
+      const shortClass = [details.class_id || details.class || entity.class_id ? panelIdentifierLabel(details.class_id || details.class || entity.class_id) : '',
+        Number.isFinite(details.level ?? entity.level) ? `L${details.level ?? entity.level}` : ''].filter(Boolean).join(' · ');
+      // Adventurer card (fantasy PanelWidget style): an HP medal, the class by name and level, and AC and HP as numbers.
+      const adventurer = partyStyle === 'adventurer-cards';
+      const adventurerClass = Array.isArray(details.classes) && details.classes.length ? details.classes.map((item) =>
+        `${panelIdentifierLabel(item.id || '').replace(/\b\w/g, (letter) => letter.toUpperCase())}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`).join(' / ') : shortClass;
+      const adventurerVitals = [Number.isFinite(entity.armor_class) ? `AC <b>${escapeHtml(entity.armor_class)}</b>` : '',
+        Number.isFinite(entity.hp) ? `HP <b>${escapeHtml(entity.hp)}</b>${Number.isFinite(entity.max_hp) ? `/${escapeHtml(entity.max_hp)}` : ''}` : ''].filter(Boolean);
+      const cardFace = adventurer
+        ? `${suiteMedal(participant.id, details.name, entity, 40)}<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(details.name || participant.id)}</strong>` +
+          (adventurerClass ? `<small>${escapeHtml(adventurerClass)}</small>` : '') + '</span>' +
+          (adventurerVitals.length ? `<span class="sq-bars sq-vitals">${adventurerVitals.map((item) => `<span class="sq-num">${item}</span>`).join('')}</span>` : '') + '</span>'
+        : `${actorTokenMarkup(participant.id, details.name)}<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(details.name || participant.id)}</strong>` +
+        (shortClass ? `<small>${escapeHtml(shortClass)}</small>` : '') + '</span>' +
+        `<span class="sq-bars">${suiteBar(entity.hp, entity.max_hp, 'hp', 'HP') || (Number.isFinite(entity.hp) ? `<span class="sq-num">HP <b>${escapeHtml(entity.hp)}</b></span>` : '')}` +
+        `${suitePips(entity.ap, entity.max_ap)}${Number.isFinite(entity.ap) && !suitePips(entity.ap, entity.max_ap) ? `<span class="sq-num">AP <b>${escapeHtml(entity.ap)}</b></span>` : ''}</span>` +
+        suiteWeaponLine(entity.weapon) + '</span>';
+      const selectFace = inspectableCharacters().some((item) => item.id === participant.id)
+        ? `<button type="button" class="squad-card-face" ` +
+          `data-party-select-actor="${escapeHtml(participant.id)}" aria-pressed="${selectedOnMap}" aria-label="${selectedOnMap ? 'Inspecting' : 'Inspect'} ${escapeHtml(details.name || participant.id)}">` +
+          `${cardFace}</button>` : `<div class="squad-card-face">${cardFace}</div>`;
+      void selectActor;
+      const markup = `<div class="panel-unit squad-card${selectedOnMap ? ' character-inspected' : ''}${acting === participant.id ? ' roster-acting' : ''}" data-panel-entity="${escapeHtml(participant.id)}">` +
+        `<div class="panel-unit-heading">${selectFace}` +
+        (role ? `<span class="panel-unit-role">${escapeHtml(panelIdentifierLabel(role))}</span>` : '') +
+        (acting === participant.id ? '<span class="panel-tag" data-tone="ally">Acting</span>' : '') + `</div>` +
+        `<div class="roster-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
+        droneStatusMarkup(entity, (id) => participants.find((member) => member.id === id)?.data?.name ||
+          entities[id]?.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id)) + conditionPanelMarkup(entity) +
+        `<details class="roster-inspection" data-character-expansion="${escapeHtml(participant.id)}"${inspection.expanded.includes(participant.id) ? ' open' : ''}><summary aria-label="Details for ${escapeHtml(details.name || participant.id)}">Details</summary>` +
+        (controlLabels.length ? `<div class="panel-unit-meta">${controlLabels.map(escapeHtml).join(' · ')}</div>` : '') +
+        characterDetailMarkup(detailSurface, participant.id, true) +
+        (posture ? `<div class="panel-unit-meta">${escapeHtml(posture)}</div>` : '') +
+        (resources ? `<div class="panel-unit-meta">${escapeHtml(resources)}</div>` : '') +
+        (controls || detailActions ? `<details class="character-stat-group"><summary>Available actions</summary><div class="ruleset-panel-actions">${controls}</div>${detailActions}</details>` : '') + '</details>' +
+        `</div>`;
+      return { markup, drone: mapBodyForActor(participant.id)?.display?.kind === 'drone' };
+    });
+    const drones = cards.filter((card) => card.drone);
+    // Contacts: projected opposing bodies this roster already carries, read-only (no control or inspection).
+    const contacts = Object.entries(entities).filter(([id, entity]) => entity && typeof entity === 'object' &&
+      !participants.some((member) => member.id === id) && !controlledActorIds?.has(id) &&
+      entityTone(id, mapBodyForActor(id)?.display || { side: entity.side }) === 'hostile')
+      .map(([id, entity]) => {
+        const name = entity.name || mapBodyForActor(id)?.display?.label || displayIdentifier(id);
+        return `<div class="squad-card squad-contact${entity.downed ? ' down' : ''}" data-contact-entity="${escapeHtml(id)}">` +
+          `<span class="panel-actor-token" data-tone="hostile" aria-hidden="true">${escapeHtml(actorInitials(name))}</span>` +
+          `<span class="sq-main"><span class="sq-name"><strong>${escapeHtml(name)}</strong>` +
+          `${entity.class_id ? `<small>${escapeHtml(panelIdentifierLabel(entity.class_id))}</small>` : ''}</span>` +
+          `<span class="sq-bars">${suiteBar(entity.hp, entity.max_hp, 'hostile', 'HP') ||
+            (Number.isFinite(entity.hp) ? `<span class="sq-num">HP <b>${escapeHtml(entity.hp)}</b></span>` : '')}</span></span></div>`;
+      });
+    return `<div class="squad-list">` + cards.filter((card) => !card.drone).map((card) => card.markup).join('') +
+      (drones.length ? `<div class="roster-group-label">Drones</div>${drones.map((card) => card.markup.replace('class="panel-unit squad-card', 'class="panel-unit squad-card squad-drone')).join('')}` : '') +
+      (contacts.length ? `<div class="roster-group-label">Contacts</div>${contacts.join('')}` : '') + '</div>';
+  }
+  // Resource values come from committed state; an absent maximum never becomes a guessed bar.
+  function droneStatusMarkup(entity, names) {
+    const rows = [];
+    if (typeof entity.controlled_by === 'string' && entity.controlled_by)
+      rows.push(`Controlled by ${names(entity.controlled_by)}`);
+    const order = entity.standing_order;
+    if (order && typeof order === 'object' && order.active === true) {
+      rows.push(['Standing order', typeof order.target === 'string' ? names(order.target) : '',
+        typeof order.authorized_fire === 'boolean' ? (order.authorized_fire ? 'fire authorised' : 'fire not authorised') : '',
+        typeof order.collateral_limit === 'string' ? displayIdentifier(order.collateral_limit) : ''].filter(Boolean).join(' · '));
+    }
+    return rows.length ? `<div class="panel-unit-meta drone-status">${rows.map(escapeHtml).join('<br>')}</div>` : '';
+  }
+  function personalResourceMarkup(entity) {
+    const values = [['RES', 'res'], ['AP', 'ap']].filter(([, field]) => Number.isFinite(entity[field]));
+    return values.length ? `<div class="panel-unit-meta personal-resources">${values.map(([label, field]) => {
+      const maximum = entity[`max_${field}`];
+      return `<span class="resource-stat" data-resource-stat="${field}"><span class="resource-chip" data-resource="${field}">` +
+        `${label} ${entity[field]}${Number.isFinite(maximum) ? ` / ${maximum}` : ''}</span>` +
+        `${field === 'ap' ? resourcePipsMarkup(entity[field], maximum) : ''}</span>`;
+    }).join('')}</div>` : '';
+  }
+  // Use the owning admitted surface so inventory shortcuts retain native bindings and checks.
+  function characterActionMarkup(surface, actorId, equipmentOnly = false) {
+    const actions = (surface.actions || []).filter((action) => actionBindsActor(action) &&
+      (!equipmentOnly || ['cycle_weapon', 'reload_weapon', 'recover_recoil'].includes(action.intent)));
+    if (!actions.length) return '';
+    const stance = surface.data?.entities?.[actorId]?.stance;
+    const buttons = choices => choices.map((action) =>
+      `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
+      `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(actorId)}" ` +
+      `${action.params?.stance != null && action.params.stance === stance ? 'aria-current="true" ' : ''}` +
+      `${panelActionAvailable(surface, action, actorId) ? '' : 'disabled'}>${escapeHtml(action.label || action.id)}</button>`).join('');
+    const posture = actions.filter(action => action.intent === 'set_stance' || action.id.startsWith('stance-'));
+    const handling = actions.filter(action => !posture.includes(action));
+    // Only a declared or checked refusal folds an action away; transient busy states stay visible.
+    const refused = (action) => action.available === false || (action.checks_required &&
+      state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
+    const ready = handling.filter((action) => !refused(action));
+    const unavailable = handling.filter(refused);
+    const plan = weaponReloadPlan(surface.data?.entities?.[actorId]?.weapon, surface.actions);
+    // One Reload queues the declared steps this weapon needs; the individual actions stay available below.
+    const reload = sequenceModeActive() && (plan.steps.length || plan.summary) ? `<div class="weapon-reload">` +
+      `<button type="button" class="btn btn-primary btn-sm" data-weapon-reload="${escapeHtml(actorId)}" ` +
+      `${plan.steps.length && !state.panelCommitPending ? '' : 'disabled'}>Reload</button>` +
+      `<span class="weapon-reload-plan">${escapeHtml(plan.steps.length ? `Queues ${plan.summary}` : plan.summary)}</span></div>` : '';
+    return `<div class="character-action-groups" data-panel-id="${escapeHtml(surface.id)}">` + reload +
+      (posture.length ? `<div class="character-posture"><span>Posture</span><div class="ruleset-panel-actions posture-switch" role="group" aria-label="Posture">${buttons(posture)}</div></div>` : '') +
+      (ready.length ? `<div class="character-ready-actions"><span>${equipmentOnly ? 'Equipment actions' : 'Actions'}</span><div class="ruleset-panel-actions">${buttons(ready)}</div></div>` : '') +
+      (unavailable.length ? `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"><summary>${unavailable.length} unavailable now</summary><div class="ruleset-panel-actions">${buttons(unavailable)}</div></details>` : '') + '</div>';
+  }
+  // This bounded renderer focuses an admitted participant and reuses the ordinary actor controls.
+  function renderCharacterPanel(surface) {
+    const participants = surface.data?.participants || [];
+    const inspection = characterInspection();
+    const selected = inspection.id;
+    const entities = surface.data?.entities || {};
+    const actors = state.panelProjection?.player_control?.actors || [];
+    const actorId = selected;
+    if (!actorId) return characterPickerMarkup() + `<div class="panel-empty" data-character-unavailable="${escapeHtml(inspection.unavailableId || '')}">` +
+      (inspection.unavailableId ? 'The previously inspected character is unavailable. ' : '') +
+      'Choose a character to inspect.</div>';
+    const participant = participants.find((item) => item.id === actorId);
+    const entity = entities[actorId];
+    const name = participant?.data?.name || entity?.name || actors.find((item) => item.id === actorId)?.name || actorId;
+    if (!participant && !entity) return characterPickerMarkup() + `<div class="panel-empty" data-character-unavailable="${escapeHtml(actorId)}">` +
+      `<strong>${escapeHtml(name)}</strong><p>Character details are unavailable for this character.</p></div>`;
+    const selector = characterPickerMarkup();
+    return selector + characterDetailMarkup(surface, actorId);
+  }
+  // Share the complete admitted detail presentation between Party and Character.
+  function characterDetailMarkup(surface, actorId, compact = false) {
+    const participant = surface.data?.participants?.find((item) => item.id === actorId);
+    const entity = surface.data?.entities?.[actorId] || {};
+    const name = participant?.data?.name || entity?.name || actorId;
+    const details = participant?.data || {};
+    const level = details.level ?? entity.level;
+    const description = [details.class_id || details.class || entity.class_id, Number.isFinite(level) ? `Level ${level}` : '']
+      .filter(Boolean).map((value) => escapeHtml(panelIdentifierLabel(value))).join(' · ');
+    const values = ['aptitudes', 'skills'].map((field) => {
+      const entries = Object.entries(entity?.[field] || details[field] || {}).filter(([, value]) => Number.isFinite(value));
+      return entries.length ? `<details class="character-stat-group" data-character-stat="${escapeHtml(JSON.stringify([actorId, field]))}"><summary>${escapeHtml(panelIdentifierLabel(field))}</summary>` +
+        entries.map(([name, value]) => `<span>${escapeHtml(panelIdentifierLabel(name))} <b>${value}</b></span>`).join('') + '</details>' : '';
+    }).join('');
+    // The fantasy character sheet draws every character without a carried firearm, caster or not.
+    if (!compact && panelWidget('unit_list').style === 'character-sheet' && !(entity.weapon && typeof entity.weapon === 'object'))
+      return grimoireMarkup(surface, actorId, { participant, entity, name, details, values });
+    if (!compact) return operatorMarkup(surface, actorId, { participant, entity, name, details, level, values });
+    return `<div class="${compact ? 'character-expanded-details' : 'character-hero'}" data-character-details="${escapeHtml(actorId)}"${compact ? '' : ` ${participant ? 'data-panel-entity' : 'data-character-entity'}="${escapeHtml(actorId)}"`}>` +
+      (compact ? (description ? `<p class="character-description">${description}</p>` : '') : `<div class="character-identity">${actorTokenMarkup(actorId, name)}` +
+      `<div><small>Inspecting</small><h3><strong>${escapeHtml(name)}</strong></h3>${description ? `<span class="character-description">${description}</span>` : ''}` +
+      (details.party_role ? `<span class="panel-unit-role">${escapeHtml(panelIdentifierLabel(details.party_role))}</span>` : '') + '</div></div>') +
+      (compact ? '' : `<div class="character-vitals">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
+      conditionPanelMarkup(entity)) +
+      (!compact && weaponCardMarkup(entity) ? `<div class="character-loadout"><strong>Ready weapon</strong>${weaponCardMarkup(entity)}`
+        : `<div class="character-loadout"><strong>Ready equipment</strong>${weaponReadinessMarkup(entity || {})}` +
+          (entity?.weapon?.id ? `<h4>${escapeHtml(panelIdentifierLabel(entity.weapon.id))}</h4>` : '')) +
+      weaponSetMarkup(entity?.weapon_sets) +
+      (!compact && entity?.resources ? `<div class="character-resources">${Object.entries(entity.resources).map(([key,value]) =>
+        `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`).join('')}</div>` : '') +
+      '</div>' + (compact ? '' : characterActionMarkup(surface, actorId)) + actionReadinessMarkup(entity || {}, actorId) + '</div>' + (!participant ? '<p class="panel-unit-meta">Full character details are unavailable. These are the selected character’s current combat stats.</p>' : '') + values;
+  }
+  // Operator (accepted suite): a portrait plate with vitals and posture beside it, then the ready weapon with its
+  // rig, readouts, one Reload and the granular handling steps. Only projected values and declared actions appear;
+  // no portrait is projected, so the plate shows the initials fallback the suite specifies.
+  // The first map surface and its declared, actor-bound cast actions.
+  function mapCastActions() {
+    const map = (state.panelProjection?.surfaces || []).find((item) => ['tactical_grid', 'coordinate_map'].includes(item.renderer));
+    return { map, casts: (map?.actions || []).filter((action) => action.intent === 'cast_spell' && actionBindsActor(action)) };
+  }
+  // Caster sheet for an actor without a carried firearm when the map declares cast actions. Every number shown is a
+  // projected value and every label is the projected label or one derived from its projected key; no ruleset
+  // arithmetic, unit, attribute list or level naming is assumed here.
+  // A package-declared, catalogue-derived category per spell (for example `fire_bolt: evocation`). The owning
+  // surface's map is preferred; any other surface projecting the same map is the fallback. Absent entries show nothing.
+  function projectedSpellCategories(surface) {
+    const isMap = (value) => value && typeof value === 'object' && !Array.isArray(value);
+    if (isMap(surface?.data?.spell_categories)) return surface.data.spell_categories;
+    const other = (state.panelProjection?.surfaces || []).find((item) => isMap(item?.data?.spell_categories));
+    return other ? other.data.spell_categories : {};
+  }
+  // Roman numerals for the fantasy sheet's numbered resource tiers (1 to 39); other numbers stay as they are.
+  function romanNumeral(number) {
+    if (!Number.isInteger(number) || number < 1 || number > 39) return String(number);
+    return 'X'.repeat(Math.floor(number / 10)) + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][number % 10];
+  }
+  function grimoireMarkup(surface, actorId, { participant, entity, name, details, values }) {
+    const { map, casts } = mapCastActions();
+    const categories = projectedSpellCategories(surface);
+    const sheet = panelWidget('unit_list');
+    const fantasy = sheet.style === 'character-sheet';
+    const word = (value) => String(panelIdentifierLabel(value || '')).replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const initials = (key) => word(key).split(/\s+/).map((part) => part.charAt(0)).join('');
+    const classes = Array.isArray(details.classes) ? details.classes.map((item) => `${word(item.id)}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`).join(' / ') : '';
+    const lineage = [details.species, details.background].filter((item) => typeof item === 'string' && item).map(word).join(' ');
+    const fraction = Number.isFinite(entity.hp) && Number.isFinite(entity.max_hp) && entity.max_hp > 0 ? Math.max(0, Math.min(1, entity.hp / entity.max_hp)) : null;
+    const flask = Number.isFinite(entity.hp) ? `<span class="grim-flask" title="${escapeHtml(word('hp'))}"><svg viewBox="0 0 30 40" aria-hidden="true"><defs><clipPath id="flask-${escapeHtml(actorId)}">` +
+      `<path d="M11 2h8v9c6 3 9 8 9 14a13 13 0 0 1-26 0c0-6 3-11 9-14z"/></clipPath></defs><path class="fl-glass" d="M11 2h8v9c6 3 9 8 9 14a13 13 0 0 1-26 0c0-6 3-11 9-14z"/>` +
+      (fraction === null ? '' : `<rect class="fl-liquid" clip-path="url(#flask-${escapeHtml(actorId)})" x="0" y="${(39 - 28 * fraction).toFixed(1)}" width="30" height="40"/>`) +
+      `</svg><b>${escapeHtml(entity.hp)}${Number.isFinite(entity.max_hp) ? `<small>/${escapeHtml(entity.max_hp)}</small>` : ''}</b><small>HP</small></span>` : '';
+    const shield = Number.isFinite(entity.armor_class) ? `<span class="grim-shield" title="${escapeHtml(word('armor_class'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 5-3 8-7 9-4-1-7-4-7-9V6z"/></svg>` +
+      `<b>${escapeHtml(entity.armor_class)}</b><small>${escapeHtml(initials('armor_class'))}</small></span>` : '';
+    // The distance unit is the map's own projected grid unit; without one the value stands alone.
+    const unit = map?.data?.map?.grid?.unit;
+    const speedValue = entity.speed ?? details.speed;
+    const speed = Number.isFinite(speedValue) ? `<span class="grim-speed"><b>${escapeHtml(speedValue)}</b><small>${escapeHtml([unit, word('speed')].filter(Boolean).join(' · '))}</small></span>` : '';
+    // Numbered resource families (key_1 … key_n) read as one ribbon labelled from their shared projected key.
+    const families = new Map();
+    for (const [key, value] of Object.entries(entity.resources || {})) {
+      const match = /^(.+?)_(\d+)$/.exec(key);
+      if (!match || !Number.isInteger(value)) continue;
+      if (!families.has(match[1])) families.set(match[1], []);
+      families.get(match[1]).push([Number(match[2]), value, key]);
+    }
+    families.forEach((items) => items.sort((a, b) => a[0] - b[0]));
+    const familyKeys = new Set(Array.from(families.values()).flat().map((item) => item[2]));
+    const resourceCost = (resource) => {
+      const count = entity.resources?.[resource];
+      if (!resource) return '';
+      return Number.isInteger(count) ? `<span class="grim-crystals">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(count, 6)))}</span><small>${escapeHtml(count)} left</small>` : '';
+    };
+    const spellCard = (action) => {
+      const resource = action.params?.slot_resource;
+      const available = panelActionAvailable(map, action, actorId);
+      const label = action.label || panelIdentifierLabel(action.id);
+      const category = typeof categories[action.params?.spell] === 'string' ? categories[action.params.spell].trim() : '';
+      // The fantasy sheet reads level first, as the reel does: "Cantrip · Evocation".
+      const subline = (fantasy ? [resource ? word(resource) : '', category ? word(category) : '']
+        : [category ? word(category) : '', resource ? word(resource) : '']).filter(Boolean).join(' · ');
+      return `<button type="button" class="grim-spell${available ? '' : ' is-off'}" data-grimoire-cast="${escapeHtml(action.id)}" data-grimoire-map="${escapeHtml(map.id)}" ` +
+        (category ? `data-spell-category="${escapeHtml(category)}" ` : '') +
+        `aria-label="Ready ${escapeHtml(label)}: choose a target on ${escapeHtml(map.title || 'the map')}" ${available ? '' : 'aria-disabled="true"'}>${suiteIcon(suiteActionIcon(action) || 'burstarea')}` +
+        `<span class="grim-spell-main"><b>${escapeHtml(label)}</b>${subline ? `<small>${escapeHtml(subline)}</small>` : ''}</span>` +
+        `<span class="grim-spell-cost">${resourceCost(resource)}</span></button>`;
+    };
+    // Projected scores as projected, in projected order; membership in a projected proficiency list is highlighted.
+    // A declared ability order (a field of the character-sheet style) places those first; the rest follow as projected.
+    const abilityOrder = Array.isArray(sheet.fields.abilities) ? sheet.fields.abilities : [];
+    const abilityRank = (key) => (abilityOrder.includes(key) ? abilityOrder.indexOf(key) : abilityOrder.length);
+    const abilities = details.abilities && typeof details.abilities === 'object' ? Object.entries(details.abilities).filter(([, score]) => Number.isFinite(score))
+      .sort(([a], [b]) => abilityRank(a) - abilityRank(b)) : [];
+    const savesKey = 'saving_throw_proficiencies';
+    const saves = Array.isArray(details[savesKey]) ? details[savesKey] : [];
+    const otherResources = Object.entries(entity.resources || {}).filter(([key]) => !familyKeys.has(key));
+    return `<div class="character-hero grimoire" data-character-details="${escapeHtml(actorId)}" ${participant ? 'data-panel-entity' : 'data-character-entity'}="${escapeHtml(actorId)}">` +
+      `<header class="grim-head"><div class="grim-plinth" role="img" aria-label="${escapeHtml(name)}: initials (no portrait projected)"><b>${escapeHtml(actorInitials(name))}</b><small>no portrait · initials</small></div>` +
+      `<div class="grim-id"><small class="op-kicker">Inspecting</small><h3><strong>${escapeHtml(name)}</strong></h3><p>${escapeHtml([lineage, classes].filter(Boolean).join(' · '))}</p>` +
+      `<div class="grim-vitals">${flask}${shield}${speed}</div></div></header>` + conditionPanelMarkup(entity) +
+      (casts.length ? `<section class="grim-book"><span class="grim-sec">Prepared · choose, then target on the ${escapeHtml(map.title || 'map')}</span>${casts.map(spellCard).join('')}</section>` : '') +
+      Array.from(families, ([prefix, items]) => `<section class="grim-slots" aria-label="${escapeHtml(word(prefix))}"><span class="grim-sec">${escapeHtml(word(prefix))}</span>` +
+        `<div class="grim-ribbon">${items.map(([number, value, key]) => `<span class="grim-tier" title="${escapeHtml(word(key))}: ${escapeHtml(value)}"><small>${escapeHtml(fantasy ? romanNumeral(number) : number)}</small>` +
+        `${'<i class="on"></i>'.repeat(Math.min(value, 6))}${value === 0 ? '<em>0</em>' : ''}</span>`).join('')}</div></section>`).join('') +
+      (abilities.length ? `<div class="grim-runes" role="list" aria-label="${escapeHtml(word('abilities'))}">${abilities.map(([key, score]) =>
+        `<span role="listitem" class="grim-rune${saves.includes(key) ? ' save' : ''}" title="${escapeHtml(word(key))} ${escapeHtml(score)}${saves.includes(key) ? ` · ${escapeHtml(word(savesKey))}` : ''}">` +
+        `<small>${escapeHtml(String(key).slice(0, 3).toUpperCase())}</small><b>${escapeHtml(score)}</b></span>`).join('')}</div>` : '') +
+      `<div class="character-loadout grim-gear">${weaponSetMarkup(entity?.weapon_sets)}</div>` +
+      (otherResources.length ? `<div class="character-resources">${otherResources.map(([key, value]) => `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`).join('')}</div>` : '') +
+      characterActionMarkup(surface, actorId) + actionReadinessMarkup(entity || {}, actorId) +
+      (!participant ? '<p class="panel-unit-meta">Full character details are unavailable. These are the selected character’s current combat stats.</p>' : '') + values + '</div>';
+  }
+  function operatorMarkup(surface, actorId, { participant, entity, name, details, level, values }) {
+    // The caster sheet is chosen only from declared map actions, never from which stat fields an entity happens to carry.
+    if (!(entity.weapon && typeof entity.weapon === 'object') && mapCastActions().casts.length)
+      return grimoireMarkup(surface, actorId, { participant, entity, name, details, values });
+    const classId = details.class_id || details.class || entity.class_id;
+    const actions = (surface.actions || []).filter(actionBindsActor);
+    const refused = (action) => action.available === false || (action.checks_required &&
+      state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId))?.available === false);
+    const button = (action, cls, label = action.label || action.id) =>
+      `<button type="button" class="${cls} ruleset-panel-action" data-panel-action-id="${escapeHtml(action.id)}" ` +
+      `data-panel-actor-id="${escapeHtml(actorId)}" ` +
+      `${action.params?.stance != null && action.params.stance === entity.stance ? 'aria-current="true" ' : ''}` +
+      `${panelActionAvailable(surface, action, actorId) ? '' : 'disabled'}>${suiteIcon(suiteActionIcon(action))}` +
+      `<span>${escapeHtml(label)}</span></button>`;
+    const posture = actions.filter((action) => action.intent === 'set_stance' || action.id.startsWith('stance-'));
+    const handling = actions.filter((action) => !posture.includes(action));
+    const weaponStep = (action) => ['cycle_weapon', 'reload_weapon', 'recover_recoil', 'load_shell'].includes(action.intent) ||
+      ['cycle', 'reload', 'drop', 'recoil', 'shell'].includes(suiteActionIcon(action));
+    const weapon = entity.weapon && typeof entity.weapon === 'object' ? entity.weapon : null;
+    const manip = weapon ? handling.filter(weaponStep) : [];
+    const other = handling.filter((action) => !manip.includes(action));
+    const otherReady = other.filter((action) => !refused(action));
+    const otherRefused = other.filter(refused);
+    const opSwitch = (() => {
+      const choices = inspectableCharacters().filter((item) => playerControlsActor(item.id));
+      if (choices.length < 2) return '';
+      return `<nav class="op-switch" aria-label="Operator">${choices.map((item) =>
+        `<button type="button" class="op-pick${item.id === actorId ? ' on' : ''}" data-operator-pick="${escapeHtml(item.id)}" ` +
+        `aria-pressed="${item.id === actorId}" aria-label="Show ${escapeHtml(item.name)} in ${escapeHtml(surface.title || 'Character')}">` +
+        `${actorTokenMarkup(item.id, item.name)}<span>${escapeHtml(item.name)}</span></button>`).join('')}</nav>`;
+    })();
+    const chevrons = [classId ? panelIdentifierLabel(classId) : '', Number.isFinite(level) ? `L${level}` : ''].filter(Boolean);
+    const description = [classId, Number.isFinite(level) ? `Level ${level}` : ''].filter(Boolean).map((value) => escapeHtml(panelIdentifierLabel(value))).join(' · ');
+    const hero = `<section class="op-hero"><div class="op-art no-art" role="img" aria-label="${escapeHtml(name)}: initials (no portrait projected)">` +
+      `<div class="op-monogram"><b>${escapeHtml(actorInitials(name))}</b><span>No portrait · initials</span></div>` +
+      (chevrons.length ? `<div class="op-chevrons">${chevrons.map((text) => `<span>${escapeHtml(text)}</span>`).join('')}</div>` : '') + '</div>' +
+      `<div class="op-stats"><small class="op-kicker">Inspecting</small><h3><strong>${escapeHtml(name)}</strong></h3>` +
+      (details.party_role ? `<span class="panel-unit-role">${escapeHtml(panelIdentifierLabel(details.party_role))}</span>` : '') +
+      (description ? `<span class="character-description op-kicker">${description}</span>` : '') +
+      `<div class="character-vitals" aria-hidden="true">${suiteStatRow('HP', entity, 'hp', 'hp')}${suiteStatRow('RES', entity, 'res', 'res')}${suiteStatRow('AP', entity, 'ap', 'ap')}</div>` +
+      `<div class="op-kicker">${hpPanelMarkup(entity)}${personalResourceMarkup(entity)}</div>` +
+      (posture.length ? `<div class="op-stances posture-switch" role="group" aria-label="Posture">${posture.map((action) =>
+        button(action, 'op-stance', String(action.label || action.id).replace(/^Go\s+/i, '').replace(/^\w/, (letter) => letter.toUpperCase()))).join('')}</div>` : '') +
+      '</div></section>';
+    let weaponSection = '';
+    if (weapon) {
+      const chamber = typeof weapon.chamber === 'string' ? weapon.chamber.toLowerCase() : '';
+      const rounds = weapon.magazine?.rounds;
+      const capacity = weapon.feed === 'TUBE' ? weapon.tube_capacity : weapon.magazine?.capacity;
+      const spares = Array.isArray(weapon.spare_magazines) ? weapon.spare_magazines.filter((item) => Number.isFinite(item?.rounds)) : [];
+      const retained = Array.isArray(weapon.retained_magazines) ? weapon.retained_magazines : null;
+      const phase = weapon.needs_cycle === true && weapon.chamber === 'SPENT' ? 'Spent case chambered · cycle before firing'
+        : weapon.needs_cycle === true ? 'Chamber empty · cycle to feed a round'
+          : weapon.chamber === 'EMPTY' ? 'Chamber empty' : weapon.chamber === 'SPENT' ? 'Spent case chambered' : 'Ready';
+      const cell = (label, value) => value == null || value === '' ? '' : `<span><small>${label}</small><b>${value}</b></span>`;
+      const readouts = [
+        cell(weapon.feed === 'TUBE' ? 'Tube' : 'Mag', Number.isFinite(rounds) ? `${escapeHtml(rounds)}${Number.isFinite(capacity) ? `<i>/${escapeHtml(capacity)}</i>` : ''}` : null),
+        cell('Spares', weapon.feed === 'TUBE' ? (Number.isFinite(weapon.spare_shells) ? `${escapeHtml(weapon.spare_shells)}<i> sh</i>` : null)
+          : Array.isArray(weapon.spare_magazines) ? escapeHtml(spares.length) : null),
+        cell('Retained', retained ? escapeHtml(retained.length) : null),
+        cell('Recoil', Number.isFinite(weapon.current_recoil) ? escapeHtml(weapon.current_recoil) : null),
+        cell('Dmg · Pen', Number.isFinite(weapon.damage) ? `${escapeHtml(weapon.damage)}${Number.isFinite(weapon.material_pen) ? `<i> · ${escapeHtml(weapon.material_pen)}${Number.isFinite(weapon.target_pen) ? `/${escapeHtml(weapon.target_pen)}` : ''}</i>` : ''}` : null),
+      ].filter(Boolean).join('');
+      const facts = [Array.isArray(weapon.fire_modes) && weapon.fire_modes.length ? weapon.fire_modes.map((mode) => displayIdentifier(String(mode))).join(' · ') : '',
+        Array.isArray(weapon.range_breakpoints_m) && weapon.range_breakpoints_m.length ? `Range ${weapon.range_breakpoints_m.join(' / ')} m` : '',
+        Number.isFinite(weapon.reload_ap) ? `Base reload ${weapon.reload_ap} AP` : '',
+        Number.isFinite(weapon.cycle_ap) && weapon.cycle_ap > 0 ? `Cycle ${weapon.cycle_ap} AP` : ''].filter(Boolean);
+      const plan = weaponReloadPlan(weapon, surface.actions);
+      const reload = sequenceModeActive() && (plan.steps.length || plan.summary) ? `<div class="op-reload weapon-reload" role="group" aria-label="Reload sequence">` +
+        `<button type="button" class="suite-act op-reload-btn" data-weapon-reload="${escapeHtml(actorId)}" ` +
+        `${plan.steps.length && !state.panelCommitPending ? '' : 'disabled'}>${suiteIcon('reload')}<span>Reload</span></button>` +
+        `<p class="op-reload-plan"><small>Sequence</small><span class="weapon-reload-plan">${escapeHtml(plan.steps.length ? `Queues ${plan.summary}` : plan.summary)}</span></p></div>` : '';
+      weaponSection = `<section class="op-weapon character-loadout" data-rig-owner="${escapeHtml(actorId)}">` +
+        `<header class="op-weapon-head"><strong>${escapeHtml(panelIdentifierLabel(weapon.label || weapon.id || 'Weapon'))}</strong>` +
+        (weapon.mechanism ? `<span class="suite-tag">${weapon.mechanism === 'SELF_LOADING' ? 'Self-loading' : 'Manual action'}</span>` : '') +
+        (weapon.feed ? `<span class="suite-tag">${weapon.feed === 'TUBE' ? 'Tube feed' : weapon.feed === 'BELT' ? 'Belt' : 'Detachable mag'}</span>` : '') +
+        (chamber ? `<span class="op-chamber" data-chamber="${escapeHtml(chamber)}" title="Chamber state (authoritative)">● ${chamber === 'live' ? 'Live round' : chamber === 'spent' ? 'Spent case' : panelIdentifierLabel(chamber)}</span>` : '') +
+        `</header><div class="op-rig-stage" data-rig-stage="${escapeHtml(actorId)}">${weaponRigMarkup(weapon)}</div>` +
+        `<div class="op-rig-phase" data-rig-phase="${escapeHtml(actorId)}" aria-live="polite">${phase === 'Ready' ? 'Ready' : `<span class="warn">${escapeHtml(phase)}</span>`}</div>` +
+        (readouts ? `<div class="op-readouts">${readouts}</div>` : '') +
+        (facts.length ? `<div class="op-weapon-facts">${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join('')}</div>` : '') +
+        reload + (manip.length ? `<div class="op-manip" role="group" aria-label="Weapon handling · individual steps" data-panel-id="${escapeHtml(surface.id)}">` +
+          manip.map((action) => button(action, 'suite-act')).join('') + '</div>' : '') + '</section>';
+    } else {
+      weaponSection = `<div class="character-loadout"><strong>Ready equipment</strong>${weaponReadinessMarkup(entity || {})}</div>`;
+    }
+    const resources = entity?.resources ? `<div class="character-resources">${Object.entries(entity.resources).map(([key, value]) =>
+      `<span>${escapeHtml(panelIdentifierLabel(key))}<b>${escapeHtml(value)}</b></span>`).join('')}</div>` : '';
+    return `<div class="character-hero operator" data-character-details="${escapeHtml(actorId)}" ${participant ? 'data-panel-entity' : 'data-character-entity'}="${escapeHtml(actorId)}">` +
+      opSwitch + hero + conditionPanelMarkup(entity) + weaponSection + weaponSetMarkup(entity?.weapon_sets) + resources +
+      (otherReady.length || otherRefused.length ? `<div class="character-action-groups" data-panel-id="${escapeHtml(surface.id)}">` +
+        (otherReady.length ? `<div class="character-ready-actions"><span>Actions</span><div class="ruleset-panel-actions op-actions">${otherReady.map((action) => button(action, 'suite-act')).join('')}</div></div>` : '') +
+        (otherRefused.length ? `<details class="character-handling" data-character-stat="${escapeHtml(JSON.stringify([actorId, 'handling']))}"><summary>${otherRefused.length} unavailable now</summary><div class="ruleset-panel-actions">${otherRefused.map((action) => button(action, 'suite-act')).join('')}</div></details>` : '') + '</div>' : '') +
+      actionReadinessMarkup(entity || {}, actorId) +
+      (!participant ? '<p class="panel-unit-meta">Full character details are unavailable. These are the selected character’s current combat stats.</p>' : '') +
+      values + '</div>';
+  }
+  function renderEncounterPanel(data) {
+    const combat = data && data.combat && typeof data.combat === 'object' ? data.combat : {};
+    if (combat.encounter_active !== true) return '';
+    const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
+    const participants = data && Array.isArray(data.participants) ? data.participants : [];
+    const names = Object.fromEntries([
+      ...Object.entries(entities).map(([id, entity]) => [id, entity?.name || id]),
+      ...participants.map((entry) => [entry.id, entry.data?.name || entities[entry.id]?.name || entry.id]),
+    ]);
+    const turnOrderIds = Array.isArray(combat.order) ? combat.order.map((entry) => (
+      typeof entry === 'string' ? entry : entry && (entry.entity_id || entry.id)
+    )).filter(Boolean) : [];
+    const orderedIds = [...new Set((turnOrderIds.length ? turnOrderIds : [
+      combat.order_first, combat.order_second, combat.current_actor
+    ]).filter(Boolean))];
+    const header = `<div class="ladder-head"><div class="ladder-seal" aria-hidden="true"><small>Round</small><b>${escapeHtml(combat.round || 1)}</b></div>` +
+      `<div class="panel-unit-meta">Round ${escapeHtml(combat.round || 1)} · ` +
+      `Current: ${escapeHtml(names[combat.current_actor] || combat.current_actor || '—')}</div></div>`;
+    const place = (id) => orderedIds.indexOf(id) + 1;
+    // A package-declared map of each actor's recorded turn-order value; an actor without one shows only its place.
+    const orderValues = data && data.order_values && typeof data.order_values === 'object' ? data.order_values : {};
+    const orderValue = (id) => Number.isFinite(orderValues[id]) ? orderValues[id] : null;
+    const current = orderedIds.indexOf(combat.current_actor);
+    const rotated = current < 0 ? orderedIds : [...orderedIds.slice(current), ...orderedIds.slice(0, current)];
+    const units = rotated.map((id, index) => {
+      const entity = entities[id] || {};
+      const now = id === combat.current_actor;
+      const participant = participants.find((entry) => entry.id === id)?.data || {};
+      const classes = Array.isArray(participant.classes) ? participant.classes.map((item) =>
+        `${String(panelIdentifierLabel(item.id || '')).replace(/\b\w/g, (letter) => letter.toUpperCase())}${Number.isFinite(item.level) ? ` ${item.level}` : ''}`).join(' / ') : '';
+      const vitals = [Number.isFinite(entity.armor_class) ? `AC ${entity.armor_class}` : '',
+        Number.isFinite(entity.hp) ? `${entity.hp}${Number.isFinite(entity.max_hp) ? `/${entity.max_hp}` : ''} HP` : '',
+        orderValue(id) === null ? `Order ${place(id)}` : `Order ${place(id)} · value ${orderValue(id)}`].filter(Boolean);
+      const tone = entityTone(id);
+      const medal = suiteMedal(id, names[id], entity, now ? 64 : 34);
+      if (now) return `<section class="panel-unit ladder-now turn-current" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}" aria-label="Acting now">` +
+        `${medal}<div class="ladder-now-text"><span class="ladder-now-tag">Acting now</span><strong>${escapeHtml(names[id] || id)}</strong>` +
+        `<span class="ladder-now-class">${escapeHtml(classes || panelIdentifierLabel(entity.creature_kind || 'creature'))} · Current turn</span>` +
+        (vitals.length ? `<span class="ladder-vitals">${vitals.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</span>` : '') +
+        conditionPanelMarkup(entity) + '</div></section>';
+      return `<div class="panel-unit ladder-rung${entity.is_alive === false ? ' down' : ''}" data-panel-entity="${escapeHtml(id)}" data-tone="${tone}">` +
+        (orderValue(id) === null ? `<span class="ladder-init" aria-label="Turn order ${place(id)}">${place(id)}</span>`
+          : `<span class="ladder-init has-value" data-order-value="${escapeHtml(orderValue(id))}" aria-label="Turn order ${place(id)}, order value ${escapeHtml(orderValue(id))}" ` +
+            `title="Turn order ${place(id)} · order value ${escapeHtml(orderValue(id))}">${escapeHtml(orderValue(id))}</span>`) + medal +
+        `<span class="ladder-name"><strong>${escapeHtml(names[id] || id)}</strong><small>${escapeHtml([Number.isFinite(entity.armor_class) ? `AC ${entity.armor_class}` : '',
+          Number.isFinite(entity.hp) ? `${entity.hp}${Number.isFinite(entity.max_hp) ? `/${entity.max_hp}` : ''} HP` : ''].filter(Boolean).join(' · ') ||
+          panelIdentifierLabel(entity.creature_kind || 'creature'))}</small></span><span class="ladder-in">in ${index}</span>` + conditionPanelMarkup(entity) + '</div>';
+    });
+    return `<div class="ladder">${header}${units[0] || ''}${units.length > 1 ? `<span class="ladder-sec">Up next</span><div class="ladder-list">${units.slice(1).join('')}</div>` : ''}</div>`;
+  }
+  function renderObjectivesPanel(data) {
+    const objectives = Array.isArray(data) ? data : [];
+    if (!objectives.length) return '<div class="panel-empty">No current objectives.</div>';
+    return objectives.map((objective) => `<div class="panel-unit">` +
+      `<div class="panel-objective-heading"><strong>${escapeHtml(objective.title || objective.id)}</strong></div>` +
+      `<div class="panel-objective-detail">${escapeHtml(objective.description || '')}</div>` +
+      `</div>`).join('');
+  }
+  function renderPreparedEquipment(participant, entity, surface) {
+    const policy = surface?.data?.equipment;
+    if (!policy || !Array.isArray(policy.sets) || !Array.isArray(policy.weapons)) return '';
+    const inventory = Array.isArray(entity.inventory) ? entity.inventory : [];
+    const sets = entity.weapon_sets || {};
+    state.equipmentDrafts ||= new Map();
+    const rows = policy.sets.map((set) => {
+      const key = JSON.stringify([surface.id, participant.id, set.id]);
+      const saved = sets[set.id] || {};
+      const refs = entity.weapon_copy_refs?.[set.id] || {};
+      const savedMain = policy.weapons.find((item) => item.id === saved.main_hand);
+      const savedSignature = JSON.stringify([saved.main_hand || '', saved.off_hand || '', refs]);
+      const priorDraft = state.equipmentDrafts.get(key);
+      const draft = (priorDraft?.savedSignature === savedSignature ? priorDraft : null) || {
+        savedSignature,
+        main_hand: saved.main_hand || '',
+        main_copy: refs.main_hand || 1,
+        off_copy: refs.off_hand || (saved.main_hand === saved.off_hand && !savedMain?.versatile && savedMain?.hands !== 2 ? 2 : 1),
+        off_hand: saved.off_hand || (set.id === policy.shield_set ? entity.worn_shield?.inventory_item || '' : ''),
+      };
+      state.equipmentDrafts.set(key, draft);
+      const options = policy.weapons.filter((item) => inventory.includes(item.id) &&
+        (entity.inventory_quantities?.[item.id] ?? 1) > 0 && item.sets?.includes(set.id)).flatMap((item) => {
+          const quantity = entity.inventory_quantities?.[item.id] ?? 1;
+          const ledger = entity.inventory_weapon_copies?.[item.id];
+          const copies = ledger
+            ? Array.from({ length: Math.max(0, ledger.maximum - ledger.minimum + 1) }, (_, i) => ledger.minimum + i)
+              .filter((serial) => !ledger.removed.includes(serial))
+            : Array.from({ length: quantity }, (_, i) => i + 1);
+          return copies.map((serial) => ({ ...item, serial,
+            label: quantity > 1 ? `${item.label || panelIdentifierLabel(item.id)} · copy ${serial}` : item.label }));
+        });
+      const main = policy.weapons.find((item) => item.id === draft.main_hand);
+      const shields = set.id === policy.shield_set && entity.worn_shield?.inventory_item
+        ? [{ id: entity.worn_shield.inventory_item, label: policy.shield_label || 'Shield' }] : [];
+      const select = (slot, label, choices, disabled = false) =>
+        `<label class="equipment-slot-label">${escapeHtml(label)}<select class="equipment-slot" ` +
+        `data-equipment-owner="${escapeHtml(participant.id)}" data-equipment-set="${escapeHtml(set.id)}" ` +
+        `data-equipment-slot="${slot}" aria-label="${escapeHtml(participant.data?.name || participant.id)} ${escapeHtml(set.label)} ${escapeHtml(label)}" ` +
+        `${disabled ? 'disabled' : ''}><option value="">Unselected</option>` +
+        choices.map((item) => `<option value="${escapeHtml(JSON.stringify([item.id, item.serial || null]))}" ${draft[slot] === item.id && (!item.serial || draft[slot === 'main_hand' ? 'main_copy' : 'off_copy'] === item.serial) ? 'selected' : ''}>` +
+          `${escapeHtml(item.label || panelIdentifierLabel(item.id))}</option>`).join('') + '</select></label>';
+      const prepareAction = surface.actions?.find((a) => a.id === set.prepare_action);
+      const switchAction = surface.actions?.find((a) => a.id === set.switch_action);
+      const controls = [[prepareAction, policy.prepare_label || 'Equip'], [switchAction, 'Use this set']].map(([action, label]) => action
+        ? `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" ` +
+          `data-panel-action-id="${escapeHtml(action.id)}" data-panel-actor-id="${escapeHtml(participant.id)}" ` +
+          `${panelActionAvailable(surface, action, participant.id) ? '' : 'disabled'}>${escapeHtml(label)}</button>` : '').join('');
+      const offControl = main?.hands === 2
+        ? `<div class="equipment-slot-label">${escapeHtml(policy.off_hand_label || 'Off hand')}<span class="equipment-occupied">Both hands: ${escapeHtml(main.label)}</span></div>`
+        : select('off_hand', policy.off_hand_label || 'Off hand', [...shields, ...options]);
+      return `<div class="equipment-set" data-equipment-row="${escapeHtml(set.id)}"><div class="equipment-set-heading">` +
+        `<strong>${escapeHtml(set.label)}</strong>${sets.active_set === set.id ? '<span class="equipment-active">Active</span>' : ''}</div>` +
+        `<div class="equipment-slots">${select('main_hand', policy.main_hand_label || 'Main hand', options)}${offControl}</div>` +
+        `<div class="panel-unit-controls">${controls}</div></div>`;
+    });
+    return `<section class="prepared-equipment" aria-label="Prepared equipment"><h4>Equipment</h4>` +
+      `${sets.active_set ? '' : '<p class="panel-unit-meta">Choose a weapon set before attacking.</p>'}${rows.join('')}${(() => {
+        const item = policy.shield_inventory_item;
+        if (!item || !inventory.includes(item)) return '';
+        const id = entity.worn_shield ? policy.remove_shield_action : policy.wear_shield_action;
+        const action = surface.actions?.find((candidate) => candidate.id === id);
+        if (!action) return '';
+        return `<div class="equipment-shield"><span>${entity.worn_shield ? 'Shield equipped' : 'Shield carried'}</span>` +
+          `<button type="button" class="btn btn-secondary btn-sm ruleset-panel-action" data-panel-action-id="${escapeHtml(id)}" ` +
+          `data-panel-actor-id="${escapeHtml(participant.id)}" ${panelActionAvailable(surface, action, participant.id) ? '' : 'disabled'}>` +
+          `${entity.worn_shield ? 'Remove shield' : 'Equip shield'}</button></div>`;
+      })()}` +
+      `<p class="panel-unit-meta">${escapeHtml(policy.cost_note || '')}</p></section>`;
+  }
+  function inventoryEquipmentSelection(surface, action, actorId) {
+    const bindings = action.bindings || {};
+    const selection = { actor: actorId };
+    if (Object.values(bindings).includes('declared_action')) {
+      const set = surface.data?.equipment?.sets?.find((item) => item.prepare_action === action.id);
+      if (!set) return null;
+      const draft = state.equipmentDrafts?.get(JSON.stringify([surface.id, actorId, set.id]));
+      if (!draft) return null;
+      const main = surface.data.equipment.weapons.find((item) => item.id === draft.main_hand);
+      const loadout = { set_name: set.id, main_hand: draft.main_hand, off_hand: main?.hands === 2 ? '' : draft.off_hand };
+      if (draft.main_hand) loadout.main_copy = draft.main_copy;
+      if (loadout.off_hand && surface.data.equipment.weapons.some((item) => item.id === loadout.off_hand)) loadout.off_copy = draft.off_copy;
+      selection.declared_action = [loadout];
+    }
+    return selection;
+  }
+  // Custom items and older package versions fall back to the readable item id.
+  function inventoryItemLabel(id, names) {
+    if (names && Object.hasOwn(names, id) && typeof names[id] === 'string' && names[id]) return names[id];
+    const label = panelIdentifierLabel(id);
+    return /^[a-z][a-z0-9]*$/.test(label) ? label[0].toUpperCase() + label.slice(1) : label;
+  }
+  // What a carried item is doing, as data attributes a panel look can draw: held in the active weapon set's hands or
+  // worn, one of the equipment policy's weapons, or a counted stack (an id made of a count and a short unit code, such
+  // as a purse of coins). Presentation only; the chip's text is unchanged.
+  function inventoryItemMarks(item, entity, surface) {
+    const id = typeof item === 'string' ? item : item?.item_id || item?.id || '';
+    const active = entity.weapon_sets?.active_set ? entity.weapon_sets[entity.weapon_sets.active_set] : null;
+    const held = id && active && [active.main_hand, active.off_hand].includes(id) ? 'hand'
+      : id && [entity.worn_armor?.inventory_item, entity.worn_shield?.inventory_item].includes(id) ? 'worn' : '';
+    const weapon = surface?.data?.equipment?.weapons?.some?.((candidate) => candidate.id === id);
+    return (held ? ` data-inventory-held="${held}"` : '') + (weapon ? ' data-inventory-kind="weapon"' : '') +
+      (/^\d+_[a-z]{1,3}$/.test(id) ? ' data-inventory-counted=""' : '');
+  }
+  function renderInventoryPanel(data, surface) {
+    const participants = data && Array.isArray(data.participants) ? data.participants : [];
+    const entities = data && data.entities && typeof data.entities === 'object' ? data.entities : {};
+    const selected = characterInspection().id;
+    if (!selected) return characterPickerMarkup() + '<div class="panel-empty">Choose a character to inspect equipment.</div>';
+    const controlled = state.panelProjection?.player_control?.actors || [];
+    const participant = participants.find((item) => item.id === selected);
+    const knownEntity = controlled.find((item) => item.id === selected) && entities[selected];
+    if (selected && !participant && !knownEntity) return characterPickerMarkup() + '<div class="panel-empty">Selected character equipment is unavailable.</div>';
+    const displayed = selected ? [participant || { id: selected, data: { name: knownEntity.name || controlled.find((item) => item.id === selected)?.name || selected } }] : participants;
+    const owners = displayed.map((participant) => {
+      const entity = entities[participant.id] || {};
+      const inventory = Array.isArray(entity.inventory) ? entity.inventory : [];
+      const weapon = entity.weapon && typeof entity.weapon === 'object' ? entity.weapon : null;
+      const reserves = Array.isArray(entity.reserve_weapons) ? entity.reserve_weapons
+        .filter((item) => item && typeof item === 'object') : [];
+      if (!inventory.length && !weapon && !reserves.length) return '';
+      const name = participant.data && participant.data.name || participant.id;
+      // Both slots project the same carried objects that the Ruleset's switch action moves.
+      const weapons = [weapon, ...reserves].filter(Boolean).map((carried) => {
+        const weaponName = carried.label || carried.name || carried.profile || carried.id || 'Firearm';
+        const ammunition = [
+          Number.isFinite(carried.magazine?.rounds) ? `Magazine: ${carried.magazine.rounds}${Number.isFinite(carried.magazine.capacity) ? ` / ${carried.magazine.capacity}` : ''}` : '',
+          carried.chamber != null ? `Chamber: ${typeof carried.chamber === 'object' ? (carried.chamber.loaded ? 'Loaded' : 'Empty') : panelIdentifierLabel(String(carried.chamber).toLowerCase())}` : '',
+          typeof carried.location === 'string' ? panelIdentifierLabel(carried.location.toLowerCase()) : '',
+          typeof carried.owner_id === 'string' ? `Owner: ${participants.find((item) => item.id === carried.owner_id)?.data?.name || panelIdentifierLabel(carried.owner_id)}` : '',
+        ].filter(Boolean).map(escapeHtml).join(' · ');
+        const spares = Array.isArray(carried.spare_magazines)
+          ? carried.spare_magazines.filter((magazine) => Number.isFinite(magazine?.rounds)) : [];
+        return `<div class="loadout-weapon"><div class="panel-unit-meta"><strong>${escapeHtml(panelIdentifierLabel(weaponName))}</strong></div>` +
+          `<div class="panel-unit-meta">${ammunition}</div>` +
+          (spares.length ? `<div class="weapon-spares"><span>Spare magazines</span>${spares.map((magazine) =>
+            `<span class="spare-chip">${escapeHtml(magazine.rounds)}</span>`).join('')}</div>` : '') + '</div>';
+      }).join('');
+      return `<div class="panel-unit"><div class="panel-unit-heading"><strong>${escapeHtml(name)}</strong></div>` +
+        renderPreparedEquipment(participant, entity, surface) + weapons +
+        (state.panelProjection?.surfaces.filter((item) => item.renderer === 'unit_list' && item.data?.entities?.[participant.id])
+          .map((owner) => characterActionMarkup(owner, participant.id, true)).join('') || '') +
+        `<div class="panel-inventory-list">${inventory.map((item) => {
+          const id = typeof item === 'string' ? item : item?.item_id || item?.id || 'Item';
+          const label = item?.name || inventoryItemLabel(id, data?.item_names);
+          const count = typeof item === 'object' && Number.isFinite(item?.quantity) ? ` × ${item.quantity}` : '';
+          return `<span class="panel-inventory-item"${inventoryItemMarks(item, entity, surface)}>${escapeHtml(label)}${count}</span>`;
+        }).join('')}</div></div>`;
+    }).filter(Boolean);
+    return owners.join('') || '<div class="panel-empty inventory-empty">No recorded equipment yet.</div>';
+  }
+  // Inventory is a projection of committed holdings; selection never changes campaign state.
+  function renderGenericInventoryPanel(surface) {
+    const characters = surface.data?.characters || [];
+    const chosen = characterInspection().id;
+    const character = characters.find((item) => item.id === chosen);
+    if (!character) return characterPickerMarkup() + '<div class="panel-empty">Selected character inventory is unavailable.</div>';
+    const selector = characterPickerMarkup();
+    const rows = character.items.map((item) => `<div class="panel-unit">` +
+      `<div class="panel-unit-heading"><strong>${escapeHtml(item.item_id === item.name
+        ? panelIdentifierLabel(item.item_id) : item.name)}</strong>` +
+      `<span>${escapeHtml(item.quantity)}</span></div>` +
+      `<div class="panel-unit-meta">${item.kind === 'currency' ? 'Currency · ' : ''}` +
+      `${item.carried ? 'Carried' : 'Held/stored'}: ${escapeHtml(item.holder)}` +
+      `${item.owned ? '' : ` · Owner: ${escapeHtml(item.owner)}`}</div></div>`).join('');
+    return selector + (rows || '<div class="panel-empty">No recorded items or currency.</div>');
+  }
+  function renderGenericPanel(data) {
+    if (data == null) return '<div class="panel-empty">No current data.</div>';
+    if (typeof data === 'string') return `<div class="panel-objective-detail">${escapeHtml(data)}</div>`;
+    const rows = Array.isArray(data) ? data.map((value, index) => [String(index + 1), value])
+      : Object.entries(data);
+    if (!rows.length || rows.every(([, value]) => value == null || value === '')) {
+      return '<div class="panel-empty">No current status yet.</div>';
+    }
+    const displayValue = (value) => {
+      if (value == null || value === '') return 'Not available yet';
+      if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+      if (typeof value === 'object') return JSON.stringify(value);
+      return /^[A-Z][A-Z0-9_]+$/.test(String(value)) && String(value).includes('_')
+        ? panelIdentifierLabel(String(value).toLowerCase()) : panelIdentifierLabel(value);
+    };
+    return rows.map(([name, value]) => `<div class="panel-unit">` +
+      `<div class="panel-unit-heading"><strong>${escapeHtml(panelIdentifierLabel(name))}</strong></div>` +
+      `<div class="panel-unit-meta">${escapeHtml(displayValue(value))}</div></div>`).join('');
+  }
+
+  // ---- Public API ----
+  window.SylviaPanelCards = {
+    inventoryEquipmentSelection, personalResourceMarkup, renderCharacterPanel, renderEncounterPanel,
+    renderGenericInventoryPanel, renderGenericPanel, renderInventoryPanel, renderObjectivesPanel,
+    renderPartyPanel,
+  };
+})();

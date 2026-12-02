@@ -14,17 +14,20 @@
   const { updateModelSwitchButtons } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
   const {
-    askInApp, cancelCampaignOpening, gamePanels, hideConstructionPanel, openCampaign,
-    persistDisconnectedActivities, refreshSessionInputAdmission, renderBuilderSession,
-    renderRulesetPanelProjection, renderSidebarState, restoreSelectedSessionDraft,
+    askInApp, gamePanels, renderRulesetPanelProjection,
+  } = lateBound('SylviaGamePanels', [
+    'askInApp', 'gamePanels', 'renderRulesetPanelProjection',
+  ]);
+  const {
+    cancelCampaignOpening, hideConstructionPanel, openCampaign, persistDisconnectedActivities,
+    refreshSessionInputAdmission, renderBuilderSession, renderSidebarState, restoreSelectedSessionDraft,
     saveSelectedSessionDraft, stopProjectionPolling, stopStreamHeartbeat, updateChronology,
     updateLifecycleControls,
   } = lateBound('SylviaApp', [
-    'askInApp', 'cancelCampaignOpening', 'gamePanels', 'hideConstructionPanel', 'openCampaign',
-    'persistDisconnectedActivities', 'refreshSessionInputAdmission', 'renderBuilderSession',
-    'renderRulesetPanelProjection', 'renderSidebarState', 'restoreSelectedSessionDraft',
-    'saveSelectedSessionDraft', 'stopProjectionPolling', 'stopStreamHeartbeat', 'updateChronology',
-    'updateLifecycleControls',
+    'cancelCampaignOpening', 'hideConstructionPanel', 'openCampaign', 'persistDisconnectedActivities',
+    'refreshSessionInputAdmission', 'renderBuilderSession', 'renderSidebarState',
+    'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'stopProjectionPolling',
+    'stopStreamHeartbeat', 'updateChronology', 'updateLifecycleControls',
   ]);
   // ---- End of imports ----
 

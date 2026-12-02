@@ -18,4 +18,5 @@ interface Element {
   dataset: DOMStringMap;
   hidden: boolean;
   disabled: boolean;
+  focus(options?: FocusOptions): void;
 }

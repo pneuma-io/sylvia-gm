@@ -11,10 +11,11 @@
   const { refreshProviderSettings } = window.SylviaSettingsProviders;
   // Defined in scripts that load after this one: looked up when called.
   const { refreshBuilderChats } = lateBound('SylviaCampaignIndex', ['refreshBuilderChats']);
+  const { panelActionAvailable } = lateBound('SylviaGamePanels', ['panelActionAvailable']);
   const {
-    panelActionAvailable, renderBuilderSession, renderPlayerProjection,
+    renderBuilderSession, renderPlayerProjection,
   } = lateBound('SylviaApp', [
-    'panelActionAvailable', 'renderBuilderSession', 'renderPlayerProjection',
+    'renderBuilderSession', 'renderPlayerProjection',
   ]);
   // ---- End of imports ----
 
