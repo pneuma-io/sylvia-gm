@@ -70,7 +70,24 @@
       for (const member of row?.party || []) {
         const item = options.document.createElement('li');
         const classes = member.classes.map(value => `${value.id} ${value.level}`).join(', ');
-        item.textContent = `${member.name}, ${classes} (${member.role === 'player_character' ? 'your character' : 'companion'}). ${member.summary}`;
+        const part = (tag, className, text) => {
+          const element = options.document.createElement(tag);
+          element.className = className;
+          element.textContent = text;
+          return element;
+        };
+        const initials = String(member.name || '').split(/\s+/).filter(Boolean).slice(0, 2)
+          .map(word => word[0]).join('').toUpperCase();
+        const avatar = part('span', 'ready-party-avatar', initials);
+        avatar.setAttribute?.('aria-hidden', 'true');
+        const heading = part('span', 'ready-party-heading', '');
+        // The text reads as before ("Name, class 1 (your character). Summary"); the role shows as a tag.
+        heading.append(part('strong', 'ready-party-name', member.name), part('span', 'ready-party-classes', `, ${classes}`),
+          part('span', 'visually-hidden', ' ('),
+          part('span', `ready-party-role${member.role === 'player_character' ? ' ready-party-role-pc' : ''}`,
+            member.role === 'player_character' ? 'your character' : 'companion'),
+          part('span', 'visually-hidden', '). '));
+        item.append(avatar, heading, part('span', 'ready-party-summary', member.summary));
         if (member.profile) {
           const details = options.document.createElement('details');
           const heading = options.document.createElement('summary');

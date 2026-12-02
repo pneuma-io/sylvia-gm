@@ -3763,9 +3763,81 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   resize: vertical;
 }
 /* Prepared adventures: the shared app dialog shell (see App dialogs). */
-#ready-campaign-party { padding-left: 1.2rem; }
-#ready-campaign-party li { margin: .8rem 0; }
-.ready-character-profile { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The adventure pitch and its prepared party: a summary card, then one card per character. */
+#ready-campaign-dialog .ready-campaign-summary {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--brand);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  color: var(--text-narration);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ready-party { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 10px; margin: 0;
+  padding: 0; list-style: none; }
+.ready-party > li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+.ready-party-avatar {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid color-mix(in srgb, var(--brand) 55%, var(--border-color));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brand) 12%, var(--bg-primary));
+  color: var(--text-bright);
+  font: 600 13px/1 var(--font-sans);
+  letter-spacing: .04em;
+}
+.ready-party-heading { min-width: 0; color: var(--text-dim); font-size: 12px; }
+.ready-party-name { color: var(--text-bright); font-size: 14px; font-weight: 600; }
+.ready-party-classes { text-transform: capitalize; }
+.ready-party-role { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px;
+  background: var(--bg-primary); color: var(--text-dim); font-size: 11px; line-height: 18px; }
+.ready-party-role-pc { background: var(--ally-soft); color: var(--ally); }
+.ready-party-summary { grid-column: 2; margin-top: 4px; color: var(--text-dim); font-size: 12.5px; line-height: 1.5; }
+.ready-party > li > details { grid-column: 2; margin-top: 8px; }
+.ready-party > li > details > summary { width: fit-content; color: var(--accent-primary-bright); font-size: 12px; cursor: pointer; }
+.ready-party > li > details[open] { grid-column: 1 / -1; }
+.ready-character-profile { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto;
+  margin-top: 8px !important; padding: 10px 12px; border-radius: 8px; background: var(--bg-primary); }
+dialog.app-dialog .dialog-note {
+  position: relative;
+  padding: 9px 12px 9px 34px;
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+  font-size: 12.5px;
+}
+dialog.app-dialog .dialog-note::before {
+  content: 'i';
+  position: absolute;
+  top: 10px;
+  left: 11px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--brand);
+  font: 600 10px/1 var(--font-sans);
+}
+#ready-campaign-dialog .dialog-note + .dialog-note { margin-top: 6px; }
+#ready-campaign-status { color: var(--text-narration); }
 .ready-campaign-actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; margin-top: 1rem; }
 
 /* Start settings: the model, effort and speed a new chat begins with (shell: App dialogs). */
