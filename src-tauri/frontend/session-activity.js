@@ -9,7 +9,7 @@
   const {
     finishSessionActivity, persistDisconnectedActivities, startProjectionPolling, startStreamHeartbeat,
     stopProjectionPolling, stopStreamHeartbeat,
-  } = lateBound('SylviaApp', [
+  } = lateBound('SylviaPlayLoop', [
     'finishSessionActivity', 'persistDisconnectedActivities', 'startProjectionPolling',
     'startStreamHeartbeat', 'stopProjectionPolling', 'stopStreamHeartbeat',
   ]);

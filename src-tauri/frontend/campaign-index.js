@@ -31,12 +31,13 @@
     'refreshSessionInputAdmission',
   ]);
   const {
-    persistDisconnectedActivities, renderSidebarState, restoreSelectedSessionDraft,
-    saveSelectedSessionDraft, stopProjectionPolling, stopStreamHeartbeat,
-  } = lateBound('SylviaApp', [
-    'persistDisconnectedActivities', 'renderSidebarState', 'restoreSelectedSessionDraft',
-    'saveSelectedSessionDraft', 'stopProjectionPolling', 'stopStreamHeartbeat',
+    persistDisconnectedActivities, restoreSelectedSessionDraft, saveSelectedSessionDraft,
+    stopProjectionPolling, stopStreamHeartbeat,
+  } = lateBound('SylviaPlayLoop', [
+    'persistDisconnectedActivities', 'restoreSelectedSessionDraft', 'saveSelectedSessionDraft',
+    'stopProjectionPolling', 'stopStreamHeartbeat',
   ]);
+  const { renderSidebarState } = lateBound('SylviaApp', ['renderSidebarState']);
   // ---- End of imports ----
 
   function showSessionView() {

@@ -22,17 +22,14 @@ const SylviaGMFrontend = (() => {
   'use strict';
 
   // ---- Imports ----
-  const { DISCONNECTED_STREAM_KEY, controllers, state } = window.SylviaState;
+  const { controllers, state } = window.SylviaState;
   const {
-    $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, ownerErrorText,
-    renderNarrationMarkdown,
+    $, friendlyCommandError, narrationProjectionIdentity, ownerErrorText, renderNarrationMarkdown,
   } = window.SylviaDom;
   const {
-    activityIsWorking, anySessionIsWorking, beginSessionActivity, currentActivity,
-    ensureSessionActivity, selectedActivity, selectedActivityMatches, selectedSessionIsWorking,
-    selectedStatus, setInlineStatus, setWebResearchPermission, webResearchPermission,
+    anySessionIsWorking, setInlineStatus, setWebResearchPermission, webResearchPermission,
   } = window.SylviaSessionActivity;
-  const { composerTextReplaced, currentDictation, initDictation } = window.SylviaDictationControls;
+  const { initDictation } = window.SylviaDictationControls;
   const {
     beginModelConnection, chatgptAccountSnapshot, clearStaleDiscoveredProviderCapacity, closeSettings,
     continueModelConnection, copyVisibleAdminAudit, detectLocalProviders,
@@ -59,29 +56,24 @@ const SylviaGMFrontend = (() => {
     updateRulesetCompareButton,
   } = window.SylviaRulesetBrowser;
   const {
-    campaignOpenSession, concisePackageLabel, openBuilderChat, recentCampaign, refreshBuilderChats,
-    refreshCampaignIndex, refreshNavigationIndexes, renderBuilderChatRail, renderHome, showHome,
-    updateCampaignSetupControl,
+    campaignOpenSession, concisePackageLabel, openBuilderChat, recentCampaign, refreshCampaignIndex,
+    refreshNavigationIndexes, renderBuilderChatRail, showHome,
   } = window.SylviaCampaignIndex;
   const {
-    ACTION_QUEUE_PANEL_ID, gamePanels, panelLayout, panelWindowBridge, publishPanelWorkspace,
-    savePanelLayout,
+    ACTION_QUEUE_PANEL_ID, gamePanels, panelLayout, panelWindowBridge, savePanelLayout,
   } = window.SylviaGamePanels;
-  const { sequenceLanes } = window.SylviaActionQueue;
   const { openCampaign } = window.SylviaSessionView;
   const { toolResultMarkup } = window.SylviaResultCards;
   const {
-    groupedAgentActivity, narrationNoticeKey, narrationNotices, renderBuilderSession,
-    renderPlayerProjection, withActMarkers, withCampaignEnding,
+    groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding,
   } = window.SylviaSessionRender;
   const {
     adaptSelectedCharacterProfile, advanceConstructionInterview, currentConstructionStepId,
     deleteReusableLibraryEntry, deleteSelectedReusablePlan, exportSelectedCampaignPlan,
-    hideConstructionPanel, initStarterCharacterControls, latestCampaignInterviewState,
-    persistSelectedPendingParty, renderCharacterProfiles, reselectCampaignParty,
-    resolveCampaignCreationOptions, resumeGuidedCampaignDraft, retreatConstructionInterview,
-    returnCreationSubflow, saveReusableCampaignPlan, savedPlanCopyLabel, showConstructionPanel,
-    startCreationSubflow, updateCampaignPartyActionAvailability, updateCharacterProfileControls,
+    initStarterCharacterControls, latestCampaignInterviewState, persistSelectedPendingParty,
+    reselectCampaignParty, resolveCampaignCreationOptions, retreatConstructionInterview,
+    saveReusableCampaignPlan, showConstructionPanel, startCreationSubflow,
+    updateCampaignPartyActionAvailability, updateCharacterProfileControls,
     updateConstructionCompatibility, updateConstructionMode, updateConstructionPlans,
     updateReusableLibraryDeleteControls,
   } = window.SylviaCampaignConstruction;
@@ -89,11 +81,17 @@ const SylviaGMFrontend = (() => {
     appendCampaignSequel, archiveSelectedCampaign, attachBuilderSources, authorCampaignSequel,
     beginConstruction, createNoRulesCampaign, exportSelectedCampaign, finalizeSelectedConstruction,
     openCampaignSequel, openReadyCampaign, previewCampaignSequel, purgeSelectedCampaign,
-    recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation,
-    refreshSessionInputAdmission, renameSelectedCampaign, resetSequelReview, restoreSelectedCampaign,
-    resumeSelectedSession, selectedIndexEntry, selectedSessionEntry, startBuilderChat,
-    startCampaignBuilder, stopSelectedSession, trashSelectedCampaign,
+    recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation, renameSelectedCampaign,
+    resetSequelReview, restoreSelectedCampaign, resumeSelectedSession, selectedIndexEntry,
+    startBuilderChat, startCampaignBuilder, stopSelectedSession, trashSelectedCampaign,
   } = window.SylviaCampaignActions;
+  const {
+    clearAcceptedInput, finishSessionActivity, persistDisconnectedActivities, reconnect,
+    refreshActivityControls, renderActivityIndexes, renderResponseBlocks, respondToPlayerAction,
+    restoreDisconnectedStream, restoreSelectedSessionDraft, retry, saveSelectedSessionDraft,
+    setBrowserVisibility, signalActiveStreamDisconnect, startProjectionPolling, startStreamHeartbeat,
+    stop, stopProjectionPolling, stopStreamHeartbeat, submitInput,
+  } = window.SylviaPlayLoop;
   // ---- End of imports ----
 
   document.addEventListener('pointerdown', () => {
@@ -796,622 +794,6 @@ const SylviaGMFrontend = (() => {
     });
   }
 
-  // ---- Submit player input through the configured canonical session loop ----
-  function saveSelectedSessionDraft() {
-    const input = $('player-input');
-    if (!input || !state.activeSessionId) return;
-    const oocText = state.activeSessionRole === 'dm' ? $('ooc-input').value : '';
-    if (input.value || oocText || $('ooc-note').open) {
-      state.sessionDrafts.set(state.activeSessionId, {
-        text: input.value, oocText, oocOpen: $('ooc-note').open,
-      });
-    }
-    else state.sessionDrafts.delete(state.activeSessionId);
-    state.desktopDrafts?.changed();
-  }
-
-  function restoreSelectedSessionDraft() {
-    composerTextReplaced();
-    const input = $('player-input');
-    if (!input) return;
-    const draft = state.sessionDrafts.get(state.activeSessionId) || {};
-    input.value = draft.text || '';
-    $('ooc-input').value = draft.oocText || '';
-    $('ooc-note').open = Boolean(draft.oocOpen);
-  }
-
-  // Clear only the accepted session's draft; navigating to another chat must not erase its text.
-  function clearAcceptedInput(activity) {
-    const submitted = activity && activity.pendingInput;
-    if (!submitted || !currentActivity(activity)) return;
-    const saved = state.sessionDrafts.get(submitted.sessionId);
-    if (saved && saved.text === submitted.text && saved.oocText === submitted.oocText) {
-      state.sessionDrafts.delete(submitted.sessionId);
-      state.desktopDrafts?.changed();
-    }
-    if (state.activeSessionId === submitted.sessionId &&
-        $('player-input').value === submitted.text && $('ooc-input').value === submitted.oocText) {
-      $('player-input').value = '';
-      $('ooc-input').value = '';
-      $('ooc-note').open = false;
-    }
-    activity.pendingInput = null;
-  }
-
-  // Render only owner-projected block kinds and labels; model HTML and image paths are not UI.
-  function renderResponseBlocks(blocks, fallbackText) {
-    if (!Array.isArray(blocks) || !blocks.length) {
-      return `<div class="story-text">${renderNarrationMarkdown(fallbackText)}</div>`;
-    }
-    return blocks.map((block) => {
-      if (block.kind === 'npc_dialogue') {
-        return `<section class="response-block npc-dialogue" aria-label="NPC dialogue">` +
-          `<div class="response-label">${escapeHtml(block.speaker_label || 'Unknown speaker')}</div>` +
-          `<div class="story-text">${renderNarrationMarkdown(block.text || '')}</div></section>`;
-      }
-      if (block.kind === 'ooc') {
-        return `<section class="response-block ooc-message" aria-label="Out of character">` +
-          `<div class="response-label">OOC · Sylvia</div>` +
-          `<div class="story-text">${escapeHtml(block.text || '')}</div></section>`;
-      }
-      return `<div class="response-block story-text">${renderNarrationMarkdown(block.text || '')}</div>`;
-    }).join('');
-  }
-
-  function modelChoiceFromReference(reference) {
-    const folded = reference.toLowerCase();
-    const matches = state.modelChoices.map((choice, index) => {
-      const prefix = String(choice.provider_id || '').replaceAll('_', '-') + '/';
-      const upstream = String(choice.model_id || '').startsWith(prefix)
-        ? String(choice.model_id).slice(prefix.length)
-        : String(choice.model_id || '');
-      const names = [choice.model_id, choice.model_name, upstream]
-        .filter(Boolean).map((value) => String(value).toLowerCase());
-      return names.includes(folded) ? { choice, index } : null;
-    }).filter(Boolean);
-    return matches.length === 1 ? matches[0] : null;
-  }
-
-  async function handleModelSlashCommand(text) {
-    const parts = text.split(/\s+/).filter(Boolean);
-    if (!parts.length || parts[0].toLowerCase() !== '/model') return false;
-    if (selectedSessionIsWorking()) {
-      setInlineStatus('Stop or finish the current model turn first');
-      return true;
-    }
-    const flags = parts.slice(1).filter((part) => part.startsWith('--'));
-    const references = parts.slice(1).filter((part) => !part.startsWith('--'));
-    if (flags.length > 1 || references.length > 1 || parts.length > 3) {
-      setInlineStatus('Use /model [model] [--global]');
-      return true;
-    }
-    let mode = 'current';
-    if (flags[0] === '--global') mode = 'global';
-    else if (flags.length) {
-      setInlineStatus('The supported model mode is --global');
-      return true;
-    }
-    if (!references.length) {
-      state.pendingModelMode = mode;
-      openSettings('models');
-      $('model-status').textContent = mode === 'global'
-          ? 'Choose a model, then select Switch chat & default.'
-          : 'Choose a model, then select Switch this chat.';
-      return true;
-    }
-    const match = modelChoiceFromReference(references[0]);
-    if (!match) {
-      state.pendingModelMode = mode;
-      openSettings('models');
-      $('model-status').textContent = 'That model is unavailable or ambiguous. Choose it here.';
-      return true;
-    }
-    $('chat-model-choice').value = String(match.index);
-    await switchSelectedSessionModel(mode);
-    setInlineStatus('Session model switched');
-    return true;
-  }
-
-  async function respondToPlayerAction(campaignId, sessionId, actionId) {
-    // Main already schedules the response after a forwarded action commits.
-    if (window.__sylviaPanelContext) return;
-    if (!sessionId || !state.bridge.campaign_panels) return;
-    try {
-      const projection = await state.bridge.campaign_panels(campaignId);
-      const offer = projection?.response_action;
-      if (!offer?.automatic || !offer.available || offer.action_id !== actionId ||
-          (offer.session_id && offer.session_id !== sessionId)) return;
-      await submitInput('', { playerAction: { campaignId, sessionId, actionId, automatic: true } });
-    } catch (error) {
-      selectedStatus(state.sessionActivities.get(sessionId),
-        friendlyCommandError('Action saved; Sylvia’s response could not start', error));
-    }
-  }
-
-  async function submitInput(text, {
-    builderStart = false, builderSessionId = null, playerAction = null, campaignEndingChoice = null,
-    builderQuestionAnswers = null,
-  } = {}) {
-    if (builderSessionId && !builderStart) return;
-    const sessionId = playerAction?.sessionId || builderSessionId || state.activeSessionId;
-    if (state.deletingBuilderChats.has(sessionId)) return;
-    const sessionRole = playerAction ? 'dm' : builderSessionId ? 'builder' : state.activeSessionRole;
-    const campaignId = playerAction?.campaignId || (builderSessionId ? null : state.activeCampaignId);
-    const queueLane = sequenceLanes.get(JSON.stringify([campaignId, sessionId]));
-    if (!playerAction && sessionRole === 'dm' && queueLane?.pending) {
-      setInlineStatus('Wait for the queued actions to finish saving or executing, then send your message.');
-      return;
-    }
-    const compact = text.trim() === '/compact' && !playerAction && !builderStart;
-    const oocText = !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm' ? $('ooc-input').value : '';
-    if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId) return;
-    if (!state.bridge || !state.bridge.submit_session_input) {
-      setInlineStatus('Model session configuration required');
-      return;
-    }
-    if (!oocText.trim() && /^\/model(?:\s|$)/i.test(text.trim())) {
-      if (await handleModelSlashCommand(text.trim()) && state.activeSessionId === sessionId &&
-          $('player-input').value === text) {
-        $('player-input').value = '';
-        saveSelectedSessionDraft();
-      }
-      return;
-    }
-    let activity = ensureSessionActivity({ sessionId, sessionRole, campaignId });
-    if (compact && activityIsWorking(activity)) {
-      selectedStatus(activity, 'Finish or stop the current model turn before compacting');
-      return;
-    }
-    if (activityIsWorking(activity) && sessionRole === 'builder') {
-      if (builderQuestionAnswers) return;
-      if (!state.bridge.steer_session || activity.stopRequestedAttemptId || !text.trim()) return;
-      if (selectedActivityMatches(activity)) {
-        currentDictation()?.cancel('', { announce: false });
-      }
-      saveSelectedSessionDraft();
-      try {
-        await state.bridge.steer_session(sessionId, 'steering-' + crypto.randomUUID(), text.trim());
-        if (!currentActivity(activity)) return;
-        const saved = state.sessionDrafts.get(sessionId);
-        if (saved && saved.text === text) {
-          state.sessionDrafts.delete(sessionId);
-          state.desktopDrafts?.changed();
-        }
-        if (selectedActivityMatches(activity) && $('player-input').value === text) {
-          $('player-input').value = '';
-        }
-        selectedStatus(activity, 'Steering accepted…');
-        if (selectedActivityMatches(activity)) await renderBuilderSession(sessionId);
-      } catch (e) {
-        selectedStatus(activity, 'Steering rejected');
-      }
-      return;
-    }
-    if (activityIsWorking(activity)) {
-      selectedStatus(activity, 'Stop or finish the current model turn first');
-      return;
-    }
-    const campaign = state.campaigns.find((entry) => entry.campaign_id === campaignId);
-    if (!compact && sessionRole !== 'builder' && (!campaign || !campaign.turn_id ||
-        (activity.retryBasis && (!activity.retryBasis.can_redirect || playerAction || campaignEndingChoice)))) {
-      selectedStatus(activity, activity.retryBasis ? 'Retry or resolve the interrupted turn first' : 'No active turn');
-      return;
-    }
-    const command = {
-      session_id: sessionId,
-      turn_id: campaign ? campaign.turn_id : null,
-      attempt_id: 'attempt-' + crypto.randomUUID(),
-      message_id: 'message-' + crypto.randomUUID(),
-      user_text: text,
-      ooc_text: oocText.trim() ? oocText : null,
-      allow_public_web: !builderStart && sessionRole === 'builder' && webResearchPermission(),
-      builder_start: builderStart,
-      player_action_id: playerAction?.actionId || null,
-      automatic_response: Boolean(playerAction?.automatic),
-      campaign_ending_choice: campaignEndingChoice,
-      ...(builderQuestionAnswers ? { builder_question_answers: builderQuestionAnswers } : {}),
-      redirect_interruption_id: !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
-        ? activity.retryBasis?.interruption_id || null : null,
-    };
-    if (!playerAction && !builderStart && !campaignEndingChoice && !compact && state.activeSessionId === sessionId) {
-      currentDictation()?.cancel('', { announce: false });
-    }
-    if (state.activeSessionId === sessionId) {
-      setWebResearchPermission(false);
-      saveSelectedSessionDraft();
-    }
-    activity = beginSessionActivity(activity, command.attempt_id);
-    activity.contextCompaction = compact;
-    activity.ownerId = compact || sessionRole === 'builder' ? sessionId : campaignId;
-    activity.pendingInput = playerAction || compact || campaignEndingChoice || builderQuestionAnswers
-      ? null : { sessionId, messageId: command.message_id, text, oocText };
-    refreshActivityControls(activity);
-    selectedStatus(activity, compact ? 'Compacting context · saved conversation is kept' : 'Streaming…');
-    renderActivityIndexes();
-    startProjectionPolling(activity);
-    try {
-      const submission = state.bridge.submit_session_input(command);
-      activity.submissionSettled = submission.catch(() => {});
-      startStreamHeartbeat(activity, true);
-      const result = await submission;
-      if (!currentActivity(activity)) return;
-      clearAcceptedInput(activity);
-      if (!playerAction && !compact && !campaignEndingChoice && !builderQuestionAnswers) {
-        controllers.tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
-      }
-      const stopped = activity.stopRequestedAttemptId === command.attempt_id;
-      const interrupted = result && (result.interruption || result.status === 'interrupted');
-      finishSessionActivity(activity, stopped ? 'stopped' : interrupted ? 'interrupted' : 'completed',
-        stopped ? 'Stopped' : interrupted ? 'Generation was interrupted' :
-          compact ? 'Context compacted · saved conversation is kept' : 'Completed');
-    } catch (e) {
-      const stopped = activity.stopRequestedAttemptId === command.attempt_id;
-      // The action was already committed; only its narration request failed or went unconfirmed.
-      const uncertain = e?.code === 'outcome_unknown';
-      if (playerAction && !stopped) narrationNotices.set(narrationNoticeKey(sessionId, playerAction.actionId),
-        // The desktop bridge rejects with "owner_code: message"; show only the owner's words.
-        { uncertain, reason: String(e?.message || e || '').replace(/^Error:\s*/, '')
-          .replace(/^[a-z]+(?:_[a-z]+)+:\s+/, '').trim() });
-      if (currentActivity(activity)) {
-        finishSessionActivity(activity, stopped ? 'stopped' : 'interrupted',
-          stopped ? 'Stopped' : playerAction
-            ? (uncertain ? 'Narration request unconfirmed · the saved action was not repeated'
-              : 'Narration unavailable · the saved action was not repeated')
-            : friendlyCommandError('Session request failed', e));
-      }
-    } finally {
-      stopStreamHeartbeat(activity);
-      stopProjectionPolling(activity);
-      if (currentActivity(activity)) {
-        // A lost reply can still be confirmed by this or a later saved-history paint.
-        try {
-          if (selectedActivityMatches(activity)) await renderPlayerProjection(campaignId, sessionId);
-          if (sessionRole === 'builder' && !campaignId) await refreshBuilderChats();
-          else await refreshCampaignIndex();
-        } catch (e) { /* A failed final paint does not change the request result. */ }
-        refreshActivityControls(activity);
-        renderActivityIndexes();
-      }
-    }
-  }
-
-  function renderActivityIndexes() {
-    renderBuilderChatRail();
-    renderSidebarState();
-    renderHome();
-  }
-
-  function refreshActivityControls(activity) {
-    if (!selectedActivityMatches(activity)) return;
-    publishPanelWorkspace();
-    const canSubmit = refreshSessionInputAdmission();
-    updateModelSwitchButtons();
-    updateCampaignSetupControl();
-    const builderAvailable = canSubmit && activity.sessionRole === 'builder' &&
-      !activityIsWorking(activity);
-    $('attach-builder-sources-btn').disabled = !builderAvailable;
-    $('allow-public-web').disabled = !builderAvailable;
-  }
-
-  function finishSessionActivity(activity, phase, label) {
-    if (!currentActivity(activity)) return;
-    if (state.displayHistory?.sessionId === activity.sessionId) state.displayHistory.generation++;
-    activity.phase = phase;
-    activity.terminalLabel = label;
-    activity.restored = false;
-    activity.attachmentGeneration = null;
-    stopStreamHeartbeat(activity);
-    stopProjectionPolling(activity);
-    activity.contextCompaction = false;
-    activity.ownerId = activity.sessionRole === 'builder' ? activity.sessionId : activity.campaignId;
-    persistDisconnectedActivities();
-    selectedStatus(activity, phase === 'completed' ? '' : label);
-    refreshActivityControls(activity);
-    renderActivityIndexes();
-  }
-
-  // ---- Live streaming projection: read-only owner polling while pending ----
-  function startProjectionPolling(activity) {
-    if (!activity) return;
-    stopProjectionPolling(activity);
-    const poll = async () => {
-      if (!activityIsWorking(activity) || !currentActivity(activity) || activity.projectionPollBusy) return;
-      activity.projectionPollBusy = true;
-      try {
-        if (activity.restored && activity.attemptId) {
-          const statusMethod = activity.sessionRole === 'builder' || activity.contextCompaction
-            ? state.bridge.provider_stream_status : state.bridge.narration_attempt_status;
-          if (statusMethod) {
-            const attempt = await statusMethod(activity.ownerId, activity.attemptId);
-            if (!currentActivity(activity) || !activityIsWorking(activity)) return;
-            const terminal = {
-              completed: ['completed', 'Completed'],
-              cancelled: ['stopped', 'Stopped'],
-              stopped: ['stopped', 'Stopped'],
-              interrupted: ['interrupted', 'Generation was interrupted'],
-              failed: ['interrupted', 'Generation was interrupted'],
-              unavailable: ['interrupted', 'Previous generation could not be restored · Saved work retained'],
-            }[attempt.status];
-            if (terminal) finishSessionActivity(activity, ...terminal);
-            else if (attempt.status === 'disconnected') {
-              await reconnect(activity.attemptId, activity.acknowledgedSequence,
-                activity.attachmentGeneration, activity);
-            }
-          }
-        }
-        if (selectedActivityMatches(activity)) {
-          await renderPlayerProjection(activity.campaignId, activity.sessionId);
-          refreshActivityControls(activity);
-        }
-      } catch (e) {
-        // Failed observation leaves the attempt attached; the next poll can recover.
-      } finally {
-        activity.projectionPollBusy = false;
-      }
-    };
-    activity.projectionTimer = setInterval(() => { void poll(); }, 500);
-    void poll();
-  }
-
-  function stopProjectionPolling(activity = selectedActivity()) {
-    if (!activity) return;
-    if (activity.projectionTimer != null) clearInterval(activity.projectionTimer);
-    activity.projectionTimer = null;
-    activity.projectionPollBusy = false;
-  }
-
-  function startStreamHeartbeat(activity, immediate = false) {
-    if (!activity) return;
-    stopStreamHeartbeat(activity);
-    if (!state.bridge || !activity.attemptId || !activity.ownerId) return;
-    const heartbeatMethod = activity.sessionRole === 'builder' || activity.contextCompaction
-      ? state.bridge.provider_stream_heartbeat
-      : state.bridge.stream_heartbeat;
-    if (!heartbeatMethod) return;
-    const heartbeat = async () => {
-      if (!activityIsWorking(activity) || activity.heartbeatBusy ||
-          state.sessionActivities.get(activity.sessionId) !== activity) return;
-      activity.heartbeatBusy = true;
-      try {
-        const lease = await heartbeatMethod(
-          activity.ownerId,
-          activity.attemptId,
-          activity.attachmentGeneration
-        );
-        if (state.sessionActivities.get(activity.sessionId) === activity &&
-            lease && Number.isSafeInteger(lease.attachment_generation)) {
-          activity.attachmentGeneration = lease.attachment_generation;
-          persistDisconnectedActivities();
-        }
-      } catch (e) {
-        // Initial attachment may still be pending. Reclaim an established connection
-        // during its disconnect grace so a delayed heartbeat does not stop live work.
-        if (currentActivity(activity) && activityIsWorking(activity) &&
-            Number.isSafeInteger(activity.attachmentGeneration)) {
-          await reconnect(activity.attemptId, activity.acknowledgedSequence,
-            activity.attachmentGeneration, activity);
-        }
-      } finally {
-        activity.heartbeatBusy = false;
-      }
-    };
-    activity.heartbeatTimer = setInterval(() => { void heartbeat(); }, 2000);
-    if (immediate) void heartbeat();
-  }
-
-  function stopStreamHeartbeat(activity = selectedActivity()) {
-    if (!activity) return;
-    if (activity.heartbeatTimer != null) clearInterval(activity.heartbeatTimer);
-    activity.heartbeatTimer = null;
-    activity.heartbeatBusy = false;
-  }
-
-  // ---- Stop: interrupt the narration through authority command ----
-  async function stop() {
-    const activity = selectedActivity();
-    if (!state.bridge || !activityIsWorking(activity) || !activity.ownerId ||
-        !activity.attemptId || activity.stopRequestedAttemptId) return;
-    const interrupt = activity.sessionRole === 'builder' || activity.contextCompaction
-      ? state.bridge.interrupt_provider_stream : state.bridge.interrupt_stream;
-    if (!interrupt) return;
-    activity.stopRequestedAttemptId = activity.attemptId;
-    refreshActivityControls(activity);
-    selectedStatus(activity, 'Stopping…');
-    try {
-      await interrupt(activity.ownerId, activity.attemptId);
-      // Admission reopens only after the cancelled request releases its owner session.
-      if (activity.submissionSettled) await activity.submissionSettled;
-      finishSessionActivity(activity, 'stopped', 'Stopped');
-      if (selectedActivityMatches(activity)) {
-        await renderPlayerProjection(activity.campaignId, activity.sessionId);
-        refreshActivityControls(activity);
-      }
-    } catch (e) {
-      activity.stopRequestedAttemptId = null;
-      selectedStatus(activity, 'Stop failed');
-      refreshActivityControls(activity);
-    }
-  }
-
-  // ---- Manual Retry: configured provider, narration only, no automatic fallback ----
-  async function retry() {
-    if (!state.bridge || !state.bridge.manual_retry_session || state.activeSessionRole !== 'dm') return;
-    const campaignId = state.activeCampaignId;
-    const sessionId = state.activeSessionId;
-    if (!campaignId || !sessionId) return;
-    let activity = ensureSessionActivity({ sessionId, sessionRole: 'dm', campaignId });
-    if (activityIsWorking(activity)) {
-      selectedStatus(activity, 'Stop or finish the current model turn first');
-      return;
-    }
-    let interruption = activity.retryBasis;
-    if ((!interruption || !interruption.interruption_id) && activity.interruptedAttemptId) {
-      try {
-        interruption = await state.bridge.retryable_interruption(campaignId, activity.interruptedAttemptId);
-      } catch (e) { interruption = null; }
-      if (!currentActivity(activity) || activityIsWorking(activity)) return;
-    }
-    if (!interruption || !interruption.interruption_id) {
-      selectedStatus(activity, 'No retry basis');
-      return;
-    }
-    const retryId = interruption.resolving_retry_id || ('retry-' + crypto.randomUUID());
-    activity = beginSessionActivity(activity, retryId);
-    activity.activityPhase = 'retrying';
-    refreshActivityControls(activity);
-    selectedStatus(activity, 'Retry streaming…');
-    renderActivityIndexes();
-    startProjectionPolling(activity);
-    try {
-      const submission = state.bridge.manual_retry_session(sessionId, interruption.interruption_id, retryId);
-      activity.submissionSettled = submission.catch(() => {});
-      startStreamHeartbeat(activity, true);
-      await submission;
-      if (!currentActivity(activity)) return;
-      activity.retryBasis = null;
-      activity.interruptedAttemptId = null;
-      finishSessionActivity(activity, 'completed', 'Completed');
-    } catch (e) {
-      let nextBasis = null;
-      try { nextBasis = await state.bridge.retryable_interruption(campaignId, retryId); }
-      catch (basisError) { /* Keep the last known basis until the next projection. */ }
-      if (!currentActivity(activity)) return;
-      activity.retryBasis = nextBasis || activity.retryBasis;
-      activity.interruptedAttemptId = nextBasis ? retryId : activity.interruptedAttemptId;
-      const stopped = activity.stopRequestedAttemptId === retryId;
-      finishSessionActivity(activity, stopped ? 'stopped' : 'interrupted',
-        nextBasis ? 'Retry interrupted · Retry available' : stopped ? 'Stopped' : 'Retry rejected');
-    } finally {
-      stopStreamHeartbeat(activity);
-      stopProjectionPolling(activity);
-      if (selectedActivityMatches(activity)) {
-        await renderPlayerProjection(campaignId, sessionId);
-        refreshActivityControls(activity);
-      }
-    }
-  }
-
-  // ---- Reconnect/replay (G-RECOVER) through authority command ----
-  // Transport hints contain identities only. The owner decides whether an attempt is still running.
-  function persistDisconnectedActivities() {
-    const streams = [...state.sessionActivities.values()].filter(activityIsWorking).map((activity) => ({
-      campaign_id: activity.campaignId,
-      session_id: activity.sessionId,
-      session_role: activity.sessionRole,
-      context_compaction: Boolean(activity.contextCompaction),
-      stream_owner_id: activity.ownerId,
-      attempt_id: activity.attemptId,
-      acknowledged_sequence: activity.acknowledgedSequence || 0,
-      attachment_generation: activity.attachmentGeneration,
-    }));
-    try {
-      if (streams.length) sessionStorage.setItem(DISCONNECTED_STREAM_KEY, JSON.stringify({ version: 2, streams }));
-      else sessionStorage.removeItem(DISCONNECTED_STREAM_KEY);
-    } catch (e) { /* Best-effort transport metadata; saved conversations belong to the owner. */ }
-  }
-
-  function signalActiveStreamDisconnect() {
-    persistDisconnectedActivities();
-    for (const activity of state.sessionActivities.values()) {
-      if (!activityIsWorking(activity)) continue;
-      stopStreamHeartbeat(activity);
-      stopProjectionPolling(activity);
-      const disconnect = activity.sessionRole === 'builder' || activity.contextCompaction
-        ? state.bridge && state.bridge.disconnect_provider_stream
-        : state.bridge && state.bridge.disconnect_stream;
-      if (disconnect && (activity.sessionRole === 'builder' || activity.contextCompaction ||
-          Number.isSafeInteger(activity.attachmentGeneration))) {
-        void disconnect(activity.ownerId, activity.attemptId, activity.attachmentGeneration).catch(() => {});
-      }
-    }
-  }
-
-  let browserVisibilityGeneration = 0;
-  async function setBrowserVisibility(visible) {
-    if (!window.__sylviaBrowserInvoke || window.SylviaWebUI?.isStopped()) return;
-    const generation = ++browserVisibilityGeneration;
-    if (!visible) {
-      saveSelectedSessionDraft();
-      signalActiveStreamDisconnect();
-      await state.desktopDrafts?.flush();
-      return;
-    }
-    const working = [...state.sessionActivities.values()].filter(activityIsWorking);
-    await Promise.all(working.map(async (activity) => {
-      await reconnect(activity.attemptId, activity.acknowledgedSequence,
-        activity.attachmentGeneration, activity);
-      if (document.hidden) {
-        // A reconnect can finish after the background notification. Release its
-        // newly attached lease too, using the owner's updated generation.
-        signalActiveStreamDisconnect();
-        return;
-      }
-      if (generation !== browserVisibilityGeneration || document.hidden ||
-          !currentActivity(activity) || !activityIsWorking(activity)) return;
-      startStreamHeartbeat(activity, true);
-      startProjectionPolling(activity);
-    }));
-  }
-
-  async function restoreDisconnectedStream() {
-    let saved;
-    try { saved = JSON.parse(sessionStorage.getItem(DISCONNECTED_STREAM_KEY) || 'null'); }
-    catch (e) { sessionStorage.removeItem(DISCONNECTED_STREAM_KEY); return; }
-    const streams = saved && saved.version === 2 ? saved.streams : saved ? [saved] : [];
-    if (!Array.isArray(streams)) { sessionStorage.removeItem(DISCONNECTED_STREAM_KEY); return; }
-    const restored = [];
-    for (const hint of streams) {
-      if (!hint || typeof hint.session_id !== 'string' || typeof hint.attempt_id !== 'string' ||
-          (hint.attachment_generation != null && !Number.isSafeInteger(hint.attachment_generation))) continue;
-      const campaign = state.campaigns.find((entry) => entry.campaign_id === hint.campaign_id);
-      const session = campaign
-        ? (campaign.sessions || []).find((entry) => entry.session_id === hint.session_id)
-        : !hint.campaign_id && state.builderChats.find(
-          (entry) => entry.session && entry.session.session_id === hint.session_id)?.session;
-      if (!session || !['builder', 'dm'].includes(session.role)) continue;
-      const previous = ensureSessionActivity({
-        sessionId: session.session_id, sessionRole: session.role, campaignId: campaign?.campaign_id || null,
-      });
-      if (activityIsWorking(previous)) continue;
-      // Restore all identities before saving the combined set or awaiting a single reconnect.
-      const activity = {
-        ...previous, attemptId: hint.attempt_id, phase: 'working', restored: true,
-        contextCompaction: Boolean(hint.context_compaction),
-        acknowledgedSequence: Number(hint.acknowledged_sequence) || 0,
-        attachmentGeneration: hint.attachment_generation ?? null,
-      };
-      state.sessionActivities.set(activity.sessionId, activity);
-      restored.push(activity);
-    }
-    persistDisconnectedActivities();
-    await Promise.all(restored.map(async (activity) => {
-      await reconnect(activity.attemptId, activity.acknowledgedSequence, activity.attachmentGeneration, activity);
-      if (!currentActivity(activity) || !activityIsWorking(activity)) return;
-      startStreamHeartbeat(activity, true);
-      startProjectionPolling(activity);
-    }));
-    renderActivityIndexes();
-  }
-
-  async function reconnect(attemptId, acknowledgedSequence, attachmentGeneration, activity = selectedActivity()) {
-    if (!state.bridge || !currentActivity(activity) || activity.attemptId !== attemptId) return null;
-    try {
-      const replay = activity.sessionRole === 'builder' || activity.contextCompaction
-        ? await state.bridge.reconnect_provider_stream(activity.ownerId, attemptId, attachmentGeneration)
-        : await state.bridge.reconnect_stream(activity.ownerId, attemptId, acknowledgedSequence || 0, attachmentGeneration);
-      if (!currentActivity(activity) || !activityIsWorking(activity)) return null;
-      activity.attachmentGeneration = replay.attachment_generation;
-      persistDisconnectedActivities();
-      selectedStatus(activity, 'Reconnected');
-      return replay;
-    } catch (e) {
-      // A transient reconnect failure is not evidence that generation ended.
-      if (!currentActivity(activity) || !activityIsWorking(activity)) return null;
-      selectedStatus(activity, 'Reconnecting…');
-      return null;
-    }
-  }
-
   // ---- Shell navigation and the game panels / Story split ----
   // Navigation and widths are host presentation; hiding or resizing never changes a saved session.
   const SHELL_LAYOUT_KEY = 'sylvia-gm-sidebar-visibility';
@@ -1751,11 +1133,7 @@ const SylviaGMFrontend = (() => {
   // ---- Public API ----
   // Internal functions other page scripts call.
   window.SylviaApp = {
-    applySidebarWidth, clearAcceptedInput, finishSessionActivity, persistDisconnectedActivities,
-    refreshActivityControls, renderActivityIndexes, renderResponseBlocks, renderSidebarState,
-    respondToPlayerAction, restoreSelectedSessionDraft, retry, saveSelectedSessionDraft,
-    startProjectionPolling, startStreamHeartbeat, stop, stopProjectionPolling, stopStreamHeartbeat,
-    submitInput,
+    applySidebarWidth, renderSidebarState,
   };
   return {
     init,

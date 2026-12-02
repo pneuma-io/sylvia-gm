@@ -31,7 +31,7 @@
   ]);
   const {
     clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput,
-  } = lateBound('SylviaApp', [
+  } = lateBound('SylviaPlayLoop', [
     'clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput',
   ]);
   // ---- End of imports ----

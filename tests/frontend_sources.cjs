@@ -52,6 +52,7 @@ const APP_PARTS = [
   'session-render.js',
   'campaign-construction.js',
   'campaign-actions.js',
+  'play-loop.js',
   'app.js',
 ];
 // Each part ends by publishing what it offers after this line.

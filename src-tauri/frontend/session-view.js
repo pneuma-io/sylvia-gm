@@ -36,10 +36,11 @@
     'refreshSessionInputAdmission', 'selectedIndexEntry', 'selectedSessionEntry',
   ]);
   const {
-    renderSidebarState, restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput,
-  } = lateBound('SylviaApp', [
-    'renderSidebarState', 'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'submitInput',
+    restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput,
+  } = lateBound('SylviaPlayLoop', [
+    'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'submitInput',
   ]);
+  const { renderSidebarState } = lateBound('SylviaApp', ['renderSidebarState']);
   // ---- End of imports ----
 
   function selectedCampaignOpening() {

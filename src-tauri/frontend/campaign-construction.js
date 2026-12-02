@@ -16,7 +16,7 @@
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry } = lateBound('SylviaCampaignActions', ['selectedIndexEntry']);
-  const { submitInput } = lateBound('SylviaApp', ['submitInput']);
+  const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
   // ---- End of imports ----
 
   // ---- Campaign construction: confirm stable identity, then bind Builder lane ----

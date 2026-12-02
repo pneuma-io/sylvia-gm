@@ -25,7 +25,7 @@
   } = lateBound('SylviaCampaignActions', [
     'finalizeSelectedConstruction', 'refreshSelectedCampaign', 'startCampaignBuilder',
   ]);
-  const { respondToPlayerAction } = lateBound('SylviaApp', ['respondToPlayerAction']);
+  const { respondToPlayerAction } = lateBound('SylviaPlayLoop', ['respondToPlayerAction']);
   // ---- End of imports ----
 
   function toolPresentation(content) {

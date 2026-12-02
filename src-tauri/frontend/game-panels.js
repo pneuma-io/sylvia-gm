@@ -53,10 +53,11 @@
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const {
-    applySidebarWidth, respondToPlayerAction, submitInput,
-  } = lateBound('SylviaApp', [
-    'applySidebarWidth', 'respondToPlayerAction', 'submitInput',
+    respondToPlayerAction, submitInput,
+  } = lateBound('SylviaPlayLoop', [
+    'respondToPlayerAction', 'submitInput',
   ]);
+  const { applySidebarWidth } = lateBound('SylviaApp', ['applySidebarWidth']);
   // ---- End of imports ----
 
   let panelHost = null;
