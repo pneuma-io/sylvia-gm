@@ -2,13 +2,13 @@
 //!
 //! [`TurnReasoningProvider`] and [`bind_session_reasoning`] wrap a provider for one reply.
 
+use crate::endpoints::{endpoint, Endpoint, UrlError};
 use crate::error::ProviderResult;
 use crate::hooks::HookManager;
 use crate::model_facts::{
     claude_model_facts, documented_model_defaults, documented_openai_id, openai_model_facts, Present,
 };
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyurl::{urlsplit, UrlError};
 use crate::speed::{select_speed, SpeedSelection};
 use crate::types::{transport, ModelInfo, ProviderResponse};
 use std::sync::Arc;
@@ -94,11 +94,10 @@ fn efforts(values: &[&str]) -> Option<Vec<String>> {
     Some(values.iter().map(|value| (*value).to_owned()).collect())
 }
 
-/// Whether `base_url` is `https` on the default port. Python evaluates `port` only for `https`,
-/// so only then can a bad port raise.
-pub(crate) fn secure_endpoint(base_url: &str) -> Result<(crate::pyurl::SplitUrl, bool), UrlError> {
-    let endpoint = urlsplit(base_url)?;
-    let secure = endpoint.scheme == "https" && matches!(endpoint.port()?, None | Some(443));
+/// The endpoint facts of `base_url` and whether it is `https` on the default port.
+pub(crate) fn secure_endpoint(base_url: &str) -> Result<(Endpoint, bool), UrlError> {
+    let endpoint = endpoint(base_url)?;
+    let secure = endpoint.secure()?;
     Ok((endpoint, secure))
 }
 
@@ -124,8 +123,7 @@ pub fn configure_reasoning(model: ModelInfo, base_url: &str) -> Result<ModelInfo
         return Ok(model);
     }
     let wire_id = model.wire_model_id().to_owned();
-    let hostname = endpoint.hostname();
-    let host = hostname.as_deref();
+    let host = endpoint.host.as_deref();
     let path = without_trailing_slashes(&endpoint.path);
     let native_route = match (host, path) {
         (Some("api.groq.com"), "/openai/v1") => Some(("groq", "https://console.groq.com/docs/reasoning")),

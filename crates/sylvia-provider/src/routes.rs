@@ -2,7 +2,7 @@
 //!
 //! `model_protocol` reads the documented families in [`crate::model_facts`].
 
-use crate::pyurl::{urlsplit, urlunsplit, SplitUrl, UrlError};
+use crate::endpoints::{endpoint, opencode_inference, with_path, UrlError};
 
 /// `SUPPORTED_PROTOCOLS`.
 pub const SUPPORTED_PROTOCOLS: [&str; 6] = [
@@ -16,11 +16,7 @@ pub const SUPPORTED_PROTOCOLS: [&str; 6] = [
 
 /// `is_opencode_inference(base_url)`: the documented OpenCode gateway.
 pub fn is_opencode_inference(base_url: &str) -> Result<bool, UrlError> {
-    let url = urlsplit(base_url)?;
-    let trimmed = url.path.trim_end_matches('/');
-    Ok(url.scheme == "https"
-        && url.netloc == "opencode.ai"
-        && (url.path.starts_with("/inference/") || trimmed == "/zen/v1" || trimmed == "/zen/go/v1"))
+    opencode_inference(base_url)
 }
 
 /// `inference_base_url(base_url, protocol)`: a saved OpenCode catalogue base resolved to the
@@ -29,7 +25,7 @@ pub fn inference_base_url(base_url: &str, protocol: &str) -> Result<String, UrlE
     if !is_opencode_inference(base_url)? {
         return Ok(base_url.to_owned());
     }
-    let url = urlsplit(base_url)?;
+    let url = endpoint(base_url)?;
     let trimmed = url.path.trim_end_matches('/');
     let path = match trimmed {
         "/zen/v1" => "/inference/v1",
@@ -52,7 +48,7 @@ pub fn inference_base_url(base_url: &str, protocol: &str) -> Result<String, UrlE
     if !known.iter().any(|candidate| candidate == path) {
         return Ok(base_url.to_owned());
     }
-    Ok(urlunsplit(&SplitUrl { path: format!("{family}{suffix}"), ..url }))
+    with_path(base_url, &format!("{family}{suffix}"))
 }
 
 /// `model_protocol(preset, model_id, declared, fallback=...)`: a declared supported protocol,

@@ -23,6 +23,7 @@ pub mod https;
 pub mod identity;
 pub mod installed;
 pub mod launch;
+pub mod locations;
 pub mod manifest;
 pub mod payload;
 pub mod preparation;

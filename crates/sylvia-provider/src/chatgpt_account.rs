@@ -131,14 +131,7 @@ pub struct ChatGPTAccount {
 /// information and the default port.
 fn sign_in_link(url: &Json) -> bool {
     let Json::String(url) = url else { return false };
-    let Ok(parsed) = sylvia_base::pyurl::urlsplit(url) else { return false };
-    let host = parsed.hostname();
-    let Ok(port) = parsed.port() else { return false };
-    parsed.scheme == "https"
-        && matches!(host.as_deref(), Some("auth.openai.com" | "auth.chatgpt.com"))
-        && parsed.username().is_none_or(str::is_empty)
-        && parsed.password().is_none_or(str::is_empty)
-        && matches!(port, None | Some(443))
+    crate::endpoints::chatgpt_sign_in_link(url)
 }
 
 impl ChatGPTAccount {

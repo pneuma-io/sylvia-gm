@@ -10,7 +10,6 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::OnceLock;
 use sylvia_base::pyjson;
-use sylvia_base::pyurl::{has_bare_percent, unquote_strict, urlsplit};
 use sylvia_base::{CodedError, CodedResult, Json};
 
 /// `MANIFEST_LIMIT`.
@@ -316,50 +315,8 @@ fn ed25519_verifies(key: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> boo
     key.verify(message, &signature).is_ok()
 }
 
-fn untrusted_origin() -> CodedError {
-    update_error("untrusted_origin", "The update does not use an official release location.")
-}
-
-/// `release_url(value, version, distribution)`: an exact official GitHub release download.
-pub fn release_url(value: &Json, version: &str, distribution: Option<&str>) -> CodedResult<String> {
-    let Json::String(value) = value else {
-        return Err(untrusted_origin());
-    };
-    if value.chars().count() > 2048 || value.chars().any(|c| (c as u32) <= 32) || value.contains('\\') {
-        return Err(untrusted_origin());
-    }
-    let invalid = || update_error("untrusted_origin", "The update location is invalid.");
-    let parsed = urlsplit(value).map_err(|_| invalid())?;
-    let path = unquote_strict(&parsed.path).map_err(|_| invalid())?;
-    let expected = format!("/pneuma-io/sylvia-gm/releases/download/v{version}/");
-    let tail = path.strip_prefix(&expected);
-    if parsed.scheme != "https"
-        || parsed.netloc != "github.com"
-        || !parsed.query.is_empty()
-        || !parsed.fragment.is_empty()
-        || has_bare_percent(&parsed.path)
-        || tail.is_none()
-        || path.contains('\\')
-        || path.chars().any(|c| (c as u32) < 32)
-        || tail.is_some_and(|tail| tail.contains('/') || matches!(tail, "" | "." | ".."))
-    {
-        return Err(untrusted_origin());
-    }
-    let suffix = match distribution {
-        Some("installed") => Some("-setup.exe"),
-        Some("portable") => Some("-portable.zip"),
-        _ => None,
-    };
-    if let Some(suffix) = suffix {
-        if !path.to_lowercase().ends_with(suffix) {
-            return Err(update_error(
-                "wrong_distribution",
-                "The update artifact does not match this distribution.",
-            ));
-        }
-    }
-    Ok(value.clone())
-}
+/// `release_url(value, version, distribution)`, kept with the other location checks.
+pub use super::locations::release_url;
 
 /// The Windows device names `payload_path` refuses.
 fn reserved_device(name: &str) -> bool {

@@ -31,6 +31,7 @@ pub mod pyurl;
 pub mod pyyaml;
 pub mod resources;
 pub mod testing;
+pub mod weburl;
 pub mod winreg;
 
 pub use error::{CodedError, CodedResult};

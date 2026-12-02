@@ -1,0 +1,54 @@
+//! The hostile-URL table for remote asset references: `ok`, `unreadable`, or `credentials`
+//! (no host, or user information present).
+
+use super::*;
+
+fn outcome(uri: &str) -> &'static str {
+    match http_asset_reference(uri) {
+        Ok(()) => "ok",
+        Err(AssetRefusal::Unreadable(_)) => "unreadable",
+        Err(AssetRefusal::HostOrCredentials) => "credentials",
+    }
+}
+
+#[test]
+fn remote_asset_references() {
+    let table: &[(&str, &str)] = &[
+        ("https://example.com/a.png", "ok"),
+        ("http://example.com", "ok"),
+        ("https://example.com:8443/a.png?size=2#top", "ok"),
+        ("https://127.0.0.1/a.png", "ok"),
+        ("https://[::1]/a.png", "ok"),
+        ("https://EXAMPLE.com/a.png", "ok"),
+        // User information.
+        ("https://user@example.com/a.png", "credentials"),
+        ("https://user:pw@example.com/a.png", "credentials"),
+        ("https://:pw@example.com/a.png", "credentials"),
+        ("https://a@b@example.com/a.png", "credentials"),
+        ("https://@example.com/a.png", "ok"),
+        ("https://:@example.com/a.png", "ok"),
+        ("https://evil.example\\@example.com/a.png", "credentials"),
+        // No host.
+        ("https:///a.png", "credentials"),
+        ("https://", "credentials"),
+        ("https://:8443/a.png", "credentials"),
+        // Hosts that do not read as one.
+        ("https://[::1/a.png", "unreadable"),
+        ("https://[example.com]/a.png", "unreadable"),
+        ("https://example.com:99999/a.png", "ok"),
+        ("https://example.com:port/a.png", "ok"),
+        ("https://exa mple.com/a.png", "ok"),
+        ("https://ex%61mple.com/a.png", "ok"),
+        ("https://\u{043f}\u{0440}\u{0438}\u{043c}\u{0435}\u{0440}.\u{0440}\u{0444}/a.png", "ok"),
+        // Delimiters inside the reference.
+        ("https://example.com#@evil.example/a.png", "ok"),
+        ("https://example.com?@evil.example/a.png", "ok"),
+        ("https://example.com/a.png@evil.example", "ok"),
+    ];
+    let wrong: Vec<String> = table
+        .iter()
+        .filter(|(uri, expected)| outcome(uri) != *expected)
+        .map(|(uri, expected)| format!("{uri:?}: expected {expected}, got {}", outcome(uri)))
+        .collect();
+    assert!(wrong.is_empty(), "{} rows differ:\n{}", wrong.len(), wrong.join("\n"));
+}

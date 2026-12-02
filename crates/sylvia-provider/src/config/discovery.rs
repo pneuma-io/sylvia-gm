@@ -19,7 +19,6 @@ use super::{ConfigFailure, Data};
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs, ResolvedContextCapacity};
 use crate::http::{HttpRequest, HttpTransport, TransportError};
 use crate::httpx_url::HttpxUrl;
-use crate::pyurl::urlsplit;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::pyyaml::data_key_eq;
@@ -833,10 +832,9 @@ pub async fn detect_local_providers(client_for: &ClientFor) -> Result<Data, Conf
             continue;
         }
         let endpoint = preset.base_url;
-        let host = urlsplit(endpoint)
-            .map_err(|error| ConfigFailure::Python { class: "ValueError", message: error.0 })?
-            .hostname();
-        if !matches!(host.as_deref(), Some("127.0.0.1" | "localhost" | "::1")) {
+        let loopback = crate::endpoints::loopback_preset(endpoint)
+            .map_err(|error| ConfigFailure::Python { class: "ValueError", message: error.0 })?;
+        if !loopback {
             continue;
         }
         let mut reachable = false;
