@@ -107,7 +107,7 @@ product specification.
 
 ## Code and comments
 
-- A value that moves through three or more named states gets a `StrEnum` and a table of allowed moves next to it. Store `.value`.
+- A value that moves through three or more named states gets an enum and a table of allowed moves next to it. Store its stable string form.
 - Keep modules and interfaces direct, readable, and maintainable by one person.
 - Comment a function's purpose, non-obvious invariant, or important tradeoff near its declaration.
 - Do not narrate obvious operations with line-by-line comments.
@@ -116,7 +116,7 @@ product specification.
 
 ## Test proportionately
 
-The supported-journey gate runs on a local machine or, for Linux runs and complete runs, on the cloud Linux sandboxes that the Pneuma IO Rulebook sets as the default; the GitHub workflow is manual-only. A PR is ready for review when its description records the checked head commit, where it ran, commands, results, elapsed time and checks not run.
+The complete check run (`docs/rust-port/check.sh`) runs on a local machine or, for Linux runs and complete runs, on the cloud Linux sandboxes that the Pneuma IO Rulebook sets as the default (`--share I/N`); there is no GitHub workflow, and nothing needs Python. A PR is ready for review when its description records the checked head commit, where it ran, commands, results, elapsed time and checks not run.
 
 - Follow [`docs/operations/quality-preserving-development-process.md`](docs/operations/quality-preserving-development-process.md).
 - Live Sylvia testing uses the Windows environment selected for the current run in that process
@@ -133,7 +133,7 @@ The supported-journey gate runs on a local machine or, for Linux runs and comple
   available or historically ran at another milestone.
 - Test counts, evidence packets, independent reviews, and repeated freeze/closeout cycles are not
   goals. Use them only when the actual risk warrants them.
-- Use `.venv/Scripts/python.exe -m pytest -s ...` for Python verification on this checkout.
+- Use `cargo test -p <crate>` for focused checks and `docs/rust-port/check.sh --part <part>` for one part of the complete run (Git Bash on Windows; [local checks](docs/operations/local-checks-and-release.md)). Release tooling is `cargo xtask` ([xtask/README.md](xtask/README.md)).
 - Run `bash scripts/check-docs-index.sh --worktree` for authority-document changes and `git diff --check` before
   closeout.
 

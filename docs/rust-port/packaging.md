@@ -6,10 +6,10 @@ Rust `sylvia-gm-owner` beside a staged `resources` folder.
 
 ## The one build step
 
-Tauri's `beforeBuildCommand` (now pinned to Python 3.12, whose wheels the speech libraries' hashes come from):
+Tauri's `beforeBuildCommand` (`xtask/src/stage.rs`):
 
 ```
-uv run --locked --all-extras --python 3.12 python src-tauri/scripts/build_owner_sidecar.py
+cargo xtask stage-owner
 ```
 
 It writes two things, both ignored by git:
@@ -27,17 +27,19 @@ honoured. The build passes `--remap-path-prefix` for the repository, `CARGO_HOME
 `RUSTUP_HOME` (through `CARGO_ENCODED_RUSTFLAGS`, so paths with spaces stay whole), so no folder
 on the build machine is compiled into the program.
 
-Windows also needs, for the speech runtime: the environment's `dictation` extra, Git Bash and the
-MSVC Build Tools. The script runs `docs/rust-port/tools/stage_dictation_natives.sh`, which fetches
-the project's LGPL FFmpeg, copies the eight libraries from the locked wheels, checks their
-SHA-256, and makes the ct2 import libraries the build links against (`LIBRARY_PATH`). Linux builds
-without dictation, as 0.4.1 did.
+Windows also needs, for the speech runtime, the MSVC Build Tools. The stage runs
+`cargo xtask dictation-natives` (`xtask/src/natives.rs`), which recovers the project's LGPL
+FFmpeg from the pinned public v0.3.0-alpha.2 release, takes the other six files from the pinned
+CPython 3.12 Windows wheels 0.4.1 shipped (NumPy, CTranslate2, ONNX Runtime, faster-whisper's
+Silero VAD), checks every SHA-256, and makes the ct2 import libraries the build links against
+(`LIBRARY_PATH`) with MSVC's `dumpbin` and `lib`. Its downloads stay in `.owner-build/downloads`
+(or `SYLVIA_DICTATION_DOWNLOADS`) for later builds. Linux builds without dictation, as 0.4.1 did.
 
 ## What `resources/` holds
 
 | Path | From | Read by |
 | --- | --- | --- |
-| `rulesets/srd-lite/...`, `rulesets/riichi-mahjong/...`, `campaign-settings/severed-lands/...`, `src/sylvia_gm/campaign/*.json` | `src-tauri/sidecar-data-files.json` (the Builder skill documents in it are compiled in and not staged) | the owner's bundled packages (`util::bundled_root`) |
+| `rulesets/srd-lite/...`, `rulesets/riichi-mahjong/...`, `campaign-settings/severed-lands/...`, `app-data/campaign/*.json` | `src-tauri/sidecar-data-files.json` (the Builder skill documents in it are compiled in and not staged) | the owner's bundled packages (`util::bundled_root`) |
 | `campaign-plans/...` | `bundled_plan_files`: the catalogue, each listed Plan, its Setting snapshot, contribution and declared Character Files | the bundled Campaign Plans |
 | `config/config.yaml` | the repository's shipped defaults | `sylvia-provider`'s `default_config_path` |
 | `webui/...` | `src-tauri/webui-data-files.json` | `sylvia-gm-owner --webui` |
@@ -78,5 +80,7 @@ desktop program's.
 
 ## Development builds
 
-A development desktop build starts the workspace's Rust owner (`target/debug/sylvia-gm-owner`).
-`SYLVIA_GM_PYTHON_OWNER=1` starts the checkout's Python reference owner instead, for comparison.
+A development desktop build starts the workspace's Rust owner (`target/debug/sylvia-gm-owner`;
+build it with `cargo build -p sylvia-owner`), and its speech worker is that owner's
+`--dictation-worker`. `SYLVIA_GM_OWNER_EXECUTABLE` names another owner program. There is no
+Python owner to select any more.

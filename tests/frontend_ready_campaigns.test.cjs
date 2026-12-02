@@ -357,7 +357,7 @@ test('shipped page, bridge and explicit frozen inventory contain the ready path'
     assert.ok(source.includes(command));
     assert.ok(rust.includes(`async fn ${command}(`));
   }
-  assert.ok(data.files.includes('src/sylvia_gm/campaign/ready-campaigns.json'));
+  assert.ok(data.files.includes('app-data/campaign/ready-campaigns.json'));
 });
 
 for (const navigated of [false, true]) test(`an interrupted opening preserves its campaign and selected chat: ${navigated}`, async () => {

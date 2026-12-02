@@ -308,10 +308,9 @@ pub fn storage(
         None,
     )
     .unwrap();
-    let rows = pyjson::loads(
-        &std::fs::read_to_string(root.join("src/sylvia_gm/campaign/srd-starters.json")).unwrap(),
-    )
-    .unwrap();
+    let rows =
+        pyjson::loads(&std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap())
+            .unwrap();
     let fighter = rows.as_array().unwrap().iter().find(|row| row["id"] == "fighter").unwrap().clone();
     let primary =
         cart.lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary).unwrap().clone();

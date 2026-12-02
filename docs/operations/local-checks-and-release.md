@@ -1,8 +1,9 @@
 # How Sylvia is checked before release
 
-CI means repeatable checks of a change. Sylvia runs them locally. GitHub Actions is
-manual-only; a push or PR does not start it. This guide explains the commands. The
-[Development Process](quality-preserving-development-process.md) remains policy.
+CI means repeatable checks of a change. Sylvia runs them locally, on this machine or on Linux
+sandboxes; there is no GitHub Actions workflow, and a push or PR starts nothing. This guide
+explains the commands. The [Development Process](quality-preserving-development-process.md)
+remains policy. No check needs Python.
 
 A branch is a work version. A PR asks for review; a merge combines its changes into
 `main`. Check the branch, then check the combined source before building a release.
@@ -12,175 +13,93 @@ Record the exact checked commit so the build can use those same bytes.
 
 | Check | When to use it |
 |---|---|
-| Focused | Test the changed behavior at its owning boundary. |
-| Affected | Let the selector explain which checks the complete source diff needs. |
-| Full | Run every configured product journey for combined-source qualification. |
-| Historical GM checkpoint | Explicitly reproduce the original refactor selection when requested. |
+| Focused | Test the changed behavior at its owning boundary: one crate, one test file or one test. |
+| Part | One part of the complete run that covers the change (`docs/rust-port/check.sh --part NAME`). |
+| Complete | Every part, for combined-source qualification and before a release. |
 
-The fast `gm-turn` group collects both complete provider-adapter and generic-session
-modules, plus their small turn-state checks. Collection determines its current size.
-Campaign/action-sequence and authored-plan
-checks are selected for their relevant risks and full qualification. Documentation-only
-changes select copy/link checks, without campaign replay or a build.
+The parts are listed in [`docs/rust-port/check.sh`](../rust-port/check.sh) (`--list` prints them):
+lint, the release inputs, each crate's tests, the desktop update's fault vectors, the desktop
+host's tests, the comparison sessions (the Rust owner against the recorded 0.4.1 behaviour), the
+browser sessions and the frontend tests. A change to frontend files needs the `frontend` and
+`browser` parts; a change to an owner command needs its crate's tests and the `sessions` part;
+documentation-only changes need none.
 
-The historical `gm-turn-checkpoint` preserves the two full modules plus the original
-campaign group. Its original count was 430; future collection can grow. It includes one
-retained milestone-label test that is explicitly excluded from product qualification.
-Exclusions are reported by exact test ID and reason, separately from passes and skips.
-
-Some cases can only run on one platform. Mark them `@pytest.mark.runs_on("linux", reason="...")`
-(or several platforms, such as `runs_on("win32", "linux", reason="...")`); the names are
-`sys.platform` values, and only `win32` and `linux` are accepted. A marker without a platform,
-with an unknown platform or without a reason stops collection. On any other platform a direct
-`pytest` run shows the case as skipped with "Runs only on linux: ...", and the runner reports it
-as a platform exclusion: not required, not run, and listed by exact test ID and reason in
-`summary.json` (`kind` is `platform`; the historical exclusion above is `historical`). Do not use
-`pytest.mark.skipif` for this: in the gate a skip always fails, and a check rejects it under `tests/`.
+Some tests run on one platform only (`#[cfg(windows)]` or `#[cfg(target_os = "linux")]`). They
+are not compiled elsewhere, so a complete run on each platform is what covers them: Windows
+(DPAPI, the registry, the installer and update helper, the desktop host's owner-shutdown tests)
+and Linux (the safe-file checks on Linux file systems, the AppImage checks).
 
 ## Run the checks
 
-Use PowerShell in the checkout after `uv sync --locked --all-extras`. For JavaScript/browser
-checks, install the locked dependencies once with `npm ci --prefix tests --ignore-scripts`.
-Choose a fresh output directory beside the checkout, within the current work item.
+In Git Bash in the checkout, on Windows with the pinned MSVC toolchain
+(`rustup override set <version>-x86_64-pc-windows-msvc` once), with Node.js on `PATH` and the
+locked Playwright installed once with `npm ci --prefix tests --ignore-scripts`:
 
-A few checks need something the machine provides. Without it the case skips or fails while
-it runs, and because a skip is never a pass the run fails either way. That is a missing
-prerequisite, not a platform exclusion, so provide it and run again:
+```bash
+# One crate, one of its test files, or one test by name.
+cargo test -p sylvia-app
+cargo test -p sylvia-app --test ready_campaign_vectors
+cargo test -p sylvia-app --test ready_campaign_vectors -- some_test_name
 
-- Node.js on `PATH`, for the browser group (`ui-controls`). Without it the runner fails that
-  group with "Node.js is required".
-- bash, for `tests/test_docs_index.py`. On Windows the test uses
-  `%ProgramFiles%\Git\bin\bash.exe` when it exists, so `PATH` cannot select the retired WSL
-  launcher; otherwise it uses `bash` on `PATH`.
-- A published Claude Code binary, for both cases in `tests/test_claude_native_protocol.py`.
-  Set `SYLVIA_TEST_CLAUDE_CODE` to the executable's path, or install it at
-  `~/.local/bin/claude.exe` (`~/.local/bin/claude` on Linux). The test copies it; Sylvia itself
-  never looks there.
-- Directory links in the temporary folder, for the outside-root cases in
-  `tests/test_fc01_release_exclusions.py` and `tests/test_ready_campaigns.py`. They try a
-  directory symlink, then on Windows a junction (`mklink /J`, which needs no extra privilege),
-  and skip only when both fail.
-- A tmpfs `/dev/shm` (as `/proc/self/mountinfo` reports it), for the Linux case
-  `tests/test_safe_file_adapter.py::test_linux_refuses_tmpfs_destinations`.
-- The PortAudio shared library on Linux, for
-  `tests/test_local_dictation.py::test_model_metadata_and_missing_model_never_start_audio_or_network`.
-  The `sounddevice` package loads it from the system there; on Windows its wheel includes it.
-- The release codec inputs on Windows, for
-  `tests/test_fc01_release_exclusions.py::test_actual_sidecar_arguments_cover_all_synthetic_directory_sentinels`.
-  Set `SYLVIA_FFMPEG_LGPL_DIR` to the LGPL FFmpeg DLLs, which
-  `src-tauri/scripts/provision_ffmpeg_lgpl.py --work-dir <folder>` downloads from the pinned
-  public release into `<folder>/ffmpeg-lgpl`. Set `SYLVIA_TEST_PYAV_LGPL_STAGE` to a new folder
-  staged from them with `src-tauri/scripts/stage_pyav_lgpl.py --ffmpeg <DLL folder> --output
-  <stage folder> --manifest licenses/dictation/PYAV-LGPL-BUILD.json`.
+# One part, or several.
+docs/rust-port/check.sh --part frontend browser
 
-The runner starts its child Python processes with `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`,
-so results do not depend on the machine's console encoding. A direct `pytest` run on a machine
-without UTF-8 mode (a default Windows install) may need `$env:PYTHONUTF8=1` first.
-
-By default, pytest and the runner materialize the current public Lite source into the
-run's own `inputs` directory. The committed legacy package stays available for explicit
-compatibility checks. Set `SRD_LITE_CANDIDATE` only to deliberately select another input;
-the runner records and guards its exact bytes as well as the checked source.
-
-```powershell
-$checks = '..\checks'
-$env:PYTHONDONTWRITEBYTECODE=1
-# Both standalone pytest and the journey runner use normal plugin autoload.
-# Clear the setting if this shell previously used the README's explicit-plugin command.
-$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD=$null
-# Use the current source unless this check deliberately selects a historical package.
-$env:SRD_LITE_CANDIDATE=$null
-
-# One focused file, or append ::test_name for one scenario.
-.venv/Scripts/python.exe -m pytest -s -p no:cacheprovider tests/test_command_registry.py
-
-# The fast GM behavioral group.
-.venv/Scripts/python.exe scripts/check_supported_journeys.py --journey gm-turn --jobs 1 --output-dir "$checks\gm-turn"
-
-# Affected checks for the branch's complete diff.
-git fetch origin
-.venv/Scripts/python.exe scripts/select_checks.py --base origin/main --output "$checks\affected-selection.json"
-.venv/Scripts/python.exe scripts/check_document_links.py --selection-manifest "$checks\affected-selection.json"
-.venv/Scripts/python.exe scripts/check_supported_journeys.py --selection-manifest "$checks\affected-selection.json" --jobs 2 --case-workers 1 --scheduler case --output-dir "$checks\affected"
-
-# Full configured product qualification.
-.venv/Scripts/python.exe scripts/select_checks.py --full --output "$checks\full-selection.json"
-.venv/Scripts/python.exe scripts/check_supported_journeys.py --selection-manifest "$checks\full-selection.json" --jobs 2 --case-workers 1 --scheduler case --output-dir "$checks\full"
-
-# Historical checkpoint, only when explicitly wanted.
-.venv/Scripts/python.exe scripts/select_checks.py --check gm-turn-checkpoint --output "$checks\historical-selection.json"
-.venv/Scripts/python.exe scripts/check_supported_journeys.py --selection-manifest "$checks\historical-selection.json" --jobs 2 --case-workers 1 --scheduler case --output-dir "$checks\historical"
+# The complete run.
+docs/rust-port/check.sh
 ```
 
+A few checks need something the machine provides:
+
+- Node.js and `tests/node_modules` (Playwright), for the `browser` and `frontend` parts; they
+  fail without them. On Windows the browser tests use the installed Microsoft Edge.
+- A published Claude Code binary, for one case of
+  `crates/sylvia-provider/tests/audit_claude_publisher.rs`: set `SYLVIA_TEST_CLAUDE_CODE` to the
+  executable's path, or install it at `~/.local/bin/claude.exe` (`~/.local/bin/claude` on
+  Linux). Without it the case passes without checking it.
+- The MSVC Build Tools on Windows (C code in the crates), and on Linux build-essential,
+  pkg-config and the WebKitGTK/GTK `-dev` packages ([Linux development](linux-development.md)).
+
+Three frontend tests also need the Rust host: `frontend_campaign_rules_update.browser.cjs` and
+the two "real host EOF envelope" cases of `frontend_settings_layout.browser.cjs`. Run on their own
+they skip; the `browser` part runs them against the host (the `campaign-rules-update` and
+`webui-owner-eof` sessions).
+
+The dictation feature's own tests need the pinned speech libraries and model; they are run by
+hand on Windows ([docs/rust-port/README.md](../rust-port/README.md), Dictation), and a Windows
+release build transcribes a clip with the shipped owner.
+
 For authority-document edits, also run `bash scripts/check-docs-index.sh --worktree`.
-The source quality group runs `ruff check src` and `mypy src`. Type checking still has
-recorded legacy exceptions in `pyproject.toml`; new refactor modules stay strict.
-`tests/test_architecture_guards.py` in the same group fails when those exceptions or the inline
-`type: ignore` comments grow, and when the domain package imports an outer layer or I/O; its
-messages name the file, the import and what to change.
-[`docs/testing/feature-map.json`](../testing/feature-map.json) links each mapped player feature
-to its contract sections and existing checks; `tests/test_feature_map.py` fails when a mapped
-test is renamed, a heading moves, or a mapped check is not in the gate.
-
-Development runs have no whole-run time cutoff. `--ci` explicitly selects the separate
-future post-launch budget; it is not a development setting or a promised full-suite runtime.
-Coordinate worker counts with other builds. Keep healthy checks running.
-
-The runner removes each passed test's scratch folder when the test ends and keeps a failed
-test's scratch for diagnosis. To keep passed tests' scratch as well, set
-`SYLVIA_RETAIN_SUCCESSFUL_FIXTURES` to `1` (`$env:SYLVIA_RETAIN_SUCCESSFUL_FIXTURES = '1'`, or
-`export SYLVIA_RETAIN_SUCCESSFUL_FIXTURES=1`); that takes 40 GB or more for a full run. Unset
-or `0` is the default, and any other value stops the runner before it starts. Even with the
-default, leave about 20 GB free for a full run's output folder: the measured peak on Linux was
-19.5 GB, about 12 GB of it the benchmark group's session data, one copy per worker.
+[`docs/testing/feature-map.json`](../testing/feature-map.json) links each mapped player feature to
+its contract sections.
 
 ## Run the checks on Linux
 
-Linux runs the same checks with the same runner command, using `.venv/bin/python` in place of
-`.venv/Scripts/python.exe`. A complete run took 2 h 50 min on 16 cores with 15.9 GB of
-memory at `--jobs 4 --case-workers 3`. Keep the checkout and the output folder on ext4, xfs or
-btrfs; the saved-file checks need one of those file systems. Cases that run only on Windows are
-excluded by platform and listed in `summary.json`. Windows remains the platform for the Windows
-release build and for installer and updater qualification; the Linux AppImage is built and
-checked on Linux with the [Linux release checklist](linux-release-checklist.md).
-[Linux development](linux-development.md) covers setting up a machine.
-
-A complete run can also be split across several machines with `--machine-share I/N` and joined
-with `scripts/merge_machine_shares.py`; see
-[Split a complete run across machines](linux-development.md#split-a-complete-run-across-machines).
-A merged receipt from a valid set of shares is the same evidence as a single complete run on
-that platform. One share on its own is not: its receipt has `complete_gate` false.
+Linux runs the same `check.sh`. [Linux development](linux-development.md) covers setting up a
+machine with `scripts/setup_linux_dev.sh`. A complete run can be split across several machines
+with `--share I/N` ([Split a complete run across
+machines](linux-development.md#split-a-complete-run-across-machines)); the run passed when every
+share passed. Windows remains the platform for the Windows release build and for installer and
+updater qualification; the Linux AppImage is built and checked on Linux with the
+[Linux release checklist](linux-release-checklist.md).
 
 ## Read and retain the result
 
-Use a clean committed head for final qualification. Record its commit, the commands, selection
-and reasons, pass/fail/expected-failure counts, elapsed time, and checks not run in the PR.
-`summary.json` records the revision, a hash of the checked files and whether source stayed unchanged.
-Required-case manifests, XML reports and timing files show what actually ran. The runner rejects
-missing cases and duplicate coverage; file inventory alone does not prove case coverage.
+Use a clean committed head for final qualification. Record its commit, where it ran, the command,
+each part's result line and time, the last line (`PASS` or `FAIL: ...`), and the checks not run
+in the PR. The `sessions` part prints how many sessions matched their recordings; any difference
+fails the part.
 
-Recorded defects execute as strict expected failures and appear separately from passes.
-An unexpected pass, unexpected skip, missing case or changed source fails the run. A known
-failure does not establish that the affected feature works. Preserve its reproduction and limits.
-Cases excluded by platform are counted in `excluded_case_counts` and printed as "Excluded by
-platform"; they were not run on this machine, so record them with the checks not run and check
-them on their own platform.
-
-Timing-sensitive tests should synchronize on events or use controlled clocks. For example,
-cancellation starts after provider admission; stream-timeout tests distinguish inactivity from
-a total deadline without narrow wall-clock sleeps. Their scoped safety limits are not CI quotas.
-
-The cancellation test allows five seconds for provider admission and checks the existing
-two-second response bound from the actual cancellation. Stream tests use virtual time:
-four four-second gaps fit a ten-second inactivity limit even though the total is sixteen;
-a stalled read expires at one virtual second. These timings test the selected behavior.
+Timing-sensitive tests should synchronize on events or use controlled clocks. A test that fails
+under load and passes alone is still a defect to record, with its reproduction; rerun it alone
+before treating it as a product fault.
 
 ## From checked source to a release
 
 After the selected PRs are combined, qualify that exact source and build its Windows installer
 and portable package ([Windows release checklist](windows-release-checklist.md)) and its Linux
-AppImage ([Linux release checklist](linux-release-checklist.md)) from that same commit.
-Retain source, owner and artifact identities and required notices.
+AppImage ([Linux release checklist](linux-release-checklist.md)) from that same commit, with
+`cargo xtask build-release` ([xtask/README.md](../../xtask/README.md)). Retain source, owner and
+artifact identities and required notices.
 
 Scripted tests cover deterministic behavior. Real-provider replies, packaged builds and native
 interaction on each system have separate acceptance checks: for Windows in the
@@ -191,17 +110,16 @@ owner release approval. Source checks and a PR merge do not grant release approv
 
 ## Versions, tags and channel
 
-- A release version is plain `X.Y.Z`, for example `0.4.1`. Its tag is `vX.Y.Z`, and its files
-  use the same version, such as `sylvia-gm-0.4.1-windows-x86_64-portable.zip`. The Linux release
-  folder is `sylvia-gm-0.4.1-linux-x86_64`; the AppImage takes its version from the same files.
-- The release channel is declared in code, not read from the version: `__release_channel__` in
-  `src/sylvia_gm/__init__.py` and `RELEASE_CHANNEL` in `src-tauri/src/lib.rs`. Both say `alpha`
-  today. The release version check fails if they differ.
+- A release version is plain `X.Y.Z`, for example `0.4.2`. Its tag is `vX.Y.Z`, and its files
+  use the same version, such as `sylvia-gm-0.4.2-windows-x86_64-portable.zip`.
+- The release channel is declared in code, not read from the version: `RELEASE_CHANNEL` in
+  `src-tauri/src/lib.rs` and in `crates/sylvia-owner/src/desktop_update/manifest.rs`. Both say
+  `alpha` today. `cargo xtask check-release source` fails if they differ.
 - While the channel is `alpha`, mark the GitHub release as a Pre-release. The updater treats a
   plain tag marked Pre-release as part of the alpha channel, and an unmarked one as stable.
 - The Windows installer version equals the release version.
 - The earlier form `X.Y.Z-alpha.N` is still accepted so that past releases such as
   `0.4.0-alpha.1` stay valid. For that form only, the installer version is `X.Y.Z-N`.
-- Change the version in every pinned place together: `pyproject.toml`, `uv.lock`,
-  `src/sylvia_gm/__init__.py`, `config/config.yaml`, `src-tauri/Cargo.toml`,
-  `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`.
+- Change the version in every pinned place together: `Cargo.toml` (`[workspace.package]`),
+  `Cargo.lock`, `config/config.yaml`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
+  `src-tauri/tauri.conf.json` ([release-build.md](../rust-port/release-build.md#version)).

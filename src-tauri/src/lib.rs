@@ -27,15 +27,6 @@ const MAX_MESSAGE_BYTES: usize = 67_108_864;
 // The bundled authority sits beside the desktop executable under its platform's file name.
 const OWNER_EXECUTABLE: &str = if cfg!(windows) { "sylvia-gm-owner.exe" } else { "sylvia-gm-owner" };
 
-// A development build runs the authority from the checkout's own Python environment.
-fn development_python(environment: &Path) -> PathBuf {
-    if cfg!(windows) {
-        environment.join("Scripts").join("python.exe")
-    } else {
-        environment.join("bin").join("python")
-    }
-}
-
 /// The Rust port's owner as the checkout's Cargo workspace builds it
 /// (`cargo build -p sylvia-owner` at the repository root). Development builds only: a release
 /// build never contains it, so the shipped desktop always starts its bundled owner.
@@ -49,16 +40,6 @@ pub fn development_rust_owner() -> Result<PathBuf, String> {
         .join(OWNER_EXECUTABLE))
 }
 
-/// A development build starts the Rust owner from the checkout's workspace build, as the
-/// released desktop starts its bundled Rust owner. `SYLVIA_GM_PYTHON_OWNER=1` starts the
-/// checkout's Python reference owner instead, for comparing the two; `SYLVIA_GM_RUST_OWNER=1`,
-/// the switch from before the cutover, still selects the Rust owner.
-#[cfg(debug_assertions)]
-pub(crate) fn development_rust_owner_selected() -> bool {
-    std::env::var_os("SYLVIA_GM_RUST_OWNER").is_some_and(|value| value == "1")
-        || std::env::var_os("SYLVIA_GM_PYTHON_OWNER").is_none_or(|value| value != "1")
-}
-
 #[cfg(test)]
 mod rust_owner_switch_tests {
     use super::{development_rust_owner, OwnerBridge};
@@ -67,15 +48,12 @@ mod rust_owner_switch_tests {
 
     #[test]
     #[ignore = "needs the Rust owner: cargo build -p sylvia-owner at the repository root"]
-    fn the_development_switch_starts_the_rust_owner() {
+    fn a_development_build_starts_the_rust_owner() {
         assert!(development_rust_owner().unwrap().is_file(), "build the Rust owner first");
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let root = std::env::temp_dir().join(format!("sylvia-rust-owner-switch-{}-{nonce}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        // The only test in this binary that reads the variable.
-        std::env::set_var("SYLVIA_GM_RUST_OWNER", "1");
         let bridge = OwnerBridge::spawn_default(&root.join("authority.sqlite3"), false, None);
-        std::env::remove_var("SYLVIA_GM_RUST_OWNER");
         let bridge = bridge.expect("the development build starts the Rust owner");
         assert_eq!(bridge.request("campaign_index", json!({})).unwrap(), json!([]));
         // Every owner command is ported, so the Rust owner answers this one too.
@@ -134,12 +112,6 @@ pub struct OwnerBridge {
 }
 
 impl OwnerBridge {
-    pub fn spawn_python(python: &Path, database: &Path) -> Result<Self, String> {
-        let mut command = Command::new(python);
-        command.args(["-m", "sylvia_gm.interfaces.owner_process"]);
-        Self::spawn_command(command, database, None, None)
-    }
-
     pub fn spawn_packaged(executable: &Path, database: &Path) -> Result<Self, String> {
         Self::spawn_command(Command::new(executable), database, None, None)
     }
@@ -164,16 +136,11 @@ impl OwnerBridge {
             return Self::spawn_packaged(Path::new(&executable), database);
         }
 
-        if cfg!(debug_assertions) && !portable {
-            #[cfg(debug_assertions)]
-            if development_rust_owner_selected() {
-                return Self::spawn_rust(database);
-            }
-            let environment = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .parent()
-                .ok_or_else(|| "Sylvia GM repository root is unavailable".to_string())?
-                .join(".venv");
-            return Self::spawn_python(&development_python(&environment), database);
+        // A development build (not portable) starts the Rust owner from the checkout's workspace
+        // build, as the released desktop starts its bundled one.
+        #[cfg(debug_assertions)]
+        if !portable {
+            return Self::spawn_rust(database);
         }
 
         let executable = std::env::current_exe()
@@ -883,7 +850,8 @@ async fn owner_request_async(
 }
 
 // The release channel is declared, not read from the version. It must match
-// __release_channel__ in src/sylvia_gm/__init__.py; the release version check compares them.
+// RELEASE_CHANNEL in crates/sylvia-owner/src/desktop_update/manifest.rs; the release version check
+// (`cargo xtask check-release source`) compares them.
 const RELEASE_CHANNEL: &str = "alpha";
 
 fn application_info_projection() -> Value {

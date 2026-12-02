@@ -4,27 +4,21 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright');
 const frontend = process.env.SYLVIA_SETTINGS_FRONTEND || path.resolve(__dirname, '../src-tauri/frontend');
 const TABS = ['models', 'accounts', 'appearance', 'dictation', 'packages', 'campaign-data', 'about', 'admin'];
 
 let hostReceipts;
+// The real host's envelope, recorded by the Rust host's webui-owner-eof browser session
+// (crates/sylvia-compare/browser, run by docs/rust-port/check.sh) and passed in
+// SYLVIA_TEST_HOST_RECEIPT: the save was dispatched and the owner ended, so the same envelope
+// stands whether or not it was applied. Run on their own, without it, the two receipt tests skip.
+const HOST_RECEIPT = process.env.SYLVIA_TEST_HOST_RECEIPT;
 function actualHostReceipts() {
-  // A host envelope recorded elsewhere (the Rust host's webui-owner-eof browser session): the save
-  // was dispatched and the owner ended, so the same envelope stands whether or not it was applied.
-  if (!hostReceipts && process.env.SYLVIA_TEST_HOST_RECEIPT) {
-    const envelope = JSON.parse(fs.readFileSync(process.env.SYLVIA_TEST_HOST_RECEIPT, 'utf8'));
+  if (!hostReceipts) {
+    const envelope = JSON.parse(fs.readFileSync(HOST_RECEIPT, 'utf8'));
     hostReceipts = Object.fromEntries([false, true].map(committed =>
       [String(committed), { status: 400, envelope, committed, save_calls: 1 }]));
-  }
-  if (!hostReceipts) {
-    const root = path.resolve(__dirname, '..');
-    const python = process.env.SYLVIA_TEST_PYTHON || path.join(root, '.venv',
-      process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-    hostReceipts = JSON.parse(execFileSync(python, ['-m', 'tests.webui_owner_outcome_fixture'],
-      { cwd: root, encoding: 'utf8', env: { ...process.env,
-        PYTHONPATH: [path.join(root, 'src'), root, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) } }));
   }
   return hostReceipts;
 }
@@ -162,7 +156,8 @@ function installSaveBridge(page) {
   });
 }
 
-for (const committed of [false, true]) test(`real host EOF envelope keeps Settings uncertain (${committed ? 'committed' : 'uncommitted'})`, async () => {
+for (const committed of [false, true]) test(`real host EOF envelope keeps Settings uncertain (${committed ? 'committed' : 'uncommitted'})`,
+  { skip: !HOST_RECEIPT && 'needs the Rust host envelope: the webui-owner-eof browser session runs it' }, async () => {
   const receipt = actualHostReceipts()[String(committed)];
   const browser = await chromium.launch();
   try {

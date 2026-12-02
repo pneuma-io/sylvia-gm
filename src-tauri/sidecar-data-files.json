@@ -1,9 +1,9 @@
 {
   "format": 1,
   "files": [
-    "src/sylvia_gm/campaign/ready-campaigns.json",
-    "src/sylvia_gm/campaign/srd-starters.json",
-    "src/sylvia_gm/campaign/the-rift-awakening.json",
+    "app-data/campaign/ready-campaigns.json",
+    "app-data/campaign/srd-starters.json",
+    "app-data/campaign/the-rift-awakening.json",
     "campaign-settings/severed-lands/ATTRIBUTION.md",
     "campaign-settings/severed-lands/DM-SECRETS.md",
     "campaign-settings/severed-lands/campaigns/the-rift-awakening/act-1.md",
@@ -338,14 +338,14 @@
     "rulesets/srd-lite/runtime/ruleset.yaml",
     "rulesets/srd-lite/support/gameplay-resolution.json",
     "rulesets/srd-lite/support/private-tool-descriptions.json",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/SKILL.md",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/references/combat-plan.json",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/references/combat-plan.md",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/references/multi-act-plan.json",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/references/multi-act-plan.md",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/references/variations.md",
-    "src/sylvia_gm/agent/skills/build_campaign_plan/references/worked-examples.md",
-    "src/sylvia_gm/agent/skills/build_campaign_setting/SKILL.md",
-    "src/sylvia_gm/agent/skills/build_ruleset/SKILL.md"
+    "app-data/skills/build_campaign_plan/SKILL.md",
+    "app-data/skills/build_campaign_plan/references/combat-plan.json",
+    "app-data/skills/build_campaign_plan/references/combat-plan.md",
+    "app-data/skills/build_campaign_plan/references/multi-act-plan.json",
+    "app-data/skills/build_campaign_plan/references/multi-act-plan.md",
+    "app-data/skills/build_campaign_plan/references/variations.md",
+    "app-data/skills/build_campaign_plan/references/worked-examples.md",
+    "app-data/skills/build_campaign_setting/SKILL.md",
+    "app-data/skills/build_ruleset/SKILL.md"
   ]
 }

@@ -44,7 +44,7 @@ fn edited(shipped: &Json, edits: &[Json]) -> Json {
 fn the_catalog_reads_the_inventory_as_python_does() {
     let record: Json = pyjson::loads(include_str!("vectors/ready_campaigns/catalog_vectors.json"))
         .expect("vector file is valid JSON");
-    let raw = std::fs::read(repository().join("src/sylvia_gm/campaign/ready-campaigns.json")).unwrap();
+    let raw = std::fs::read(repository().join("app-data/campaign/ready-campaigns.json")).unwrap();
     let shipped: Json = pyjson::loads_bytes(&raw).unwrap();
     let folder = std::env::temp_dir().join(format!("sgrc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

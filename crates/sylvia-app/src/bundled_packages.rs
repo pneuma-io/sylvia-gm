@@ -66,13 +66,13 @@ pub struct BundledSources {
     pub rift_plan_root: PathBuf,
     /// `rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package`.
     pub riichi_archive: PathBuf,
-    /// `sylvia_gm/campaign/the-rift-awakening.json`, the shipped Rift party template.
+    /// `app-data/campaign/the-rift-awakening.json`, the shipped Rift party template.
     pub rift_party_template: PathBuf,
     /// `campaign-plans`, the bundled Campaign Plan collection (`bundled_plans_root()`).
     pub campaign_plans_root: PathBuf,
-    /// `sylvia_gm/campaign/srd-starters.json`, the twelve authored SRD starter characters.
+    /// `app-data/campaign/srd-starters.json`, the twelve authored SRD starter characters.
     pub srd_starters: PathBuf,
-    /// `sylvia_gm/campaign/ready-campaigns.json`, the four prepared parties.
+    /// `app-data/campaign/ready-campaigns.json`, the four prepared parties.
     pub ready_campaigns: PathBuf,
 }
 
@@ -87,14 +87,10 @@ impl BundledSources {
                 .join("rulesets")
                 .join("riichi-mahjong")
                 .join("riichi-mahjong-0.1.1.sylvia-gm-package"),
-            rift_party_template: root
-                .join("src")
-                .join("sylvia_gm")
-                .join("campaign")
-                .join("the-rift-awakening.json"),
+            rift_party_template: root.join("app-data").join("campaign").join("the-rift-awakening.json"),
             campaign_plans_root: root.join("campaign-plans"),
-            srd_starters: root.join("src").join("sylvia_gm").join("campaign").join("srd-starters.json"),
-            ready_campaigns: root.join("src").join("sylvia_gm").join("campaign").join("ready-campaigns.json"),
+            srd_starters: root.join("app-data").join("campaign").join("srd-starters.json"),
+            ready_campaigns: root.join("app-data").join("campaign").join("ready-campaigns.json"),
         }
     }
 }

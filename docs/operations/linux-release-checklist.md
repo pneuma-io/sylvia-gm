@@ -58,13 +58,13 @@ recorded sessions, runs the browser tests and the release source checks.
 
 ## 3. Release build
 
-The release tools need Python 3.11 or newer; Ubuntu 22.04 has 3.10, so run them with uv's 3.12.
-In a clean checkout of the selected commit:
+The release tools are `cargo xtask` commands ([xtask/README.md](../../xtask/README.md)); they need
+no Python. In a clean checkout of the selected commit:
 
 ```bash
 git status --short          # must print nothing; the build refuses a dirty tree
 git rev-parse HEAD          # record this commit
-uv run --no-project --python 3.12 python -I scripts/release/build_release.py linux --output ../release-linux --forbidden-name-file EXTERNAL_FILE
+cargo xtask build-release linux --output ../release-linux --forbidden-name-file EXTERNAL_FILE
 ```
 
 `EXTERNAL_FILE` is the same external list of private names as for the
@@ -72,7 +72,7 @@ uv run --no-project --python 3.12 python -I scripts/release/build_release.py lin
 checks, builds the owner and stages its resources (Tauri's `beforeBuildCommand`; Linux builds
 without dictation), bundles the AppImage, writes `licenses/LINUX-BUNDLED-LIBRARIES.txt` from the
 bundle it has just made ([What the Linux build carries](#4-what-the-linux-build-carries-and-leaves-out)),
-assembles the release folder and runs `check_release.py linux` over it, which opens the AppImage
+assembles the release folder and runs `cargo xtask check-release linux` over it, which opens the AppImage
 and checks its payload. The manifest's toolchain section names the build machine's system and
 glibc. `--allow-newer-glibc` is for trial builds on a newer machine only; such a build does not
 start on older distributions and must not be released.
@@ -95,7 +95,7 @@ still matches, refuses the result if the bundler replaces or adds to it, and rec
 - **Sound:** the web view plays Sylvia's shot sound effects through GStreamer, and the AppImage
   tells GStreamer to look for plug-ins only inside itself. The release script therefore hands
   the bundler a folder with just the plug-ins sound needs (`MEDIA_PLUGINS` in
-  `scripts/release/build_release.py`: the web view's audio pipeline and the PulseAudio output,
+  `xtask/src/build.rs`: the web view's audio pipeline and the PulseAudio output,
   which PipeWire desktops also provide). Without that folder the bundler copies every plug-in on
   the build machine, including some that bring GPL or Berkeley DB libraries for features the
   app never uses. A system with neither PulseAudio nor PipeWire plays no sound; the app works
@@ -122,7 +122,7 @@ still matches, refuses the result if the bundler replaces or adds to it, and rec
   how a person can replace a library. The build stops if a bundled shared library belongs to no
   installed package or a package has no copyright file. The file ships in the release folder and
   the manifest records its hash; publish it with the AppImage. It can also be written for any
-  unpacked AppImage with `scripts/build_linux_bundled_notices.py`.
+  unpacked AppImage with `cargo xtask linux-bundled-notices`.
 
 ## 5. Installed-application pass
 
@@ -140,11 +140,11 @@ call and no sign-in, on a machine prepared as [section 1](#1-the-build-machine) 
 (step 4):
 
 ```bash
-python3 scripts/qa/linux_installed_check.py --appimage PATH/TO/APPIMAGE --output NEW_FOLDER
+cargo xtask linux-installed-check --appimage PATH/TO/APPIMAGE --output NEW_FOLDER
 ```
 
 It starts `Xvfb`, a window manager, its own D-Bus session and a local stand-in for the model
-service (`scripts/qa/standin_model_endpoint.py`), gives the app empty private home folders and
+service (`cargo xtask standin`), gives the app empty private home folders and
 drives it through WebDriver (`tauri-driver` in front of `WebKitWebDriver`), which finds page
 elements by id and reads their text. Native GTK message boxes and file dialogs are answered with
 `xdotool` key presses. The app gets `GDK_BACKEND=x11` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` (a
@@ -204,7 +204,7 @@ signature and checksum checks and the sign-in opens the desktop's browser.
 ## 6. Publish
 
 Publishing is the release owner's step and is the same for both systems:
-`scripts/release/public_release.py` stages the Linux set (the AppImage, its manifest, its unsigned
+`cargo xtask public-release stage` stages the Linux set (the AppImage, its manifest, its unsigned
 disclosure, `LINUX-BUNDLED-LIBRARIES.txt` and `SHA256SUMS-linux.txt`) beside the Windows files
 in one GitHub release, marked Pre-release ([Windows checklist](windows-release-checklist.md#5-stage-the-github-release)). Say in the release notes which distributions
 the build was checked on, what the Linux build leaves out

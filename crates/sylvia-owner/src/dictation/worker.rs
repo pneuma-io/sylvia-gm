@@ -435,7 +435,7 @@ pub fn main(args: &[std::ffi::OsString], runtime: &mut dyn Runtime) -> i32 {
 /// `sylvia-gm-owner --dictation-check <model folder> <WAV file>`: transcribe one WAV as the
 /// worker transcribes a recording (a freshly loaded model, the language detected) and print
 /// `{"text": ...}` or `{"error": <code>}`. The release check runs it in the packaged layout
-/// (`scripts/release/check_release.py windows --dictation-model`). Exit 0 only with text.
+/// (`cargo xtask check-release windows --dictation-model`). Exit 0 only with text.
 pub fn check<W: Write>(
     args: &[std::ffi::OsString],
     runtime: &mut dyn Runtime,

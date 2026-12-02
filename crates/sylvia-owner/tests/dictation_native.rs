@@ -4,7 +4,7 @@
 //!
 //! `SYLVIA_DICTATION_NATIVE_DIR` names a folder holding the shipped DLLs: `swresample-6.dll` and
 //! `avutil-60.dll` (the LGPL FFmpeg 8.1.2 build) and NumPy 2.5.4's
-//! `libscipy_openblas64_-…dll` (`docs/rust-port/tools/stage_dictation_natives.sh` stages it).
+//! `libscipy_openblas64_-…dll` (`cargo xtask dictation-natives` stages it).
 //!
 //! OpenBLAS reads its thread count from the environment when it loads, as under NumPy, so this
 //! harness runs itself again once per setting: `OMP_NUM_THREADS=2` (the desktop's setting for the

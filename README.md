@@ -191,8 +191,10 @@ cargo tauri dev
 
 A development desktop starts the workspace's owner (`target/debug/sylvia-gm-owner`) and reads
 Rulesets and campaigns from the checkout. Release builds are made with
-`scripts/release/build_release.py`, which also builds the owner with its speech runtime and the
-installer or AppImage; see [The Rust release build](docs/rust-port/release-build.md).
+`cargo xtask build-release`, which also builds the owner with its speech runtime and the
+installer or AppImage; see [xtask/README.md](xtask/README.md) and
+[The Rust release build](docs/rust-port/release-build.md). Nothing in the build, the checks or
+the release needs Python.
 
 Keep the checked-in lockfiles: builds use `--locked`, and the release build refuses a checkout
 with uncommitted changes.
@@ -206,11 +208,11 @@ shell on Linux, from the repository root:
 bash docs/rust-port/check.sh
 ```
 
-It checks formatting and lints, runs the workspace tests, plays every recorded session against
-the Rust owner and compares it with the frozen Python reference, checks what a release would
-ship (`scripts/release/check_release.py source`, which needs Python 3.11 or newer) and runs the
-browser tests. The browser tests need [Node.js LTS](https://nodejs.org/en/download) and
-`npm --prefix tests ci` once; without them they are skipped. Run it on Windows and on Linux
+It checks formatting and lints, runs the workspace and desktop-host tests, plays every recorded
+session against the Rust owner and compares it with the behaviour recorded from 0.4.1, checks
+what a release would ship (`cargo xtask check-release source`) and runs the browser and frontend
+tests. Those need [Node.js LTS](https://nodejs.org/en/download) and `npm --prefix tests ci`
+once. `--part NAME` runs one part and `--share I/N` one of N shares (`--list` shows both). Run it on Windows and on Linux
 before a change is merged; a Linux run can go to a cloud sandbox
 ([Linux development](docs/operations/linux-development.md)). [`docs/rust-port/README.md`](docs/rust-port/README.md)
 explains the checks, the comparison sessions and the extra speech-runtime checks on Windows.
@@ -218,8 +220,8 @@ explains the checks, the comparison sessions and the extra speech-runtime checks
 For a focused check while working, run the tests of one crate, for example
 `cargo test -p sylvia-owner`.
 
-The Python code under `src/sylvia_gm` and `tests/` is the frozen 0.4.1 reference the Rust port is
-compared with. It does not ship and its tests are not the gate.
+The Python reference the Rust port was compared with left the repository before 0.4.2 shipped; tag
+`v0.4.1` keeps it. Its recorded behaviour stays as the comparison sessions and test vectors.
 
 ## Documentation
 

@@ -26,7 +26,8 @@ writes the real profile and both owners start from the same nothing.
 ## Commands
 
 ```
-# Record a reference from the Python owner (needs the snapshot's .venv)
+# Record a reference from the Python owner: only in a v0.4.1 checkout with its uv environment
+# (the Python source left main with 0.4.2; the recordings here stay the reference)
 sylvia-compare record --session crates/sylvia-compare/sessions/startup.session.json \
     --out <folder> --owner <repo>/.venv/Scripts/python.exe \
     --arg -B --arg -m --arg sylvia_gm.interfaces.owner_process
@@ -42,7 +43,9 @@ sylvia-compare diff --session <session file> <reference recording> <candidate re
 
 `--limit N` sets how many differences are printed (default 40). `--work <folder>` keeps a
 check's data folder somewhere you choose; it must not exist yet. On Linux the Python owner is
-`.venv/bin/python`.
+`.venv/bin/python`. Without a Python reference, `record` takes the Rust owner
+(`--owner target/debug/sylvia-gm-owner`) for a new session, whose recording is then reviewed by
+hand like any test expectation.
 
 Recordings are per platform, in `recordings/windows` and `recordings/linux`, because paths,
 credential protection and a few platform facts differ. Record a reference on the platform it
@@ -178,8 +181,8 @@ that carry it and nowhere else: `app_version`, `build_version` and `current_vers
 A session sends the owner's version where Python's host sent its own as `${owner_version}`
 (`desktop-update*`'s `host.version` and launch context); `record` sends the reference's version,
 and every recording keeps step parameters with `${owner_version}` written as 0.4.1, so a later
-owner is asked the same question without a recorded difference. `check.sh --record-python`
-passes `--owner-version 0.4.1` for its Python re-check. Vectors map the same way where a test
+owner is asked the same question without a recorded difference. The 0.4.1-era `check.sh
+--record-python` passed `--owner-version 0.4.1` for its Python re-check. Vectors map the same way where a test
 compares a version string (OpenCode's `User-Agent`); the desktop update's vectors instead run
 with `sylvia-owner`'s test-only `reference-version` feature, which pins the update's running
 version to 0.4.1 (check.sh's target/faults build).
@@ -195,8 +198,8 @@ recordings. Whatever differs between two Python runs is what a rule may cover. A
 narrowest rule that makes Python agree with itself, and nothing more. Never add a rule to make
 the Rust owner pass. Then `check` the reference against the Python owner at least five more
 times on each platform before calling it reproducible: a race that hits one run in three
-(how far a stopped reply got) is easily missed by two. `crates/sylvia-compare/reproduce.sh 5
-<session>...` does that from the checkout root after `cargo build -p sylvia-compare`.
+(how far a stopped reply got) is easily missed by two. `crates/sylvia-compare/reproduce.sh` in a
+`v0.4.1` checkout does that.
 
 Everything else is compared exactly, including the order of object keys and whether a number
 is an integer or a float.
@@ -318,7 +321,7 @@ comparison tool, which never ships.
 
 ## The stand-in model service
 
-It speaks the OpenAI-compatible chat API like `scripts/qa/standin_model_endpoint.py`: one
+It speaks the OpenAI-compatible chat API like `cargo xtask standin`: one
 model (`standin-narrator`), fixed narration, and an `update_campaign_file` tool call when
 that tool is offered and the last message is not a tool result. That is enough for an opening
 turn and ordinary player turns.

@@ -1,0 +1,81 @@
+//! Sylvia GM's maintainer tooling, run as `cargo xtask <command>` from anywhere in the checkout
+//! (`.cargo/config.toml` defines the alias). Nothing here ships. See `xtask/README.md` for the
+//! whole release flow.
+
+mod build;
+mod bundled;
+mod bzip2;
+mod check;
+mod identity;
+mod installed;
+mod layout;
+mod natives;
+mod notices;
+mod public;
+mod skills;
+mod stage;
+mod util;
+
+const HELP: &str = "Sylvia GM maintainer tooling (see xtask/README.md for the release flow)
+
+usage: cargo xtask <command> [arguments]
+
+Building
+  stage-owner                 build the release owner and stage src-tauri/owner-resources
+                              (Tauri's beforeBuildCommand)
+  dictation-natives DIR       stage the Windows speech libraries and ct2rs import libraries
+                              [--downloads DIR]
+
+Releases
+  build-release windows|linux --output DIR --forbidden-name-file F [--dictation-model M]
+                              build the installer and portable ZIP, or the AppImage, write the
+                              release folder and run its checks
+  check-release source|windows|linux [DIR] [--forbidden-name-file F] [--dictation-model M]
+                              check the release inputs in the source, or a release folder
+  public-release stage|sums|verify --output DIR [--windows DIR --linux DIR
+                              --dictation-supplement ZIP]
+                              stage, finish and verify one GitHub release's files
+  notices write|check         write or check dependency-notices.txt and the covered source
+  release-identity --forbidden-name-file F [--source DIR]
+                              scan the source for private names
+  linux-bundled-notices --appdir DIR --output FILE --build-system TEXT [--own-folder NAME]
+                              notices for the system libraries an AppImage carries
+
+Qualification
+  linux-installed-check --appimage FILE --output DIR [--work-dir DIR] [--display N] [--port N]
+                              [--keep-work]
+                              drive a built AppImage on a hidden display through the installed
+                              checklist (docs/operations/linux-release-checklist.md)
+  standin --key KEY [--port N] [--log FILE]
+                              a local stand-in model service (no real model, no cost)
+";
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let root = stage::resolved(&util::root());
+    let (command, rest) = match arguments.split_first() {
+        Some((command, rest)) => (command.as_str(), rest),
+        None => ("help", &[][..]),
+    };
+    let code = match command {
+        "stage-owner" => stage::main(&root, rest),
+        "dictation-natives" => natives::main(&root, rest),
+        "build-release" => build::main(&root, rest),
+        "check-release" => check::main(&root, rest),
+        "public-release" => public::main(&root, rest),
+        "notices" => notices::main(&root, rest),
+        "release-identity" => identity::main(&root, rest),
+        "linux-bundled-notices" => bundled::main(rest),
+        "linux-installed-check" => installed::main(rest),
+        "standin" => installed::standin::main(rest),
+        "help" | "--help" | "-h" => {
+            print!("{HELP}");
+            0
+        }
+        other => {
+            eprintln!("unknown command {other:?}\n\n{HELP}");
+            2
+        }
+    };
+    std::process::exit(code);
+}

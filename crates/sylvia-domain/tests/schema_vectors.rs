@@ -129,7 +129,7 @@ fn shipped_tool_parameter_schemas_give_python_errors() {
 #[test]
 fn state_and_parameter_descriptor_schemas_give_python_errors() {
     let vectors = vectors();
-    let state = read("src/sylvia_gm/state/state_schema.json");
+    let state = read("app-data/state/state_schema.json");
     let descriptor = vectors["parameter_descriptor_schema"].clone();
     let state_validator = Validator::new(&state, TypeChecker::Draft202012).unwrap();
     let descriptor_validator = Validator::new(&descriptor, TypeChecker::Draft202012).unwrap();

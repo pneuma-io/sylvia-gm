@@ -15,6 +15,9 @@ members = [
     "crates/sylvia-agent",
     "crates/sylvia-owner",
     "crates/sylvia-compare",
+    # Maintainer tooling (`cargo xtask`, .cargo/config.toml): owner staging, release builds and
+    # checks, notices and the Linux installed check. Nothing in it ships.
+    "xtask",
 ]
 exclude = ["src-tauri"]
 
@@ -137,7 +140,7 @@ rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "p
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "cookies"] }
 # Dictation (lane 5, the owner's `dictation` feature, Windows): faster-whisper's engine through
 # the C++ bridge of ct2rs, linked (`system`) against the shipped CTranslate2 4.8.3 wheel's own
-# `ctranslate2.dll` with an import library from `docs/rust-port/tools/ct2_import_lib.sh`.
+# `ctranslate2.dll` with an import library from `cargo xtask dictation-natives`.
 # Pinned: 0.10.2 is the ct2rs whose bundled CTranslate2 headers are v4.8.3 (commit 8d91aa0), the
 # shipped DLL's version; a bump must move ct2rs and the shipped DLL together. No default
 # features (they would add ruy and CUDA). `dictation::engine` reads `DetectionResult` (private

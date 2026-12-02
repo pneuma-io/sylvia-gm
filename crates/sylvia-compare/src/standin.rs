@@ -1,6 +1,6 @@
 //! A stand-in model service that records every request the owner sends.
 //!
-//! It answers the OpenAI-compatible chat API the way `scripts/qa/standin_model_endpoint.py`
+//! It answers the OpenAI-compatible chat API the way `cargo xtask standin` (xtask/src/installed)
 //! does: one model, fixed narration, and a Campaign File tool call when that tool is offered
 //! and the last message is not a tool result. Unlike that script it keeps the whole request,
 //! headers and body, because what the model is sent is one of the things the port must
@@ -86,7 +86,7 @@ const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Narration {
-    /// The fixed narration of `scripts/qa/standin_model_endpoint.py`.
+    /// The fixed narration of `cargo xtask standin`.
     #[default]
     Fixed,
     /// `scripted_reply` of the Stop and resume fixture: "The Game Master answers: " and the
