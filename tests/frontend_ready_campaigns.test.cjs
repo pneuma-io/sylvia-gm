@@ -47,10 +47,14 @@ test('preview displays scenario and complete party as text; browsing creates not
   assert.equal(h.calls.length, 0);
   assert.equal(h.node('ready-campaign-summary').textContent, entries[0].summary);
   const party = h.node('ready-campaign-party').children;
+  // Each character is a card built from text parts; it reads as one line of text, as before.
+  const text = node => node.children.length ? node.children.map(text).join('') : node.textContent ?? '';
   assert.equal(party.length, 2);
-  assert.match(party[0].textContent, /Bram Alder.*fighter 2.*your character/);
-  assert.match(party[1].textContent, /Oren Reed.*cleric 2.*companion/);
-  assert.equal(party[0].children[0].children[1].textContent, entries[0].party[0].profile);
+  assert.equal(text(party[0]), 'BABram Alder, fighter 2 (your character). Prepared Fighter' +
+    `Character preview${entries[0].party[0].profile}`);
+  assert.match(text(party[1]), /Oren Reed, cleric 2 \(companion\)\. Prepared Cleric$/);
+  const preview = party[0].children.at(-1);
+  assert.equal(preview.children[1].textContent, entries[0].party[0].profile);
 });
 
 test('Start keeps provider setup separate and opens only after the local ready receipt', async () => {

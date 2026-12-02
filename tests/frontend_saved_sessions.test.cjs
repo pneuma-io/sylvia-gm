@@ -83,6 +83,36 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     setItem: (key, value) => savedStorage.set(key, value),
     removeItem: (key) => savedStorage.delete(key),
   };
+  // In-app confirmations (askInApp) open a <dialog>. The stand-in answers it as a player would: it
+  // types the answer's value, and Confirm only counts when the dialog left it enabled.
+  const dialogs = [];
+  const answers = { answer: () => ({}) };
+  const dialogElement = (result) => {
+    let html = '';
+    const input = element();
+    const confirm = element();
+    input.select = () => {};
+    Object.defineProperty(result, 'innerHTML', { get: () => html, set(value) { html = value; } });
+    result.querySelector = (selector) => selector === 'input' ? (html.includes('<input') ? input : null)
+      : selector === 'button[value="confirm"]' ? confirm : null;
+    result.close = (value = '') => {
+      result.open = false;
+      result.returnValue = value;
+      result.dispatchEvent({ type: 'close' });
+    };
+    result.showModal = () => {
+      result.open = true;
+      dialogs.push(html);
+      const answer = answers.answer(html, input.value);
+      Promise.resolve().then(() => {
+        if (answer && answer.value !== undefined) {
+          input.value = answer.value;
+          input.dispatchEvent({ type: 'input' });
+        }
+        result.close(answer && answer.confirm !== false && !confirm.disabled ? 'confirm' : 'cancel');
+      });
+    };
+  };
   const document = {
     getElementById: node, querySelectorAll: () => [],
     querySelector: selector => selector === '[data-chatgpt-action="add_model"]' ? element()
@@ -90,6 +120,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     addEventListener() {}, body: element(), activeElement: null,
     createElement(tag) {
       const result = element();
+      if (tag === 'dialog') dialogElement(result);
       if (tag === 'template') {
         result.content = { children: [] };
         Object.defineProperty(result, 'innerHTML', { set(html) {
@@ -102,7 +133,13 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     },
   };
   const context = {
-    window: { addEventListener() {}, confirm: () => true, requestAnimationFrame() {} },
+    window: {
+      addEventListener() {}, requestAnimationFrame() {},
+      // The browser's own boxes are never used; confirmations are in-app dialogs.
+      prompt: () => { throw new Error('window.prompt must not be used'); },
+      confirm: () => { throw new Error('window.confirm must not be used'); },
+      alert: () => { throw new Error('window.alert must not be used'); },
+    },
     navigator: { clipboard: { writeText: async (text) => { clipboard.push(text); } } },
     document, sessionStorage: storage, localStorage: storage,
     crypto: webcrypto, console, AbortController,
@@ -166,7 +203,8 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     provider_stream_status: async () => ({ status: 'active' }),
   };
   return { ...api, calls, pending, node, timers, window: context.window, storage: savedStorage, clipboard,
-    makeElement: element,
+    makeElement: element, dialogs,
+    set answerDialog(answer) { answers.answer = answer; },
     flush: async () => { for (let n = 0; n < 15; n++) await Promise.resolve(); } };
 }
 
@@ -2477,7 +2515,11 @@ test('renaming a Builder chat retains its target when navigation occurs before t
   const h = harness();
   const saved = deferred();
   const requests = [];
-  h.window.prompt = () => 'My character';
+  h.answerDialog = (html, value) => {
+    assert.match(html, /Chat name/);
+    assert.equal(value, 'Builder a');
+    return { value: 'My character' };
+  };
   h.state.bridge.rename_builder_chat = (sessionId, name) => {
     requests.push([sessionId, name]);
     return saved.promise;
@@ -2498,11 +2540,12 @@ test('deleting an independent chat clears only its draft and preserves later nav
   const h = harness();
   const deletion = deferred();
   const calls = [];
-  h.window.prompt = () => 'DELETE';
+  h.answerDialog = () => ({ value: 'DELETE' });
   h.state.bridge.delete_builder_chat = (...args) => { calls.push(args); return deletion.promise; };
   await h.openBuilderChat('a');
   h.node('player-input').value = 'Discard this unfinished input';
   const removing = h.deleteBuilderChat('a');
+  await h.flush(); // The confirmation dialog is answered before the player can type again.
   await h.submitInput('Cannot submit while deleting');
   assert.equal(h.calls.submissions.length, 0);
   await h.openBuilderChat('b');
@@ -2520,14 +2563,17 @@ test('deleting an independent chat clears only its draft and preserves later nav
 
 test('deletion requires confirmation and a cleanup failure leaves the chat available for retry', async () => {
   const h = harness();
-  h.window.alert = (message) => { throw new Error(message); };
   let calls = 0;
-  h.window.prompt = () => null;
+  h.answerDialog = () => ({ confirm: false });
   h.state.bridge.delete_builder_chat = async () => { calls++; throw new Error('Files could not be removed'); };
   await h.openBuilderChat('a');
   await h.deleteBuilderChat('a');
   assert.equal(calls, 0);
-  h.window.prompt = () => 'DELETE';
+  // Confirm stays disabled until the exact word is typed.
+  h.answerDialog = () => ({ value: 'delete' });
+  await h.deleteBuilderChat('a');
+  assert.equal(calls, 0);
+  h.answerDialog = () => ({ value: 'DELETE' });
   await h.deleteBuilderChat('a');
   assert.equal(calls, 1);
   assert.equal(h.state.activeSessionId, 'a');
@@ -2543,14 +2589,13 @@ test('deletion requires confirmation and a cleanup failure leaves the chat avail
 
 test('a working Builder cannot be deleted through its chat control', async () => {
   const h = harness();
-  let prompts = 0;
-  h.window.prompt = () => { prompts++; return 'DELETE'; };
+  h.answerDialog = () => ({ value: 'DELETE' });
   h.state.bridge.delete_builder_chat = async () => { throw new Error('Must not delete'); };
   await h.openBuilderChat('a');
   const work = h.submitInput('Build a character');
   await h.flush();
   await h.deleteBuilderChat('a');
-  assert.equal(prompts, 0);
+  assert.equal(h.dialogs.length, 0);
   const attempt = h.calls.submissions[0].attempt_id;
   h.pending.get(attempt).resolve({status: 'completed'});
   await work;
@@ -2565,12 +2610,13 @@ test('library deletion requires confirmation and a late result does not repaint 
   let calls = 0;
   h.state.bridge.delete_reusable_library_entry = async () => { calls++; return {deleted: true}; };
   h.state.bridge.campaign_creation_catalog = async () => [];
-  h.window.confirm = () => false;
+  h.answerDialog = () => ({ confirm: false });
   await h.deleteReusableLibraryEntry(item);
   assert.equal(calls, 0);
+  assert.match(h.dialogs[0], /Permanently delete the saved Companion “Synthetic Companion”/);
 
   const deletion = deferred();
-  h.window.confirm = () => true;
+  h.answerDialog = () => ({});
   h.state.bridge.delete_reusable_library_entry = (command) => {
     calls++;
     assert.equal(command.confirmation, `permanently delete ${item.id}`);
