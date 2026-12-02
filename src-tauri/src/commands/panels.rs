@@ -1,0 +1,224 @@
+//! Host commands: game panels, player actions, action sequences and mechanics choices.
+
+use serde_json::{json, Value};
+use tauri::WebviewWindow;
+use crate::owner_bridge::owner_call_async;
+
+#[tauri::command]
+pub async fn campaign_panels(
+    window: WebviewWindow,
+    campaign_id: String,
+    after_revision: Option<u64>,
+    load_id: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window.clone(),
+        "campaign_panels",
+        json!({"campaign_id": campaign_id, "after_revision": after_revision, "load_id": load_id}),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn action_sequence(
+    window: WebviewWindow,
+    session_id: String,
+    sequence_id: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "action_sequence",
+        json!({"session_id":session_id,"sequence_id":sequence_id}),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn compose_action_sequence(window: WebviewWindow, command: Value) -> Result<Value, String> {
+    owner_call_async(window, "compose_action_sequence", command).await
+}
+
+#[tauri::command]
+pub async fn execute_action_sequence(window: WebviewWindow, command: Value) -> Result<Value, String> {
+    owner_call_async(window, "execute_action_sequence", command).await
+}
+
+#[tauri::command]
+pub async fn player_action_availability(
+    window: WebviewWindow,
+    campaign_id: String,
+    expected_revision: u64,
+    requests: Value,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "player_action_availability",
+        json!({"campaign_id": campaign_id, "expected_revision": expected_revision,
+            "requests": requests}),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn execute_panel_action(
+    window: WebviewWindow,
+    campaign_id: String,
+    surface_id: String,
+    panel_action_id: String,
+    operation_id: String,
+    expected_revision: u64,
+    selection: Option<Value>,
+    session_id: Option<String>,
+    confirmation: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "execute_panel_action",
+        json!({
+            "campaign_id": campaign_id,
+            "surface_id": surface_id,
+            "panel_action_id": panel_action_id,
+            "operation_id": operation_id,
+            "expected_revision": expected_revision,
+            "selection": selection,
+            "session_id": session_id,
+            "confirmation": confirmation,
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn panel_action_receipt(
+    window: WebviewWindow,
+    campaign_id: String,
+    surface_id: String,
+    panel_action_id: String,
+    operation_id: String,
+    expected_revision: u64,
+    selection: Option<Value>,
+    session_id: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "panel_action_receipt",
+        json!({
+            "campaign_id": campaign_id,
+            "surface_id": surface_id,
+            "panel_action_id": panel_action_id,
+            "operation_id": operation_id,
+            "expected_revision": expected_revision,
+            "selection": selection,
+            "session_id": session_id,
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn preview_panel_action(
+    window: WebviewWindow,
+    campaign_id: String,
+    surface_id: String,
+    panel_action_id: String,
+    operation_id: String,
+    expected_revision: u64,
+    selection: Option<Value>,
+    session_id: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "preview_panel_action",
+        json!({
+            "campaign_id": campaign_id,
+            "surface_id": surface_id,
+            "panel_action_id": panel_action_id,
+            "operation_id": operation_id,
+            "expected_revision": expected_revision,
+            "selection": selection,
+            "session_id": session_id,
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn execute_player_action(
+    window: WebviewWindow,
+    campaign_id: String,
+    session_id: String,
+    operation_id: String,
+    expected_revision: u64,
+    source: Value,
+    selection: Option<Value>,
+    confirmation: Option<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "execute_player_action",
+        json!({
+            "campaign_id": campaign_id,
+            "session_id": session_id,
+            "operation_id": operation_id,
+            "expected_revision": expected_revision,
+            "source": source,
+            "selection": selection,
+            "confirmation": confirmation,
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn preview_player_action(
+    window: WebviewWindow,
+    campaign_id: String,
+    session_id: String,
+    operation_id: String,
+    expected_revision: u64,
+    source: Value,
+    selection: Option<Value>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "preview_player_action",
+        json!({
+            "campaign_id": campaign_id,
+            "session_id": session_id,
+            "operation_id": operation_id,
+            "expected_revision": expected_revision,
+            "source": source,
+            "selection": selection,
+        }),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn resolve_mechanics_choice(
+    window: WebviewWindow,
+    campaign_id: String,
+    action_id: String,
+    resolution_id: String,
+    expected_revision: u64,
+    choice_id: String,
+    option_id: String,
+    session_id: Option<String>,
+    choice_sequence: Option<u32>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window.clone(),
+        "resolve_mechanics_choice",
+        json!({
+            "campaign_id": campaign_id,
+            "action_id": action_id,
+            "resolution_id": resolution_id,
+            "expected_revision": expected_revision,
+            "choice_id": choice_id,
+            "option_id": option_id,
+            "session_id": session_id,
+            "choice_sequence": choice_sequence.unwrap_or(0),
+        }),
+    )
+    .await
+}
