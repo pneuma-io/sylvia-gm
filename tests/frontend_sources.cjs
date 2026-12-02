@@ -31,7 +31,7 @@ const vm = require('node:vm');
 
 const FRONTEND = path.resolve(__dirname, '../src-tauri/frontend');
 // The parts of the page script, named here; their order comes from app.html.
-const APP_PARTS = ['host-commands.js', 'app.js'];
+const APP_PARTS = ['host-commands.js', 'app-state.js', 'dom.js', 'app.js'];
 // Each part ends by publishing what it offers after this line.
 const API_MARKER = '  // ---- Public API ----';
 const INIT_LINE = "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });";

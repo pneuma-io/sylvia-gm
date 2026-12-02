@@ -1,5 +1,6 @@
 {
   "files": [
+    "app-state.js",
     "app.css",
     "app.html",
     "app.js",
@@ -36,6 +37,7 @@
     "desktop-drafts.js",
     "desktop-updates.js",
     "dictation.js",
+    "dom.js",
     "host-commands.js",
     "local-diagnostics.js",
     "panel-host.js",
