@@ -1,5 +1,5 @@
 {
-  "about": "Upstream licence files for shipped crates whose published package carries none. build_notices.py uses an entry only while the crate's version matches.",
+  "about": "Upstream licence files for shipped crates whose published package carries none. cargo xtask notices uses an entry only while the crate's version matches.",
   "crates": {
     "adobe-cmap-parser": {
       "version": "0.4.1",

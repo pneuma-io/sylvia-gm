@@ -1,7 +1,10 @@
 # Sylvia GM Rust port
 
-Sylvia GM is being ported from Python to Rust. This folder is the working agreement for
-everyone doing that port: who owns what, the rules, and how a change is checked.
+Sylvia GM was ported from Python to Rust. This folder is the working agreement for everyone
+who did that port: who owned what, the rules, and how a change is checked. The port merged to
+`main` for 0.4.2, and the Python source left the repository before 0.4.2 shipped: tag `v0.4.1`
+keeps the reference and the vector generators, and the vectors and recordings they wrote stay
+here. Nothing that builds, checks or releases Sylvia GM needs Python now.
 
 - **Reference:** the Python source in `src/sylvia_gm` at the 0.4.1 release commit,
   `c19eee455b35679703a574a4db51767d32f1af1b` (tagged `v0.4.1` when published). It is frozen:
@@ -99,9 +102,9 @@ packaging off PyInstaller. The release scripts pin its own lock file and target 
    manager resolves conflicts with the moving branch at merge time.
 7. **New dependencies go in the workspace `Cargo.toml`** in the pull request that needs them,
    with one line on why. One library per job across the workspace.
-8. **Python is reference tooling only.** A generator script that reads the snapshot to write
-   vectors may be Python and lives beside its output. Nothing the product or its tests need at
-   run time may call Python.
+8. **Python was reference tooling only.** The generator scripts that read the snapshot to write
+   vectors were Python and lived beside their output; they left with the Python source (tag
+   `v0.4.1` keeps them). Nothing the product, its tests or its checks run may call Python.
 9. **`unsafe` only where Python itself calls the operating system directly**, and only with the
    manager's approval for that module. The code goes in one named module per platform with
    `#![allow(unsafe_code)]` scoped to it. Each foreign call is wrapped in a small safe function
@@ -214,6 +217,9 @@ update` or anything else that changes the shared rustup installation: several se
 a toolchain is missing, ask the manager, who installs it once for everyone. A toolchain change
 is its own pull request, with the fixes for any new lints in the same change.
 
+The complete run is `docs/rust-port/check.sh` (`--list` shows its parts; `--share I/N` runs one
+of N for a split run on boat.dev). Its core, one step at a time:
+
 ```
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
@@ -247,7 +253,7 @@ separately on Windows. Stage the libraries the product ships once, then run the 
 with an absolute path:
 
 ```
-bash docs/rust-port/tools/stage_dictation_natives.sh <empty folder outside the checkout>
+cargo xtask dictation-natives <empty folder outside the checkout>
 powershell -NoProfile -ExecutionPolicy Bypass -File docs/rust-port/tools/sapi_speech.ps1 <speech folder>
 export LIBRARY_PATH=<that folder>/ct2-lib SYLVIA_DICTATION_NATIVE_DIR=<that folder>/native
 export SYLVIA_DICTATION_MODEL_DIR=<the pinned model, as prepare_model downloads it>
@@ -256,8 +262,6 @@ cargo test -p sylvia-owner --features dictation --test dictation_native
 cargo test -p sylvia-owner --features dictation --test dictation_engine
 cargo test -p sylvia-owner --features dictation --test dictation_transcribe
 cargo test -p sylvia-owner --features dictation --test dictation_recording
-.venv/Scripts/python.exe -I crates/sylvia-owner/tests/vectors/list_portaudio_devices.py <file outside the checkout>
-SYLVIA_DICTATION_PORTAUDIO_DEVICES=<that file> cargo test -p sylvia-owner --features dictation --test dictation_devices
 cargo test -p sylvia-owner --features dictation --lib dictation -- --include-ignored
 cargo clippy -p sylvia-owner --features dictation --all-targets -- -D warnings
 ```
@@ -273,9 +277,10 @@ loads and its threads decide the bits, so do not set `OPENBLAS_NUM_THREADS` in t
 and the worker's final text; the SAPI clips' hashes are in its vectors, so a different Windows
 voice build fails as a clip mismatch. It takes about ten minutes. `dictation_recording` plays the
 same speech into the worker's `Recording` as capture blocks and checks its WAV and final text.
-`dictation_devices` checks the device-id migration (difference row 38) on the machine's own
-microphones: every id the Python worker lists against the cpal list. It reads device metadata
-only, and the list it compares names this machine's devices, so it stays outside the checkout.
+`dictation_devices` checked the device-id migration (difference row 38) on a machine's own
+microphones: every id the Python worker listed (`SYLVIA_DICTATION_PORTAUDIO_DEVICES`, a list the
+0.4.1 tooling wrote outside the checkout) against the cpal list. It needs such a list, so it runs
+only where one was kept.
 No check opens a microphone: capture itself (a real stream on cpal) is confirmed by hand.
 
 ## Files in this folder
@@ -288,4 +293,4 @@ No check opens a microphone: capture itself (a real stream on cpal) is confirmed
 | `differences.md` | Every agreed difference between the Python and Rust behaviour |
 | `third-party-ports.md` | Third-party code the port translates, with its licence; add a row when you translate one |
 | `sites/*.md` | Hash, JSON encoding, regex, Unicode, length-limit and YAML call sites by lane |
-| `tools/*.py` | Reference tooling that reads the Python snapshot; retired with it |
+| `tools/sapi_speech.ps1` | Windows' speech synthesiser reading the dictation tests' clips |

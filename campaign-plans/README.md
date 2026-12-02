@@ -68,24 +68,8 @@ and retreat; duration and model-token use depend on the actual game.
 
 `plan.json` in each directory is the canonical authored preparation. `plan.md` renders the same content. The catalogue is an index, not a new Sylvia runtime format. Character Files under a Plan’s `setting-files/` are included in that Plan’s retained Setting snapshot; they do not modify the base Setting or require manual character creation.
 
-The [BUILD CAMPAIGN PLAN skill](../src/sylvia_gm/agent/skills/build_campaign_plan/SKILL.md) explains the workflow and includes complete short-combat and multi-act JSON/Markdown examples. Builder can retrieve its packaged references with `load_builder_skill`. Read the skill and selected source contracts before editing. Refresh derived Markdown and exact package bindings after changing the authored Plan or its source packages:
+The [BUILD CAMPAIGN PLAN skill](../app-data/skills/build_campaign_plan/SKILL.md) explains the workflow and includes complete short-combat and multi-act JSON/Markdown examples. Builder can retrieve its packaged references with `load_builder_skill`. Read the skill and selected source contracts before editing.
 
-```powershell
-.venv/Scripts/python.exe scripts/build_severed_lands_campaigns.py --write
-```
-
-Check all authored Plans against their retained Ruleset and Setting, required Character Files and readable copies:
-
-```powershell
-.venv/Scripts/python.exe scripts/build_severed_lands_campaigns.py
-```
-
-Export individual files accepted by Sylvia’s Plan import:
-
-```powershell
-.venv/Scripts/python.exe scripts/build_severed_lands_campaigns.py --output-dir D:/Temp/severed-lands-plans
-```
-
-The export command validates, saves, exports and reimports every Plan in temporary libraries, checking that content identities survive the round trip. Each `.sylvia-gm-plan` includes its exact Setting/Ruleset snapshot and any fixed character. It does not read or modify the user’s installed library. Import a selected file into Sylvia, then complete New Campaign party selection and setup. The existing Rift helper now refreshes its authored Plan instead of rebuilding a less detailed outline from the Setting’s six act summaries.
+The bundled Plans are checked by the owner's own admission whenever it starts, and by the `sylvia-app` tests (`cargo test -p sylvia-app`, part of `docs/rust-port/check.sh`): each Plan against its retained Ruleset and Setting, its required Character Files and its readable copy. Export a Plan as a file Sylvia's Plan import accepts from the app's Library. The Python helper that refreshed `plan.md` and package bindings and exported every Plan (`scripts/build_severed_lands_campaigns.py`) left with the Python tooling in 0.4.2; tag `v0.4.1` keeps it.
 
 Validation proves format, references, character compatibility and importability. These authored adventures have not been live-playtested or automatically balanced for every party. No new creature, faction, economy or engineering engine is installed; each Plan identifies narrative procedures requiring GM adjudication.

@@ -146,9 +146,9 @@ The Builder skill already asks for observable objective conditions and recognisa
 worked examples describe more concrete finishes, including loss, refusal and abandonment. Rift's
 objective falls short of that guidance. Strengthen the actual canonical content and its quality
 review before creating a new schema or authoring system.
-[Builder skill](../../src/sylvia_gm/agent/skills/build_campaign_plan/SKILL.md),
-[combat example](../../src/sylvia_gm/agent/skills/build_campaign_plan/references/combat-plan.md),
-[multi-act example](../../src/sylvia_gm/agent/skills/build_campaign_plan/references/multi-act-plan.md).
+[Builder skill](../../app-data/skills/build_campaign_plan/SKILL.md),
+[combat example](../../app-data/skills/build_campaign_plan/references/combat-plan.md),
+[multi-act example](../../app-data/skills/build_campaign_plan/references/multi-act-plan.md).
 
 Existing `completion_conditions`, `situations`, `branches` and `consequences` can express the proposal.
 They contain natural-language content, not machine-evaluated narrative predicates. Structural

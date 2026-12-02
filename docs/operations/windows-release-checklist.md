@@ -20,10 +20,11 @@ browser tests and the release source checks. Record its result lines.
 - Microsoft C++ Build Tools with **Desktop development with C++** and a Windows SDK
   ([Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows)).
 - The Tauri 2 CLI (`cargo install tauri-cli --version "^2.0.0" --locked`).
-- Git Bash, [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-  `uv sync --locked --all-extras --python 3.12`: the owner stage reads the speech runtime's eight
-  files from the locked wheels and checks their hashes
-  ([packaging](../rust-port/packaging.md)).
+- Git Bash, for `docs/rust-port/check.sh`. The owner stage (`cargo xtask stage-owner`) downloads
+  the speech runtime's eight files from their pinned sources once and checks their hashes
+  ([packaging](../rust-port/packaging.md)); no Python is needed.
+- The pinned speech model's folder (`MODEL_FOLDER`), for the dictation checks
+  ([release-build.md](../rust-port/release-build.md)); it does not ship.
 - 7-Zip, so the release check can open the installer and compare its payload.
 - The external list of private names (`EXTERNAL_FILE`), kept outside public source.
 
@@ -34,12 +35,12 @@ In an x64 Visual Studio Developer PowerShell, in a clean checkout of the selecte
 ```powershell
 git status --short          # must print nothing; the build refuses a dirty tree
 git rev-parse HEAD          # record this commit
-uv run --locked --all-extras --python 3.12 python scripts/release/build_release.py windows --output ..\release-windows --forbidden-name-file EXTERNAL_FILE
+cargo xtask build-release windows --output ..\release-windows --forbidden-name-file EXTERNAL_FILE --dictation-model MODEL_FOLDER
 ```
 
 It runs the source checks, builds the owner and stages its resources (Tauri's
 `beforeBuildCommand`), builds the NSIS installer, assembles the portable ZIP and the release
-folder, and runs `check_release.py windows` over it. Any failed check fails the build. The
+folder, and runs `cargo xtask check-release windows` over it, including the two dictation checks. Any failed check fails the build. The
 qualification fields stay `pending`; the installed-app evidence goes in `QUALIFICATION.md`.
 
 ## 4. Installed-application pass
@@ -59,11 +60,11 @@ With the Linux release folder from the [Linux checklist](linux-release-checklist
 Windows one, in the clean checkout of the same commit:
 
 ```powershell
-python scripts/release/public_release.py stage --windows ..\release-windows --linux ..\release-linux --dictation-supplement DICTATION-CODEC-SOURCE.zip --output ..\public
+cargo xtask public-release stage --windows ..\release-windows --linux ..\release-linux --dictation-supplement DICTATION-CODEC-SOURCE.zip --output ..\public
 ```
 
 Write `RELEASE-NOTES.md`, fill the `[TO FILL` markers in `QUALIFICATION.md` and
-`PUBLIC-RELEASE.json` from the installed passes, then `public_release.py sums --output ..\public`.
+`PUBLIC-RELEASE.json` from the installed passes, then `cargo xtask public-release sums --output ..\public`.
 
 ## 6. Publish
 

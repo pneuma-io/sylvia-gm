@@ -39,7 +39,7 @@ Alpha releases. A new release still requires separate approval.
 
 application/bundled_packages.py materializes exact Ruleset/reference/Setting closures.
 application/bundled_campaign_plans.py selects Plan bytes and checks containment before reads.
-src-tauri/scripts/build_owner_sidecar.py stages only the explicit sidecar-data-files.json
+`cargo xtask stage-owner` stages only the explicit sidecar-data-files.json
 inventory. Update that inventory deliberately when legitimate embedded paths change.
 The owner process remains the sole authority; the renderer presents ordered actions and results.
 One Execute for the whole ordered batch, with one closing narration, remains a final integration
@@ -63,40 +63,23 @@ Current source delivery does not establish final installed acceptance for a newe
 
 ## Development and release checks
 
-Run checks locally against the complete source diff and retain the source/base identities and
-reasons. The GitHub workflow is dispatch-only; pushes and PRs do not start Actions. Documentation-only edits check links and copy without campaign replay or
-owner compilation. Runtime, frontend, package, native, licensing and build changes select their
-affected boundaries and composed journeys. Unknown or incomplete diffs select broad coverage;
-runner/selector edits verify selection itself. Affected checks do not prove whole-product acceptance.
-Record the locally checked PR head, results, elapsed time and gaps in the PR description.
-
-Explicit `qualification: full` workflow dispatch retains every supported Python/JS journey and the
-separate Windows sidecar/Cargo job for combined-candidate qualification. Missing, failed or skipped
-required checks fail. Native/installed and genuine-provider acceptance remain separate. Development
-has no whole-run quota. Only explicit full `post_launch_ci_budget: true` selects the future
-post-launch 1,800-second allowance; no complete-gate latency guarantee has been established.
-GitHub platform limits remain separate constraints.
-
-The local Windows runner uses two Python workers with measured case balancing; browser
-journeys run before the heavy Python pool. Case progress, collection, pytest phases, package seed
-preparation, database copying and optional archival have separate receipts. Group case durations
-sum worker time, not shared wall time. The explicit `benchmark` dispatch compares identical work
-with one/two workers and case/module assignment on the actual runner. The first 16-case comparison
-took 468.7 seconds with one worker, 420.6 with two/module affinity and 415.3 with two/case balancing.
-This supports the bounded two-worker default, not an established optimum or whole-gate guarantee.
-Successful synthetic-fixture
-archival is optional evidence retention; save/export/recovery and full archive-restore assertions
-remain required. Compact uploads retain summaries, JUnit, manifests, timing and failure logs;
-reproducible scratch databases, caches and environments stay outside uploaded diagnostics.
+Run checks locally, on this machine or on Linux sandboxes, and retain the checked commit. There
+is no GitHub Actions workflow; pushes and PRs start nothing. The complete run is
+`docs/rust-port/check.sh` ([How Sylvia is checked before release](operations/local-checks-and-release.md)):
+lint, the release inputs, every Rust test, the desktop host's tests, the comparison sessions against
+the recorded 0.4.1 behaviour, the browser sessions and the frontend tests. A task chooses the parts
+its change touches; documentation-only edits need none. Parts and shares do not prove
+whole-product acceptance. Native/installed and genuine-provider acceptance remain separate. Record
+the checked PR head, results, elapsed time and gaps in the PR description.
 
 Release builds also require an external plain-text literal-name list. Run
-`python scripts/release/check_release.py source --forbidden-name-file EXTERNAL_FILE` against the
+`cargo xtask check-release source --forbidden-name-file EXTERNAL_FILE` against the
 selected source. The external exact regression module and list are retained with the
 delivery evidence. They must stay outside public source; the repository's synthetic-token
 test is not an equivalent literal-zero check. The release builder requires this external
 gate before compiling and binds source inputs plus installer/ZIP hashes in its manifests.
 
-From 0.4.2 the release build is `scripts/release/build_release.py` (Windows and Linux), which
+From 0.4.2 the release build is `cargo xtask build-release` (Windows and Linux), which
 requires `--forbidden-name-file EXTERNAL_FILE`, refuses a dirty checkout, builds into a fresh work
 folder that it removes on success (`--keep-work` keeps it), and runs the release payload checks
 over its result. [The Rust release build](rust-port/release-build.md) describes it.

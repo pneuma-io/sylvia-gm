@@ -22,11 +22,9 @@ Startup admits the new closure normally and preserves existing versions and user
 edits. The original 0.1.0 archive remains retained in source. Existing campaigns
 keep their exact package pins and original presentation; they are not rewritten.
 
-Build an importable package from the repository root:
-
-```powershell
-python -m scripts.build_riichi_ruleset --archive riichi-mahjong.sylvia-gm-package
-```
+The committed archives are the importable packages. The Python script that built them
+(`scripts/build_riichi_ruleset.py`) left with the Python tooling in 0.4.2; tag `v0.4.1` keeps
+it.
 
 Import that archive through the ordinary package Library/Builder flow and select
 Riichi Mahjong with the included original Setting, The Lantern Table. It uses the `player`
