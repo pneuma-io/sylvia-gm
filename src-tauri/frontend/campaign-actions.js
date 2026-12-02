@@ -1,0 +1,844 @@
+// @ts-check
+/* Sylvia GM — starting, finalizing and managing campaigns: ready campaigns, lifecycle, sequels, export and recovery (window.SylviaCampaignActions). */
+(() => {
+  'use strict';
+  // ---- Imports ----
+  const { controllers, lateBound, state } = window.SylviaState;
+  const { $, escapeHtml, friendlyCommandError, uploadCommandError } = window.SylviaDom;
+  const {
+    activityIsWorking, beginSessionActivity, ensureSessionActivity, selectedActivity,
+    selectedActivityMatches, selectedSessionIsWorking, selectedStatus, setInlineStatus,
+  } = window.SylviaSessionActivity;
+  const { currentDictation } = window.SylviaDictationControls;
+  const { openSettings } = window.SylviaSettingsProviders;
+  const {
+    chooseChatStart, defaultModelChoice, selectedModelChoice, updateModelSwitchButtons,
+  } = window.SylviaSettingsModels;
+  const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex } = window.SylviaCampaignIndex;
+  const { askInApp, gamePanels } = window.SylviaGamePanels;
+  const {
+    campaignDisplayPending, clearCampaignFrame, openCampaign, updateLifecycleControls,
+  } = window.SylviaSessionView;
+  const { renderBuilderSession, renderPlayerProjection } = window.SylviaSessionRender;
+  const {
+    campaignPartySelectionProblem, hideConstructionPanel, selectedCampaignPlan, showConstructionStepId,
+    updateCampaignPartyActionAvailability, updateConstructionCompatibility, usesBundledCampaignSetup,
+  } = window.SylviaCampaignConstruction;
+  // Defined in scripts that load after this one: looked up when called.
+  const {
+    finishSessionActivity, refreshActivityControls, renderActivityIndexes, restoreSelectedSessionDraft,
+    saveSelectedSessionDraft, startProjectionPolling, startStreamHeartbeat, stop, stopProjectionPolling,
+    stopStreamHeartbeat,
+  } = lateBound('SylviaApp', [
+    'finishSessionActivity', 'refreshActivityControls', 'renderActivityIndexes',
+    'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'startProjectionPolling',
+    'startStreamHeartbeat', 'stop', 'stopProjectionPolling', 'stopStreamHeartbeat',
+  ]);
+  // ---- End of imports ----
+
+  async function startBuilderChat(options = {}) {
+    if (!state.bridge || !state.bridge.create_builder_chat) return;
+    const selected = defaultModelChoice();
+    if (!selected) {
+      // Explain where the user is sent; the open campaign's chat status is not about Builder.
+      $('models-action-status').textContent = 'Configure a provider before starting Builder';
+      // Narrow Settings scrolls as one column; opening Models keeps this reason on screen
+      // without moving focus from Close.
+      openSettings('models');
+      return;
+    }
+    const nonce = Date.now();
+    setInlineStatus('Starting Builder...');
+    try {
+      const chat = await state.bridge.create_builder_chat({
+        operation_id: `builder-chat-${nonce}`,
+        display_name: options.displayName || 'New chat',
+        provider_id: null,
+        model_id: null,
+      });
+      await refreshBuilderChats();
+      await openBuilderChat(chat.session.session_id);
+      if (options.initialPrompt) {
+        $('player-input').value = options.initialPrompt;
+        saveSelectedSessionDraft();
+      }
+      setInlineStatus('');
+      $('player-input').focus();
+    } catch (e) {
+      setInlineStatus('Builder chat could not start');
+    }
+  }
+  async function openReadyCampaign(result) {
+    let activity = null;
+    const previousSelection = [state.view, state.activeCampaignId, state.activeSessionId];
+    const atPreviousSelection = () => previousSelection[0] === state.view &&
+      previousSelection[1] === state.activeCampaignId && previousSelection[2] === state.activeSessionId;
+    const atReadySelection = () => state.view === 'session' &&
+      state.activeCampaignId === result.campaign_id && state.activeSessionId === result.dm_session_id;
+    try {
+      await refreshCampaignIndex();
+      if (atPreviousSelection()) await openCampaign(result.campaign_id, result.dm_session_id);
+      if (atReadySelection()) {
+        setInlineStatus('Campaign ready. The Game Master is preparing the opening.');
+        controllers.tutorials?.notify('ready-started', result.dm_session_id);
+      }
+      if (!state.bridge.start_dm_session) return;
+      activity = beginSessionActivity(ensureSessionActivity({
+        sessionId: result.dm_session_id, sessionRole: 'dm', campaignId: result.campaign_id,
+      }), result.dm_attempt_id);
+      selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
+      refreshActivityControls(activity);
+      renderActivityIndexes();
+      startProjectionPolling(activity);
+      const opening = state.bridge.start_dm_session(
+        result.campaign_id, result.dm_session_id, result.dm_turn_id,
+      );
+      startStreamHeartbeat(activity, true);
+      const opened = await opening;
+      if (opened?.interruption) throw new Error('The opening response was interrupted.');
+      finishSessionActivity(activity, 'completed', 'Completed');
+      if (selectedActivityMatches(activity)) await refreshSelectedCampaign();
+    } catch (error) {
+      if (activity) finishSessionActivity(activity, 'interrupted', 'Opening interrupted');
+      if (activity && selectedActivityMatches(activity)) {
+        try {
+          await renderPlayerProjection(activity.campaignId, activity.sessionId, { loadPanels: false });
+        } catch (_) { /* The saved opening failure still reports if history is unavailable. */ }
+      }
+      if (activity ? selectedActivityMatches(activity) : atPreviousSelection()) {
+        setInlineStatus(friendlyCommandError(
+          'Your prepared campaign is saved. The opening was interrupted; reopen it to continue', error,
+        ));
+      }
+    } finally {
+      if (activity) {
+        stopStreamHeartbeat(activity);
+        stopProjectionPolling(activity);
+        refreshActivityControls(activity);
+      }
+    }
+  }
+  // Ready-party retries retain their draft identity/model; New Campaign creates a fresh interview.
+  async function startCampaignBuilder(draftRequest = null) {
+    if (!state.bridge || !state.bridge.create_guided_campaign_draft) return;
+    hideConstructionPanel(false);
+    const selected = draftRequest || defaultModelChoice();
+    const operationId = draftRequest?.operation_id || `guided-draft-${crypto.randomUUID()}`;
+    setInlineStatus('Creating campaign Draft…');
+    try {
+      const draft = await state.bridge.create_guided_campaign_draft({
+        operation_id: operationId,
+        display_name: 'New campaign interview',
+        provider_id: selected ? selected.provider_id : 'unconfigured.local',
+        model_id: selected ? selected.model_id : 'unconfigured.model',
+      });
+      state.constructionDraftId = draft.campaign_id;
+      state.constructionRevision = draft.construction_revision;
+      state.constructionAnswers = {};
+      state.constructionContributions = {};
+      state.constructionNameSuggested = true;
+      state.hasDerivedCampaignPlan = false;
+      await refreshCampaignIndex();
+      await openCampaign(draft.campaign_id, draft.builder_session_id);
+      $('session-title').textContent = 'New campaign interview';
+      setInlineStatus('Choose a Ruleset to start your campaign.', 'construction');
+      return draft;
+    } catch (e) {
+      const message = friendlyCommandError(
+        'Campaign Draft could not be created',
+        e,
+      );
+      setInlineStatus(message);
+    }
+  }
+  async function beginConstruction() {
+    if (!state.bridge) return;
+    const selected = selectedModelChoice();
+    if (!selected) {
+      setInlineStatus('No configured models', 'construction');
+      return;
+    }
+    const displayName = $('construction-name').value.trim();
+    if (!displayName) {
+      setInlineStatus('Campaign name required', 'construction');
+      return;
+    }
+    const hasRuleset = Boolean($('construction-package').value);
+    const partyProblem = hasRuleset ? campaignPartySelectionProblem() : null;
+    if (partyProblem) {
+      setInlineStatus(partyProblem, 'construction');
+      return;
+    }
+    if (state.campaignConfirmationPending) return;
+    // The Game Master's opening follows this confirmation, so its settings are chosen
+    // first. Cancelling here leaves the Interview exactly as it was.
+    const gameMasterStart = await chooseChatStart({
+      role: 'dm', title: 'Start Game Master', action: 'Begin adventure', model: selected,
+    });
+    if (!gameMasterStart) {
+      setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
+      return;
+    }
+    if (state.campaignConfirmationPending) return;
+    state.campaignConfirmationPending = true;
+    const confirmationControls = [
+      $('begin-construction-btn'),
+      $('cancel-construction-btn'),
+      $('construction-next-btn'),
+      $('construction-back-btn'),
+    ].filter(Boolean);
+    const confirmationControlStates = confirmationControls.map((control) => control.disabled);
+    confirmationControls.forEach((control) => { control.disabled = true; });
+    const nonce = Date.now();
+    const boundaries = $('construction-boundaries').value.trim();
+    const preferences = $('construction-preferences').value.trim();
+    const specificRequests = $('construction-no-requests').checked
+      ? ''
+      : $('construction-premise').value.trim();
+    const customizationParts = [];
+    if (boundaries) customizationParts.push(`Hard boundaries: ${boundaries}`);
+    if (preferences) customizationParts.push(`Preferences: ${preferences}`);
+    if (specificRequests) customizationParts.push(`Specific requests: ${specificRequests}`);
+    const premise = customizationParts.join('\n');
+    const playerCharacterId = hasRuleset ? $('rift-archetype').value || null : null;
+    const companionIds = hasRuleset ? [...$('rift-companions').querySelectorAll(
+      'input[type="checkbox"]:checked'
+    )].map((input) => input.value) : [];
+    const constructionIntent = {
+      boundaries,
+      preferences,
+      specific_requests: specificRequests,
+      contributions: hasRuleset ? Object.fromEntries(
+        Object.entries(state.constructionAnswers)
+          .filter(([stepId]) => stepId.endsWith('_contribution'))
+          .map(([stepId, captured]) => [stepId, captured.value])
+      ) : {},
+    };
+    setInlineStatus('Confirming campaign…', 'construction');
+    try {
+      let begun;
+      if (hasRuleset && usesBundledCampaignSetup() && !playerCharacterId) {
+        setInlineStatus('Player Character setup is required', 'construction');
+        return;
+      }
+      if (!state.bridge.start_guided_campaign) return;
+      begun = await state.bridge.start_guided_campaign({
+        operation_id: `start-guided-${nonce}`,
+        campaign_id: state.constructionDraftId,
+        builder_session_id: state.activeSessionId,
+        display_name: displayName,
+        candidate_id: $('construction-package').value || null,
+        premise,
+        setting_id: hasRuleset ? $('construction-setting').value || null : null,
+        plan_id: hasRuleset ? selectedCampaignPlan()?.id || null : null,
+        player_character_id: playerCharacterId,
+        companion_ids: companionIds,
+        construction_intent: constructionIntent,
+      });
+      hideConstructionPanel();
+      await refreshCampaignIndex();
+      await openCampaign(begun.campaign_id, begun.builder_session_id || null);
+      setInlineStatus('Guided campaign construction started · Builder active', 'construction');
+      await finalizeSelectedConstruction(gameMasterStart);
+    } catch (e) {
+      setInlineStatus(friendlyCommandError(
+        'Construction could not start',
+        e,
+      ), 'construction');
+    } finally {
+      state.campaignConfirmationPending = false;
+      confirmationControls.forEach((control, index) => {
+        control.disabled = confirmationControlStates[index];
+      });
+      updateCampaignPartyActionAvailability();
+    }
+  }
+  // `chosenStart` is the Game Master start already chosen for this handoff, if any.
+  async function finalizeSelectedConstruction(chosenStart = null) {
+    if (!state.activeCampaignId || !state.bridge ||
+        !state.bridge.finalize_campaign_construction) return;
+    const openingCampaignId = state.activeCampaignId;
+    const interviewSessionId = state.activeSessionId;
+    let openingActivity = null;
+    const stillInInterview = () => state.activeCampaignId === openingCampaignId &&
+      state.activeSessionId === interviewSessionId;
+    let selected = selectedModelChoice();
+    if (!selected) {
+      setInlineStatus('No configured DM model', 'construction');
+      return;
+    }
+    if (state.campaignHandoffPending) return;
+    state.campaignHandoffPending = true;
+    const handoffControls = [$('finalize-construction-btn')].filter(Boolean);
+    const handoffControlStates = handoffControls.map((control) => control.disabled);
+    handoffControls.forEach((control) => { control.disabled = true; });
+    try {
+    // Settle the Game Master's model, effort and speed before anything is committed.
+    let start = chosenStart;
+    if (!start) {
+      start = await chooseChatStart({
+        role: 'dm', title: 'Start Game Master', action: 'Begin adventure', model: selected,
+      });
+      if (!start) {
+        if (stillInInterview()) setInlineStatus('Not started. Nothing was sent to the model.', 'construction');
+        return;
+      }
+    }
+    if (start?.provider_id) {
+      selected = state.modelChoices.find((choice) => choice.provider_id === start.provider_id &&
+        choice.model_id === start.model_id) || { provider_id: start.provider_id, model_id: start.model_id };
+    }
+    // The owner records a capability decision for the Game Master's model. Players are not asked
+    // about model ratings (#258): when the owner needs an explicit go-ahead for a model it has not
+    // rated for these rules, or rates lower, the handoff gives it.
+    if (!state.bridge.model_guidance) return;
+    let modelGuidanceOverride = false;
+    try {
+      const guidance = await state.bridge.model_guidance(openingCampaignId, selected.model_id, false);
+      if (!stillInInterview()) return;
+      modelGuidanceOverride = guidance.warning_required === true;
+    } catch (e) {
+      setInlineStatus(friendlyCommandError('The Game Master could not start', e), 'construction');
+      return;
+    }
+    setInlineStatus('Admitting plan and handing off…', 'construction');
+    let handoffCommitted = false;
+    try {
+      const result = await state.bridge.finalize_campaign_construction(
+        openingCampaignId,
+        selected.provider_id,
+        selected.model_id,
+        modelGuidanceOverride,
+        start
+      );
+      handoffCommitted = true;
+      // The Ready panel is rendered inside chronology. Restore it before polling can
+      // clear chronology so later campaign refreshes never address a detached node.
+      if (stillInInterview()) {
+        hideConstructionPanel(false);
+        saveSelectedSessionDraft();
+        state.activeSessionId = result.handoff.dm_session_id;
+        state.activeSessionRole = 'dm';
+        restoreSelectedSessionDraft();
+      }
+      if (state.bridge.start_dm_session) {
+        const openingSessionId = result.handoff.dm_session_id;
+        const openingAttemptId = result.dm_attempt_id;
+        if (!openingAttemptId) throw new Error('Campaign opening attempt is unavailable');
+        openingActivity = beginSessionActivity(ensureSessionActivity({
+          sessionId: openingSessionId, sessionRole: 'dm', campaignId: openingCampaignId,
+        }), openingAttemptId);
+        selectedStatus(openingActivity, 'Game Master is opening the campaign…');
+        refreshActivityControls(openingActivity);
+        renderActivityIndexes();
+        startProjectionPolling(openingActivity);
+        try {
+          const opening = state.bridge.start_dm_session(
+            openingCampaignId,
+            openingSessionId,
+            result.dm_turn_id,
+          );
+          startStreamHeartbeat(openingActivity, true);
+          await opening;
+          finishSessionActivity(openingActivity, 'completed', 'Completed');
+        } catch (e) {
+          finishSessionActivity(openingActivity, 'interrupted', 'Generation was interrupted');
+          throw e;
+        } finally {
+          stopStreamHeartbeat(openingActivity);
+          stopProjectionPolling(openingActivity);
+          refreshActivityControls(openingActivity);
+        }
+      }
+      await refreshCampaignIndex();
+      if (selectedActivityMatches(openingActivity)) await refreshSelectedCampaign();
+      selectedStatus(openingActivity,
+        `Plan ${result.plan.plan_revision} admitted · DM started · Builder remains available · revision ` +
+        result.handoff.resulting_campaign_revision);
+    } catch (e) {
+      // Before handoff, the Ready panel is still the player's durable recovery surface. Re-rendering
+      // the session here resets the visible interview cursor even though preflight correctly left the
+      // Draft untouched. Only refresh after a committed handoff, where the DM projection owns recovery.
+      if (handoffCommitted && selectedActivityMatches(openingActivity)) {
+        try { await refreshSelectedCampaign(); } catch (refreshError) { /* preserve start failure */ }
+      }
+      if (stillInInterview() || selectedActivityMatches(openingActivity)) {
+        setInlineStatus(friendlyCommandError(
+          handoffCommitted ? 'Opening narration was interrupted' : 'Game Master could not start',
+          e,
+        ), 'construction');
+      }
+    }
+    } finally {
+      state.campaignHandoffPending = false;
+      handoffControls.forEach((control, index) => {
+        if (stillInInterview()) control.disabled = handoffControlStates[index];
+      });
+    }
+  }
+  function selectedIndexEntry() {
+    return state.campaigns.find((entry) => entry.campaign_id === state.activeCampaignId) || null;
+  }
+  function selectedSessionEntry(entry = selectedIndexEntry()) {
+    if (!entry || !Array.isArray(entry.sessions)) return null;
+    return entry.sessions.find((session) => session.session_id === state.activeSessionId) || null;
+  }
+  // Return the selected session regardless of whether it belongs to a campaign or Builder home.
+  function activeSessionEntry() {
+    const campaignSession = selectedSessionEntry();
+    if (campaignSession) return campaignSession;
+    const chat = state.builderChats.find(
+      (entry) => entry.session && entry.session.session_id === state.activeSessionId
+    );
+    return chat ? chat.session : null;
+  }
+  // Keep input admission derived from the authoritative session and turn lifecycle.
+  function refreshSessionInputAdmission() {
+    const session = activeSessionEntry();
+    const configured = Boolean(
+      state.bridge && state.bridge.submit_session_input && state.activeSessionId &&
+      session && session.status === 'active' && session.provider_id &&
+      session.provider_id !== 'preview.synthetic' && session.model_id
+    );
+    const activity = selectedActivity();
+    const unresolvedDmTurn = state.activeSessionRole === 'dm' &&
+      (activityIsWorking(activity) || Boolean(activity && activity.retryBasis && !activity.retryBasis.can_redirect));
+    const canSubmit = configured && !unresolvedDmTurn && !campaignDisplayPending() &&
+      !state.deletingBuilderChats.has(state.activeSessionId) && !state.archivingItems.has(state.activeSessionId);
+    if ($('compact-context-btn')) $('compact-context-btn').disabled = !configured ||
+      activityIsWorking(activity) || (state.activeSessionRole === 'builder' &&
+        state.activeCampaignId && state.constructionDraftId === state.activeCampaignId &&
+        !state.activeCreationSubflow);
+    $('campaign-sequel-btn').disabled = !configured || activityIsWorking(activity) || Boolean(activity?.retryBasis);
+    $('player-input').disabled = !canSubmit;
+    $('player-input').setAttribute('aria-label', state.activeSessionRole === 'dm'
+      ? 'In-character message or action' : 'Message to Builder');
+    $('ooc-input').disabled = !canSubmit || state.activeSessionRole !== 'dm';
+    $('ooc-note').hidden = state.activeSessionRole !== 'dm';
+    $('send-btn').disabled = !canSubmit;
+    $('stop-btn').disabled = !activityIsWorking(activity) || Boolean(activity.stopRequestedAttemptId);
+    $('stop-btn').hidden = !activityIsWorking(activity);
+    $('send-btn').hidden = activityIsWorking(activity);
+    $('composer-steering-hint').hidden = !canSubmit || !activityIsWorking(activity) ||
+      state.activeSessionRole !== 'builder';
+    $('ooc-note').classList.toggle('has-note', Boolean($('ooc-input').value.trim()));
+    controllers.tutorials?.refresh();
+    currentDictation()?.sync();
+    return canSubmit;
+  }
+  function failureCategoryCopy(category) {
+    const messages = {
+      provider_empty_completion: 'The provider returned an empty completion. Retry this exact turn.',
+      provider_unavailable: 'The provider was unavailable. Retry this exact turn when it is ready.',
+      transient: 'The provider failed temporarily. Retry this exact turn.',
+      rate_limit: 'The provider rate limit interrupted this turn. Retry it later.',
+      auth_failure: 'The provider rejected its credentials. Fix the model connection, then retry.',
+      context_overflow: 'The model context was too large for this turn.',
+      invalid_request: 'The provider rejected this model request.',
+      user_cancelled: 'This turn was stopped.',
+      local_adapter_error: 'The local model adapter interrupted this turn.',
+    };
+    return messages[category] || 'This turn was interrupted.';
+  }
+  async function refreshSelectedCampaign() {
+    if (window.__sylviaPanelContext) return gamePanels().request('refresh', {});
+    const campaignId = state.activeCampaignId;
+    const sessionId = state.activeSessionId;
+    await refreshCampaignIndex();
+    if (state.activeCampaignId === campaignId && state.activeSessionId === sessionId &&
+        campaignId && state.campaigns.some((entry) => entry.campaign_id === campaignId)) {
+      await openCampaign(campaignId, sessionId);
+    }
+  }
+  async function renameSelectedCampaign() {
+    if (!state.activeSnapshot || !state.bridge || !state.bridge.rename_campaign) return;
+    const displayName = await askInApp({ title: 'Rename',
+      field: { label: 'Campaign name', value: state.activeSnapshot.display_name || '' }, confirmLabel: 'Rename' });
+    if (displayName == null || !displayName.trim()) return;
+    try {
+      await state.bridge.rename_campaign(
+        `rename-${Date.now()}`,
+        state.activeCampaignId,
+        displayName.trim(),
+        state.activeSnapshot.revision
+      );
+      await refreshSelectedCampaign();
+      setInlineStatus('Campaign renamed', 'campaign-management');
+    } catch (e) {
+      setInlineStatus('Rename rejected', 'campaign-management');
+    }
+  }
+  async function stopSelectedSession() {
+    const entry = selectedIndexEntry();
+    if (!entry || !state.activeSessionId || !state.bridge || !state.bridge.stop_agent_session) return;
+    const sessionId = state.activeSessionId;
+    const activity = selectedActivity();
+    try {
+      if (activityIsWorking(activity)) await stop();
+      await state.bridge.stop_agent_session(sessionId);
+      if (state.activeSessionId === sessionId) await refreshSelectedCampaign();
+      selectedStatus(activity, 'DM stopped · Builder remains available', 'campaign-management');
+    } catch (e) {
+      selectedStatus(activity, 'Stop Session rejected', 'campaign-management');
+    }
+  }
+  async function resumeSelectedSession() {
+    const entry = selectedIndexEntry();
+    if (!entry || !state.activeSessionId || !state.bridge || !state.bridge.resume_agent_session) return;
+    try {
+      await state.bridge.resume_agent_session(state.activeSessionId);
+      await refreshSelectedCampaign();
+      setInlineStatus('Session resumed', 'campaign-management');
+    } catch (e) {
+      setInlineStatus('Resume Session rejected', 'campaign-management');
+    }
+  }
+  async function archiveSelectedCampaign() {
+    const entry = selectedIndexEntry();
+    if (!entry || !state.activeSnapshot || !state.bridge || !state.bridge.archive_campaign) return;
+    if (entry.turn_status === 'open') {
+      setInlineStatus('Complete current work before Archive', 'campaign-management');
+      return;
+    }
+    try {
+      await state.bridge.archive_campaign(
+        `archive-${Date.now()}`,
+        entry.campaign_id,
+        state.activeSnapshot.revision,
+        state.activeSessionId
+      );
+      await refreshSelectedCampaign();
+      setInlineStatus('Campaign archived', 'campaign-management');
+    } catch (e) {
+      setInlineStatus('Archive rejected', 'campaign-management');
+    }
+  }
+  async function restoreSelectedCampaign() {
+    const entry = selectedIndexEntry();
+    if (!entry || !state.activeSnapshot || !state.bridge) return;
+    const lifecycle = (state.activeSnapshot.lifecycle && state.activeSnapshot.lifecycle.value) ||
+      state.activeSnapshot.lifecycle;
+    try {
+      if (lifecycle === 'archived') {
+        await state.bridge.restore_archived_campaign(
+          `restore-${Date.now()}`,
+          entry.campaign_id,
+          state.activeSnapshot.revision,
+          state.activeSessionId
+        );
+      } else {
+        await state.bridge.restore_trashed_campaign(
+          `restore-${Date.now()}`,
+          entry.campaign_id,
+          state.activeSnapshot.revision
+        );
+      }
+      await refreshSelectedCampaign();
+      setInlineStatus('Campaign restored', 'campaign-management');
+    } catch (e) {
+      setInlineStatus('Restore rejected', 'campaign-management');
+    }
+  }
+  async function trashSelectedCampaign() {
+    if (!state.activeSnapshot || !state.bridge || !state.bridge.trash_campaign) return;
+    try {
+      await state.bridge.trash_campaign(
+        `trash-${Date.now()}`,
+        state.activeCampaignId,
+        state.activeSnapshot.revision,
+        state.activeSessionId
+      );
+      await refreshSelectedCampaign();
+      setInlineStatus('Campaign moved to Trash', 'campaign-management');
+    } catch (e) {
+      setInlineStatus('Trash rejected', 'campaign-management');
+    }
+  }
+  async function purgeSelectedCampaign() {
+    if (!state.activeSnapshot || !state.bridge || !state.bridge.purge_campaign) return;
+    const phrase = `permanently purge ${state.activeCampaignId}`;
+    const confirmation = await askInApp({ title: 'Delete permanently', message: 'Type exactly:',
+      field: { match: phrase }, confirmLabel: 'Delete permanently', danger: true });
+    if (confirmation !== phrase) {
+      setInlineStatus('Permanent deletion cancelled', 'campaign-deletion');
+      return;
+    }
+    try {
+      await state.bridge.purge_campaign(
+        `purge-${Date.now()}`,
+        state.activeCampaignId,
+        state.activeSnapshot.revision,
+        confirmation
+      );
+      state.activeCampaignId = null;
+      state.activeSessionId = null;
+      state.activeSessionRole = null;
+      state.activeSnapshot = null;
+      updateModelSwitchButtons();
+      await refreshCampaignIndex();
+      updateLifecycleControls(null, null);
+      clearCampaignFrame();
+      $('chronology').innerHTML = '<div class="empty-state"><div class="empty-icon">◆</div><div>Campaign permanently deleted.</div></div>';
+      setInlineStatus('Campaign permanently deleted', 'campaign-deletion');
+    } catch (e) {
+      setInlineStatus('Permanent deletion could not be completed', 'campaign-deletion');
+    }
+  }
+  // ---- Start a no-rules campaign through the standard Builder construction path ----
+  async function createNoRulesCampaign() {
+    const draft = await startCampaignBuilder();
+    if (!draft || state.activeCampaignId !== draft.campaign_id ||
+        state.activeSessionId !== draft.builder_session_id) return;
+    $('construction-package').value = '';
+    updateConstructionCompatibility();
+    state.constructionNameSuggested = true;
+    $('construction-name').value =
+      'No-Rules Campaign ' + new Date().toLocaleTimeString();
+    showConstructionStepId('ruleset');
+    setInlineStatus('Campaign Draft · narrative play', 'construction');
+  }
+  // Keep archive results visible in the Settings panel where the operation began.
+  function setCampaignDataStatus(message) {
+    $('campaign-data-status').textContent = message;
+
+  }
+  function sequelSelectionIsCurrent(dialog = state.sequelDialog) {
+    return dialog && state.sequelDialog === dialog && state.view === 'session' &&
+      state.activeCampaignId === dialog.campaign_id && state.activeSessionId === dialog.session_id;
+  }
+  function refreshSequelConfirmation() {
+    const dialog = state.sequelDialog;
+    $('campaign-sequel-append').disabled = !dialog?.preview || dialog.busy ||
+      (!dialog.request && (!$('campaign-sequel-reviewed').checked ||
+        !$('campaign-sequel-connection').value.trim()));
+  }
+  function resetSequelReview() {
+    if (state.sequelDialog) state.sequelDialog.preview = null;
+    $('campaign-sequel-review').hidden = true;
+    $('campaign-sequel-confirmation').hidden = true;
+    $('campaign-sequel-reviewed').checked = false;
+    refreshSequelConfirmation();
+  }
+  async function openCampaignSequel() {
+    if (selectedSessionIsWorking() || selectedActivity()?.retryBasis || state.activeSessionRole !== 'dm') return;
+    const dialog = { campaign_id: state.activeCampaignId, session_id: state.activeSessionId,
+      operation_id: `append-adventure-${crypto.randomUUID()}`, preview: null, request: null,
+      busy: false, context: null };
+    state.sequelDialog = dialog;
+    resetSequelReview();
+    $('campaign-sequel-connection').value = '';
+    for (const id of ['campaign-sequel-source', 'campaign-sequel-connection', 'campaign-sequel-reviewed'])
+      $(id).disabled = false;
+    $('campaign-sequel-append').textContent = 'Append adventure';
+    $('campaign-sequel-status').textContent = 'Loading your adventure library…';
+    $('campaign-sequel-dialog').showModal();
+    try {
+      const [catalog, context] = await Promise.all([
+        state.bridge.campaign_creation_catalog(),
+        state.bridge.campaign_sequel_context({ campaign_id: dialog.campaign_id,
+          session_id: dialog.session_id }),
+      ]);
+      if (!sequelSelectionIsCurrent(dialog)) return;
+      dialog.context = context;
+      $('campaign-sequel-source').innerHTML = '<option value="">Choose an adventure…</option>' +
+        catalog.filter(item => item.kind === 'campaign_plan').map(item =>
+          `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`).join('');
+      $('campaign-sequel-status').textContent =
+        'Choose an adventure to check its exact world and rules. You can also author a compatible next adventure in Builder.';
+    } catch (error) {
+      if (sequelSelectionIsCurrent(dialog)) $('campaign-sequel-status').textContent =
+        friendlyCommandError('Adventure library could not load', error);
+    }
+  }
+  async function previewCampaignSequel() {
+    const dialog = state.sequelDialog;
+    const sourceId = $('campaign-sequel-source').value;
+    if (!sequelSelectionIsCurrent(dialog) || !sourceId || dialog.busy || dialog.request) return;
+    resetSequelReview();
+    dialog.busy = true;
+    $('campaign-sequel-status').textContent = 'Checking this adventure against the campaign…';
+    try {
+      const preview = await state.bridge.preview_campaign_sequel({ campaign_id: dialog.campaign_id,
+        session_id: dialog.session_id, source_id: sourceId });
+      if (!sequelSelectionIsCurrent(dialog) || sourceId !== $('campaign-sequel-source').value) return;
+      dialog.preview = preview;
+      const initial = preview.source_initial_state || {};
+      const facts = (initial.facts || []).map(item => typeof item === 'string' ? item : item.fact);
+      $('campaign-sequel-review').innerHTML =
+        `<h3>${escapeHtml(preview.title)}</h3><p>${escapeHtml(preview.summary)}</p>` +
+        `<p>${escapeHtml(preview.warning)}</p>` +
+        `<p><strong>Retained characters:</strong> ${preview.participants.map(item => escapeHtml(item.name)).join(', ') || 'Current campaign party'}</p>` +
+        (preview.ending.choice === 'finish' && preview.ending.has_after_story
+          ? '<p><strong>This campaign already chose its after-story.</strong> Review the saved future in history. The next adventure must follow those events.</p>' : '') +
+        '<h4>New sequence</h4><ol>' + preview.acts.map(item =>
+          `<li>Act ${item.number}: ${escapeHtml(item.title)}</li>`).join('') + '</ol>' +
+        '<details><summary>Retained story for review</summary>' +
+        '<p>This excerpt includes up to 64 recent history entries and current facts. The complete saved history remains authoritative.</p>' +
+        `<pre>${escapeHtml(JSON.stringify({ scene: preview.current_scene,
+          facts: preview.retained_facts, recent_history: dialog.context?.recent_history }, null, 2))}</pre></details>` +
+        '<details><summary>Review preparation and setup assumptions (contains story spoilers)</summary>' +
+        '<p>Authored starting facts are shown for compatibility review. They are not applied to the campaign.</p>' +
+        (facts.length ? '<ul>' + facts.map(item => `<li>${escapeHtml(item)}</li>`).join('') + '</ul>' : '') +
+        `<pre>${escapeHtml(preview.source_markdown)}</pre>` +
+        '<details><summary>Exact authored setup</summary>' +
+        `<pre>${escapeHtml(JSON.stringify({ initial_state: initial,
+          starting_location: preview.source_plan?.starting_location,
+          starting_party: preview.source_plan?.starting_party }, null, 2))}</pre></details></details>` +
+        '<details><summary>Review separate story identities</summary>' +
+        '<p>These mappings keep new progress separate from earlier acts and objectives. World identities are retained.</p>' +
+        '<table><thead><tr><th>Authored reference</th><th>Campaign reference</th></tr></thead><tbody>' +
+        Object.entries(preview.identity_mapping).map(([from, to]) =>
+          `<tr><td>${escapeHtml(from)}</td><td>${escapeHtml(to)}</td></tr>`).join('') +
+        '</tbody></table></details>' +
+        `<details><summary>Exact source</summary><pre>${escapeHtml(JSON.stringify({
+          id: preview.basis.source_id, sha256: preview.basis.source_sha256,
+          bindings: preview.source_bindings }, null, 2))}</pre></details>`;
+      $('campaign-sequel-review').hidden = false;
+      $('campaign-sequel-confirmation').hidden = false;
+      $('campaign-sequel-status').textContent =
+        'Review the adventure against your history. Resolve incompatible assumptions in Builder before appending.';
+    } catch (error) {
+      if (sequelSelectionIsCurrent(dialog)) $('campaign-sequel-status').textContent =
+        friendlyCommandError('This adventure cannot be appended', error);
+    } finally {
+      dialog.busy = false;
+      if (sequelSelectionIsCurrent(dialog)) refreshSequelConfirmation();
+    }
+  }
+  async function appendCampaignSequel() {
+    const dialog = state.sequelDialog;
+    if (!sequelSelectionIsCurrent(dialog) || !dialog.preview || dialog.busy ||
+        $('campaign-sequel-append').disabled) return;
+    if (!dialog.request) dialog.request = {
+      campaign_id: dialog.campaign_id, session_id: dialog.session_id,
+      operation_id: dialog.operation_id, source_id: dialog.preview.basis.source_id,
+      expected_revision: dialog.preview.basis.expected_revision,
+      preview_sha256: dialog.preview.preview_sha256,
+      review: { connection: $('campaign-sequel-connection').value.trim(), timeline: 'after', reviewed: true },
+    };
+    dialog.busy = true;
+    for (const id of ['campaign-sequel-source', 'campaign-sequel-connection', 'campaign-sequel-reviewed'])
+      $(id).disabled = true;
+    refreshSequelConfirmation();
+    $('campaign-sequel-status').textContent = 'Appending the reviewed adventure…';
+    try {
+      await state.bridge.append_campaign_sequel(dialog.request);
+      if (!sequelSelectionIsCurrent(dialog)) return;
+      $('campaign-sequel-dialog').close();
+      await openCampaign(dialog.campaign_id, dialog.session_id);
+      setInlineStatus('Adventure added. Continue with your Game Master when you are ready.');
+    } catch (error) {
+      if (sequelSelectionIsCurrent(dialog)) {
+        $('campaign-sequel-status').textContent = friendlyCommandError(
+          'Append was not confirmed. Retry this exact request to recover its result; if the review is stale, cancel and review again', error);
+        $('campaign-sequel-append').textContent = 'Retry append';
+      }
+    } finally {
+      dialog.busy = false;
+      if (sequelSelectionIsCurrent(dialog)) refreshSequelConfirmation();
+    }
+  }
+  async function authorCampaignSequel() {
+    const dialog = state.sequelDialog;
+    if (!sequelSelectionIsCurrent(dialog) || dialog.busy || dialog.request || !dialog.context) return;
+    const context = dialog.context;
+    const preparation = {
+      source_plan_id: context.accepted_plan?.id, source_references: context.source_references,
+      bindings: context.accepted_plan?.bindings,
+      boundaries: context.accepted_plan?.boundaries, current_scene: context.current_scene,
+      participants: context.participants.map(item => ({ id: item.id, name: item.data.name })),
+      recent_facts: context.facts.slice(-64), recent_history: context.recent_history,
+      ending: context.ending,
+    };
+    const fullContext = JSON.stringify(preparation, null, 2);
+    const contextExcerpt = fullContext.length <= 60000 ? fullContext :
+      fullContext.slice(0, 60000) + '\n\n[Context excerpt truncated at 60,000 characters. ' +
+      'It may end during a field. Complete saved history and boundaries remain authoritative. ' +
+      'Ask me for missing material rather than treating it as absent.]';
+    $('campaign-sequel-dialog').close();
+    await startBuilderChat({ displayName: `Next adventure: ${context.campaign_name}`,
+      initialPrompt: 'Help me author or adapt a compatible next Campaign Plan for this existing campaign. ' +
+        'Keep its exact Setting and Ruleset snapshots, characters, boundaries, played events, ' +
+        'unresolved consequences and already narrated future. This independent Builder may publish ' +
+        'a reusable Plan; it cannot change the live campaign. Its starting setup will not reset ' +
+        'the campaign. Ask about genuine narrative conflicts. I will review and append it separately. ' +
+        'This context includes up to 64 recent facts and history excerpts (up to 4000 characters each); ' +
+        'my complete saved history remains authoritative.\n\n' +
+        contextExcerpt });
+  }
+  async function exportSelectedCampaign() {
+    if (!state.activeCampaignId || !state.bridge || !state.bridge.export_campaign_file) return;
+    const includeThinking = $('export-include-thinking')?.checked === true;
+    if ($('export-include-thinking')) $('export-include-thinking').checked = false;
+    const nonce = Date.now();
+    setCampaignDataStatus('Choose export destination…');
+    try {
+      const result = await state.bridge.export_campaign_file(
+        `export-file-${nonce}`,
+        `export-file-operation-${nonce}`,
+        state.activeCampaignId,
+        includeThinking
+      );
+      setCampaignDataStatus(result.status === 'cancelled'
+        ? 'Export cancelled'
+        : `Exported ${result.file_name || 'campaign archive'}`);
+    } catch (e) {
+      setCampaignDataStatus(friendlyCommandError('Export failed', e));
+    }
+  }
+  async function recoverCampaignFile() {
+    if (!state.bridge || !state.bridge.recover_campaign_file) return;
+    setCampaignDataStatus('Choose campaign archive…');
+    try {
+      const result = await state.bridge.recover_campaign_file(`recover-file-${Date.now()}`);
+      if (result.status === 'cancelled') {
+        setCampaignDataStatus('Recovery cancelled');
+        return;
+      }
+      await refreshCampaignIndex();
+      const campaignId = result.recovery && result.recovery.campaign_id;
+      if (campaignId) await openCampaign(campaignId);
+      setCampaignDataStatus(`Recovered ${result.file_name || 'campaign archive'}`);
+    } catch (e) {
+      // Read the owner's code from the raw rejection; the shown text no longer carries it.
+      const collision = String(e?.message ?? e).includes('portable_recovery_campaign_collision');
+      setCampaignDataStatus(collision
+        ? 'This campaign already exists here. Your current campaign is unchanged.'
+        : uploadCommandError('Recovery', e));
+    }
+  }
+  async function attachBuilderSources() {
+    if (state.activeSessionRole !== 'builder' || selectedSessionIsWorking() ||
+        !state.activeSessionId) return;
+    if (!state.bridge || !state.bridge.ingest_builder_sources) return;
+    const activity = selectedActivity();
+    const sessionId = state.activeSessionId;
+    setInlineStatus('Choose text or PDF sources…');
+    try {
+      const result = await state.bridge.ingest_builder_sources(
+        sessionId,
+        'source-ingestion-' + Date.now()
+      );
+      if (!selectedActivityMatches(activity)) return;
+      if (result.status === 'cancelled') {
+        setInlineStatus('Source attachment cancelled');
+        return;
+      }
+      setInlineStatus(`Attached ${result.source_count} local source${result.source_count === 1 ? '' : 's'}`);
+      await renderBuilderSession(sessionId);
+    } catch (e) {
+      selectedStatus(activity, uploadCommandError('Source attachment', e));
+    }
+  }
+
+  // ---- Public API ----
+  window.SylviaCampaignActions = {
+    appendCampaignSequel, archiveSelectedCampaign, attachBuilderSources, authorCampaignSequel,
+    beginConstruction, createNoRulesCampaign, exportSelectedCampaign, finalizeSelectedConstruction,
+    openCampaignSequel, openReadyCampaign, previewCampaignSequel, purgeSelectedCampaign,
+    recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation,
+    refreshSessionInputAdmission, renameSelectedCampaign, resetSequelReview, restoreSelectedCampaign,
+    resumeSelectedSession, selectedIndexEntry, selectedSessionEntry, startBuilderChat,
+    startCampaignBuilder, stopSelectedSession, trashSelectedCampaign,
+  };
+})();

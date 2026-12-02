@@ -30,6 +30,8 @@
     "audit.css",
     "audit.html",
     "audit.js",
+    "campaign-actions.js",
+    "campaign-construction.js",
     "campaign-index.js",
     "campaign-plan-browser.js",
     "campaign-rules-update.js",

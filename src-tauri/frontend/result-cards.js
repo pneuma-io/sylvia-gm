@@ -16,12 +16,16 @@
   // Defined in scripts that load after this one: looked up when called.
   const { renderPlayerProjection } = lateBound('SylviaSessionRender', ['renderPlayerProjection']);
   const {
-    finalizeSelectedConstruction, refreshSelectedCampaign, respondToPlayerAction, savedPlanCopyLabel,
-    showConstructionPanel, startCampaignBuilder,
-  } = lateBound('SylviaApp', [
-    'finalizeSelectedConstruction', 'refreshSelectedCampaign', 'respondToPlayerAction',
-    'savedPlanCopyLabel', 'showConstructionPanel', 'startCampaignBuilder',
+    savedPlanCopyLabel, showConstructionPanel,
+  } = lateBound('SylviaCampaignConstruction', [
+    'savedPlanCopyLabel', 'showConstructionPanel',
   ]);
+  const {
+    finalizeSelectedConstruction, refreshSelectedCampaign, startCampaignBuilder,
+  } = lateBound('SylviaCampaignActions', [
+    'finalizeSelectedConstruction', 'refreshSelectedCampaign', 'startCampaignBuilder',
+  ]);
+  const { respondToPlayerAction } = lateBound('SylviaApp', ['respondToPlayerAction']);
   // ---- End of imports ----
 
   function toolPresentation(content) {

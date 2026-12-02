@@ -23,12 +23,16 @@
     packageActivityLabel, toolResultMarkup, wireBuilderResultActions, wireResultCardActions,
   } = window.SylviaResultCards;
   // Defined in scripts that load after this one: looked up when called.
+  const { returnCreationSubflow } = lateBound('SylviaCampaignConstruction', ['returnCreationSubflow']);
   const {
-    clearAcceptedInput, refreshSessionInputAdmission, renderResponseBlocks, respondToPlayerAction,
-    retry, returnCreationSubflow, submitInput,
+    refreshSessionInputAdmission,
+  } = lateBound('SylviaCampaignActions', [
+    'refreshSessionInputAdmission',
+  ]);
+  const {
+    clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput,
   } = lateBound('SylviaApp', [
-    'clearAcceptedInput', 'refreshSessionInputAdmission', 'renderResponseBlocks',
-    'respondToPlayerAction', 'retry', 'returnCreationSubflow', 'submitInput',
+    'clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput',
   ]);
   // ---- End of imports ----
 

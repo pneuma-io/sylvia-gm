@@ -51,10 +51,11 @@
   ]);
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
+  const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const {
-    applySidebarWidth, refreshSelectedCampaign, respondToPlayerAction, submitInput,
+    applySidebarWidth, respondToPlayerAction, submitInput,
   } = lateBound('SylviaApp', [
-    'applySidebarWidth', 'refreshSelectedCampaign', 'respondToPlayerAction', 'submitInput',
+    'applySidebarWidth', 'respondToPlayerAction', 'submitInput',
   ]);
   // ---- End of imports ----
 
