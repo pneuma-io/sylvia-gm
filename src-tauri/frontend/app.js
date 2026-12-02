@@ -2385,16 +2385,22 @@ const SylviaGMFrontend = (() => {
     const compatibility = item.compatibility || {};
     const actionNames = (item.public_actions || []).map((action) => action.name);
     const privateNames = item.private_mechanics || [];
+    // An identity card: name and version, the publisher, format facts, then the long name lists folded.
+    const nameList = (label, names) => names.length
+      ? `<details class="ruleset-identity-list"><summary>${label} <span>${names.length}</span></summary>` +
+        `<div>${names.map((name) => `<code>${escapeHtml(name)}</code>`).join('')}</div></details>`
+      : `<p class="ruleset-identity-none">${label} none</p>`;
     $('ruleset-identity').innerHTML =
-      `<strong>${escapeHtml(rulesetPackageName(item.id, item.label))}</strong><br>` +
-      `${escapeHtml(rulesetPackageName(item.id))}@${escapeHtml(item.version)}<br>` +
-      `content ${escapeHtml(item.content_sha256)}<br>` +
-      `Publisher: ${escapeHtml(item.publisher)}<br>` +
-      `archive ${escapeHtml(item.archive_format)} · ` +
-      `host ${escapeHtml(compatibility.host_contract)} · runtime ` +
-      `${escapeHtml(compatibility.runtime_format)}<br>` +
-      `public actions ${escapeHtml(actionNames.join(', ') || 'none')}<br>` +
-      `private mechanics ${escapeHtml(privateNames.join(', ') || 'none')}`;
+      '<div class="ruleset-identity-head"><div>' +
+      `<strong>${escapeHtml(rulesetPackageName(item.id, item.label))}</strong>` +
+      `<span class="ruleset-identity-version">${escapeHtml(rulesetPackageName(item.id))}@${escapeHtml(item.version)}</span>` +
+      `</div><span class="ruleset-identity-publisher">Publisher: ${escapeHtml(item.publisher)}</span></div>` +
+      '<dl class="ruleset-identity-facts">' +
+      `<div><dt>archive</dt><dd>${escapeHtml(item.archive_format)}</dd></div>` +
+      `<div><dt>host</dt><dd>${escapeHtml(compatibility.host_contract)}</dd></div>` +
+      `<div><dt>runtime</dt><dd>${escapeHtml(compatibility.runtime_format)}</dd></div>` +
+      `<div class="ruleset-identity-hash"><dt>content</dt><dd>${escapeHtml(item.content_sha256)}</dd></div></dl>` +
+      nameList('public actions', actionNames) + nameList('private mechanics', privateNames);
     $('ruleset-identity').hidden = false;
     const support = item.support_counts || {};
     const supportEntries = Object.entries(support).sort(([left], [right]) =>
