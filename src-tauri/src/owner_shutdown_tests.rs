@@ -14,46 +14,16 @@ extern "system" {
     fn TerminateProcess(handle: *mut std::ffi::c_void, code: u32) -> i32;
 }
 
-const OWNER: &str = r#"
-import hashlib, hmac, json, os, pathlib, sys, time
-mode, delay, code, marker, release = sys.argv[1:]
-launch = json.loads(sys.stdin.readline())
-response = hmac.new(bytes.fromhex(launch["secret_hex"]), b"sylvia-gm-f6-local-owner-handshake-v1", hashlib.sha256).hexdigest()
-print(json.dumps({"type": "ready", "ok": True, "response_hex": response}), flush=True)
-if mode == "missing_id":
-    import threading
-    deadline = threading.Timer(10, lambda: os._exit(2))
-    deadline.daemon = True
-    deadline.start()
-    request = json.loads(sys.stdin.readline())
-    assert request["method"] == "campaign_index"
-    print(json.dumps({"id": None, "ok": False, "error": {"code": "invalid_owner_request"}}), flush=True)
-    request = json.loads(sys.stdin.readline())
-    assert request["method"] == "campaign_index"
-    print(json.dumps({"id": request["id"], "ok": True, "result": []}), flush=True)
-    deadline.cancel()
-if mode not in ("eof", "eof_stuck"):
-    request = json.loads(sys.stdin.readline())
-    assert request["method"] == "shutdown"
-    if mode in ("reject", "reject_once"):
-        print(json.dumps({"id": request["id"], "ok": False, "error": {"code": "shutdown_refused", "message": "fixture remains alive"}}), flush=True)
-        if mode == "reject_once":
-            request = json.loads(sys.stdin.readline())
-            assert request["method"] == "shutdown"
-            print(json.dumps({"id": request["id"], "ok": True, "result": {"status": "closed"}}), flush=True)
-    elif mode != "no_ack":
-        print(json.dumps({"id": request["id"], "ok": True, "result": {"status": "closed"}}), flush=True)
-if mode not in ("reject", "no_ack"):
-    sys.stdout.flush()
-    with open(os.devnull, "w") as sink:
-        os.dup2(sink.fileno(), sys.stdout.fileno())
-if mode in ("reject", "no_ack", "ack_stuck", "eof_stuck"):
-    while not pathlib.Path(release).exists(): time.sleep(.02)
-else:
-    time.sleep(float(delay))
-pathlib.Path(marker).write_text("cleanup finished", encoding="utf-8")
-raise SystemExit(int(code))
-"#;
+// The scripted owner: examples/owner_fixture.rs, which `cargo test` builds into the profile
+// folder that holds this test binary (target/<profile>/examples). Its modes misbehave the ways
+// these tests need.
+fn owner_fixture() -> PathBuf {
+    let test = std::env::current_exe().unwrap();
+    test.ancestors()
+        .map(|folder| folder.join("examples").join("owner_fixture.exe"))
+        .find(|program| program.is_file())
+        .expect("examples/owner_fixture.exe is missing: run these tests with cargo test, which builds the examples")
+}
 
 // This guard is only synthetic-test containment. A failed assertion cannot strand its child.
 struct Containment {
@@ -100,9 +70,6 @@ impl Drop for Scratch {
 
 impl Fixture {
     fn new(mode: &str, delay: &str, code: &str) -> Self {
-        let python = std::env::var_os("SYLVIA_GM_TEST_PYTHON")
-            .map(PathBuf::from)
-            .expect("SYLVIA_GM_TEST_PYTHON must name the existing base interpreter, not a venv redirector retaining stdout");
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -116,9 +83,9 @@ impl Fixture {
         let release = root.join("release");
         let preserved = root.join("synthetic-data.txt");
         std::fs::write(&preserved, "keep this synthetic data").unwrap();
-        let mut command = Command::new(python);
+        let mut command = Command::new(owner_fixture());
         command
-            .args(["-c", OWNER, mode, delay, code])
+            .args([mode, delay, code])
             .arg(&marker)
             .arg(&release);
         let bridge =

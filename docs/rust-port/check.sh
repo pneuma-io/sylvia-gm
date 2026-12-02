@@ -19,6 +19,8 @@
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
 #                        tests the whole workspace at once instead)
 #   update-vectors       the desktop update's fault-plan vectors (target/faults)
+#   desktop              the desktop host's tests (src-tauri, its own target folder), against
+#                        the Rust owner and the scripted owner of src-tauri/examples
 #   sessions             the Rust owner against every recorded comparison session
 #   browser              the browser sessions (tests/*.cjs that drive the Rust host and owner)
 #   frontend             the frontend tests (tests/frontend_*.cjs, node --test)
@@ -39,14 +41,14 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
   sylvia-agent sylvia-owner sylvia-compare xtask)
 declare -A WEIGHT=(
-  [lint]=8 [release-inputs]=3 [update-vectors]=6 [sessions]=25 [browser]=10 [frontend]=8
+  [lint]=8 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
   [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
   [tests-sylvia-compare]=3 [tests-xtask]=2
 )
 PARTS=(lint release-inputs)
 for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
-PARTS+=(update-vectors sessions browser frontend)
+PARTS+=(update-vectors desktop sessions browser frontend)
 
 # Greedy balancing: the heaviest part first, each to the share with the least so far.
 share_of() {
@@ -157,6 +159,25 @@ part_update_vectors() {
     --test update_vectors --test controller_vectors --test diagnostics_vectors
 }
 
+# The desktop host's tests. src-tauri is its own workspace with its own target folder; its build
+# script wants the bundled owner and its resources folder to exist, which only a release build
+# stages, so a test build gets empty placeholders (git-ignored; never shipped: the release build
+# stages both afresh). The integration tests and the development-owner test start the
+# workspace's debug owner.
+part_desktop() {
+  cargo build -p sylvia-owner || return 1
+  local triple root
+  triple="$(rustc -vV | sed -n 's/^host: //p')"
+  root="$(pwd -W 2>/dev/null || pwd)"
+  if [ ! -e "src-tauri/binaries/sylvia-gm-owner-$triple$exe" ]; then
+    mkdir -p src-tauri/binaries && : >"src-tauri/binaries/sylvia-gm-owner-$triple$exe"
+  fi
+  mkdir -p src-tauri/owner-resources
+  cargo test --manifest-path src-tauri/Cargo.toml || return 1
+  cargo test --manifest-path src-tauri/Cargo.toml --lib a_development_build_starts_the_rust_owner     -- --ignored || return 1
+  SYLVIA_GM_TEST_OWNER_EXECUTABLE="$root/target/debug/sylvia-gm-owner$exe"     cargo test --manifest-path src-tauri/Cargo.toml --test release_sidecar -- --ignored
+}
+
 # The Rust owner against every session recorded for this platform (comparison-tool.md). Sessions
 # that set SYLVIA_GM_FIXED_IDS (the combat sessions, whose initiative follows action identities)
 # run an owner built with `fixed-ids` in its own target folder.
@@ -238,6 +259,7 @@ run_part() {
     release-inputs) part_release_inputs || status=$? ;;
     tests-*) part_tests "${part#tests-}" || status=$? ;;
     update-vectors) part_update_vectors || status=$? ;;
+    desktop) part_desktop || status=$? ;;
     sessions) part_sessions || status=$? ;;
     browser) part_browser || status=$? ;;
     frontend) part_frontend || status=$? ;;
@@ -258,7 +280,7 @@ if [ "$whole" = 1 ]; then
     echo "== tests: FAILED in $((SECONDS - started)) s"
     failed+=(tests)
   fi
-  for part in update-vectors sessions browser frontend; do run_part "$part"; done
+  for part in update-vectors desktop sessions browser frontend; do run_part "$part"; done
 else
   echo "parts: ${selected[*]}"
   for part in "${selected[@]}"; do run_part "$part"; done

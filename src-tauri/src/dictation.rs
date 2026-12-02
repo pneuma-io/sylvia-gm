@@ -534,12 +534,11 @@ struct Registry {
 #[derive(Default)]
 pub(crate) struct Dictation(Mutex<Registry>, PathBuf);
 
-/// With the development Rust owner (the default of development builds; see
-/// `development_rust_owner_selected`) the speech worker is that owner's `--dictation-worker` too.
-/// A release build never has it: its worker is the bundled owner.
+/// A development build's speech worker is the development Rust owner's `--dictation-worker`,
+/// as its owner is. A release build never has it: its worker is the bundled owner.
 #[cfg(debug_assertions)]
 fn development_rust_worker() -> Option<PathBuf> {
-    crate::development_rust_owner_selected().then(crate::development_rust_owner).and_then(Result::ok)
+    crate::development_rust_owner().ok()
 }
 
 #[cfg(not(debug_assertions))]
@@ -552,12 +551,11 @@ fn development_rust_worker() -> Option<PathBuf> {
 const RUST_WORKER_NATIVES: &str = "SYLVIA_DICTATION_NATIVE_DIR";
 
 /// The worker program and its first argument: a packaged or given owner, the development Rust
-/// owner, the checkout's Python module, or the owner beside the desktop executable.
+/// owner, or the owner beside the desktop executable.
 fn worker_program(
     given: Option<std::ffi::OsString>,
     rust: Option<PathBuf>,
     adjacent: PathBuf,
-    python: Option<PathBuf>,
 ) -> (Command, bool) {
     if let Some(executable) = given {
         let mut command = Command::new(executable);
@@ -568,11 +566,6 @@ fn worker_program(
         let mut command = Command::new(owner);
         command.arg("--dictation-worker");
         return (command, true);
-    }
-    if let Some(python) = python {
-        let mut command = Command::new(python);
-        command.args(["-m", "sylvia_gm.local_dictation_process"]);
-        return (command, false);
     }
     let mut command = Command::new(adjacent);
     command.arg("--dictation-worker");
@@ -589,18 +582,8 @@ fn command(cache: &Path) -> Result<Command, String> {
             .parent()
             .ok_or("unavailable")?
             .join("sylvia-gm-owner.exe");
-        let python = if cfg!(debug_assertions) && !adjacent.is_file() {
-            Some(
-                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .parent()
-                    .ok_or("unavailable")?
-                    .join(".venv/Scripts/python.exe"),
-            )
-        } else {
-            None
-        };
         let (mut command, rust) =
-            worker_program(std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE"), development_rust_worker(), adjacent, python);
+            worker_program(std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE"), development_rust_worker(), adjacent);
         command.arg(cache).env_clear();
         if rust {
             if let Some(natives) = std::env::var_os(RUST_WORKER_NATIVES) {
@@ -1026,12 +1009,11 @@ impl Dictation {
 mod tests {
     use super::*;
 
-    fn program(given: Option<&str>, rust: Option<&str>, python: Option<&str>) -> (Vec<String>, bool) {
+    fn program(given: Option<&str>, rust: Option<&str>) -> (Vec<String>, bool) {
         let (command, is_rust) = worker_program(
             given.map(std::ffi::OsString::from),
             rust.map(PathBuf::from),
             PathBuf::from("beside/sylvia-gm-owner.exe"),
-            python.map(PathBuf::from),
         );
         let mut argv = vec![command.get_program().to_string_lossy().into_owned()];
         argv.extend(command.get_args().map(|argument| argument.to_string_lossy().into_owned()));
@@ -1039,18 +1021,15 @@ mod tests {
     }
 
     #[test]
-    fn the_rust_owner_switch_selects_its_dictation_worker_and_nothing_else_changes() {
-        // The switch: the development Rust owner's worker, ahead of the checkout's Python module.
-        assert_eq!(program(None, Some("target/debug/sylvia-gm-owner.exe"), Some("venv/python.exe")),
+    fn the_dictation_worker_is_the_given_development_or_adjacent_owner() {
+        // A development build: the development Rust owner's worker.
+        assert_eq!(program(None, Some("target/debug/sylvia-gm-owner.exe")),
             (vec!["target/debug/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], true));
         // A given owner executable still wins.
-        assert_eq!(program(Some("given.exe"), Some("target/debug/sylvia-gm-owner.exe"), None),
+        assert_eq!(program(Some("given.exe"), Some("target/debug/sylvia-gm-owner.exe")),
             (vec!["given.exe".into(), "--dictation-worker".into()], false));
-        // Without the switch: the Python module in a development checkout, else the owner beside
-        // the desktop, as before.
-        assert_eq!(program(None, None, Some("venv/python.exe")),
-            (vec!["venv/python.exe".into(), "-m".into(), "sylvia_gm.local_dictation_process".into()], false));
-        assert_eq!(program(None, None, None),
+        // A release build: the owner beside the desktop.
+        assert_eq!(program(None, None),
             (vec!["beside/sylvia-gm-owner.exe".into(), "--dictation-worker".into()], false));
     }
 

@@ -31,8 +31,11 @@ readonly WARN_DISK_GB=40
 readonly FULL_RUN_DISK_GB=25
 readonly WARN_MEMORY_GB=8
 # build-essential and pkg-config build the C the crates carry (SQLite, zlib, Oniguruma, ring);
-# the rest fetch and unpack tools.
-readonly REQUIRED_PACKAGES=(git curl ca-certificates xz-utils build-essential pkg-config)
+# the WebKitGTK, GTK and related -dev packages build the desktop host (src-tauri) for its tests,
+# as docs/operations/linux-release-checklist.md lists them for the release build; the rest fetch
+# and unpack tools.
+readonly REQUIRED_PACKAGES=(git curl ca-certificates xz-utils build-essential pkg-config
+  libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev)
 readonly STEP_COUNT=10
 
 CHECKOUT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
