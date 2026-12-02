@@ -1678,22 +1678,7 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
 }
-.player-action-dialog {
-  width: min(540px, calc(100vw - 40px));
-  max-height: calc(100vh - 40px);
-  margin: auto;
-  overflow: auto;
-  padding: 24px;
-  color: var(--text-bright);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-}
-.player-action-dialog::backdrop { background: #0009; }
-.player-action-dialog h2 { margin: 0 0 18px; font-size: 1.1rem; }
-.player-action-dialog form { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .player-action-dialog dt { color: var(--text-dim); text-transform: capitalize; }
-.player-action-dialog dd { margin: 4px 0 12px; }
 
 .ruleset-panel-header {
   display: flex;
@@ -3758,10 +3743,6 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
 
 .action-sequence > .sequence-issue { flex:0 1 auto; max-height:6rem; overflow-y:auto; }
 
-#campaign-sequel-dialog { margin:auto; width:min(48rem, 90vw); max-height:88vh; overflow:auto; padding:1.5rem;
-  background:var(--bg-primary); color:var(--text-bright); border:1px solid var(--border-color, #555); border-radius:12px; }
-#campaign-sequel-dialog::backdrop { background:rgba(0,0,0,.7); }
-#campaign-sequel-dialog select, #campaign-sequel-dialog textarea { display:block; width:100%; margin:.5rem 0 1rem; }
 #campaign-sequel-dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:24rem; overflow:auto; font-size:.8rem; }
 #campaign-sequel-dialog details { margin:1rem 0; }
 #campaign-sequel-dialog table { width:100%; font-size:.75rem; overflow-wrap:anywhere; table-layout:fixed; }
@@ -3781,61 +3762,112 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   width: 100%;
   resize: vertical;
 }
-/* Prepared adventures use the same modal surface as Settings. */
-#ready-campaign-dialog {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(44rem, 90vw);
-  height: fit-content;
-  max-height: 85vh;
-  overflow: auto;
-  padding: 20px;
-  border: 1px solid var(--border-accent);
-  border-radius: var(--radius-lg);
-  background: var(--bg-secondary);
-  color: var(--text-narration);
-  box-shadow: 0 24px 80px rgba(0,0,0,0.55);
-  font: inherit;
-}
-#ready-campaign-dialog::backdrop { background: rgba(5, 8, 12, 0.78); backdrop-filter: blur(5px); }
-#ready-campaign-dialog h2 { margin-bottom: .6rem; color: var(--text-bright); font: 600 1.45rem/1.2 var(--font-serif); }
-#ready-campaign-dialog h3 { margin-top: 1rem; color: var(--text-bright); font-size: 1rem; }
-#ready-campaign-dialog p { margin: .6rem 0; }
-#ready-campaign-dialog label { display: block; margin-top: .8rem; }
-#ready-campaign-dialog select, #ready-campaign-name { width: 100%; }
+/* Prepared adventures: the shared app dialog shell (see App dialogs). */
 #ready-campaign-party { padding-left: 1.2rem; }
 #ready-campaign-party li { margin: .8rem 0; }
 .ready-character-profile { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ready-campaign-actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; margin-top: 1rem; }
 
-/* Start settings: the model, effort and speed a new chat begins with. */
-.chat-start-dialog {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(30rem, 92vw);
-  height: fit-content;
-  max-height: 85vh;
-  overflow: auto;
-  padding: 20px;
-  border: 1px solid var(--border-accent);
-  border-radius: var(--radius-lg);
-  background: var(--bg-secondary);
-  color: var(--text-narration);
-  box-shadow: 0 24px 80px rgba(0,0,0,0.55);
-  font: inherit;
-}
-.chat-start-dialog::backdrop { background: rgba(5, 8, 12, 0.78); backdrop-filter: blur(5px); }
-.chat-start-dialog h2 { margin-bottom: .6rem; color: var(--text-bright); font: 600 1.3rem/1.2 var(--font-serif); }
-.chat-start-dialog p { margin: .6rem 0; }
-.chat-start-dialog label { display: block; margin-top: .8rem; color: var(--text-dim); font-size: .82rem; }
-.chat-start-dialog select { width: 100%; min-width: 0; margin-top: .25rem; }
+/* Start settings: the model, effort and speed a new chat begins with (shell: App dialogs). */
+.chat-start-dialog select { width: 100%; min-width: 0; }
 .chat-start-note { color: var(--text-dim); font-size: .8rem; overflow-wrap: anywhere; }
 /* The same quiet amber as the model editor's capacity warning. */
 .chat-start-context-note { padding: 7px 9px; border-left: 3px solid #8f7130; background: rgba(143, 113, 48, 0.12); }
 .chat-start-context-note[hidden] { display: none; }
 .chat-start-actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; margin-top: 1rem; }
+
+/* ---- App dialogs ----
+   One modal shell for the smaller dialogs (Ready campaigns, Start chat, Add another adventure, action
+   confirmations and in-app confirmations): the Settings surface, a sans heading, Settings-style
+   labels, fields and buttons, and a footer row for the decision. */
+dialog.app-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: min(88vh, 820px);
+  overflow: auto;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255,255,255,.022), transparent 90px), var(--bg-secondary);
+  color: var(--text-narration);
+  box-shadow: 0 28px 90px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.02);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+dialog.app-dialog::backdrop { background: rgba(5, 8, 12, 0.74); backdrop-filter: blur(6px); }
+dialog.app-dialog h2 {
+  margin: 0 0 6px;
+  color: var(--text-bright);
+  font: 600 20px/1.25 var(--font-sans);
+}
+dialog.app-dialog h3 { margin: 18px 0 8px; color: var(--text-muted); font-size: 10.5px; font-weight: 600;
+  letter-spacing: .09em; text-transform: uppercase; }
+dialog.app-dialog p { margin: 8px 0; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+dialog.app-dialog p:empty { display: none; }
+dialog.app-dialog label { display: block; margin: 16px 0 6px; color: var(--text-bright); font-size: 12.5px; font-weight: 600; }
+dialog.app-dialog :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-bright);
+  font-size: 13px;
+}
+dialog.app-dialog textarea { resize: vertical; line-height: 1.45; }
+dialog.app-dialog :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent);
+}
+dialog.app-dialog .btn { min-height: 36px; padding: 6px 16px; border-radius: 8px; font-size: 13px; justify-content: center; }
+dialog.app-dialog .btn-sm { min-height: 30px; padding: 4px 11px; font-size: 12px; }
+dialog.app-dialog .btn-primary { background: var(--brand); border-color: var(--brand); color: #15121f; font-weight: 600; }
+dialog.app-dialog .btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--brand) 82%, white); }
+dialog.app-dialog .btn-secondary { background: var(--bg-primary); border-color: var(--border-color); color: var(--text-bright); }
+dialog.app-dialog .btn-secondary:not(:disabled):hover { background: var(--bg-card-hover); border-color: var(--border-accent); }
+dialog.app-dialog .btn-danger { background: var(--hostile-soft); border-color: color-mix(in srgb, var(--hostile) 45%, transparent);
+  color: var(--hostile); font-weight: 600; }
+dialog.app-dialog .btn-danger:not(:disabled):hover { background: color-mix(in srgb, var(--hostile) 22%, transparent); }
+dialog.app-dialog .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+dialog.app-dialog .btn:disabled { opacity: .45; }
+dialog.app-dialog .tutorial-entry { margin: 2px 0 6px; }
+/* The decision row: the last action row, separated from the content above it. */
+:is(.ready-campaign-actions, .chat-start-actions, #campaign-sequel-confirmation + .sequel-actions,
+  .player-action-dialog form, .app-dialog-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 20px -24px -20px;
+  padding: 14px 24px 16px;
+  border-top: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-primary) 55%, transparent);
+}
+#ready-campaign-dialog.app-dialog { width: min(46rem, 92vw); }
+.chat-start-dialog.app-dialog { width: min(30rem, 92vw); }
+#campaign-sequel-dialog.app-dialog { width: min(46rem, 92vw); }
+#campaign-sequel-dialog.app-dialog select, #campaign-sequel-dialog.app-dialog textarea { margin: 0; }
+#campaign-sequel-dialog .sequel-actions:not(#campaign-sequel-confirmation + .sequel-actions) { margin: 12px 0 0; }
+#campaign-sequel-dialog .sequel-consent { display: flex; font-weight: 500; color: var(--text-narration); }
+.chat-start-dialog.app-dialog label { color: var(--text-bright); font-size: 12.5px; }
+.chat-start-dialog.app-dialog .chat-start-note { font-size: 12px; }
+.player-action-dialog.app-dialog { width: min(540px, calc(100vw - 40px)); }
+.player-action-dialog.app-dialog dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0 0; }
+.player-action-dialog.app-dialog dd { margin: 0; color: var(--text-bright); }
+@media (max-width: 560px) {
+  dialog.app-dialog { width: calc(100vw - 24px) !important; max-height: calc(100dvh - 24px); padding: 18px 16px 16px; }
+  :is(.ready-campaign-actions, .chat-start-actions, #campaign-sequel-confirmation + .sequel-actions,
+    .player-action-dialog form, .app-dialog-actions) { margin: 18px -16px -16px; padding: 12px 16px 14px; }
+  :is(.ready-campaign-actions, .chat-start-actions, .app-dialog-actions) .btn { flex: 1 1 auto; }
+}
 
 /* Settings: model, effort, speed and Save share one row, and wrap when the card is narrow. */
 .chat-default-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }

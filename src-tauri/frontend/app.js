@@ -8107,7 +8107,7 @@ const SylviaGMFrontend = (() => {
   function confirmPlayerAction(proposal) {
     if (!proposal.confirmation_required) return Promise.resolve(true);
     const dialog = document.createElement('dialog');
-    dialog.className = 'player-action-dialog';
+    dialog.className = 'player-action-dialog app-dialog';
     const actorName = proposal.actor?.name;
     const actor = actorName
       ? `<dl><dt>Actor</dt><dd>${escapeHtml(actorName)}</dd></dl>` : '';
