@@ -1,6 +1,6 @@
 //! One run of the Linux installed check: processes, the hidden desktop, WebDriver and the steps.
 
-use super::webdriver::{Failure, Outcome, WebDriver, ELEMENT};
+use super::webdriver::{Failure, Outcome, WebDriver};
 use super::*;
 use crate::util::{self, sha256_file};
 use rustix::process::{kill_process, kill_process_group, Pid, Signal};

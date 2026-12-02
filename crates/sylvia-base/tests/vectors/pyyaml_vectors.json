@@ -1631591,7 +1631591,7 @@ false
 ],
 "shipped": [
 {
-"path": ".github/workflows/supported-journeys.yml",
+"path": "crates/sylvia-base/tests/vectors/yaml/supported-journeys.yml",
 "text_sha256": "69e36e22f376aca8c4b7390457ee01528d6f76beee1818b09efe23df45a4c2cd",
 "pure_sha256": "4604e12889accc9e7afd4f1fd45ed77eaf0ded0748a120bd4684508d18f97a41",
 "c_sha256": "6222b3fd7c7d9da076449a7804d5d38387ba8a8119d5a2402755aa63bee1346a",
