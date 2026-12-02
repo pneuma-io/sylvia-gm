@@ -3737,9 +3737,9 @@ const SylviaGMFrontend = (() => {
 
   async function removeConfiguredProvider(providerId) {
     if (!state.bridge || !state.bridge.remove_provider_settings) return;
-    if (!window.confirm(
-      'Remove this connection and its saved API key? Existing chats may need it configured again.'
-    )) return;
+    if (!await askInApp({ title: 'Remove connection and its models',
+      message: 'Remove this connection and its saved API key? Existing chats may need it configured again.',
+      confirmLabel: 'Remove', danger: true })) return;
     const status = $('models-action-status');
     try {
       await state.bridge.remove_provider_settings(providerId);
@@ -4840,10 +4840,10 @@ const SylviaGMFrontend = (() => {
     const chat = state.builderChats.find((entry) => entry.session?.session_id === sessionId);
     if (!chat || !state.bridge?.delete_builder_chat || state.deletingBuilderChats.has(sessionId) ||
         activityIsWorking(activityForSession(sessionId))) return;
-    const confirmation = window.prompt(
-      `Permanently delete “${chat.display_name}” and its unfinished files? ` +
-      `Saved library content will remain. Type DELETE to continue.`
-    );
+    const confirmation = await askInApp({ title: 'Delete',
+      message: `Permanently delete “${chat.display_name}” and its unfinished files? ` +
+        `Saved library content will remain. Type DELETE to continue.`,
+      field: { match: 'DELETE' }, confirmLabel: 'Delete', danger: true });
     if (confirmation !== 'DELETE') return;
     state.deletingBuilderChats.add(sessionId);
     renderBuilderChatRail();
@@ -4874,7 +4874,7 @@ const SylviaGMFrontend = (() => {
         deleted ? 'Chat deleted; the display could not refresh' : 'Chat deletion failed', error
       );
       if (state.activeSessionId === sessionId) setInlineStatus(message);
-      else window.alert(message);
+      else void askInApp({ message, cancelLabel: '' });
     } finally {
       state.deletingBuilderChats.delete(sessionId);
       renderBuilderChatRail();
@@ -4885,7 +4885,8 @@ const SylviaGMFrontend = (() => {
   async function renameBuilderChat(sessionId) {
     const chat = state.builderChats.find((entry) => entry.session?.session_id === sessionId);
     if (!chat || !state.bridge?.rename_builder_chat) return;
-    const displayName = window.prompt('Chat name', chat.display_name || '');
+    const displayName = await askInApp({ title: 'Rename', field: { label: 'Chat name', value: chat.display_name || '' },
+      confirmLabel: 'Rename' });
     if (displayName == null || !displayName.trim()) return;
     try {
       const renamed = await state.bridge.rename_builder_chat(sessionId, displayName.trim());
@@ -8103,6 +8104,56 @@ const SylviaGMFrontend = (() => {
     return renderGenericPanel(surface.data);
   }
 
+  // Confirmations and short text entry in the app's own dialog shell instead of the browser's prompt
+  // boxes. Resolves true/false, or the entered text (null when cancelled). `match` keeps the confirm
+  // button disabled until the exact text is typed.
+  let askInAppCount = 0;
+  function askInApp({ title = '', message = '', confirmLabel = 'OK', cancelLabel = 'Cancel', danger = false,
+    field = null } = {}) {
+    const id = `ask-dialog-${++askInAppCount}`;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'app-dialog ask-dialog';
+    if (title) dialog.setAttribute('aria-labelledby', `${id}-title`);
+    else dialog.setAttribute('aria-label', confirmLabel);
+    if (message) dialog.setAttribute('aria-describedby', `${id}-message`);
+    const phrase = field?.match ? `<code class="ask-dialog-phrase">${escapeHtml(field.match)}</code>` : '';
+    dialog.innerHTML = (title ? `<h2 id="${id}-title">${escapeHtml(title)}</h2>` : '') +
+      (message ? `<p class="ask-dialog-message${title ? '' : ' ask-dialog-lead'}" id="${id}-message">` +
+        `${escapeHtml(message)}</p>` : '') +
+      phrase +
+      (field ? (field.label ? `<label for="${id}-field">${escapeHtml(field.label)}</label>` : '') +
+        `<input id="${id}-field" type="text" autocomplete="off" spellcheck="false">` : '') +
+      '<form method="dialog" class="app-dialog-actions">' +
+      (cancelLabel ? `<button class="btn btn-secondary" value="cancel">${escapeHtml(cancelLabel)}</button>` : '') +
+      `<button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" value="confirm">${escapeHtml(confirmLabel)}` +
+      '</button></form>';
+    const input = field ? dialog.querySelector('input') : null;
+    const confirm = dialog.querySelector('button[value="confirm"]');
+    if (input) {
+      input.value = field.value || '';
+      if (!field.label) input.setAttribute('aria-label', field.match ? `Type ${field.match}` : message);
+      const check = () => {
+        confirm.disabled = field.match ? input.value !== field.match : !input.value.trim();
+      };
+      input.addEventListener('input', check);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !confirm.disabled) { event.preventDefault(); dialog.close('confirm'); }
+      });
+      check();
+    }
+    document.body.appendChild(dialog);
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => {
+        const accepted = dialog.returnValue === 'confirm';
+        const value = input ? input.value : null;
+        dialog.remove();
+        resolve(input ? (accepted ? value : null) : accepted);
+      }, { once: true });
+      dialog.showModal();
+      if (input) { input.focus(); input.select(); } else confirm.focus();
+    });
+  }
+
   // Show the Ruleset's proposal before authorizing the exact prepared request.
   function confirmPlayerAction(proposal) {
     if (!proposal.confirmation_required) return Promise.resolve(true);
@@ -11263,10 +11314,10 @@ const SylviaGMFrontend = (() => {
     const typeLabel = item.kind === 'campaign_plan'
       ? 'Campaign Plan' : item.kind === 'companion' ? 'Companion' : 'Character';
     const name = item.title || item.name || item.label || item.id;
-    if (!window.confirm(
-      `Permanently delete the saved ${typeLabel} “${name}”? ` +
-      'Its Builder chat and existing campaigns will remain.'
-    )) return;
+    if (!await askInApp({ title: `Delete Saved ${typeLabel}`,
+      message: `Permanently delete the saved ${typeLabel} “${name}”? ` +
+        'Its Builder chat and existing campaigns will remain.',
+      confirmLabel: 'Delete', danger: true })) return;
     const constructionGeneration = state.constructionPanelGeneration;
     const campaignId = state.activeCampaignId;
     const sessionId = state.activeSessionId;
@@ -12176,10 +12227,10 @@ const SylviaGMFrontend = (() => {
     const affectedSteps = constructionStepIds.slice(currentStepIndex + 1).filter(
       (stepId) => state.constructionAnswers[stepId]
     );
-    if (previous && affectedSteps.length && !window.confirm(
-      `Changing this answer will detach saved downstream work for: ${affectedSteps.join(', ')}. ` +
-      'Builder chats and reusable artifacts will be kept. Continue?'
-    )) return;
+    if (previous && affectedSteps.length && !await askInApp({
+      message: `Changing this answer will detach saved downstream work for: ${affectedSteps.join(', ')}. ` +
+        'Builder chats and reusable artifacts will be kept. Continue?',
+      confirmLabel: 'Continue' })) return;
     if (!state.bridge || !state.bridge.advance_guided_campaign_draft ||
         !state.constructionDraftId || !state.activeSessionId) return;
     const campaignId = state.constructionDraftId;
@@ -12344,13 +12395,13 @@ const SylviaGMFrontend = (() => {
     if (!state.hasDerivedCampaignPlan || !state.bridge?.save_reusable_campaign_plan ||
         !state.constructionDraftId || !state.activeSessionId) return;
     const suggested = `${$('construction-name').value.trim() || 'Campaign'} Plan`;
-    const title = window.prompt('Name the reusable Campaign Plan', suggested);
+    // One dialog asks for the name and states what saving keeps and removes.
+    const title = await askInApp({ title: 'Save as New Campaign Plan',
+      message: 'Save a reusable sibling? Sylvia will remove the current party and known private ' +
+        'Interview overlays while preserving reusable GM-only story secrets. The current ' +
+        'campaign will not be changed.',
+      field: { label: 'Name the reusable Campaign Plan', value: suggested }, confirmLabel: 'Save' });
     if (title == null || !title.trim()) return;
-    if (!window.confirm(
-      'Save a reusable sibling? Sylvia will remove the current party and known private ' +
-      'Interview overlays while preserving reusable GM-only story secrets. The current ' +
-      'campaign will not be changed.'
-    )) return;
     $('save-reusable-plan-btn').disabled = true;
     setInlineStatus('Reviewing and saving reusable Campaign Plan…', 'construction');
     try {
@@ -13242,7 +13293,8 @@ const SylviaGMFrontend = (() => {
 
   async function renameSelectedCampaign() {
     if (!state.activeSnapshot || !state.bridge || !state.bridge.rename_campaign) return;
-    const displayName = window.prompt('Campaign name', state.activeSnapshot.display_name || '');
+    const displayName = await askInApp({ title: 'Rename',
+      field: { label: 'Campaign name', value: state.activeSnapshot.display_name || '' }, confirmLabel: 'Rename' });
     if (displayName == null || !displayName.trim()) return;
     try {
       await state.bridge.rename_campaign(
@@ -13352,7 +13404,8 @@ const SylviaGMFrontend = (() => {
   async function purgeSelectedCampaign() {
     if (!state.activeSnapshot || !state.bridge || !state.bridge.purge_campaign) return;
     const phrase = `permanently purge ${state.activeCampaignId}`;
-    const confirmation = window.prompt(`Type exactly: ${phrase}`);
+    const confirmation = await askInApp({ title: 'Delete permanently', message: 'Type exactly:',
+      field: { match: phrase }, confirmLabel: 'Delete permanently', danger: true });
     if (confirmation !== phrase) {
       setInlineStatus('Permanent deletion cancelled', 'campaign-deletion');
       return;
