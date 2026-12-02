@@ -1,8 +1,21 @@
-// The namespaces the page scripts publish on window, for tsc --checkJs
-// (src-tauri/frontend/jsconfig.json). Each script that publishes one is its source; type checking
-// happens inside each script, so the namespaces themselves are untyped here. Not shipped.
+// Types for tsc --checkJs over the page scripts (src-tauri/frontend/jsconfig.json). Not shipped.
+
 interface Window {
-  SylviaHost: any;
-  SylviaState: any;
-  SylviaDom: any;
+  // The namespaces the page scripts publish (window.SylviaState, window.SylviaDom, ...). Each
+  // script is type-checked inside; across scripts the namespaces are untyped.
+  [namespace: `Sylvia${string}`]: any;
+  // What the desktop host, the local WebUI and a detached panel window provide.
+  __TAURI__?: any;
+  __TAURI_INTERNALS__?: any;
+  __sylviaBrowserInvoke?: any;
+  __sylviaPanelContext?: any;
+  __sylviaGMBridge?: any;
+}
+
+// The page reads these from querySelector and querySelectorAll results, which are always the
+// page's own HTML controls and panels here.
+interface Element {
+  dataset: DOMStringMap;
+  hidden: boolean;
+  disabled: boolean;
 }

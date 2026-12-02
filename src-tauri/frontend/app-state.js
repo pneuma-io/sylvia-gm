@@ -119,8 +119,17 @@
     return Object.fromEntries(names.map((name) => [name, (...args) => page[namespace][name](...args)]));
   }
 
+  const VALID_THEMES = new Set(['slate', 'sylvia', 'sylvia-dark']);
+  const VALID_SETTINGS_TABS = new Set([
+    'models', 'accounts', 'appearance', 'dictation', 'packages', 'campaign-data', 'admin', 'about'
+  ]);
+  const DISCONNECTED_STREAM_KEY = 'sylvia-gm-disconnected-stream';
+  const PANEL_LAYOUT_KEY = 'sylvia-gm-panel-layout-v1';
+  const PENDING_PARTY_SELECTION_KEY = 'sylvia-gm-pending-party-selection-v1';
+
   // ---- Public API ----
   window.SylviaState = {
-    controllers, lateBound, state,
+    DISCONNECTED_STREAM_KEY, PANEL_LAYOUT_KEY, PENDING_PARTY_SELECTION_KEY, VALID_SETTINGS_TABS,
+    VALID_THEMES, controllers, lateBound, state,
   };
 })();
