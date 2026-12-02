@@ -91,21 +91,21 @@
   </div>
   </div>
 
-  <dialog id="ready-campaign-dialog" aria-labelledby="ready-campaign-title">
+  <dialog id="ready-campaign-dialog" class="app-dialog" aria-labelledby="ready-campaign-title">
     <h2 id="ready-campaign-title">Ready campaigns</h2>
     <div class="tutorial-entry"><button type="button" class="btn btn-secondary btn-sm" data-tutorial-offer="ready">Guide: start a ready campaign</button></div>
     <p>Choose an existing adventure with its complete premade party. No character creation or starting level-ups are needed.</p>
     <label for="ready-campaign-choice">Adventure</label>
     <select id="ready-campaign-choice"></select>
-    <p id="ready-campaign-summary"></p>
+    <p id="ready-campaign-summary" class="ready-campaign-summary"></p>
     <h3>Your party</h3>
-    <ul id="ready-campaign-party"></ul>
+    <ul id="ready-campaign-party" class="ready-party"></ul>
     <label for="ready-campaign-name">Campaign name</label>
     <input id="ready-campaign-name" type="text" maxlength="160">
-    <p>Customize saves editable party copies and opens the ordinary campaign interview.
+    <p class="dialog-note">Customize saves editable party copies and opens the ordinary campaign interview.
       You can change your party or edit a copy in Builder. A fixed protagonist remains required
       unless you revise that adventure's Plan.</p>
-    <p>Provider setup and the Game Master's first response take place separately from loading the prepared state.</p>
+    <p class="dialog-note">Provider setup and the Game Master's first response take place separately from loading the prepared state.</p>
     <p id="ready-campaign-status" role="status" aria-live="polite"></p>
     <div class="ready-campaign-actions">
       <button class="btn btn-primary" id="ready-campaign-start" type="button">Start this campaign</button>
@@ -115,7 +115,7 @@
   </dialog>
 
   <!-- Shown before a new chat whose first model call would otherwise start by itself. -->
-  <dialog id="chat-start-dialog" class="chat-start-dialog" aria-labelledby="chat-start-title">
+  <dialog id="chat-start-dialog" class="chat-start-dialog app-dialog" aria-labelledby="chat-start-title">
     <h2 id="chat-start-title">Start chat</h2>
     <p id="chat-start-lead"></p>
     <label for="chat-start-model">Model</label>
@@ -419,7 +419,7 @@
         <div class="story-identity"><strong>Sylvia</strong><span>Your Game Master · Story</span></div>
       </div>
 
-      <dialog id="campaign-sequel-dialog" aria-labelledby="campaign-sequel-title">
+      <dialog id="campaign-sequel-dialog" class="app-dialog" aria-labelledby="campaign-sequel-title">
         <h2 id="campaign-sequel-title">Add another adventure</h2>
         <p>Continue this campaign with authored preparation. Your characters, world, history and game state stay with you.</p>
         <label for="campaign-sequel-source">Choose an adventure</label>
