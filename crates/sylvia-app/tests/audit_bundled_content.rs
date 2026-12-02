@@ -50,7 +50,7 @@ fn repeated_library_reads_reuse_validation_and_return_owned_choices() {
     let root = repository();
     let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("audit-bundled-reuse");
     let _ = std::fs::remove_dir_all(&work);
-    let campaign = root.join("src").join("sylvia_gm").join("campaign");
+    let campaign = root.join("app-data").join("campaign");
     copy_tree(&root.join("rulesets").join("srd-lite"), &work.join("srd-lite"));
     copy_tree(&root.join("campaign-settings").join("severed-lands"), &work.join("severed-lands"));
     copy_tree(&root.join("campaign-plans"), &work.join("campaign-plans"));

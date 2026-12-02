@@ -309,7 +309,7 @@ pub fn storage(
     )
     .unwrap();
     let rows = pyjson::loads(
-        &std::fs::read_to_string(root.join("src/sylvia_gm/campaign/srd-starters.json")).unwrap(),
+        &std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap(),
     )
     .unwrap();
     let fighter = rows.as_array().unwrap().iter().find(|row| row["id"] == "fighter").unwrap().clone();

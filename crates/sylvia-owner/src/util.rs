@@ -73,7 +73,7 @@ pub fn source_root() -> PathBuf {
 }
 
 /// Where the running owner reads the files Sylvia ships (the bundled rulesets, Setting, Campaign
-/// Plans and `src/sylvia_gm/campaign` data), laid out as in the repository: a packaged build's
+/// Plans and `app-data/campaign` data), laid out as in the repository: a packaged build's
 /// staged resources folder ([`sylvia_base::resources::packaged_root`]), else, in a development
 /// build, the source checkout (a release build expects its stage:
 /// [`sylvia_base::resources::expected_root`]). Python's frozen owner read the same files from

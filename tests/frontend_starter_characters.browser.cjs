@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const authored = JSON.parse(fs.readFileSync(path.join(__dirname,
-  '../src/sylvia_gm/campaign/srd-starters.json'), 'utf8'));
+  '../app-data/campaign/srd-starters.json'), 'utf8'));
 const options = process.env.SYLVIA_STARTER_OPTIONS
   ? JSON.parse(fs.readFileSync(process.env.SYLVIA_STARTER_OPTIONS, 'utf8'))
   : { starting_party: { format_version: 1, player_character: { mode: 'compatible' },

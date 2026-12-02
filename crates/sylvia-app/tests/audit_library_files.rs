@@ -192,7 +192,7 @@ fn a_held_library_file_restores_the_entry_for_an_exact_retry() {
     .unwrap();
     let declaration = bundled.bundled_rift_participant_declaration().unwrap();
     let starters: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(repository_root().join("src/sylvia_gm/campaign/srd-starters.json")).unwrap(),
+        &std::fs::read_to_string(repository_root().join("app-data/campaign/srd-starters.json")).unwrap(),
     )
     .unwrap();
     let row = &starters[0];

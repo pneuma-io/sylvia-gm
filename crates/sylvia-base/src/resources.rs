@@ -4,7 +4,7 @@
 //! `--add-data`), at the same paths they have in the repository. The Rust programs ship them in
 //! a `resources` folder instead, staged by `src-tauri/scripts/build_owner_sidecar.py` with the
 //! repository's relative paths (`rulesets/srd-lite/...`, `campaign-plans/...`,
-//! `src/sylvia_gm/campaign/...`, `config/config.yaml`, `webui/...`) and a marker file,
+//! `app-data/campaign/...`, `config/config.yaml`, `webui/...`) and a marker file,
 //! [`MARKER`], at its top.
 //!
 //! [`packaged_root`] finds that folder. A development build, which has no such folder, reads
