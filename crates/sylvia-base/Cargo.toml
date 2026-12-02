@@ -19,6 +19,7 @@ libyaml-safer.workspace = true
 caseless.workspace = true
 unicode-ident.workspace = true
 base64.workspace = true
+url.workspace = true
 
 # `winreg`'s registry calls (rule 9).
 [target.'cfg(windows)'.dependencies]

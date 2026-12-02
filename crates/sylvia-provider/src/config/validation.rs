@@ -20,9 +20,9 @@ use super::pyvalue::{from_json, truthy, type_name};
 use super::{ConfigFailure, Data};
 use crate::http::{HttpRequest, HttpTransport};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
-use crate::httpx_url::HttpxUrl;
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::request_metadata::opencode_request_headers;
+use crate::request_url::normalise;
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
@@ -439,7 +439,7 @@ async fn probe(
     let (route, payload) = probe_request(transport, model_id);
     let body = sylvia_base::pyjson::dump_bytes(&payload, sylvia_base::pyjson::Dump::WIRE.ascii(false));
     let url = format!("{endpoint}{route}");
-    let url = HttpxUrl::parse(&url).map_or(url, |parsed| parsed.to_string());
+    let url = normalise(&url).unwrap_or(url);
     let mut request_headers: Vec<(String, String)> =
         if headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
             Vec::new()

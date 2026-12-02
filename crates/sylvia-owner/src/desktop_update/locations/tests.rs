@@ -75,7 +75,8 @@ fn release_locations() {
         ("{RELEASE}a%41-setup.exe", "ok"),
         ("{RELEASE}a-setup.exe", "ok"),
         // Scheme.
-        ("HTTPS://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x-setup.exe", "ok"),
+        // Tightened (was ok): only the exact form is accepted.
+        ("HTTPS://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x-setup.exe", "official"),
         ("http://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x-setup.exe", "official"),
         ("ftp://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x-setup.exe", "official"),
         ("//github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x-setup.exe", "official"),
@@ -163,16 +164,18 @@ fn release_locations() {
         ("{RELEASE}a%0Db-setup.exe", "official"),
         ("{RELEASE}a%00b-setup.exe", "official"),
         ("{RELEASE}a%20b-setup.exe", "ok"),
-        // Other characters the official location never has.
-        ("{RELEASE}x\u{7f}-setup.exe", "ok"),
-        ("{RELEASE}x\u{e9}-setup.exe", "ok"),
-        ("{RELEASE}x\u{202e}-setup.exe", "ok"),
+        // Other characters the official location never has. Tightened (was ok): DEL, and
+        // characters the parser would percent-encode.
+        ("{RELEASE}x\u{7f}-setup.exe", "official"),
+        ("{RELEASE}x\u{e9}-setup.exe", "official"),
+        ("{RELEASE}x\u{202e}-setup.exe", "official"),
         // Query and fragment.
         ("{ASSET}?x=1", "official"),
-        ("{ASSET}?", "ok"),
         ("{ASSET}#top", "official"),
-        ("{ASSET}#", "ok"),
-        ("{ASSET}?#", "ok"),
+        // Tightened (was ok): an empty query or fragment.
+        ("{ASSET}?", "official"),
+        ("{ASSET}#", "official"),
+        ("{ASSET}?#", "official"),
         // Percent signs that are not escapes, and escapes that are not UTF-8.
         ("{RELEASE}x%zz-setup.exe", "official"),
         ("{RELEASE}x%-setup.exe", "official"),
@@ -209,7 +212,8 @@ fn official_requests() {
         ("{ASSET}", "ok"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.1/x", "ok"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/anything/x%41", "ok"),
-        ("HTTPS://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x", "ok"),
+        // Tightened (was ok): only the exact form is accepted.
+        ("HTTPS://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x", "requests"),
         // The index only exactly.
         ("https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=31", "requests"),
         ("https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=30#", "requests"),
@@ -229,8 +233,9 @@ fn official_requests() {
         ("https://github.com/evil/repo/releases/download/v0.4.2/x", "requests"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x?y", "requests"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x#y", "requests"),
-        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x?", "ok"),
-        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x#", "ok"),
+        // Tightened (was ok): an empty query or fragment.
+        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x?", "requests"),
+        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x#", "requests"),
         // Hosts, user information and ports.
         ("https://evil.example/pneuma-io/sylvia-gm/releases/download/v0.4.2/x", "requests"),
         ("https://github.com@evil.example/pneuma-io/sylvia-gm/releases/download/v0.4.2/x", "requests"),
@@ -253,8 +258,9 @@ fn official_requests() {
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/a%0ab", "requests"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/a%zz", "requests"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/a%ff", "invalid"),
-        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/a\u{7f}", "ok"),
-        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/\u{e9}", "ok"),
+        // Tightened (was ok): DEL, and characters the parser would percent-encode.
+        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/a\u{7f}", "requests"),
+        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/\u{e9}", "requests"),
     ]);
     check(&table, official_request, "official_request");
 }
@@ -264,13 +270,15 @@ fn redirects() {
     let table = rows(&[
         ("{ASSETS}/github-production-release-asset/1/2?sp=r&sv=2018-11-09&sig=abc%3D&jwt=a.b.c", "ok"),
         ("{ASSETS}/x", "ok"),
-        ("{ASSETS}", "ok"),
+        // Tightened (was ok): the parser would add the path's "/".
+        ("{ASSETS}", "redirect"),
         ("{ASSET}", "ok"),
         // An allow-listed host followed by a path that is not an official request.
         ("https://github.com/evil/repo/releases/download/v1/x", "requests"),
         ("https://github.com/", "requests"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x/y", "requests"),
-        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/%2e%2e", "requests"),
+        // Changed refusal (was requests): the parser would resolve the dot segment.
+        ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/%2e%2e", "redirect"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x?token=1", "requests"),
         ("https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/x%ff", "invalid"),
         // Hosts that are not allow-listed, or only look allow-listed.
@@ -295,17 +303,20 @@ fn redirects() {
         ("//release-assets.githubusercontent.com/x", "redirect"),
         // Fragments and characters.
         ("{ASSETS}/x#y", "redirect"),
-        ("{ASSETS}/x#", "ok"),
+        // Tightened (was ok): an empty fragment.
+        ("{ASSETS}/x#", "redirect"),
         ("{ASSETS}/a\\b", "redirect"),
         ("{ASSETS}/a b", "redirect"),
         ("{ASSETS}/a\tb", "redirect"),
         ("{ASSETS}/a\nb", "redirect"),
         ("{ASSETS}/x?a=\u{1}", "redirect"),
-        ("HTTPS://release-assets.githubusercontent.com/x", "ok"),
-        ("{ASSETS}/a/../b", "ok"),
-        ("{ASSETS}/%2e%2e/b", "ok"),
-        ("{ASSETS}/\u{e9}", "ok"),
-        ("{ASSETS}/x?a='b'", "ok"),
+        // Tightened (was ok): only the exact form is requested, so nothing the parser would
+        // rewrite (case, dot segments, percent-encoding) is followed.
+        ("HTTPS://release-assets.githubusercontent.com/x", "redirect"),
+        ("{ASSETS}/a/../b", "redirect"),
+        ("{ASSETS}/%2e%2e/b", "redirect"),
+        ("{ASSETS}/\u{e9}", "redirect"),
+        ("{ASSETS}/x?a='b'", "redirect"),
     ]);
     check(&table, check_redirect, "check_redirect");
 }

@@ -12,7 +12,7 @@
 //! without any exclusion (so loopback model servers go through the system proxy too), and a
 //! `NO_PROXY` network such as `192.168.0.0/16` excludes only its network address.
 
-use crate::httpx_url::{HttpxUrl, InvalidUrl};
+use crate::request_url::{self, InvalidUrl, Url};
 
 /// Where the proxies are read from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -326,17 +326,53 @@ enum HostMatch<'a> {
 }
 
 impl UrlPattern {
+    /// A mount key (`http://`, `all://*example.com`, `all://[::1]`, `all://10.0.0.0/8`, or a
+    /// `NO_PROXY` entry written as a URL): its scheme (`all` for any), host (`*` or empty for any;
+    /// lowercase, IPv6 without brackets) and port (`None` for the scheme's default).
     fn parse(pattern: &str) -> Result<Self, ProxyError> {
         if !pattern.is_empty() && !pattern.contains(':') {
             return Err(ProxyError::Value(format!(
                 "Proxy keys should use proper URL forms rather than plain scheme strings. Instead of \"{pattern}\", use \"{pattern}://\""
             )));
         }
-        let url = HttpxUrl::parse(pattern).map_err(ProxyError::from)?;
+        let (scheme, rest) = pattern.split_once("://").unwrap_or((pattern.trim_end_matches(':'), ""));
+        let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+        let hostport = authority.rsplit_once('@').map_or(authority, |(_, hostport)| hostport);
+        let (host, port) = match hostport.strip_prefix('[') {
+            Some(inner) => {
+                let (host, after) = inner.split_once(']').unwrap_or((inner, ""));
+                if host.parse::<std::net::Ipv6Addr>().is_err() {
+                    return Err(ProxyError::Internal(format!("Invalid IPv6 address: '[{host}]'")));
+                }
+                (host.to_owned(), after.strip_prefix(':'))
+            }
+            None => match hostport.split_once(':') {
+                Some((host, port)) => (host.to_ascii_lowercase(), Some(port)),
+                None => (hostport.to_ascii_lowercase(), None),
+            },
+        };
+        let port = match port.filter(|port| !port.is_empty()) {
+            None => None,
+            Some(text) => {
+                let value: u16 = text
+                    .parse()
+                    .ok()
+                    .filter(|_| text.bytes().all(|byte| byte.is_ascii_digit()))
+                    .ok_or_else(|| ProxyError::Internal(format!("Invalid port: '{text}'")))?;
+                let default = match scheme.to_ascii_lowercase().as_str() {
+                    "ftp" => Some(21),
+                    "http" | "ws" => Some(80),
+                    "https" | "wss" => Some(443),
+                    _ => None,
+                };
+                (Some(value) != default).then_some(u32::from(value))
+            }
+        };
+        let scheme = scheme.to_ascii_lowercase();
         Ok(Self {
-            scheme: if url.scheme == "all" { String::new() } else { url.scheme },
-            host: if url.host == "*" { String::new() } else { url.host },
-            port: url.port,
+            scheme: if scheme == "all" { String::new() } else { scheme },
+            host: if host == "*" { String::new() } else { host },
+            port,
         })
     }
 
@@ -352,11 +388,17 @@ impl UrlPattern {
         }
     }
 
-    fn matches(&self, url: &HttpxUrl) -> bool {
-        if !self.scheme.is_empty() && url.scheme != self.scheme {
+    fn matches(&self, url: &Url) -> bool {
+        if !self.scheme.is_empty() && url.scheme() != self.scheme {
             return false;
         }
-        let host = url.host.as_str();
+        let host = match url.host() {
+            Some(url::Host::Domain(domain)) => domain.to_owned(),
+            Some(url::Host::Ipv4(address)) => address.to_string(),
+            Some(url::Host::Ipv6(address)) => address.to_string(),
+            None => String::new(),
+        };
+        let host = host.as_str();
         let host_ok = match self.host_match() {
             HostMatch::Any => true,
             // ^.+\.{domain}$
@@ -377,7 +419,7 @@ impl UrlPattern {
         if !host_ok {
             return false;
         }
-        self.port.is_none() || url.port == self.port
+        self.port.is_none() || url.port().map(u32::from) == self.port
     }
 
     /// `URLPattern.priority`, lower first.
@@ -414,18 +456,21 @@ pub struct ProxyTarget {
     pub auth: Option<(String, String)>,
 }
 
-/// `repr(httpx.URL(...))`, with a password shown as `[secure]`.
-fn url_repr(url: &HttpxUrl) -> String {
-    let userinfo = match url.userinfo.split_once(':') {
-        Some((user, _)) => format!("{user}:[secure]"),
-        None => url.userinfo.clone(),
-    };
-    let shown = HttpxUrl { userinfo, ..url.clone() };
-    format!("URL({})", crate::pyobj::py_repr_str(&shown.to_string()))
+/// `repr(httpx.URL(...))` of the proxy setting `raw`, with a password shown as `[secure]`. The
+/// parser's `/` for a setting written without a path is left out, as httpx leaves it out.
+fn url_repr(url: &Url, raw: &str) -> String {
+    let mut shown = url.as_str().to_owned();
+    if let Some(password) = url.password() {
+        shown = shown.replacen(&format!(":{password}@"), ":[secure]@", 1);
+    }
+    let after_scheme = raw.split_once("://").map_or("", |(_, rest)| rest);
+    if url.path() == "/" && !after_scheme.contains('/') && url.query().is_none() && url.fragment().is_none() {
+        shown.pop();
+    }
+    format!("URL({})", crate::pyobj::py_repr_str(&shown))
 }
 
-/// `urllib.parse.unquote`: `%XX` escapes decoded as UTF-8 (invalid bytes replaced), anything
-/// else kept.
+/// `%XX` escapes decoded as UTF-8 (invalid bytes replaced), anything else kept.
 fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -448,20 +493,19 @@ fn percent_decode(text: &str) -> String {
 
 /// `httpx.Proxy(url)`: the scheme must be HTTP(S) or SOCKS5, and credentials move out of the URL.
 fn proxy_target(url: &str) -> Result<(String, ProxyTarget), ProxyError> {
-    let parsed = HttpxUrl::parse(url)?;
-    if !matches!(parsed.scheme.as_str(), "http" | "https" | "socks5" | "socks5h") {
-        return Err(ProxyError::Value(format!("Unknown scheme for proxy URL {}", url_repr(&parsed))));
+    let parsed = request_url::parse(url)?;
+    let scheme = parsed.scheme().to_owned();
+    if !matches!(scheme.as_str(), "http" | "https" | "socks5" | "socks5h") {
+        return Err(ProxyError::Value(format!("Unknown scheme for proxy URL {}", url_repr(&parsed, url))));
     }
-    let auth = if parsed.userinfo.is_empty() {
-        None
-    } else {
-        let (user, password) = parsed.userinfo.split_once(':').unwrap_or((&parsed.userinfo, ""));
-        Some((percent_decode(user), percent_decode(password)))
-    };
-    // httpcore's proxy URL: scheme, host and port with the raw path as its target (`/` when empty).
-    let bare = HttpxUrl { userinfo: String::new(), ..parsed.clone() };
-    let url = format!("{}://{}{}", bare.scheme, bare.authority(), bare.raw_path());
-    Ok((parsed.scheme, ProxyTarget { url, auth }))
+    let auth = (!parsed.username().is_empty() || parsed.password().is_some())
+        .then(|| (percent_decode(parsed.username()), percent_decode(parsed.password().unwrap_or(""))));
+    // The proxy URL: scheme, host and port, with the path as its target (`/` when empty).
+    let host = parsed.host_str().unwrap_or_default();
+    let port = parsed.port().map(|port| format!(":{port}")).unwrap_or_default();
+    let path = if parsed.path().is_empty() { "/" } else { parsed.path() };
+    let query = parsed.query().map(|query| format!("?{query}")).unwrap_or_default();
+    Ok((scheme.clone(), ProxyTarget { url: format!("{scheme}://{host}{port}{path}{query}"), auth }))
 }
 
 /// The proxies of one httpx client.
@@ -499,7 +543,7 @@ impl ProxyMap {
     }
 
     /// `_transport_for_url(url)`: the proxy for a request URL, or `None` to connect directly.
-    pub fn proxy_for(&self, url: &HttpxUrl) -> Option<&ProxyTarget> {
+    pub fn proxy_for(&self, url: &Url) -> Option<&ProxyTarget> {
         self.mounts.iter().find(|(pattern, _)| pattern.matches(url)).and_then(|(_, target)| target.as_ref())
     }
 }

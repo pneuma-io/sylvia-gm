@@ -17,7 +17,6 @@
 //! differences row 8 covers, with names in lowercase (differences row 40, header name case).
 
 use crate::http::{BodyStream, HttpRequest, HttpResponse, HttpTransport, TransportError};
-use crate::httpx_url::HttpxUrl;
 use crate::provider::BoxFuture;
 use crate::proxy::{ProxyError, ProxyMap, ProxySource};
 use crate::types::TimeoutConfig;
@@ -86,7 +85,7 @@ impl ClientSettings {
     }
 }
 
-fn certificates(trust: &TrustSource) -> Result<Option<Vec<reqwest::Certificate>>, ProxyError> {
+pub(crate) fn certificates(trust: &TrustSource) -> Result<Option<Vec<reqwest::Certificate>>, ProxyError> {
     // Python raises from ssl.load_verify_locations (FileNotFoundError, SSLError): not a
     // ValueError, so an internal error.
     let bundle = |bytes: &[u8]| {
@@ -121,8 +120,7 @@ fn build_client(settings: &ClientSettings) -> Result<reqwest::Client, ProxyError
     let proxies = Arc::new(ProxyMap::from_source(&settings.proxies)?);
     let lookup = Arc::clone(&proxies);
     let proxy = reqwest::Proxy::custom(move |url| {
-        let parsed = HttpxUrl::parse(url.as_str()).ok()?;
-        let target = lookup.proxy_for(&parsed)?;
+        let target = lookup.proxy_for(url)?;
         let mut proxy_url = reqwest::Url::parse(&target.url).ok()?;
         if let Some((user, password)) = &target.auth {
             proxy_url.set_username(user).ok()?;
@@ -209,8 +207,10 @@ pub fn wire_headers(request: &HttpRequest) -> Vec<(String, String)> {
     let names = |wanted: &str| request.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case(wanted));
     let mut headers = Vec::with_capacity(request.headers.len() + 3);
     if !names("host") {
-        if let Ok(url) = HttpxUrl::parse(&request.url) {
-            headers.push(("Host".to_owned(), url.netloc()));
+        if let Some(host) =
+            crate::request_url::parse(&request.url).ok().as_ref().and_then(crate::request_url::host_header)
+        {
+            headers.push(("Host".to_owned(), host));
         }
     }
     let bodyless_write =

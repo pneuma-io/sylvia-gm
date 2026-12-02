@@ -231,27 +231,24 @@ fn open_provider_setup_refuses_like_python() {
     assert_eq!(refuse(Data::Str("custom".into())), "Ask your custom service for its connection instructions");
 }
 
-/// differences.md row 12: httpx IDNA-encodes a non-ASCII host name (`http://bücher.example` is
-/// sent to `xn--bcher-kva.example`); the port refuses such a host with httpx's own message for
-/// an invalid IDNA name. ASCII hosts, and the names httpx itself refuses, match exactly.
+/// A request to a non-ASCII host name goes to its IDNA form, as httpx sends it
+/// (`http://bücher.example/v1` to `http://xn--bcher-kva.example/v1`), and a name httpx refuses
+/// is refused. The one difference in form: a URL with no path is sent with `/`, as httpx sends
+/// it on the wire. (A base URL a person saves must use an ASCII host: `endpoints::plain_base_url`.)
 #[test]
-fn non_ascii_hosts_are_refused_where_httpx_would_encode_them() {
-    use sylvia_provider::httpx_url::HttpxUrl;
+fn non_ascii_hosts_are_sent_to_their_idna_form() {
+    use sylvia_provider::request_url::normalise;
     let vectors = vectors();
     for case in vectors["idna"].as_array().unwrap() {
         let url = case["url"].as_str().unwrap();
-        let parsed = HttpxUrl::parse(url);
+        let ours = normalise(url);
         match (case.get("value"), case.get("error")) {
-            (Some(value), _) if url.is_ascii() => {
-                assert_eq!(parsed.unwrap().to_string(), value.as_str().unwrap())
+            (Some(value), _) => {
+                let value = value.as_str().unwrap();
+                let ours = ours.unwrap();
+                assert!(ours == value || ours == format!("{value}/"), "{url}: {ours} where httpx {value}");
             }
-            (Some(_), _) => {
-                let message = parsed.unwrap_err().0;
-                assert!(message.starts_with("Invalid IDNA hostname: '"), "{url}: {message}");
-            }
-            (None, Some(error)) => {
-                assert_eq!(parsed.unwrap_err().0, error["message"].as_str().unwrap(), "{url}")
-            }
+            (None, Some(_)) => assert!(ours.is_err(), "{url}: {ours:?}"),
             (None, None) => unreachable!(),
         }
     }

@@ -15,7 +15,6 @@ use crate::chat::{self, ChatError, ChatStreamState};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
-use crate::httpx_url::HttpxUrl;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::pyobj::Incidental;
 use crate::responses::{self, ResponsesStreamState};
@@ -121,9 +120,8 @@ impl OpenAICompatProvider {
         } else {
             "/chat/completions"
         };
-        let endpoint = HttpxUrl::sdk_endpoint(base_url, path)
-            .map_err(|error| BuildError::InvalidUrl(error.0))?
-            .to_string();
+        let endpoint = crate::request_url::sdk_endpoint(base_url, path)
+            .map_err(|error| BuildError::InvalidUrl(error.0))?;
         Ok(Self {
             base_url: base_url.to_owned(),
             hostname,

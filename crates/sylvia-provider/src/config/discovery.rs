@@ -18,7 +18,7 @@ use super::user_settings::read_user_settings;
 use super::{ConfigFailure, Data};
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs, ResolvedContextCapacity};
 use crate::http::{HttpRequest, HttpTransport, TransportError};
-use crate::httpx_url::HttpxUrl;
+use crate::request_url::normalise;
 use std::path::Path;
 use std::sync::Arc;
 use sylvia_base::pyyaml::data_key_eq;
@@ -92,8 +92,7 @@ pub(super) fn request_url(url: &str, params: &[(&str, String)]) -> Result<String
             params.iter().map(|(key, value)| format!("{}={}", quote_plus(key), quote_plus(value))).collect();
         format!("?{}", pairs.join("&"))
     };
-    HttpxUrl::parse(&format!("{url}{query}"))
-        .map(|parsed| parsed.to_string())
+    normalise(&format!("{url}{query}"))
         .map_err(|error| ConfigFailure::Python { class: "InvalidURL", message: error.0 })
 }
 
@@ -106,7 +105,7 @@ pub(super) async fn fetch(
     body: Option<Vec<u8>>,
 ) -> Result<Reply, Fetch> {
     // httpx normalises every URL it is given; the catalogue's was already, which is a no-op.
-    let url = HttpxUrl::parse(&url).map_or(url, |parsed| parsed.to_string());
+    let url = normalise(&url).unwrap_or(url);
     // httpx's client defaults come first. Of those, Sylvia sends only its own `User-Agent`
     // (differences row 8), unless a configured private header already names one.
     let mut headers: Vec<(String, String)> =

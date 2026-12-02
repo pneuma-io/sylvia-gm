@@ -124,10 +124,12 @@ pub fn configure_reasoning(model: ModelInfo, base_url: &str) -> Result<ModelInfo
     }
     let wire_id = model.wire_model_id().to_owned();
     let host = endpoint.host.as_deref();
-    let path = without_trailing_slashes(&endpoint.path);
+    let path = endpoint.path.as_deref().map(without_trailing_slashes);
     let native_route = match (host, path) {
-        (Some("api.groq.com"), "/openai/v1") => Some(("groq", "https://console.groq.com/docs/reasoning")),
-        (Some("api.deepseek.com"), "") => {
+        (Some("api.groq.com"), Some("/openai/v1")) => {
+            Some(("groq", "https://console.groq.com/docs/reasoning"))
+        }
+        (Some("api.deepseek.com"), Some("")) => {
             Some(("deepseek", "https://api-docs.deepseek.com/api/create-chat-completion/"))
         }
         _ => None,
@@ -178,7 +180,7 @@ pub fn configure_reasoning(model: ModelInfo, base_url: &str) -> Result<ModelInfo
         }
     }
     let minimax_endpoint = matches!(host, Some("api.minimax.io" | "api.minimaxi.com"))
-        || (host == Some("opencode.ai") && matches!(path, "/zen/go/v1" | "/zen/v1"));
+        || (host == Some("opencode.ai") && matches!(path, Some("/zen/go/v1" | "/zen/v1")));
     if minimax_endpoint
         && model.transport == transport::ANTHROPIC_MESSAGES
         && sylvia_base::pystr::casefold(&wire_id) == "minimax-m3"

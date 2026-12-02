@@ -27,23 +27,30 @@ fn remote_asset_references() {
         ("https://a@b@example.com/a.png", "credentials"),
         ("https://@example.com/a.png", "ok"),
         ("https://:@example.com/a.png", "ok"),
-        ("https://evil.example\\@example.com/a.png", "credentials"),
+        // Tightened: a browser ends the host at the backslash (`evil.example`).
+        ("https://evil.example\\@example.com/a.png", "unreadable"),
         // No host.
         ("https:///a.png", "credentials"),
-        ("https://", "credentials"),
-        ("https://:8443/a.png", "credentials"),
+        // Tightened (was `credentials`): the parser refuses an empty host.
+        ("https://", "unreadable"),
+        ("https://:8443/a.png", "unreadable"),
         // Hosts that do not read as one.
         ("https://[::1/a.png", "unreadable"),
         ("https://[example.com]/a.png", "unreadable"),
-        ("https://example.com:99999/a.png", "ok"),
-        ("https://example.com:port/a.png", "ok"),
-        ("https://exa mple.com/a.png", "ok"),
+        // Tightened (was `ok`): a port or host the parser cannot read, or a space.
+        ("https://example.com:99999/a.png", "unreadable"),
+        ("https://example.com:port/a.png", "unreadable"),
+        ("https://exa mple.com/a.png", "unreadable"),
         ("https://ex%61mple.com/a.png", "ok"),
         ("https://\u{043f}\u{0440}\u{0438}\u{043c}\u{0435}\u{0440}.\u{0440}\u{0444}/a.png", "ok"),
         // Delimiters inside the reference.
         ("https://example.com#@evil.example/a.png", "ok"),
         ("https://example.com?@evil.example/a.png", "ok"),
         ("https://example.com/a.png@evil.example", "ok"),
+        // Unsafe characters anywhere (the callers refuse whitespace before this check).
+        ("https://example.com/a\\b.png", "unreadable"),
+        ("https://example.com/a\u{1}b.png", "unreadable"),
+        ("https://example.com/a\u{7f}b.png", "unreadable"),
     ];
     let wrong: Vec<String> = table
         .iter()

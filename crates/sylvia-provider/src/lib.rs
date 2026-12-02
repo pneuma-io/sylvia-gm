@@ -16,7 +16,8 @@
 //! - [`pyobj`] holds Python's view of provider JSON.
 //! - [`openai_compat`] holds `OpenAICompatProvider` over the HTTP seam.
 //! - [`hooks`] holds `provider/_hooks.py`'s context and manager.
-//! - [`httpx_url`] holds `httpx.URL`; `urllib.parse.urlsplit` is [`sylvia_base::pyurl`].
+//! - [`request_url`] reads the URLs requests go to, and [`endpoints`] holds every URL check
+//!   (sign-in links, endpoint facts, loopback presets, saved base URLs, OpenCode, audit).
 //! - [`pyfmt`] holds Python's `:g` number formatting.
 //! - [`catalog`] holds `provider/_models.py` and `provider/_output_policy.py`.
 //! - [`reasoning`] and [`speed`] hold `provider/_reasoning.py` and `provider/_speed.py`.
@@ -52,7 +53,6 @@ pub(crate) mod generator;
 pub mod hooks;
 pub mod http;
 pub mod httpx_text;
-pub mod httpx_url;
 pub mod lifecycle;
 pub mod log;
 pub mod model_facts;
@@ -66,9 +66,11 @@ pub mod pyobj;
 pub mod reasoning;
 pub mod registry;
 pub mod request_metadata;
-/// `urllib.parse`, now shared in `sylvia_base`.
-pub use sylvia_base::pyurl;
+/// The shared URL reading of `sylvia_base::weburl`, under the name `sylvia-agent` imports
+/// (`pyurl::UrlError`) until the clean-up's final sweep renames it there.
+pub use sylvia_base::weburl as pyurl;
 pub mod reply;
+pub mod request_url;
 pub mod responses;
 pub mod retry;
 pub mod routes;

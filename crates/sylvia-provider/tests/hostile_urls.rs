@@ -56,23 +56,26 @@ fn chatgpt_sign_in_links() {
         (link("https://user@auth.openai.com"), false),
         (link("https://user:pw@auth.openai.com"), false),
         (link("https://:pw@auth.openai.com"), false),
-        (link("https://@auth.openai.com"), true),
-        (link("https://:@auth.openai.com"), true),
+        // Tightened (was true): any user information, even empty.
+        (link("https://@auth.openai.com"), false),
+        (link("https://:@auth.openai.com"), false),
         (link("https://auth.openai.com\\@evil.example"), false),
         (link("https://evil.example\\@auth.openai.com"), false),
         // Ports.
         (link("https://auth.openai.com:443"), true),
-        (link("https://auth.openai.com:0443"), true),
+        // Tightened (was true): only 443 itself as written.
+        (link("https://auth.openai.com:0443"), false),
         (link("https://auth.openai.com:444"), false),
         (link("https://auth.openai.com:80"), false),
         (link("https://auth.openai.com:abc"), false),
         (link("https://auth.openai.com:"), true),
         // Whitespace and control characters.
-        (link(" https://auth.openai.com"), true),
-        (link("https://auth.openai.com\t"), true),
-        (link("https://auth.open\tai.com"), true),
-        (link("https://auth.openai.com\n"), true),
-        (format!("https://auth.openai.com{AUTHORIZE}\r\n"), true),
+        // Tightened (was true): Python removed or stripped these before reading the link.
+        (link(" https://auth.openai.com"), false),
+        (link("https://auth.openai.com\t"), false),
+        (link("https://auth.open\tai.com"), false),
+        (link("https://auth.openai.com\n"), false),
+        (format!("https://auth.openai.com{AUTHORIZE}\r\n"), false),
         (link("https://auth.openai.com\u{0}"), false),
     ];
     let rows: Vec<(&str, bool)> = rows.iter().map(|(url, ok)| (url.as_str(), *ok)).collect();
@@ -89,7 +92,8 @@ fn facts(url: &str) -> String {
                 Ok(false) => "plain",
                 Err(_) => "port-error",
             };
-            format!("{} {:?} {secure}", endpoint.host.as_deref().unwrap_or("-"), endpoint.path)
+            let path = endpoint.path.as_deref().map_or("-".to_owned(), |path| format!("{path:?}"));
+            format!("{} {path} {secure}", endpoint.host.as_deref().unwrap_or("-"))
         }
     }
 }
@@ -110,27 +114,34 @@ fn endpoint_facts() {
         ("https://api.openai.com:443/v1", "api.openai.com \"/v1\" secure"),
         ("https://api.openai.com:0443/v1", "api.openai.com \"/v1\" secure"),
         ("https://api.openai.com:444/v1", "api.openai.com \"/v1\" plain"),
-        ("https://api.openai.com:abc/v1", "api.openai.com \"/v1\" port-error"),
-        ("http://api.openai.com:abc/v1", "api.openai.com \"/v1\" plain"),
-        ("https://api.openai.com:99999/v1", "api.openai.com \"/v1\" port-error"),
-        ("https://user:pw@api.openai.com/v1", "api.openai.com \"/v1\" secure"),
-        ("https://api.openai.com@evil.example/v1", "evil.example \"/v1\" secure"),
+        // Changed: a port the parser cannot read gives no host or path. For `https` it is still
+        // the error it was.
+        ("https://api.openai.com:abc/v1", "- - port-error"),
+        ("http://api.openai.com:abc/v1", "- - plain"),
+        ("https://api.openai.com:99999/v1", "- - port-error"),
+        // Tightened (was the host after "@"): user information means no documented host.
+        ("https://user:pw@api.openai.com/v1", "- \"/v1\" secure"),
+        ("https://api.openai.com@evil.example/v1", "- \"/v1\" secure"),
+        ("https://[::1]x@api.openai.com/v1", "- \"/v1\" secure"),
         ("https://api.openai.com.evil.example/v1", "api.openai.com.evil.example \"/v1\" secure"),
         ("https://api.openai.com./v1", "api.openai.com. \"/v1\" secure"),
-        ("https://api%2eopenai.com/v1", "api%2eopenai.com \"/v1\" secure"),
-        ("https://\u{0430}pi.openai.com/v1", "\u{0430}pi.openai.com \"/v1\" secure"),
-        ("https://api.openai.com\\@evil.example/v1", "evil.example \"/v1\" secure"),
+        // Changed: a host the parser would rewrite is no host (it matched nothing before either).
+        ("https://api%2eopenai.com/v1", "- \"/v1\" secure"),
+        ("https://\u{0430}pi.openai.com/v1", "- \"/v1\" secure"),
+        // Tightened (was evil.example): a backslash gives no facts at all.
+        ("https://api.openai.com\\@evil.example/v1", "- - plain"),
         ("https://[::1]:8443/v1", "::1 \"/v1\" plain"),
         ("https://[::1/v1", "error"),
         // Paths as written.
-        ("https://api.groq.com/x/../openai/v1", "api.groq.com \"/x/../openai/v1\" secure"),
+        // Changed: a path the parser would rewrite is no path (it matched no route before either).
+        ("https://api.groq.com/x/../openai/v1", "api.groq.com - secure"),
         ("https://api.groq.com/%6Fpenai/v1", "api.groq.com \"/%6Fpenai/v1\" secure"),
         ("https://api.groq.com//openai/v1", "api.groq.com \"//openai/v1\" secure"),
         ("https://api.groq.com/openai/v1?x=1#y", "api.groq.com \"/openai/v1\" secure"),
         // Not URLs.
-        ("", "- \"\" plain"),
-        ("not a url", "- \"not a url\" plain"),
-        ("api.openai.com/v1", "- \"api.openai.com/v1\" plain"),
+        ("", "- - plain"),
+        ("not a url", "- - plain"),
+        ("api.openai.com/v1", "- - plain"),
     ];
     table("endpoint facts", rows, facts);
 }
@@ -143,7 +154,8 @@ fn loopback_presets() {
         ("http://localhost:11434/v1", Ok(true)),
         ("http://[::1]:8080/v1", Ok(true)),
         ("http://LOCALHOST:11434/v1", Ok(true)),
-        ("http://user@127.0.0.1:1234/v1", Ok(true)),
+        // Tightened (was true): user information.
+        ("http://user@127.0.0.1:1234/v1", Ok(false)),
         ("http://127.0.0.2:1234/v1", Ok(false)),
         ("http://127.1:1234/v1", Ok(false)),
         ("http://0x7f.0.0.1:1234/v1", Ok(false)),
@@ -185,8 +197,8 @@ fn saved_base_urls() {
         ("api.example.com/v1", "not-plain"),
         ("//api.example.com/v1", "not-plain"),
         ("https:///v1", "not-plain"),
-        ("https://", "not-plain"),
-        ("https://:8080/v1", "not-plain"),
+        ("https://", "unreadable"),
+        ("https://:8080/v1", "unreadable"),
         // User information.
         ("https://user@api.example.com/v1", "not-plain"),
         ("https://user:pw@api.example.com/v1", "not-plain"),
@@ -196,18 +208,21 @@ fn saved_base_urls() {
         // Query and fragment.
         ("https://api.example.com/v1?key=secret", "not-plain"),
         ("https://api.example.com/v1#frag", "not-plain"),
-        ("https://api.example.com/v1?", "ok"),
-        ("https://api.example.com/v1#", "ok"),
+        // Tightened (was ok): an empty query or fragment.
+        ("https://api.example.com/v1?", "not-plain"),
+        ("https://api.example.com/v1#", "not-plain"),
         // Hosts and ports that do not read as one.
         ("https://[::1/v1", "unreadable"),
         ("https://[api.example.com]/v1", "unreadable"),
-        ("https://api.example.com:abc/v1", "ok"),
-        ("https://api.example.com:99999/v1", "ok"),
-        ("https://exa mple.com/v1", "ok"),
-        ("https://ex%61mple.com/v1", "ok"),
-        ("https://evil.example\\x.example/v1", "ok"),
-        ("https://api.example.com\t/v1", "ok"),
-        ("https://\u{043f}\u{0440}\u{0438}\u{043c}\u{0435}\u{0440}.\u{0440}\u{0444}/v1", "ok"),
+        // Tightened (was ok): ports and hosts the parser cannot read or would rewrite, spaces,
+        // backslashes (a browser reads host evil.example), tabs, and non-ASCII host names.
+        ("https://api.example.com:abc/v1", "unreadable"),
+        ("https://api.example.com:99999/v1", "unreadable"),
+        ("https://exa mple.com/v1", "not-plain"),
+        ("https://ex%61mple.com/v1", "not-plain"),
+        ("https://evil.example\\x.example/v1", "not-plain"),
+        ("https://api.example.com\t/v1", "not-plain"),
+        ("https://\u{043f}\u{0440}\u{0438}\u{043c}\u{0435}\u{0440}.\u{0440}\u{0444}/v1", "not-plain"),
     ];
     table("saved base URLs", rows, plain);
 }
@@ -230,6 +245,7 @@ fn opencode_routes() {
             ok("https://opencode.ai/inference/google/v1beta"),
         ),
         ("https://opencode.ai/zen/v1?x=1 responses", ok("https://opencode.ai/inference/openai/v1?x=1")),
+        ("https://opencode.ai/zen/v1?#f responses", ok("https://opencode.ai/inference/openai/v1#f")),
         ("HTTPS://opencode.ai/zen/v1 chat_completions", ok("https://opencode.ai/inference/openai/v1")),
         ("https://opencode.ai/zen/v1 codex_app_server", ok("https://opencode.ai/zen/v1")),
         // Anything not exactly the gateway is left as it is.
@@ -262,9 +278,10 @@ fn audit_endpoints() {
         ("https://api.example.com/v1", "https://api.example.com/v1"),
         ("https://API.example.com:443/v1", "https://api.example.com:443/v1"),
         ("http://[::1]:1234/v1", "http://[::1]:1234/v1"),
-        ("https://api.example.com:abc/v1", "https://api.example.com/v1"),
+        // Changed: unreadable or unsafe shows nothing.
+        ("https://api.example.com:abc/v1", "unavailable"),
         ("https://api.example.com/v1;key=secret", "https://api.example.com/v1;key=secret"),
-        ("https://x\\@evil.example/v1", "https://evil.example/v1"),
+        ("https://x\\@evil.example/v1", "unavailable"),
         ("https://secret@evil.example", "https://evil.example"),
         ("not a url", "unavailable"),
         ("https://[::1/v1", "unavailable"),

@@ -26,7 +26,7 @@ pub fn inference_base_url(base_url: &str, protocol: &str) -> Result<String, UrlE
         return Ok(base_url.to_owned());
     }
     let url = endpoint(base_url)?;
-    let trimmed = url.path.trim_end_matches('/');
+    let trimmed = url.path.as_deref().unwrap_or_default().trim_end_matches('/');
     let path = match trimmed {
         "/zen/v1" => "/inference/v1",
         "/zen/go/v1" => "/inference/go/v1",

@@ -373,33 +373,6 @@ async fn completions_through_the_provider_match_python() {
 }
 
 #[test]
-fn urlsplit_matches_python() {
-    use sylvia_provider::pyurl::{urlsplit, urlunsplit};
-    for case in http_vectors()["urlsplit"].as_array().unwrap() {
-        let url = case["url"].as_str().unwrap();
-        match (urlsplit(url), case.get("error")) {
-            (Err(error), Some(expected)) => assert_eq!(error.0, expected.as_str().unwrap(), "{url:?}"),
-            (Ok(parts), None) => {
-                let ours = [&parts.scheme, &parts.netloc, &parts.path, &parts.query, &parts.fragment];
-                let theirs: Vec<&str> =
-                    case["parts"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-                assert_eq!(ours.iter().map(|s| s.as_str()).collect::<Vec<_>>(), theirs, "{url:?}");
-                assert_eq!(parts.hostname().as_deref(), case["hostname"].as_str(), "hostname of {url:?}");
-                match (parts.port(), case["port_error"].as_str()) {
-                    (Ok(port), None) => {
-                        assert_eq!(port.map(u64::from), case["port"].as_u64(), "port of {url:?}")
-                    }
-                    (Err(_), Some(_)) => {}
-                    (ours, theirs) => panic!("port of {url:?}: Rust {ours:?}, Python {theirs:?}"),
-                }
-                assert_eq!(urlunsplit(&parts), case["unsplit"].as_str().unwrap(), "unsplit {url:?}");
-            }
-            (ours, theirs) => panic!("{url:?}: Rust {ours:?}, Python {theirs:?}"),
-        }
-    }
-}
-
-#[test]
 fn opencode_routes_match_python() {
     use sylvia_provider::routes::{inference_base_url, is_opencode_inference};
     for case in http_vectors()["inference_base_url"].as_array().unwrap() {
@@ -413,8 +386,8 @@ fn opencode_routes_match_python() {
 fn sdk_request_urls_match_python() {
     for case in http_vectors()["sdk_urls"].as_array().unwrap() {
         let base = case[0].as_str().unwrap();
-        let url = sylvia_provider::httpx_url::HttpxUrl::sdk_endpoint(base, "/chat/completions").unwrap();
-        assert_eq!(url.to_string(), case[1].as_str().unwrap(), "{base}");
+        let url = sylvia_provider::request_url::sdk_endpoint(base, "/chat/completions").unwrap();
+        assert_eq!(url, case[1].as_str().unwrap(), "{base}");
     }
 }
 
