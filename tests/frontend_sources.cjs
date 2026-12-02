@@ -47,6 +47,9 @@ const APP_PARTS = [
   'tactical-map.js',
   'network-graph.js',
   'action-queue.js',
+  'session-view.js',
+  'result-cards.js',
+  'session-render.js',
   'app.js',
 ];
 // Each part ends by publishing what it offers after this line.

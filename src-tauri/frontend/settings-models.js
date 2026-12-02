@@ -14,7 +14,7 @@
   const { panelActionAvailable } = lateBound('SylviaGamePanels', ['panelActionAvailable']);
   const {
     renderBuilderSession, renderPlayerProjection,
-  } = lateBound('SylviaApp', [
+  } = lateBound('SylviaSessionRender', [
     'renderBuilderSession', 'renderPlayerProjection',
   ]);
   // ---- End of imports ----

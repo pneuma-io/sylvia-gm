@@ -1,0 +1,1098 @@
+// @ts-check
+/* Sylvia GM — rendering a session's history and live projection (window.SylviaSessionRender). */
+(() => {
+  'use strict';
+  // ---- Imports ----
+  const { lateBound, state } = window.SylviaState;
+  const {
+    $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown,
+  } = window.SylviaDom;
+  const {
+    activityIsWorking, ensureSessionActivity, reconcileBuilderActivity, selectedActivity,
+    selectedActivityMatches, selectedSessionIsWorking, selectedStatus, setInlineStatus,
+  } = window.SylviaSessionActivity;
+  const { refreshBuilderChats } = window.SylviaCampaignIndex;
+  const { renderRulesetPanelProjection, renderRulesetPanels } = window.SylviaGamePanels;
+  const {
+    builderQuestionCardMarkup, builderQuestionFallbackMarkup, builderQuestionFormMarkup,
+    builderQuestionFromEvidence, chronologyKeyAttribute, openCampaign, renderSessionModelState,
+    replaceClickHandler, selectedCampaignOpening, updateCampaignOpening, updateChronology,
+    wireBuilderQuestionForms,
+  } = window.SylviaSessionView;
+  const {
+    packageActivityLabel, toolResultMarkup, wireBuilderResultActions, wireResultCardActions,
+  } = window.SylviaResultCards;
+  // Defined in scripts that load after this one: looked up when called.
+  const {
+    clearAcceptedInput, refreshSessionInputAdmission, renderResponseBlocks, respondToPlayerAction,
+    retry, returnCreationSubflow, submitInput,
+  } = lateBound('SylviaApp', [
+    'clearAcceptedInput', 'refreshSessionInputAdmission', 'renderResponseBlocks',
+    'respondToPlayerAction', 'retry', 'returnCreationSubflow', 'submitInput',
+  ]);
+  // ---- End of imports ----
+
+  // ---- Render the authoritative selected-session projection ----
+  // Display pages never replace model context; completion invalidates pre-terminal reads.
+  async function readDisplayHistory(sessionId) {
+    if (!state.bridge.session_history_page) return state.bridge.session_context(sessionId);
+    let history = state.displayHistory;
+    if (!history || history.sessionId !== sessionId) {
+      history = { sessionId, context: null, cursor: null, loadingOlder: false, error: false, generation: 0 };
+      state.displayHistory = history;
+    }
+    if (history.refresh) return history.refresh;
+    const current = () => state.displayHistory === history && state.activeSessionId === sessionId;
+    const loadPage = async () => {
+      let page = await state.bridge.session_history_page(sessionId);
+      if (!current()) return null;
+      let incoming = page.messages || [];
+      let cursor = page.next_before_sequence;
+      const previousLatest = history.context?.latest_sequence;
+      // A long-running turn may add more than one page between display refreshes.
+      while (previousLatest != null && cursor != null &&
+          incoming.length && incoming[0].sequence > previousLatest + 1) {
+        const gap = await state.bridge.session_history_page(sessionId, cursor);
+        if (!current()) return null;
+        // A gap read can observe a newer reply that closed the projected form.
+        if ((gap.latest_sequence ?? 0) > (page.latest_sequence ?? 0)) {
+          page = { ...page, ...gap, messages: page.messages,
+            next_before_sequence: page.next_before_sequence };
+        }
+        incoming = [...(gap.messages || []), ...incoming];
+        cursor = gap.next_before_sequence;
+      }
+      return { page, incoming, cursor };
+    };
+    history.refresh = (async () => {
+      while (current()) {
+        const generation = history.generation;
+        let loaded;
+        try { loaded = await loadPage(); } catch (error) {
+          if (!current()) return null;
+          if (generation !== history.generation) continue;
+          throw error;
+        }
+        if (!current()) return null;
+        // All joined renderers wait for the replacement read, including a poll already in flight.
+        if (generation !== history.generation) continue;
+        const { page, incoming, cursor } = loaded;
+        const messages = new Map((history.context?.messages || []).map((m) => [m.sequence, m]));
+        incoming.forEach((m) => messages.set(m.sequence, m));
+        if (!history.context) history.cursor = cursor;
+        history.context = { ...page, messages: [...messages.values()].sort((a, b) => a.sequence - b.sequence) };
+        return history.context;
+      }
+      return null;
+    })();
+    try { return await history.refresh; } finally { history.refresh = null; }
+  }
+  function historyLoaderMarkup() {
+    const history = state.displayHistory;
+    if (!history || history.sessionId !== state.activeSessionId || history.cursor == null) return '';
+    return '<div class="panel-empty" data-chronology-key="older-history" role="status">' +
+      (history.loadingOlder ? 'Loading older messages…' :
+        `<button type="button" class="btn btn-secondary btn-sm" data-load-older>${
+          history.error ? 'Could not load older messages. Retry' : 'Load older messages'}</button>`) + '</div>';
+  }
+  // Restore the viewport after prepending, rather than jumping to the newest message.
+  function wireHistoryLoader(redraw, enrich = null) {
+    const history = state.displayHistory;
+    const container = $('chronology');
+    if (!history || history.sessionId !== state.activeSessionId) return;
+    history.redraw = redraw;
+    const repaint = () => {
+      const top = container.scrollTop;
+      const height = container.scrollHeight;
+      history.redraw(history.context);
+      container.scrollTop = top + container.scrollHeight - height;
+    };
+    const load = async () => {
+      if (state.displayHistory !== history || history.loadingOlder || history.cursor == null) return;
+      history.loadingOlder = true;
+      history.error = false;
+      repaint();
+      try {
+        const page = await state.bridge.session_history_page(history.sessionId, history.cursor);
+        if (state.displayHistory !== history) return;
+        const merged = new Map(history.context.messages.map((m) => [m.sequence, m]));
+        (page.messages || []).forEach((m) => { if (!merged.has(m.sequence)) merged.set(m.sequence, m); });
+        const nextContext = { ...history.context,
+          messages: [...merged.values()].sort((a, b) => a.sequence - b.sequence) };
+        if (enrich) await enrich(nextContext);
+        if (state.displayHistory !== history) return;
+        history.context = nextContext;
+        history.cursor = page.next_before_sequence;
+      } catch (error) {
+        history.error = true;
+      } finally {
+        history.loadingOlder = false;
+        if (state.displayHistory === history) {
+          repaint();
+        }
+      }
+    };
+    if (container.sylviaHistoryScroll) container.removeEventListener('scroll', container.sylviaHistoryScroll);
+    container.sylviaHistoryScroll = () => {
+      if (container.scrollTop <= 48 && !history.error) void load();
+    };
+    container.addEventListener('scroll', container.sylviaHistoryScroll);
+    // Keyed chronology preserves this button across polls; replace its captured history loader.
+    const olderButton = container.querySelector('[data-load-older]');
+    if (olderButton) replaceClickHandler(olderButton, () => { void load(); });
+  }
+  async function renderBuilderSession(sessionId = state.activeSessionId) {
+    if (!state.bridge || !state.bridge.session_context || !sessionId ||
+        state.activeSessionId !== sessionId) return;
+    const activity = ensureSessionActivity({ sessionId, sessionRole: 'builder' });
+    let context = null;
+    try {
+      context = await readDisplayHistory(sessionId);
+    } catch (e) {
+      context = null;
+    }
+    if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'builder') return;
+    if (!context) return false;
+    renderBuilderHistory(activity, context);
+  }
+  // Only known routine operations are folded away; meaningful or unknown Builder outputs stay visible.
+  function routineActivityLabel(name) {
+    // Hosted providers identify package tools with this stable alias prefix.
+    if (typeof name !== 'string') return null;
+    name = name.replace(/^tool_[a-f0-9]{12}_/, '');
+    if (['read_file', 'list_files', 'search_files', 'read_reference', 'search_knowledge',
+      'read_campaign_file', 'read_campaign_reference', 'search_campaign_knowledge',
+      'read_session_history', 'list_directory', 'search_library',
+      'discover_library', 'get_library_item', 'get_content_definition',
+      'inspect_builder_references'].includes(name)) return 'Read campaign data';
+    if (['write_file', 'edit_file', 'create_file', 'copy_builder_reference'].includes(name)) return 'Write to file';
+    if (['update_character', 'update_character_state', 'update_campaign_state',
+      'commit_campaign_file', 'update_campaign_file'].includes(name)) return 'Write to database';
+    return null;
+  }
+  function builderProgressStage(name) {
+    if (['get_content_definition', 'inspect_builder_references', 'read_file'].includes(name)) return 'Reviewed references';
+    if (['write_file', 'edit_file', 'copy_builder_reference'].includes(name)) return 'Updated draft';
+    if (['check_participant_draft', 'check_participant_draft_file', 'check_character_profile_draft'].includes(name)) return 'Checked character';
+    if (['publish_participant_artifact', 'publish_participant_artifact_file', 'publish_character_profile'].includes(name)) return 'Saved character';
+    return null;
+  }
+  function activityTerminal(content) {
+    if (content.kind === 'gm_turn_activity') return 'completed';
+    if (!['builder_attempt_terminal', 'session_attempt_terminal'].includes(content.kind)) return null;
+    if (content.status === 'completed') return 'completed';
+    if (content.status === 'stopped' || content.failure_category === 'user_cancelled') return 'stopped';
+    return content.activity_timing?.phase === 'failed' || content.failure_category || content.reason_code
+      ? 'failed' : 'interrupted';
+  }
+  function activityResultStatus(result, outer = {}) {
+    const status = outer.status || result.status;
+    if (status === 'pending') return 'Waiting';
+    if (status === 'rejected') return 'Rejected';
+    const error = result.error ?? outer.error;
+    const hasError = typeof error === 'string' ? Boolean(error.trim()) : Boolean(error);
+    if (['failed', 'error', 'action_failed'].includes(status) || result.success === false || hasError)
+      return 'Failed';
+    if (['skipped', 'cancelled', 'stopped'].includes(status)) return 'Stopped';
+    if (status === 'awaiting_choice') return 'Needs input';
+    if (status === 'action_committed') return 'Committed';
+    return result.success === true || ['completed', 'committed', 'success', 'ok', 'ingested'].includes(status)
+      ? 'Done' : 'Returned';
+  }
+  function activityDuration(milliseconds) {
+    if (!Number.isFinite(milliseconds) || milliseconds < 0) return '';
+    const seconds = Math.floor(milliseconds / 1000);
+    return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+  }
+  // Correlation comes from saved ingress metadata, never arrival timing or narration text.
+  function groupedAgentActivity(messages, cards, context, role, liveActivity = null) {
+    const groups = new Map();
+    const hidden = new Set();
+    const calls = new Map();
+    const routineActions = new Set(messages.filter((message) =>
+      message.content?.activity?.attempt_id && message.content?.action_id &&
+      packageActivityLabel(message.content)).map((message) =>
+      `${message.content.activity.attempt_id}:${message.content.action_id}`));
+    const groupFor = (attempt, basis, position) => {
+      if (typeof attempt !== 'string' || !attempt) return null;
+      const basisIndex = messages.findIndex((message) => message.message_id === basis);
+      if (!groups.has(attempt)) groups.set(attempt, { attempt,
+        position: basisIndex >= 0 ? basisIndex + 1 : position, entries: [], thinking: [], status: null });
+      else if (basisIndex >= 0) groups.get(attempt).position = basisIndex + 1;
+      return groups.get(attempt);
+    };
+    messages.forEach((message, index) => {
+      const content = message.content || {};
+      const correlation = typeof content.activity === 'object' ? content.activity : null;
+      const attempt = correlation?.attempt_id || content.attempt_id;
+      const terminalBasis = content.kind === 'session_attempt_terminal' ? content.message_id : null;
+      const group = groupFor(attempt, correlation?.basis_message_id || content.basis_message_id || terminalBasis,
+        message.kind === 'user' ? index + 1 : index);
+      if (!group) return;
+      if (content.kind === 'provider_tool_calls') {
+        for (const call of content.assistant?.tool_calls || []) {
+          const key = `${attempt}:${content.inference_id || ''}:${call.id}`;
+          const entry = { key, label: routineActivityLabel(call.function?.name) || 'Resolve game action',
+            status: 'Waiting', order: correlation?.source_order ?? index };
+          calls.set(key, entry);
+          group.entries.push(entry);
+        }
+      } else if (activityTerminal(content)) {
+        group.status = activityTerminal(content);
+        group.timing = content.activity_timing;
+        if (content.kind === 'gm_turn_activity') hidden.add(index);
+      } else if (content.kind === 'provider_tool_results') {
+        for (const result of content.results || []) {
+          let recorded = {};
+          try { recorded = JSON.parse(result.content || '{}') || {}; } catch (_error) { /* Older opaque receipt. */ }
+          const key = `${attempt}:${content.inference_id || ''}:${result.tool_call_id}`;
+          const entry = calls.get(key);
+          if (routineActions.has(`${attempt}:${recorded.action_id}`)) {
+            if (entry) entry.hidden = true;
+            continue;
+          }
+          const label = packageActivityLabel(recorded) || routineActivityLabel(result.name) ||
+            entry?.label || 'Resolve game action';
+          if (entry) Object.assign(entry, { label, status: activityResultStatus(recorded) });
+          else group.entries.push({ key, label, status: activityResultStatus(recorded),
+            order: correlation?.source_order ?? index });
+        }
+      } else {
+        const routine = packageActivityLabel(content) || routineActivityLabel(content.tool_name);
+        const stage = role === 'builder' ? builderProgressStage(content.tool_name) : null;
+        const label = routine || { 'Checked character': 'Check character',
+          'Saved character': 'Save character' }[stage];
+        const result = content.result || {};
+        const status = activityResultStatus(result, content);
+        const failed = ['Failed', 'Rejected', 'Stopped', 'Waiting'].includes(status);
+        if (stage && status === 'Done') group.lastStage = stage;
+        if (label) {
+          group.entries.push({ key: message.message_id, label, status,
+            order: correlation?.source_order ?? index });
+          if (routine && !failed && result.result_card == null) hidden.add(index);
+        }
+      }
+    });
+    const observed = context?.activity_progress;
+    if (liveActivity?.attemptId && activityIsWorking(liveActivity)) {
+      const basis = observed?.attempt_id === liveActivity.attemptId ? observed.basis_message_id :
+        liveActivity.pendingInput?.messageId;
+      groupFor(liveActivity.attemptId, basis, messages.length);
+    }
+    const saved = context?.activity;
+    if (saved && groups.has(saved.attempt_id) && !groups.get(saved.attempt_id).status &&
+        ['completed', 'stopped', 'interrupted'].includes(saved.status)) {
+      groups.get(saved.attempt_id).status = saved.status;
+    }
+    for (const thinking of context?.thinking || []) {
+      const basisIndex = messages.findIndex((message) => message.message_id === thinking.basis_message_id);
+      if (basisIndex < 0 && !groups.has(thinking.attempt_id)) continue;
+      const group = groupFor(thinking.attempt_id, thinking.basis_message_id, basisIndex + 1);
+      group.thinking.push(thinking);
+    }
+    const additions = new Map();
+    const operations = { read: 'Reading campaign data', write: 'Writing a file', validate: 'Checking content',
+      save: 'Saving content', question: 'Preparing a question', action: 'Running a tool' };
+    const phases = { queued: 'Starting', working: 'Working', provider: 'Waiting for model',
+      tool: 'Waiting for tool', retrying: 'Retrying', compacting: 'Compacting context', stopping: 'Stopping' };
+    for (const group of groups.values()) {
+      const live = liveActivity?.attemptId === group.attempt && activityIsWorking(liveActivity) && !group.status;
+      const progress = live && observed?.attempt_id === group.attempt ? observed : null;
+      const livePhase = phases[progress?.phase] ? progress.phase : liveActivity?.activityPhase || 'working';
+      const phase = live ? livePhase : group.status || 'recorded';
+      const terminal = ['completed', 'stopped', 'interrupted', 'failed'].includes(phase);
+      let status = phases[phase] || { completed: 'Response complete', stopped: 'Stopped', failed: 'Failed',
+        interrupted: 'Interrupted', recorded: 'Recorded' }[phase] || 'Working';
+      if (live && phase === 'tool') status = operations[progress?.operation] || phases.tool;
+      if (live && role === 'builder' && group.lastStage) status += ` · Last: ${group.lastStage}`;
+      const timing = progress || group.timing;
+      const elapsed = activityDuration(timing?.elapsed_ms);
+      const quiet = live && timing?.quiet_ms >= 1000 ? activityDuration(timing.quiet_ms) : '';
+      const entries = group.entries.filter(entry => !entry.hidden).map((entry) => ({ order: entry.order,
+        html: `<div class="agent-operation" data-activity-entry="${escapeHtml(entry.key || '')}">` +
+          `<span>${escapeHtml(entry.label)}</span><span>${escapeHtml(
+            terminal && entry.status === 'Waiting' ? 'Incomplete' : entry.status)}</span></div>` }));
+      for (const thinking of group.thinking) {
+        const identity = `thinking-${group.attempt}-${thinking.response_id}`;
+        entries.push({ order: thinking.source_order, html:
+          `<details class="agent-thinking" data-disclosure-key="${escapeHtml(identity)}" ` +
+          `data-activity-entry="${escapeHtml(identity)}" data-thinking-attempt="${escapeHtml(group.attempt)}" ` +
+          `data-thinking-version="${Number(thinking.chunk_count) || 0}" ` +
+          `data-thinking-response="${escapeHtml(thinking.response_id)}">` +
+          '<summary>Thinking <span class="thinking-warning">May contain spoilers</span></summary>' +
+          '<div class="thinking-body"></div></details>' });
+      }
+      if (!entries.length && !group.status && !live) continue;
+      const actor = role === 'builder' ? 'Builder activity' : 'GM activity';
+      const html = `<details class="agent-activity" data-activity-phase="${escapeHtml(phase)}" ` +
+        `data-chronology-key="activity-${escapeHtml(group.attempt)}" ` +
+        `data-disclosure-key="activity-${escapeHtml(group.attempt)}">` +
+        `<summary>${terminal ? 'View activity' : actor}` +
+        `<span class="activity-motion" aria-hidden="true"><i></i><i></i><i></i></span>` +
+        `<span data-activity-status role="status" aria-live="${live ? 'polite' : 'off'}" aria-atomic="true" ` +
+        `class="agent-activity-status">${escapeHtml(status)}</span>` +
+        `<span class="activity-time" data-activity-time>${elapsed ? escapeHtml(elapsed) : ''}</span></summary>` +
+        `<span class="activity-actor">${actor}</span>` +
+        `<div class="agent-activity-trail">` +
+        `<p class="activity-observation" data-activity-observation>${quiet
+          ? `No new activity for ${escapeHtml(quiet)}. Last observed: ${escapeHtml(
+            operations[progress?.last_operation] || phases[phase] || 'Working')}.` : ''}</p>` +
+        `${entries.sort((a, b) => a.order - b.order).map((entry) => entry.html).join('')}` +
+        '</div></details>';
+      additions.set(group.position, (additions.get(group.position) || '') + html);
+    }
+    return [...cards.map((card, index) => (additions.get(index) || '') +
+      (hidden.has(index) ? '' : card)), additions.get(cards.length) || ''];
+  }
+  // Fetch private text only for a deliberately opened control, and never paint a different session.
+  function wireThinkingInspection(container) {
+    const sessionId = state.activeSessionId;
+    container.querySelectorAll('details[data-thinking-response]').forEach((element) => {
+      const inspect = async () => {
+        const body = element.querySelector('.thinking-body');
+        if (!element.open || !body || body.dataset.loaded || body.dataset.loading) return;
+        body.dataset.loading = 'true';
+        body.textContent = 'Loading thinking…';
+        try {
+          const response = await state.bridge.inspect_provider_thinking(
+            sessionId, element.dataset.thinkingAttempt, element.dataset.thinkingResponse,
+          );
+          if (state.activeSessionId !== sessionId || !element.isConnected) return;
+          body.textContent = typeof response?.text === 'string' ? response.text : 'Thinking unavailable.';
+          body.dataset.loaded = 'true';
+        } catch (_error) {
+          if (state.activeSessionId === sessionId && element.isConnected) {
+            body.textContent = 'Could not load thinking. Close and reopen to retry.';
+          }
+        } finally { delete body.dataset.loading; }
+      };
+      element.ontoggle = inspect;
+      if (element.open) void inspect();
+    });
+  }
+  function renderBuilderHistory(activity, context) {
+    const sessionId = activity.sessionId;
+    const container = $('chronology');
+    reconcileBuilderActivity(activity, context && context.activity);
+    if (context?.context_status_hint) selectedStatus(activity, context.context_status_hint);
+    renderSessionModelState(context);
+    const constructionPanel = $('construction-panel');
+    // The attached Interview owns this area while loading as well as when its form is visible.
+    if (constructionPanel.parentElement === container) return;
+    const messages = context && Array.isArray(context.messages) ? [...context.messages] : [];
+    // Current form evidence stays available without expanding the loaded history pages.
+    const currentQuestions = Array.isArray(context?.builder_question_messages)
+      ? context.builder_question_messages.filter((message) =>
+        !message.session_id || message.session_id === sessionId) : null;
+    if (currentQuestions) {
+      const loaded = new Set(messages.map((message) => message.message_id));
+      currentQuestions.forEach((message) => {
+        if (!loaded.has(message.message_id)) {
+          messages.push(message);
+          loaded.add(message.message_id);
+        }
+      });
+      messages.sort((left, right) => left.sequence - right.sequence);
+    }
+    if (activity.pendingInput &&
+        messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
+      clearAcceptedInput(activity);
+      // The owner saves the opening title before inference; refresh it once on input acceptance.
+      if (!activity.campaignId && state.builderChats.some((chat) =>
+        chat.session?.session_id === sessionId && chat.display_name === 'New chat')) {
+        void refreshBuilderChats();
+      }
+    }
+    const launchMessages = context.launch_messages || messages;
+    const subflowLink = launchMessages.find(
+      (message) => message.kind === 'evidence' &&
+        message.content && message.content.kind === 'creation_subflow_link'
+    );
+    const hasIndependentLaunch = launchMessages.some(
+      (message) => message.kind === 'evidence' &&
+        message.content && message.content.kind === 'builder_launch_context'
+    );
+    const hasActiveCampaignLink = context?.session?.campaign_id != null ||
+      !hasIndependentLaunch;
+    state.activeCreationSubflow = subflowLink && hasActiveCampaignLink ? {
+      campaign_id: subflowLink.content.campaign_id,
+      parent_session_id: subflowLink.content.parent_session_id,
+      child_session_id: sessionId,
+      purpose: subflowLink.content.purpose,
+      resume_step: subflowLink.content.resume_step,
+    } : null;
+    const provisional = context && Array.isArray(context.provisional)
+      ? context.provisional
+      : [];
+    if (!messages.length && !provisional.length) {
+      updateChronology(container, '<div class="empty-state" data-chronology-key="empty-builder">' +
+        '<div class="empty-icon">◆</div><div>The Builder is ready.</div></div>', () => {});
+      return;
+    }
+    let lastUserIndex = -1;
+    messages.forEach((message, index) => {
+      if (message.kind === 'user') lastUserIndex = index;
+    });
+    const builderQuestions = messages.map((message, index) =>
+      message.kind === 'evidence'
+        ? builderQuestionFromEvidence(message.content || {}, message.message_id, index)
+        : null
+    );
+    // Only explicit durable answer events complete a widget or replace its chat bubble.
+    const savedAnswers = new Map();
+    messages.forEach((message, messageIndex) => {
+      const content = message.content || {};
+      if (message.kind !== 'user' || content.kind !== 'builder_question_answer' ||
+          !Array.isArray(content.answers) || !content.answers.length) return;
+      const seen = new Set();
+      const valid = content.answers.every((answer) => {
+        if (!answer || ['question_message_id', 'tool_call_id', 'widget_id', 'question', 'value', 'label']
+          .some((field) => typeof answer[field] !== 'string' || !answer[field].length) ||
+          !['text', 'select', 'cascade', 'confirm'].includes(answer.type) ||
+          typeof answer.custom !== 'boolean' || seen.has(answer.question_message_id)) return false;
+        seen.add(answer.question_message_id);
+        const question = builderQuestions.find((item) => item?.key === answer.question_message_id);
+        return !question || (question.toolCallId === answer.tool_call_id &&
+          question.id === answer.widget_id && question.type === answer.type &&
+          question.question === answer.question && question.index < messageIndex);
+      });
+      if (!valid) return;
+      savedAnswers.set(message, content.answers);
+      content.answers.forEach((answer) => {
+        const question = builderQuestions.find((item) => item?.key === answer.question_message_id);
+        if (question && !question.answer) question.answer = answer;
+      });
+    });
+    const activeQuestions = builderQuestions.filter((question) =>
+      question && !question.answer && question.awaiting &&
+      (!currentQuestions || currentQuestions.some((message) => message.message_id === question.key)) &&
+      (context.latest_user_sequence != null
+        ? messages[question.index].sequence > context.latest_user_sequence
+        : question.index > lastUserIndex)
+    );
+    if (context !== null && !activeQuestions.length && lastUserIndex >= 0) {
+      if (state.builderQuestionDrafts.delete(sessionId)) state.desktopDrafts?.changed();
+    }
+    const questionGroupId = `builder-question-form-${sessionId}`;
+    const questionBusy = selectedSessionIsWorking() || state.deletingBuilderChats.has(sessionId);
+    const committed = messages.map((message, messageIndex) => {
+      const content = message.content || {};
+      const key = chronologyKeyAttribute(message.message_id ||
+        `${message.kind}-${message.canonical_sequence ?? ''}-${content.text || ''}`);
+      if (message.kind === 'user') {
+        if (savedAnswers.has(message)) {
+          const detached = savedAnswers.get(message).filter((answer) =>
+            !builderQuestions.some((question) => question?.key === answer.question_message_id));
+          return detached.length ? `<div class="builder-answered-questions"${key}>` +
+            detached.map((answer) => builderQuestionCardMarkup({
+              question: answer.question, answer,
+            }, '', {})).join('') + `</div>` : '';
+        }
+        return `<div class="story-card talk"${key}><div class="story-header">You</div>` +
+          `<div class="story-text">${escapeHtml(content.text || '')}</div></div>`;
+      }
+      if (message.kind === 'talk') {
+        return `<div class="story-card talk"${key}><div class="story-header">Builder</div>` +
+          `<div class="story-text">${renderNarrationMarkdown(content.text || '')}</div></div>`;
+      }
+      if (message.kind === 'evidence') {
+        const question = builderQuestions[messageIndex];
+        if (question) {
+          return builderQuestionCardMarkup(question, key, {
+            sessionId,
+            groupId: questionGroupId,
+            active: activeQuestions.includes(question),
+            busy: questionBusy,
+          });
+        }
+        if (String(content.tool_name || '') === 'ask_question') {
+          return builderQuestionFallbackMarkup(content, key);
+        }
+        if (content.kind === 'builder_title_preference') return '';
+        if (content.kind === 'builder_attempt_terminal') {
+          if (content.status === 'completed') return '';
+          const explanation = content.status === 'interrupted' && content.reason_code === 'tool_limit'
+            ? 'Builder reached its work limit after automatic continuation. Saved work is retained. Send a message to continue.'
+            : content.status === 'interrupted' && content.reason_code === 'repeated_step'
+            ? 'Builder stopped because it kept repeating the same step without making progress. Saved work is retained. Send a message to redirect it.'
+            : content.status === 'interrupted' && content.reason_code === 'output_limit'
+            ? 'Builder stopped because the model kept reaching its response limit. Saved work is retained. Ask for smaller steps or raise the Builder output token limit in Settings, then send a message to continue.'
+            : content.status === 'interrupted' && content.reason_code === 'repeated_tool_failure'
+            ? 'Builder stopped after repeated identical tool failures. Saved work is retained. Review the last tool error before continuing.'
+            : content.status === 'interrupted' && content.reason_code === 'required_reference_unavailable'
+            ? 'Builder stopped because a selected source could not be read. Saved work is retained. Check the selected source content before continuing.'
+            : content.status === 'interrupted' && content.reason_code === 'repeated_reference_failure'
+            ? 'Builder stopped after repeated attempts to read the same source. Saved work is retained. Review the source error before continuing.'
+            : 'Saved work is retained. Send a message when you are ready to continue.';
+          return `<div class="story-card builder-interruption"${key}>` +
+            `<div class="story-header">${content.status === 'stopped' ? 'Stopped' : 'Interrupted'}</div>` +
+            `<div class="story-text">${explanation}</div></div>`;
+        }
+        if (content.kind === 'creation_subflow_link' ||
+            content.kind === 'creation_subflow_return' ||
+            content.kind === 'builder_launch_context' || content.kind === 'builder_start') return '';
+        if (content.kind === 'campaign_construction_brief') {
+          const premise = content.input && content.input.premise
+            ? content.input.premise
+            : 'No starting premise was supplied.';
+          return `<div class="story-card talk"${key}><div class="story-header">Campaign brief</div>` +
+            `<div class="story-text">${escapeHtml(premise)}</div></div>`;
+        }
+        return toolResultMarkup(content, key);
+      }
+      return '';
+    });
+    const subflowActions = state.activeCreationSubflow
+      ? `<div class="story-card creation-subflow-card" data-chronology-key="creation-subflow-actions">` +
+        `<div class="story-header">Linked Creation Subflow</div>` +
+        `<div class="story-text">Build and validate this ${escapeHtml(
+          String(state.activeCreationSubflow.purpose || '').replaceAll('_', ' ')
+        )}, then choose what returns to the Campaign Interview.</div>` +
+        `<div class="result-actions">` +
+        `<button type="button" class="btn btn-primary btn-sm" data-subflow-return="use">Use in Campaign &amp; Return</button>` +
+        `<button type="button" class="btn btn-secondary btn-sm" data-subflow-return="discard">Return Without Using</button>` +
+        `<button type="button" class="btn btn-secondary btn-sm" data-subflow-return="stay">Keep Building</button>` +
+        `</div></div>`
+      : '';
+    const live = provisional.map((projection) => renderProjection(projection, activity));
+    const questionForm = activeQuestions.length
+      ? builderQuestionFormMarkup(sessionId, questionGroupId, questionBusy)
+      : '';
+    const unfinished = context && context.activity && context.activity.status === 'interrupted' &&
+      !messages.some((message) => message.content &&
+        message.content.kind === 'builder_attempt_terminal' &&
+        message.content.attempt_id === context.activity.attempt_id)
+      ? '<div class="story-card builder-interruption" data-chronology-key="builder-restart-interruption">' +
+        '<div class="story-header">Generation interrupted</div>' +
+        '<div class="story-text">The previous response did not finish. Saved work is retained. ' +
+        'Send a message when you are ready to continue.</div></div>' : '';
+    updateChronology(container,
+      [historyLoaderMarkup(), subflowActions,
+        ...groupedAgentActivity(messages, committed, context, 'builder', activity),
+        questionForm, ...live, unfinished].filter(Boolean).join(''), () => {
+      wireBuilderResultActions(container);
+      wireBuilderQuestionForms(container);
+      container.querySelectorAll('[data-subflow-return]').forEach((button) => {
+        replaceClickHandler(button, () => {
+          if (button.dataset.subflowReturn === 'stay') {
+            $('player-input').focus();
+            return;
+          }
+          void returnCreationSubflow(button.dataset.subflowReturn === 'use');
+        });
+      });
+    });
+    wireHistoryLoader((next) => renderBuilderHistory(activity, next));
+  }
+  function readDMProjection(campaignId, context, loadId = null) {
+    if (!state.bridge.player_projection_page)
+      return state.bridge.player_projection ? state.bridge.player_projection(campaignId, loadId) : [];
+    const sequences = (context?.messages || []).map((m) => m.canonical_sequence).filter(Number.isInteger);
+    const after = sequences.length ? Math.min(...sequences) - 1 : null;
+    return state.bridge.player_projection_page(campaignId, after, loadId);
+  }
+  async function renderDMSession(campaignId, sessionId = state.activeSessionId, { opening = null } = {}) {
+    if (!state.bridge || !state.bridge.session_context || !sessionId ||
+        state.activeSessionId !== sessionId) return;
+    const activity = ensureSessionActivity({ sessionId, sessionRole: 'dm', campaignId });
+    /** @type {(promise: any) => Promise<{ value?: any, error?: any }>} */
+    const settle = (promise) => Promise.resolve(promise).then(
+      (value) => ({ value }), (error) => ({ error }));
+    const contextRequest = settle(readDisplayHistory(sessionId));
+    const projectionRequest = settle(state.bridge.player_projection_page
+      ? contextRequest.then((loaded) => state.activeSessionId === sessionId && !loaded.error
+        ? readDMProjection(campaignId, loaded.value, opening?.id) : [])
+      : readDMProjection(campaignId, null, opening?.id));
+    const loadedContext = await contextRequest;
+    const stillSelected = () => selectedActivityMatches(activity) && state.activeSessionRole === 'dm' &&
+      state.activeCampaignId === campaignId && (!opening || selectedCampaignOpening() === opening);
+    if (opening && stillSelected() && !loadedContext.error)
+      renderDMHistory(activity, loadedContext.value, [], 'loading');
+    let loadedProjection = await projectionRequest;
+    if (!stillSelected()) return;
+    const currentContext = () => state.displayHistory?.sessionId === sessionId
+      ? state.displayHistory.context : loadedContext.value;
+    if (state.bridge.player_projection_page && currentContext() !== loadedContext.value) {
+      loadedProjection = await settle(readDMProjection(campaignId, currentContext(), opening?.id));
+      if (!stillSelected()) return;
+    }
+    const failed = Boolean(loadedContext.error || loadedProjection.error);
+    updateCampaignOpening(opening, 'history', failed ? 'error' : 'ready');
+    if (opening && !failed) opening.refreshHistory = () =>
+      renderDMHistory(activity, currentContext(), loadedProjection.value || []);
+    renderDMHistory(activity, currentContext(), loadedProjection.value || [], failed ? 'error' : null);
+  }
+  // Narration requests for already-committed queue actions that the owner refused or left
+  // unconfirmed, keyed by session and action. Display only: nothing here is ever resent.
+  const narrationNotices = new Map();
+  const narrationNoticeKey = (sessionId, actionId) => JSON.stringify([sessionId, actionId]);
+  // Turn saved queue snapshots into durable Story outcomes. Commits accumulate through a run and
+  // are reported once when it stops; a failed/stale run reports the owner's reason; a step still
+  // `executing` in the newest snapshot is unconfirmed. Nothing here sends or repeats an action.
+  function actionSequenceOutcomes(messages) {
+    const queueAt = (message) => message.kind === 'evidence' &&
+      message.content?.kind === 'action_sequence' && message.content.sequence_id ? message.content : null;
+    const latest = new Map();
+    messages.forEach((message, index) => { const queue = queueAt(message); if (queue) latest.set(queue.sequence_id, index); });
+    const runs = new Map();
+    const outcomes = new Map();
+    messages.forEach((message, index) => {
+      const queue = queueAt(message);
+      if (!queue) return;
+      const steps = Array.isArray(queue.steps) ? queue.steps : [];
+      const run = runs.get(queue.sequence_id) || { status: null, statuses: new Map(), committed: [] };
+      run.committed.push(...steps.filter((step) => step.status === 'committed' &&
+        run.statuses.get(step.step_id) !== 'committed'));
+      const newest = latest.get(queue.sequence_id) === index;
+      const refused = ['failed', 'stale'].includes(queue.status) && run.status !== queue.status;
+      if (queue.status !== 'running' || newest) {
+        outcomes.set(index, { status: queue.status, committed: run.committed,
+          refused: refused ? { reason: String(queue.error || ''), steps: steps.filter((step) => step.error) } : null,
+          unconfirmed: newest ? steps.filter((step) => step.status === 'executing') : [] });
+        run.committed = [];
+      }
+      run.status = queue.status;
+      run.statuses = new Map(steps.map((step) => [step.step_id, step.status]));
+      runs.set(queue.sequence_id, run);
+    });
+    return outcomes;
+  }
+  function actionOutcomeMarkup(outcome, key, sessionId) {
+    if (!outcome) return '';
+    const card = (tone, title, steps, detail) => `<div class="story-card action-outcome" ` +
+      `data-action-outcome="${tone}" role="status"><div class="action-outcome-title">${escapeHtml(title)}</div>` +
+      (steps.length ? '<ul class="action-outcome-steps">' + steps.map((step) => `<li>${escapeHtml(
+        [step.actor_name || step.actor, step.label || step.tool].filter(Boolean).join(' · '))}</li>`).join('') + '</ul>' : '') +
+      (detail ? `<div class="action-outcome-detail">${escapeHtml(detail)}</div>` : '') + '</div>';
+    const cards = [];
+    if (outcome.committed.length) {
+      cards.push(card('committed', outcome.committed.length === 1 ? 'Action saved' : 'Actions saved', outcome.committed, ''));
+      const notice = outcome.committed.map((step) => narrationNotices.get(
+        narrationNoticeKey(sessionId, step.receipt?.action_id || step.operation_id))).find(Boolean);
+      if (notice) cards.push(card('narration', notice.uncertain ? 'Narration request unconfirmed' :
+        `Narration unavailable · ${notice.reason || 'Sylvia could not narrate this result'}`, [],
+        notice.uncertain
+          ? 'The saved action stands and was not repeated. Reload to see any narration Sylvia saved.'
+          : 'The saved action stands and was not repeated. No narration was written for it.'));
+    }
+    if (outcome.refused) cards.push(card('refused', 'Not done', outcome.refused.steps,
+      `${(outcome.refused.reason || 'Sylvia’s rules did not accept this queued action').replace(/([^.!?])$/, '$1.')} ` +
+      (outcome.status === 'stale' ? 'The queued actions were not run.' : 'This step was not saved.')));
+    if (outcome.unconfirmed.length) cards.push(card('unconfirmed', 'Awaiting confirmation', outcome.unconfirmed,
+      'Sylvia has not confirmed whether this was saved. It has not been sent again.'));
+    return cards.length ? `<div class="action-outcomes"${key}>${cards.join('')}</div>` : '';
+  }
+  function renderDMHistory(activity, context, projections, displayStatus = null) {
+    const campaignId = activity.campaignId;
+    const container = $('chronology');
+    if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'dm' ||
+        state.activeCampaignId !== campaignId) return;
+    if (context?.context_status_hint) selectedStatus(activity, context.context_status_hint);
+    renderSessionModelState(context);
+    let messages = context && Array.isArray(context.messages) ? context.messages : [];
+    const terminalsByAttempt = new Map(
+      messages
+        .filter((message) => message.kind === 'evidence' &&
+          message.content && message.content.kind === 'session_attempt_terminal')
+        .map((message) => [message.content.attempt_id, message.content])
+    );
+    projections = (Array.isArray(projections) ? projections : []).map((projection) => {
+      if (projection.kind !== 'retry') return projection;
+      const terminal = terminalsByAttempt.get(
+        projection.safe_payload && projection.safe_payload.failed_attempt_id
+      ) || {};
+      return {
+        ...projection,
+        safe_payload: { ...terminal, ...(projection.safe_payload || {}) },
+      };
+    });
+    const projectionsBySequence = new Map(
+      (Array.isArray(projections) ? projections : [])
+        .filter((projection) => !projection.provisional && Number.isInteger(projection.sequence))
+        .map((projection) => [projection.sequence, projection])
+    );
+    const activityByAction = new Map();
+    for (const message of messages) {
+      const content = message.content || {};
+      if (content.kind === 'mechanics_activity' && content.action_id &&
+          content.activity?.attempt_id && !activityByAction.has(content.action_id)) {
+        activityByAction.set(content.action_id, content.activity);
+      }
+    }
+    // Enrich only from the saved event projection; do not correlate by arrival order.
+    messages = messages.map((message) => {
+      const projection = message.kind === 'canonical_reference'
+        ? projectionsBySequence.get(message.canonical_sequence) : null;
+      if (!projection || message.content?.event_type !== 'tool_result') return message;
+      return { ...message, content: { ...message.content, ...(projection.safe_payload || {}),
+        activity: message.content.activity || activityByAction.get(projection.action_id ||
+          projection.safe_payload?.action_id) || (projection.attempt_id
+          ? { attempt_id: projection.attempt_id } : null) } };
+    });
+    const canonicalSequences = messages
+      .filter((message) => Number.isInteger(message.canonical_sequence))
+      .map((message) => message.canonical_sequence);
+    activity.acknowledgedSequence = context?.latest_canonical_sequence ?? (canonicalSequences.length
+      ? Math.max(...canonicalSequences)
+      : 0);
+    if (!displayStatus) {
+      activity.retryBasis = null;
+      activity.interruptedAttemptId = null;
+    }
+
+    const sequenceOutcomes = actionSequenceOutcomes(messages);
+    const committed = messages.map((message, messageIndex) => {
+      const content = message.content || {};
+      const key = chronologyKeyAttribute(message.message_id ||
+        `${message.kind}-${message.canonical_sequence ?? ''}-${content.text || ''}`);
+      if (message.kind === 'user') {
+        return `<div class="story-card talk"${key}><div class="story-header">You</div>` +
+          (content.text ? `<div class="story-text player-message-text">${escapeHtml(content.text)}</div>` : '') +
+          (content.ooc_text ? `<div class="ooc-message response-block">` +
+            `<div class="response-label">OOC · You</div>` +
+            `<div class="story-text">${escapeHtml(content.ooc_text)}</div></div>` : '') + '</div>';
+      }
+      if (message.kind === 'evidence') {
+        if (content.kind === 'campaign_start' || content.kind === 'player_action_response') return '';
+        if (content.kind === 'gm_system_contract' ||
+            content.kind === 'mechanics_activity' ||
+            content.kind === 'ready_to_begin_reference' ||
+            String(content.kind || '').startsWith('provider_')) return '';
+        // The authoritative retry projection owns this notice; evidence only enriches it.
+        if (content.kind === 'session_attempt_terminal') return '';
+        if (content.kind === 'action_sequence') {
+          return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
+        }
+        return toolResultMarkup(content, key);
+      }
+      if (message.kind === 'canonical_reference') {
+        const eventType = String(content.event_type || '');
+        if (!['talk', 'think', 'tool_result'].includes(eventType)) return '';
+        const canonicalProjection = projectionsBySequence.get(message.canonical_sequence);
+        const projectedPayload = canonicalProjection && canonicalProjection.safe_payload
+          ? canonicalProjection.safe_payload : {};
+        return renderProjection({
+          kind: eventType === 'tool_result' ? 'tool_card' : eventType,
+          sequence: message.canonical_sequence,
+          text: content.safe_payload && content.safe_payload.text,
+          safe_payload: { ...(content.safe_payload || {}), ...projectedPayload },
+          collapsed_by_default: eventType !== 'talk',
+          provisional: false,
+          attempt_id: canonicalProjection && canonicalProjection.attempt_id,
+        });
+      }
+      return '';
+    });
+    const live = (Array.isArray(projections) ? projections : [])
+      .filter((projection) => projection.provisional ||
+        projection.kind === 'retry' || projection.kind === 'mechanics_choice')
+      .map((projection) => renderProjection(projection, activity));
+    if (activity.pendingInput &&
+        messages.some((message) => message.message_id === activity.pendingInput.messageId)) {
+      clearAcceptedInput(activity);
+    }
+    refreshSessionInputAdmission();
+    const notice = displayStatus === 'error' && selectedCampaignOpening()?.history !== 'error'
+      ? '<div class="story-card" data-chronology-key="loading-error" role="status">' +
+        'Some campaign data could not be loaded. Saved history is kept. ' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button></div>'
+      : '';
+    const cards = [historyLoaderMarkup(), notice,
+      ...withCampaignEnding(messages, withActMarkers(messages,
+        groupedAgentActivity(messages, committed, context, 'dm', activity),
+        (context?.act_markers || []).filter(marker => !context?.campaign_ending ||
+          marker.status !== 'complete' || marker.act_number !== context.campaign_ending.act_number)),
+        context?.campaign_endings?.length ? context.campaign_endings : context?.campaign_ending,
+        activityIsWorking(activity) || Boolean(activity.retryBasis)),
+      ...live].filter(Boolean);
+    if (!cards.length) {
+      const openingPending = activityIsWorking(activity) &&
+        String(activity.attemptId || '').startsWith('attempt-campaign-start-');
+      const message = displayStatus === 'loading'
+        ? '<div>Loading saved game controls…</div>' : openingPending
+        ? '<div>Game Master is opening the campaign…</div>' +
+          '<div class="muted">The opening narration is still in progress.</div>'
+        : '<div>The DM is ready.</div>';
+      updateChronology(container, '<div class="empty-state" data-chronology-key="empty-dm">' +
+        `<div class="empty-icon">${openingPending ? '◇' : '◆'}</div>${message}</div>`, () => {});
+      return;
+    }
+    updateChronology(container, cards.join(''), () => {
+      container.querySelector('[data-retry-display]')?.addEventListener('click', () => {
+        if (selectedActivityMatches(activity)) void openCampaign(campaignId, activity.sessionId);
+      });
+      container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
+        replaceClickHandler(button, () => { void retry(); });
+      });
+      wireMechanicsChoiceControls(container);
+      container.querySelectorAll('[data-campaign-ending-choice]').forEach((button) => {
+        replaceClickHandler(button, () => {
+          if (!button.disabled) void submitInput('', { campaignEndingChoice: {
+            ending_id: button.dataset.endingId, choice: button.dataset.campaignEndingChoice,
+          } });
+        });
+      });
+      wireResultCardActions(container);
+    });
+    const history = state.displayHistory;
+    if (history?.sessionId === activity.sessionId) history.projections = projections;
+    wireHistoryLoader(
+      (next) => renderDMHistory(activity, next, history?.projections || projections, displayStatus),
+      async (next) => {
+        const enriched = await readDMProjection(campaignId, next, selectedCampaignOpening()?.id);
+        if (state.displayHistory === history) history.projections = enriched;
+      },
+    );
+  }
+  // The saved ending offers one real user choice after its closing narration, never private prose.
+  function withCampaignEnding(messages, cards, ending, busy = false) {
+    if (Array.isArray(ending)) return ending.reduce(
+      (result, item) => withCampaignEnding(messages, result, item, busy), cards);
+    const result = [...cards];
+    if (!ending || (ending.act_number !== null &&
+        (!Number.isInteger(ending.act_number) || ending.act_number < 1)) ||
+        typeof ending.ending_id !== 'string') return result;
+    const position = messages.findIndex(message => message.message_id === ending.after_message_id);
+    if (position < 0) return result;
+    const key = chronologyKeyAttribute(`campaign-ending-${ending.after_message_id}`);
+    let markup;
+    if (ending.choice || ending.historical) {
+      markup = `<div class="campaign-ending-marker"${key} aria-label="Campaign complete">` +
+        `<span>✓ ${escapeHtml(ending.plan_title || 'Campaign')} · Complete</span></div>`;
+    } else {
+      const disabled = busy ? ' disabled' : '';
+      const id = escapeHtml(ending.ending_id);
+      const continuing = ending.open_world === true ?
+        '<div class="campaign-ending-option">' +
+        `<button type="button" class="btn btn-primary" data-campaign-ending-choice="continue" data-ending-id="${id}"${disabled}>` +
+        'Continue adventuring <span aria-hidden="true">→</span></button>' +
+        '<p>Keep playing in this world.</p></div>' : '';
+      markup = `<section class="campaign-ending-card"${key} aria-label="Campaign complete">` +
+        (ending.act_number === null ? '' :
+          `<div class="campaign-ending-kicker">✓ Act ${ending.act_number} complete</div>`) +
+        '<h2>Campaign complete</h2>' +
+        `<p class="campaign-ending-summary">${ending.open_world === true
+          ? `${escapeHtml(ending.plan_title || 'Your campaign')} has reached its conclusion.`
+          : 'This ending brings your adventures here to a close.'}</p>` +
+        `<div class="campaign-ending-options${continuing ? '' : ' single'}">${continuing}` +
+        '<div class="campaign-ending-option">' +
+        `<button type="button" class="btn ${continuing ? 'btn-secondary' : 'btn-primary'}" data-campaign-ending-choice="finish" data-ending-id="${id}"${disabled}>Finish the story</button>` +
+        `<p>${ending.has_after_story ? 'Discover what the years ahead hold.' : 'Leave your adventure here.'}</p>` +
+        '</div></div></section>';
+    }
+    result[position] = (result[position] || '') + markup;
+    return result;
+  }
+  // Separate beginnings introduce their saved narration; endings and combined transitions follow it.
+  function withActMarkers(messages, cards, markers) {
+    const result = [...cards];
+    const anchors = new Map();
+    const seen = new Set();
+    for (const marker of Array.isArray(markers) ? markers : []) {
+      if (!Number.isInteger(marker.act_number) || marker.act_number < 1 ||
+          !['complete', 'begins'].includes(marker.status)) continue;
+      const id = `act-${marker.act_number}-${marker.status}`;
+      if (seen.has(id)) continue;
+      const position = messages.findIndex((message) => message.message_id === marker.after_message_id);
+      if (position < 0) continue;
+      seen.add(id);
+      if (!anchors.has(position)) anchors.set(position, []);
+      anchors.get(position).push({ ...marker, id });
+    }
+    for (const [position, group] of anchors) {
+      group.sort((a, b) => a.act_number - b.act_number ||
+        (a.status === 'complete' ? -1 : 1));
+      const labels = group.map((marker) => `Act ${marker.act_number} ${marker.status}`);
+      const key = chronologyKeyAttribute(group.map((marker) => marker.id).join('-'));
+      const lines = labels.map((label, index) => index === labels.length - 1
+        ? `<h3>${label}</h3>` : `<div class="act-transition-previous">${label}</div>`).join('');
+      const chapter = `<section class="act-transition"${key} aria-label="${labels.join('. ')}">` +
+        '<div class="act-transition-ornament" aria-hidden="true">◆</div>' + lines + '</section>';
+      const narration = result[position] || '';
+      result[position] = group.every((marker) => marker.status === 'begins')
+        ? chapter + narration : narration + chapter;
+    }
+    return result;
+  }
+  // TALK → chronological card; THINK → collapsed card; TOOL_CARD → collapsed
+  // outcome card. RETRY → retry pill. Provisional → streaming card.
+  async function renderPlayerProjection(campaignId, sessionId = state.activeSessionId,
+    { loadPanels = true, opening = null } = {}) {
+    if (!sessionId || state.activeSessionId !== sessionId) return;
+    const sessionRole = state.activeSessionRole;
+    if (sessionRole === 'builder') {
+      const loaded = await renderBuilderSession(sessionId);
+      updateCampaignOpening(opening, 'history', loaded === false ? 'error' : 'ready');
+      if (state.activeSessionId !== sessionId || state.activeSessionRole !== sessionRole) return;
+      renderRulesetPanelProjection(null);
+      return;
+    }
+    if (sessionRole === 'dm') {
+      await renderDMSession(campaignId, sessionId, { opening });
+      if (state.activeSessionId !== sessionId || state.activeCampaignId !== campaignId) return;
+      if (loadPanels) await renderRulesetPanels(campaignId);
+      return;
+    }
+    if (!state.bridge || !state.bridge.player_projection) return;
+    let projections = [];
+    try {
+      projections = await state.bridge.player_projection(campaignId) || [];
+    } catch (e) {
+      projections = [];
+    }
+    if (state.activeSessionId !== sessionId || state.activeCampaignId !== campaignId) return;
+    const canonicalSequences = projections
+      .filter((projection) => !projection.provisional && Number.isInteger(projection.sequence))
+      .map((projection) => projection.sequence);
+    const activity = ensureSessionActivity({ sessionId, sessionRole, campaignId });
+    activity.acknowledgedSequence = canonicalSequences.length
+      ? Math.max(...canonicalSequences)
+      : 0;
+    activity.retryBasis = null;
+    activity.interruptedAttemptId = null;
+    const container = $('chronology');
+    if (!projections.length) {
+      updateChronology(container, '<div class="empty-state" data-chronology-key="empty-campaign">' +
+        '<div class="empty-icon">◆</div>' +
+        '<div>The chronology is empty. The campaign is ready for its first beat.</div>' +
+        '</div>', () => {});
+      return;
+    }
+    updateChronology(container, projections.map((projection) =>
+      renderProjection(projection, activity)).join(''), () => {
+      // Wire controls explicitly so the CSP never depends on inline handlers.
+      container.querySelectorAll('[data-action="manual-retry"]').forEach((button) => {
+        replaceClickHandler(button, () => { void retry(); });
+      });
+      wireMechanicsChoiceControls(container);
+      wireResultCardActions(container);
+    });
+    await renderRulesetPanels(campaignId);
+  }
+  function wireMechanicsChoiceControls(container) {
+    container.querySelectorAll('[data-action="resolve-mechanics-choice"]').forEach((button) => {
+      replaceClickHandler(button, async () => {
+        if (!state.bridge || !state.bridge.resolve_mechanics_choice || !state.activeCampaignId) {
+          return;
+        }
+        const command = {
+          campaignId: state.activeCampaignId,
+          actionId: button.dataset.actionId,
+          resolutionId: `choice-${button.dataset.actionId}-${button.dataset.choiceSequence || '0'}-${button.dataset.optionId}`,
+          expectedRevision: Number(button.dataset.basisRevision),
+          choiceId: button.dataset.choiceId,
+          choiceSequence: Number(button.dataset.choiceSequence || 0),
+          optionId: button.dataset.optionId,
+          sessionId: state.activeSessionId || null,
+        };
+        container.querySelectorAll('[data-action="resolve-mechanics-choice"]')
+          .forEach((item) => { item.disabled = true; });
+        const selected = () => state.activeCampaignId === command.campaignId &&
+          state.activeSessionId === command.sessionId;
+        try {
+          const resolved = await state.bridge.resolve_mechanics_choice(command);
+          if (selected()) {
+            await readSavedQueue(command.sessionId);
+            if (selected()) await renderPlayerProjection(command.campaignId, command.sessionId);
+          }
+          if (resolved?.status !== 'awaiting_choice') {
+            await respondToPlayerAction(command.campaignId, command.sessionId, command.actionId);
+          }
+        } catch (error) {
+          if (!selected()) return;
+          // The repaint shows the saved result: possibly this choice, possibly another window's.
+          await readSavedQueue(command.sessionId);
+          if (!selected()) return;
+          await renderPlayerProjection(command.campaignId, command.sessionId);
+          if (!selected()) return;
+          // A lost reply does not prove the choice failed; only an owner rejection does. Nothing is resent.
+          setInlineStatus(error?.code === 'outcome_unknown'
+            ? 'Sylvia did not confirm your choice before the connection was lost. It was not sent again; the saved result is shown.'
+            : `${friendlyCommandError('Your choice was not applied', error)}. The saved result is shown.`);
+        }
+      });
+    });
+  }
+  // The owner records a queued step's resolved choice in the session history when it reads that
+  // queue; read it before repainting Story. A read never commits, resolves or resends anything.
+  async function readSavedQueue(sessionId) {
+    if (!state.bridge?.action_sequence) return;
+    try { await state.bridge.action_sequence({ session_id: sessionId }); }
+    catch (_) { /* Story still repaints saved history; the panels read the queue on their next refresh. */ }
+  }
+  function renderProjection(p, activity = selectedActivity()) {
+    // p is a PlayerProjection-shaped object: {kind, sequence, text,
+    // safe_payload, collapsed_by_default, provisional, action_id, attempt_id}
+    const kind = String(p.kind);
+    const provisional = p.provisional ? ' provisional' : '';
+    const payload = p.safe_payload || {};
+    const projectionIdentity = narrationProjectionIdentity(p);
+    const key = chronologyKeyAttribute(projectionIdentity);
+
+    if (kind === 'talk') {
+      return `<div class="story-card talk${provisional}"${key}>` +
+        renderResponseBlocks(payload.response_blocks, p.text || '') +
+        `</div>`;
+    }
+    if (kind === 'think') {
+      // Older saved text has no provider-inspection ID, but uses the same closed disclosure.
+      return `<details class="agent-thinking"${key} ` +
+        `data-disclosure-key="${escapeHtml(projectionIdentity)}">` +
+        '<summary>Thinking <span class="thinking-warning">May contain spoilers</span></summary>' +
+        `<div class="thinking-body">${escapeHtml(p.text || '')}</div></details>`;
+    }
+    if (kind === 'tool_card') {
+      // Shared campaign writes already appear in GM activity; their internal bookkeeping
+      // receipt adds no player outcome. Preserve failures and authored result cards.
+      const result = payload.result || {};
+      if (payload.routine_activity === 'character_update' && payload.status === 'committed' &&
+          result.status === 'committed' && result.success !== false && result.result_card == null) return '';
+      return toolResultMarkup(p.safe_payload || {}, key);
+    }
+    if (kind === 'mechanics_choice') {
+      const options = Array.isArray(payload.options) ? payload.options : [];
+      const buttons = options.map((option) =>
+        `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ` +
+        `data-action-id="${escapeHtml(payload.action_id || p.action_id || '')}" ` +
+        `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
+        `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
+        `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}" ` +
+        `data-option-id="${escapeHtml(option.option_id || '')}">` +
+        `${escapeHtml(option.label || option.option_id || '')}</button>`
+      ).join('');
+      return `<div class="story-card mechanics-choice-card"${key}>` +
+        `<div class="story-header">Choice required</div>` +
+        `<div class="story-text">${escapeHtml(payload.prompt || '')}</div>` +
+        `<div class="mechanics-choice-options">${buttons}</div></div>`;
+    }
+    if (kind === 'retry') {
+      const working = activityIsWorking(activity);
+      if (activity) activity.interruptedAttemptId =
+        p.safe_payload && p.safe_payload.failed_attempt_id || p.attempt_id;
+      if (activity) activity.retryBasis = {
+        interruption_id: p.safe_payload && p.safe_payload.interruption_id,
+        failed_attempt_id: activity.interruptedAttemptId,
+        resolving_retry_id: payload.resolving_retry_id || null,
+        can_redirect: payload.can_redirect === true,
+      };
+      const disabled = working ? ' disabled' : '';
+      const openingInterrupted = payload.recovery_kind === 'opening';
+      const interruptionMessage = openingInterrupted
+        ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
+        : (payload.saved_changes === true
+          ? "Game changes were saved, but Sylvia couldn't finish the narration."
+          : "No game changes were saved for this turn. Sylvia couldn't finish the response.");
+      return `<div class="story-card retry-card"${key}>` +
+        `<div>${interruptionMessage}</div>` +
+        `<button class="btn btn-secondary btn-sm" data-action="manual-retry"${disabled}>Manual Retry</button>` +
+        `</div>`;
+    }
+    return '';
+  }
+
+  // ---- Public API ----
+  window.SylviaSessionRender = {
+    groupedAgentActivity, narrationNoticeKey, narrationNotices, renderBuilderSession,
+    renderPlayerProjection, wireThinkingInspection, withActMarkers, withCampaignEnding,
+  };
+})();

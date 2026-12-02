@@ -10,7 +10,7 @@
     renderRulesetPanelProjection,
   } = window.SylviaGamePanels;
   // Defined in scripts that load after this one: looked up when called.
-  const { rulesetCardMarkup } = lateBound('SylviaApp', ['rulesetCardMarkup']);
+  const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   // ---- End of imports ----
 
   // Network actor choices require an explicit current Ruleset control scope.
