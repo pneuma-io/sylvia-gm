@@ -24,7 +24,7 @@
   } = window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
   // Defined in scripts that load after this one: looked up when called.
-  const { renderSidebarState } = lateBound('SylviaApp', ['renderSidebarState']);
+  const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
 
   // ---- Submit player input through the configured canonical session loop ----
