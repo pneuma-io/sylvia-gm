@@ -1,11 +1,10 @@
 const {test}=require('node:test');
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/td-delivered-character-selection.json')));
 function render(actor,missing=false){
  const context={window:{},document:{addEventListener(){}}};
- let source=fs.readFileSync(path.join(__dirname,'../src-tauri/frontend/app.js'),'utf8');
- source=source.replace('  // ---- Public API ----','window.characterQA={state,renderCharacterPanel};\n  // ---- Public API ----');
- vm.runInNewContext(source,context);
+ runFrontend(context,{expose:{characterQA:['state','renderCharacterPanel']}});
  const api=context.window.characterQA,character=JSON.parse(JSON.stringify(fixture.character));
  if(missing)delete character.data.entities[actor];
  api.state.panelProjection={player_control:fixture.player_control,surfaces:[fixture.map,character]};

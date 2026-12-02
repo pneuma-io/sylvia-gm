@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 test('Game panels to bottom Builder exposes conversation and composer at 390x844 and preserves desktop', async () => {
@@ -20,12 +21,10 @@ test('Game panels to bottom Builder exposes conversation and composer at 390x844
         if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { ok: true, result: [] } });
         const name = url.pathname.slice(1) || 'app.html', file = path.join(frontend, name);
         if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
-        let body = fs.readFileSync(file);
+        let body = frontendFile(name, { init: false, expose: { navigationTest: ['state', 'wireControls', 'initSidebarResize',
+          'showSessionView', 'renderBuilderChatRail', 'renderSidebarState'] } });
         if (name === 'app.html') body = body.toString().replace('</head>', '<link rel="stylesheet" href="webui-mobile.css"></head>')
           .replace('<script src="panel-workspace.js">', '<script src="webui-bridge.js"></script><script src="webui-mobile.js"></script><script src="panel-workspace.js">');
-        if (name === 'app.js') body = body.toString()
-          .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-          .replace('  // ---- Public API ----', 'window.navigationTest = { state, wireControls, initSidebarResize, showSessionView, renderBuilderChatRail, renderSidebarState };\n  // ---- Public API ----');
         await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
       });
       try {

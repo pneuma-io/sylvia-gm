@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend=path.resolve(__dirname,'../src-tauri/frontend');
 
 function fixture(){
@@ -26,9 +27,7 @@ for(const width of [1440,960])test(`shared character inspection, keyboard and re
   await page.route('https://inspection.test/**',async route=>{
    const name=new URL(route.request().url()).pathname.slice(1)||'app.html',file=path.join(frontend,name);
    if(!fs.existsSync(file))return route.abort();
-   let body=fs.readFileSync(file);
-   if(name==='app.js')body=body.toString().replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });",'')
-    .replace('  // ---- Public API ----','window.inspectionQA={state,renderRulesetPanelProjection,gamePanels};\n  // ---- Public API ----');
+   const body=frontendFile(name,{init:false,expose:{inspectionQA:['state','renderRulesetPanelProjection','gamePanels']}});
    await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
   });
   await page.goto('https://inspection.test/');

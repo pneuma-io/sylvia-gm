@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { section } = require('./frontend_sources.cjs');
 
 test('review, cancellation, source conflicts and uncertain append retries use the selected campaign',
   { timeout: 30000 }, async () => {
@@ -24,11 +25,8 @@ test('review, cancellation, source conflicts and uncertain append retries use th
       }));
       await page.goto('http://localhost/sequel-component');
       await page.addStyleTag({ path: path.join(root, 'src-tauri/frontend/app.css') });
-      const script = fs.readFileSync(path.join(root, 'src-tauri/frontend/app.js'), 'utf8');
-      const functions = script.slice(script.indexOf('  function sequelSelectionIsCurrent('),
-        script.indexOf('  async function exportSelectedCampaign()'));
-      const wiring = script.slice(script.indexOf("    $('campaign-sequel-btn').addEventListener"),
-        script.indexOf("    $('home-settings-btn').addEventListener"));
+      const functions = section('  function sequelSelectionIsCurrent(', '  async function exportSelectedCampaign()');
+      const wiring = section("    $('campaign-sequel-btn').addEventListener", "    $('home-settings-btn').addEventListener");
       await page.addScriptTag({ content: `
         const $ = id => document.getElementById(id);
         const escapeHtml = value => String(value || '').replace(/[&<>"']/g, char => ({

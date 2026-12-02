@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-map-controls.json'), 'utf8'));
 delete base.layout;
@@ -32,11 +33,8 @@ async function open(browser) {
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     const file = path.join(frontend, name);
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
-    let body = fs.readFileSync(file);
-    if (name === 'app.js') body = body.toString()
-      .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', `window.rigQA = { state, wireControls, initSidebarResize, renderRulesetPanelProjection,
-        renderSidebarState, showSessionView, ensureSessionActivity, gamePanels }; // ---- Public API ----`);
+    const body = frontendFile(name, { init: false, expose: { rigQA: ['state', 'wireControls', 'initSidebarResize',
+      'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity', 'gamePanels'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
       : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });

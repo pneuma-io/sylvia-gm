@@ -2,9 +2,9 @@
 // inference is used.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const shots = process.env.SYLVIA_CLAUDE_UI_SHOTS;
 
@@ -15,14 +15,10 @@ async function openShell(browser, viewport = { width: 1400, height: 950 }) {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('https://sylvia-claude.test/**', async route => {
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-    if (!['app.html', 'app.css', 'app.js', 'tutorials.js', 'tutorials.css', 'panel-workspace.js', 'shot-playback.js',
+    if (!['app.html', 'app.css', ...APP_PARTS, 'tutorials.js', 'tutorials.css', 'panel-workspace.js', 'shot-playback.js',
       'panel-host.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
-    let body = fs.readFileSync(path.join(frontend, name));
-    if (name === 'app.js') body = body.toString().replace(
-      "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', `window.settingsTest = { state, wireControls,
-        refreshProviderSettings, refreshModelChoices, openSettings, closeSettings };
-        // ---- Public API ----`);
+    const body = frontendFile(name, { init: false, expose: { settingsTest: ['state', 'wireControls',
+      'refreshProviderSettings', 'refreshModelChoices', 'openSettings', 'closeSettings'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });

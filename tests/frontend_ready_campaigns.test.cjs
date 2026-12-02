@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { create } = require('../src-tauri/frontend/ready-campaigns.js');
+const { section, appText } = require('./frontend_sources.cjs');
 
 class Node {
   constructor() { this.children = []; this.value = ''; this.events = {}; }
@@ -291,11 +292,8 @@ test('unavailable browser storage still preserves an in-memory customization ret
 });
 
 test('the real customization handoff cannot report success when interview creation failed', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const start = source.indexOf('      onCustomize: async (row, result');
-  const end = source.indexOf('\n    });', start);
   const statuses = [];
-  const callback = vm.runInNewContext(`({${source.slice(start, end)}}).onCustomize`, {
+  const callback = vm.runInNewContext(`({${section('      onCustomize: async (row, result', '\n    });')}}).onCustomize`, {
     startCampaignBuilder: async () => undefined,
     setInlineStatus: text => statuses.push(text),
   });
@@ -308,7 +306,6 @@ test('the real customization handoff cannot report success when interview creati
 });
 
 test('lost interview-creation reply retries the real customization handoff with the same draft operation', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
   const saved = new Map(), calls = [];
   let identity = 0;
   const context = {
@@ -324,12 +321,8 @@ test('lost interview-creation reply retries the real customization handoff with 
     hideConstructionPanel() {}, setInlineStatus() {}, refreshCampaignIndex: async () => {},
     openCampaign: async () => {}, $: () => ({}), friendlyCommandError: (label, error) => `${label}: ${error}`,
   };
-  const start = source.indexOf('  async function startCampaignBuilder(');
-  const end = source.indexOf('  async function beginConstruction()', start);
-  vm.runInNewContext(source.slice(start, end), context);
-  const callbackStart = source.indexOf('      onCustomize: async (row, result');
-  const callbackEnd = source.indexOf('\n    });', callbackStart);
-  const callback = vm.runInNewContext(`({${source.slice(callbackStart, callbackEnd)}}).onCustomize`, context);
+  vm.runInNewContext(section('  async function startCampaignBuilder(', '  async function beginConstruction()'), context);
+  const callback = vm.runInNewContext(`({${section('      onCustomize: async (row, result', '\n    });')}}).onCustomize`, context);
   const h = harness({ onCustomize: callback,
     customizationModel: () => ({ provider_id: 'original', model_id: 'original/model' }) });
   await h.controller.open();
@@ -347,7 +340,7 @@ test('lost interview-creation reply retries the real customization handoff with 
 test('shipped page, bridge and explicit frozen inventory contain the ready path', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'src-tauri/frontend/app.html'), 'utf8');
-  const source = fs.readFileSync(path.join(root, 'src-tauri/frontend/app.js'), 'utf8');
+  const source = appText();
   const rust = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
   const data = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/sidecar-data-files.json'), 'utf8'));
   for (const id of ['home-ready-campaign-btn', 'ready-campaign-dialog', 'ready-campaign-choice',
@@ -361,9 +354,7 @@ test('shipped page, bridge and explicit frozen inventory contain the ready path'
 });
 
 for (const navigated of [false, true]) test(`an interrupted opening preserves its campaign and selected chat: ${navigated}`, async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const start = source.indexOf('  async function openReadyCampaign(result) {');
-  const end = source.indexOf('  async function startCampaignBuilder(', start);
+  const code = section('  async function openReadyCampaign(result) {', '  async function startCampaignBuilder(');
   const finishes = [], statuses = [], tutorialEvents = [];
   const context = {
     tutorials: { notify: (...args) => tutorialEvents.push(args) },
@@ -384,7 +375,7 @@ for (const navigated of [false, true]) test(`an interrupted opening preserves it
     refreshSelectedCampaign: async () => {},
     friendlyCommandError: (label, error) => `${label}: ${error}`,
   };
-  vm.runInNewContext(source.slice(start, end), context);
+  vm.runInNewContext(code, context);
   await context.openReadyCampaign({ campaign_id: 'saved', dm_session_id: 'dm',
     dm_turn_id: 'turn', dm_attempt_id: 'opening' });
   assert.deepEqual(finishes, ['interrupted']);

@@ -1,15 +1,10 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 const sandbox = {window: {}, document: {addEventListener() {}}};
-const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8')
-  .replace('  // ---- Public API ----',
-    'window.zoneLegendProbe = tacticalZoneLegend; window.zoneStateProbe = tacticalZoneStateClass; // ---- Public API ----');
-vm.runInNewContext(source, sandbox);
-const render = sandbox.window.zoneLegendProbe;
-const stateClass = sandbox.window.zoneStateProbe;
+runFrontend(sandbox, { expose: { zoneLegendQA: ['tacticalZoneLegend', 'tacticalZoneStateClass'] } });
+const render = sandbox.window.zoneLegendQA.tacticalZoneLegend;
+const stateClass = sandbox.window.zoneLegendQA.tacticalZoneStateClass;
 const web = {shape: {kind: 'box'}, display: {label: 'Web', state: 'intact', height_label: '20 ft high'}};
 const burning = {...web, display: {...web.display, state: 'burning'}};
 const cloud = {shape: {kind: 'cylinder'}, display: {label: 'Cloud of Daggers: spherical footprint',

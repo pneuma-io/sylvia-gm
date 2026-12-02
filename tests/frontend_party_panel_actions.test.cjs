@@ -2,9 +2,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
 const path = require('node:path');
 const { webcrypto } = require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function element() {
   const listeners = new Map();
@@ -79,21 +79,15 @@ function harness(playerControl, surface = partySurface()) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `
-    window.partyTest = { state, ensureSessionActivity, panelMarkup, tacticalSelection,
-      renderRulesetPanelProjection, dispatchPanelWindowRequest, applyPanelSelection,
-      refreshPanels: renderRulesetPanels };
-    refreshSelectedCampaign = async () => {};
-    renderRulesetPanels = async () => {};
-  ` + source.slice(insertion);
-  source = ['panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'piece-table.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  vm.runInNewContext(source, context);
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'piece-table.js'],
+    expose: { partyTest: ['state', 'ensureSessionActivity', 'panelMarkup', 'tacticalSelection',
+      'renderRulesetPanelProjection', 'dispatchPanelWindowRequest', 'applyPanelSelection'] },
+    // The real renderRulesetPanels stays reachable as refreshPanels before the stand-in replaces it.
+    inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],
+      ['renderRulesetPanels', 'window.partyTest = { refreshPanels: renderRulesetPanels }; renderRulesetPanels = async () => {};']] });
   const api = context.window.partyTest;
   Object.assign(api.state, {
     activeCampaignId: 'campaign', activeSessionId: 'gm', activeSessionRole: 'dm',

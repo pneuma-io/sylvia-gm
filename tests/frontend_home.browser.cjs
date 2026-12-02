@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 const LONG_NAME = 'The Exceptionally Long-Named Campaign of the Seventeen Lantern Roads Beyond the Glass Marsh';
@@ -41,12 +42,8 @@ async function openHome(browser, viewport, { empty = false } = {}) {
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     const file = path.join(frontend, name);
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
-    let body = fs.readFileSync(file);
-    if (name === 'app.js') body = body.toString()
-      .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', `window.homeTest = { state, wireControls, initSidebarResize,
-        showHome, renderHome, ensureSessionActivity, refreshModelChoices };
-        // ---- Public API ----`);
+    const body = frontendFile(name, { init: false, expose: { homeTest: ['state', 'wireControls', 'initSidebarResize',
+      'showHome', 'renderHome', 'ensureSessionActivity', 'refreshModelChoices'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css')
       ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });

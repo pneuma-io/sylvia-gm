@@ -14,6 +14,7 @@ const repository = path.join(__dirname, '..');
 const frontendDir = path.join(repository, 'src-tauri', 'frontend');
 const read = (name) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
 const rust = fs.readFileSync(path.join(repository, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+const { appParts, appText } = require('./frontend_sources.cjs');
 
 // Python's `_renderer_runtime_text`: the source with explanatory comments removed.
 function runtimeText(name) {
@@ -21,6 +22,9 @@ function runtimeText(name) {
   if (name.endsWith('.html')) return content.replace(/<!--[\s\S]*?-->/g, '');
   return content.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 }
+
+// The page script, its parts in load order, as runtime text.
+const pageRuntimeText = () => appParts().map(runtimeText).join('\n');
 
 // Python's `text.split(start, 1)[1].split(end, 1)[0]`.
 function section(text, start, end) {
@@ -40,12 +44,12 @@ function before(text, first, second) {
   assert.ok(a < b, `${first} must come before ${second}`);
 }
 
-// The renderer as Python's checks load it: `window.SylviaGMFrontend` from app.js in Node.
+// The renderer as Python's checks load it: `window.SylviaGMFrontend` from the page script in Node.
 global.window = global.window || {};
 global.document = global.document || { addEventListener() {} };
-require(path.join(frontendDir, 'app.js'));
+for (const part of appParts()) require(path.join(frontendDir, part));
 const frontend = window.SylviaGMFrontend;
-const appFiles = fs.readdirSync(frontendDir).filter((name) => /^app\./.test(name));
+const appFiles = [...new Set([...fs.readdirSync(frontendDir).filter((name) => /^app\./.test(name)), ...appParts()])];
 
 // ---- safety ----
 
@@ -61,15 +65,15 @@ test('secret patterns are absent from frontend files', () => {
 });
 
 test('the renderer loads no remote content', () => {
-  const visibleTextUrls = {
-    'app.js': ["status.textContent = 'Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance';"],
-  };
+  const visibleTextUrls = [
+    "status.textContent = 'Could not open your browser. Visit https://code.claude.com/docs/en/legal-and-compliance';",
+  ];
+  for (const statement of visibleTextUrls) {
+    assert.equal(appText().split(statement).length - 1, 1, 'reviewed visible-text URL changed in the page script');
+  }
   for (const name of appFiles) {
     let content = read(name);
-    for (const statement of visibleTextUrls[name] || []) {
-      assert.equal(content.split(statement).length - 1, 1, `reviewed visible-text URL changed in ${name}`);
-      content = content.replace(statement, '');
-    }
+    if (appParts().includes(name)) for (const statement of visibleTextUrls) content = content.replace(statement, '');
     content = content.toLowerCase();
     for (const scheme of ['http://', 'https://', 'ws://', 'wss://']) {
       assert.ok(!content.includes(scheme), `unreviewed remote address in ${name}`);
@@ -85,12 +89,12 @@ test('the renderer loads no remote content', () => {
 
 test('controls do not depend on inline handlers', () => {
   assert.equal(/\bon[a-z]+\s*=/i.test(read('app.html')), false);
-  assert.equal(/<[a-z][^>]*\s+on[a-z]+\s*=/i.test(runtimeText('app.js')), false);
+  assert.equal(/<[a-z][^>]*\s+on[a-z]+\s*=/i.test(pageRuntimeText()), false);
 });
 
 test('provider settings are owner controlled and never persisted in browser storage', () => {
   const html = read('app.html');
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   for (const control of ['provider-endpoint', 'provider-credential', 'provider-model-id', 'discover-provider-models-btn',
     'save-provider-btn', 'configured-provider-list']) {
     assert.ok(html.includes(`id="${control}"`), control);
@@ -177,7 +181,7 @@ test('skill check cards handle mismatch, missing rolls and untrusted text', () =
 });
 
 test('ruleset result cards use the safe projected operation details', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
   const presentation = section(js, 'function toolPresentation(content)', 'function renderProjection');
   assert.ok(dmRender.includes('...projectedPayload'));
@@ -189,7 +193,7 @@ test('ruleset result cards use the safe projected operation details', () => {
 });
 
 test('the GM tool loop is grouped into one spoiler-safe activity card', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
   for (const text of ["content.kind === 'gm_turn_activity'", 'Starting scene prepared', 'Turn resolved',
     'Private GM notes remain hidden', 'Ruleset outcomes appear separately']) {
@@ -235,20 +239,20 @@ test('no D&D or TTRPG assumptions in the frontend', () => {
 });
 
 test('the renderer generates no client-side truth', () => {
-  const js = read('app.js');
+  const js = appText();
   for (const text of ['Math.random', 'expected_revision: 0', "package_id: ''", "tool_name: ''", 'owner-local']) {
     assert.ok(!js.includes(text), text);
   }
 });
 
 test('the renderer never retries automatically', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   assert.ok(js.includes('retry'));
   assert.equal(/set(?:timeout|interval)\s*\(\s*(?:\(\)\s*=>\s*)?retry\b/i.test(js), false);
 });
 
 test('a new campaign remains available without a configured model', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const refresh = section(js, 'async function refreshModelChoices()', 'function chatModelModeLabel()');
   assert.ok(refresh.includes('deterministicCampaignButtons'));
   assert.ok(refresh.includes("$('home-new-campaign-btn')"));
@@ -284,7 +288,7 @@ test('current product surfaces reject the retired identity', () => {
 
 test('the frontend presents Sylvia without a Pneuma co-brand', () => {
   const html = read('app.html');
-  const js = read('app.js');
+  const js = appText();
   assert.ok(html.includes('Sylvia GM'));
   assert.ok(html.includes('src="assets/sylvia-portrait.png" alt=""'));
   assert.ok(html.includes('<span class="portrait-label">Sylvia</span>'));
@@ -314,7 +318,7 @@ test('talk markdown normalizes common LaTeX arrows', () => {
 });
 
 test('a campaign index failure is not rendered as an empty library', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const refresh = section(js, 'async function refreshCampaignIndex()', 'function panelLayout()');
   const rail = section(js, 'function renderHome()', 'function renderBuilderChatRail()');
   assert.ok(refresh.includes('campaignIndexStatus'));
@@ -328,7 +332,7 @@ test('a campaign index failure is not rendered as an empty library', () => {
 });
 
 test('the turn lifecycle keeps send locked until terminal or recovery', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const submit = section(js, 'async function submitInput(text,', 'function startProjectionPolling');
   const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
   const retryCard = section(js, "if (kind === 'retry')", "return '';");
@@ -344,7 +348,7 @@ test('the turn lifecycle keeps send locked until terminal or recovery', () => {
 });
 
 test('campaign confirmation and handoff are single flight', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const confirmation = section(js, 'async function beginConstruction()', 'async function finalizeSelectedConstruction');
   const handoff = section(js, 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
   assert.ok(js.includes('campaignConfirmationPending: false'));
@@ -360,7 +364,7 @@ test('campaign confirmation and handoff are single flight', () => {
 });
 
 test('streaming polls the authoritative projection only while pending', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   for (const text of ['startProjectionPolling', 'stopProjectionPolling', 'player_projection', 'context.provisional']) {
     assert.ok(js.includes(text), text);
   }
@@ -373,12 +377,12 @@ test('streaming polls the authoritative projection only while pending', () => {
 });
 
 test('the periodic index refresh does not starve stream heartbeats', () => {
-  const periodic = section(runtimeText('app.js'), 'async function init()', 'function wireControls()');
+  const periodic = section(pageRuntimeText(), 'async function init()', 'function wireControls()');
   before(periodic, 'if (anySessionIsWorking()) return;', 'void refreshNavigationIndexes();');
 });
 
 test('periodic navigation refreshes never overlap', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const periodic = section(js, 'async function init()', 'function wireControls()');
   const refresh = section(js, 'async function refreshNavigationIndexes()', 'function renderBuilderChatRail()');
   assert.ok(periodic.includes('}, 15000);'));
@@ -389,14 +393,14 @@ test('periodic navigation refreshes never overlap', () => {
 });
 
 test('panel actions use a fresh authoritative revision', () => {
-  const handler = section(runtimeText('app.js'), "container.querySelectorAll('[data-panel-action-id]')",
+  const handler = section(pageRuntimeText(), "container.querySelectorAll('[data-panel-action-id]')",
     "container.querySelectorAll('[data-panel-size-id]')");
   assert.ok(handler.includes('expected_revision: actionSnapshot.revision'));
   before(handler, 'await state.bridge.snapshot(campaignId)', 'await state.bridge.execute_panel_action(');
 });
 
 test('projection polling preserves the stable chronology DOM and scroll', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const helper = section(js, 'function updateChronology(', 'async function renderBuilderSession(');
   for (const text of ['container.innerHTML === html', 'container.scrollHeight - container.scrollTop - container.clientHeight',
     'container.scrollTop = container.scrollHeight', 'story-card.expanded', 'data-chronology-key']) {
@@ -468,7 +472,7 @@ test('skill check cards do not infer rejected or missing results', () => {
 });
 
 test('a blank opening and an opening retry use specific recoverable states', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const dmRender = section(js, 'async function renderDMSession(campaignId,', 'async function renderPlayerProjection');
   const retryCard = section(js, "if (kind === 'retry')", "return '';");
   assert.ok(dmRender.includes('Game Master is opening the campaign'));
@@ -479,7 +483,7 @@ test('a blank opening and an opening retry use specific recoverable states', () 
 });
 
 test('a committed handoff reports an opening interruption, not a start failure', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   const start = section(js, 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
   assert.ok(js.includes('let handoffCommitted = false;'));
   assert.ok(js.includes('handoffCommitted = true;'));
@@ -489,14 +493,14 @@ test('a committed handoff reports an opening interruption, not a start failure',
 });
 
 test('a preflight rejection keeps the ready interview visible', () => {
-  const start = section(runtimeText('app.js'), 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
+  const start = section(pageRuntimeText(), 'async function finalizeSelectedConstruction', 'function selectedIndexEntry');
   const failure = start.slice(start.lastIndexOf('} catch (e) {') + '} catch (e) {'.length);
   assert.ok(start.includes('} catch (e) {'));
   before(failure, 'if (handoffCommitted && selectedActivityMatches(openingActivity)) {', 'await refreshSelectedCampaign()');
 });
 
 test('navigation restores the guided interview before clearing the chronology', () => {
-  const js = read('app.js');
+  const js = appText();
   const showHome = section(js, 'function showHome()', 'function ');
   const openCampaign = section(js, 'async function openCampaign', 'function updateLifecycleControls');
   assert.ok(showHome.includes('hideConstructionPanel(false);'));
@@ -513,7 +517,7 @@ test('a guided campaign resume selects the highest construction revision', () =>
 });
 
 test('session submission maps internal fields to Tauri arguments', () => {
-  const bridge = section(runtimeText('app.js'), 'submit_session_input: (command) =>', 'ingest_builder_sources:');
+  const bridge = section(pageRuntimeText(), 'submit_session_input: (command) =>', 'ingest_builder_sources:');
   assert.ok(bridge.includes("invoke('submit_session_input', {"));
   for (const [tauriName, internalName] of [['sessionId', 'session_id'], ['turnId', 'turn_id'], ['attemptId', 'attempt_id'],
     ['messageId', 'message_id'], ['userText', 'user_text'], ['allowPublicWeb', 'allow_public_web']]) {
@@ -526,7 +530,7 @@ test('session submission maps internal fields to Tauri arguments', () => {
 });
 
 test('a durable mechanics choice is owner projected and explicitly resolved', () => {
-  const js = runtimeText('app.js');
+  const js = pageRuntimeText();
   for (const text of ["invoke('resolve_mechanics_choice'", "kind === 'mechanics_choice'",
     'data-action="resolve-mechanics-choice"', 'wireMechanicsChoiceControls(container)']) {
     assert.ok(js.includes(text), text);

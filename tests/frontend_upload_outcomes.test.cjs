@@ -2,6 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 // Run the actual app callers over the browser bridge, including their catch wrappers.
 function harness(mode) {
@@ -24,16 +25,16 @@ function harness(mode) {
       }};
     }};
   vm.runInNewContext(fs.readFileSync(require.resolve('../src-tauri/frontend/webui-bridge.js'), 'utf8'), context);
-  let app = fs.readFileSync(require.resolve('../src-tauri/frontend/app.js'), 'utf8');
-  app = app.replace('  // ---- Public API ----', `
-    window.uploadQA = {state, attachBuilderSources, installSelectedPackage, recoverCampaignFile};
-    selectedSessionIsWorking = () => false;
-    selectedActivity = () => ({}); selectedActivityMatches = () => true;
-    setInlineStatus = selectedStatus = (...args) => window.statuses.push(args.at(-1));
-    setPackageInstallStatus = setCampaignDataStatus = value => window.statuses.push(value);
-    // ---- Public API ----`);
   context.window.statuses = statuses;
-  vm.runInNewContext(app, context);
+  runFrontend(context, {
+    expose: {uploadQA: ['state', 'attachBuilderSources', 'installSelectedPackage', 'recoverCampaignFile']},
+    inject: [['selectedSessionIsWorking', 'selectedSessionIsWorking = () => false;'],
+      ['selectedActivity', 'selectedActivity = () => ({});'], ['selectedActivityMatches', 'selectedActivityMatches = () => true;'],
+      ['setInlineStatus', 'setInlineStatus = (...args) => window.statuses.push(args.at(-1));'],
+      ['selectedStatus', 'selectedStatus = (...args) => window.statuses.push(args.at(-1));'],
+      ['setPackageInstallStatus', 'setPackageInstallStatus = value => window.statuses.push(value);'],
+      ['setCampaignDataStatus', 'setCampaignDataStatus = value => window.statuses.push(value);']],
+  });
   const api = context.window.uploadQA;
   Object.assign(api.state, {activeSessionRole: 'builder', activeSessionId: 'synthetic', bridge: {
     ingest_builder_sources: () => context.window.__sylviaBrowserInvoke('ingest_builder_sources'),

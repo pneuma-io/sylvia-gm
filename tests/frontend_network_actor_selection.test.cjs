@@ -1,10 +1,8 @@
 // Exercise network actor selection against the real frontend and panel host modules.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
 const { webcrypto } = require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function element() {
   const listeners = new Map();
@@ -65,17 +63,11 @@ function harness(surface = networkSurface()) {
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout, clearTimeout,
   };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `
-    window.networkActorTest = { state, ensureSessionActivity, panelMarkup, networkSelection,
-      renderRulesetPanelProjection, applyPanelSelection, panelActionCheckKey, updateModelSwitchButtons };
-    refreshSelectedCampaign = async () => {};
-    renderRulesetPanels = async () => {};
-  ` + source.slice(insertion);
-  source = ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
-  vm.runInNewContext(source, context);
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'],
+    expose: { networkActorTest: ['state', 'ensureSessionActivity', 'panelMarkup', 'networkSelection',
+      'renderRulesetPanelProjection', 'applyPanelSelection', 'panelActionCheckKey', 'updateModelSwitchButtons'] },
+    inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],
+      ['renderRulesetPanels', 'renderRulesetPanels = async () => {};']] });
 
   const api = context.window.networkActorTest;
   Object.assign(api.state, {

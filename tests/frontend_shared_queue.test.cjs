@@ -1,25 +1,21 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const path=require('node:path');
 const {webcrypto}=require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 const root=process.env.SYLVIA_QA_SOURCE||path.join(__dirname,'..');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const defer=()=>{let resolve;const promise=new Promise(done=>resolve=done);return {promise,resolve};};
 function harness(){
   const ctx={window:{},crypto:webcrypto,document:{addEventListener(){},getElementById:()=>({textContent:'',hidden:false})},
     localStorage:{getItem:()=>null},console,setTimeout,clearTimeout};
-  let source=fs.readFileSync(path.join(root,'src-tauri/frontend/app.js'),'utf8');
-  source=source.replace('  // ---- Public API ----',`
-    window.defaultQueueQA={state,ensureSessionActivity,sequenceMarkup,sequenceModeActive,
-      appendQueuedAction:typeof appendQueuedAction==='function'?appendQueuedAction:null,
-      flushQueuedActions:typeof flushQueuedActions==='function'?flushQueuedActions:null,
-      editQueuedActions:typeof editQueuedActions==='function'?editQueuedActions:null,
-      dispatchPanelWindowRequest,wireSequence,queueView,queueResponseAction,queueProjection,nativePanelProjection,queueOperation,panelWindowBridge};
-    renderRulesetPanels=async()=>{};refreshSelectedCampaign=async()=>{};
-    submitInput=async(text,options)=>{window.responses.push({text,options});window.onNarration?.();};
-    refreshQueuePresentation=()=>window.queuePresentations.push(queueProjection({campaign_id:'campaign',revision:3,surfaces:[]}).surfaces.at(-1).data.busy);
-    // ---- Public API ----`);
-  ctx.window.responses=[];ctx.window.queuePresentations=[];vm.runInNewContext(source,ctx);
+  ctx.window.responses=[];ctx.window.queuePresentations=[];
+  runFrontend(ctx,{expose:{defaultQueueQA:['state','ensureSessionActivity','sequenceMarkup','sequenceModeActive',
+    'appendQueuedAction','flushQueuedActions','editQueuedActions','dispatchPanelWindowRequest','wireSequence','queueView',
+    'queueResponseAction','queueProjection','nativePanelProjection','queueOperation','panelWindowBridge']},
+  inject:[['renderRulesetPanels','renderRulesetPanels=async()=>{};'],['refreshSelectedCampaign','refreshSelectedCampaign=async()=>{};'],
+    ['submitInput','submitInput=async(text,options)=>{window.responses.push({text,options});window.onNarration?.();};'],
+    ['refreshQueuePresentation','refreshQueuePresentation=()=>window.queuePresentations.push(queueProjection({campaign_id:\'campaign\',revision:3,surfaces:[]}).surfaces.at(-1).data.busy);']]});
   const api=ctx.window.defaultQueueQA,reads=[],compositions=[],executions=[];
   let saved=null,revision=3;
   Object.assign(api.state,{activeCampaignId:'campaign',activeSessionId:'gm',activeSessionRole:'dm',

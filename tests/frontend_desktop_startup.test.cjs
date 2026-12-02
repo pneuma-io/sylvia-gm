@@ -3,16 +3,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { section } = require('./frontend_sources.cjs');
 
 // Run the real composer initialization with only its external UI/owner dependencies replaced.
-const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-const start = source.indexOf('  async function init() {');
-const end = source.indexOf('\n  // Restore presentation', start);
-assert.ok(start > 0 && end > start);
-const initialize = source.slice(start, end);
-const restoreStart = source.indexOf('  async function restoreUpdateView(');
-const restoreEnd = source.indexOf('\n  function wireControls()', restoreStart);
-const restoration = source.slice(restoreStart, restoreEnd);
+const initialize = section('  async function init() {', '\n  // Restore presentation');
+const restoration = section('  async function restoreUpdateView(', '\n  function wireControls()');
 
 function fixture(startup, confirmation = { status: 'confirmed' }) {
   const calls = [], nodes = new Map();

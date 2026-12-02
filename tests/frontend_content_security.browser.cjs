@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const csp = JSON.parse(fs.readFileSync(path.resolve(frontend, '../tauri.conf.json'), 'utf8')).app.security.csp;
 const hostile = `"'><img src="https://unexpected.test/probe" onerror="window.executed=true"><svg onload="window.executed=true"><script>window.executed=true</script>`;
@@ -19,15 +20,12 @@ async function shell(browser, pageName, withPolicy) {
     const url = new URL(route.request().url());
     if (url.origin !== 'https://sylvia-security.test') return route.abort();
     const name = url.pathname.slice(1);
-    if (!['app.html', 'panel.html', 'audit.html', 'app.js', 'audit.js', 'app.css', 'audit.css',
+    if (!['app.html', 'panel.html', 'audit.html', ...APP_PARTS, 'audit.js', 'app.css', 'audit.css',
       'panel-host.js', 'panel-workspace.js', 'shot-playback.js', 'campaign-plan-browser.js',
       'assets/sylvia-portrait.png'].includes(name)) return route.abort();
-    let body = fs.readFileSync(path.join(frontend, name));
-    if (name === 'app.js') body = body.toString().replace(
-      "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', `window.securityTest = { state, renderNarrationMarkdown,
-        rulesetCardMarkup, panelMarkup, renderProviderValidation, renderAdminAuditTraces,
-        renderConfiguredProviders, setInlineStatus }; // ---- Public API ----`);
+    const body = frontendFile(name, { init: false, expose: { securityTest: ['state', 'renderNarrationMarkdown',
+      'rulesetCardMarkup', 'panelMarkup', 'renderProviderValidation', 'renderAdminAuditTraces',
+      'renderConfiguredProviders', 'setInlineStatus'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html',
       headers: withPolicy ? { 'Content-Security-Policy': csp } : {} });

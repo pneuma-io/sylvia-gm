@@ -1,10 +1,8 @@
 // Exercise saved result-card controls against the real frontend module.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
 const { webcrypto } = require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function element() {
   const listeners = new Map();
@@ -34,22 +32,14 @@ function harness({ confirmationRequired = true } = {}) {
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     URL,
   };
-  let source = fs.readFileSync(
-    path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'
-  );
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `
-    window.resultCardTest = { state, ensureSessionActivity, wireResultCardActions,
-      rulesetCardMarkup, toolPresentation };
-    refreshSelectedCampaign = async () => {};
-    renderPlayerProjection = async () => {};
-  ` + source.slice(insertion);
-  source = ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  vm.runInNewContext(source, context);
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'],
+    expose: { resultCardTest: ['state', 'ensureSessionActivity', 'wireResultCardActions',
+      'rulesetCardMarkup', 'toolPresentation'] },
+    inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],
+      ['renderPlayerProjection', 'renderPlayerProjection = async () => {};']] });
   const api = context.window.resultCardTest;
   Object.assign(api.state, {
     activeCampaignId: 'campaign', activeSessionId: 'gm', activeSessionRole: 'dm',

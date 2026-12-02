@@ -79,10 +79,8 @@ function renderer(bus, id, state, storage, context, options = {}) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8'), sandbox);
   }
   if (options.frontendTheme) {
-    const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8')
-      .replace('  // ---- Public API ----', `window.themeTest = { state, setTheme,
-        bindHost(value) { panelHost = value; } }; // ---- Public API ----`);
-    vm.runInNewContext(source, sandbox);
+    runFrontend(sandbox, { expose: { themeTest: ['state', 'setTheme'] },
+      inject: [['panelHost', 'window.themeTest = { bindHost(value) { panelHost = value; } };']] });
     Object.assign(sandbox.window.themeTest.state, state);
     state = sandbox.window.themeTest.state;
   }
@@ -197,6 +195,7 @@ function burstRecord(revision = 3) {
 
 
 const { createStore } = require('../src-tauri/frontend/panel-workspace.js');
+const { runFrontend } = require('./frontend_sources.cjs');
 const copy = value => JSON.parse(JSON.stringify(value));
 const panels = tree => !tree ? [] : tree.kind === 'tabs' ? Array.from(tree.panels)
   : [...panels(tree.first), ...panels(tree.second)];

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 test('Settings report previews exact text, cancels, saves, and keeps Full Audit separate', async () => {
@@ -19,15 +20,12 @@ test('Settings report previews exact text, cancels, saves, and keeps Full Audit 
         return route.abort();
       }
       const name = url.pathname.slice(1) || 'app.html';
-      if (!['app.html', 'app.css', 'app.js', 'support-report.js', 'local-diagnostics.js', 'panel-workspace.js',
+      if (!['app.html', 'app.css', ...APP_PARTS, 'support-report.js', 'local-diagnostics.js', 'panel-workspace.js',
         'shot-playback.js', 'panel-host.js', 'tile-faces.js', 'tile-table.js', 'piece-table.js',
         'campaign-plan-browser.js', 'dictation.js', 'tile-table.css'].includes(name)) return route.abort();
-      let body = fs.readFileSync(path.join(frontend, name));
-      if (name === 'app.js') body = body.toString().replace(
-        "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----', `window.reportTest = { state, wireControls, openSettings,
-          connectReport() { localSupportReport = window.SylviaSupportReport.init(state.bridge); } };
-          // ---- Public API ----`);
+      const body = frontendFile(name, { init: false, expose: { reportTest: ['state', 'wireControls', 'openSettings'] },
+        inject: [['localSupportReport',
+          'window.reportTest = { connectReport() { localSupportReport = window.SylviaSupportReport.init(state.bridge); } };']] });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
         name.endsWith('.css') ? 'text/css' : 'text/html' });
     });

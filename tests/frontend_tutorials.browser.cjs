@@ -6,6 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const { lessons, mainLessons, expressions } = require('../src-tauri/frontend/tutorials.js');
+const { frontendFile } = require('./frontend_sources.cjs');
 
 test('every lesson expression resolves to preserved, explicitly packaged artwork', () => {
   const inventory = JSON.parse(fs.readFileSync(path.join(frontend, '../webui-data-files.json'), 'utf8'));
@@ -41,11 +42,9 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     const file = path.resolve(frontend, name);
     if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
-    let body = fs.readFileSync(file);
-    if (name === 'app.js') body = body.toString().replace(
-      "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', 'window.tutorialTest = { state, wireControls, showHome, showSessionView, ensureSessionActivity, openSettings, ' +
-        'showSettingsTab, refreshSessionInputAdmission, controller: () => tutorials }; \n  // ---- Public API ----');
+    const body = frontendFile(name, { init: false, expose: { tutorialTest: ['state', 'wireControls', 'showHome', 'showSessionView',
+      'ensureSessionActivity', 'openSettings', 'showSettingsTab', 'refreshSessionInputAdmission'] },
+      inject: [['tutorials', 'window.tutorialTest = { controller: () => tutorials };']] });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });

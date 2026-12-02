@@ -3,16 +3,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-character-selection.json')));
 
 function load({ sequence = true } = {}) {
   const context = { window: {}, document: { addEventListener() {} } };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  source = source.replace('  // ---- Public API ----',
-    'window.weaponQA={state,renderCharacterPanel,weaponReloadPlan,weaponRigMarkup,rigWeaponSnapshot,rigManipulations,rigPhasePlan};\n  // ---- Public API ----');
-  vm.runInNewContext(source, context);
+  runFrontend(context, { expose: { weaponQA: ['state', 'renderCharacterPanel', 'weaponReloadPlan', 'weaponRigMarkup',
+    'rigWeaponSnapshot', 'rigManipulations', 'rigPhasePlan'] } });
   const api = context.window.weaponQA;
   api.state.activeSessionRole = 'dm';
   if (sequence) api.state.bridge = { compose_action_sequence() {}, action_sequence() {} };

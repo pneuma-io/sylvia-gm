@@ -1,9 +1,9 @@
 // Real child HTML/JS startup and projection rendering with a synthetic native event transport.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 async function withPanel(failStartup, check, renderer = 'party') {
@@ -14,8 +14,8 @@ async function withPanel(failStartup, check, renderer = 'party') {
     page.on('pageerror', error => errors.push(error.stack));
     await page.route('https://sylvia-panel.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
-      if (!['panel.html', 'app.css', 'app.js', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'piece-table.js'].includes(name)) return route.abort();
-      await route.fulfill({ body: fs.readFileSync(path.join(frontend, name)),
+      if (!['panel.html', 'app.css', ...APP_PARTS, 'panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'piece-table.js'].includes(name)) return route.abort();
+      await route.fulfill({ body: frontendFile(name),
         contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html' });
     });
     await page.addInitScript(({failStartup, renderer}) => {

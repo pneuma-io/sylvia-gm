@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 for (const width of [1280, 640]) for (const paged of [false, true]) {
@@ -20,10 +21,8 @@ for (const width of [1280, 640]) for (const paged of [false, true]) {
         const file = path.resolve(frontend, name);
         if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
         let body = fs.readFileSync(file);
-        if (name === 'app.js') body = body.toString().replace(
-          "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-          .replace('  // ---- Public API ----',
-            'window.questionQA = { state, renderBuilderHistory, renderBuilderSession, ensureSessionActivity };\n  // ---- Public API ----');
+        if (APP_PARTS.includes(name)) body = frontendFile(name, { init: false, expose: {
+          questionQA: ['state', 'renderBuilderHistory', 'renderBuilderSession', 'ensureSessionActivity'] } });
         await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
           name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
       });

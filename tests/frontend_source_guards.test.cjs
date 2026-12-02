@@ -10,9 +10,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { appText } = require('./frontend_sources.cjs');
 
 const frontend = path.join(__dirname, '../src-tauri/frontend');
-const script = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
+const script = appText();
 
 // Python's text.split(start, 1)[1].split(end, 1)[0].
 function between(text, start, end) {

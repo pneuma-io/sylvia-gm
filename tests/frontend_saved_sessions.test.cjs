@@ -2,9 +2,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const path = require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function deferred() {
   let resolve, reject;
@@ -149,31 +149,27 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     clearTimeout: (id) => timers.delete(id),
     requestAnimationFrame() {}, cancelAnimationFrame() {},
   };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  // Expose existing private entry points for the test, without changing their implementation.
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `  window.sessionTest = {
-    state, openBuilderChat, openCampaign, openReadyCampaign, showHome, refreshSelectedCampaign, submitInput, stop, retry, reconnect,
-    initDictation, getDictation: () => dictation, createHostBridge,
-    signalActiveStreamDisconnect, restoreDisconnectedStream, renderBuilderSession,
-    renderDMSession, ensureSessionActivity, finalizeSelectedConstruction, renameBuilderChat,
-    deleteBuilderChat, setBuilderArchived, setCampaignArchived, renderHome, renderBuilderChatRail,
-    deleteReusableLibraryEntry, respondToPlayerAction, openBuilderMode,
-    showSettingsTab, closeSettings, updateChatGPTConnection, selectChatGPTModel,
-    refreshAdminAudit, exportAdminAudit, selectDiscoveredProviderModel, exportSelectedCampaign,
-    toggleAdminAudit, copyVisibleAdminAudit,
-    setSidebarCollapsed, initSidebarResize, wireControls, savePanelLayout,
-    saveSelectedProvider,
-    renderSessionModelState, renderReasoningPicker, switchSessionReasoning, switchSelectedSessionModel,
-    wireBuilderQuestionForms: typeof wireBuilderQuestionForms === 'function'
-      ? wireBuilderQuestionForms : null,
-  };\n` + source.slice(insertion);
-  source = ['dictation.js', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  vm.runInNewContext(source, context, { filename: 'app.js' });
+  // Expose existing private entry points for the test, without changing their implementation.
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js', 'dictation.js'],
+    inject: [['dictation', 'window.sessionTest = { getDictation: () => dictation };']],
+    expose: { sessionTest: [
+      'state', 'openBuilderChat', 'openCampaign', 'openReadyCampaign', 'showHome', 'refreshSelectedCampaign', 'submitInput',
+      'stop', 'retry', 'reconnect', 'initDictation', 'createHostBridge',
+      'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
+      'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
+      'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'renderHome', 'renderBuilderChatRail',
+      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'openBuilderMode',
+      'showSettingsTab', 'closeSettings', 'updateChatGPTConnection', 'selectChatGPTModel',
+      'refreshAdminAudit', 'exportAdminAudit', 'selectDiscoveredProviderModel', 'exportSelectedCampaign',
+      'toggleAdminAudit', 'copyVisibleAdminAudit',
+      'setSidebarCollapsed', 'initSidebarResize', 'wireControls', 'savePanelLayout',
+      'saveSelectedProvider',
+      'renderSessionModelState', 'renderReasoningPicker', 'switchSessionReasoning', 'switchSelectedSessionModel',
+      'wireBuilderQuestionForms',
+    ] } });
   const api = context.window.sessionTest;
   api.state.campaignIndexStatus = 'ready';
   api.state.builderChats = ['a', 'b'].map((id) => ({

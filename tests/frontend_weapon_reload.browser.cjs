@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-character-selection.json')));
 
@@ -20,10 +21,8 @@ test('Reload queues the planned declared steps once and keeps the granular actio
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
       const file = path.join(frontend, name);
       if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
-      let body = fs.readFileSync(file);
-      if (name === 'app.js') body = body.toString()
-        .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----', 'window.reloadQA = { state, renderRulesetPanelProjection, ensureSessionActivity }; // ---- Public API ----');
+      const body = frontendFile(name, { init: false,
+        expose: { reloadQA: ['state', 'renderRulesetPanelProjection', 'ensureSessionActivity'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
         : name.endsWith('.png') ? 'image/png' : 'text/html' });
     });

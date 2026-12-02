@@ -1,24 +1,19 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const path=require('node:path');
 const {webcrypto}=require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 const root=process.env.SYLVIA_QA_SOURCE||path.join(__dirname,'..');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const defer=()=>{let resolve;const promise=new Promise(done=>resolve=done);return {promise,resolve};};
 function harness(){
   const ctx={window:{},crypto:webcrypto,document:{addEventListener(){},getElementById:()=>({textContent:'',hidden:false})},
     localStorage:{getItem:()=>null},console,setTimeout,clearTimeout};
-  let source=fs.readFileSync(path.join(root,'src-tauri/frontend/app.js'),'utf8');
-  source=source.replace('  // ---- Public API ----',`
-    window.defaultQueueQA={state,ensureSessionActivity,sequenceMarkup,sequenceModeActive,
-      appendQueuedAction:typeof appendQueuedAction==='function'?appendQueuedAction:null,
-      flushQueuedActions:typeof flushQueuedActions==='function'?flushQueuedActions:null,
-      editQueuedActions:typeof editQueuedActions==='function'?editQueuedActions:null,
-      dispatchPanelWindowRequest,wireSequence};
-    renderRulesetPanels=async()=>{};refreshSelectedCampaign=async()=>{};
-    submitInput=async(text,options)=>window.responses.push({text,options});
-    // ---- Public API ----`);
-  ctx.window.responses=[];vm.runInNewContext(source,ctx);
+  ctx.window.responses=[];
+  runFrontend(ctx,{expose:{defaultQueueQA:['state','ensureSessionActivity','sequenceMarkup','sequenceModeActive',
+    'appendQueuedAction','flushQueuedActions','editQueuedActions','dispatchPanelWindowRequest','wireSequence']},
+  inject:[['renderRulesetPanels','renderRulesetPanels=async()=>{};'],['refreshSelectedCampaign','refreshSelectedCampaign=async()=>{};'],
+    ['submitInput','submitInput=async(text,options)=>window.responses.push({text,options});']]});
   const api=ctx.window.defaultQueueQA,reads=[],compositions=[],executions=[];
   let saved=null,revision=3;
   Object.assign(api.state,{activeCampaignId:'campaign',activeSessionId:'gm',activeSessionRole:'dm',

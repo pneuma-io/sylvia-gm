@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function deferred() {
   let resolve;
@@ -196,28 +196,23 @@ function harness(stepIds = ['participants'], storage = null) {
     console, setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {},
     requestAnimationFrame: () => 1,
   };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `  window.partyTest = {
-    state, createHostBridge, refreshCampaignPartyOptions, campaignPartyOptionsReady,
-    campaignPartySelectionProblem, updateCampaignPartyActionAvailability,
-    showConstructionPanel, toolPresentation, toolResultMarkup, wireBuilderResultActions,
-    usesBundledCampaignSetup,
-    advanceConstructionInterview, loadContribution, exportSelectedCampaignPlan,
-    constructionStepAnswer, showConstructionStepId, currentConstructionStepId,
-    activeConstructionStepIds, wireControls, refreshRulesetBrowser,
-    resumeGuidedCampaignDraft, updateConstructionPlans, renderBuilderSession,
-    finalizeSelectedConstruction,
-    restoreConstructionAnswer, hideConstructionPanel,
-    startCampaignBuilder, refreshCampaignIndex, showHome,
-    renderCharacterProfiles, updateCharacterProfileControls, adaptSelectedCharacterProfile,
-  };\n` + source.slice(insertion);
-  source = ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  vm.runInNewContext(source, context, { filename: 'app.js' });
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'], expose: { partyTest: [
+    'state', 'createHostBridge', 'refreshCampaignPartyOptions', 'campaignPartyOptionsReady',
+    'campaignPartySelectionProblem', 'updateCampaignPartyActionAvailability',
+    'showConstructionPanel', 'toolPresentation', 'toolResultMarkup', 'wireBuilderResultActions',
+    'usesBundledCampaignSetup',
+    'advanceConstructionInterview', 'loadContribution', 'exportSelectedCampaignPlan',
+    'constructionStepAnswer', 'showConstructionStepId', 'currentConstructionStepId',
+    'activeConstructionStepIds', 'wireControls', 'refreshRulesetBrowser',
+    'resumeGuidedCampaignDraft', 'updateConstructionPlans', 'renderBuilderSession',
+    'finalizeSelectedConstruction',
+    'restoreConstructionAnswer', 'hideConstructionPanel',
+    'startCampaignBuilder', 'refreshCampaignIndex', 'showHome',
+    'renderCharacterProfiles', 'updateCharacterProfileControls', 'adaptSelectedCharacterProfile',
+  ] } });
   const api = context.window.partyTest;
   api.state.view = 'session';
   api.state.activeCampaignId = 'campaign-a';

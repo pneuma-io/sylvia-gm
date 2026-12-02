@@ -1,8 +1,8 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 test('negative-bounds empty maps focus arriving bodies and preserve user camera through refresh and reopen', {timeout: 45000}, async () => {
@@ -12,10 +12,8 @@ test('negative-bounds empty maps focus arriving bodies and preserve user camera 
     const page = await browser.newPage({viewport: {width: 1440, height: 1100}});
     await page.route('https://sylvia-map-focus.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html','app.js','app.css','panel-host.js','panel-workspace.js','shot-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
-      let body = fs.readFileSync(path.join(frontend, name));
-      if (name === 'app.js') body = body.toString().replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----', 'window.mapFocusTest={state,renderRulesetPanelProjection};\n  // ---- Public API ----');
+      if (!['app.html',...APP_PARTS,'app.css','panel-host.js','panel-workspace.js','shot-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
+      const body = frontendFile(name, {init: false, expose: {mapFocusTest: ['state', 'renderRulesetPanelProjection']}});
       await route.fulfill({body,contentType: name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
     });
     const load = async (populated) => {
@@ -65,10 +63,8 @@ test(`zoom preserves the chosen world centre and visible bodies (${renderer})`, 
     const page = await browser.newPage({viewport: {width: 1402, height: 932}});
     await page.route('https://sylvia-map-zoom.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html','app.js','app.css','panel-host.js','panel-workspace.js','shot-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
-      let body = fs.readFileSync(path.join(frontend, name));
-      if (name === 'app.js') body = body.toString().replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----', 'window.mapZoomTest={state,renderRulesetPanelProjection};\n  // ---- Public API ----');
+      if (!['app.html',...APP_PARTS,'app.css','panel-host.js','panel-workspace.js','shot-playback.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
+      const body = frontendFile(name, {init: false, expose: {mapZoomTest: ['state', 'renderRulesetPanelProjection']}});
       await route.fulfill({body,contentType: name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
     });
     await page.goto('https://sylvia-map-zoom.test/');

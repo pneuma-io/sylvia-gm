@@ -1,7 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');const path=require('node:path');
+const path=require('node:path');
 const {chromium}=require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend=path.resolve(__dirname,'../src-tauri/frontend');
 for(const renderer of ['coordinate_map','tactical_grid'])for(const [width,height,sidebar]of [[1400,900,700],[960,640,400],[960,480,400]]){
  test(`${renderer}: readiness and toolbar remain separate at ${width}x${height}`,{timeout:30000},async()=>{
@@ -10,9 +11,8 @@ for(const renderer of ['coordinate_map','tactical_grid'])for(const [width,height
    const page=await browser.newPage({viewport:{width,height}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('https://sylvia-header.test/**',async route=>{
     const name=new URL(route.request().url()).pathname.slice(1)||'app.html';
-    if(!['app.html','app.css','app.js','panel-workspace.js','shot-playback.js','panel-host.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
-    let body=fs.readFileSync(path.join(frontend,name));
-    if(name==='app.js')body=body.toString().replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });",'').replace('  // ---- Public API ----','window.headerTest={state,renderRulesetPanelProjection,updateTacticalSelection};\n  // ---- Public API ----');
+    if(!['app.html','app.css',...APP_PARTS,'panel-workspace.js','shot-playback.js','panel-host.js','campaign-plan-browser.js','assets/sylvia-portrait.png'].includes(name))return route.abort();
+    const body=frontendFile(name,{init:false,expose:{headerTest:['state','renderRulesetPanelProjection','updateTacticalSelection']}});
     await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
    });
    await page.goto('https://sylvia-header.test/');

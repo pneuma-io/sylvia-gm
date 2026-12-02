@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function fixture(initial = { format_version: 1, sessions: [] }) {
@@ -136,10 +137,8 @@ test('actual composer hooks preserve newer text and isolate question and accepte
   const sandbox = { window: {}, document: {
     addEventListener() {}, getElementById: id => elements.get(id),
   } };
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  vm.runInNewContext(source.replace('  // ---- Public API ----',
-    'window.draftQA = { state, saveSelectedSessionDraft, restoreSelectedSessionDraft, ' +
-    'clearAcceptedInput, rememberBuilderQuestionControl };\n  // ---- Public API ----'), sandbox);
+  runFrontend(sandbox, { expose: { draftQA: ['state', 'saveSelectedSessionDraft', 'restoreSelectedSessionDraft',
+    'clearAcceptedInput', 'rememberBuilderQuestionControl'] } });
   const qa = sandbox.window.draftQA;
   qa.state.sessionDrafts = f.sessions; qa.state.builderQuestionDrafts = f.questions;
   qa.state.desktopDrafts = f.store; qa.state.activeSessionId = 'dm-a';
