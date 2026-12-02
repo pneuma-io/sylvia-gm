@@ -14,6 +14,7 @@
 //   frontendFile(name, options)     one frontend file's body for a browser route (parts patched)
 //   appText()                       the unpatched page script, for source guards
 //   section(start, end)             unpatched text from `start` up to `end`, within one part
+//   hostSource()                    the desktop host's Rust source, every file under src-tauri/src
 //
 // Options (all optional):
 //   init: false          leave out the DOMContentLoaded line that starts the page
@@ -30,7 +31,7 @@ const vm = require('node:vm');
 
 const FRONTEND = path.resolve(__dirname, '../src-tauri/frontend');
 // The parts of the page script, named here; their order comes from app.html.
-const APP_PARTS = ['app.js'];
+const APP_PARTS = ['host-commands.js', 'app.js'];
 // Each part ends by publishing what it offers after this line.
 const API_MARKER = '  // ---- Public API ----';
 const INIT_LINE = "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });";
@@ -59,6 +60,20 @@ function appParts() {
   if (panel.join('\n') !== order.join('\n')) throw new Error('panel.html must load the page script parts as app.html does');
   if (order[order.length - 1] !== 'app.js') throw new Error('app.js must be the last page script part');
   return order;
+}
+
+// The desktop host's Rust source (src-tauri/src, every file), for checks of what a command does.
+function hostSource() {
+  const files = [];
+  const walk = (folder) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.rs')) files.push(full);
+    }
+  };
+  walk(path.resolve(FRONTEND, '../src'));
+  return files.sort().map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 }
 
 function appText() {
@@ -164,5 +179,5 @@ function frontendFile(name, options) {
 
 module.exports = {
   FRONTEND, APP_PARTS, INIT_LINE, read, scripts, appParts, appText, section, appFiles, appSource, runFrontend,
-  frontendFile,
+  frontendFile, hostSource,
 };

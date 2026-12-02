@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { create } = require('../src-tauri/frontend/ready-campaigns.js');
-const { section, appText } = require('./frontend_sources.cjs');
+const { section, appText, hostSource } = require('./frontend_sources.cjs');
 
 class Node {
   constructor() { this.children = []; this.value = ''; this.events = {}; }
@@ -341,7 +341,7 @@ test('shipped page, bridge and explicit frozen inventory contain the ready path'
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'src-tauri/frontend/app.html'), 'utf8');
   const source = appText();
-  const rust = fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
+  const rust = hostSource();
   const data = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/sidecar-data-files.json'), 'utf8'));
   for (const id of ['home-ready-campaign-btn', 'ready-campaign-dialog', 'ready-campaign-choice',
     'ready-campaign-name', 'ready-campaign-party', 'ready-campaign-start', 'ready-campaign-customize',

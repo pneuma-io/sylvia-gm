@@ -26,7 +26,7 @@ test('large audit can browse older pages, pause, and return to latest with bound
   let total = 8997;
   const loads = [];
   let tick;
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/audit.js'), 'utf8'), {
+  const audit = vm.createContext({
     document: { getElementById: get, createElement: element, createDocumentFragment: element },
     window: {
       setInterval(fn) { tick = fn; },
@@ -37,6 +37,10 @@ test('large audit can browse older pages, pause, and return to latest with bound
       } } },
     },
   });
+  // audit.html loads host-commands.js before audit.js.
+  for (const name of ['host-commands.js', 'audit.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8'), audit);
+  }
   const settle = () => new Promise(resolve => setImmediate(resolve));
   const click = async id => { get(id).handlers.click(); await settle(); };
   await settle();

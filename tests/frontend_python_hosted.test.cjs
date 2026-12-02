@@ -13,8 +13,8 @@ const path = require('node:path');
 const repository = path.join(__dirname, '..');
 const frontendDir = path.join(repository, 'src-tauri', 'frontend');
 const read = (name) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
-const rust = fs.readFileSync(path.join(repository, 'src-tauri', 'src', 'lib.rs'), 'utf8');
-const { appParts, appText } = require('./frontend_sources.cjs');
+const { appParts, appText, hostSource } = require('./frontend_sources.cjs');
+const rust = hostSource();
 
 // Python's `_renderer_runtime_text`: the source with explanatory comments removed.
 function runtimeText(name) {

@@ -97,11 +97,13 @@
   }
   window.SylviaUpdateRecovery = { mount };
   document.addEventListener('DOMContentLoaded', () => {
-    const invoke = window.__TAURI_INTERNALS__?.invoke;
-    if (typeof invoke !== 'function') {
+    const internals = window.__TAURI_INTERNALS__?.invoke;
+    if (typeof internals !== 'function' || !window.SylviaHost) {
       document.getElementById('recovery-status').textContent = 'Open update recovery from the installed or portable Sylvia application.';
       return;
     }
+    // The recovery page reaches the host only through host-commands.js.
+    const invoke = window.SylviaHost.using(internals);
     mount(document.getElementById('update-recovery'), {
       state: () => invoke('desktop_update_recovery_state'),
       recover: (operationId, choice, restartNonce) => invoke('desktop_update_recover', { operationId, choice, restartNonce }),

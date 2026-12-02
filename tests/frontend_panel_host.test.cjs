@@ -75,7 +75,7 @@ function renderer(bus, id, state, storage, context, options = {}) {
     crypto: webcrypto, CSS: {escape: value => String(value)}, Date: { now: () => clock.now },
     setTimeout: options.setTimeout || setTimeout, clearTimeout: options.clearTimeout || clearTimeout,
   };
-  for (const name of ['panel-workspace.js', 'shot-playback.js', 'panel-host.js']) {
+  for (const name of ['host-commands.js', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js']) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8'), sandbox);
   }
   if (options.frontendTheme) {

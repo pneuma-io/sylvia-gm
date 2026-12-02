@@ -10,7 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { appText } = require('./frontend_sources.cjs');
+const { appText, hostSource } = require('./frontend_sources.cjs');
 
 const frontend = path.join(__dirname, '../src-tauri/frontend');
 const script = appText();
@@ -80,7 +80,7 @@ test('a panel action rechecks authority and sends only its declared selection', 
 });
 
 test('the desktop bridge carries the selection with no other route to the data', () => {
-  const rust = fs.readFileSync(path.join(__dirname, '../src-tauri/src/lib.rs'), 'utf8');
+  const rust = hostSource();
   const command = between(rust, 'fn execute_panel_action(', '#[tauri::command]');
   for (const fragment of ['selection: Option<Value>', '"selection": selection', '"session_id": session_id',
     '"execute_panel_action"']) {

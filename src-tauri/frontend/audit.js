@@ -1,7 +1,9 @@
 (() => {
   'use strict';
 
-  const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+  // The audit window reaches the host only through host-commands.js.
+  const tauriInvoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+  const invoke = tauriInvoke && window.SylviaHost.using(tauriInvoke);
   const listen = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.event.listen;
   const records = [];
   let enabled = false;
