@@ -6,10 +6,10 @@
 //! Each function runs on the caller's connection, inside the caller's transaction where it
 //! writes, as Python's do.
 
-use crate::campaigns::named_rows;
+use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, json_error, StoreError, StoreResult};
 use crate::pytext::py_str;
-use crate::store::AuthorityStore;
+use crate::rows::named_rows;
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::pyjson;
@@ -17,7 +17,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::pyops::py_eq;
 
 fn rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 /// One private provider record's identity and content, as `append_record` takes it.

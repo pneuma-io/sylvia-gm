@@ -4,20 +4,20 @@
 //! (`_as_export_failure`, `_run_export_stage`). Writing the archive (`export_campaign`) is
 //! [`crate::export_writer`].
 //!
-//! The fault seam `_export_failure_stage(stage)` is [`crate::store::Faults::export_stage`].
+//! The fault seam `_export_failure_stage(stage)` is [`crate::authority_store::Faults::export_stage`].
 //!
 //! Declared difference: an evidence message's content holding an integer past 64 bits, which
 //! Python reads and rewrites, fails the capture's read here (`docs/rust-port/differences.md`).
 
+use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{
     self, canonical_authority_record, canonical_authority_record_size, checked_archive_ledger, limit,
     CapturedRows, TABLES,
 };
-use crate::campaigns::named_rows;
 use crate::error::{StoreError, StoreResult};
 use crate::pytext::{py_int, py_str};
+use crate::rows::named_rows;
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
-use crate::store::AuthorityStore;
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -360,7 +360,7 @@ fn read_export_rows(
             {
                 let text = match &row["content_json"] {
                     Json::String(text) => text.clone(),
-                    other => crate::campaigns::json_str(other),
+                    other => crate::rows::json_str(other),
                 };
                 let policy = HookPolicy { refuse_duplicates: true, refuse_constants: true };
                 let Ok(read) = pyjson::loads_hooked(&text, policy) else { return Err(read_failed()) };
@@ -571,7 +571,7 @@ impl AuthorityStore {
         ])?;
         let campaign_rows = rows.get("campaigns");
         if campaign_rows.len() != 1 {
-            return Err(crate::actions::rejected("Campaign is unavailable", "command_rejected"));
+            return Err(crate::error::rejected("Campaign is unavailable", "command_rejected"));
         }
         let captured_revision = match &campaign_rows[0]["revision"] {
             Json::Number(number) => number.as_i64(),
@@ -637,17 +637,14 @@ impl AuthorityStore {
             let session_ids: HashSet<String> = rows
                 .get("agent_sessions")
                 .iter()
-                .map(|row| crate::campaigns::json_str(&row["session_id"]))
+                .map(|row| crate::rows::json_str(&row["session_id"]))
                 .collect();
             Some(crate::private_records::encode(&private_rows, &session_ids)?)
         } else {
             None
         };
-        let blob_sha256s = rows
-            .get("package_blobs")
-            .iter()
-            .map(|row| crate::campaigns::json_str(&row["blob_sha256"]))
-            .collect();
+        let blob_sha256s =
+            rows.get("package_blobs").iter().map(|row| crate::rows::json_str(&row["blob_sha256"])).collect();
         Ok(ExportCapture {
             campaign_id: campaign_id.to_owned(),
             captured_revision,

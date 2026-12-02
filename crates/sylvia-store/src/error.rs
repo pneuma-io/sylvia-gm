@@ -36,7 +36,7 @@ pub enum StoreError {
     Other(String),
     /// `_BackupFailure`, a `CommandRejected` with its phase, reason and cleanup codes.
     #[error("Database backup failed")]
-    Backup(crate::backup::BackupFailure),
+    Backup(BackupFailure),
     /// Behaviour the port has not reached yet. Never a Python outcome; it names the pull
     /// request expected to replace it, so a database that needs it is refused rather than
     /// migrated differently.
@@ -120,3 +120,46 @@ impl StoreError {
 
 /// Result alias for store operations.
 pub type StoreResult<T> = Result<T, StoreError>;
+
+/// `CommandRejected(message, code=...)`.
+pub(crate) fn rejected(message: &str, code: &str) -> StoreError {
+    sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()
+}
+
+/// `_BackupFailure`: a path-free failure, `backup_<phase>_<reason>`, with cleanup diagnostics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupFailure {
+    /// The phase that failed.
+    pub phase: String,
+    /// Why.
+    pub reason: String,
+    /// Cleanup failures met while unwinding, in order.
+    pub supplemental_codes: Vec<String>,
+}
+
+impl BackupFailure {
+    pub(crate) fn new(phase: &str, reason: &str) -> Self {
+        Self { phase: phase.to_owned(), reason: reason.to_owned(), supplemental_codes: Vec::new() }
+    }
+
+    /// `backup_<phase>_<reason>`.
+    pub fn code(&self) -> String {
+        format!("backup_{}_{}", self.phase, self.reason)
+    }
+
+    pub(crate) fn with_supplemental<I: IntoIterator<Item = String>>(mut self, codes: I) -> Self {
+        self.supplemental_codes.extend(codes);
+        self
+    }
+
+    /// The owner-facing error: `CommandRejected("Database backup failed", code=...)`.
+    pub fn to_coded(&self) -> CodedError {
+        CodedError::new(self.code(), "Database backup failed").with_error_type("_BackupFailure")
+    }
+}
+
+impl From<BackupFailure> for StoreError {
+    fn from(failure: BackupFailure) -> Self {
+        StoreError::Backup(failure)
+    }
+}

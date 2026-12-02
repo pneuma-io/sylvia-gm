@@ -11,69 +11,20 @@
 //! ported: Campaign File command batches, which Python's `commit_action` takes as an optional
 //! argument; [`CommitAction`] has no field for them yet.
 
-use crate::error::{value_error, StoreError, StoreResult};
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::current_package_ids;
+use crate::error::{rejected, value_error, StoreError, StoreResult};
+use crate::json_text::{dump, load_json, load_payload};
 use crate::pytext::{py_int, py_str};
-use crate::store::AuthorityStore;
+use crate::rows::{named_rows, require_active_campaign, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
-use sylvia_base::pyjson::{dumps, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, ActionReceipt, ActionStatus, CanonicalEventType,
     LifecycleState, MechanicOutcome, TurnStatus, WriterRole,
 };
 use sylvia_domain::state_ownership::owner_matches_package_lock;
-
-/// `_dump`: the canonical stored text (sorted keys, compact, UTF-8).
-pub(crate) fn dump(value: &Json) -> String {
-    dumps(value, Dump::CANONICAL)
-}
-
-/// `_decode_canonical_json`: the stored text must parse, refusing non-standard constants, and
-/// be exactly the canonical text of its value (which also refuses repeated members).
-pub(crate) fn load_json(text: &str) -> StoreResult<Json> {
-    // `_decode_canonical_json`: `json.loads` with `_reject_duplicate_members` and
-    // `_reject_nonstandard_constant`. Text it refuses raises its `JSONDecodeError`; each hook its
-    // own `ValueError`; a number that overflows to infinity fails `owned_json_value`'s
-    // `TypeError`; only text it reads that is not the exact canonical form is the
-    // canonical-representation error.
-    use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
-    let parsed = match loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
-        Ok(hooked) if hooked.non_finite => {
-            return Err(sylvia_domain::DomainError::type_error("Value is not JSON-compatible").into())
-        }
-        Ok(hooked) => hooked.value,
-        Err(HookFailure::Decode(error)) => {
-            return Err(StoreError::Coded(
-                sylvia_base::CodedError::rejected(error.to_string()).with_error_type("JSONDecodeError"),
-            ))
-        }
-        Err(HookFailure::Duplicate(_)) => {
-            return Err(value_error("Canonical JSON object members must be unique"))
-        }
-        Err(HookFailure::Constant(_)) => {
-            return Err(value_error("Canonical JSON constants must be finite and standard"))
-        }
-        Err(HookFailure::Unsupported(error)) => return Err(crate::error::json_error(error)),
-    };
-    if dump(&parsed) != text {
-        return Err(value_error("Stored JSON is not the exact canonical representation"));
-    }
-    Ok(parsed)
-}
-
-/// `_load_payload`: a canonical JSON object.
-pub(crate) fn load_payload(text: &str) -> StoreResult<JsonMap> {
-    match load_json(text)? {
-        Json::Object(map) => Ok(map),
-        _ => Err(StoreError::Other("Stored payload must be a canonical JSON object".into())),
-    }
-}
-
-/// `CommandRejected(message, code=...)`.
-pub(crate) fn rejected(message: &str, code: &str) -> StoreError {
-    sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()
-}
 
 /// One of Python's `AuthorityError` classes, through lane 1's constructor; `code` is the
 /// class's code, checked here so a call site cannot drift from it.
@@ -137,17 +88,6 @@ pub struct IdempotencyHit {
     pub receipt: ActionReceipt,
 }
 
-/// `sqlite_session.require_active_campaign`.
-pub(crate) fn require_active_campaign(connection: &Connection, campaign_id: &str) -> StoreResult<()> {
-    let lifecycle: Option<Value> = connection
-        .query_row("SELECT lifecycle FROM campaigns WHERE campaign_id = ?", [campaign_id], |row| row.get(0))
-        .optional()?;
-    match lifecycle {
-        Some(value) if py_str(&value) == LifecycleState::Active.as_str() => Ok(()),
-        _ => Err(rejected("Campaign lifecycle blocks mutation", "lifecycle_inactive")),
-    }
-}
-
 /// `Enum(str(value))`; Python raises `ValueError` for an unknown value.
 fn parse_enum<T>(value: &Value, parse: fn(&str) -> Option<T>, name: &str) -> StoreResult<T> {
     let text = py_str(value);
@@ -182,32 +122,6 @@ fn one_row(
         })
         .optional()?;
     Ok(row)
-}
-
-pub(crate) fn current_package_ids(connection: &Connection, campaign_id: &str) -> StoreResult<Vec<String>> {
-    Ok(all_rows_with(
-        connection,
-        "SELECT membership.package_id FROM campaigns AS campaign \
-         JOIN campaign_lock_memberships AS membership \
-         ON membership.lock_id = campaign.current_lock_id \
-         WHERE campaign.campaign_id = ? ORDER BY membership.closure_order",
-        &[&campaign_id],
-    )?
-    .iter()
-    .map(|row| py_str(&row[0]))
-    .collect())
-}
-
-fn all_rows_with(
-    connection: &Connection,
-    query: &str,
-    values: &[&dyn rusqlite::ToSql],
-) -> StoreResult<Vec<Vec<Value>>> {
-    let mut statement = connection.prepare(query)?;
-    let width = statement.column_count();
-    let rows =
-        statement.query_map(values, |row| (0..width).map(|index| row.get::<_, Value>(index)).collect())?;
-    Ok(rows.collect::<Result<Vec<Vec<Value>>, _>>()?)
 }
 
 /// `sqlite_state_ownership.package_uses_content_declarations`.
@@ -285,7 +199,7 @@ fn resolution_on(
         };
         return Ok(Resolution::Replay(receipt_from(campaign_id, &action)?));
     }
-    let (columns, rows) = crate::campaigns::named_rows(
+    let (columns, rows) = crate::rows::named_rows(
         connection,
         "SELECT * FROM pending_mechanics_actions WHERE campaign_id = ? AND action_id = ?",
         &[&campaign_id, &command.action_id],
@@ -293,7 +207,7 @@ fn resolution_on(
     let Some(values) = rows.into_iter().next() else {
         return Err(rejected("Mechanics choice reservation is unavailable", "mechanics_choice_unavailable"));
     };
-    let stored = pending_from_row(&crate::campaigns::Named { columns: &columns, values })?;
+    let stored = pending_from_row(&crate::rows::Named { columns: &columns, values })?;
     let matches = stored.basis_revision == command.expected_revision
         && stored.writer == command.writer
         && stored.turn_id == command.turn_id
@@ -314,7 +228,7 @@ fn resolution_on(
     if !matches {
         return Err(conflict("Mechanics choice resolution does not match its reservation"));
     }
-    let aliases: Vec<String> = crate::campaigns::named_rows(
+    let aliases: Vec<String> = crate::rows::named_rows(
         connection,
         "SELECT idempotency_key FROM pending_mechanics_action_aliases WHERE campaign_id = ? AND action_id = ? \
          ORDER BY idempotency_key",
@@ -520,7 +434,7 @@ impl AuthorityStore {
                 )?;
             }
         }
-        crate::action_execution::validate_participant_mutations(connection, &actor, &command.outcome)?;
+        validate_participant_mutations(connection, &actor, &command.outcome)?;
         let resulting_revision = command
             .expected_revision
             .checked_add(1)
@@ -916,4 +830,87 @@ impl AuthorityStore {
         }
         result
     }
+}
+
+/// `_validate_participant_mutations(connection, campaign_id, package_id, package_version,
+/// package_sha256, outcome)`: each live replacement's participant must be validated, still owned
+/// by the acting exact Ruleset through its schema's lineage, and the new data must match the
+/// participant's exact schema.
+pub(crate) fn validate_participant_mutations(
+    connection: &rusqlite::Connection,
+    actor: &MutationActor<'_>,
+    outcome: &MechanicOutcome,
+) -> StoreResult<()> {
+    for mutation in &outcome.participant_mutations {
+        let (columns, rows) = named_rows(
+            connection,
+            "SELECT p.*, d.schema_json FROM participants p              JOIN package_participant_artifacts d ON d.package_id = p.package_id              AND d.version = p.package_version AND d.content_sha256 = p.package_sha256              AND d.kind = p.kind AND d.schema_id = p.schema_id              AND d.schema_sha256 = p.schema_sha256              WHERE p.campaign_id = ? AND p.participant_id = ?",
+            &[&actor.campaign_id, &mutation.participant_id],
+        )?;
+        let row = rows.into_iter().next().map(|values| Named { columns: &columns, values });
+        let owned = match &row {
+            None => false,
+            Some(row) => {
+                matches!(row.get("validation_status")?, Value::Text(status) if status == "validated")
+                    && participant_owner_is_current(
+                        connection,
+                        actor.campaign_id,
+                        (
+                            &row.text("package_id")?,
+                            &row.text("package_version")?,
+                            &row.text("package_sha256")?,
+                        ),
+                        (actor.package_id, actor.package_version, actor.package_sha256),
+                        (&row.text("kind")?, &row.text("schema_id")?, &row.text("schema_sha256")?),
+                    )?
+            }
+        };
+        let Some(row) = row.filter(|_| owned) else {
+            return Err(rejected(
+                "Live character updates require the owning exact Ruleset and schema",
+                "participant_mutation_unowned",
+            ));
+        };
+        let schema = load_payload(&row.text("schema_json")?)?;
+        sylvia_domain::schema_admission::validate_json_value(
+            &Json::Object(mutation.data.clone()),
+            &schema,
+            &format!("Participant {}", mutation.participant_id),
+        )?;
+    }
+    Ok(())
+}
+
+/// `sqlite_packages.participant_owner_is_current(connection, campaign_id=..., source_identity=...,
+/// actor_identity=..., kind=..., schema_id=..., schema_sha256=...)`: the acting package is the
+/// current exact authority along the participant's committed lineage, and every package on that
+/// lineage still declares the participant's unchanged character contract.
+fn participant_owner_is_current(
+    connection: &rusqlite::Connection,
+    campaign_id: &str,
+    source: (&str, &str, &str),
+    actor: (&str, &str, &str),
+    (kind, schema_id, schema_sha256): (&str, &str, &str),
+) -> StoreResult<bool> {
+    let entries = crate::catalog_reads::compatible_binding_entries(connection, campaign_id, source)?;
+    let Some(first) = entries.first() else { return Ok(false) };
+    if (first.package_id(), first.version(), first.sha256()) != actor {
+        return Ok(false);
+    }
+    let Some(declaration) = crate::packages::exact_participant_declarations(connection, source)?
+        .into_iter()
+        .find(|item| item.kind == kind && item.schema_id == schema_id && item.schema_sha256 == schema_sha256)
+    else {
+        return Ok(false);
+    };
+    for entry in &entries {
+        let declared = crate::packages::exact_participant_declarations(
+            connection,
+            (entry.package_id(), entry.version(), entry.sha256()),
+        )?;
+        if !declared.contains(&declaration) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

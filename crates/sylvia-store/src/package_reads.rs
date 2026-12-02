@@ -8,12 +8,13 @@
 //! The answers are the same: each read is its own autocommit statement, and an installed
 //! package's files and blobs never change.
 
-use crate::campaigns::{named_rows, parse_canonical};
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::parse_canonical;
 use crate::error::{value_error, StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::packages::{exact_manifest, verify_blob};
 use crate::pytext::{py_int, py_str};
-use crate::store::AuthorityStore;
+use crate::rows::named_rows;
 use rusqlite::Connection;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::owned_payload;
@@ -24,7 +25,7 @@ pub const DEFAULT_MAXIMUM_FILES: i64 = 512;
 pub const DEFAULT_MAXIMUM_BYTES: i64 = 64 * 1024;
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 impl AuthorityStore {
@@ -187,7 +188,7 @@ impl PackageFileReader<'_> {
 
 /// `str(value)` of a parsed JSON value.
 fn json_text(value: &Json) -> String {
-    crate::campaigns::json_str(value)
+    crate::rows::json_str(value)
 }
 
 impl StoreHandle {

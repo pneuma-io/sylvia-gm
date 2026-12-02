@@ -6,12 +6,12 @@
 //! campaign; returning resumes the question, references (never copies) the child's validated
 //! result when the player uses it, and completes the child.
 
-use crate::campaigns::{named_rows, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
+use crate::rows::{named_rows, Named};
 use crate::sessions::{
     append_message, insert_session, message_from_row, read_messages, read_session, update_session_status,
 };
-use crate::store::AuthorityStore;
 use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
@@ -24,7 +24,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 fn object(pairs: Vec<(&str, Json)>) -> JsonMap {

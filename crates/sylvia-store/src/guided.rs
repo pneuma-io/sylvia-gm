@@ -2,10 +2,10 @@
 //! `create_guided_campaign_draft`. The application half (`AuthorityOwner`) is
 //! `sylvia_app::authority::guided`.
 
-use crate::campaigns::{named_rows, parse, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
+use crate::rows::{named_rows, parse, Named};
 use crate::sessions::{append_message, insert_session, read_messages, read_session};
-use crate::store::AuthorityStore;
 use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};

@@ -9,14 +9,14 @@
 //! value is bound as Python's `sqlite3` binds it (a bool as an integer); a list or object is its
 //! `ProgrammingError`. The archive validator admits neither, so no vector reaches that.
 
+use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{self, FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
-use crate::campaigns::named_rows;
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::pytext::py_str;
 use crate::recovery::{receipt_result, result_json, verify_recovery_receipts, CampaignRecoveryResult};
 use crate::recovery_staging::{uncaught, StagedCampaignArchive};
+use crate::rows::named_rows;
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
-use crate::store::AuthorityStore;
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
@@ -349,7 +349,7 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
             })?
             .collect::<Result<_, _>>()?;
         if selected.len() > 1 {
-            return Err(crate::actions::rejected(
+            return Err(crate::error::rejected(
                 "Portable recovery collision plan found ambiguous identity",
                 "command_rejected",
             ));
@@ -376,7 +376,7 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
         && hits[0].1.len() == expected.len()
         && expected.iter().zip(&hits[0].1).all(|(cell, stored)| cell_eq(cell, stored));
     if !identical || !REUSABLE_TABLES.contains(&table) {
-        return Err(crate::actions::rejected(
+        return Err(crate::error::rejected(
             "Portable recovery collision conflicts with existing authority",
             "portable_recovery_collision",
         ));
@@ -386,7 +386,7 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
 
 fn text_of(cell: &Cell) -> String {
     match cell {
-        Cell::Json(value) => crate::campaigns::json_str(value),
+        Cell::Json(value) => crate::rows::json_str(value),
         Cell::Bytes(bytes) => sylvia_domain::pyops::py_bytes_repr(bytes),
     }
 }
@@ -438,7 +438,7 @@ fn blob_chunk_rows(
         if byte_count != int_of(blob.get("byte_count")?)?
             || i128::from(chunk_order) != int_of(blob.get("chunk_count")?)?
         {
-            return Err(crate::actions::rejected(
+            return Err(crate::error::rejected(
                 "Portable recovery blob reconstruction is invalid",
                 "portable_export_invalid_blob_closure",
             ));
@@ -453,7 +453,7 @@ fn staging_chunk_rows(
     each: &mut dyn FnMut(Row) -> StoreResult<()>,
 ) -> StoreResult<()> {
     let graph = || {
-        crate::actions::rejected(
+        crate::error::rejected(
             "Portable recovery staging reconstruction is invalid",
             "portable_export_invalid_package_graph",
         )
@@ -510,7 +510,7 @@ fn staging_chunk_rows(
                     each(row)
                 })?;
                 if byte_count != int_of(&field("bytes")?)? {
-                    return Err(crate::actions::rejected(
+                    return Err(crate::error::rejected(
                         "Portable recovery staging reconstruction is invalid",
                         "portable_export_invalid_blob_closure",
                     ));
@@ -591,12 +591,10 @@ fn lookup_receipt(
     )?;
     match rows.into_iter().next() {
         None => Ok(None),
-        Some(values) => receipt_result(
-            &crate::campaigns::Named { columns: &columns, values },
-            payload_json,
-            payload_sha256,
-        )
-        .map(Some),
+        Some(values) => {
+            receipt_result(&crate::rows::Named { columns: &columns, values }, payload_json, payload_sha256)
+                .map(Some)
+        }
     }
 }
 
@@ -610,7 +608,7 @@ pub fn plan_recovery(connection: &Connection, staged: &StagedCampaignArchive) ->
     let exists =
         named_rows(connection, "SELECT 1 FROM campaigns WHERE campaign_id = ?", &[&staged.campaign_id])?.1;
     if !exists.is_empty() {
-        return Err(crate::actions::rejected(
+        return Err(crate::error::rejected(
             "Portable recovery campaign identity collision: campaign already exists",
             "portable_recovery_campaign_collision",
         ));
@@ -658,7 +656,7 @@ pub fn plan_recovery(connection: &Connection, staged: &StagedCampaignArchive) ->
             )?
             .1;
             if !found.is_empty() {
-                return Err(crate::actions::rejected(
+                return Err(crate::error::rejected(
                     "Portable recovery private record identity collision",
                     "portable_recovery_private_record_collision",
                 ));
@@ -831,7 +829,7 @@ fn plan_keys_absent(connection: &Connection, plan: &RecoveryPlan) -> StoreResult
 
 /// `CommandRejected("Portable recovery commit outcome is uncertain")`.
 fn outcome_uncertain() -> StoreError {
-    crate::actions::rejected(
+    crate::error::rejected(
         "Portable recovery commit outcome is uncertain",
         "portable_recovery_commit_outcome_uncertain",
     )

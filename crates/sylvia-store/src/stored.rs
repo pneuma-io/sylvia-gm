@@ -15,10 +15,11 @@
 //! escapes as it does in Python, and startup words it as `_migrate` does
 //! ([`crate::StoreError::at_startup`]).
 
-use crate::actions::{current_package_ids, dump, load_json};
-use crate::campaigns::{current_lock_record, named_rows, Named};
+use crate::campaigns::{current_lock_record, current_package_ids};
 use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::json_text::{dump, load_json};
 use crate::pytext::{py_int, py_str};
+use crate::rows::{named_rows, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::Json;

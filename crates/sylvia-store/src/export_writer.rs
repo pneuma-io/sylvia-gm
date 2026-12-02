@@ -17,7 +17,7 @@
 //! `portable_export_cleanup_incomplete`. A publication whose durability is uncertain is not
 //! cleaned up: the renamed archive is then the only artifact.
 //!
-//! The fault seam `_export_failure_stage(stage)` is [`crate::store::Faults::export_stage`], called
+//! The fault seam `_export_failure_stage(stage)` is [`crate::authority_store::Faults::export_stage`], called
 //! at every stage Python names. The caller must exclusively manage the target directory for the
 //! whole call; the guard and the seal are defence in depth, as in Python.
 //!
@@ -25,17 +25,18 @@
 //! in the system temporary folder after the first chunk: a file deleted when closed (Windows) or
 //! unlinked as soon as it is made (elsewhere), as `tempfile.TemporaryFile` makes it.
 
+use crate::authority_store::AuthorityStore;
 use crate::backup::{
     acquire_content_seal, anchor, cleanup_owned, lexists, lstat_identity, path_key, samefile, Backup,
-    BackupFailure, Claimed, Envelope,
+    Claimed, Envelope,
 };
-use crate::campaign_archive::{checked_archive_ledger, limit, make_manifest, manifest_bytes, ManifestInput};
-use crate::campaign_archive::{PRIVATE_MEMBER_NAME, TABLES};
-use crate::error::StoreError;
+use crate::campaign_archive::{
+    checked_archive_ledger, limit, make_manifest, manifest_bytes, ManifestInput, PRIVATE_MEMBER_NAME, TABLES,
+};
+use crate::error::{BackupFailure, StoreError};
 use crate::export::{ExportCapture, ExportFailure};
 use crate::pytext::{py_int, py_str};
 use crate::safe_file::{self, stat_identity, Publication};
-use crate::store::AuthorityStore;
 use rusqlite::types::Value;
 use sha2::Digest;
 use std::fs::File;

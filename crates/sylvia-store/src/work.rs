@@ -9,7 +9,7 @@
 //!
 //! Python reads the whole campaign snapshot (`self._store.snapshot(campaign_id)`) only to test its
 //! lifecycle. Until the snapshot family is ported, the read here is the campaign row
-//! ([`crate::store::AuthorityStore::campaign_lifecycle`]): the same refusal for a missing
+//! ([`crate::authority_store::AuthorityStore::campaign_lifecycle`]): the same refusal for a missing
 //! campaign and the same lifecycle, without the snapshot's other reads.
 
 use crate::error::{StoreError, StoreResult};
@@ -84,7 +84,7 @@ impl Drop for TransitionGuard {
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 impl CampaignWork {

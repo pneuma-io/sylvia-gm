@@ -1,17 +1,23 @@
-//! `SQLiteAuthorityStore`: opening, migrating and connecting to the one live authority.
+//! `SQLiteAuthorityStore`: opening and migrating the one live authority, and its lifecycle.
 //!
-//! Python opens a fresh connection for every operation and closes it afterwards; this port does
-//! the same, on the store thread ([`crate::handle::StoreHandle`]), so connection settings,
-//! transactions and checkpoints behave as they do in Python.
+//! The struct and its operation connections are in [`crate::authority_store`]. Python opens a
+//! fresh connection for every operation and closes it afterwards; this port does the same, on the
+//! store thread ([`crate::handle::StoreHandle`]), so connection settings, transactions and
+//! checkpoints behave as they do in Python.
 
+use crate::authority_store::resolve;
+pub use crate::authority_store::{AuthorityStore, CommitFault, Faults, StageFault};
 use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::migrations::{
+    apply_continuity_migration, apply_state_ownership_migration, migrate_legacy_campaigns,
+    migrate_v4_participants,
+};
 use crate::owner_lock::{authority_lock_identity, OwnerLock};
 use crate::pytext::py_str;
 use crate::schema::{
-    self, apply_continuity_migration, apply_draft_lifecycle_migration, apply_effort_migration,
-    apply_lifecycle_extension, apply_mechanics_choice_migration, apply_portable_recovery_extension,
-    apply_reasoning_migration, apply_state_ownership_migration, execute_statements, insert_extension,
-    migrate_legacy_campaigns, migrate_v4_participants, record_migration, schema_identity_of, Known,
+    self, apply_draft_lifecycle_migration, apply_effort_migration, apply_lifecycle_extension,
+    apply_mechanics_choice_migration, apply_portable_recovery_extension, apply_reasoning_migration,
+    execute_statements, insert_extension, record_migration, schema_identity_of, Known,
     CAMPAIGN_SCHEMA_VERSION, MIGRATION_5_NAME, PREDECESSOR_MIGRATION_5_SHA256,
     PRE_BUILDER_CHAT_SCHEMA_VERSION, PRE_CONTINUITY_SCHEMA_VERSION, PRE_DRAFT_LIFECYCLE_SCHEMA_VERSION,
     PRE_EFFORT_SCHEMA_VERSION, PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION, PRE_REASONING_SCHEMA_VERSION,
@@ -22,83 +28,10 @@ use crate::verify::{user_version, verify_exact_schema_identity};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 use sylvia_base::CodedError;
-
-/// `timeout=30.0` on every operation connection.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Run before migrations, under the ownership lock (Python's `before_migration`).
 pub type BeforeMigration = Box<dyn FnOnce() -> Result<(), CodedError> + Send>;
-
-/// The only adapter that opens the live SQLite authority.
-#[derive(Debug)]
-pub struct AuthorityStore {
-    database_path: PathBuf,
-    owner_lock: OwnerLock,
-    created_new_database: bool,
-    closed: bool,
-    pub(crate) faults: Faults,
-    /// `_tools` and `_runtime_payloads`, shared with the store handle.
-    tool_cache: std::sync::Arc<crate::tool_cache::ToolCache>,
-}
-
-/// A fault seam that receives the stage it is called at.
-pub type StageFault = Box<dyn Fn(&str) -> StoreResult<()> + Send>;
-
-/// A fault run in place of a transaction's `COMMIT`, on its connection.
-pub type CommitFault = Box<dyn Fn(&rusqlite::Connection) -> StoreResult<()> + Send>;
-
-/// Python's private deterministic fault seams (`_before_commit` and its kin): tests set one to
-/// make an operation fail between its writes and its commit.
-#[derive(Default)]
-pub struct Faults {
-    /// `_before_commit`, in `commit_action`.
-    pub before_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_before_package_publication`, in `publish_package_archive`.
-    pub before_package_publication: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_before_lifecycle_commit`, in `commit_lifecycle_operation`.
-    pub before_lifecycle_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_after_lifecycle_commit`, in `commit_lifecycle_operation`: the lost acknowledgement.
-    pub after_lifecycle_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_export_failure_stage(stage)`, at each stage of a portable export.
-    pub export_stage: Option<StageFault>,
-    /// `_before_recovery_commit`, in `recover_campaign`.
-    pub before_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_after_recovery_commit`, in `recover_campaign`: the lost acknowledgement.
-    pub after_recovery_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// `_before_activation_commit`, in `commit_package_activation`.
-    pub before_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// In place of `COMMIT` in `commit_package_activation`: a commit that raises, after it
-    /// committed, rolled back or left the campaign changed (Python's commit proxy).
-    pub activation_commit: Option<CommitFault>,
-    /// `_after_activation_commit`, in `commit_package_activation`: the lost acknowledgement.
-    pub after_activation_commit: Option<Box<dyn Fn() -> StoreResult<()> + Send>>,
-    /// After a migration step's writes and before its commit: `"reasoning"` (schema 11,
-    /// `_before_reasoning_migration_commit`) and `"effort"` (schema 12, where Python's tests make
-    /// `_apply_effort_migration` fail), at startup and in `ensure_campaign_schema`. Startup faults
-    /// need [`AuthorityStore::open_for_application_owner_with_faults`].
-    pub before_migration_commit: Option<StageFault>,
-}
-
-impl std::fmt::Debug for Faults {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("Faults")
-            .field("before_commit", &self.before_commit.is_some())
-            .field("before_package_publication", &self.before_package_publication.is_some())
-            .field("before_lifecycle_commit", &self.before_lifecycle_commit.is_some())
-            .field("after_lifecycle_commit", &self.after_lifecycle_commit.is_some())
-            .field("export_stage", &self.export_stage.is_some())
-            .field("before_recovery_commit", &self.before_recovery_commit.is_some())
-            .field("after_recovery_commit", &self.after_recovery_commit.is_some())
-            .field("before_activation_commit", &self.before_activation_commit.is_some())
-            .field("activation_commit", &self.activation_commit.is_some())
-            .field("after_activation_commit", &self.after_activation_commit.is_some())
-            .field("before_migration_commit", &self.before_migration_commit.is_some())
-            .finish()
-    }
-}
 
 impl AuthorityStore {
     /// `_open_for_application_owner`: take the owner lock, run `before_migration`, then the
@@ -136,32 +69,6 @@ impl AuthorityStore {
         Ok(store)
     }
 
-    /// Set or clear the fault seams, for tests.
-    #[doc(hidden)]
-    pub fn set_faults(&mut self, faults: Faults) {
-        self.faults = faults;
-    }
-
-    /// The owner's package tool caches ([`crate::tool_cache`]).
-    pub fn tool_cache(&self) -> &crate::tool_cache::ToolCache {
-        &self.tool_cache
-    }
-
-    /// Share the handle's tool caches with the store thread.
-    pub(crate) fn share_tool_cache(&mut self, cache: std::sync::Arc<crate::tool_cache::ToolCache>) {
-        self.tool_cache = cache;
-    }
-
-    /// The resolved database path.
-    pub fn database_path(&self) -> &Path {
-        &self.database_path
-    }
-
-    /// Whether this open created the database (cleared by [`Self::prepare_new_campaign_storage`]).
-    pub fn created_new_database(&self) -> bool {
-        self.created_new_database
-    }
-
     /// `prepare_new_campaign_storage`: finish a fresh profile's migrations before bundled
     /// packages make verified backups expensive.
     pub fn prepare_new_campaign_storage(&mut self) -> StoreResult<()> {
@@ -181,51 +88,10 @@ impl AuthorityStore {
         Ok(())
     }
 
-    /// `_connect`: a read-write operation connection with Python's settings.
-    pub fn connect(&self) -> StoreResult<Connection> {
-        if self.closed {
-            return Err(StoreError::Other("SQLite authority store is closed".into()));
-        }
-        let connection = Connection::open_with_flags(
-            &self.database_path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE
-                | OpenFlags::SQLITE_OPEN_CREATE
-                | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        connection.busy_timeout(BUSY_TIMEOUT)?;
-        connection.execute_batch("PRAGMA foreign_keys = ON")?;
-        connection.execute_batch("PRAGMA synchronous = FULL")?;
-        Ok(connection)
-    }
-
-    /// `_connect_read_only`: existing bytes, no persistent settings or side effects.
-    pub fn connect_read_only(&self) -> StoreResult<Connection> {
-        if self.closed {
-            return Err(StoreError::Other("SQLite authority store is closed".into()));
-        }
-        let connection = Connection::open_with_flags(
-            &self.database_path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        connection.busy_timeout(BUSY_TIMEOUT)?;
-        connection.execute_batch("PRAGMA foreign_keys = ON")?;
-        connection.execute_batch("PRAGMA query_only = ON")?;
-        Ok(connection)
-    }
-
     /// `campaign_schema_is_active`: whether the current (schema 12) proof governs writes.
     pub fn campaign_schema_is_active(&self) -> StoreResult<bool> {
         let connection = self.connect()?;
         Ok(user_version(&connection)? == CAMPAIGN_SCHEMA_VERSION)
-    }
-
-    /// `close`: release the owner lock. Later operations are refused.
-    pub fn close(&mut self) {
-        if self.closed {
-            return;
-        }
-        self.closed = true;
-        self.owner_lock.close();
     }
 
     /// `_migrate`: the startup chain. Old campaign schemas (5 to 11) advance to 12 here; a
@@ -627,12 +493,6 @@ impl AuthorityStore {
     }
 }
 
-impl Drop for AuthorityStore {
-    fn drop(&mut self) {
-        self.close();
-    }
-}
-
 /// `_apply_reasoning_migration` in the caller's transaction.
 fn apply_reasoning_step(connection: &Connection) -> StoreResult<()> {
     verify_exact_schema_identity(connection, Some(PRE_REASONING_SCHEMA_VERSION))?;
@@ -656,33 +516,4 @@ fn rollback_if_open(connection: &Connection) {
     if !connection.is_autocommit() {
         let _ = connection.execute_batch("ROLLBACK");
     }
-}
-
-/// `Path.resolve()` (non-strict): absolute, with the existing part's links resolved.
-pub(crate) fn resolve(path: &Path) -> PathBuf {
-    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    if let Ok(canonical) = std::fs::canonicalize(&absolute) {
-        return strip_verbatim(canonical);
-    }
-    match (absolute.parent(), absolute.file_name()) {
-        (Some(parent), Some(name)) => match std::fs::canonicalize(parent) {
-            Ok(parent) => strip_verbatim(parent).join(name),
-            Err(_) => absolute,
-        },
-        _ => absolute,
-    }
-}
-
-/// Windows `canonicalize` returns `\\?\C:\...`; Python's `resolve()` returns `C:\...`.
-fn strip_verbatim(path: PathBuf) -> PathBuf {
-    let text = path.to_string_lossy();
-    if let Some(rest) = text.strip_prefix(r"\\?\") {
-        if rest.as_bytes().get(1) == Some(&b':') {
-            return PathBuf::from(rest);
-        }
-        if let Some(unc) = rest.strip_prefix("UNC\\") {
-            return PathBuf::from(format!(r"\\{unc}"));
-        }
-    }
-    path
 }

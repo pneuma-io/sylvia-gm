@@ -10,9 +10,9 @@
 //! by the sequence of its action's last event. Python's `_before_narration_commit` is a test
 //! fault seam with no behaviour, so it has no counterpart here.
 
-use crate::campaigns::{named_rows, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, schema_identity, value_error, StoreError, StoreResult};
-use crate::store::AuthorityStore;
+use crate::rows::{named_rows, Named};
 use rusqlite::{params, Connection, OptionalExtension};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -34,7 +34,7 @@ pub struct NarrationSegment {
 }
 
 fn rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 fn conflict(message: &str) -> StoreError {
@@ -107,7 +107,7 @@ fn admitted_blocks(text: &str, blocks: &[JsonMap]) -> StoreResult<Vec<JsonMap>> 
 
 /// `_append_narration_in_connection(connection, ...)`.
 fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> StoreResult<CanonicalEvent> {
-    crate::actions::require_active_campaign(connection, &segment.campaign_id)?;
+    crate::rows::require_active_campaign(connection, &segment.campaign_id)?;
     let existing = first(
         connection,
         "SELECT * FROM canonical_events WHERE campaign_id = ? AND attempt_id = ? AND attempt_ordinal = ?",
@@ -166,7 +166,7 @@ fn append_in_connection(connection: &Connection, segment: &NarrationSegment) -> 
             sequence,
             event_type.as_str(),
             segment.turn_id,
-            crate::actions::dump(&Json::Object(payload.clone())),
+            crate::json_text::dump(&Json::Object(payload.clone())),
             EventVisibility::PlayerSafe.as_str(),
             segment.attempt_id,
             segment.ordinal,
@@ -231,7 +231,7 @@ impl AuthorityStore {
             validate_authority_identity(action, "Last action identity", false)?;
         }
         immediate(self, |connection| {
-            crate::actions::require_active_campaign(connection, campaign_id)?;
+            crate::rows::require_active_campaign(connection, campaign_id)?;
             let existing = first(
                 connection,
                 "SELECT * FROM narration_interruptions WHERE campaign_id = ? AND failed_attempt_id = ?",
@@ -354,7 +354,7 @@ impl AuthorityStore {
     ) -> StoreResult<CanonicalEvent> {
         let campaign_id = segment.campaign_id.as_str();
         immediate(self, |connection| {
-            crate::actions::require_active_campaign(connection, campaign_id)?;
+            crate::rows::require_active_campaign(connection, campaign_id)?;
             let record = first(
                 connection,
                 "SELECT * FROM narration_interruptions WHERE campaign_id = ? AND interruption_id = ?",
@@ -399,7 +399,7 @@ impl AuthorityStore {
         resolved_sequence: i64,
     ) -> StoreResult<NarrationInterruption> {
         immediate(self, |connection| {
-            crate::actions::require_active_campaign(connection, campaign_id)?;
+            crate::rows::require_active_campaign(connection, campaign_id)?;
             let record = first(
                 connection,
                 "SELECT * FROM narration_interruptions WHERE campaign_id = ? AND interruption_id = ?",
@@ -519,7 +519,7 @@ impl AuthorityStore {
     ) -> StoreResult<NarrationInterruption> {
         validate_authority_identity(retry_id, "Retry identity", false)?;
         immediate(self, |connection| {
-            crate::actions::require_active_campaign(connection, campaign_id)?;
+            crate::rows::require_active_campaign(connection, campaign_id)?;
             let record = first(
                 connection,
                 "SELECT * FROM narration_interruptions WHERE campaign_id = ? AND interruption_id = ?",

@@ -6,11 +6,11 @@
 //! Every descriptor and resolution payload is hashed over Python's `_dump` (sorted keys, compact,
 //! not ASCII-escaped), so the stored SHA-256 values are Python's.
 
-use crate::actions::{load_payload, rejected};
-use crate::campaigns::{named_rows, Named};
-use crate::error::{authority_coded, schema_identity, StoreError, StoreResult};
+use crate::authority_store::AuthorityStore;
+use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
+use crate::json_text::load_payload;
 use crate::pytext::{py_int, py_str};
-use crate::store::AuthorityStore;
+use crate::rows::{named_rows, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::pyjson::{dumps, Dump};

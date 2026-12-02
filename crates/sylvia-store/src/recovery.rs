@@ -15,9 +15,9 @@
 use crate::campaign_archive::{
     self, FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, SOURCE_AUTHORITY_SCHEMA_VERSIONS,
 };
-use crate::campaigns::{named_rows, Named};
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::pytext::{py_int, py_str};
+use crate::rows::{named_rows, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -66,7 +66,7 @@ pub fn result_json(result: &CampaignRecoveryResult) -> String {
 
 /// `str(value)` of a parsed JSON value.
 fn json_text(value: &Json) -> String {
-    crate::campaigns::json_str(value)
+    crate::rows::json_str(value)
 }
 
 /// `int(value)` of a parsed JSON value: an integer, a bool, a finite float truncated, or a

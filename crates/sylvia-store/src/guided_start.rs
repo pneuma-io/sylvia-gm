@@ -15,14 +15,14 @@
 //! Before committing a binding it runs `sqlite_campaign.verify_f5_campaign_authority` (`f5`), as
 //! Python does. What is still not ported is refused in `sylvia_app::authority::guided`.
 
-use crate::actions::{dump, load_payload};
-use crate::campaigns::{named_rows, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
 use crate::handle::StoreHandle;
+use crate::json_text::{dump, load_payload};
 use crate::packages::verify_published_lock;
 use crate::pytext::py_str;
+use crate::rows::{named_rows, Named};
 use crate::sessions::{read_messages, read_session};
-use crate::store::AuthorityStore;
 use crate::stored_construction::{operation_result, OperationResult};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
@@ -44,7 +44,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 fn first<'a>(columns: &'a [String], rows: Vec<Vec<Value>>) -> Option<Named<'a>> {
@@ -304,7 +304,7 @@ pub(crate) fn participant_adaptation_admitted_on(
     // `sqlite_campaign.artifact_from_adaptation_row(row)`.
     let row = Named { columns: &columns, values: rows.swap_remove(0) };
     // `_parse_mapping(row["data_json"])`, with its `ValueError` for a stored value that is not an object.
-    let adapted_data = Json::Object(crate::schema::parse_mapping(&row.text("data_json")?)?);
+    let adapted_data = Json::Object(crate::campaigns::parse_mapping(&row.text("data_json")?)?);
     let data = Json::Object(fields.data.clone());
     // Python builds the whole comparison tuple before `all`, so the data history is read
     // whenever the data differ.

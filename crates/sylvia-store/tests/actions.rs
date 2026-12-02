@@ -11,7 +11,7 @@ use sylvia_base::testing::assert_same_json;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ActionReceipt, ActionStatus, MechanicOutcome, StateMutation, WriterRole};
 use sylvia_store::actions::{CommitAction, IdempotencyHit};
-use sylvia_store::store::Faults;
+use sylvia_store::authority_store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
 fn gunzip(name: &str) -> Vec<u8> {

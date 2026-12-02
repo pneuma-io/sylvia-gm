@@ -3,9 +3,9 @@
 //! single-writer behaviour the Python store relies on, while the rest of the owner stays on
 //! tokio and awaits replies.
 
+use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
 use crate::lanes::OwnerLanes;
-use crate::store::AuthorityStore;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 

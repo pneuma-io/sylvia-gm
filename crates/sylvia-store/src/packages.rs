@@ -17,14 +17,14 @@
 //! exactly `n` bytes until the end, so splitting lane 1's `read_file` into 64 KiB pieces gives
 //! the same chunks. It holds one member (at most 64 MiB) in memory at a time.
 
-use crate::actions::{dump, rejected};
+use crate::authority_store::AuthorityStore;
 use crate::campaigns::{
-    manifest_from_identity, named_rows, package_lock_from_memberships, parse_canonical, read_lock_record,
-    Named,
+    manifest_from_identity, package_lock_from_memberships, parse_canonical, read_lock_record,
 };
-use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::error::{rejected, schema_identity, StoreError, StoreResult};
+use crate::json_text::dump;
 use crate::pytext::{py_int, py_str};
-use crate::store::AuthorityStore;
+use crate::rows::{named_rows, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -627,7 +627,7 @@ pub fn read_candidate(connection: &Connection, candidate_id: &str) -> StoreResul
         &[&candidate_id],
     )?;
     let lock = package_lock_from_memberships(connection, &memberships)?;
-    let status = crate::campaigns::parse(&row.text("status")?, CandidateStatus::parse, "CandidateStatus")?;
+    let status = crate::rows::parse(&row.text("status")?, CandidateStatus::parse, "CandidateStatus")?;
     let report = match parse_canonical(&row.text("report_json")?)? {
         Json::Object(map) => map,
         _ => return Err(StoreError::Other("Stored candidate report is not an object".into())),
@@ -799,7 +799,7 @@ pub(crate) fn compatible_migration_identity(migration_id: &str) -> bool {
 pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<ActivationResult> {
     let campaign_id = row.text("campaign_id")?;
     let activation_id = row.text("activation_id")?;
-    let status = crate::campaigns::parse(&row.text("status")?, ActivationStatus::parse, "ActivationStatus")?;
+    let status = crate::rows::parse(&row.text("status")?, ActivationStatus::parse, "ActivationStatus")?;
     let old_lock_id = row.text("old_lock_id")?;
     let new_lock_id = row.text("new_lock_id")?;
     let resulting_revision = row.int("resulting_revision")?;
@@ -1325,7 +1325,7 @@ impl AuthorityStore {
         let packages = admitted
             .manifests
             .iter()
-            .map(|manifest| crate::sequel::json_loads(&manifest.canonical_json))
+            .map(|manifest| crate::json_text::json_loads(&manifest.canonical_json))
             .collect::<StoreResult<Vec<_>>>()?;
         let mut envelope = JsonMap::new();
         envelope.insert("format".into(), admitted.format_version.into());

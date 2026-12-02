@@ -11,18 +11,18 @@
 //! Python's `_before_construction_commit` is a fault-injection hook that does nothing outside its
 //! tests, so nothing runs in its place.
 
-use crate::actions::{dump, load_payload};
-use crate::campaigns::{named_rows, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
 use crate::guided_start::{
     campaign_operation_hit_on, construction_basis, initial_owner, insert_campaign_lock,
     insert_campaign_operation, participant_adaptation_admitted_on, NewOperation,
 };
 use crate::handle::StoreHandle;
+use crate::json_text::{dump, load_payload};
 use crate::owner_lifecycle::OperationGuard;
 use crate::packages::verify_published_lock;
+use crate::rows::{named_rows, Named};
 use crate::sessions::insert_session;
-use crate::store::AuthorityStore;
 use crate::stored_construction::{operation_result, OperationResult};
 use rusqlite::params;
 use rusqlite::types::Value;
@@ -36,22 +36,14 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::session::{SessionRecord, SessionStatus};
-use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio::sync::OwnedMutexGuard;
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
     StoreError::Coded(crate::error::authority_coded(kind, message))
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
-}
-
-/// `AuthorityOwner._ready_campaign_lock` and the set it guards,
-/// `_rejected_ready_campaign_operations`: prepared-start identities refused without creating a
-/// campaign. Never evicted while the owner lives, as in Python.
-#[derive(Debug, Clone, Default)]
-pub struct ReadyCampaignFence {
-    rejected: Arc<Mutex<BTreeSet<String>>>,
+    crate::error::rejected(message, code)
 }
 
 /// The fence held, as `with self._operation(), self._ready_campaign_lock:` holds it.

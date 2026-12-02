@@ -14,7 +14,7 @@ use std::path::Path;
 use sylvia_base::Json;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{PackageCandidate, ParticipantArtifactDeclaration};
-use sylvia_store::store::Faults;
+use sylvia_store::authority_store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
 fn vector(relative: &str) -> Vec<u8> {
@@ -241,7 +241,7 @@ fn participant_backfill_matches_python() {
             connection.execute_batch(statement.as_str().unwrap()).unwrap();
         }
         let want = &case["outcome"];
-        match (sylvia_store::schema::migrate_v4_participants(&connection), want.get("error")) {
+        match (sylvia_store::migrations::migrate_v4_participants(&connection), want.get("error")) {
             (Ok(()), None) => {}
             (Err(error), Some(_)) => {
                 let coded = error.rejection().unwrap_or_else(|| panic!("{name}: Rust fault {error:?}"));

@@ -12,7 +12,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     CampaignContinuityCommand, CampaignContinuityReceipt, CampaignContinuityView,
 };
-use sylvia_store::store::Faults;
+use sylvia_store::authority_store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
 fn gunzip(name: &str) -> Vec<u8> {

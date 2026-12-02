@@ -12,11 +12,12 @@
 //! and the lifecycle state and namespace owners are written; an older database gets the older
 //! rows. A lock with a content-declarations package advances the schema first.
 
-use crate::actions::{dump, package_uses_content_declarations, rejected};
-use crate::error::StoreResult;
+use crate::actions::package_uses_content_declarations;
+use crate::authority_store::AuthorityStore;
+use crate::error::{rejected, StoreResult};
 use crate::guided_start::{initial_owner, insert_campaign_lock, participant_adaptation_admitted_on};
+use crate::json_text::dump;
 use crate::packages::verify_published_lock;
-use crate::store::AuthorityStore;
 use rusqlite::params;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};

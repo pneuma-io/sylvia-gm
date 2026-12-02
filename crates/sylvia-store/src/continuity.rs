@@ -12,12 +12,12 @@
 //! `_initial_entry_id`) and the seeding step of `apply_migration`, on lane 1's
 //! `campaign_ending` and `no_ruleset_plan`.
 
-use crate::actions::{dump, load_payload, rejected};
-use crate::campaigns::{named_rows, Named};
-use crate::error::{schema_identity, value_error, StoreError, StoreResult};
+use crate::authority_store::AuthorityStore;
+use crate::error::{rejected, schema_identity, value_error, StoreError, StoreResult};
+use crate::json_text::{bind_json, dump, json_loads, load_payload};
+use crate::plans::{adventure_rows, PlanRow};
 use crate::pytext::{py_int, py_str};
-use crate::sequel::{adventure_rows, bind_json, json_loads, PlanRow};
-use crate::store::AuthorityStore;
+use crate::rows::{named_rows, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -333,7 +333,7 @@ fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityRec
     // Python's `!=`: a stored `5.0` (or `true` for 1) equals the integer revision.
     let revision_matches = result
         .get("resulting_revision")
-        .is_some_and(|value| crate::sessions::py_eq(value, &Json::from(resulting_revision)));
+        .is_some_and(|value| crate::pytext::py_eq(value, &Json::from(resulting_revision)));
     if result.get("campaign_id") != Some(&Json::String(campaign_id.clone())) || !revision_matches {
         return Err(schema_identity("Campaign operation result authority is invalid"));
     }
@@ -343,7 +343,7 @@ fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityRec
     if row.text("operation_kind")? != "commit_campaign_continuity" || keys != expected {
         return Err(StoreError::NotPorted("campaign operation results other than continuity receipts"));
     }
-    let text = |key: &str| crate::campaigns::json_str(&result[key]);
+    let text = |key: &str| crate::rows::json_str(&result[key]);
     Ok(CampaignContinuityReceipt {
         campaign_id,
         operation_id: text("operation_id"),

@@ -55,7 +55,7 @@
 //! re-enter. Cases 1 to 3 (the action-sequence family) re-enter through [`crate::reentry`];
 //! case 4 through [`LaneRegistry::acquire_reentrant`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::{Mutex as LaneLock, OwnedMutexGuard};
 
@@ -235,7 +235,15 @@ pub struct OwnerLanes {
     /// `AuthorityOwner`'s campaign work counts and reservations ([`crate::work`]).
     pub work: crate::work::CampaignWork,
     /// `AuthorityOwner._ready_campaign_lock` and `_rejected_ready_campaign_operations`.
-    pub ready_campaigns: crate::campaign_confirmation::ReadyCampaignFence,
+    pub ready_campaigns: ReadyCampaignFence,
+}
+
+/// `AuthorityOwner._ready_campaign_lock` and the set it guards,
+/// `_rejected_ready_campaign_operations`: prepared-start identities refused without creating a
+/// campaign. Never evicted while the owner lives, as in Python.
+#[derive(Debug, Clone, Default)]
+pub struct ReadyCampaignFence {
+    pub(crate) rejected: Arc<LaneLock<BTreeSet<String>>>,
 }
 
 /// `f"builder-chat:{session_id}"`: the owner lane of a standalone Builder chat.

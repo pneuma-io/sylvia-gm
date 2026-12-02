@@ -4,115 +4,15 @@
 //! `commit_campaign_sequel`), on lane 1's `campaign_sequel`, and the store's
 //! `pending_player_response`, which only the sequel preview reads.
 
-use crate::campaigns::{named_rows, Named};
 use crate::error::{value_error, StoreError, StoreResult};
-use rusqlite::types::Value;
-use rusqlite::Connection;
-use std::collections::HashSet;
+use crate::json_text::bind_json;
+use crate::plans::adventure_rows;
+use crate::rows::{named_rows, Named};
 use sylvia_base::Json;
 use sylvia_base::JsonMap;
-use sylvia_domain::pyops::{py_get_attr, py_item, py_type_name};
+use sylvia_domain::pyops::py_type_name;
 
 pub use sylvia_domain::campaign_sequel::MAX_ADVENTURES;
-
-/// One `campaign_plans` row, as `sqlite3.Row` gives it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PlanRow {
-    pub columns: Vec<String>,
-    pub values: Vec<Value>,
-}
-
-impl PlanRow {
-    pub(crate) fn named(&self) -> Named<'_> {
-        Named { columns: &self.columns, values: self.values.clone() }
-    }
-
-    /// `row["plan_id"]`.
-    pub fn plan_id(&self) -> StoreResult<String> {
-        self.named().text("plan_id")
-    }
-
-    /// `json.loads(row["content_json"])`.
-    pub fn content(&self) -> StoreResult<Json> {
-        json_loads(&self.named().text("content_json")?)
-    }
-}
-
-/// `json.loads(text)`: a `JSONDecodeError` is a `ValueError`.
-pub(crate) fn json_loads(text: &str) -> StoreResult<Json> {
-    sylvia_base::pyjson::loads(text).map_err(crate::error::json_error)
-}
-
-/// A JSON value bound as a SQLite parameter, as `sqlite3` binds the object it parses to.
-pub(crate) fn bind_json(value: &Json) -> StoreResult<Value> {
-    Ok(match value {
-        Json::Null => Value::Null,
-        Json::Bool(flag) => Value::Integer(i64::from(*flag)),
-        Json::Number(number) => match (number.as_i64(), number.as_f64()) {
-            (Some(integer), _) => Value::Integer(integer),
-            (None, Some(_)) if number.is_u64() => {
-                return Err(StoreError::Other("Python int too large to convert to SQLite INTEGER".into()))
-            }
-            (None, Some(float)) => Value::Real(float),
-            (None, None) => return Err(StoreError::Other("unsupported number".into())),
-        },
-        Json::String(text) => Value::Text(text.clone()),
-        other => {
-            return Err(StoreError::Other(format!(
-                "Error binding parameter 1: type '{}' is not supported",
-                py_type_name(other)
-            )))
-        }
-    })
-}
-
-fn first_plan(
-    connection: &Connection,
-    query: &str,
-    values: &[&dyn rusqlite::ToSql],
-) -> StoreResult<Option<PlanRow>> {
-    let (columns, mut rows) = named_rows(connection, query, values)?;
-    Ok(if rows.is_empty() { None } else { Some(PlanRow { columns, values: rows.swap_remove(0) }) })
-}
-
-/// `adventure_rows`: follow only the accepted append lineage, oldest first; earlier Builder
-/// drafts are not adventures.
-pub fn adventure_rows(connection: &Connection, campaign_id: &str) -> StoreResult<Vec<PlanRow>> {
-    let mut row = first_plan(
-        connection,
-        "SELECT * FROM campaign_plans WHERE campaign_id = ? \
-         AND acceptance_status = 'accepted' ORDER BY plan_revision DESC LIMIT 1",
-        &[&campaign_id],
-    )?;
-    let mut result: Vec<PlanRow> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
-    while let Some(current) = row {
-        let named = current.named();
-        let plan_id = named.text("plan_id")?;
-        if seen.contains(&plan_id) || result.len() >= MAX_ADVENTURES {
-            return Err(value_error("Campaign adventure lineage is invalid or exceeds its bound"));
-        }
-        seen.insert(plan_id);
-        let content = current.content()?;
-        let revision = named.int("plan_revision");
-        result.push(current);
-        let Some(Json::Object(metadata)) = py_get_attr(&content, "sequel")? else { break };
-        let previous_id = bind_json(py_item(&Json::Object(metadata.clone()), "previous_plan_id")?)?;
-        let previous = first_plan(
-            connection,
-            "SELECT * FROM campaign_plans WHERE plan_id = ? AND campaign_id = ?",
-            &[&previous_id, &campaign_id],
-        )?;
-        let unavailable = || value_error("Campaign adventure predecessor is unavailable");
-        let Some(previous) = previous else { return Err(unavailable()) };
-        if previous.named().int("plan_revision")? >= revision? {
-            return Err(unavailable());
-        }
-        row = Some(previous);
-    }
-    result.reverse();
-    Ok(result)
-}
 
 fn item<'a>(value: &'a Json, key: &str) -> StoreResult<&'a Json> {
     Ok(sylvia_domain::pyops::py_item(value, key)?)
@@ -285,7 +185,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn command_rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 /// `pending_player_response`'s query: the latest player action with a consequence after the last
@@ -307,7 +207,7 @@ const PENDING_PLAYER_RESPONSE: &str = "SELECT a.action_id, a.turn_id, c.payload_
      AND json_extract(m.content_json, '$.player_action_id') = a.action_id) \
      ORDER BY a.resulting_revision DESC, c.ordinal DESC LIMIT 1";
 
-impl crate::store::AuthorityStore {
+impl crate::authority_store::AuthorityStore {
     /// `pending_player_response(campaign_id)`: the latest unanswered player action since the last
     /// saved GM narration (`action_id`, `turn_id` and its `origin`), if any.
     pub fn pending_player_response(&self, campaign_id: &str) -> StoreResult<Option<JsonMap>> {
@@ -316,7 +216,7 @@ impl crate::store::AuthorityStore {
         let (columns, rows) = named_rows(&connection, PENDING_PLAYER_RESPONSE, &[&campaign_id])?;
         let Some(values) = rows.into_iter().next() else { return Ok(None) };
         let row = Named { columns: &columns, values };
-        let payload = Json::Object(crate::actions::load_payload(&row.text("payload_json")?)?);
+        let payload = Json::Object(crate::json_text::load_payload(&row.text("payload_json")?)?);
         let mut response = JsonMap::new();
         response.insert("action_id".into(), Json::from(row.text("action_id")?));
         response.insert("turn_id".into(), Json::from(row.text("turn_id")?));
@@ -342,7 +242,7 @@ impl crate::store::AuthorityStore {
         let metadata = Json::Object(json_object(item(&content, "sequel")?)?.clone());
         let (basis, request) = (item(&metadata, "preview")?, item(&metadata, "request")?);
         self.in_immediate(|connection| {
-            if let Some(existing) = crate::sessions::read_plan(connection, &fields.plan_id)? {
+            if let Some(existing) = crate::plans::read_plan(connection, &fields.plan_id)? {
                 if existing.fields().payload_sha256 != fields.payload_sha256 {
                     return Err(coded(
                         "IdempotencyConflict",
@@ -382,7 +282,7 @@ impl crate::store::AuthorityStore {
             if !py_eq(&Json::from(rows.len() as i64 + 1), item(basis, "number")?) {
                 return Err(coded("StaleRevision", "The adventure sequence changed; review again"));
             }
-            let previous = crate::sessions::plan_from_row(&last.named())?;
+            let previous = crate::plans::plan_from_row(&last.named())?;
             verify_sequel(plan, &previous)?;
             let session = crate::sessions::read_session(connection, &fields.source_session_id)?;
             let (handoff_columns, handoff_rows) = named_rows(
@@ -450,8 +350,8 @@ impl crate::store::AuthorityStore {
                     fields.package_lock_id,
                     fields.source_session_id,
                     fields.content_sha256,
-                    crate::actions::dump(&content),
-                    crate::actions::dump(&provenance),
+                    crate::json_text::dump(&content),
+                    crate::json_text::dump(&provenance),
                     fields.validation_outcome.as_str(),
                     fields.acceptance_status.as_str(),
                     fields.plan_revision,

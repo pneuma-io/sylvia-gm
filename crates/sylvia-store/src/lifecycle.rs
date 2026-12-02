@@ -5,15 +5,15 @@
 //! `sylvia_app::authority::lifecycle`.
 //!
 //! The commit seams `_before_lifecycle_commit` and `_after_lifecycle_commit` are
-//! [`crate::store::Faults::before_lifecycle_commit`] and `after_lifecycle_commit`.
+//! [`crate::authority_store::Faults::before_lifecycle_commit`] and `after_lifecycle_commit`.
 
-use crate::campaigns::{named_rows, parse, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, StoreError, StoreResult};
 use crate::guided_start::{insert_campaign_operation, NewOperation};
 use crate::packages::has_only_draft_lifecycle_history;
 use crate::pytext::py_str;
+use crate::rows::{named_rows, parse, Named};
 use crate::sessions::{restore_stopped_session, update_session_status};
-use crate::store::AuthorityStore;
 use crate::stored_construction::OperationResult;
 use rusqlite::types::Value;
 use rusqlite::{params, Connection};
@@ -58,7 +58,7 @@ const SESSIONS_QUERY: &str =
     "SELECT session_id, status, payload_sha256 FROM agent_sessions WHERE campaign_id = ? ORDER BY session_id";
 
 fn rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 fn stale(message: &str) -> StoreError {

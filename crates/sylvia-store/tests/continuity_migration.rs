@@ -29,7 +29,7 @@ fn legacy_evidence_materializes_as_python_writes_it() {
         connection.execute(step["sql"].as_str().unwrap(), rusqlite::params_from_iter(parameters)).unwrap();
     }
     connection.execute_batch("BEGIN IMMEDIATE").unwrap();
-    sylvia_store::schema::apply_continuity_migration(&connection).unwrap();
+    sylvia_store::migrations::apply_continuity_migration(&connection).unwrap();
     assert!(!connection.is_autocommit(), "the migration stays in the caller's transaction");
     let want = record["rows"].as_object().unwrap();
     let tables: Vec<String> =

@@ -10,16 +10,17 @@
 //! (in place of `COMMIT`) and `after_activation_commit` stand in for Python's
 //! `_before_activation_commit`, a commit that raises, and `_after_activation_commit`.
 
-use crate::actions::{dump, rejected, require_active_campaign};
-use crate::campaigns::{current_lock_record, named_rows, read_lock_record, Named};
-use crate::error::{StoreError, StoreResult};
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::{current_lock_record, read_lock_record};
+use crate::error::{rejected, StoreError, StoreResult};
 use crate::guided_start::insert_campaign_lock;
+use crate::json_text::dump;
 use crate::packages::{
     activation_result_from_row, compatible_migration_identity, read_candidate, verify_published_lock,
     COMPATIBLE_UPDATE_AUTHORITY,
 };
+use crate::rows::{named_rows, require_active_campaign, Named};
 use crate::snapshots::read_state;
-use crate::store::AuthorityStore;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
