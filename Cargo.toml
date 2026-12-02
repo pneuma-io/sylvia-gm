@@ -15,6 +15,9 @@ members = [
     "crates/sylvia-agent",
     "crates/sylvia-owner",
     "crates/sylvia-compare",
+    # Maintainer tooling (`cargo xtask`, .cargo/config.toml): owner staging, release builds and
+    # checks, notices and the Linux installed check. Nothing in it ships.
+    "xtask",
 ]
 exclude = ["src-tauri"]
 

@@ -5,7 +5,7 @@
   "build": {
     "frontendDist": "frontend",
     "beforeDevCommand": "",
-    "beforeBuildCommand": "uv run --locked --all-extras --python 3.12 python src-tauri/scripts/build_owner_sidecar.py"
+    "beforeBuildCommand": "cargo xtask stage-owner"
   },
   "app": {
     "withGlobalTauri": true,
