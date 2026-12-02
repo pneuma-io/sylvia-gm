@@ -10,13 +10,18 @@ library scripts and never import the frozen `src/sylvia_gm` package.
 | --- | --- | --- |
 | Source checks | `python scripts/release/check_release.py source [--forbidden-name-file F]` | any machine with cargo; `check.sh` runs it |
 | Notices | `python scripts/release/build_notices.py write` (or `check`) | after any `Cargo.lock` change |
-| Windows build | `python scripts/release/build_release.py windows --output <folder> --forbidden-name-file F` | Windows 11 x64 with MSVC, Git Bash and the `dictation` extra |
+| Windows build | `python scripts/release/build_release.py windows --output <folder> --forbidden-name-file F --dictation-model M` | Windows 11 x64 with MSVC, Git Bash and the `dictation` extra |
 | Linux build | `python3 scripts/release/build_release.py linux --output <folder> --forbidden-name-file F` | Ubuntu 22.04 x86_64 |
-| Artifact checks | `python scripts/release/check_release.py windows|linux <folder> [--forbidden-name-file F]` | the build runs them; repeat them on copies |
+| Artifact checks | `python scripts/release/check_release.py windows|linux <folder> [--forbidden-name-file F] [--dictation-model M]` | the build runs them; repeat them on copies |
 | GitHub release folder | `python scripts/release/public_release.py stage|sums|verify ...` | the release commit, checked out clean |
 
 `--forbidden-name-file` is the external list of private names (kept outside the repository).
 A build refuses to start without it; the checks skip that one check without it and say so.
+`--dictation-model` is a folder holding the pinned speech model (`config.json`, `model.bin`,
+`tokenizer.json`, `vocabulary.txt` of `Systran/faster-whisper-base` at the revision in
+`sylvia-owner/src/dictation/mod.rs`, as the app's model download writes them). The model does not
+ship, so a Windows build refuses to start without it; `check_release.py` skips the dictation check
+without it and says so.
 
 The build needs a clean checkout. Tauri's `beforeBuildCommand`
 (`src-tauri/scripts/build_owner_sidecar.py`, run with uv's Python 3.12) builds the release owner
@@ -92,6 +97,23 @@ ships. Each now has a Rust-build equivalent in `check_release.py`, or no longer 
 | `test_webui_packaging.py` (two cases) | the packaged WebUI uses the bundled frontend; its asset inventory is explicit | `WebUI asset inventory is explicit and complete` (every file a page or stylesheet uses is listed; it found `character-chat.js` and `.css` missing, fixed) and the payload checks (`resources/webui` is exactly the inventory) |
 | `test_local_dictation.py` (one case) | the packaged speech runtime and its notices | `speech runtime files are pinned alike` and, on Windows, the payload check (`resources/native` holds exactly the eight pinned files); the notices are in `dependency-notices.txt` part 2 |
 | `test_linux_desktop_build.py` (three cases) | PyInstaller exclusions, the sidecar command, codec inputs | not applicable (no PyInstaller); the Linux payload check refuses the Windows speech runtime in an AppImage |
+
+## The dictation check
+
+`portable dictation transcribes` and `installed dictation transcribes` (#611) write the shipped
+owner and its `resources` folder from the portable ZIP, and from the installer's payload, into a
+fresh folder. Windows' own speech synthesiser (System.Speech, never a recording of a person) reads
+one sentence into a 16 kHz WAV, and the owner transcribes it with `--dictation-check <model> <wav>`:
+the speech worker's own runtime and transcription, with a freshly loaded model and the language
+detected. The owner runs with the environment the desktop gives its speech worker, except that
+`PATH` holds only Windows' own folders and no `SYLVIA_*` override is set, so it must find
+`resources
+ative` itself, as an installed copy does. The check passes only when the owner exits 0
+and the transcript holds the sentence's key words. It catches a native library that loads only
+through `PATH` (0.4.2's first candidates delay-loaded `ctranslate2.dll` by name and the worker
+died with `0xC06D007E`). The development dictation tests (`docs/rust-port/README.md`) also run
+without the native folder on `PATH`. Linux ships no speech runtime (the desktop reports dictation
+as not available in the Linux app), so the Linux checks have no dictation step.
 
 ## Dropped with Python
 

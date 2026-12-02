@@ -23,6 +23,11 @@ pub mod openblas;
 #[cfg(all(windows, feature = "dictation"))]
 pub mod engine;
 
+/// Loads the shipped `ctranslate2.dll` by full path (Windows, `dictation` feature).
+#[cfg(all(windows, feature = "dictation"))]
+#[path = "ctranslate2/windows.rs"]
+pub mod ctranslate2;
+
 /// faster-whisper's VAD on the shipped ONNX Runtime (Windows, `dictation` feature).
 #[cfg(all(windows, feature = "dictation"))]
 pub mod vad;

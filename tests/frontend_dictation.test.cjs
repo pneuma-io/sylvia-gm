@@ -137,6 +137,16 @@ for (const code of ['permission', 'device', 'unavailable']) {
   });
 }
 
+test('a crashed speech runtime says so instead of pointing at dictation settings', async () => {
+  const f = fixture(); await f.record(); const stop = f.api.stop();
+  f.result.reject({ code: 'crashed' }); await stop;
+  assert.equal(f.api.snapshot().phase, 'error');
+  assert.match(f.api.snapshot().message, /speech runtime could not start/);
+  assert.doesNotMatch(f.api.snapshot().message, /dictation settings/);
+  assert.equal(f.value, 'I open the door.');
+  await f.api.start(); assert.equal(f.requests, 2);
+});
+
 test('provider errors are redacted and empty results leave typed input intact', async () => {
   const f = fixture(); await f.record(); const stop = f.api.stop();
   f.result.reject(new Error('secret provider diagnostic and transcript')); await stop;

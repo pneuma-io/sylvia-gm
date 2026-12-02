@@ -8,7 +8,8 @@
 //!
 //! Needs `SYLVIA_DICTATION_NATIVE_DIR` (every staged native file, `speech::verify`),
 //! `SYLVIA_DICTATION_MODEL_DIR` and `SYLVIA_DICTATION_SPEECH_DIR`, as `dictation_engine` does,
-//! and runs itself again under the desktop's settings for the speech worker.
+//! and runs itself again under the desktop's settings for the speech worker, without the native
+//! folder on `PATH`.
 
 use serde_json::Value as J;
 use sha2::{Digest, Sha256};
@@ -79,7 +80,7 @@ fn f64_hex(value: f64) -> String {
 
 #[cfg(windows)]
 fn check(native: &Path, model: &Path, speech: &Path) -> Vec<String> {
-    use sylvia_owner::dictation::engine::Engine;
+    use sylvia_owner::dictation::engine::{load_library, Engine};
     use sylvia_owner::dictation::features::log_mel;
     use sylvia_owner::dictation::openblas::OpenBlas;
     use sylvia_owner::dictation::speech::{self, decode_wav, SpeechFactory};
@@ -99,6 +100,7 @@ fn check(native: &Path, model: &Path, speech: &Path) -> Vec<String> {
     let blas = OpenBlas::load(native).expect("OpenBLAS loads");
     let environment = speech::runtime(native).expect("ONNX Runtime loads");
     let mut vad = Silero::new(&environment, &native.join(VAD_MODEL.0)).expect("the VAD loads");
+    load_library(native).expect("ctranslate2.dll loads by full path");
     let engine = Engine::load(model).expect("the engine loads");
     let tokenizer = WhisperTokenizer::load(model).expect("the tokenizer loads");
     let mut factory = SpeechFactory::new(native);
@@ -302,21 +304,24 @@ fn main() {
             println!("transcribe: {}", if failures.is_empty() { "ok" } else { "FAILED" });
             std::process::exit(i32::from(!failures.is_empty()));
         }
-        let mut path = std::ffi::OsString::from(&native);
-        if let Some(rest) = std::env::var_os("PATH") {
-            path.push(";");
-            path.push(rest);
-        }
         let status = Command::new(std::env::current_exe().unwrap())
             .env_remove("OPENBLAS_NUM_THREADS")
             .env_remove("GOTO_NUM_THREADS")
             // As the desktop starts the speech worker (src-tauri/src/dictation.rs).
             .env("OMP_NUM_THREADS", "2")
             .env("MKL_NUM_THREADS", "2")
-            .env("PATH", path)
+            // Only Windows' own folders: cargo puts the link folders (with a ctranslate2.dll) on
+            // PATH, and the natives must load by full path, never through PATH.
+            .env("PATH", system_path())
             .env("SYLVIA_DICTATION_TRANSCRIBE_CHILD", "1")
             .status()
             .expect("the harness runs itself");
         std::process::exit(i32::from(!status.success()));
     }
+}
+
+#[cfg(windows)]
+fn system_path() -> String {
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    format!(r"{system}\System32;{system}")
 }

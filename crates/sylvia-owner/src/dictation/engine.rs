@@ -5,7 +5,8 @@
 //! The DLL is linked delay-loaded (`build.rs`): nothing loads it until the first engine call,
 //! so [`verify`] checks the files beside the owner first. A different DLL must never silently
 //! give different transcripts; a worker whose files do not match answers as the build without
-//! the speech runtime does.
+//! the speech runtime does. [`load_library`] then loads the checked DLL by full path, so the
+//! delay-load finds it wherever the natives are (a packaged build's `resources\native`).
 //!
 //! Every bridge call used here returns `Result` on the Rust side (`whisper`, `encode`,
 //! `generate`, `detect_language`, `storage_view`): cxx wraps each in a C++ `try`/`catch` and turns
@@ -41,6 +42,14 @@ pub fn verify(folder: &Path) -> Result<(), EngineError> {
         }
     }
     Ok(())
+}
+
+/// Check the engine files in `folder` ([`verify`]), then load `ctranslate2.dll` from there by
+/// full path. Call before [`Engine::load`]: without it the delay-loaded DLL is looked up by name
+/// on the search path, and a miss ends the process.
+pub fn load_library(folder: &Path) -> Result<(), EngineError> {
+    verify(folder)?;
+    super::ctranslate2::load(folder).map_err(|_| EngineError::Files(super::ctranslate2::LIBRARY))
 }
 
 /// faster-whisper's `WhisperModel(device="cpu", compute_type="int8", cpu_threads=2,
@@ -79,7 +88,7 @@ fn parse_detection(debug: &str) -> Option<Language> {
 }
 
 impl Engine {
-    /// Load the model folder (call [`verify`] first).
+    /// Load the model folder (call [`load_library`] first).
     pub fn load(model: &Path) -> Result<Self, EngineError> {
         let config = Config {
             device: Device::CPU,

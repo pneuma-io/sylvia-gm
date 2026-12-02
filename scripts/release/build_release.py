@@ -1,12 +1,15 @@
 """Build the unsigned Sylvia GM release for this platform from a clean checkout.
 
     python scripts/release/build_release.py windows --output <new folder> --forbidden-name-file F
+        --dictation-model M
     python scripts/release/build_release.py linux   --output <new folder> --forbidden-name-file F
 
 Windows writes the NSIS installer and the portable ZIP; Linux (Ubuntu 22.04, so the AppImage runs
 on distributions that old) writes the AppImage and LINUX-BUNDLED-LIBRARIES.txt. Both then write
 the release layout (release_lib.py) and run check_release.py over it; the build fails if any
-check fails. Tauri's beforeBuildCommand builds the owner and stages its resources
+check fails. A Windows build needs `--dictation-model`, the pinned speech model's folder (it
+does not ship): the checks transcribe a clip with the built owner in its packaged layouts (#611).
+Tauri's beforeBuildCommand builds the owner and stages its resources
 (src-tauri/scripts/build_owner_sidecar.py). The work folder (Cargo target, bundling tools) is
 kept on failure and removed on success unless --keep-work.
 """
@@ -146,8 +149,11 @@ def build(
     qualification: dict[str, str],
     tools_copy: Path | None = None,
     tools_sha256: str | None = None,
+    dictation_model: Path | None = None,
 ) -> None:
     version = lib.release_version()
+    if platform == "windows" and dictation_model is None:
+        raise lib.ReleaseError("A Windows build needs --dictation-model for the dictation check")
     lib.require_clean_tree(ROOT)
     if output.exists():
         raise lib.ReleaseError(f"{output} already exists")
@@ -233,7 +239,7 @@ def build(
             notices=notices,
             license_bytes=(ROOT / "LICENSE").read_bytes(),
         )
-        results = check_release.check_windows(output, name_file)
+        results = check_release.check_windows(output, name_file, dictation_model)
     else:
         import build_linux_bundled_notices as bundled
 
@@ -300,6 +306,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--appimage-tools-sha256", help="the appimage_tools_sha256 an earlier build recorded for it"
     )
+    parser.add_argument(
+        "--dictation-model",
+        type=Path,
+        help="the pinned speech model's folder (required for windows; it does not ship)",
+    )
     arguments = parser.parse_args(argv)
     if (arguments.appimage_tools is None) != (arguments.appimage_tools_sha256 is None):
         parser.error("--appimage-tools and --appimage-tools-sha256 go together")
@@ -314,6 +325,7 @@ def main(argv: list[str] | None = None) -> int:
             dict.fromkeys(keys, arguments.qualification),
             arguments.appimage_tools,
             arguments.appimage_tools_sha256,
+            arguments.dictation_model,
         )
     except lib.ReleaseError as error:
         print(f"release build: {error}", file=sys.stderr)

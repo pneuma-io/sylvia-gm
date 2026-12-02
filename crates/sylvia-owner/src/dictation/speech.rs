@@ -67,6 +67,7 @@ impl ModelFactory for SpeechFactory {
         let blas = OpenBlas::load(&natives).map_err(|_| Raised)?;
         let environment = runtime(&natives)?;
         let vad = Silero::new(&environment, &natives.join(vad::VAD_MODEL.0)).map_err(|_| Raised)?;
+        engine::load_library(&natives).map_err(|_| Raised)?;
         let engine = Engine::load(directory).map_err(|_| Raised)?;
         let tokenizer = WhisperTokenizer::load(directory).map_err(|_| Raised)?;
         Ok(Box::new(Speech { swresample, blas, vad, engine, tokenizer }))

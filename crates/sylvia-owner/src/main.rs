@@ -33,7 +33,18 @@ fn main() {
         }
         // The speech worker takes the model folder; the runtime is the owner's own build.
         Some("--dictation-worker") => {
-            std::process::exit(dictation_worker(&arguments[2..]));
+            let arguments = &arguments[2..];
+            std::process::exit(with_speech_runtime(|runtime| {
+                sylvia_owner::dictation::worker::main(arguments, runtime)
+            }));
+        }
+        // One transcription of a WAV file on the same runtime, for the release check.
+        Some("--dictation-check") => {
+            let arguments = &arguments[2..];
+            std::process::exit(with_speech_runtime(|runtime| {
+                let mut output = sylvia_owner::dictation::worker::Replies::stdout(stdout().lock());
+                sylvia_owner::dictation::worker::check(arguments, runtime, &mut output)
+            }));
         }
         _ => {}
     }
@@ -60,14 +71,12 @@ fn main() {
     std::process::exit(code);
 }
 
-/// The speech worker on the shipped libraries (Windows, the `dictation` feature), else the
-/// build without the speech runtime.
-fn dictation_worker(arguments: &[std::ffi::OsString]) -> i32 {
+/// Run `speech` on the shipped libraries (Windows, the `dictation` feature), else on the build
+/// without the speech runtime.
+fn with_speech_runtime(speech: impl FnOnce(&mut dyn sylvia_owner::dictation::Runtime) -> i32) -> i32 {
     #[cfg(all(windows, feature = "dictation"))]
     if let Some(folder) = sylvia_owner::dictation::speech::SpeechRuntime::natives() {
-        let mut runtime = sylvia_owner::dictation::speech::SpeechRuntime::new(&folder);
-        return sylvia_owner::dictation::worker::main(arguments, &mut runtime);
+        return speech(&mut sylvia_owner::dictation::speech::SpeechRuntime::new(&folder));
     }
-    let mut runtime = sylvia_owner::dictation::Absent::default();
-    sylvia_owner::dictation::worker::main(arguments, &mut runtime)
+    speech(&mut sylvia_owner::dictation::Absent::default())
 }

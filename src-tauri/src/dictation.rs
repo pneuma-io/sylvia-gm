@@ -17,6 +17,10 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 
 type Reply = Result<Value, String>;
 
+/// The worker's output ended without a reply, and nothing on this side closed it: the speech
+/// runtime crashed (#611: a native library it needs could not load).
+const CRASHED: &str = "crashed";
+
 #[cfg(windows)]
 pub(crate) struct ProcessJob(usize);
 
@@ -293,6 +297,7 @@ impl Capture {
                     Ok(_) if line.ends_with('\n') => {
                         serde_json::from_str(&line).map_err(|_| "provider".into())
                     }
+                    Ok(0) => Err(CRASHED.into()),
                     _ => Err("provider".into()),
                 };
                 let failed = reply.is_err();
@@ -390,13 +395,21 @@ impl Capture {
     }
 
     fn receive(&self, timeout: Duration) -> Reply {
-        self.replies
+        let reply = self
+            .replies
             .lock()
             .map_err(|_| "provider")?
             .as_ref()
             .ok_or("unavailable")?
             .recv_timeout(timeout)
-            .map_err(|_| "timeout")?
+            .map_err(|_| "timeout")?;
+        match reply {
+            // Ended from this side (cancel, deadline, shutdown), which closes before it kills.
+            Err(code) if code == CRASHED && self.cancelled.load(Ordering::Acquire) => {
+                Err("unavailable".into())
+            }
+            reply => reply,
+        }
     }
 
     fn close(&self) {
@@ -898,8 +911,9 @@ impl Dictation {
                 .ok_or("provider".into())
         });
         self.retire(id, &capture, completed);
+        // Retiring closes a failed capture; a crash keeps its own code.
         let cancelled = capture.cancelled.load(Ordering::Acquire);
-        if cancelled {
+        if cancelled && !matches!(&result, Err(code) if code == CRASHED) {
             Err("unavailable".into())
         } else {
             result
@@ -1264,6 +1278,28 @@ mod tests {
         );
         assert!(dictation.0.lock().unwrap().active.is_none());
         assert!(dictation.0.lock().unwrap().warm.is_none());
+    }
+
+    #[test]
+    fn a_worker_that_dies_while_transcribing_reports_a_crashed_runtime() {
+        let dictation = Dictation::default();
+        // Recording starts, then the worker exits at Stop without replying, as a worker whose
+        // native library fails to load does (#611).
+        let dies = fixture(
+            r#"$null=[Console]::ReadLine();[Console]::WriteLine('{"status":"ready","protocol":1}');$q=[Console]::ReadLine()|ConvertFrom-Json;[Console]::WriteLine((@{id=$q.id;status='recording';idle=$false}|ConvertTo-Json -Compress));$null=[Console]::ReadLine();exit 1"#,
+        );
+        dictation
+            .start_selected_with("crash", "en", "default", dies)
+            .unwrap();
+        assert_eq!(dictation.stop("crash").unwrap_err(), CRASHED);
+        assert!(dictation.0.lock().unwrap().active.is_none());
+        assert!(dictation.0.lock().unwrap().warm.is_none());
+        // The next attempt starts a fresh worker.
+        dictation
+            .start_selected_with("after", "en", "default", session_fixture())
+            .unwrap();
+        assert_eq!(dictation.stop("after").unwrap(), "controlled words");
+        dictation.close();
     }
 
     #[test]
