@@ -6,6 +6,7 @@ mod build;
 mod bundled;
 mod bzip2;
 mod check;
+mod cycles;
 mod identity;
 mod installed;
 mod layout;
@@ -41,6 +42,10 @@ Releases
   linux-bundled-notices --appdir DIR --output FILE --build-system TEXT [--own-folder NAME]
                               notices for the system libraries an AppImage carries
 
+Checks
+  cycles [--list]             fail on an import cycle of more than three files that
+                              xtask/cycles-allowlist.txt doesn't name; --list shows every cycle
+
 Qualification
   linux-installed-check --appimage FILE --output DIR [--work-dir DIR] [--display N] [--port N]
                               [--keep-work]
@@ -62,6 +67,7 @@ fn main() {
         "dictation-natives" => natives::main(&root, rest),
         "build-release" => build::main(&root, rest),
         "check-release" => check::main(&root, rest),
+        "cycles" => cycles::main(&root, rest),
         "public-release" => public::main(&root, rest),
         "notices" => notices::main(&root, rest),
         "release-identity" => identity::main(&root, rest),

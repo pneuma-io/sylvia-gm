@@ -617,7 +617,7 @@ pub fn expected_migrations(source_schema_version: i64) -> &'static [(i64, &'stat
 
 /// `_failure(code)`: `CommandRejected("Portable campaign export is invalid", code=code)`.
 pub fn failure(code: &str) -> StoreError {
-    crate::actions::rejected("Portable campaign export is invalid", code)
+    crate::error::rejected("Portable campaign export is invalid", code)
 }
 
 /// `_json_bytes(value)`: insertion order, compact, not ASCII-escaped.

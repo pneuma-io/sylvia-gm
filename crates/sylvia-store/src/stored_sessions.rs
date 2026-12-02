@@ -10,11 +10,13 @@
 //! A reviewed sequel Plan is checked with `sqlite_sequel.verify_sequel` (`crate::sequel`, on lane
 //! 1's `campaign_sequel`) and its adoption evidence.
 
-use crate::actions::{dump, load_payload};
-use crate::campaigns::{handoff_from_row, named_rows, read_lock_record, session_from_row, Named};
+use crate::campaigns::{handoff_from_row, read_lock_record, session_from_row};
 use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::json_text::{dump, load_payload};
+use crate::plans::plan_from_row;
 use crate::pytext::{py_int, py_str};
-use crate::sessions::{message_from_row, plan_from_row, read_builder_chats};
+use crate::rows::{named_rows, Named};
+use crate::sessions::{message_from_row, read_builder_chats};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::{BTreeMap, HashMap, HashSet};

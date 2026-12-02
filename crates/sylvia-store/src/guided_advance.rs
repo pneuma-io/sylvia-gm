@@ -3,11 +3,11 @@
 //! with `_next_guided_question` and `_guided_answer_value`, and the steps it does not run yet) is
 //! `sylvia_app::authority::guided`.
 
-use crate::campaigns::{json_str, named_rows, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::guided::digest24;
+use crate::rows::{json_str, named_rows, Named};
 use crate::sessions::{append_message, message_from_row, read_session};
-use crate::store::AuthorityStore;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, WriterRole};
 use sylvia_domain::pyops::py_eq;
@@ -18,7 +18,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 /// `{**value, key: item, ...}` with Python's dict semantics: existing keys keep their place.

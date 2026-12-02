@@ -1,0 +1,66 @@
+# Import cycles of more than three files that `cargo xtask cycles` lets pass (xtask/src/cycles.rs).
+# Each [entry] names one cycle by its files; a cycle passes when all of its files are in one entry.
+# Remove an entry once its cycle is broken: the command fails on an entry that matches no cycle.
+# Cycles of up to three files always pass. `cargo xtask cycles --list` shows every cycle.
+
+# The rules engine's executor: effects, handlers, procedures and time call each other by design.
+[sylvia-engine executor]
+crates/sylvia-engine/src/exec/aoe.rs
+crates/sylvia-engine/src/exec/effects.rs
+crates/sylvia-engine/src/exec/handlers.rs
+crates/sylvia-engine/src/exec/procedures.rs
+crates/sylvia-engine/src/exec/time.rs
+crates/sylvia-engine/src/exec/tool.rs
+
+# Broken in #634.
+[sylvia-owner commands]
+crates/sylvia-owner/src/builder_owner.rs
+crates/sylvia-owner/src/chat_start.rs
+crates/sylvia-owner/src/commands/actions.rs
+crates/sylvia-owner/src/commands/builder.rs
+crates/sylvia-owner/src/commands/campaigns.rs
+crates/sylvia-owner/src/commands/character_chat.rs
+crates/sylvia-owner/src/commands/packages.rs
+crates/sylvia-owner/src/commands/providers.rs
+crates/sylvia-owner/src/commands/sessions.rs
+crates/sylvia-owner/src/dispatch.rs
+crates/sylvia-owner/src/leases.rs
+crates/sylvia-owner/src/owner_reads.rs
+crates/sylvia-owner/src/preflight.rs
+crates/sylvia-owner/src/run.rs
+crates/sylvia-owner/src/session_reasoning.rs
+
+# Broken in #635.
+[sylvia-agent session loop and stateless MCP]
+crates/sylvia-agent/src/provider_session/reads.rs
+crates/sylvia-agent/src/session_loop/campaign.rs
+crates/sylvia-agent/src/stateless_mcp.rs
+crates/sylvia-agent/src/stateless_mcp/campaign_file.rs
+crates/sylvia-agent/src/stateless_mcp/execute.rs
+crates/sylvia-agent/src/stateless_mcp/listing.rs
+
+# Broken in #635.
+[sylvia-agent Builder turn and tools]
+crates/sylvia-agent/src/builder/content_definition.rs
+crates/sylvia-agent/src/builder/plan_tools.rs
+crates/sylvia-agent/src/builder/ruleset_tools.rs
+crates/sylvia-agent/src/builder/source_tools.rs
+crates/sylvia-agent/src/builder/submit.rs
+crates/sylvia-agent/src/builder/turn.rs
+
+# Broken in #635.
+[sylvia-app bundled assets]
+crates/sylvia-app/src/bundled_campaign_plans.rs
+crates/sylvia-app/src/bundled_packages.rs
+crates/sylvia-app/src/bundled_starter_characters.rs
+crates/sylvia-app/src/plan_snapshot.rs
+crates/sylvia-app/src/reusable_participants.rs
+crates/sylvia-app/src/reusable_plans.rs
+
+# Broken in #635.
+[sylvia-app authority]
+crates/sylvia-app/src/authority/actions.rs
+crates/sylvia-app/src/authority/campaign_creation.rs
+crates/sylvia-app/src/authority/construction_handoff.rs
+crates/sylvia-app/src/authority/guided.rs
+crates/sylvia-app/src/authority/turns.rs

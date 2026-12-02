@@ -4,11 +4,11 @@
 //! what Python's test checks: the failure code, what the destination holds, and that no owned
 //! temporary is left.
 
+use crate::authority_store::AuthorityStore;
 use crate::backup::backup_fault;
 use crate::error::StoreError;
 use crate::export_writer::ExportError;
 use crate::safe_file::{publication_fault, Publication};
-use crate::store::AuthorityStore;
 use flate2::read::GzDecoder;
 use std::io::Read;
 use std::path::{Path, PathBuf};

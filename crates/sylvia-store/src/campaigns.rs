@@ -5,12 +5,13 @@
 //! `_package_lock_from_membership_rows`, `_manifest_from_identity`, `exact_manifest`);
 //! `sqlite_session` (`session_from_row`, `handoff_from_row`, `interview_name`).
 
-use crate::actions::rejected;
-use crate::error::{StoreError, StoreResult};
+use crate::authority_store::AuthorityStore;
+use crate::error::{rejected, StoreError, StoreResult};
+use crate::json_text::session_payload;
 use crate::pytext::{py_int, py_str};
-use crate::store::AuthorityStore;
+use crate::rows::{json_str, named_rows, parse, Named};
 use rusqlite::types::Value;
-use rusqlite::{Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::{pystr, Json, JsonMap};
 use sylvia_domain::authority::{
     validate_authority_identity, CampaignRecord, LifecycleState, PackageDependency, PackageLock,
@@ -39,65 +40,17 @@ pub struct CampaignIndexRecord {
     pub interview_name: Option<String>,
 }
 
-/// One row by column name.
-pub(crate) struct Named<'a> {
-    pub(crate) columns: &'a [String],
-    pub(crate) values: Vec<Value>,
-}
-
-impl Named<'_> {
-    pub(crate) fn get(&self, column: &str) -> StoreResult<&Value> {
-        let index = self
-            .columns
-            .iter()
-            .position(|name| name == column)
-            .ok_or_else(|| StoreError::Other(format!("No item with that key: {column}")))?;
-        Ok(&self.values[index])
-    }
-
-    pub(crate) fn has(&self, column: &str) -> bool {
-        self.columns.iter().any(|name| name == column)
-    }
-
-    pub(crate) fn text(&self, column: &str) -> StoreResult<String> {
-        Ok(py_str(self.get(column)?))
-    }
-
-    pub(crate) fn optional_text(&self, column: &str) -> StoreResult<Option<String>> {
-        Ok(match self.get(column)? {
-            Value::Null => None,
-            value => Some(py_str(value)),
-        })
-    }
-
-    pub(crate) fn int(&self, column: &str) -> StoreResult<i64> {
-        py_int(self.get(column)?)
-            .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
-    }
-}
-
-/// Every row of a query, by column name.
-pub(crate) fn named_rows(
-    connection: &Connection,
-    query: &str,
-    values: &[&dyn rusqlite::ToSql],
-) -> StoreResult<(Vec<String>, Vec<Vec<Value>>)> {
-    let mut statement = connection.prepare(query)?;
-    let columns: Vec<String> = statement.column_names().iter().map(|name| (*name).to_owned()).collect();
-    let width = columns.len();
-    let rows = statement
-        .query_map(values, |row: &Row<'_>| (0..width).map(|index| row.get::<_, Value>(index)).collect())?;
-    let rows = rows.collect::<Result<Vec<Vec<Value>>, _>>()?;
-    Ok((columns, rows))
-}
-
-pub(crate) fn parse<T>(text: &str, parse: fn(&str) -> Option<T>, name: &str) -> StoreResult<T> {
-    parse(text).ok_or_else(|| crate::error::value_error(format!("'{text}' is not a valid {name}")))
-}
-
 /// `sqlite_packages._parse`: `parse_canonical_json_bytes` with its default label.
 pub(crate) fn parse_canonical(text: &str) -> StoreResult<Json> {
     Ok(parse_canonical_json_bytes(text.as_bytes(), DEFAULT_LABEL, JsonShapeLimits::NONE)?)
+}
+
+/// `sqlite_campaign._parse_mapping`.
+pub(crate) fn parse_mapping(text: &str) -> StoreResult<sylvia_base::JsonMap> {
+    match parse_canonical(text)? {
+        Json::Object(map) => Ok(map),
+        _ => Err(crate::error::value_error("Stored canonical JSON must be an object")),
+    }
 }
 
 /// `_manifest_from_json`: `manifest_from_record` of the parsed text, reused by its exact text
@@ -221,22 +174,6 @@ pub(crate) fn package_lock_from_memberships(
     Ok(PackageLock::new(entries)?)
 }
 
-/// Python's `str(item)` of a parsed JSON value, exact for the strings stored here.
-pub(crate) fn json_str(value: &Json) -> String {
-    match value {
-        Json::String(text) => text.clone(),
-        Json::Bool(true) => "True".into(),
-        Json::Bool(false) => "False".into(),
-        Json::Null => "None".into(),
-        Json::Number(number) => number.as_i64().map_or_else(
-            || number.as_f64().map_or_else(|| number.to_string(), sylvia_base::pyjson::float_repr),
-            |integer| integer.to_string(),
-        ),
-        // Python would print its own repr of a container; no stored capability or scope is one.
-        other => sylvia_base::pyjson::dumps(other, sylvia_base::pyjson::Dump::DEFAULT),
-    }
-}
-
 /// `sqlite_packages.read_lock_record`.
 pub fn read_lock_record(connection: &Connection, lock_id: &str) -> StoreResult<PackageLockRecord> {
     let (columns, rows) =
@@ -282,35 +219,31 @@ pub fn current_lock_record(connection: &Connection, campaign_id: &str) -> StoreR
     }
 }
 
-/// `sqlite_session._load_value` / `_load_payload`: canonical session JSON, an object.
-pub(crate) fn session_payload(text: &str) -> StoreResult<JsonMap> {
-    // `owned_json_value(json.loads(value))`: plain `json.loads` (a repeated member keeps the last,
-    // which the canonical check then refuses), and `NaN`, `Infinity` or a number that overflows
-    // to infinity fail `owned_json_value`'s `TypeError`.
-    use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
-    let parsed = match loads_hooked(text, HookPolicy::default()) {
-        Ok(hooked) if hooked.non_finite => {
-            return Err(sylvia_domain::DomainError::type_error("Value is not JSON-compatible").into())
-        }
-        Ok(hooked) => hooked.value,
-        Err(HookFailure::Decode(error)) => {
-            return Err(StoreError::Coded(
-                sylvia_base::CodedError::rejected(error.to_string()).with_error_type("JSONDecodeError"),
-            ))
-        }
-        Err(HookFailure::Unsupported(error)) => return Err(crate::error::json_error(error)),
-        // Both hooks are off, so neither refusal can come back.
-        Err(HookFailure::Duplicate(_) | HookFailure::Constant(_)) => {
-            return Err(StoreError::Other("session JSON hooks refused a value they do not check".into()))
-        }
-    };
-    if crate::actions::dump(&parsed) != text {
-        return Err(crate::error::value_error("Stored session JSON is not canonical"));
-    }
-    match parsed {
-        Json::Object(map) => Ok(map),
-        _ => Err(crate::error::value_error("Stored session message content is not an object")),
-    }
+/// The package ids of a campaign's current lock, in closure order.
+pub(crate) fn current_package_ids(connection: &Connection, campaign_id: &str) -> StoreResult<Vec<String>> {
+    Ok(all_rows_with(
+        connection,
+        "SELECT membership.package_id FROM campaigns AS campaign \
+         JOIN campaign_lock_memberships AS membership \
+         ON membership.lock_id = campaign.current_lock_id \
+         WHERE campaign.campaign_id = ? ORDER BY membership.closure_order",
+        &[&campaign_id],
+    )?
+    .iter()
+    .map(|row| py_str(&row[0]))
+    .collect())
+}
+
+fn all_rows_with(
+    connection: &Connection,
+    query: &str,
+    values: &[&dyn rusqlite::ToSql],
+) -> StoreResult<Vec<Vec<Value>>> {
+    let mut statement = connection.prepare(query)?;
+    let width = statement.column_count();
+    let rows =
+        statement.query_map(values, |row| (0..width).map(|index| row.get::<_, Value>(index)).collect())?;
+    Ok(rows.collect::<Result<Vec<Vec<Value>>, _>>()?)
 }
 
 /// `sqlite_session.session_from_row`.

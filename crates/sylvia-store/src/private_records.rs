@@ -35,7 +35,7 @@ pub const FIELDS: [&str; 11] = [
 
 /// `_reject()`.
 pub fn reject() -> StoreError {
-    crate::actions::rejected(
+    crate::error::rejected(
         "Invalid private provider archive member",
         "portable_export_invalid_private_records",
     )

@@ -3,14 +3,15 @@
 //! `package_lock_lineage`) and `sqlite_packages.py` (`declared_tool`,
 //! `compatible_binding_entries`, `lock_lineage`).
 
-use crate::campaigns::{current_lock_record, named_rows, parse_canonical, read_lock_record, Named};
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::{current_lock_record, parse_canonical, read_lock_record};
 use crate::error::{StoreError, StoreResult};
 use crate::packages::{
     activation_result_from_row, compatible_migration_identity, COMPATIBLE_UPDATE_AUTHORITY,
 };
 use crate::pytext::py_str;
+use crate::rows::{named_rows, Named};
 use crate::snapshots::read_state;
-use crate::store::AuthorityStore;
 use rusqlite::Connection;
 use std::collections::HashSet;
 use sylvia_base::{Json, JsonMap};
@@ -183,7 +184,7 @@ impl AuthorityStore {
 fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<CatalogBasis> {
     let lock = current_lock_record(connection, campaign_id)?;
     if lock.availability != PackageLockAvailability::Available {
-        return Err(crate::actions::rejected("Campaign package bytes are unavailable", "command_rejected"));
+        return Err(crate::error::rejected("Campaign package bytes are unavailable", "command_rejected"));
     }
     let campaign = named_rows(
         connection,
@@ -205,7 +206,7 @@ fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<C
     .into_iter()
     .next();
     let (Some(campaign), Some(turn)) = (campaign, turn) else {
-        return Err(crate::actions::rejected("Campaign catalog basis is unavailable", "command_rejected"));
+        return Err(crate::error::rejected("Campaign catalog basis is unavailable", "command_rejected"));
     };
     let state = read_state(connection, campaign_id)?;
     let mut declarations = Vec::new();

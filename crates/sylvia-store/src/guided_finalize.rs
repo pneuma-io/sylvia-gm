@@ -13,12 +13,14 @@
 //! assessed against the empty one (`EMPTY_MODEL_CAPABILITY_REGISTRY`), as here. Before
 //! committing, it runs `sqlite_campaign.verify_f5_campaign_authority` (`f5`), as Python does.
 
-use crate::actions::{dump, load_payload};
-use crate::campaigns::{current_lock_record, named_rows, Named};
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::current_lock_record;
 use crate::error::{schema_identity, StoreError, StoreResult};
+use crate::json_text::{dump, load_payload};
 use crate::packages::primary_manifest_for_lock;
-use crate::sessions::{append_message, insert_session, read_handoff, read_messages, read_plan, read_session};
-use crate::store::AuthorityStore;
+use crate::plans::read_plan;
+use crate::rows::{named_rows, Named};
+use crate::sessions::{append_message, insert_session, read_handoff, read_messages, read_session};
 use rusqlite::params;
 use rusqlite::types::Value;
 use sylvia_base::hash::sha256_hex;
@@ -40,7 +42,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 fn canonical_sha256(value: &Json) -> String {
@@ -148,7 +150,7 @@ impl AuthorityStore {
             let confirmation_payload =
                 load_payload(&Named { columns: &confirmation_columns, values: confirmation }.text("semantic_payload_json")?)?;
             let builder_session_id = match confirmation_payload.get("builder_session").and_then(|b| b.get("session_id")) {
-                Some(value) => crate::campaigns::json_str(value),
+                Some(value) => crate::rows::json_str(value),
                 None => return Err(StoreError::Other("'builder_session'".into())),
             };
             let builder = read_session(connection, &builder_session_id)?;

@@ -6,11 +6,11 @@
 //! a backup copy from schema 5, and before committing a guided binding or a guided start. With its
 //! helpers `_published_manifests`, `artifact_from_adaptation_row` and `adaptation_payload_sha256`.
 
-use crate::campaigns::{named_rows, parse, Named};
+use crate::campaigns::parse_mapping;
 use crate::error::{value_error, StoreResult};
 use crate::participant_history::participant_data_history;
 use crate::pytext::py_str;
-use crate::schema::parse_mapping;
+use crate::rows::{named_rows, parse, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};

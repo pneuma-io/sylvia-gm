@@ -1,9 +1,9 @@
 //! `participant_history.participant_data_history`: former live character data, recovered from
 //! committed `participant_updated` consequences.
 
-use crate::campaigns::named_rows;
 use crate::error::{json_error, value_error, StoreError, StoreResult};
 use crate::pytext::py_str;
+use crate::rows::named_rows;
 use rusqlite::Connection;
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::pyops::py_eq;

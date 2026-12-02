@@ -13,9 +13,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
+use sylvia_store::authority_store::Faults;
 use sylvia_store::campaign_archive::{self, ManifestInput, TABLES};
 use sylvia_store::export::ExportCapture;
-use sylvia_store::store::Faults;
 use sylvia_store::{AuthorityStore, StoreError};
 
 fn base(name: &str) -> Vec<u8> {

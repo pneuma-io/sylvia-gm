@@ -6,11 +6,11 @@
 //! every action, event, mutation and consequence; a display snapshot has only the actions and
 //! events a [`DisplayQuery`] asks for, and never mutations or consequences.
 
-use crate::actions::{load_json, load_payload};
-use crate::campaigns::{named_rows, parse, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
+use crate::json_text::{load_json, load_payload};
+use crate::rows::{named_rows, parse, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
-use crate::store::AuthorityStore;
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::pyjson::{self, Dump};
@@ -192,7 +192,7 @@ fn read_snapshot_on(
         .into_iter()
         .next()
         .ok_or_else(|| {
-            crate::actions::rejected("Campaign is unavailable: missing or purged", "command_rejected")
+            crate::error::rejected("Campaign is unavailable: missing or purged", "command_rejected")
         })?;
     let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let has_f5 = version == CAMPAIGN_SCHEMA_VERSION;

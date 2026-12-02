@@ -50,7 +50,7 @@ pub const MAX_PDF_NESTING: usize = 100;
 const TEXT_EXTENSIONS: [&str; 6] = [".txt", ".md", ".json", ".yaml", ".yml", ".csv"];
 
 fn rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 /// `IngestedBuilderSource`: one path-free source projection backed by an opaque workspace file.

@@ -10,15 +10,15 @@
 //! Python's `_handoff_failure_stage` is a fault-injection hook that does nothing outside its
 //! tests, so nothing runs in its place.
 
-use crate::actions::dump;
-use crate::campaigns::{current_lock_record, named_rows, Named};
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::current_lock_record;
 use crate::error::{StoreError, StoreResult};
 use crate::handle::StoreHandle;
+use crate::json_text::dump;
 use crate::packages::{primary_manifest_for_lock, read_candidate};
-use crate::sessions::{
-    append_message, insert_session, message_from_row, read_handoff, read_plan, read_session,
-};
-use crate::store::AuthorityStore;
+use crate::plans::read_plan;
+use crate::rows::{named_rows, Named};
+use crate::sessions::{append_message, insert_session, message_from_row, read_handoff, read_session};
 use rusqlite::{params, Connection};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{LifecycleState, WriterRole};
@@ -37,7 +37,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 fn exists(connection: &Connection, query: &str, values: &[&dyn rusqlite::ToSql]) -> StoreResult<bool> {

@@ -8,10 +8,10 @@
 //! can be revisited. A launch saves an independent Builder chat with a snapshot of the
 //! Interview's answers and transcript, without suspending or changing the Interview.
 
-use crate::campaigns::{named_rows, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
+use crate::rows::{named_rows, Named};
 use crate::sessions::{append_message, insert_builder_chat, message_from_row, read_messages, read_session};
-use crate::store::AuthorityStore;
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
@@ -24,7 +24,7 @@ fn coded(kind: &'static str, message: &str) -> StoreError {
 }
 
 fn rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 fn object(pairs: Vec<(&str, Json)>) -> JsonMap {

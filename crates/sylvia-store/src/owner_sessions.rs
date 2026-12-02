@@ -1,11 +1,11 @@
 //! `AuthorityOwner`'s session operations that hold the owner's lanes or campaign work:
 //! `session_context` and `update_agent_session_reasoning`, with `_session_campaign_work`.
 
-use crate::campaigns::{named_rows, parse, Named};
+use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::handle::StoreHandle;
 use crate::lanes::builder_chat_lane;
-use crate::store::AuthorityStore;
+use crate::rows::{named_rows, parse, Named};
 use crate::work::CampaignWorkGuard;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{LifecycleState, WriterRole};
@@ -14,7 +14,7 @@ use sylvia_domain::session::{
 };
 
 fn rejected(message: &str) -> crate::error::StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 impl AuthorityStore {
@@ -81,7 +81,7 @@ impl StoreHandle {
         let parent = self.raw_context(parent_session_id).await?;
         let mut transcript = Vec::new();
         for message_id in transcript_ids {
-            let wanted = crate::campaigns::json_str(message_id);
+            let wanted = crate::rows::json_str(message_id);
             let source = parent.messages.iter().rev().find(|message| message.message_id() == wanted);
             let Some(source) = source.filter(|source| {
                 matches!(source.kind(), SessionMessageKind::Talk | SessionMessageKind::User)
@@ -90,7 +90,7 @@ impl StoreHandle {
             };
             let content = match source.content().get("text") {
                 None => String::new(),
-                Some(text) => crate::campaigns::json_str(text),
+                Some(text) => crate::rows::json_str(text),
             };
             let mut item = JsonMap::new();
             item.insert("source_message_id".into(), source.message_id().into());
@@ -312,7 +312,7 @@ impl StoreHandle {
         archived: bool,
     ) -> StoreResult<sylvia_domain::session::BuilderChatRecord> {
         let Some(_lane) = self.lanes().owner.try_acquire(&builder_chat_lane(session_id)) else {
-            return Err(crate::actions::rejected(
+            return Err(crate::error::rejected(
                 "Finish or stop this Builder's work before archiving it",
                 "builder_chat_work_in_progress",
             ));
@@ -379,7 +379,7 @@ impl StoreHandle {
         let context = self.raw_context(session_id).await?;
         if let Some(campaign_id) = context.session.campaign_id().map(str::to_owned) {
             if self.call(move |store| store.mechanics_choice_is_pending(&campaign_id)).await? {
-                return Err(crate::actions::rejected(
+                return Err(crate::error::rejected(
                     "Campaign is awaiting a mechanics choice",
                     "mechanics_choice_pending",
                 ));

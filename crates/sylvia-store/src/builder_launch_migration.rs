@@ -7,10 +7,9 @@
 //! [`AuthorityStore::detach_legacy_builder_chat`] then moves the chat to independent storage with
 //! its migration evidence.
 
-use crate::actions::rejected;
-use crate::error::{value_error, StoreError, StoreResult};
+use crate::authority_store::AuthorityStore;
+use crate::error::{rejected, value_error, StoreError, StoreResult};
 use crate::sessions::{insert_builder_chat, read_messages, read_session, update_session_status};
-use crate::store::AuthorityStore;
 use std::path::{Path, PathBuf};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, WriterRole};
@@ -404,11 +403,11 @@ pub fn retain_legacy_workspace(
             return Err(not_a_name());
         }
     }
-    let root = crate::store::resolve(storage_root);
+    let root = crate::authority_store::resolve(storage_root);
     let source = root.join("campaigns").join(campaign_id);
     let target = root.join("builder-chats").join(session_id);
     for path in [&source, &target] {
-        if !crate::store::resolve(path).starts_with(&root) {
+        if !crate::authority_store::resolve(path).starts_with(&root) {
             return Err(rejected(
                 "Builder workspace migration path leaves application storage",
                 "command_rejected",

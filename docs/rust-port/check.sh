@@ -13,7 +13,8 @@
 #                                            timers (webui-remote-capacity)
 #
 # The parts:
-#   lint                 rustfmt and clippy on every crate, and the shipped owner's feature gates
+#   lint                 rustfmt and clippy on every crate, the import-cycle guard (`cargo xtask
+#                        cycles`) and the shipped owner's feature gates
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -116,6 +117,9 @@ part_lint() {
     cargo fmt --manifest-path "$manifest" --check || return 1
   done
   cargo clippy --workspace --all-targets -- -D warnings || return 1
+  # No new import cycle of more than three files (xtask/cycles-allowlist.txt names the knots
+  # still waiting to be broken).
+  cargo xtask cycles || return 1
   # Vector hooks (sylvia-engine's `vector-hooks`) are test tooling: the shipped owner must not
   # contain them, so its dependency graph without dev-dependencies must not enable the feature.
   if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then

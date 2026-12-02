@@ -8,12 +8,12 @@
 //! The commit seams are the lifecycle ones, as in Python: `_before_lifecycle_commit` and
 //! `_after_lifecycle_commit`.
 
-use crate::campaigns::named_rows;
+use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
 use crate::pytext::{py_int, py_str};
+use crate::rows::named_rows;
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
-use crate::store::AuthorityStore;
 use crate::stored_construction::OperationResult;
 use rusqlite::Connection;
 use sylvia_base::{Json, JsonMap};
@@ -75,7 +75,7 @@ const DELETED_TABLES: [&str; 10] = [
 ];
 
 fn rejected(message: &str, code: &str) -> StoreError {
-    crate::actions::rejected(message, code)
+    crate::error::rejected(message, code)
 }
 
 fn exists(connection: &Connection, query: &str, values: &[&dyn rusqlite::ToSql]) -> StoreResult<bool> {

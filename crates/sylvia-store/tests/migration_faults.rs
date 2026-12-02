@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::Json;
-use sylvia_store::store::Faults;
+use sylvia_store::authority_store::Faults;
 use sylvia_store::{AuthorityStore, StoreError};
 
 fn place(name: &str, stage: &str) -> PathBuf {

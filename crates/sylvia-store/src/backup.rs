@@ -16,14 +16,14 @@
 //! For the whole call the caller must exclusively manage the target directory; the guard and
 //! the seal are defence in depth, as in Python.
 
-use crate::error::{StoreError, StoreResult};
+pub use crate::error::BackupFailure;
+use crate::error::StoreResult;
 use crate::safe_file::{self, stat_identity, Identity, Publication};
 use crate::verify::verify_backup_identity;
 use rusqlite::{Connection, OpenFlags};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use sylvia_base::CodedError;
 
 /// `_BACKUP_PAGES_PER_STEP`.
 const PAGES_PER_STEP: std::os::raw::c_int = 16;
@@ -31,44 +31,6 @@ const PAGES_PER_STEP: std::os::raw::c_int = 16;
 const TEMP_ATTEMPTS: usize = 128;
 /// `timeout=30.0`.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// `_BackupFailure`: a path-free failure, `backup_<phase>_<reason>`, with cleanup diagnostics.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BackupFailure {
-    /// The phase that failed.
-    pub phase: String,
-    /// Why.
-    pub reason: String,
-    /// Cleanup failures met while unwinding, in order.
-    pub supplemental_codes: Vec<String>,
-}
-
-impl BackupFailure {
-    pub(crate) fn new(phase: &str, reason: &str) -> Self {
-        Self { phase: phase.to_owned(), reason: reason.to_owned(), supplemental_codes: Vec::new() }
-    }
-
-    /// `backup_<phase>_<reason>`.
-    pub fn code(&self) -> String {
-        format!("backup_{}_{}", self.phase, self.reason)
-    }
-
-    fn with_supplemental<I: IntoIterator<Item = String>>(mut self, codes: I) -> Self {
-        self.supplemental_codes.extend(codes);
-        self
-    }
-
-    /// The owner-facing error: `CommandRejected("Database backup failed", code=...)`.
-    pub fn to_coded(&self) -> CodedError {
-        CodedError::new(self.code(), "Database backup failed").with_error_type("_BackupFailure")
-    }
-}
-
-impl From<BackupFailure> for StoreError {
-    fn from(failure: BackupFailure) -> Self {
-        StoreError::Backup(failure)
-    }
-}
 
 pub(crate) type Step<T> = Result<T, BackupFailure>;
 

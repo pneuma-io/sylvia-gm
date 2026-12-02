@@ -41,7 +41,7 @@ pub struct BuilderSourcePurgeStage {
 }
 
 fn rejected(message: &str) -> StoreError {
-    crate::actions::rejected(message, "command_rejected")
+    crate::error::rejected(message, "command_rejected")
 }
 
 /// A failure inside one of Python's `try` blocks: a `CommandRejected` passes through, an
@@ -222,7 +222,7 @@ pub fn stage_builder_sources_for_purge(
     if is_link_or_reparse(workspace)? {
         return Err(rejected("Builder workspace cannot be purged safely"));
     }
-    let workspace_root = crate::store::resolve(workspace);
+    let workspace_root = crate::authority_store::resolve(workspace);
     let source_root = workspace_root.join(SOURCE_DIRECTORY);
     let pending_root = workspace_root.join(PURGE_PENDING_DIRECTORY);
     let name = purge_operation_name(operation_id);

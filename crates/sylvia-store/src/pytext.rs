@@ -1,10 +1,11 @@
 //! The few Python text and value conversions the store's checks depend on.
 //!
 //! Python's whitespace set, `strip` and `casefold` are the shared ones in `sylvia_base::pystr`;
-//! only the conversions of values read from SQLite (`str(value)`, `int(value)`) live here.
+//! only the conversions of values read from SQLite (`str(value)`, `int(value)`) and Python's `==`
+//! between two JSON values live here.
 
 use rusqlite::types::Value;
-use sylvia_base::pystr;
+use sylvia_base::{pystr, Json};
 
 /// Python's `str.strip()` with no arguments.
 pub fn py_strip(text: &str) -> &str {
@@ -71,6 +72,30 @@ fn py_int_text(text: &str) -> Option<i64> {
     }
     let magnitude: i128 = cleaned.parse().ok()?;
     i64::try_from(if negative { -magnitude } else { magnitude }).ok()
+}
+
+/// Python's `==` between two JSON values: `1 == 1.0` and `True == 1`, dict order ignored.
+pub(crate) fn py_eq(left: &Json, right: &Json) -> bool {
+    fn number(value: &Json) -> Option<f64> {
+        match value {
+            Json::Bool(flag) => Some(f64::from(u8::from(*flag))),
+            Json::Number(number) => number.as_f64(),
+            _ => None,
+        }
+    }
+    match (left, right) {
+        (Json::Object(a), Json::Object(b)) => {
+            a.len() == b.len()
+                && a.iter().all(|(key, value)| b.get(key).is_some_and(|other| py_eq(value, other)))
+        }
+        (Json::Array(a), Json::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| py_eq(x, y)),
+        (Json::Number(a), Json::Number(b)) if a.is_i64() && b.is_i64() => a.as_i64() == b.as_i64(),
+        (Json::Number(a), Json::Number(b)) if a.is_u64() && b.is_u64() => a.as_u64() == b.as_u64(),
+        _ => match (number(left), number(right)) {
+            (Some(a), Some(b)) => a == b,
+            _ => left == right,
+        },
+    }
 }
 
 #[cfg(test)]

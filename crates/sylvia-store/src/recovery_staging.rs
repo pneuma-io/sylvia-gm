@@ -245,7 +245,7 @@ impl StagedCampaignArchive {
         let mut session_ids = HashSet::new();
         self.for_each_row("agent_sessions", |row| {
             let id = row.get("session_id").ok_or_else(|| uncaught("KeyError", "'session_id'"))?;
-            session_ids.insert(crate::campaigns::json_str(id));
+            session_ids.insert(crate::rows::json_str(id));
             Ok(())
         })?;
         crate::private_records::decode(&data, &session_ids)

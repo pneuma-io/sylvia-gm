@@ -6,9 +6,10 @@
 //! The supervisor's decision, its command routing and `complete_handshake` are lane 5's
 //! (`interfaces/local_owner.py`); they call these.
 
+use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::handle::{StoreHandle, StoreThread};
-use crate::store::{AuthorityStore, BeforeMigration};
+use crate::store::BeforeMigration;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use std::fs::{OpenOptions, TryLockError};
@@ -209,7 +210,7 @@ fn probe_lock_file(lock_path: &Path) -> std::io::Result<(bool, &'static str)> {
 /// `probe_owner_live`: whether an owner holds the lock for `database_path`, without keeping
 /// it and without opening the database.
 pub fn probe_owner_live(database_path: &Path) -> std::io::Result<OwnerProbeResult> {
-    let resolved = crate::store::resolve(database_path);
+    let resolved = crate::authority_store::resolve(database_path);
     let mut name = resolved.file_name().unwrap_or_default().to_os_string();
     name.push(".authority-owner.owner.lock");
     let lock_path = resolved.with_file_name(name);
@@ -222,7 +223,7 @@ pub fn probe_owner_live(database_path: &Path) -> std::io::Result<OwnerProbeResul
 
 /// `write_recover_hint`: a human-readable recovery hint beside the lock of a stale owner.
 pub fn write_recover_hint(database_path: &Path, message: &str) -> std::io::Result<PathBuf> {
-    let resolved = crate::store::resolve(database_path);
+    let resolved = crate::authority_store::resolve(database_path);
     let mut name = resolved.file_name().unwrap_or_default().to_os_string();
     name.push(".authority-owner.recover.txt");
     let hint_path = resolved.with_file_name(name);

@@ -8,9 +8,9 @@
 //! `rename_builder_chat` and `delete_builder_chat` are [`StoreHandle`](crate::StoreHandle)
 //! operations, because they hold the owner's lanes ([`crate::lanes`]) around the store call.
 
+use crate::authority_store::AuthorityStore;
 use crate::campaigns::CampaignIndexRecord;
 use crate::error::StoreResult;
-use crate::store::AuthorityStore;
 use sylvia_domain::authority::{LifecycleState, PackageRole, TurnStatus, WriterRole};
 use sylvia_domain::package_library::campaign_setting_entries;
 use sylvia_domain::session::SessionStatus;
@@ -158,7 +158,7 @@ pub fn campaign_index_entry(record: &CampaignIndexRecord) -> CampaignIndexEntry 
 
 /// `AuthorityOwner.delete_builder_chat`'s identity refusal.
 fn invalid_builder_chat_identity() -> crate::error::StoreError {
-    crate::actions::rejected("Builder chat identity is invalid", "invalid_authority_identity")
+    crate::error::rejected("Builder chat identity is invalid", "invalid_authority_identity")
 }
 
 impl crate::handle::StoreHandle {
@@ -198,14 +198,14 @@ impl crate::handle::StoreHandle {
             return Err(invalid_builder_chat_identity());
         }
         if confirmation != format!("permanently delete {session_id}") {
-            return Err(crate::actions::rejected(
+            return Err(crate::error::rejected(
                 "Builder chat deletion confirmation is not exact",
                 "builder_chat_delete_confirmation_inexact",
             ));
         }
         let Some(_owner) = self.lanes().owner.try_acquire(&crate::lanes::builder_chat_lane(session_id))
         else {
-            return Err(crate::actions::rejected(
+            return Err(crate::error::rejected(
                 "Builder chat has active work; deletion is not queued",
                 "builder_chat_work_in_progress",
             ));

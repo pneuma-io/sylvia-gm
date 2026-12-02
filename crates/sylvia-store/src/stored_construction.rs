@@ -10,10 +10,11 @@
 //! `SchemaIdentityError`s `_campaign_operation_result` raises with their own messages, and a
 //! `CommandRejected` from a lock or candidate read.
 
-use crate::actions::{load_json, load_payload};
-use crate::campaigns::{json_str, named_rows, read_lock_record, Named};
+use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
+use crate::json_text::{load_json, load_payload};
 use crate::pytext::{py_int, py_str};
+use crate::rows::{json_str, named_rows, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::{BTreeMap, BTreeSet, HashSet};

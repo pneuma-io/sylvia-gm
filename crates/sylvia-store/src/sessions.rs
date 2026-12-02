@@ -12,10 +12,13 @@
 //! `plan_from_row`, `read_plan`, `read_handoff`, `require_human_review`, `insert_child_session` and
 //! `return_child_evidence`, with their store operations.
 
-use crate::actions::{dump, rejected, require_active_campaign};
-use crate::campaigns::{named_rows, parse, session_from_row, session_payload, Named};
-use crate::error::{value_error, StoreError, StoreResult};
-use crate::store::AuthorityStore;
+use crate::authority_store::AuthorityStore;
+use crate::campaigns::session_from_row;
+use crate::error::{rejected, value_error, StoreError, StoreResult};
+use crate::json_text::{dump, session_payload};
+use crate::plans::{plan_from_row, read_plan};
+use crate::pytext::py_eq;
+use crate::rows::{first, named_rows, parse, require_active_campaign, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -24,9 +27,8 @@ use sylvia_base::{pystr, Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, LifecycleState, WriterRole};
 use sylvia_domain::session::{
     agent_session_payload_sha256, builder_chat_payload_sha256, BuilderChatRecord, BuilderDMHandoff,
-    CampaignPlan, CampaignPlanFields, ChildEvidence, PlanAcceptanceStatus, PlanValidationOutcome,
-    SessionActivityBasis, SessionContext, SessionHistoryPage, SessionMessage, SessionMessageKind,
-    SessionRecord, SessionRecordFields, SessionStatus,
+    CampaignPlan, ChildEvidence, SessionActivityBasis, SessionContext, SessionHistoryPage, SessionMessage,
+    SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
 };
 
 fn authority(kind: &'static str, message: &str) -> StoreError {
@@ -38,16 +40,6 @@ fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
         .query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [name], |_| Ok(()))
         .optional()?
         .is_some())
-}
-
-/// The first row of a query, by column name.
-fn first(
-    connection: &Connection,
-    query: &str,
-    values: &[&dyn rusqlite::ToSql],
-) -> StoreResult<Option<(Vec<String>, Vec<Value>)>> {
-    let (columns, mut rows) = named_rows(connection, query, values)?;
-    Ok(if rows.is_empty() { None } else { Some((columns, rows.swap_remove(0))) })
 }
 
 /// `sqlite_session.builder_chat_from_row`.
@@ -144,30 +136,6 @@ pub(crate) fn read_messages(connection: &Connection, session_id: &str) -> StoreR
         &[&session_id],
     )?;
     rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
-}
-
-/// Python's `==` between two JSON values: `1 == 1.0` and `True == 1`, dict order ignored.
-pub(crate) fn py_eq(left: &Json, right: &Json) -> bool {
-    fn number(value: &Json) -> Option<f64> {
-        match value {
-            Json::Bool(flag) => Some(f64::from(u8::from(*flag))),
-            Json::Number(number) => number.as_f64(),
-            _ => None,
-        }
-    }
-    match (left, right) {
-        (Json::Object(a), Json::Object(b)) => {
-            a.len() == b.len()
-                && a.iter().all(|(key, value)| b.get(key).is_some_and(|other| py_eq(value, other)))
-        }
-        (Json::Array(a), Json::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| py_eq(x, y)),
-        (Json::Number(a), Json::Number(b)) if a.is_i64() && b.is_i64() => a.as_i64() == b.as_i64(),
-        (Json::Number(a), Json::Number(b)) if a.is_u64() && b.is_u64() => a.as_u64() == b.as_u64(),
-        _ => match (number(left), number(right)) {
-            (Some(a), Some(b)) => a == b,
-            _ => left == right,
-        },
-    }
 }
 
 /// `sqlite_session.append_message`.
@@ -631,9 +599,9 @@ fn builder_workspace_path(storage_root: &Path, session_id: &str) -> StoreResult<
     {
         return Err(rejected("Builder workspace identity is not a directory name", "command_rejected"));
     }
-    let root = crate::store::resolve(storage_root);
+    let root = crate::authority_store::resolve(storage_root);
     let target = root.join("builder-chats").join(session_id);
-    if !crate::store::resolve(&target).starts_with(&root) {
+    if !crate::authority_store::resolve(&target).starts_with(&root) {
         return Err(rejected("Builder workspace path leaves application storage", "command_rejected"));
     }
     let mut ancestor = target.clone();
@@ -1111,48 +1079,6 @@ fn read_history_page(
     })
 }
 
-/// `sqlite_session.plan_from_row`.
-pub(crate) fn plan_from_row(row: &Named<'_>) -> StoreResult<CampaignPlan> {
-    let provenance_text = row.text("provenance_json")?;
-    let provenance = match crate::sequel::json_loads(&provenance_text)? {
-        parsed if crate::actions::dump(&parsed) != provenance_text => {
-            return Err(value_error("Stored session JSON is not canonical"))
-        }
-        Json::Array(items) => items.iter().map(crate::campaigns::json_str).collect(),
-        _ => return Err(value_error("Stored Campaign Plan provenance is not an array")),
-    };
-    Ok(CampaignPlan::new(CampaignPlanFields {
-        plan_id: row.text("plan_id")?,
-        campaign_id: row.text("campaign_id")?,
-        package_lock_id: row.text("package_lock_id")?,
-        source_session_id: row.text("source_session_id")?,
-        content_sha256: row.text("content_sha256")?,
-        content: Json::Object(session_payload(&row.text("content_json")?)?),
-        provenance_evidence_ids: provenance,
-        validation_outcome: parse(
-            &row.text("validation_outcome")?,
-            PlanValidationOutcome::parse,
-            "PlanValidationOutcome",
-        )?,
-        acceptance_status: parse(
-            &row.text("acceptance_status")?,
-            PlanAcceptanceStatus::parse,
-            "PlanAcceptanceStatus",
-        )?,
-        plan_revision: row.int("plan_revision")?,
-        resulting_campaign_revision: row.int("resulting_campaign_revision")?,
-        payload_sha256: row.text("payload_sha256")?,
-    })?)
-}
-
-/// `sqlite_session.read_plan`.
-pub(crate) fn read_plan(connection: &Connection, plan_id: &str) -> StoreResult<Option<CampaignPlan>> {
-    match first(connection, "SELECT * FROM campaign_plans WHERE plan_id = ?", &[&plan_id])? {
-        Some((columns, values)) => plan_from_row(&Named { columns: &columns, values }).map(Some),
-        None => Ok(None),
-    }
-}
-
 /// `sqlite_session.read_handoff`.
 pub(crate) fn read_handoff(
     connection: &Connection,
@@ -1332,7 +1258,7 @@ impl AuthorityStore {
     /// `campaign_adventures`: the accepted adventure lineage, oldest first.
     pub fn campaign_adventures(&self, campaign_id: &str) -> StoreResult<Vec<CampaignPlan>> {
         let connection = self.connect_read_only()?;
-        crate::sequel::adventure_rows(&connection, campaign_id)?
+        crate::plans::adventure_rows(&connection, campaign_id)?
             .iter()
             .map(|row| plan_from_row(&row.named()))
             .collect()

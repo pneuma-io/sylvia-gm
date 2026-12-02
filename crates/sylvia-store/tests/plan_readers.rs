@@ -12,7 +12,7 @@ use rusqlite::Connection;
 use std::io::Read;
 use std::path::Path;
 use sylvia_base::Json;
-use sylvia_store::{continuity, schema, sequel, StoreError, StoreResult};
+use sylvia_store::{continuity, migrations, plans, StoreError, StoreResult};
 
 fn gunzip(relative: &str) -> Vec<u8> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors").join(relative);
@@ -55,7 +55,7 @@ fn call(connection: &Connection, item: &Json) -> StoreResult<Json> {
     let campaign = item["campaign_id"].as_str().unwrap_or("campaign-story");
     match item["fn"].as_str().unwrap() {
         "adventure_rows" => Ok(Json::Array(
-            sequel::adventure_rows(connection, campaign)?
+            plans::adventure_rows(connection, campaign)?
                 .iter()
                 .map(|row| row.plan_id().map(Json::String))
                 .collect::<StoreResult<_>>()?,
@@ -74,7 +74,7 @@ fn call(connection: &Connection, item: &Json) -> StoreResult<Json> {
             Ok(records(connection))
         }
         "apply_migration" => {
-            schema::apply_continuity_migration(connection)?;
+            migrations::apply_continuity_migration(connection)?;
             Ok(records(connection))
         }
         other => panic!("unknown function {other}"),
