@@ -8,6 +8,7 @@
 //! cancellation interrupts only this request's sockets, while it opens and while the response
 //! is read.
 
+use super::manifest::OFFICIAL_RELEASES;
 use super::transport::{
     check_cancelled, check_final_location, check_redirect, official_request, update_failed, Cancel, Response,
     Transport,
@@ -105,6 +106,19 @@ fn http_error(code: u16, headers: &[(String, String)]) -> CodedError {
     update_error("service_unavailable", "The official release service is unavailable. Try again later.")
 }
 
+/// The updater's request headers. The release index is GitHub's REST API, which answers
+/// `415 Unsupported Media Type` to `Accept: application/octet-stream` (#638), so it asks for
+/// GitHub's JSON media type; an asset download asks for the file's bytes.
+pub fn request_headers(url: &str) -> Vec<(String, String)> {
+    let accept =
+        if url == OFFICIAL_RELEASES { "application/vnd.github+json" } else { "application/octet-stream" };
+    vec![
+        ("User-Agent".into(), "Sylvia-GM-updater/1".into()),
+        ("Accept-Encoding".into(), "identity".into()),
+        ("Accept".into(), accept.into()),
+    ]
+}
+
 impl Transport for HttpsTransport {
     fn open<'a>(&'a self, url: &str, cancel: &Cancel) -> CodedResult<Box<dyn Response + 'a>> {
         official_request(url)?;
@@ -116,11 +130,7 @@ impl Transport for HttpsTransport {
         };
         let opener = Opener::new(urllib::Config {
             timeout: TIMEOUT,
-            headers: vec![
-                ("User-Agent".into(), "Sylvia-GM-updater/1".into()),
-                ("Accept-Encoding".into(), "identity".into()),
-                ("Accept".into(), "application/octet-stream".into()),
-            ],
+            headers: request_headers(url),
             max_redirections: MAX_REDIRECTIONS,
             max_repeats: MAX_REPEATS,
             check: Some(check_redirect),
@@ -153,6 +163,20 @@ impl Transport for HttpsTransport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_release_index_asks_for_json_and_assets_for_their_bytes() {
+        let accept = |url: &str| {
+            request_headers(url).into_iter().find(|(name, _)| name == "Accept").map(|(_, value)| value)
+        };
+        assert_eq!(accept(OFFICIAL_RELEASES).as_deref(), Some("application/vnd.github+json"));
+        let asset = "https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/sylvia-gm-0.4.2-windows-x86_64-setup.exe";
+        assert_eq!(accept(asset).as_deref(), Some("application/octet-stream"));
+        for url in [OFFICIAL_RELEASES, asset] {
+            let names: Vec<String> = request_headers(url).into_iter().map(|(name, _)| name).collect();
+            assert_eq!(names, ["User-Agent", "Accept-Encoding", "Accept"]);
+        }
+    }
 
     #[test]
     fn rate_limits_are_recognised_as_python_does() {
