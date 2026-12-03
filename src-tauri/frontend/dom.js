@@ -4,6 +4,8 @@
    No state and no host calls. */
 (() => {
   'use strict';
+  // ---- Imports ----
+  // ---- End of imports ----
 
   // An element by id. Typed loosely on purpose: the page looks up inputs, buttons, dialogs and
   // panels by id, and each caller knows which it asked for.
@@ -261,16 +263,7 @@
 
   // ---- Public API ----
   window.SylviaDom = {
-    $,
-    escapeHtml,
-    splitNarrationTableRow,
-    isNarrationTableSeparator,
-    renderNarrationMarkdown,
-    renderNarrationInline,
-    safeNarrationUrl,
-    narrationProjectionIdentity,
-    ownerErrorText,
-    friendlyCommandError,
-    uploadCommandError,
+    $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, ownerErrorText,
+    renderNarrationMarkdown, uploadCommandError,
   };
 })();

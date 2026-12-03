@@ -51,7 +51,7 @@ function fixture(startup, confirmation = { status: 'confirmed' }) {
       SylviaDesktopUpdates: { mount: (_root, _bridge, install) => { installer = install; return {}; } },
     },
     gamePanels: () => ({ init: async () => { calls.push('panels-ready'); } }),
-    createHostBridge: () => null, localSupportReport: null,
+    createHostBridge: () => null, controllers: { localSupportReport: null },
     setInterval: () => { calls.push('timer'); },
     setTimeout: () => { throw new Error('unexpected automatic retry'); },
     wireControls: () => { calls.push('controls'); },

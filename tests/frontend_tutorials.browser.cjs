@@ -44,7 +44,7 @@ async function fixture(browser, { legacy, saved, existing = false, configured = 
     if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
     const body = frontendFile(name, { init: false, expose: { tutorialTest: ['state', 'wireControls', 'showHome', 'showSessionView',
       'ensureSessionActivity', 'openSettings', 'showSettingsTab', 'refreshSessionInputAdmission'] },
-      inject: [['tutorials', 'window.tutorialTest = { controller: () => tutorials };']] });
+      inject: [['controllers', 'window.tutorialTest = { controller: () => controllers.tutorials };']] });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });
