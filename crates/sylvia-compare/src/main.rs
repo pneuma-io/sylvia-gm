@@ -20,7 +20,9 @@
 //! `--owner-version` is the product version the owner under test reports. `record` takes the
 //! Python reference's (`diff::REFERENCE_VERSION`); `check`, `browse` and `diff` default to this
 //! build's, the Rust owner's. A session names it as `${owner_version}`, and `check` maps it back to
-//! the reference's version under the keys that carry it (`diff::map_product_version`).
+//! the reference's version under the keys that carry it (`diff::map_product_version`). `record`
+//! given another version (a re-recording from the Rust owner) maps it back the same way before
+//! it writes the recording.
 
 mod owner;
 mod scripted_owner;
@@ -115,7 +117,18 @@ fn run(arguments: &[String]) -> Result<ExitCode, String> {
                 .map_err(|error| format!("could not create {}: {error}", out.display()))?;
             let recording =
                 session::record(&session, &options.owner, &out.join(format!("{}.work", session.name)))?;
-            let recording = diff::scrub(&recording, &session.rules)?;
+            let mut recording = diff::scrub(&recording, &session.rules)?;
+            // A re-recording from a later owner (`--owner-version`, comparison-tool.md's
+            // re-record procedure) keeps the reference's version, as `check` maps it.
+            let mapped =
+                diff::map_product_version(&mut recording, &options.owner.version, diff::REFERENCE_VERSION)?;
+            if mapped > 0 {
+                println!(
+                    "rules: product_version mapped {mapped} value(s) from {} to {}",
+                    options.owner.version,
+                    diff::REFERENCE_VERSION
+                );
+            }
             let path = out.join(format!("{}.recording.json", session.name));
             write_recording(&path, &recording)?;
             if let Some(stopped) = recording.get("stopped").and_then(Json::as_str) {

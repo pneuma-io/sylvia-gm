@@ -7,12 +7,13 @@ an outside observer can see:
 2. **Model requests:** every request the owner sends to the model, captured by a stand-in
    model service built into the tool: method, path, the headers in the order received (the
    `Authorization` value left out; `authorised` says whether it was the stand-in key), the
-   body parsed, and `body_encoding`, the Python encoding that reproduces the body's bytes
-   exactly (`other` when none does, `none` for no body). No real model, key or network is
-   used.
+   body parsed, and `body_encoding`, the name of the JSON formatting that reproduces the
+   body's bytes exactly (`other` when none does, `none` for no body). No real model, key or
+   network is used.
 3. **Database:** every table of the SQLite database after the owner exits, plus schema and
-   pragmas. Stored JSON is parsed, and the tool records which Python encoding reproduces the
-   stored text exactly.
+   pragmas. Stored JSON is parsed (`$json`), and the tool records as `$encoding` the name of
+   the JSON formatting that reproduces the stored text exactly (`canonical` for Sylvia's hashed
+   canonical JSON).
 4. **Files:** every file left in the data folder. Small text files whole, others by SHA-256,
    JSON-lines logs as parsed lines.
 
@@ -204,6 +205,55 @@ times on each platform before calling it reproducible: a race that hits one run 
 Everything else is compared exactly, including the order of object keys and whether a number
 is an integer or a float.
 
+### Formatting names: what players see, not how Python wrote it
+
+The formatting names a recording keeps (`body_encoding`, `$encoding`) say which set of
+`json.dumps` options would write a text: `canonical`, `wire`, `compact_unicode`, `default`,
+`indent2` and so on. Only `canonical` text is hashed (package identities and locks, payload
+hashes, action idempotency, the dice seed); the others are spacing and escaping that no player
+sees. So the built-in defaults compare them like this:
+
+- `body_encoding` (a model request's or a WebUI response's JSON body) is not compared. The key
+  must still be there, and the parsed `body` beside it is compared exactly. A model request's
+  `Content-Length` header is still compared, so a change in the byte length the model is sent
+  still shows.
+- `$encoding` (a stored JSON value) is compared only as canonical or not: `canonical` stays,
+  and every other name becomes `<not canonical>` on both sides. A value stored as canonical
+  text must still be canonical, and a value stored otherwise must not have become canonical.
+  The parsed `$json` beside it is compared exactly.
+
+A session can list more such keys under `canonical_only`, but none needs to. Every recording
+made before this rule stays valid as it is: nothing was re-recorded for it.
+
+## Re-recording a session
+
+The recordings in `recordings/windows` and `recordings/linux` were made from the Python 0.4.1
+owner, and stay the reference. A session is re-recorded only when a pull request changes what
+players, package authors or the model can see on purpose, and only like this:
+
+1. **Record from the Rust owner** on each platform the session is recorded for, from the pull
+   request's commit:
+   `sylvia-compare record --session <session file> --out <folder> --owner target/debug/sylvia-gm-owner --owner-version <this build's version>`
+   (the host, or the `fixed-ids` owner, for the sessions `check.sh` runs that way). With
+   `--owner-version`, the owner is sent its own version as `${owner_version}`, and `record`
+   maps the version it reports back to 0.4.1 under the same keys `check` maps, so the new
+   recording is checked like the old one.
+2. **Diff it against the 0.4.1 reference:**
+   `sylvia-compare diff --session <session file> recordings/<platform>/<name>.recording.json <folder>/<name>.recording.json --limit 1000`.
+3. **Put the diff summary in the pull request description**, per session and platform: every
+   pointer that changed, with the old and new value (shortened where long), and which line of
+   `differences.md` or which issue makes it intended. Name the commit whose recording it
+   replaces (the last commit that changed the file: `git log -1 --format=%H -- <recording>`).
+   The 0.4.1 reference stays in git history at that commit.
+4. **The reviewer confirms every difference is one the pull request intends.** A difference
+   nobody can explain is a bug in the change, not a reason to re-record.
+5. Commit the new recording in the same pull request, and check it reproduces: `check` it
+   against the Rust owner at least twice more on each platform.
+
+Never re-record to make a session pass, never re-record a session the pull request doesn't
+mean to change, and never add a rule instead of re-recording: rules cover only what differs
+between two runs of the same owner (above), plus the agreed rows named in them.
+
 ## WebUI host sessions
 
 A session with `"webui": true` tests the WebUI host instead of the owner. `--owner` names the host
@@ -266,8 +316,8 @@ files", except an `app.html` that is this checkout's page with lines added, whic
 `inserted` items.
 
 A response is recorded as status, reason, headers (lowercased names, sorted; the hop-by-hop
-`Connection` and `Keep-Alive` are left out) and body: JSON parsed with the encoding that
-reproduces it, small text whole, anything else by size and SHA-256. The data folder and database
+`Connection` and `Keep-Alive` are left out) and body: JSON parsed, with the name of the
+formatting that reproduces it as `body_encoding` (not compared, above), small text whole, anything else by size and SHA-256. The data folder and database
 are dumped once the host has exited after `/api/stop`.
 
 ## Browser sessions and the scripted owner
