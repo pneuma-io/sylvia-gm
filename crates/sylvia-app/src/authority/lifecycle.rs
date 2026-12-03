@@ -12,7 +12,7 @@
 //! `AuthorityOwner.purge_campaign` and `campaign_purge_receipt_exists` are here too: a purge is
 //! the irreversible end of the same lifecycle, under the same lane and transition reservation.
 
-use super::guided::{coded, operation_payload, rejected};
+use super::common::{coded, operation_payload, rejected};
 use sylvia_base::Json;
 use sylvia_domain::authority::{validate_authority_identity, CampaignLifecycleResult, CampaignPurgeResult};
 use sylvia_store::lifecycle::LifecycleCommit;

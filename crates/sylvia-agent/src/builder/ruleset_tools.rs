@@ -95,7 +95,7 @@ pub fn ruleset_draft_check_tool(workspace: &Path) -> CodedResult<ToolSpec> {
         }
     });
     ToolSpec::from_openai_schema(
-        super::turn::exported_definition("check_ruleset_draft"),
+        super::context::exported_definition("check_ruleset_draft"),
         handler,
         &[ToolsetName::BUILDER_TOOLS],
     )
@@ -158,7 +158,7 @@ pub fn ruleset_test_tool(
         Ok(Json::Object(result))
     });
     ToolSpec::from_openai_schema(
-        super::turn::exported_definition("test_ruleset_draft"),
+        super::context::exported_definition("test_ruleset_draft"),
         handler,
         &[ToolsetName::BUILDER_TOOLS],
     )
@@ -245,7 +245,7 @@ pub fn ruleset_candidate_tool(
         }
     });
     ToolSpec::from_openai_schema(
-        super::turn::exported_definition("publish_ruleset_candidate"),
+        super::context::exported_definition("publish_ruleset_candidate"),
         handler,
         &[ToolsetName::BUILDER_TOOLS],
     )

@@ -219,7 +219,7 @@ pub async fn execute_action(
     command: &ActionCommand,
 ) -> Result<ActionExecution, ActionError> {
     let _operation = store.operation()?;
-    let _work = super::guided::campaign_work(store, &command.campaign_id).await?;
+    let _work = super::common::campaign_work(store, &command.campaign_id).await?;
     execute_action_in_work(store, owner_id, command, &ExecuteOptions::default()).await
 }
 
@@ -652,7 +652,7 @@ pub async fn resolve_mechanics_choice(
             .await?;
         Work::Direct(direct)
     } else {
-        Work::Campaign(super::guided::campaign_work(store, &command.campaign_id).await?)
+        Work::Campaign(super::common::campaign_work(store, &command.campaign_id).await?)
     };
     let invalid =
         || command_rejected("Mechanics choice authority identity is invalid", "invalid_authority_identity");

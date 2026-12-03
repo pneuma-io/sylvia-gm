@@ -21,9 +21,13 @@
 //! Python's owner never gives its `AuthorityOwner` a model capability registry, so guidance is
 //! assessed against the empty one (`EMPTY_MODEL_CAPABILITY_REGISTRY`).
 
+pub use super::common::FinalizeConstruction;
+use super::common::{
+    campaign_work, canonical_sha256, coded, model_guidance_for_lock, operation_payload, package_lock_payload,
+    rejected, validate_campaign_inputs, validate_required_plan_state,
+};
 use crate::bundled_packages::BundledPackages;
-use crate::interview_content::{require_active_ruleset, resolve_interview_content};
-use crate::plan_state_admission::validate_plan_state;
+use crate::interview_content::resolve_interview_content;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
@@ -31,8 +35,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, owned_payload, validate_authority_identity, CampaignConfirmation,
     CampaignConstructionBasis, CampaignConstructionBegun, CampaignConstructionCompleted, CampaignRecord,
-    GuidedCampaignDraft, LifecycleState, PackageLock, PackageRole, Participant, ParticipantValidationStatus,
-    StateValue, WriterRole,
+    GuidedCampaignDraft, LifecycleState, PackageLock, PackageRole, Participant, StateValue, WriterRole,
 };
 use sylvia_domain::campaign_plan::{
     validate_campaign_plan, CampaignPlanExpectations, CAMPAIGN_PLAN_FORMAT_VERSION,
@@ -41,12 +44,9 @@ use sylvia_domain::interview_contribution::{
     parse_interview_contribution_bytes, validate_interview_contribution_answers, InterviewContribution,
     INTERVIEW_CONTRIBUTION_BYTE_LIMIT, INTERVIEW_CONTRIBUTION_PATH,
 };
-use sylvia_domain::model_capability::{
-    model_guidance_payload_sha256, ModelCapabilityRegistry, ModelGuidanceDecision,
-};
+use sylvia_domain::model_capability::model_guidance_payload_sha256;
 use sylvia_domain::package_library::{campaign_setting_entries, canonical_json_bytes, PackageLockRecord};
 use sylvia_domain::pyops::py_eq;
-use sylvia_domain::schema_admission::validate_json_value;
 use sylvia_domain::session::{
     builder_dm_handoff_payload_sha256, campaign_plan_payload_sha256, BuilderDMHandoff,
     BuilderDMHandoffRequest, BuilderEvidence, CampaignPlan, CampaignPlanRequest, EvidenceSourceKind,
@@ -58,7 +58,6 @@ use sylvia_store::campaigns::current_lock_record;
 use sylvia_store::guided_advance::AdvanceDraft;
 use sylvia_store::guided_finalize::GuidedStartCommit;
 use sylvia_store::guided_start::{BeginConstruction, BindBasis};
-use sylvia_store::packages::primary_manifest_for_lock;
 use sylvia_store::{OperationResult, StoreError, StoreHandle, StoreResult};
 
 /// `_GUIDED_CAMPAIGN_STEPS`.
@@ -113,44 +112,9 @@ fn needs_contribution(step: &str) -> bool {
     step == "plan" || GUIDED_CONTRIBUTION_STEPS.contains(&step)
 }
 
-/// One of Python's `AuthorityError` classes, by name.
-pub(super) fn coded(kind: &'static str, message: &str) -> StoreError {
-    StoreError::Coded(sylvia_store::error::authority_coded(kind, message))
-}
-
-/// `CommandRejected(message, code=code)`.
-pub(super) fn rejected(message: &str, code: &str) -> StoreError {
-    sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()
-}
-
 /// The first 24 hex digits of the SHA-256 of `text`: Python's `hexdigest()[:24]`.
 fn digest24(text: &str) -> String {
     sha256_hex(text.as_bytes())[..24].to_owned()
-}
-
-fn canonical_sha256(value: &Json) -> String {
-    sha256_hex(canonical_json_bytes(value))
-}
-
-/// `{"operation_id": ..., "operation_kind": ..., **values}` and the SHA-256 of its canonical bytes.
-pub(super) fn operation_payload(
-    operation_id: &str,
-    operation_kind: &str,
-    values: Vec<(&str, Json)>,
-) -> (JsonMap, String) {
-    let mut payload = JsonMap::new();
-    payload.insert("operation_id".into(), operation_id.into());
-    payload.insert("operation_kind".into(), operation_kind.into());
-    for (key, value) in values {
-        payload.insert(key.to_owned(), value);
-    }
-    let sha256 = canonical_sha256(&Json::Object(payload.clone()));
-    (payload, sha256)
-}
-
-/// `_package_lock_payload`.
-pub(super) fn package_lock_payload(package_lock: &PackageLock) -> Json {
-    sylvia_store::guided_start::package_lock_payload(package_lock)
 }
 
 /// `{"id", "version", "content_sha256"}` of one lock entry, as a structured Plan binds it.
@@ -191,142 +155,6 @@ pub struct BindRequest<'a> {
     pub participants: &'a [Participant],
     /// A saved-library Start's initial state; empty otherwise.
     pub initial_state: &'a [StateValue],
-}
-
-/// `AuthorityOwner._validate_campaign_inputs(captured)`, in one store call: the primary Ruleset
-/// is active, each participant has its exact package, kind and schema proof (or is an admitted
-/// format-1 participant), state keys are unique and nothing uses a reserved canonical channel.
-pub(super) fn validate_campaign_inputs(
-    store: &sylvia_store::AuthorityStore,
-    package_lock: &PackageLock,
-    participants: &[Participant],
-    initial_state: &[StateValue],
-) -> StoreResult<()> {
-    for entry in package_lock.entries() {
-        if entry.role() == PackageRole::Primary {
-            require_active_ruleset(entry.package_id())?;
-        }
-    }
-    let campaign_schema_is_active = store.campaign_schema_is_active()?;
-    let legacy_participants_are_admitted =
-        store.legacy_participants_are_admitted(package_lock, participants)?;
-    let packages: Vec<(&str, &str, &str)> = package_lock
-        .entries()
-        .iter()
-        .map(|entry| (entry.package_id(), entry.version(), entry.sha256()))
-        .collect();
-    let mut participant_ids: BTreeSet<&str> = BTreeSet::new();
-    for participant in participants {
-        if !participant_ids.insert(participant.participant_id()) {
-            return Err(DomainError::value("Participant identities must be unique within a campaign").into());
-        }
-        if participant.validation_status() == ParticipantValidationStatus::Validated {
-            let Some(package_sha256) = participant.package_sha256() else {
-                return Err(rejected(
-                    "Validated participant package proof is incomplete",
-                    "command_rejected",
-                ));
-            };
-            let identity = (participant.package_id(), participant.package_version(), package_sha256);
-            if !packages.contains(&identity) {
-                return Err(rejected(
-                    "Participant exact package identity must be pinned by the campaign lock",
-                    "participant_package_unlocked",
-                ));
-            }
-            let declarations = store.exact_participant_declarations(identity.0, identity.1, identity.2)?;
-            let Some(declaration) = declarations.iter().find(|item| item.kind == participant.kind()) else {
-                return Err(rejected(
-                    "Participant package does not declare its artifact kind",
-                    "participant_schema_unavailable",
-                ));
-            };
-            if participant.schema_id() != Some(declaration.schema_id.as_str())
-                || participant.schema_sha256() != Some(declaration.schema_sha256.as_str())
-            {
-                return Err(rejected(
-                    "Participant exact schema identity does not match its package declaration",
-                    "participant_schema_mismatch",
-                ));
-            }
-            validate_json_value(
-                &Json::Object(participant.data().clone()),
-                &declaration.schema,
-                &format!("Participant {}", participant.participant_id()),
-            )?;
-            if !store.participant_adaptation_is_admitted(participant)? {
-                return Err(rejected(
-                    "Cross-schema participant reuse requires a durable adaptation operation",
-                    "participant_adaptation_required",
-                ));
-            }
-        } else if campaign_schema_is_active && !legacy_participants_are_admitted {
-            return Err(rejected(
-                "New v5 participants require exact validated package and schema proof",
-                "participant_exact_proof_required",
-            ));
-        } else if !packages.iter().any(|(id, version, _)| {
-            *id == participant.package_id() && *version == participant.package_version()
-        }) {
-            return Err(
-                DomainError::value("Participant package context must be locked by the campaign").into()
-            );
-        }
-    }
-    let state_keys: BTreeSet<(&str, &str)> =
-        initial_state.iter().map(|item| (item.namespace(), item.key())).collect();
-    if state_keys.len() != initial_state.len() {
-        return Err(DomainError::value("Initial state keys must be unique").into());
-    }
-    if participants
-        .iter()
-        .any(|participant| !canonical_payload_is_safe(&Json::Object(participant.data().clone())))
-    {
-        return Err(rejected(
-            "Participant data contains a reserved canonical channel",
-            "unsafe_canonical_payload",
-        ));
-    }
-    let unsafe_state = initial_state.iter().any(|item| {
-        let mut inner = JsonMap::new();
-        inner.insert(item.key().to_owned(), item.value().clone());
-        let mut outer = JsonMap::new();
-        outer.insert(item.namespace().to_owned(), Json::Object(inner));
-        !canonical_payload_is_safe(&Json::Object(outer))
-    });
-    if unsafe_state {
-        return Err(rejected(
-            "Initial state contains a reserved canonical channel",
-            "unsafe_canonical_payload",
-        ));
-    }
-    Ok(())
-}
-
-/// `AuthorityOwner.finalize_campaign_construction`'s arguments.
-pub struct FinalizeConstruction<'a> {
-    pub campaign_id: &'a str,
-    pub dm_provider_id: &'a str,
-    pub dm_model_id: &'a str,
-    pub plan_artifact_text: &'a str,
-    pub structured_plan: Option<&'a JsonMap>,
-    pub model_guidance_override: bool,
-}
-
-/// The work `_campaign_work(campaign_id)` registers, held while the operation runs.
-pub(crate) async fn campaign_work(
-    store: &StoreHandle,
-    campaign_id: &str,
-) -> StoreResult<sylvia_store::work::CampaignWorkGuard> {
-    let owned = campaign_id.to_owned();
-    store
-        .lanes()
-        .work
-        .begin(campaign_id, || {
-            let campaign_id = owned.clone();
-            async move { store.call(move |store| store.campaign_lifecycle(&campaign_id)).await }
-        })
-        .await
 }
 
 /// `AuthorityOwner.create_guided_campaign_draft`: the identity checks, the Draft's
@@ -890,54 +718,6 @@ pub async fn begin_campaign_construction(
             })
         })
         .await
-}
-
-/// `AuthorityOwner._validate_required_plan_state`: a Ruleset's required starting state, checked
-/// with lane 1's `plan_state_admission` against the exact retained manifest of `lock_id` (the
-/// campaign's current lock).
-pub(super) async fn validate_required_plan_state(
-    store: &StoreHandle,
-    lock_id: &str,
-    content: &JsonMap,
-) -> StoreResult<()> {
-    let lock_id = lock_id.to_owned();
-    let manifest = store.call(move |store| primary_manifest_for_lock(&store.connect()?, &lock_id)).await?;
-    let Some(manifest) =
-        manifest.filter(|manifest| manifest.state_schemas.iter().any(|schema| schema.required))
-    else {
-        return Ok(());
-    };
-    let payload = match content.get("campaign_plan") {
-        Some(Json::Object(plan)) => plan.clone(),
-        _ => JsonMap::new(),
-    };
-    match validate_plan_state(&payload, &manifest) {
-        Ok(()) => Ok(()),
-        Err(error) if error.python_class() != "ContentShapeError" => Err(error.into()),
-        Err(error) => Err(sylvia_domain::DomainError::command_rejected_with(
-            "Campaign Plan is missing or violates required Ruleset declarations",
-            "plan_required_state_invalid",
-            error.diagnostics().to_vec(),
-        )
-        .into()),
-    }
-}
-
-/// `AuthorityOwner._model_guidance_for_lock` against the owner's (empty) registry.
-pub(super) async fn model_guidance_for_lock(
-    store: &StoreHandle,
-    lock_id: &str,
-    model_id: &str,
-    override_accepted: bool,
-) -> StoreResult<ModelGuidanceDecision> {
-    let lock_id = lock_id.to_owned();
-    let minimum = store
-        .call(move |store| {
-            Ok(primary_manifest_for_lock(&store.connect()?, &lock_id)?
-                .map(|manifest| manifest.minimum_model_capability_tier))
-        })
-        .await?;
-    Ok(ModelCapabilityRegistry::empty().assess(model_id, minimum.as_deref(), override_accepted)?)
 }
 
 /// `AuthorityOwner.finalize_campaign_construction` for a guided Interview: materialise,

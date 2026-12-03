@@ -10,13 +10,13 @@
 use super::state::ProviderTurnState;
 use super::{TurnEvents, TurnResult};
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
+use crate::owner_port::AuthorityFailure;
 use crate::provider_session::campaign_file::current_referenced_entities;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::narration_facts::mechanics_narration_facts;
 use crate::provider_session::tagged::Tagged;
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
-use crate::stateless_mcp::AuthorityFailure;
 use crate::working_context::{WorkingContextOptions, WorkingContextProvider};
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};

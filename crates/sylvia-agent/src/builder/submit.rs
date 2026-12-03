@@ -23,6 +23,7 @@ use super::source_tools::{
 use super::title::{opening_title, TITLE_LIMIT};
 use super::turn::{
     persist_builder_turn, BuilderOwner, BuilderSessionProvider, BuilderTurn, BuilderTurnTools,
+    HistoryReferences,
 };
 use crate::provider_turn::TurnFailure;
 use crate::session_loop::campaign::CampaignSessionLoop;
@@ -80,14 +81,6 @@ pub struct BuilderSubmitted {
 
 fn coded(error: CodedError) -> SessionFailure {
     SessionFailure::Turn(TurnFailure::Coded(error))
-}
-
-/// A domain error as the owner reports it: its rejection, or Python's uncaught class.
-pub(crate) fn domain_coded(error: DomainError) -> CodedError {
-    let class = error.python_class();
-    error
-        .rejection()
-        .unwrap_or_else(|| CodedError::new("internal_error", error.message()).with_error_type(class))
 }
 
 fn store_failure(error: StoreError) -> SessionFailure {
@@ -688,11 +681,6 @@ pub async fn submit_builder_input(
     (input.consume_pending_once)().map_err(coded)?;
     outcome
 }
-
-/// What the provider recomputes from the loop's history at its start
-/// (`reference_reader(owner, provider_input.history)`).
-pub type HistoryReferences =
-    Arc<dyn Fn(&SessionContext, &mut BuilderTurn) -> Result<(), DomainError> + Send + Sync>;
 
 /// The Builder branch's work from `campaign_plan_authority` to `stream_builder_turn`'s
 /// arguments: each owner callback the turn's tools call.

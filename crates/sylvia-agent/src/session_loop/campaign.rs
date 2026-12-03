@@ -21,9 +21,11 @@ use super::{
     ProviderControl, ProviderEvent, SessionEvents, SessionFailure, SessionInputKind, SessionProvider,
     SessionProviderError, SessionProviderInput, SessionRunRequest, SessionRunResult, SessionStopResult,
 };
-use crate::provider_session::reads::{ManualRetryCall, NarrationAttemptStart, RetryRefusal, TurnOwner};
+use crate::owner_port::AuthorityFailure;
+pub use crate::owner_port::NarrationStream;
+use crate::owner_port::{ManualRetryCall, NarrationAttemptStart, RetryRefusal, TurnOwner};
 use crate::provider_turn::TurnFailure;
-use crate::stateless_mcp::{self, AuthorityFailure};
+use crate::stateless_mcp;
 use serde_json::{json, Value as Json};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -62,17 +64,6 @@ pub type BuilderPersist =
 
 /// `provider_factory`: a session provider for one turn id (`adapter.for_turn`).
 pub type ProviderFactory = Arc<dyn Fn(&str) -> Arc<dyn SessionProvider> + Send + Sync>;
-
-/// `NarrationStream`: where a retry's narrator emits its tokens.
-pub trait NarrationStream: Send {
-    /// `emit(channel, token, response_blocks=...)`.
-    fn emit<'a>(
-        &'a mut self,
-        channel: ProseChannel,
-        token: &'a str,
-        response_blocks: Option<Vec<JsonMap>>,
-    ) -> BoxFuture<'a, CodedResult<()>>;
-}
 
 /// `narrator(retry_input, stream)`: one manual retry's narration (`adapter.for_retry`).
 pub trait RetryNarrator: Send + Sync {
@@ -889,7 +880,7 @@ struct LoopRetry<'a> {
     failure_cancelled: &'a Mutex<Option<bool>>,
 }
 
-impl crate::provider_session::reads::LoopRetryNarration for LoopRetry<'_> {
+impl crate::owner_port::LoopRetryNarration for LoopRetry<'_> {
     fn narrate<'a>(
         &'a mut self,
         input: RetryNarrationInput,
@@ -2244,7 +2235,7 @@ impl CampaignSessionLoop {
                     }
                     Ok(())
                 })
-            }) as crate::provider_session::reads::AttemptStarted<'_>
+            }) as crate::owner_port::AttemptStarted<'_>
         };
         let narrator = Box::new(LoopRetry {
             run: self,

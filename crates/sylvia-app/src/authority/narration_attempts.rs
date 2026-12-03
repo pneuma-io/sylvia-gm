@@ -100,7 +100,7 @@ fn finite(now: f64, message: &str) -> Result<f64, ActionError> {
 /// `start_narration_attempt(...)`: begin the campaign's work and admit one live attempt.
 pub async fn start_narration_attempt(store: &StoreHandle, start: NarrationStart) -> Result<(), ActionError> {
     let _operation = store.operation()?;
-    let work = super::guided::campaign_work(store, &start.campaign_id).await?;
+    let work = super::common::campaign_work(store, &start.campaign_id).await?;
     // A failure drops `work`, finishing it, as Python's `except BaseException` does.
     start_attempt(store, start, None, Some(work)).await
 }
@@ -794,7 +794,7 @@ where
     F: std::future::Future<Output = Result<(), N::Error>> + Send,
 {
     let _operation = store.operation()?;
-    let _work = super::guided::campaign_work(store, &request.campaign_id).await?;
+    let _work = super::common::campaign_work(store, &request.campaign_id).await?;
     let ManualRetry { campaign_id, interruption_id, retry_id, cancel } = request;
     let reserved = {
         let (campaign, interruption, retry) =

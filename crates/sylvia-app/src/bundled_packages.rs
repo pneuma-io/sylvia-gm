@@ -6,6 +6,7 @@
 //! the source-checkout layout. Archives are materialized once per [`BundledPackages`], as
 //! Python's `lru_cache` keeps them for the process.
 
+pub use crate::bundled::index::{BundledPackages, BundledRiftAuthority, BundledSources};
 use crate::package_materialization::{
     materialize_package_archive, MaterializedPackageArchive, NormalizedPackageDraft,
 };
@@ -13,7 +14,6 @@ use crate::plan_snapshot::{admitted_snapshot_facts, validate_plan_snapshot, PLAN
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{pyjson, pystr, Json, JsonMap};
 use sylvia_domain::campaign_plan::{PackageBinding, ValidatedCampaignPlan};
@@ -54,56 +54,6 @@ const SOURCE_NAMES: [&str; 13] = [
     "provenance",
 ];
 const PARTY_TEMPLATE_PATH: &str = "campaigns/the-rift-awakening/party-template.json";
-
-/// Where the bundled package sources are.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BundledSources {
-    /// `rulesets/srd-lite`.
-    pub srd_root: PathBuf,
-    /// `campaign-settings/severed-lands`.
-    pub setting_root: PathBuf,
-    /// `campaign-plans/the-rift-awakening`.
-    pub rift_plan_root: PathBuf,
-    /// `rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package`.
-    pub riichi_archive: PathBuf,
-    /// `app-data/campaign/the-rift-awakening.json`, the shipped Rift party template.
-    pub rift_party_template: PathBuf,
-    /// `campaign-plans`, the bundled Campaign Plan collection (`bundled_plans_root()`).
-    pub campaign_plans_root: PathBuf,
-    /// `app-data/campaign/srd-starters.json`, the twelve authored SRD starter characters.
-    pub srd_starters: PathBuf,
-    /// `app-data/campaign/ready-campaigns.json`, the four prepared parties.
-    pub ready_campaigns: PathBuf,
-}
-
-impl BundledSources {
-    /// The layout of a source checkout rooted at `root`.
-    pub fn from_repository_root(root: &Path) -> Self {
-        Self {
-            srd_root: root.join("rulesets").join("srd-lite"),
-            setting_root: root.join("campaign-settings").join("severed-lands"),
-            rift_plan_root: root.join("campaign-plans").join("the-rift-awakening"),
-            riichi_archive: root
-                .join("rulesets")
-                .join("riichi-mahjong")
-                .join("riichi-mahjong-0.1.1.sylvia-gm-package"),
-            rift_party_template: root.join("app-data").join("campaign").join("the-rift-awakening.json"),
-            campaign_plans_root: root.join("campaign-plans"),
-            srd_starters: root.join("app-data").join("campaign").join("srd-starters.json"),
-            ready_campaigns: root.join("app-data").join("campaign").join("ready-campaigns.json"),
-        }
-    }
-}
-
-/// `BundledRiftAuthority`: exact package identities and Setting paths accepted by Rift Plans.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BundledRiftAuthority {
-    pub ruleset: PackageBinding,
-    pub setting: PackageBinding,
-    pub closure_sha256: String,
-    pub setting_paths: BTreeSet<String>,
-    pub setting_knowledge_ids: BTreeSet<String>,
-}
 
 fn runtime_error(message: &str) -> DomainError {
     DomainError::uncaught("RuntimeError", message)
@@ -235,37 +185,7 @@ fn payload<'a>(draft: &'a NormalizedPackageDraft, path: &str) -> Option<&'a Vec<
     draft.payloads.iter().find(|(name, _)| name == path).map(|(_, value)| value)
 }
 
-/// The bundled packages from one set of sources.
-pub struct BundledPackages {
-    pub(crate) sources: BundledSources,
-    srd: OnceLock<MaterializedPackageArchive>,
-    rift: OnceLock<MaterializedPackageArchive>,
-    authority: OnceLock<BundledRiftAuthority>,
-    /// `_bundled_campaign_content_catalog`'s `lru_cache`.
-    content_catalog: OnceLock<Vec<JsonMap>>,
-    /// `campaign/rift.py`'s `_template` `lru_cache`.
-    pub(crate) rift_template: OnceLock<Json>,
-    /// `bundled_starter_characters`' caches.
-    pub(crate) starter_caches: crate::bundled_starter_characters::StarterCaches,
-    /// `bundled_campaign_plans`' caches (Python's `lru_cache`s).
-    pub(crate) plan_caches: crate::bundled_campaign_plans::PlanCaches,
-}
-
 impl BundledPackages {
-    /// The bundled packages at `sources`. Nothing is read until a function needs it.
-    pub fn new(sources: BundledSources) -> Self {
-        Self {
-            sources,
-            srd: OnceLock::new(),
-            rift: OnceLock::new(),
-            authority: OnceLock::new(),
-            content_catalog: OnceLock::new(),
-            rift_template: OnceLock::new(),
-            starter_caches: Default::default(),
-            plan_caches: Default::default(),
-        }
-    }
-
     fn srd_root(&self) -> DomainResult<&Path> {
         let root = self.sources.srd_root.as_path();
         if !root.is_dir() {

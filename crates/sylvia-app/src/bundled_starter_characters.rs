@@ -49,10 +49,15 @@ fn binding_of(rules: &Json, setting: &Json) -> DomainResult<Binding> {
 }
 
 impl BundledPackages {
+    /// The starter caches, in their slot on the bundled-asset index.
+    fn starter_caches(&self) -> &StarterCaches {
+        self.starter_caches.get()
+    }
+
     /// `_bundled_bindings()`: offer starters only for exact shipped closures, never arbitrary
     /// same-ID Settings.
     fn starter_bindings(&self) -> DomainResult<&[Binding]> {
-        if let Some(bindings) = self.starter_caches.bindings.get() {
+        if let Some(bindings) = self.starter_caches().bindings.get() {
             return Ok(bindings);
         }
         let authority = self.bundled_rift_authority()?;
@@ -73,7 +78,7 @@ impl BundledPackages {
                 bindings.push(binding);
             }
         }
-        Ok(self.starter_caches.bindings.get_or_init(|| bindings))
+        Ok(self.starter_caches().bindings.get_or_init(|| bindings))
     }
 }
 
@@ -123,7 +128,8 @@ pub fn bundled_starter_participants(
     ];
     // These first-party sources cannot be edited in the library. Avoid recalculating every build
     // on each Interview refresh, and never expose the cached objects to a caller.
-    let mut rosters = bundled.starter_caches.rosters.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut rosters =
+        bundled.starter_caches().rosters.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some((_, roster)) = rosters.iter().find(|(cached, _)| *cached == key) {
         return Ok(roster.clone());
     }

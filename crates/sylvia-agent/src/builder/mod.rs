@@ -10,6 +10,7 @@
 pub mod character_profile_tools;
 pub mod character_tools;
 pub mod content_definition;
+pub mod context;
 pub mod evidence;
 pub mod history;
 pub mod mode;

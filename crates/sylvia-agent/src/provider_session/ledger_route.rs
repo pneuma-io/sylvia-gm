@@ -49,7 +49,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Each owner's ledgers, the owner's token ([`super::reads::TurnOwner::owner_token`]) held
+/// Each owner's ledgers, the owner's token ([`crate::owner_port::TurnOwner::owner_token`]) held
 /// weakly.
 type OwnerLedgers = Mutex<Vec<(Weak<dyn std::any::Any + Send + Sync>, Arc<Ledgers>)>>;
 

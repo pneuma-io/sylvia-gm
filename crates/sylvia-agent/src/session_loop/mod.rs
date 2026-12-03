@@ -114,9 +114,7 @@ pub type ReferenceReader =
 /// `narrative_writer(parameters)`. A refusal keeps its class and a `MechanicsRejected`'s fields,
 /// which the Campaign File rejection reports.
 pub type NarrativeWriter = Arc<
-    dyn Fn(JsonMap) -> BoxFuture<'static, Result<JsonMap, crate::stateless_mcp::AuthorityFailure>>
-        + Send
-        + Sync,
+    dyn Fn(JsonMap) -> BoxFuture<'static, Result<JsonMap, crate::owner_port::AuthorityFailure>> + Send + Sync,
 >;
 
 /// `SessionProviderInput`: what one provider turn is run from. Build with

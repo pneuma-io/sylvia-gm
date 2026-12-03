@@ -216,10 +216,16 @@ fn binding_payload(identity: (&str, &str, &str)) -> Json {
 }
 
 impl BundledPackages {
+    /// The module's caches, in their slot on the bundled-asset index.
+    fn plan_caches(&self) -> &PlanCaches {
+        self.plan_caches.get()
+    }
+
     /// `plan_sources(additions)`: keep Plan-owned Character Files in its contained Setting,
     /// never the base source.
     pub fn plan_sources(&self, additions: &[(String, Vec<u8>)]) -> DomainResult<PlanSources> {
-        if let Some((_, sources)) = locked(&self.plan_caches.sources).iter().find(|(key, _)| key == additions)
+        if let Some((_, sources)) =
+            locked(&self.plan_caches().sources).iter().find(|(key, _)| key == additions)
         {
             return Ok(sources.clone());
         }
@@ -282,7 +288,7 @@ impl BundledPackages {
         bindings.insert("campaign_setting".into(), binding_payload(world.identity()));
         bindings.insert("package_closure_sha256".into(), Json::from(result.closure_sha256.as_str()));
         let sources = PlanSources { snapshot: result.archive, bindings, validated_plan: None };
-        let mut cache = locked(&self.plan_caches.sources);
+        let mut cache = locked(&self.plan_caches().sources);
         cache.push((additions.to_vec(), sources.clone()));
         if cache.len() > 8 {
             cache.remove(0);
@@ -316,11 +322,11 @@ impl BundledPackages {
 
     /// `_catalogue()`.
     fn catalogue(&self) -> DomainResult<Vec<JsonMap>> {
-        if let Some(rows) = locked(&self.plan_caches.catalogue).as_ref() {
+        if let Some(rows) = locked(&self.plan_caches().catalogue).as_ref() {
             return Ok(rows.clone());
         }
         let rows = read_plan_catalogue(&self.sources.campaign_plans_root)?;
-        *locked(&self.plan_caches.catalogue) = Some(rows.clone());
+        *locked(&self.plan_caches().catalogue) = Some(rows.clone());
         Ok(rows)
     }
 
@@ -382,11 +388,11 @@ impl BundledPackages {
 
     /// `bundled_plan(plan_id)`: caller-owned Plan data, so one request cannot alter later reads.
     pub fn bundled_plan(&self, plan_id: &str) -> DomainResult<Option<ReusableCampaignPlan>> {
-        if let Some(plan) = locked(&self.plan_caches.plans).get(plan_id) {
+        if let Some(plan) = locked(&self.plan_caches().plans).get(plan_id) {
             return Ok(plan.clone());
         }
         let plan = self.load_bundled_plan(plan_id)?;
-        let mut cache = locked(&self.plan_caches.plans);
+        let mut cache = locked(&self.plan_caches().plans);
         if cache.len() >= 256 {
             cache.clear();
         }

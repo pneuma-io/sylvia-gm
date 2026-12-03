@@ -11,38 +11,3 @@ crates/sylvia-engine/src/exec/handlers.rs
 crates/sylvia-engine/src/exec/procedures.rs
 crates/sylvia-engine/src/exec/time.rs
 crates/sylvia-engine/src/exec/tool.rs
-
-# Broken in #635.
-[sylvia-agent session loop and stateless MCP]
-crates/sylvia-agent/src/provider_session/reads.rs
-crates/sylvia-agent/src/session_loop/campaign.rs
-crates/sylvia-agent/src/stateless_mcp.rs
-crates/sylvia-agent/src/stateless_mcp/campaign_file.rs
-crates/sylvia-agent/src/stateless_mcp/execute.rs
-crates/sylvia-agent/src/stateless_mcp/listing.rs
-
-# Broken in #635.
-[sylvia-agent Builder turn and tools]
-crates/sylvia-agent/src/builder/content_definition.rs
-crates/sylvia-agent/src/builder/plan_tools.rs
-crates/sylvia-agent/src/builder/ruleset_tools.rs
-crates/sylvia-agent/src/builder/source_tools.rs
-crates/sylvia-agent/src/builder/submit.rs
-crates/sylvia-agent/src/builder/turn.rs
-
-# Broken in #635.
-[sylvia-app bundled assets]
-crates/sylvia-app/src/bundled_campaign_plans.rs
-crates/sylvia-app/src/bundled_packages.rs
-crates/sylvia-app/src/bundled_starter_characters.rs
-crates/sylvia-app/src/plan_snapshot.rs
-crates/sylvia-app/src/reusable_participants.rs
-crates/sylvia-app/src/reusable_plans.rs
-
-# Broken in #635.
-[sylvia-app authority]
-crates/sylvia-app/src/authority/actions.rs
-crates/sylvia-app/src/authority/campaign_creation.rs
-crates/sylvia-app/src/authority/construction_handoff.rs
-crates/sylvia-app/src/authority/guided.rs
-crates/sylvia-app/src/authority/turns.rs

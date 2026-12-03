@@ -19,7 +19,7 @@
 //! before it returns the state unchanged.
 
 use super::actions::ActionError;
-use super::guided::{coded, rejected};
+use super::common::{coded, rejected};
 use std::future::Future;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::{activation_payload_sha256, ActivationCommand, ActivationResult};

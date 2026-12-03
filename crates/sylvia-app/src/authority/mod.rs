@@ -8,6 +8,7 @@ pub mod campaign_file;
 pub mod campaign_panels;
 pub mod campaign_rules_update;
 pub mod campaign_sequels;
+pub mod common;
 pub mod construction_handoff;
 pub mod content_reads;
 pub mod direct_actions;
