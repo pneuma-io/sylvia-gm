@@ -148,24 +148,80 @@ pub enum AssetRefusal {
 }
 
 /// A remote asset reference (one that starts `http://` or `https://`): no unsafe character, a
-/// host as written, and no user name or password. The reference is kept as inert text; this only
-/// refuses ones that name no host or carry credentials, or that a reader could take apart
-/// differently (a backslash ends the host for a browser, but not as written).
+/// host as written, and no user name or password. The reference is kept as inert text (saved
+/// profiles and cards hold it); this only refuses ones that name no host or carry credentials,
+/// or that a reader could take apart differently (a backslash ends the host for a browser, but not
+/// as written). A reference the parser refuses for its port or an `[v…]` host is still accepted
+/// when its written host is plain ASCII and its brackets hold an IPv6 or IPvFuture address, as
+/// saved profiles hold such references.
 pub fn http_asset_reference(uri: &str) -> Result<(), AssetRefusal> {
     if has_unsafe_characters(uri) {
         return Err(AssetRefusal::Unreadable(
             "the reference holds a space, a backslash or a control character".into(),
         ));
     }
-    let url = parse(uri).map_err(|error| AssetRefusal::Unreadable(error.0))?;
-    let written = written_authority(uri).ok_or(AssetRefusal::HostOrCredentials)?;
-    let credentials = written.userinfo.is_some_and(|userinfo| !matches!(userinfo, "" | ":"))
-        || !url.username().is_empty()
-        || url.password().is_some_and(|password| !password.is_empty());
-    if written.host.is_empty() || url.host_str().is_none_or(str::is_empty) || credentials {
+    let parsed = parse(uri);
+    let Some(written) = written_authority(uri) else {
+        return Err(match parsed {
+            Err(error) => AssetRefusal::Unreadable(error.0),
+            Ok(_) => AssetRefusal::HostOrCredentials,
+        });
+    };
+    let credentials = written.userinfo.is_some_and(|userinfo| !matches!(userinfo, "" | ":"));
+    if written.host.is_empty() || credentials {
         return Err(AssetRefusal::HostOrCredentials);
     }
-    Ok(())
+    match parsed {
+        Ok(url) => {
+            let parsed_credentials =
+                !url.username().is_empty() || url.password().is_some_and(|password| !password.is_empty());
+            if url.host_str().is_none_or(str::is_empty) || parsed_credentials {
+                return Err(AssetRefusal::HostOrCredentials);
+            }
+            Ok(())
+        }
+        Err(error) => {
+            if written_host_reads(uri) {
+                Ok(())
+            } else {
+                Err(AssetRefusal::Unreadable(error.0))
+            }
+        }
+    }
+}
+
+/// Whether the host of `uri`, as written, is one a reader takes the same way: brackets only
+/// around a whole IPv6 or IPvFuture address (then only a `:port` after it), or else ASCII
+/// letters, digits and `-._~!$&'()*+,;=%` up to the first `:`, with no bracket anywhere.
+fn written_host_reads(uri: &str) -> bool {
+    let Some((_, rest)) = uri.split_once("://") else { return false };
+    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    let hostport = authority.rsplit_once('@').map_or(authority, |(_, hostport)| hostport);
+    match hostport.strip_prefix('[') {
+        Some(inner) => match inner.split_once(']') {
+            Some((address, after)) => {
+                (address.parse::<std::net::Ipv6Addr>().is_ok() || ip_future(address))
+                    && (after.is_empty() || after.starts_with(':'))
+                    && !after.contains(['[', ']'])
+            }
+            None => false,
+        },
+        None => {
+            let host = hostport.split_once(':').map_or(hostport, |(host, _)| host);
+            !hostport.contains(['[', ']'])
+                && !host.is_empty()
+                && host
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=%".contains(&byte))
+        }
+    }
+}
+
+/// An IPvFuture address: `v`, hexadecimal digits, `.`, then at least one more character.
+fn ip_future(host: &str) -> bool {
+    let Some(rest) = host.strip_prefix('v') else { return false };
+    let digits = rest.bytes().take_while(u8::is_ascii_hexdigit).count();
+    digits > 0 && rest[digits..].strip_prefix('.').is_some_and(|after| !after.is_empty())
 }
 
 #[cfg(test)]

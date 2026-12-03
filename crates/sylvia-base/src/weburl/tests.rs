@@ -31,15 +31,21 @@ fn remote_asset_references() {
         ("https://evil.example\\@example.com/a.png", "unreadable"),
         // No host.
         ("https:///a.png", "credentials"),
-        // Tightened (was `credentials`): the parser refuses an empty host.
-        ("https://", "unreadable"),
-        ("https://:8443/a.png", "unreadable"),
+        ("https://", "credentials"),
+        ("https://:8443/a.png", "credentials"),
         // Hosts that do not read as one.
         ("https://[::1/a.png", "unreadable"),
         ("https://[example.com]/a.png", "unreadable"),
-        // Tightened (was `ok`): a port or host the parser cannot read, or a space.
-        ("https://example.com:99999/a.png", "unreadable"),
-        ("https://example.com:port/a.png", "unreadable"),
+        ("https://[v1./a.png", "unreadable"),
+        ("https://[v1.]/a.png", "unreadable"),
+        ("https://[vz.x]/a.png", "unreadable"),
+        // Saved references the parser refuses but the written form reads: a port out of range or
+        // not a number, and an IPvFuture host.
+        ("https://example.com:99999/a.png", "ok"),
+        ("https://example.com:port/a.png", "ok"),
+        ("http://[v1.x]/a.png", "ok"),
+        ("http://[v1f.x:y]:8080/a.png", "ok"),
+        // Tightened (was `ok`): a space.
         ("https://exa mple.com/a.png", "unreadable"),
         ("https://ex%61mple.com/a.png", "ok"),
         ("https://\u{043f}\u{0440}\u{0438}\u{043c}\u{0435}\u{0440}.\u{0440}\u{0444}/a.png", "ok"),
