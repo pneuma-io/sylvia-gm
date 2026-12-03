@@ -15,6 +15,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use sylvia_owner::desktop_update::https::HttpsTransport;
+use sylvia_owner::desktop_update::manifest::OFFICIAL_RELEASES;
 use sylvia_owner::desktop_update::transport::{metadata_bytes, Cancel};
 use sylvia_owner::dictation::download::UrllibFetch;
 use sylvia_owner::dictation::{
@@ -352,6 +353,16 @@ fn every_scenario_matches_pythons_urllib_on_the_wire() {
         std::thread::sleep(std::time::Duration::from_millis(100));
         outcome.insert("seen".into(), J::Array(seen.lock().unwrap().clone()));
         let mut expected = scenario["expect"].clone();
+        // differences.md row U1 (#638): the release index asks for GitHub's JSON media type, where
+        // Python asked for `application/octet-stream` (which the live API now refuses with 415).
+        if scenario["url"] == OFFICIAL_RELEASES {
+            for entry in expected["seen"].as_array_mut().unwrap() {
+                if let Some(J::String(request)) = entry.get_mut("request") {
+                    *request = request
+                        .replace("Accept: application/octet-stream", "Accept: application/vnd.github+json");
+                }
+            }
+        }
         // Python's transport lets a malformed response escape; the controller reports update_failed.
         if scenario["kind"] == "update" && expected.get("escaped").is_some() {
             let map = expected.as_object_mut().unwrap();
@@ -450,4 +461,23 @@ fn the_windows_stores_load_through_schannel() {
         .count();
     assert!(usable > 0, "the current user's CA and ROOT stores have certificates for server authentication");
     assert!(DefaultTrust::new(&sources).is_ok());
+}
+
+/// The real release service, through this machine's trust and proxies (#638): the release index
+/// answers with JSON, and a small asset arrives through GitHub's redirect to
+/// `release-assets.githubusercontent.com`. Opt in:
+/// `cargo test -p sylvia-owner --test urllib_vectors -- --ignored`.
+#[test]
+#[ignore = "reaches github.com"]
+fn the_real_release_service_answers_the_index_and_an_asset() {
+    let transport = HttpsTransport::new();
+    let cancel = Cancel::default();
+    let index: J =
+        serde_json::from_slice(&metadata_bytes(&transport, OFFICIAL_RELEASES, &cancel).unwrap()).unwrap();
+    assert!(index
+        .as_array()
+        .is_some_and(|releases| releases.iter().any(|release| release["tag_name"] == "v0.4.1")));
+    let asset = "https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.1/SHA256SUMS.txt";
+    let sums = metadata_bytes(&transport, asset, &cancel).unwrap();
+    assert!(String::from_utf8(sums).unwrap().contains("sylvia-gm-0.4.1"));
 }
