@@ -741,6 +741,11 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
                     "message": want["message"],
                 }),
             };
+            // Damaged archives Python accepted and the store now refuses (#628; differences.md VS3).
+            let expected = INTENDED_RECOVERIES
+                .iter()
+                .find(|(intended, _)| *intended == label)
+                .map_or(expected, |(_, outcome)| serde_json::from_str(outcome).unwrap());
             let (got_text, expected_text) = (got.to_string(), expected.to_string());
             if got_text != expected_text {
                 failures.push(format!("{label}\n  Rust   {got}\n  Python {expected}"));
@@ -757,3 +762,18 @@ async fn recoveries_answer_and_store_as_pythons_handlers_do() {
     }
     assert!(failures.is_empty(), "{} recovery runs differ:\n{}", failures.len(), failures.join("\n"));
 }
+
+/// Recovery runs whose recorded Python outcome the store now deliberately differs from (#628;
+/// `docs/rust-port/differences.md` VS3): a damaged archive with `true` for its manifest's
+/// `format_version`, or a member size written as text, which Python accepted before failing on
+/// the campaign collision, is refused as invalid first.
+const INTENDED_RECOVERIES: &[(&str, &str)] = &[
+    (
+        "damaged #59 recover_campaign_file",
+        r#"{"error":"PortableRecoveryFailure","code":"portable_export_invalid_manifest","message":"Portable campaign recovery failed (portable_export_invalid_manifest): Campaign file is invalid or unsupported. Try another export."}"#,
+    ),
+    (
+        "damaged #71 recover_campaign_file",
+        r#"{"error":"PortableRecoveryFailure","code":"portable_export_invalid_archive","message":"Portable campaign recovery failed (portable_export_invalid_archive): Campaign file is invalid or unsupported. Try another export."}"#,
+    ),
+];
