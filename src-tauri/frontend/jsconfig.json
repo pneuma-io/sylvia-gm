@@ -9,5 +9,5 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": ["*.js"]
+  "include": ["*.js", "../frontend-types/*.d.ts"]
 }
