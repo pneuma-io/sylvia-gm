@@ -41,6 +41,12 @@ const APP_PARTS = [
   'settings-models.js',
   'ruleset-browser.js',
   'campaign-index.js',
+  'game-panels.js',
+  'rig-motion.js',
+  'panel-cards.js',
+  'tactical-map.js',
+  'network-graph.js',
+  'action-queue.js',
   'app.js',
 ];
 // Each part ends by publishing what it offers after this line.

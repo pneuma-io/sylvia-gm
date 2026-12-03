@@ -13,14 +13,13 @@
   } = lateBound('SylviaCampaignIndex', [
     'openBuilderChat', 'refreshBuilderChats',
   ]);
+  const { panelIdentifierLabel } = lateBound('SylviaGamePanels', ['panelIdentifierLabel']);
   const {
-    panelIdentifierLabel, renderCharacterProfiles, resolveCampaignCreationOptions,
-    showConstructionPanel, startCampaignBuilder, submitInput, updateConstructionCompatibility,
-    updateConstructionPlans,
+    renderCharacterProfiles, resolveCampaignCreationOptions, showConstructionPanel,
+    startCampaignBuilder, submitInput, updateConstructionCompatibility, updateConstructionPlans,
   } = lateBound('SylviaApp', [
-    'panelIdentifierLabel', 'renderCharacterProfiles', 'resolveCampaignCreationOptions',
-    'showConstructionPanel', 'startCampaignBuilder', 'submitInput', 'updateConstructionCompatibility',
-    'updateConstructionPlans',
+    'renderCharacterProfiles', 'resolveCampaignCreationOptions', 'showConstructionPanel',
+    'startCampaignBuilder', 'submitInput', 'updateConstructionCompatibility', 'updateConstructionPlans',
   ]);
   // ---- End of imports ----
 

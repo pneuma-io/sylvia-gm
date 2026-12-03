@@ -15,10 +15,11 @@
   ]);
   const { refreshRulesetBrowser } = lateBound('SylviaRulesetBrowser', ['refreshRulesetBrowser']);
   const {
-    askInApp, publishPanelWorkspace, readableToolName,
-  } = lateBound('SylviaApp', [
-    'askInApp', 'publishPanelWorkspace', 'readableToolName',
+    askInApp, publishPanelWorkspace,
+  } = lateBound('SylviaGamePanels', [
+    'askInApp', 'publishPanelWorkspace',
   ]);
+  const { readableToolName } = lateBound('SylviaApp', ['readableToolName']);
   // ---- End of imports ----
 
   let settingsReturnFocus = null;
