@@ -7,7 +7,7 @@
   const { $ } = window.SylviaDom;
   // Defined in scripts that load after this one: looked up when called.
   const { openSettings } = lateBound('SylviaSettingsProviders', ['openSettings']);
-  const { saveSelectedSessionDraft } = lateBound('SylviaApp', ['saveSelectedSessionDraft']);
+  const { saveSelectedSessionDraft } = lateBound('SylviaPlayLoop', ['saveSelectedSessionDraft']);
   // ---- End of imports ----
 
   let dictation = null;

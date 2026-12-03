@@ -53,6 +53,7 @@
     "panel-workspace.js",
     "panel.html",
     "piece-table.js",
+    "play-loop.js",
     "ready-campaigns.js",
     "result-cards.js",
     "rig-motion.js",

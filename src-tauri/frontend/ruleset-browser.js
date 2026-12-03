@@ -22,7 +22,7 @@
     'updateConstructionCompatibility', 'updateConstructionPlans',
   ]);
   const { startCampaignBuilder } = lateBound('SylviaCampaignActions', ['startCampaignBuilder']);
-  const { submitInput } = lateBound('SylviaApp', ['submitInput']);
+  const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
   // ---- End of imports ----
 
   // Keep import outcomes visible in Settings, including when opened from Home.

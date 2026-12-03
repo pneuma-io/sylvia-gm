@@ -29,7 +29,7 @@
     finishSessionActivity, refreshActivityControls, renderActivityIndexes, restoreSelectedSessionDraft,
     saveSelectedSessionDraft, startProjectionPolling, startStreamHeartbeat, stop, stopProjectionPolling,
     stopStreamHeartbeat,
-  } = lateBound('SylviaApp', [
+  } = lateBound('SylviaPlayLoop', [
     'finishSessionActivity', 'refreshActivityControls', 'renderActivityIndexes',
     'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'startProjectionPolling',
     'startStreamHeartbeat', 'stop', 'stopProjectionPolling', 'stopStreamHeartbeat',
