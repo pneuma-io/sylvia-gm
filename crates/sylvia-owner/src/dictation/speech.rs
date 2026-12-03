@@ -137,13 +137,13 @@ impl Model for Speech {
 }
 
 /// The owner's speech runtime: capture on cpal, the model on the shipped libraries, the model
-/// download on the urllib-faithful client. The natives are beside the owner executable, or in
+/// download on the downloads' HTTPS client. The natives are beside the owner executable, or in
 /// `SYLVIA_DICTATION_NATIVE_DIR` for a development owner (the desktop passes it through only
 /// under its Rust owner switch).
 pub struct SpeechRuntime {
     sound: super::capture::CpalSound,
     factory: SpeechFactory,
-    fetch: super::download::UrllibFetch,
+    fetch: super::download::ModelDownload,
 }
 
 impl SpeechRuntime {
@@ -152,7 +152,7 @@ impl SpeechRuntime {
         Self {
             sound: super::capture::CpalSound::default(),
             factory: SpeechFactory::new(folder),
-            fetch: super::download::UrllibFetch::default(),
+            fetch: super::download::ModelDownload::default(),
         }
     }
 

@@ -149,17 +149,10 @@ pkcs8 = { version = "0.10", features = ["encryption", "pem", "std"] }
 rpassword = "7"
 zeroize = "1"
 sylvia-update-signing = { path = "crates/sylvia-update-signing" }
-# The owner's urllib-faithful HTTPS client (lane 5: the desktop updater's `HttpsTransport` and
-# dictation's model download, both `urllib.request` in Python): hyper's low-level HTTP/1 client
-# connection (the `client` feature above) over tokio-rustls, so redirects are followed from the
-# raw `Location` header and the request bytes are urllib's. Pinned to the versions reqwest
-# already locks, with the same ring provider.
+# Tests only: the local TLS server and CONNECT proxy of `sylvia-owner`'s `transport_vectors`.
+# Pinned to the versions reqwest already locks, with the same ring provider.
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
-# Windows only: the current user's "CA" and "ROOT" system stores with each certificate's usages,
-# through its safe `CertStore` API, as `ssl.create_default_context()` loads them
-# (`load_default_certs`). No unsafe code in the owner.
-schannel = "=0.1.30"
 # Tests only (lane 5's urllib comparison harness): the test-only certificate authority and
 # server certificates, made from fixed seeds inside the test, so no key is committed.
 rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "pem"] }

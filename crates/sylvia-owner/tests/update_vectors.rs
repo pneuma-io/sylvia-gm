@@ -6,7 +6,6 @@ mod support;
 use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
 use support::{temporary_folder, Scripted};
-use sylvia_base::pyurl::{unquote_strict, urlsplit};
 use sylvia_base::CodedResult;
 use sylvia_owner::desktop_update::discovery::{discover, retain_current_manifest};
 use sylvia_owner::desktop_update::manifest::{
@@ -104,25 +103,6 @@ fn base64_decodes_like_binascii_strict_mode() {
     }
 }
 
-#[test]
-fn urls_split_and_unquote_like_python() {
-    for case in rows("urlsplit") {
-        let got = urlsplit(case["url"].as_str().unwrap())
-            .ok()
-            .map(|split| json!([split.scheme, split.netloc, split.path, split.query, split.fragment]));
-        sylvia_base::testing::assert_same_json(&json!(got), &case["split"], format!("{}", case["url"]));
-    }
-    for case in rows("unquote") {
-        let got = unquote_strict(case["text"].as_str().unwrap()).ok();
-        sylvia_base::testing::assert_same_json(&json!(got), &case["result"], format!("{}", case["text"]));
-    }
-}
-
-/// The location checks over Python's own cases (4,146 URLs): none accepts a URL Python refused,
-/// and every one Python accepted is either accepted with Python's result or refused. The refused
-/// ones are the deliberate tightenings of `docs/rust-port/differences.md` (URLs): a location is
-/// used only in its exact form, so an upper-case scheme, an empty query or fragment, a host
-/// without a path, or a character the parser would percent-encode or resolve is refused.
 #[test]
 fn release_locations_are_never_looser_than_python() {
     let mut looser = Vec::new();

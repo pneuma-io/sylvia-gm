@@ -5,8 +5,8 @@
 //! a caller's transport, all of `payload.py`, `storage.py`, `drafts.py`, `launch.py`,
 //! `controller.py`, `startup.py` and `runtime.py` (one function retired), `service.py`, and
 //! update preparation: `preparation.py`, `checkpoint.py`, the portable
-//! `replacement.py` and `restart.py`. The location checks use the shared `sylvia_base::pyurl`
-//! (CPython's `urllib.parse`); `windows` holds the approved direct Windows calls.
+//! `replacement.py` and `restart.py`. The location checks are `locations`, on `sylvia_base::weburl`
+//! (the `url` crate); `windows` holds the approved direct Windows calls.
 //!
 //! Recovery is ported too: `recovery.py`, `recovery_service.py` and the recovery-only owner.
 //! So are the installed copy (`installed.py`) and the update helper the owner executable runs

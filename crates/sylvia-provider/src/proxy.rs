@@ -547,3 +547,260 @@ impl ProxyMap {
         self.mounts.iter().find(|(pattern, _)| pattern.matches(url)).and_then(|(_, target)| target.as_ref())
     }
 }
+
+/// The proxy choice of the downloads outside the model providers (the desktop updater and the
+/// dictation model), as Python's `urllib.request.ProxyHandler` made it: `getproxies()`, then for
+/// the request's host `proxy_bypass(host)`: the environment's `no_proxy` when any `*_proxy`
+/// variable is set, otherwise (Windows) the Internet Settings `ProxyEnable` and `ProxyOverride`
+/// (`<local>` and `fnmatch` patterns). Unlike the provider connections' httpx rules, the registry
+/// proxy here honours its override list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemProxies {
+    /// `getproxies()`.
+    pub proxies: OrderedMap,
+    /// The bypass rule.
+    pub bypass: Bypass,
+}
+
+/// How [`SystemProxies`] decides that a host goes direct.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Bypass {
+    /// The environment's proxies (`no_proxy` among them).
+    Environment(OrderedMap),
+    /// The registry's `ProxyEnable` and `ProxyOverride`, or `None` when either cannot be read.
+    Registry(Option<(bool, String)>),
+}
+
+/// Where one request goes through a proxy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Route {
+    /// `http://host:port` of the proxy. Every request through it tunnels with `CONNECT` (or, for
+    /// plain `http`, is sent to it), whatever scheme the proxy setting names, as urllib did.
+    pub url: String,
+    /// The proxy's user name and password, percent-decoded, when both are given.
+    pub credentials: Option<(String, String)>,
+}
+
+impl SystemProxies {
+    /// The proxies read from `source`, and for the registry rule its override values.
+    pub fn from_source(source: &ProxySource, registry_override: Option<(bool, String)>) -> Self {
+        let environment = getproxies_environment(source);
+        let bypass = if environment.is_empty() {
+            Bypass::Registry(registry_override)
+        } else {
+            Bypass::Environment(environment)
+        };
+        Self { proxies: getproxies(source), bypass }
+    }
+
+    /// This process's settings.
+    pub fn system() -> Self {
+        Self::from_source(&ProxySource::from_system(), registry_override())
+    }
+
+    /// No proxy at all.
+    pub fn none() -> Self {
+        Self { proxies: OrderedMap::new(), bypass: Bypass::Registry(None) }
+    }
+
+    /// The route for a `scheme` request to `host` (`host[:port]` as the URL writes it), `None`
+    /// to connect directly. `Err` for a proxy setting that cannot be read.
+    pub fn route(&self, scheme: &str, host: &str) -> Result<Option<Route>, String> {
+        let Some(proxy) = dict_get(&self.proxies, scheme) else { return Ok(None) };
+        let (user, password, hostport) = parse_proxy(proxy)?;
+        if !host.is_empty() && self.bypasses(host) {
+            return Ok(None);
+        }
+        let credentials = match (user, password) {
+            (Some(user), Some(password)) if !user.is_empty() && !password.is_empty() => {
+                Some((unquote(&user), unquote(&password)))
+            }
+            _ => None,
+        };
+        Ok(Some(Route { url: format!("http://{}", unquote(&hostport)), credentials }))
+    }
+
+    /// `proxy_bypass(host)`.
+    pub fn bypasses(&self, host: &str) -> bool {
+        match &self.bypass {
+            Bypass::Environment(proxies) => bypass_environment(host, proxies),
+            Bypass::Registry(Some((enabled, overrides))) if *enabled && !overrides.is_empty() => {
+                bypass_override(host, overrides)
+            }
+            Bypass::Registry(_) => false,
+        }
+    }
+}
+
+/// `%XX` escapes decoded as UTF-8; the text as it is when they are not UTF-8.
+fn unquote(text: &str) -> String {
+    sylvia_base::weburl::percent_decode_strict(text).unwrap_or_else(|_| text.to_string())
+}
+
+/// `host` without a trailing `:digits` port.
+fn split_port(host: &str) -> (&str, Option<&str>) {
+    match host.rsplit_once(':') {
+        Some((name, port)) if port.bytes().all(|b| b.is_ascii_digit()) => (name, Some(port)),
+        _ => (host, None),
+    }
+}
+
+/// `proxy_bypass_environment(host, proxies)`: `no_proxy` is `*`, or names the host (with or
+/// without its port) or a domain it is in.
+pub fn bypass_environment(host: &str, proxies: &OrderedMap) -> bool {
+    let Some(no_proxy) = dict_get(proxies, "no") else { return false };
+    if no_proxy == "*" {
+        return true;
+    }
+    let host = host.to_lowercase();
+    let (hostonly, _) = split_port(&host);
+    for name in no_proxy.split(',') {
+        let name = sylvia_base::pystr::strip(name);
+        if name.is_empty() {
+            continue;
+        }
+        let name = name.trim_start_matches('.').to_lowercase();
+        if hostonly == name || host == name {
+            return true;
+        }
+        let suffix = format!(".{name}");
+        if hostonly.ends_with(&suffix) || host.ends_with(&suffix) {
+            return true;
+        }
+    }
+    false
+}
+
+/// The registry's `ProxyOverride`: `<local>` (a host without a dot) or a wildcard pattern
+/// (`*`, `?`, `[seq]`, `[!seq]`), compared without case.
+pub fn bypass_override(host: &str, overrides: &str) -> bool {
+    let (host, _) = split_port(host);
+    for test in overrides.split(';') {
+        let test = sylvia_base::pystr::strip(test);
+        if test == "<local>" {
+            if !host.contains('.') {
+                return true;
+            }
+        } else if wildcard(host, test) {
+            return true;
+        }
+    }
+    false
+}
+
+/// A Windows wildcard match: both sides lowercased with `/` as `\`, then `*`, `?`, `[seq]` and
+/// `[!seq]`.
+pub fn wildcard(name: &str, pattern: &str) -> bool {
+    let normcase = |text: &str| -> Vec<char> { text.to_lowercase().replace('/', "\\").chars().collect() };
+    matches_pattern(&normcase(name), &normcase(pattern))
+}
+
+fn matches_pattern(name: &[char], pattern: &[char]) -> bool {
+    match pattern.first() {
+        None => name.is_empty(),
+        Some('*') => (0..=name.len()).any(|skip| matches_pattern(&name[skip..], &pattern[1..])),
+        Some('?') => !name.is_empty() && matches_pattern(&name[1..], &pattern[1..]),
+        Some('[') => match class(&pattern[1..]) {
+            Some((set, negate, rest)) => {
+                name.first().is_some_and(|c| set_contains(&set, *c) != negate)
+                    && matches_pattern(&name[1..], rest)
+            }
+            // An unclosed `[` is a literal.
+            None => name.first() == Some(&'[') && matches_pattern(&name[1..], &pattern[1..]),
+        },
+        Some(c) => name.first() == Some(c) && matches_pattern(&name[1..], &pattern[1..]),
+    }
+}
+
+/// A `[...]` class after its `[`: the ranges, whether it is negated, and the pattern after `]`.
+type Class<'a> = (Vec<(char, char)>, bool, &'a [char]);
+
+fn class(pattern: &[char]) -> Option<Class<'_>> {
+    let mut at = 0;
+    let negate = pattern.first() == Some(&'!');
+    if negate {
+        at = 1;
+    }
+    // A `]` right after `[` or `[!` is part of the set.
+    if pattern.get(at) == Some(&']') {
+        at += 1;
+    }
+    let close = at + pattern[at..].iter().position(|c| *c == ']')?;
+    let body = &pattern[usize::from(negate)..close];
+    let mut set = Vec::new();
+    let mut index = 0;
+    while index < body.len() {
+        if index + 2 < body.len() && body[index + 1] == '-' {
+            if body[index] <= body[index + 2] {
+                set.push((body[index], body[index + 2]));
+            }
+            index += 3;
+        } else {
+            set.push((body[index], body[index]));
+            index += 1;
+        }
+    }
+    Some((set, negate, &pattern[close + 1..]))
+}
+
+fn set_contains(set: &[(char, char)], character: char) -> bool {
+    set.iter().any(|(low, high)| *low <= character && character <= *high)
+}
+
+/// A proxy setting's user, password and `host[:port]`: `scheme://user:password@host:port/...`,
+/// or a bare `user:password@host:port`. `Err` for `scheme:/path` with no authority.
+pub fn parse_proxy(proxy: &str) -> Result<(Option<String>, Option<String>, String), String> {
+    let rest = match proxy.split_once(':') {
+        Some((scheme, rest)) if !scheme.is_empty() && !scheme.contains('/') => rest,
+        _ => proxy,
+    };
+    let authority = if !rest.starts_with('/') {
+        proxy.to_string()
+    } else {
+        if !rest.starts_with("//") {
+            return Err(format!("proxy URL with no authority: {proxy:?}"));
+        }
+        let end = match rest.find('@') {
+            Some(at) => rest[at..].find('/').map(|n| at + n),
+            None => rest[2..].find('/').map(|n| n + 2),
+        };
+        rest[2..end.unwrap_or(rest.len())].to_string()
+    };
+    Ok(match authority.rsplit_once('@') {
+        Some((userinfo, hostport)) => match userinfo.split_once(':') {
+            Some((user, password)) => {
+                (Some(user.to_string()), Some(password.to_string()), hostport.to_string())
+            }
+            None => (Some(userinfo.to_string()), None, hostport.to_string()),
+        },
+        None => (None, None, authority),
+    })
+}
+
+/// `ProxyEnable` and `ProxyOverride` from the current user's Internet Settings; `None` when
+/// either cannot be read.
+#[cfg(windows)]
+pub fn registry_override() -> Option<(bool, String)> {
+    use sylvia_base::winreg::{Key, Root, Value, View};
+    let key = Key::open(
+        Root::CurrentUser,
+        r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+        View::Default,
+    )
+    .ok()?;
+    let enabled = match key.query_value_ex("ProxyEnable").ok()? {
+        Value::Dword(number) => number != 0,
+        Value::Sz(units) | Value::ExpandSz(units) => !units.is_empty(),
+    };
+    let overrides = match key.query_value_ex("ProxyOverride").ok()? {
+        Value::Sz(units) | Value::ExpandSz(units) => String::from_utf16_lossy(&units),
+        Value::Dword(number) => number.to_string(),
+    };
+    Some((enabled, overrides))
+}
+
+/// Not Windows: there is no registry rule.
+#[cfg(not(windows))]
+pub fn registry_override() -> Option<(bool, String)> {
+    None
+}

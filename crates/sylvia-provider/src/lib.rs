@@ -45,6 +45,7 @@ pub mod config;
 pub mod context_capacity;
 pub mod context_fit;
 pub mod context_mode;
+pub mod download;
 pub mod endpoints;
 pub mod error;
 pub mod factory;

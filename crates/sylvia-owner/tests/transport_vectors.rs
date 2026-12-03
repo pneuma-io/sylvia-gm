@@ -1,13 +1,17 @@
-//! The owner's urllib-faithful client against Python's urllib, recorded by
-//! `vectors/generate_urllib_vectors.py` (CPython 3.12.11, OpenSSL 3.0).
+//! The downloads' HTTPS client (`sylvia_provider::download`, behind the desktop updater's
+//! `HttpsTransport` and dictation's model download) against the scenarios recorded from Python's
+//! `urllib` by `vectors/generate_urllib_vectors.py` (CPython 3.12.11, OpenSSL 3.0).
 //!
-//! The pure steps (`proxy_bypass_environment`, the registry override, `fnmatch`, `_parse_proxy`
-//! and the header lines) are compared directly. Every scenario is replayed against a local
-//! CONNECT proxy and TLS server that follow the same script as the generator's: the real
+//! The pure proxy rules (`no_proxy`, the registry override list and its wildcards, reading a
+//! proxy setting) are compared directly. Every scenario is replayed against a local CONNECT
+//! proxy and TLS server that follow the same script as the generator's: the real
 //! `HttpsTransport` (through `metadata_bytes`) and the real `prepare_model` (through
-//! `UrllibFetch`) are the clients, and the bytes they send (the CONNECT head, then the request
-//! head inside TLS) and their outcomes must be Python's. The test certificate authority and
-//! server certificates are made here from fixed, public, test-only seeds; nothing is committed.
+//! `ModelDownload`) are the clients. Their outcomes must be Python's, except the rows in
+//! [`CHANGED`]; and each connection they make must be the one Python made: the same `CONNECT`
+//! target with the same proxy credentials, then the same request line (or, for plain HTTP, the
+//! same request line to the proxy). Header lines are reqwest's, so only the updater's own headers
+//! are compared. The test certificate authority and server certificates are made here from fixed,
+//! public, test-only seeds; nothing is committed.
 
 use serde_json::{json, Value as J};
 use sha2::{Digest, Sha256};
@@ -17,15 +21,25 @@ use std::sync::{Arc, Mutex};
 use sylvia_owner::desktop_update::https::HttpsTransport;
 use sylvia_owner::desktop_update::manifest::OFFICIAL_RELEASES;
 use sylvia_owner::desktop_update::transport::{metadata_bytes, Cancel};
-use sylvia_owner::dictation::download::UrllibFetch;
+use sylvia_owner::dictation::download::ModelDownload;
 use sylvia_owner::dictation::{
     prepare_model, Failure as SpeechFailure, Fetch, Model, ModelFactory, ModelSpec, Raised, Runtime, Sound,
 };
-use sylvia_owner::urllib::proxy::{bypass_environment, bypass_override, fnmatch, parse_proxy, Proxies};
-use sylvia_owner::urllib::request_headers;
-use sylvia_owner::urllib::trust::TrustSources;
-use sylvia_provider::proxy::ProxySource;
+use sylvia_provider::net::TrustSource;
+use sylvia_provider::proxy::{
+    bypass_environment, bypass_override, parse_proxy, wildcard, ProxySource, SystemProxies,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+/// Scenarios whose outcome deliberately differs from Python's, with the outcome and how many
+/// connections are made. A redirect location is used only exactly as received: Python quoted a
+/// space or non-ASCII character in it and followed it, and answered a `javascript:` location with
+/// the redirect's own status.
+const CHANGED: [(&str, &str, usize); 3] = [
+    ("redirect with a space", "unsafe_redirect", 1),
+    ("redirect with non-ASCII", "unsafe_redirect", 1),
+    ("redirect to javascript", "unsafe_redirect", 1),
+];
 
 fn vectors() -> &'static J {
     static VECTORS: std::sync::OnceLock<J> = std::sync::OnceLock::new();
@@ -59,11 +73,12 @@ struct Pki {
     by_host: Vec<(String, Arc<rustls::sign::CertifiedKey>)>,
 }
 
-fn pki() -> Pki {
+fn pki(label: &str) -> Pki {
     use rcgen::{
         BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyUsagePurpose,
     };
-    let folder = std::env::temp_dir().join(format!("sylvia-urllib-vectors-{}", std::process::id()));
+    let folder =
+        std::env::temp_dir().join(format!("sylvia-transport-vectors-{}-{label}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     let start = rcgen::date_time_ymd(2026, 1, 1);
@@ -165,7 +180,6 @@ fn serve(
                 record.lock().unwrap().push(J::Object(entry));
                 continue;
             }
-            let target = first.split(' ').nth(1).unwrap().split(':').next().unwrap().to_string();
             let config = match step.get("certificate").and_then(J::as_str) {
                 Some(host) => {
                     let key = by_host.iter().find(|(name, _)| name == host).unwrap().1.clone();
@@ -177,7 +191,6 @@ fn serve(
                     .with_no_client_auth()
                     .with_cert_resolver(Arc::clone(&resolver) as _),
             };
-            let _ = target;
             let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
             let mut tls = match acceptor.accept(connection).await {
                 Ok(tls) => tls,
@@ -207,18 +220,47 @@ fn serve(
     (port, seen)
 }
 
-fn proxies(port: u16, credentials: &str) -> Proxies {
+fn proxies(port: u16, credentials: &str) -> SystemProxies {
     let url = format!("http://{credentials}127.0.0.1:{port}");
     let source = ProxySource {
         environment: vec![("https_proxy".into(), url.clone()), ("http_proxy".into(), url)],
         windows: cfg!(windows),
         registry: None,
     };
-    Proxies::from_source(&source, None)
+    SystemProxies::from_source(&source, None)
 }
 
-fn sources(ca: &Path, folder: &Path) -> TrustSources {
-    TrustSources { system: Vec::new(), cafile: ca.to_path_buf(), capath: folder.join("no-such-folder") }
+/// A header's value in a request head, by name without case.
+fn header_value(head: &str, name: &str) -> Option<String> {
+    head.split("\r\n").skip(1).find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        key.trim().eq_ignore_ascii_case(name).then(|| value.trim().to_owned())
+    })
+}
+
+/// What a connection is compared by: the `CONNECT` line and its proxy credentials, the request
+/// line inside the tunnel (or sent to the proxy) and, when `updater`, the updater's own headers.
+fn connection(entry: &J, updater: bool) -> J {
+    let line = |text: &str| text.split("\r\n").next().unwrap_or_default().to_owned();
+    let mut out = serde_json::Map::new();
+    if let Some(connect) = entry.get("connect").and_then(J::as_str) {
+        out.insert("connect".into(), J::String(line(connect)));
+        out.insert("proxy-authorization".into(), json!(header_value(connect, "proxy-authorization")));
+    }
+    for key in ["request", "plain"] {
+        if let Some(head) = entry.get(key).and_then(J::as_str) {
+            out.insert(key.into(), J::String(line(head)));
+            if updater {
+                for name in ["user-agent", "accept", "accept-encoding"] {
+                    out.insert(name.into(), json!(header_value(head, name)));
+                }
+            }
+        }
+    }
+    if let Some(tls) = entry.get("tls") {
+        out.insert("tls".into(), tls.clone());
+    }
+    J::Object(out)
 }
 
 struct NoModel;
@@ -229,7 +271,7 @@ impl ModelFactory for NoModel {
 }
 
 struct DownloadRuntime {
-    fetch: UrllibFetch,
+    fetch: ModelDownload,
     model: NoModel,
 }
 
@@ -252,7 +294,7 @@ impl Runtime for DownloadRuntime {
 }
 
 #[test]
-fn proxy_rules_and_header_lines_match_python() {
+fn proxy_rules_match_python() {
     let v = vectors();
     let mut failures = Vec::new();
     for case in v["bypass_environment"].as_array().unwrap() {
@@ -271,205 +313,160 @@ fn proxy_rules_and_header_lines_match_python() {
         }
     }
     for case in v["fnmatch"].as_array().unwrap() {
-        if fnmatch(case["name"].as_str().unwrap(), case["pattern"].as_str().unwrap())
+        if wildcard(case["name"].as_str().unwrap(), case["pattern"].as_str().unwrap())
             != case["match"].as_bool().unwrap()
         {
-            failures.push(format!("fnmatch {case}"));
+            failures.push(format!("wildcard {case}"));
         }
     }
     for case in v["parse_proxy"].as_array().unwrap() {
+        // Python's `_parse_proxy` also gave the proxy's scheme, which no route uses.
         let got = match parse_proxy(case["proxy"].as_str().unwrap()) {
-            Ok((scheme, user, password, hostport)) => json!({"ok": [scheme, user, password, hostport]}),
-            Err(sylvia_owner::urllib::Failure::Value(message)) => json!({"error": message}),
-            Err(other) => json!({"other": format!("{other:?}")}),
+            Ok((user, password, hostport)) => json!({"ok": [user, password, hostport]}),
+            Err(message) => json!({"error": message}),
         };
-        let mut expected = case.clone();
-        expected.as_object_mut().unwrap().remove("proxy");
+        let expected = match (case.get("ok"), case.get("error")) {
+            (Some(ok), _) => json!({"ok": [ok[1], ok[2], ok[3]]}),
+            (None, Some(_)) => {
+                json!({"error": format!("proxy URL with no authority: {:?}", case["proxy"].as_str().unwrap())})
+            }
+            (None, None) => unreachable!(),
+        };
         if got != expected {
             failures.push(format!("parse_proxy {case}: {got}"));
-        }
-    }
-    for case in v["request_headers"].as_array().unwrap() {
-        let given: Vec<(String, String)> = serde_json::from_value(case["given"].clone()).unwrap();
-        let sent: Vec<(String, String)> = serde_json::from_value(case["sent"].clone()).unwrap();
-        if request_headers("<host>", &given, None) != sent {
-            failures.push(format!("headers {case}: {:?}", request_headers("<host>", &given, None)));
         }
     }
     assert!(failures.is_empty(), "{} differ:\n{}", failures.len(), failures.join("\n"));
 }
 
 #[test]
-fn every_scenario_matches_pythons_urllib_on_the_wire() {
-    let pki = pki();
+fn every_scenario_ends_and_connects_as_pythons_urllib_did() {
+    let pki = pki("scenarios");
     let server_runtime =
         tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let trust = TrustSource::File(pki.ca.clone());
     let mut failures = Vec::new();
     for scenario in vectors()["scenarios"].as_array().unwrap() {
         let name = scenario["name"].as_str().unwrap();
         let cancel = Cancel::default();
         let (port, seen) = serve(&server_runtime, &pki, &scenario["steps"], cancel.clone());
         let credentials = scenario.get("credentials").and_then(J::as_str).unwrap_or("").to_string();
-        let mut outcome = serde_json::Map::new();
-        match scenario["kind"].as_str().unwrap() {
-            "update" => {
-                let transport = HttpsTransport::with_settings(
-                    &sources(&pki.ca, &pki.folder),
-                    Box::new(move || proxies(port, &credentials)),
-                );
-                match metadata_bytes(&transport, scenario["url"].as_str().unwrap(), &cancel) {
-                    Ok(bytes) => outcome.insert("ok".into(), J::String(latin1(&bytes))),
-                    Err(error) => outcome.insert("error".into(), J::String(error.code.to_string())),
-                };
+        let updater = scenario["kind"] == "update";
+        let outcome = if updater {
+            let transport =
+                HttpsTransport::with_settings(trust.clone(), Box::new(move || proxies(port, &credentials)));
+            match metadata_bytes(&transport, scenario["url"].as_str().unwrap(), &cancel) {
+                Ok(bytes) => json!({"ok": latin1(&bytes)}),
+                Err(error) => json!({"error": error.code}),
             }
-            _ => {
-                let (ca, folder) = (pki.ca.clone(), pki.folder.clone());
-                let fetch = UrllibFetch::with_sources(
-                    Box::new(move || sources(&ca, &folder)),
-                    Box::new(move || proxies(port, "")),
-                );
-                let mut runtime = DownloadRuntime { fetch, model: NoModel };
-                let target = pki.folder.join(name.replace(' ', "-"));
-                std::fs::create_dir_all(&target).unwrap();
-                let payload = b"controlled model bytes";
-                let spec = ModelSpec {
-                    files: vec![(
-                        "model.bin".into(),
-                        payload.len() as u64,
-                        hex::encode(Sha256::digest(payload)),
-                    )],
-                };
-                match prepare_model(&target, &spec, &mut runtime) {
-                    Ok(()) => outcome.insert("ok".into(), J::String("ready".into())),
-                    Err(SpeechFailure::Speech(code)) => {
-                        outcome.insert("error".into(), J::String(code.into()))
-                    }
-                    Err(SpeechFailure::Other) => {
-                        outcome.insert("escaped".into(), J::String("BadStatusLine".into()))
-                    }
-                };
+        } else {
+            let fetch = ModelDownload::with_settings(trust.clone(), Box::new(move || proxies(port, "")));
+            let mut runtime = DownloadRuntime { fetch, model: NoModel };
+            let target = pki.folder.join(name.replace(' ', "-"));
+            std::fs::create_dir_all(&target).unwrap();
+            let payload = b"controlled model bytes";
+            let spec = ModelSpec {
+                files: vec![("model.bin".into(), payload.len() as u64, hex::encode(Sha256::digest(payload)))],
+            };
+            match prepare_model(&target, &spec, &mut runtime) {
+                Ok(()) => json!({"ok": "ready"}),
+                Err(SpeechFailure::Speech(code)) => json!({"error": code}),
+                Err(SpeechFailure::Other) => json!({"escaped": "BadStatusLine"}),
             }
-        }
+        };
         std::thread::sleep(std::time::Duration::from_millis(100));
-        outcome.insert("seen".into(), J::Array(seen.lock().unwrap().clone()));
         let mut expected = scenario["expect"].clone();
-        // differences.md row U1 (#638): the release index asks for GitHub's JSON media type, where
-        // Python asked for `application/octet-stream` (which the live API now refuses with 415).
+        let mut python_seen: Vec<J> = expected["seen"].as_array().unwrap().clone();
+        // differences.md row U1 (#638): the release index asks for GitHub's JSON media type.
         if scenario["url"] == OFFICIAL_RELEASES {
-            for entry in expected["seen"].as_array_mut().unwrap() {
+            for entry in &mut python_seen {
                 if let Some(J::String(request)) = entry.get_mut("request") {
                     *request = request
                         .replace("Accept: application/octet-stream", "Accept: application/vnd.github+json");
                 }
             }
         }
-        // Python's transport lets a malformed response escape; the controller reports update_failed.
-        if scenario["kind"] == "update" && expected.get("escaped").is_some() {
-            let map = expected.as_object_mut().unwrap();
-            map.remove("escaped");
+        let map = expected.as_object_mut().unwrap();
+        map.remove("seen");
+        // Python's transport let a malformed response escape; the controller reports update_failed.
+        if updater && map.remove("escaped").is_some() {
             map.insert("error".into(), J::String("update_failed".into()));
         }
-        let got = J::Object(outcome);
-        if got != expected {
-            failures.push(format!("{name}:\n  got      {got}\n  expected {expected}"));
+        let mut connections = python_seen.len();
+        if let Some((_, code, count)) = CHANGED.iter().find(|(changed, _, _)| *changed == name) {
+            expected = json!({"error": code});
+            connections = *count;
+        }
+        let ours: Vec<J> = seen.lock().unwrap().iter().map(|entry| connection(entry, updater)).collect();
+        let theirs: Vec<J> =
+            python_seen.iter().take(connections).map(|entry| connection(entry, updater)).collect();
+        if outcome != expected || ours != theirs {
+            failures.push(format!(
+                "{name}:\n  got      {outcome} {}\n  expected {expected} {}",
+                J::Array(ours),
+                J::Array(theirs)
+            ));
         }
     }
     let _ = std::fs::remove_dir_all(&pki.folder);
     assert!(failures.is_empty(), "{} scenarios differ:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// A root, an intermediate it signs, and a `github.com` leaf the intermediate signs.
-fn chain() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
-    use rcgen::{
-        BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyUsagePurpose,
-    };
-    let ca = |name: &str| {
-        let mut params = CertificateParams::new(Vec::<String>::new()).unwrap();
-        params.distinguished_name.push(DnType::CommonName, name);
-        params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
-        params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
-        params.not_before = rcgen::date_time_ymd(2026, 1, 1);
-        params.not_after = rcgen::date_time_ymd(2036, 1, 1);
-        params
-    };
-    let (root_params, root_key) = (ca("Sylvia test-only root"), test_key("chain-root"));
-    let root = root_params.self_signed(&root_key).unwrap();
-    let root_issuer = Issuer::new(root_params, root_key);
-    let (middle_params, middle_key) = (ca("Sylvia test-only intermediate"), test_key("chain-intermediate"));
-    let middle = middle_params.signed_by(&middle_key, &root_issuer).unwrap();
-    let middle_issuer = Issuer::new(middle_params, middle_key);
-    let mut leaf_params = CertificateParams::new(vec!["github.com".to_string()]).unwrap();
-    leaf_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
-    leaf_params.not_before = rcgen::date_time_ymd(2026, 1, 1);
-    leaf_params.not_after = rcgen::date_time_ymd(2036, 1, 1);
-    let leaf = leaf_params.signed_by(&test_key("chain-leaf"), &middle_issuer).unwrap();
-    (root.der().to_vec(), middle.der().to_vec(), leaf.der().to_vec())
-}
-
+/// Without a proxy, a server certificate from a certificate authority outside the bundled roots
+/// is refused: the downloads trust what the provider connections trust.
 #[test]
-fn trust_follows_openssls_chain_rule_over_the_system_stores() {
-    use rustls::client::danger::ServerCertVerifier;
-    use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-    use sylvia_owner::urllib::trust::{self_issued, DefaultTrust, SERVER_AUTH};
-    let (root, middle, leaf) = chain();
-    assert!(self_issued(&root));
-    assert!(!self_issued(&middle) && !self_issued(&leaf));
-    let nowhere = std::env::temp_dir().join("sylvia-no-such-ca");
-    let verify = |system: Vec<(Vec<u8>, bool, Vec<String>)>, sent: &[Vec<u8>]| -> Option<bool> {
-        let sources = TrustSources { system, cafile: nowhere.join("cert.pem"), capath: nowhere.clone() };
-        let trust = DefaultTrust::new(&sources).ok()?;
-        let sent: Vec<CertificateDer<'_>> =
-            sent.iter().map(|der| CertificateDer::from(der.as_slice())).collect();
-        let name = ServerName::try_from("github.com").unwrap();
-        Some(
-            trust
-                .verify_server_cert(
-                    &CertificateDer::from(leaf.as_slice()),
-                    &sent,
-                    &name,
-                    &[],
-                    UnixTime::now(),
-                )
-                .is_ok(),
-        )
-    };
-    let all = |der: &Vec<u8>| (der.clone(), true, Vec::new());
-    // The root alone: the server must send the intermediate.
-    assert_eq!(verify(vec![all(&root)], std::slice::from_ref(&middle)), Some(true));
-    assert_eq!(verify(vec![all(&root)], &[]), Some(false));
-    // A "CA"-store intermediate (server authentication) fills the gap, as in OpenSSL's store.
-    assert_eq!(verify(vec![all(&root), (middle.clone(), false, vec![SERVER_AUTH.into()])], &[]), Some(true));
-    // An intermediate without its root anchors nothing (no partial chain): no anchors at all.
-    assert_eq!(verify(vec![all(&middle)], &[]), None);
-    // A root trusted only for code signing is left out, as `load_default_certs` leaves it out:
-    // with nothing else in the stores there is no anchor at all.
-    assert_eq!(
-        verify(vec![(root, false, vec!["1.3.6.1.5.5.7.3.3".into()])], std::slice::from_ref(&middle)),
-        None
-    );
+fn an_unknown_certificate_authority_is_refused() {
+    let pki = pki("unknown-ca");
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let steps = json!([{"response": ["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]"]}]);
+    let cancel = Cancel::default();
+    let (port, _) = serve(&runtime, &pki, &steps, cancel.clone());
+    let transport = HttpsTransport::with_settings(TrustSource::Bundled, Box::new(move || proxies(port, "")));
+    let url = "https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=30";
+    let error = metadata_bytes(&transport, url, &cancel).unwrap_err();
+    assert_eq!(error.code, "network_unavailable");
+    let _ = std::fs::remove_dir_all(&pki.folder);
 }
 
-#[cfg(windows)]
+/// The Windows registry proxy (`ProxyEnable`, `ProxyServer`) with its `ProxyOverride` list, read
+/// as data so the test runs on every platform: an overridden host goes direct, any other through
+/// the proxy, which then sees the `CONNECT`.
 #[test]
-fn the_windows_stores_load_through_schannel() {
-    use sylvia_owner::urllib::trust::{DefaultTrust, SERVER_AUTH};
-    let sources = TrustSources::system();
-    let usable = sources
-        .system
-        .iter()
-        .filter(|(_, all, oids)| *all || oids.iter().any(|oid| oid == SERVER_AUTH))
-        .count();
-    assert!(usable > 0, "the current user's CA and ROOT stores have certificates for server authentication");
-    assert!(DefaultTrust::new(&sources).is_ok());
+fn the_registry_proxy_and_its_override_list_route_requests() {
+    let pki = pki("registry");
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let steps = json!([{"response": ["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]"]}]);
+    let cancel = Cancel::default();
+    let (port, seen) = serve(&runtime, &pki, &steps, cancel.clone());
+    let registry = move || {
+        let source = ProxySource {
+            environment: Vec::new(),
+            windows: true,
+            registry: Some((1, format!("127.0.0.1:{port}"))),
+        };
+        SystemProxies::from_source(&source, Some((true, "<local>;*.githubusercontent.com".into())))
+    };
+    let proxies = registry();
+    let through = |host: &str| proxies.route("https", host).unwrap().map(|route| route.url);
+    assert_eq!(through("api.github.com"), Some(format!("http://127.0.0.1:{port}")));
+    assert_eq!(through("release-assets.githubusercontent.com"), None);
+    assert_eq!(through("localhost"), None);
+    let transport = HttpsTransport::with_settings(TrustSource::File(pki.ca.clone()), Box::new(registry));
+    let url = "https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=30";
+    assert_eq!(metadata_bytes(&transport, url, &cancel).unwrap(), b"[]");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let first = seen.lock().unwrap()[0]["connect"].as_str().unwrap().to_owned();
+    assert!(first.starts_with("CONNECT api.github.com:443 HTTP/1.1\r\n"), "{first}");
+    let _ = std::fs::remove_dir_all(&pki.folder);
 }
 
-/// The real release service, through this machine's trust and proxies (#638): the release index
-/// answers with JSON, and a small asset arrives through GitHub's redirect to
-/// `release-assets.githubusercontent.com`. Opt in:
-/// `cargo test -p sylvia-owner --test urllib_vectors -- --ignored`.
+/// The real release service, through this machine's trust and proxies: the release index
+/// answers with JSON (#638), and a small asset arrives through GitHub's redirect to
+/// `release-assets.githubusercontent.com`, with its signed query, which must pass the exact-form
+/// redirect rule. Opt in: `cargo test -p sylvia-owner --test transport_vectors -- --ignored`.
 #[test]
 #[ignore = "reaches github.com"]
-fn the_real_release_service_answers_the_index_and_an_asset() {
+fn the_real_release_service_answers_through_the_checked_redirects() {
     let transport = HttpsTransport::new();
     let cancel = Cancel::default();
     let index: J =

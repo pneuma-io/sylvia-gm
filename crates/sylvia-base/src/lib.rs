@@ -11,7 +11,7 @@
 //! - [`pystr`]: Python `str` behaviour Rust lacks (whitespace, case folding, `upper`, code-point
 //!   `len`), on Unicode 15.0.
 //! - [`pybase64`]: CPython's `binascii` base64 and the `base64` calls Sylvia makes.
-//! - [`pyurl`]: `urllib.parse`'s `urlsplit`, `urlunsplit` and strict `unquote`, CPython 3.12.
+//! - [`weburl`]: URLs for security checks on the `url` crate, anchored to the text as written.
 //! - [`pyyaml`]: YAML loaded and dumped exactly as PyYAML 6.0.3 does (`SafeLoader`,
 //!   `CSafeLoader`, `safe_dump`).
 //! - [`resources`]: where a packaged build keeps the files it ships beside its programs.
@@ -27,7 +27,6 @@ pub mod pybase64;
 pub mod pyjson;
 pub mod pyre;
 pub mod pystr;
-pub mod pyurl;
 pub mod pyyaml;
 pub mod resources;
 pub mod testing;

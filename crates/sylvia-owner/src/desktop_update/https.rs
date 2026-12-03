@@ -1,28 +1,27 @@
-//! `transport.py`'s `HttpsTransport`: the fixed official HTTPS transport, on the owner's
-//! urllib-faithful client (`crate::urllib`).
+//! The desktop updater's HTTPS transport, on the downloads' client (`sylvia_provider::download`).
 //!
-//! `__init__` builds `ssl.create_default_context()` once; `open` builds an opener per request
-//! (`build_opener(_TrackedHttpsHandler(context, cancellation), OfficialRedirects())`, so the
-//! proxies are read again each time), sends the updater's three headers with a 20 s timeout,
-//! checks the final location, and maps urllib's failures as its `except` clauses do. The
-//! cancellation interrupts only this request's sockets, while it opens and while the response
-//! is read.
+//! Every request is first an [`official_request`]. Redirects are followed one at a time through
+//! [`redirect_target`], so each location is checked in its exact form before anything is sent to
+//! it, at most 5 times and the same location at most twice. The final location is checked again.
+//! The trust is the provider connections' (the bundled webpki roots, or `SSL_CERT_FILE` /
+//! `SSL_CERT_DIR`), and the proxies are the system's, read again for each request. Requests send
+//! the updater's three headers with a 20-second limit on connecting and on each read; the
+//! cancellation stops the request's connection while it opens and while the body is read.
 
+use super::locations::{check_final_location, official_request, redirect_target, update_failed};
 use super::manifest::OFFICIAL_RELEASES;
-use super::transport::{
-    check_cancelled, check_final_location, check_redirect, official_request, update_failed, Cancel, Response,
-    Transport,
-};
+use super::transport::{check_cancelled, Cancel, Response, Transport};
 use super::update_error;
-use crate::urllib::{self, proxy::Proxies, trust, Failure, Interrupt, Opener};
-use std::sync::Arc;
 use std::time::Duration;
 use sylvia_base::{CodedError, CodedResult};
+use sylvia_provider::download::{self, Failure, Interrupt, Redirects, Settings};
+use sylvia_provider::net::TrustSource;
+use sylvia_provider::proxy::SystemProxies;
 
-/// `opener.open(request, timeout=20)`.
+/// The limit on connecting and on each read.
 const TIMEOUT: Duration = Duration::from_secs(20);
 
-/// `OfficialRedirects.max_redirections` and `max_repeats`.
+/// The most redirects one request follows, and the most times one location may repeat.
 const MAX_REDIRECTIONS: usize = 5;
 const MAX_REPEATS: usize = 2;
 
@@ -30,44 +29,29 @@ fn network_unavailable() -> CodedError {
     update_error("network_unavailable", "The update connection failed. You can retry safely.")
 }
 
-/// `HttpsTransport`.
+/// The updater's HTTPS transport.
 pub struct HttpsTransport {
     runtime: tokio::runtime::Runtime,
-    /// The TLS configuration, or `None` when no certificate can anchor a chain (every
-    /// handshake then fails, as OpenSSL's would).
-    tls: Option<Arc<rustls::ClientConfig>>,
-    /// `ProxyHandler()`'s settings, read again for each request.
-    proxies: Box<dyn Fn() -> Proxies + Send + Sync>,
+    trust: TrustSource,
+    /// The proxies, read again for each request.
+    proxies: Box<dyn Fn() -> SystemProxies + Send + Sync>,
 }
 
 impl HttpsTransport {
-    /// `HttpsTransport()`: the default TLS context of this machine.
+    /// The transport with this machine's trust and proxies.
     pub fn new() -> Self {
-        Self::with_trust(&trust::TrustSources::system())
+        Self::with_settings(TrustSource::from_environment(), Box::new(SystemProxies::system))
     }
 
-    /// The transport with the given trust (tests give their own certificate authority).
-    pub fn with_trust(sources: &trust::TrustSources) -> Self {
-        Self::with_settings(sources, Box::new(Proxies::system))
-    }
-
-    /// The transport with the given trust and proxy settings (tests give their own).
-    pub fn with_settings(
-        sources: &trust::TrustSources,
-        proxies: Box<dyn Fn() -> Proxies + Send + Sync>,
-    ) -> Self {
+    /// The transport with the given trust and proxies (tests give their own).
+    pub fn with_settings(trust: TrustSource, proxies: Box<dyn Fn() -> SystemProxies + Send + Sync>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .thread_name("sylvia-update-https")
             .enable_all()
             .build()
             .expect("the update transport's runtime starts");
-        // `_TrackedHttpsHandler(context=...)` gives http.client its own context, so no ALPN.
-        let tls = trust::DefaultTrust::new(sources)
-            .ok()
-            .and_then(|trust| trust::client_config(trust, false).ok())
-            .map(Arc::new);
-        Self { runtime, tls, proxies }
+        Self { runtime, trust, proxies }
     }
 }
 
@@ -79,7 +63,7 @@ impl Default for HttpsTransport {
 
 struct HttpsResponse<'a> {
     runtime: &'a tokio::runtime::Runtime,
-    response: urllib::Response,
+    response: download::Response,
     headers: Vec<(String, String)>,
 }
 
@@ -89,14 +73,14 @@ impl Response for HttpsResponse<'_> {
     }
 
     fn read(&mut self, maximum: usize) -> std::io::Result<Vec<u8>> {
-        // `OSError` and `HTTPException` alike become `network_unavailable` in `_read`.
+        // Every read failure becomes `network_unavailable` in the transport's `read`.
         self.runtime
             .block_on(self.response.read(maximum))
             .map_err(|failure| std::io::Error::other(format!("{failure:?}")))
     }
 }
 
-/// `HTTPError`: 429, or 403 with `X-RateLimit-Remaining: 0`, is rate limited.
+/// A final status outside 2xx: 429, or 403 with `X-RateLimit-Remaining: 0`, is rate limited.
 fn http_error(code: u16, headers: &[(String, String)]) -> CodedError {
     let remaining =
         headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("X-RateLimit-Remaining")).map(|(_, v)| v);
@@ -122,23 +106,18 @@ pub fn request_headers(url: &str) -> Vec<(String, String)> {
 impl Transport for HttpsTransport {
     fn open<'a>(&'a self, url: &str, cancel: &Cancel) -> CodedResult<Box<dyn Response + 'a>> {
         official_request(url)?;
-        // `cancellation.start()`.
         check_cancelled(cancel)?;
-        let Some(tls) = &self.tls else {
-            check_cancelled(cancel)?;
-            return Err(network_unavailable());
-        };
-        let opener = Opener::new(urllib::Config {
+        let settings = Settings {
             timeout: TIMEOUT,
             headers: request_headers(url),
+            redirects: Redirects::Checked(redirect_target),
             max_redirections: MAX_REDIRECTIONS,
             max_repeats: MAX_REPEATS,
-            check: Some(check_redirect),
+            trust: self.trust.clone(),
             proxies: (self.proxies)(),
-            tls: Arc::clone(tls),
-        });
+        };
         let interrupt = Interrupt(cancel.flag());
-        match self.runtime.block_on(opener.open(url, &interrupt)) {
+        match self.runtime.block_on(download::open(&settings, url, &interrupt)) {
             Ok(response) => {
                 check_final_location(&response.url)?;
                 let headers = response.headers.clone();
@@ -152,10 +131,10 @@ impl Transport for HttpsTransport {
                 check_cancelled(cancel)?;
                 Err(network_unavailable())
             }
-            // `OfficialRedirects` raised an `UpdateError`; it leaves the transport as it is.
+            // A location the redirect rule refused.
             Err(Failure::Refused(error)) => Err(error),
-            // Python lets these escape the transport; the controller reports its generic failure.
-            Err(Failure::Protocol(_) | Failure::Value(_)) => Err(update_failed()),
+            // A response that is not HTTP, or a setting that cannot be used.
+            Err(Failure::Protocol(_) | Failure::Invalid(_)) => Err(update_failed()),
         }
     }
 }
@@ -179,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn rate_limits_are_recognised_as_python_does() {
+    fn rate_limits_are_recognised() {
         assert_eq!(http_error(429, &[]).code, "rate_limited");
         assert_eq!(http_error(403, &[("x-ratelimit-remaining".into(), "0".into())]).code, "rate_limited");
         assert_eq!(
