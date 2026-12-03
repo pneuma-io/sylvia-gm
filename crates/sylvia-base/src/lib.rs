@@ -3,8 +3,9 @@
 //! Owned by the rewrite manager. Every lane depends on this crate, so changes here go through
 //! the manager, not through a lane's own pull request.
 //!
-//! - [`pyjson`]: JSON text byte-for-byte as Python's `json.dumps` writes it. Anything hashed or
-//!   stored must go through it, never through `serde_json::to_string`.
+//! - [`json`]: Sylvia's JSON: canonical JSON v1 and the other text styles it writes, and how it
+//!   reads text. Anything hashed or stored must go through it, never through
+//!   `serde_json::to_string`. [`pyjson`] is its old name, kept until the final clean-up sweep.
 //! - [`hash`]: SHA-256 helpers with the hex form Python's `hexdigest()` gives.
 //! - [`error`]: the coded error every owner reply is built from.
 //! - [`pystr`]: Python `str` behaviour Rust lacks (whitespace, case folding, `upper`, code-point
@@ -21,6 +22,7 @@
 
 pub mod error;
 pub mod hash;
+pub mod json;
 pub mod pybase64;
 pub mod pyjson;
 pub mod pyre;

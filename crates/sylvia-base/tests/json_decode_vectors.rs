@@ -1,17 +1,18 @@
-//! `sylvia_base::pyjson::loads` failures against CPython's `json.loads`, from vectors written
-//! by `tests/vectors/generate_json_decode_vectors.py`.
+//! `sylvia_base::json::loads` over 2,615 texts: the refusal the JSON locator gives (reason,
+//! line, column and character position), or the value. The model is shown these refusals for
+//! tool-call arguments that are not JSON, and authors for files they edit, so their wording and
+//! positions are fixed in 0.4.2 (`sylvia_base::json` module documentation).
 //!
-//! Where Python raises `JSONDecodeError`, Rust must refuse with the same class and the same
-//! text (message, line, column and code-point position). Where Python reads the text, Rust must
-//! read the same value, or refuse it with its own "Invalid JSON" message for one of the declared
-//! limits (`docs/rust-port/differences.md`). Where Python raises something else (a
-//! `RecursionError` for very deep nesting), Rust must refuse.
+//! The vectors were recorded from 0.4.1 (`"error": "JSONDecodeError"` is the refusal's
+//! `error_type`). A text 0.4.1 read and Sylvia does not hold (`docs/rust-port/differences.md`
+//! rows 1 to 4) must be refused with an "Invalid JSON" message; one marked with another error
+//! (very deep nesting) must be refused.
 
 use serde_json::Value;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self as pyjson, Dump};
 
 #[test]
-fn decode_errors_match_python() {
+fn refusals_keep_their_reason_and_position() {
     let record: Value = serde_json::from_str(include_str!("vectors/json_decode_vectors.json")).unwrap();
     let cases = record["cases"].as_array().unwrap();
     assert!(cases.len() > 2500, "expected the full corpus, got {}", cases.len());

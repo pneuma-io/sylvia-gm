@@ -28,6 +28,9 @@
 //!   them: the Campaign File update, then the narration. A marker call's id is
 //!   `standin-mechanic-<n>`, `<n>` counting the request's assistant tool-call messages, so every
 //!   platform's recording agrees. The marker is left out of the echoed narration.
+//! - `[call-text:<suffix> <json string>]` is the same, but the arguments are the string's
+//!   content, so they need not be JSON: `[call-text:roll "{\"dice\": tru"]` sends `{"dice": tru`.
+//!   That is how a session gets the owner to refuse arguments that are not JSON.
 //!
 //! A session can also delay every answer (`standin_delay_ms`, off by default): the stand-in waits
 //! that long before the first byte of each completion it answers, after a `[late]` release too,
@@ -496,16 +499,24 @@ struct CallMarker {
     span: (usize, usize),
 }
 
-/// The `[call:...]` markers of a player message, in order. A marker is `[call:`, a suffix of
-/// ASCII letters, digits and underscores, one space, one JSON value and `]`; anything else is
-/// plain text.
+/// The `[call:...]` and `[call-text:...]` markers of a player message, in order. A marker is
+/// `[call:` (or `[call-text:`), a suffix of ASCII letters, digits and underscores, one space, one
+/// JSON value (a JSON string for `call-text`) and `]`; anything else is plain text.
 fn call_markers(text: &str) -> Vec<CallMarker> {
-    const OPEN: &str = "[call:";
+    const OPEN: &str = "[call";
     let mut markers = Vec::new();
     let mut from = 0;
     while let Some(found) = text[from..].find(OPEN) {
         let start = from + found;
         from = start + OPEN.len();
+        let raw = if text[from..].starts_with(':') {
+            false
+        } else if text[from..].starts_with("-text:") {
+            true
+        } else {
+            continue;
+        };
+        from += if raw { "-text:".len() } else { 1 };
         let rest = &text[from..];
         let suffix_len = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len());
         if suffix_len == 0 || !rest[suffix_len..].starts_with(' ') {
@@ -513,14 +524,19 @@ fn call_markers(text: &str) -> Vec<CallMarker> {
         }
         let json_start = from + suffix_len + 1;
         let mut values = serde_json::Deserializer::from_str(&text[json_start..]).into_iter::<Json>();
-        let Some(Ok(_)) = values.next() else { continue };
+        let Some(Ok(value)) = values.next() else { continue };
         let json_end = json_start + values.byte_offset();
         if !text[json_end..].starts_with(']') {
             continue;
         }
+        let arguments = match (raw, value) {
+            (false, _) => text[json_start..json_end].to_owned(),
+            (true, Json::String(content)) => content,
+            (true, _) => continue,
+        };
         markers.push(CallMarker {
             suffix: rest[..suffix_len].to_owned(),
-            arguments: text[json_start..json_end].to_owned(),
+            arguments,
             span: (start, json_end + 1),
         });
         from = json_end + 1;
@@ -940,6 +956,23 @@ mod tests {
         assert!(call_markers("[call:x {\"a\": \"]\"}]")
             .first()
             .is_some_and(|marker| marker.arguments == "{\"a\": \"]\"}"));
+    }
+
+    #[test]
+    fn call_text_markers_send_their_string_as_the_arguments() {
+        let markers = call_markers(r#"Roll [call-text:roll "{\"dice\": tru"] then [call:roll {"dice": 1}]."#);
+        let found: Vec<(&str, &str)> =
+            markers.iter().map(|marker| (marker.suffix.as_str(), marker.arguments.as_str())).collect();
+        assert_eq!(found, [("roll", "{\"dice\": tru"), ("roll", "{\"dice\": 1}")]);
+        assert_eq!(
+            journey_reply(r#"Roll [call-text:roll "{\"dice\": tru"]."#),
+            "The Game Master answers: Roll ."
+        );
+        // Only a JSON string is a call-text marker's arguments; other prefixes are plain text.
+        assert_eq!(
+            without_call_markers("[call-text:roll {}] [calls:x {}] stay"),
+            "[call-text:roll {}] [calls:x {}] stay"
+        );
     }
 
     #[test]

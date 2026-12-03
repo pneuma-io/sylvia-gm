@@ -1,18 +1,17 @@
-//! `sylvia_base::pyjson::loads_hooked` against CPython's `json.loads` with
-//! `object_pairs_hook=<refuse duplicates>` and `parse_constant=<refuse NaN/Infinity>`, under all
-//! four combinations of the two hooks (`tests/vectors/generate_json_hooked_vectors.py`).
+//! `sylvia_base::json::loads_hooked` over 842 texts under all four combinations of its two
+//! refusals (repeated keys, `NaN`/`Infinity` literals), recorded from 0.4.1.
 //!
-//! The first failure must be the same, in CPython's scan order: the `JSONDecodeError` text, line
-//! and column; the refused literal; or the duplicate key. A successful read must give the same
-//! value (non-finite numbers as `null`) and the same `non_finite`. Where Python raises anything
-//! else (a `RecursionError`), Rust must refuse. Where Python reads what Rust cannot hold, only a
-//! declared-limit refusal is allowed.
+//! The first refusal must be the same, in the order the locator meets them: the decode reason,
+//! line and column; the refused literal; or the repeated key. A read must give the same value
+//! (non-finite numbers as `null`) and the same `non_finite`. A text marked with another error
+//! (very deep nesting) must be refused; one Sylvia cannot hold may only be refused for a
+//! declared limit.
 
 use serde_json::Value;
-use sylvia_base::pyjson::{self, Dump, HookFailure, HookPolicy};
+use sylvia_base::json::{self as pyjson, Dump, HookFailure, HookPolicy};
 
 #[test]
-fn hooked_reads_match_python() {
+fn hooked_reads_keep_their_values_and_refusals() {
     let record: Value = serde_json::from_str(include_str!("vectors/json_hooked_vectors.json")).unwrap();
     let cases = record["cases"].as_array().unwrap();
     assert!(cases.len() > 700, "expected the full corpus, got {}", cases.len());
