@@ -49,12 +49,12 @@
     'queueWeaponReload', 'queueWeaponReloadSteps', 'sequenceMarkup', 'sequenceModeActive',
     'wireSequence',
   ]);
+  const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
+  const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   const {
-    applySidebarWidth, campaignDisplayPending, refreshSelectedCampaign, respondToPlayerAction,
-    rulesetCardMarkup, submitInput,
+    applySidebarWidth, refreshSelectedCampaign, respondToPlayerAction, submitInput,
   } = lateBound('SylviaApp', [
-    'applySidebarWidth', 'campaignDisplayPending', 'refreshSelectedCampaign', 'respondToPlayerAction',
-    'rulesetCardMarkup', 'submitInput',
+    'applySidebarWidth', 'refreshSelectedCampaign', 'respondToPlayerAction', 'submitInput',
   ]);
   // ---- End of imports ----
 

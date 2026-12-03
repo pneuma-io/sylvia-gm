@@ -19,7 +19,7 @@
   } = lateBound('SylviaGamePanels', [
     'askInApp', 'publishPanelWorkspace',
   ]);
-  const { readableToolName } = lateBound('SylviaApp', ['readableToolName']);
+  const { readableToolName } = lateBound('SylviaSessionView', ['readableToolName']);
   // ---- End of imports ----
 
   let settingsReturnFocus = null;

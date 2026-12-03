@@ -1,0 +1,669 @@
+// @ts-check
+/* Sylvia GM — opening a campaign session, the chronology and Builder questions (window.SylviaSessionView). */
+(() => {
+  'use strict';
+  // ---- Imports ----
+  const { lateBound, state } = window.SylviaState;
+  const { $, escapeHtml } = window.SylviaDom;
+  const {
+    activityIsWorking, ensureSessionActivity, selectedActivity, selectedActivityMatches,
+    selectedSessionIsWorking, selectedStatus, setInlineStatus, setWebResearchPermission,
+  } = window.SylviaSessionActivity;
+  const {
+    renderChatModelPicker, renderReasoningPicker, updateModelSwitchButtons,
+  } = window.SylviaSettingsModels;
+  const {
+    renderBuilderChatRail, showSessionView, updateCampaignSetupControl,
+  } = window.SylviaCampaignIndex;
+  const {
+    gamePanels, panelIdentifierLabel, renderRulesetPanelProjection, renderRulesetPanels,
+  } = window.SylviaGamePanels;
+  // Defined in scripts that load after this one: looked up when called.
+  const { applicationResultMarkup } = lateBound('SylviaResultCards', ['applicationResultMarkup']);
+  const {
+    renderPlayerProjection, wireThinkingInspection,
+  } = lateBound('SylviaSessionRender', [
+    'renderPlayerProjection', 'wireThinkingInspection',
+  ]);
+  const {
+    hideConstructionPanel, refreshSessionInputAdmission, renderSidebarState,
+    restoreSelectedSessionDraft, resumeGuidedCampaignDraft, saveSelectedSessionDraft,
+    selectedIndexEntry, selectedSessionEntry, submitInput,
+  } = lateBound('SylviaApp', [
+    'hideConstructionPanel', 'refreshSessionInputAdmission', 'renderSidebarState',
+    'restoreSelectedSessionDraft', 'resumeGuidedCampaignDraft', 'saveSelectedSessionDraft',
+    'selectedIndexEntry', 'selectedSessionEntry', 'submitInput',
+  ]);
+  // ---- End of imports ----
+
+  function selectedCampaignOpening() {
+    const opening = state.campaignOpening;
+    return opening && state.view === 'session' && state.activeCampaignId === opening.campaignId &&
+      state.activeSessionId === opening.sessionId ? opening : null;
+  }
+  function cancelCampaignOpening() {
+    const opening = state.campaignOpening;
+    state.campaignOpening = null;
+    if (opening?.id && state.bridge?.cancel_display_load)
+      void state.bridge.cancel_display_load(opening.id).catch(() => {});
+  }
+  // Display readiness never interrupts a saved turn; it only gates controls using unfinished data.
+  function campaignDisplayPending() {
+    const opening = selectedCampaignOpening();
+    return Boolean(opening && ['history', 'snapshot', 'panels'].some((part) => opening[part] !== 'ready'));
+  }
+  function updateCampaignOpening(opening, part, result) {
+    if (!opening || selectedCampaignOpening() !== opening) return;
+    opening[part] = result;
+    const failed = ['history', 'snapshot', 'panels'].filter((key) => opening[key] === 'error');
+    const loading = ['history', 'snapshot', 'panels'].filter((key) => opening[key] === 'loading');
+    const notice = $('campaign-loading-status');
+    notice.hidden = !failed.length && !loading.length;
+    notice.innerHTML = failed.length ? 'Some campaign data could not be loaded. Saved history is kept. ' +
+      '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button>' :
+      loading.length ? 'Loading game state and panels…' : '';
+    notice.querySelector('[data-retry-display]')?.addEventListener('click', () => {
+      if (selectedCampaignOpening() === opening) void openCampaign(opening.campaignId, opening.sessionId);
+    });
+    refreshSessionInputAdmission();
+  }
+  // ---- Open a campaign session and render its authoritative projection ----
+  async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
+    state.displayHistory = null;
+    const retryDisplay = campaignDisplayPending();
+    cancelCampaignOpening();
+    const previousView = state.view;
+    const previousCampaignId = state.activeCampaignId, previousSessionId = state.activeSessionId;
+    saveSelectedSessionDraft();
+    hideConstructionPanel(false);
+    showSessionView();
+    setWebResearchPermission(false);
+    state.activeCampaignId = campaignId;
+    const indexEntry = state.campaigns.find((campaign) => campaign.campaign_id === campaignId);
+    const sessions = indexEntry && Array.isArray(indexEntry.sessions) ? indexEntry.sessions : [];
+    const selectedSession = sessions.find((session) => session.session_id === sessionId) ||
+      sessions.find((session) => session.session_id === state.activeSessionId) ||
+      sessions.find((session) => indexEntry && session.session_id === indexEntry.session_id) || null;
+    state.activeSessionId = selectedSession ? selectedSession.session_id : indexEntry && indexEntry.session_id;
+    state.activeSessionRole = selectedSession ? selectedSession.role : indexEntry && indexEntry.writer;
+    if (previousCampaignId !== campaignId || previousSessionId !== state.activeSessionId || state.activeSessionRole !== 'dm') {
+      gamePanels().leave();
+      state.panelProjectionKey = null;
+      renderRulesetPanelProjection(null);
+    }
+    const openingSelection = previousView !== 'session' || previousCampaignId !== campaignId ||
+      previousSessionId !== state.activeSessionId;
+    const opening = openingSelection || retryDisplay ? {
+      id: crypto.randomUUID(), campaignId, sessionId: state.activeSessionId,
+      history: 'loading', snapshot: 'loading', panels: state.activeSessionRole === 'dm' ? 'loading' : 'ready',
+    } : null;
+    state.campaignOpening = opening;
+    $('campaign-loading-status').hidden = true;
+    if (openingSelection) {
+      const openingName = indexEntry?.display_name || 'Campaign';
+      $('session-title').textContent = openingName;
+      updateChronology(
+        $('chronology'),
+        '<div class="empty-state" data-chronology-key="opening-campaign">' +
+          '<div class="empty-icon">◇</div>' +
+          `<div>Opening ${escapeHtml(openingName)}…</div>` +
+          '<div class="muted">Saved history and game panels are loading.</div>' +
+        '</div>',
+        () => {},
+      );
+    }
+    ensureSessionActivity({
+      sessionId: state.activeSessionId,
+      sessionRole: state.activeSessionRole,
+      campaignId,
+    });
+    const openingSessionId = state.activeSessionId;
+    const stillSelected = () => state.view === 'session' && state.activeCampaignId === campaignId &&
+      state.activeSessionId === openingSessionId && (!opening || state.campaignOpening === opening);
+    restoreSelectedSessionDraft();
+    state.activeSnapshot = null;
+    refreshSessionInputAdmission();
+    updateLifecycleControls(null, null);
+    if (opening && state.activeSessionRole === 'dm')
+      renderRulesetPanelProjection(gamePanels().loading(campaignId, openingSessionId));
+    $('export-campaign-btn').disabled = !indexEntry;
+    renderBuilderChatRail();
+    renderSidebarState();
+    $('builder-input-options').hidden = state.activeSessionRole !== 'builder';
+    updateCampaignSetupControl();
+    updateModelSwitchButtons();
+    // Start the small state read first, then let conversation and panels finish independently.
+    const loadState = async () => {
+      try {
+        const snap = await state.bridge.snapshot(campaignId, opening?.id);
+        if (!stillSelected()) return;
+        if (!snap) throw new Error('Snapshot unavailable');
+        state.activeSnapshot = snap;
+        const displayName = selectedIndexEntry()?.display_name || snap.display_name;
+        $('session-title').textContent = displayName || 'Campaign';
+        updateLifecycleControls(indexEntry, snap);
+        updateCampaignOpening(opening, 'snapshot', 'ready');
+      } catch (e) {
+        if (!stillSelected()) return;
+        updateCampaignOpening(opening, 'snapshot', 'error');
+        if (!opening) setInlineStatus('Snapshot unavailable');
+        updateLifecycleControls(null, null);
+        return;
+      }
+      if (!stillSelected()) return;
+      if (state.activeSessionRole === 'dm') {
+        const loaded = await renderRulesetPanels(campaignId, true, opening?.id);
+        if (!stillSelected()) return;
+        updateCampaignOpening(opening, 'panels', loaded ? 'ready' : 'error');
+        if (!loaded && opening)
+          renderRulesetPanelProjection(gamePanels().loading(campaignId, openingSessionId, 'error'));
+      }
+    };
+    await Promise.all([
+      loadState(),
+      renderPlayerProjection(campaignId, openingSessionId, { loadPanels: false, opening }),
+    ]);
+    if (!stillSelected()) return;
+    const canSubmit = refreshSessionInputAdmission();
+    const builderCanSubmit = canSubmit && state.activeSessionRole === 'builder';
+    $('attach-builder-sources-btn').disabled = !builderCanSubmit || selectedSessionIsWorking();
+    $('allow-public-web').disabled = !builderCanSubmit || selectedSessionIsWorking();
+    if (!campaignDisplayPending()) {
+      opening?.refreshHistory?.();
+      const activity = selectedActivity();
+      setInlineStatus(activityIsWorking(activity)
+        ? `${state.activeSessionRole === 'builder' ? 'Builder' : 'Game Master'} is working…`
+        : activity && ['interrupted', 'stopped'].includes(activity.phase)
+          ? activity.terminalLabel || 'Generation was interrupted' : '');
+      if (state.panelProjection) renderRulesetPanelProjection(state.panelProjection);
+    }
+    if (!restoreOnly && indexEntry && indexEntry.availability === 'draft' &&
+        state.activeSessionRole === 'builder' && !state.activeCreationSubflow) {
+      try {
+        await resumeGuidedCampaignDraft(campaignId, state.activeSessionId);
+      } catch (e) {
+        if (!stillSelected()) return;
+        setInlineStatus('Campaign Draft could not be resumed');
+      }
+    }
+  }
+  function updateLifecycleControls(indexEntry, snapshot) {
+    const lifecycle = snapshot && ((snapshot.lifecycle && snapshot.lifecycle.value) || snapshot.lifecycle);
+    const selected = Boolean(snapshot);
+    const updateRules = $('campaign-rules-update');
+    if (updateRules) {
+      const id = `${snapshot?.campaign_id || ''}:${state.activeSessionRole || ''}`;
+      if (updateRules.dataset.campaignId !== id) state.rulesUpdateController?.reset();
+      updateRules.dataset.campaignId = id;
+      updateRules.hidden = !selected || lifecycle !== 'active' || state.activeSessionRole !== 'dm';
+    }
+    const session = selectedSessionEntry(indexEntry);
+    const canRename = selected && lifecycle === 'active';
+    const canStop = selected && Boolean(session) && session.status === 'active';
+    const canResume = selected && lifecycle === 'active' && Boolean(session) &&
+      session.status === 'stopped';
+    const canFinalize = indexEntry && indexEntry.availability !== 'draft' && selected &&
+      lifecycle === 'active' && Boolean(session) &&
+      session.role === 'builder' && session.status === 'active';
+    $('rename-campaign-btn').disabled = !canRename;
+    for (const [controlId, available] of [
+      ['stop-session-btn', canStop],
+      ['resume-session-btn', canResume],
+      ['finalize-construction-btn', canFinalize],
+    ]) {
+      const control = $(controlId);
+      control.disabled = !available;
+      control.hidden = !available;
+    }
+    $('lifecycle-actions').hidden = !(canResume || canFinalize);
+    $('archive-campaign-btn').disabled = !selected || lifecycle !== 'active';
+    $('restore-campaign-btn').disabled = !selected || !['archived', 'tombstoned'].includes(lifecycle);
+    $('trash-campaign-btn').disabled = !selected || !['active', 'archived'].includes(lifecycle);
+    $('purge-campaign-btn').disabled = !selected || lifecycle !== 'tombstoned';
+    $('settings-campaign-context').textContent = selected
+      ? `Selected: ${snapshot.display_name || snapshot.campaign_id} · ${lifecycle}`
+      : 'Select a campaign to export, rename, archive, or delete.';
+  }
+  function clearCampaignFrame() {
+    state.activeSessionRole = null;
+    if ($('compact-context-btn')) $('compact-context-btn').disabled = true;
+    $('session-title').textContent = 'No campaign selected';
+    $('player-input').disabled = true;
+    $('send-btn').disabled = true;
+    $('builder-input-options').hidden = true;
+    updateCampaignSetupControl();
+    $('attach-builder-sources-btn').disabled = true;
+    $('allow-public-web').disabled = true;
+    setWebResearchPermission(false);
+    $('export-campaign-btn').disabled = true;
+    updateLifecycleControls(null, null);
+    $('settings-campaign-context').textContent =
+      'Select a campaign to export, rename, archive, or delete.';
+    updateModelSwitchButtons();
+    state.panelProjectionKey = null;
+    renderRulesetPanelProjection(null);
+  }
+  function renderSessionModelState(context) {
+    const modelState = context && context.model_state;
+    state.sessionReasoning = { sessionId: state.activeSessionId,
+      value: context?.reasoning_state || null, modelState,
+      speed: context?.speed_state || null };
+    renderReasoningPicker();
+    const current = modelState && modelState.current;
+    if (!current) return;
+    const index = state.modelChoices.findIndex((choice) =>
+      choice.provider_id === current.provider_id && choice.model_id === current.model_id
+    );
+    $('chat-model-choice').value = index >= 0 ? String(index) : '';
+    renderChatModelPicker();
+    updateModelSwitchButtons();
+  }
+  // Keep the focused summary, animation and opted-in Thinking nodes across timer updates.
+  function syncActivityRow(current, next) {
+    const summary = current.querySelector('summary');
+    const nextSummary = next.querySelector('summary');
+    if (!summary?.firstChild || !nextSummary?.firstChild) return false;
+    summary.firstChild.nodeValue = nextSummary.firstChild.nodeValue;
+    current.dataset.activityPhase = next.dataset.activityPhase;
+    for (const selector of ['[data-activity-status]', '[data-activity-time]']) {
+      const oldText = summary.querySelector(selector);
+      const newText = nextSummary.querySelector(selector);
+      if (selector === '[data-activity-status]' && oldText && newText &&
+          oldText.getAttribute('aria-live') !== newText.getAttribute('aria-live')) {
+        oldText.setAttribute('aria-live', newText.getAttribute('aria-live'));
+      }
+      if (oldText && newText && oldText.textContent !== newText.textContent) {
+        oldText.textContent = newText.textContent;
+        if (selector === '[data-activity-status]' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+          oldText.animate?.([{ opacity: .35, transform: 'translateY(2px)' },
+            { opacity: 1, transform: 'translateY(0)' }], { duration: 160, easing: 'ease-out' });
+        }
+      }
+    }
+    const trail = current.querySelector('.agent-activity-trail');
+    const nextTrail = next.querySelector('.agent-activity-trail');
+    if (!trail || !nextTrail) return true;
+    const retained = new Map(Array.from(trail.children).map(child => [child.dataset.activityEntry, child]));
+    const desired = Array.from(nextTrail.children);
+    desired.forEach((child, index) => {
+      let existing = child.dataset.activityEntry ? retained.get(child.dataset.activityEntry) :
+        trail.querySelector('[data-activity-observation]');
+      if (existing && existing.dataset.thinkingResponse &&
+          existing.dataset.thinkingVersion === child.dataset.thinkingVersion) {
+        // Private inspection text is owned by its open Thinking control.
+      } else if (existing && existing.outerHTML !== child.outerHTML) {
+        existing.innerHTML = child.innerHTML;
+        if (child.dataset.thinkingVersion) existing.dataset.thinkingVersion = child.dataset.thinkingVersion;
+      }
+      existing ||= child;
+      if (trail.children[index] !== existing) trail.insertBefore(existing, trail.children[index] || null);
+    });
+    while (trail.children.length > desired.length) trail.lastElementChild.remove();
+    return true;
+  }
+  // Whether the player is following the newest Story reply (#283). Geometry alone can't tell after a
+  // layout change: a narrower Story rewraps taller under the same scrollTop, and a folded or hidden
+  // Story loses its scroll position. So the player's intent is kept from their own scrolling in the
+  // same box, carried through box changes, and the newest reply is pinned again when the box changes.
+  const chronologyFollowState = new WeakMap();
+  function chronologyAtLatest(container) {
+    return container.scrollHeight - container.scrollTop - container.clientHeight <= 48;
+  }
+  function chronologyFollow(container) {
+    let follow = chronologyFollowState.get(container);
+    if (follow) return follow;
+    follow = { latest: chronologyAtLatest(container), top: container.scrollTop,
+      width: container.clientWidth, height: container.clientHeight };
+    chronologyFollowState.set(container, follow);
+    // Measured in the box the player scrolled in. A scroll caused by the box changing is the layout's.
+    // Without a resize observer the box can't be tracked, so geometry decides as it always did.
+    const observed = typeof ResizeObserver === 'function';
+    const sameBox = () => container.clientHeight > 0 && (!observed ||
+      (follow.width === container.clientWidth && follow.height === container.clientHeight));
+    follow.sameBox = sameBox;
+    container.addEventListener?.('scroll', () => {
+      if (!sameBox()) return;
+      follow.latest = chronologyAtLatest(container);
+      follow.top = container.scrollTop;
+    }, { passive: true });
+    if (observed) {
+      new ResizeObserver(() => {
+        const wasHidden = !follow.height;
+        const changed = follow.width !== container.clientWidth || follow.height !== container.clientHeight;
+        follow.width = container.clientWidth;
+        follow.height = container.clientHeight;
+        if (!changed || !container.clientHeight) return;
+        if (follow.latest) container.scrollTop = container.scrollHeight;
+        else if (wasHidden) container.scrollTop = follow.top;
+      }).observe(container);
+    }
+    return follow;
+  }
+  // Update only chronology cards whose authoritative projection changed.
+  // Keeping stable card elements prevents streaming polls from replaying every
+  // entrance animation or resetting the player's expanded cards and scroll.
+  function updateChronology(container, html, wireControls) {
+    if (container.dataset.chronologyHtml === html || container.innerHTML === html) return false;
+
+    const previousScrollTop = container.scrollTop;
+    const follow = chronologyFollow(container);
+    const distanceFromBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight;
+    // In the box the player last scrolled in, where they are now is what they chose. After a
+    // layout change, or while Story is hidden, keep what they chose before it.
+    const followLatest = follow.sameBox() ? distanceFromBottom <= 48 : follow.latest;
+    const expandedKeys = new Set(
+      Array.from(container.querySelectorAll('.story-card.expanded[data-chronology-key]'))
+        .map((card) => card.dataset.chronologyKey)
+        .filter(Boolean)
+    );
+    const openDisclosures = new Set(
+      Array.from(container.querySelectorAll('details[data-disclosure-key]'))
+        .filter((element) => element.open).map((element) => element.dataset.disclosureKey)
+    );
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const nextCards = Array.from(template.content.children);
+
+    nextCards.forEach((nextCard, index) => {
+      const currentCard = container.children[index];
+      if (!currentCard) {
+        container.appendChild(nextCard);
+        return;
+      }
+      const currentKey = currentCard.dataset.chronologyKey || '';
+      const nextKey = nextCard.dataset.chronologyKey || '';
+      if (currentKey && currentKey === nextKey) {
+        if (currentCard.classList.contains('agent-activity') && syncActivityRow(currentCard, nextCard)) return;
+        if (currentCard.innerHTML !== nextCard.innerHTML) {
+          currentCard.className = nextCard.className;
+          currentCard.innerHTML = nextCard.innerHTML;
+        }
+        return;
+      }
+      if (currentCard.outerHTML !== nextCard.outerHTML) currentCard.replaceWith(nextCard);
+    });
+    while (container.children.length > nextCards.length) {
+      container.lastElementChild.remove();
+    }
+    container.querySelectorAll('[data-chronology-key]').forEach((card) => {
+      if (expandedKeys.has(card.dataset.chronologyKey)) card.classList.add('expanded');
+    });
+    container.dataset.chronologyHtml = html;
+    container.querySelectorAll('details[data-disclosure-key]').forEach((element) => {
+      element.open = openDisclosures.has(element.dataset.disclosureKey);
+    });
+    wireControls();
+    wireThinkingInspection(container);
+    if (followLatest) container.scrollTop = container.scrollHeight;
+    else container.scrollTop = previousScrollTop;
+    if (container.clientHeight > 0) {
+      follow.latest = followLatest;
+      follow.top = container.scrollTop;
+    }
+    return true;
+  }
+  function chronologyKeyAttribute(key) {
+    return ` data-chronology-key="${escapeHtml(String(key))}"`;
+  }
+  function replaceClickHandler(element, handler) {
+    if (element.sylviaClickHandler) {
+      element.removeEventListener('click', element.sylviaClickHandler);
+    }
+    element.sylviaClickHandler = handler;
+    element.addEventListener('click', handler);
+  }
+  function readableToolName(name) {
+    return String(name || 'ruleset').replace(/^tool_\d+_/, '').replaceAll('_', ' ')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+  // Show bounded validator guidance, never submitted values, source text or tool arguments.
+  function participantRejectionDetail(result) {
+    const text = (value) => typeof value === 'string' ? value.trim().slice(0, 500) : '';
+    const diagnostics = Array.isArray(result.validation_errors) ? result.validation_errors : [];
+    const issues = Array.isArray(result.validation_issues) ? result.validation_issues : [];
+    const lines = [...diagnostics, ...issues].slice(0, 4).map((issue) => {
+      if (!issue || typeof issue !== 'object') return '';
+      const reason = text(issue.message) || panelIdentifierLabel(text(issue.kind));
+      const guidance = text(issue.guidance) || text(issue.correction) || (text(issue.expected_type)
+        ? `Expected ${text(issue.expected_type)}.` : '');
+      const description = [reason, guidance].filter(Boolean).join(' ');
+      return description ? [text(issue.path), description].filter(Boolean).join(': ') : '';
+    }).filter(Boolean);
+    if (diagnostics.length + issues.length > 4) lines.push('Further fields also need correction.');
+    return [text(result.message), ...lines].filter(Boolean).join('\n') ||
+      'This operation did not complete. Builder can check the draft and try again.';
+  }
+  // Read only the bounded display fields from a saved ask_question result.
+  function builderQuestionFromEvidence(content, messageKey, messageIndex) {
+    if (String(content && content.tool_name || '') !== 'ask_question') return null;
+    const result = content && content.result;
+    if (!result || typeof result !== 'object' || result.success !== true) return null;
+    const widget = result.widget;
+    const data = widget && typeof widget === 'object' && widget.data;
+    const type = String(widget && widget.type || '');
+    if (!data || typeof data !== 'object' ||
+        !['select', 'cascade', 'text', 'confirm'].includes(type) ||
+        typeof data.id !== 'string' || !data.id.trim() ||
+        typeof data.question !== 'string' || !data.question.trim()) return null;
+    let options = [];
+    const normalizedOptions = (rawOptions) => rawOptions.map((option) => {
+        if (typeof option === 'string' && option.length) {
+          return { value: option, label: option };
+        }
+        if (!option || typeof option !== 'object' || typeof option.value !== 'string' ||
+            !option.value.length || typeof option.label !== 'string' || !option.label.length) {
+          return null;
+        }
+        return { value: option.value, label: option.label };
+      }).filter(Boolean);
+    if (type === 'select' || type === 'cascade') {
+      if (!Array.isArray(data.options)) return null;
+      options = normalizedOptions(data.options);
+      if (!options.length) return null;
+    } else if (type === 'confirm') {
+      options = Array.isArray(data.options) && data.options.length
+        ? normalizedOptions(data.options)
+        : [{ value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }];
+      if (!options.length) return null;
+    }
+    return {
+      id: data.id,
+      question: data.question,
+      type,
+      options,
+      awaiting: result.status === 'awaiting_answer',
+      key: String(messageKey || content.tool_call_id || `${messageIndex}-${data.id}`),
+      toolCallId: content.tool_call_id,
+      index: messageIndex,
+    };
+  }
+  function builderQuestionDraft(sessionId, questionKey) {
+    return state.builderQuestionDrafts.get(sessionId)?.get(questionKey) || {};
+  }
+  function builderQuestionCardMarkup(question, key, {
+    sessionId, groupId, active, busy,
+  }) {
+    if (question.answer) {
+      return `<fieldset class="story-card builder-question-card"${key}>` +
+        `<legend class="story-header">Builder question</legend>` +
+        `<div class="builder-question-text">${escapeHtml(question.question)}</div>` +
+        `<div class="story-text builder-question-answer" aria-label="Answer">` +
+        `${escapeHtml(question.answer.label)}</div>` +
+        `<div class="builder-question-note">Answered</div></fieldset>`;
+    }
+    const disabled = !active || busy;
+    const controlId = `builder-question-${question.index}`;
+    const labelId = `${controlId}-label`;
+    const formAttribute = active ? ` form="${escapeHtml(groupId)}"` : '';
+    const controlAttributes =
+      ` data-builder-question-control data-builder-question-key="${escapeHtml(question.key)}"` +
+      ` data-builder-question-type="${escapeHtml(question.type)}"` +
+      ` data-builder-question-text="${escapeHtml(question.question)}"` +
+      ` data-builder-question-order="${question.index}"` +
+      `${formAttribute} aria-labelledby="${escapeHtml(labelId)}"` +
+      (disabled ? ' disabled' : '');
+    let controls = '';
+    if (question.type === 'text') {
+      controls = `<textarea id="${escapeHtml(controlId)}" rows="3"` +
+        `${controlAttributes} placeholder="Write your answer"></textarea>`;
+    } else {
+      const options = question.options.map((option) =>
+        `<option value="${escapeHtml(option.value)}">` +
+        `${escapeHtml(option.label)}</option>`
+      ).join('');
+      const customId = `${controlId}-custom`;
+      controls = `<select id="${escapeHtml(controlId)}"${controlAttributes}>` +
+        `<option value="">Choose an answer</option>${options}</select>` +
+        `<label for="${escapeHtml(customId)}" class="builder-question-custom-label">` +
+        `Or write your own answer</label>` +
+        `<input id="${escapeHtml(customId)}" type="text" value=""` +
+        ` data-builder-question-control data-builder-question-key="${escapeHtml(question.key)}"` +
+        ` data-builder-question-type="custom"${formAttribute}` +
+        ` aria-label="Your own answer for ${escapeHtml(question.question)}"` +
+        (disabled ? ' disabled' : '') + `>`;
+    }
+    const note = active ? '' :
+      '<div class="builder-question-note">A later reply closed these controls.</div>';
+    return `<fieldset class="story-card builder-question-card"${key}>` +
+      `<legend class="story-header">Builder question</legend>` +
+      `<div class="builder-question-text" id="${escapeHtml(labelId)}">` +
+      `${escapeHtml(question.question)}</div><div class="builder-question-controls">` +
+      `${controls}</div>${note}</fieldset>`;
+  }
+  function builderQuestionFormMarkup(sessionId, groupId, busy) {
+    return `<form id="${escapeHtml(groupId)}" class="builder-question-submit"` +
+      ` data-builder-question-form data-builder-question-session="${escapeHtml(sessionId)}">` +
+      `<button type="submit" class="btn btn-primary btn-sm"${busy ? ' disabled' : ''}>` +
+      `Submit answers</button></form>`;
+  }
+  function rememberBuilderQuestionControl(sessionId, control) {
+    if (!sessionId || !control || !control.dataset.builderQuestionKey) return;
+    let sessionDraft = state.builderQuestionDrafts.get(sessionId);
+    if (!sessionDraft) {
+      sessionDraft = new Map();
+      state.builderQuestionDrafts.set(sessionId, sessionDraft);
+    }
+    const key = control.dataset.builderQuestionKey;
+    const draft = { ...(sessionDraft.get(key) || {}) };
+    if (control.dataset.builderQuestionType === 'custom') draft.custom = control.value;
+    else if (control.dataset.builderQuestionType === 'text') draft.text = control.value;
+    else draft.selection = control.value;
+    sessionDraft.set(key, draft);
+    state.desktopDrafts?.changed();
+  }
+  function restoreBuilderQuestionControl(sessionId, control) {
+    const draft = builderQuestionDraft(sessionId, control.dataset.builderQuestionKey);
+    const type = control.dataset.builderQuestionType;
+    const value = type === 'custom' ? draft.custom : type === 'text' ? draft.text : draft.selection;
+    if (typeof value === 'string' && control.value !== value) control.value = value;
+  }
+  function builderQuestionAnswerMessage(answers) {
+    return 'Here are my answers:\n\n' + answers.map((answer, index) =>
+      `${index + 1}. ${answer.question}\nAnswer: ${answer.answer}`
+    ).join('\n\n');
+  }
+  function selectedBuilderQuestionAnswer(control) {
+    const value = String(control.value || '');
+    if (!value) return '';
+    const selected = Array.from(control.selectedOptions || [])[0];
+    const label = String(selected?.textContent || '') || value;
+    const duplicateLabels = Array.from(control.options || []).filter((option) =>
+      String(option.value || '').length && String(option.textContent || '') === label
+    ).length;
+    return duplicateLabels > 1 && value && value !== label ? `${label} (${value})` : label;
+  }
+  // Keep genuine form input linked to the saved questions in this exact Builder session.
+  function wireBuilderQuestionForms(container) {
+    const controls = Array.from(container.querySelectorAll('[data-builder-question-control]'));
+    container.querySelectorAll('[data-builder-question-form]').forEach((form) => {
+      const sessionId = form.dataset.builderQuestionSession;
+      const formControls = controls.filter((control) => control.getAttribute('form') === form.id);
+      formControls.forEach((control) => {
+        restoreBuilderQuestionControl(sessionId, control);
+        const handler = () => rememberBuilderQuestionControl(sessionId, control);
+        if (control.sylviaQuestionDraftHandler) {
+          control.removeEventListener('input', control.sylviaQuestionDraftHandler);
+          control.removeEventListener('change', control.sylviaQuestionDraftHandler);
+        }
+        control.sylviaQuestionDraftHandler = handler;
+        control.addEventListener('input', handler);
+        control.addEventListener('change', handler);
+      });
+      const submitHandler = (event) => {
+        event.preventDefault();
+        const activity = selectedActivity();
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (!sessionId || state.activeSessionId !== sessionId ||
+            state.activeSessionRole !== 'builder' || !selectedActivityMatches(activity) ||
+            activityIsWorking(activity) || state.deletingBuilderChats.has(sessionId) ||
+            !state.bridge?.submit_session_input || submitButton?.disabled) return;
+        const primaryControls = formControls.filter((control) =>
+          control.dataset.builderQuestionType !== 'custom'
+        ).sort((left, right) =>
+          Number(left.dataset.builderQuestionOrder) - Number(right.dataset.builderQuestionOrder)
+        );
+        const answers = [];
+        for (const control of primaryControls) {
+          const custom = formControls.find((candidate) =>
+            candidate.dataset.builderQuestionKey === control.dataset.builderQuestionKey &&
+            candidate.dataset.builderQuestionType === 'custom'
+          );
+          const customAnswer = String(custom?.value || '');
+          const isCustom = Boolean(customAnswer.trim());
+          const value = isCustom ? customAnswer : String(control.value || '');
+          const answer = isCustom ? customAnswer : (control.dataset.builderQuestionType === 'text'
+            ? value
+            : selectedBuilderQuestionAnswer(control));
+          if (!answer.trim()) {
+            control.focus();
+            selectedStatus(activity, 'Answer each question before submitting');
+            return;
+          }
+          answers.push({
+            question: control.dataset.builderQuestionText || 'Builder question',
+            answer,
+            question_message_id: control.dataset.builderQuestionKey,
+            value,
+            custom: isCustom,
+          });
+        }
+        if (!answers.length) return;
+        if (submitButton) submitButton.disabled = true;
+        formControls.forEach((control) => { control.disabled = true; });
+        void submitInput(builderQuestionAnswerMessage(answers), {
+          builderQuestionAnswers: answers.map(({ question_message_id, value, custom }) =>
+            ({ question_message_id, value, custom })),
+        });
+      };
+      if (form.sylviaQuestionSubmitHandler) {
+        form.removeEventListener('submit', form.sylviaQuestionSubmitHandler);
+      }
+      form.sylviaQuestionSubmitHandler = submitHandler;
+      form.addEventListener('submit', submitHandler);
+    });
+  }
+  function builderQuestionFallbackMarkup(content, key) {
+    const result = content && content.result && typeof content.result === 'object'
+      ? content.result : {};
+    const complete = result.status === 'completed' || result.widget?.type === 'complete';
+    const awaiting = result.status === 'awaiting_answer';
+    const question = result.widget?.data && typeof result.widget.data.question === 'string'
+      ? result.widget.data.question : '';
+    return applicationResultMarkup({
+      title: 'Builder question',
+      summary: question || (complete ? 'Question step completed' :
+        awaiting ? 'Reply in the message field' : 'Question unavailable'),
+      detail: complete ? 'No further answer is requested.' : 'You can continue with an ordinary message.',
+    }, key);
+  }
+
+  // ---- Public API ----
+  window.SylviaSessionView = {
+    builderQuestionCardMarkup, builderQuestionFallbackMarkup, builderQuestionFormMarkup,
+    builderQuestionFromEvidence, campaignDisplayPending, cancelCampaignOpening, chronologyKeyAttribute,
+    clearCampaignFrame, openCampaign, participantRejectionDetail, readableToolName,
+    renderSessionModelState, replaceClickHandler, selectedCampaignOpening, updateCampaignOpening,
+    updateChronology, updateLifecycleControls, wireBuilderQuestionForms,
+  };
+})();

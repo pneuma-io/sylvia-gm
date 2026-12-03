@@ -13,7 +13,7 @@
   } = window.SylviaGamePanels;
   // Defined in scripts that load after this one: looked up when called.
   const { sequenceModeActive } = lateBound('SylviaActionQueue', ['sequenceModeActive']);
-  const { rulesetCardMarkup } = lateBound('SylviaApp', ['rulesetCardMarkup']);
+  const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   // ---- End of imports ----
 
   function tacticalDimensions(data, continuous = false) {

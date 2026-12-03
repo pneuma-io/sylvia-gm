@@ -19,15 +19,19 @@
     'askInApp', 'gamePanels', 'renderRulesetPanelProjection',
   ]);
   const {
-    cancelCampaignOpening, hideConstructionPanel, openCampaign, persistDisconnectedActivities,
-    refreshSessionInputAdmission, renderBuilderSession, renderSidebarState, restoreSelectedSessionDraft,
-    saveSelectedSessionDraft, stopProjectionPolling, stopStreamHeartbeat, updateChronology,
-    updateLifecycleControls,
+    cancelCampaignOpening, openCampaign, updateChronology, updateLifecycleControls,
+  } = lateBound('SylviaSessionView', [
+    'cancelCampaignOpening', 'openCampaign', 'updateChronology', 'updateLifecycleControls',
+  ]);
+  const { renderBuilderSession } = lateBound('SylviaSessionRender', ['renderBuilderSession']);
+  const {
+    hideConstructionPanel, persistDisconnectedActivities, refreshSessionInputAdmission,
+    renderSidebarState, restoreSelectedSessionDraft, saveSelectedSessionDraft, stopProjectionPolling,
+    stopStreamHeartbeat,
   } = lateBound('SylviaApp', [
-    'cancelCampaignOpening', 'hideConstructionPanel', 'openCampaign', 'persistDisconnectedActivities',
-    'refreshSessionInputAdmission', 'renderBuilderSession', 'renderSidebarState',
-    'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'stopProjectionPolling',
-    'stopStreamHeartbeat', 'updateChronology', 'updateLifecycleControls',
+    'hideConstructionPanel', 'persistDisconnectedActivities', 'refreshSessionInputAdmission',
+    'renderSidebarState', 'restoreSelectedSessionDraft', 'saveSelectedSessionDraft',
+    'stopProjectionPolling', 'stopStreamHeartbeat',
   ]);
   // ---- End of imports ----
 
