@@ -16,7 +16,7 @@ for (const retry of [false, true]) {
         const url = new URL(route.request().url());
         const name = url.pathname.slice(1) || 'update-recovery.html';
         if (url.hostname !== 'recovery.test' ||
-            !['update-recovery.html', 'update-recovery.js', 'app.css', 'update-recovery.css'].includes(name)) {
+            !['update-recovery.html', 'host-commands.js', 'update-recovery.js', 'app.css', 'update-recovery.css'].includes(name)) {
           return route.abort();
         }
         await route.fulfill({ body: fs.readFileSync(path.join(frontend, name)),

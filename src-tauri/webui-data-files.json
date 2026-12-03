@@ -36,6 +36,7 @@
     "desktop-drafts.js",
     "desktop-updates.js",
     "dictation.js",
+    "host-commands.js",
     "local-diagnostics.js",
     "panel-host.js",
     "panel-looks.js",

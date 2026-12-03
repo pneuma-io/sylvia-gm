@@ -44,7 +44,7 @@
     const sameContext = (value) => context && value &&
       value.generation === context.generation && value.campaign_id === context.campaign_id &&
       value.session_id === context.session_id;
-    const native = (command, args) => window.__TAURI__.core.invoke(command, args);
+    const native = (command, args) => window.SylviaHost.using(window.__TAURI__.core.invoke)(command, args);
     const panelIds = (tree) => !tree ? [] : tree.kind === 'tabs' ? tree.panels :
       [...panelIds(tree.first), ...panelIds(tree.second)];
     const ownerTree = (windowId) => windowId === 'sidebar' ? layout?.sidebar :

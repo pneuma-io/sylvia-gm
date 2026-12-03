@@ -1,8 +1,9 @@
 {
   "name": "sylvia-gm-browser-tests",
   "private": true,
-  "description": "Locked browser dependency for the supported-journey UI checks.",
+  "description": "Locked dependencies of the frontend checks: the browser (Playwright) and the type check of the page scripts (TypeScript, tsc --checkJs).",
   "devDependencies": {
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "typescript": "5.9.3"
   }
 }

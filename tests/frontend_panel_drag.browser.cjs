@@ -17,14 +17,15 @@ async function createScene(browser, width = 350) {
     });
     await page.route('https://sylvia-drag.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
-      if (['app.css', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js'].includes(name)) {
+      if (['app.css', 'host-commands.js', 'panel-workspace.js', 'shot-playback.js', 'panel-host.js'].includes(name)) {
         return route.fulfill({ contentType: name.endsWith('.css') ? 'text/css' : 'text/javascript',
           body: fs.readFileSync(path.join(frontend, name), 'utf8') });
       }
       return route.fulfill({ contentType: 'text/html', body:
         '<meta charset="utf-8"><link rel="stylesheet" href="/app.css">' +
         `<div class="right-sidebar" style="margin-left:700px;width:${width}px">` +
-        '<div id="ruleset-panels"></div></div><script src="/panel-workspace.js"></script>' +
+        '<div id="ruleset-panels"></div></div><script src="/host-commands.js"></script>' +
+        '<script src="/panel-workspace.js"></script>' +
         '<script src="/shot-playback.js"></script><script src="/panel-host.js"></script>' });
     });
     await page.goto('https://sylvia-drag.test/');
