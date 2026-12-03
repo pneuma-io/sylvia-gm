@@ -1,13 +1,15 @@
-//! Compare sylvia_base::pyjson with vectors written by the frozen Python reference.
+//! Canonical JSON v1 and Sylvia's other text styles (`sylvia_base::json::text`), byte for byte.
 //!
-//! Regenerate with `tests/vectors/generate_pyjson_vectors.py` (needs the snapshot's Python).
+//! The vectors are the bytes 0.4.1 wrote: every float spelling, each style over 50 values, and
+//! the SHA-256 of canonical bytes. They are Sylvia's expectations now: stored hashes depend on
+//! these bytes, so a change here is a change of format, not a test to update.
 
 use serde_json::Value;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self as pyjson, Dump};
 
 fn vectors() -> Value {
-    let text = include_str!("vectors/pyjson_vectors.json");
+    let text = include_str!("vectors/canonical_json_vectors.json");
     serde_json::from_str(text).expect("vector file is valid JSON")
 }
 
@@ -26,7 +28,7 @@ fn encoding(name: &str) -> Dump {
 }
 
 #[test]
-fn floats_print_as_python_repr() {
+fn floats_are_spelled_as_canonical_json_v1() {
     let vectors = vectors();
     let floats = vectors["floats"].as_array().unwrap();
     assert!(floats.len() > 5000, "expected the full float corpus, got {}", floats.len());
@@ -49,7 +51,7 @@ fn floats_print_as_python_repr() {
 }
 
 #[test]
-fn every_encoding_matches_python_bytes() {
+fn every_style_keeps_its_bytes() {
     let vectors = vectors();
     let mut checked = 0;
     for case in vectors["cases"].as_array().unwrap() {
@@ -70,7 +72,7 @@ fn every_encoding_matches_python_bytes() {
 }
 
 #[test]
-fn sha256_matches_python_hexdigest() {
+fn canonical_hashes_are_unchanged() {
     let vectors = vectors();
     assert_eq!(sha256_hex(b""), vectors["hashes"]["empty"].as_str().unwrap());
     assert_eq!(
