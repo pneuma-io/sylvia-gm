@@ -8,8 +8,7 @@ use crate::actions::{owner_for_mutation, validate_participant_mutations, Mutatio
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, rejected, StoreError, StoreResult};
 use crate::json_text::load_payload;
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, value_int, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use sylvia_domain::authority::{
@@ -39,7 +38,7 @@ fn receipt(campaign_id: &str, action_id: &str, row: &Named<'_>) -> StoreResult<A
         status: ActionStatus::parse(&status)
             .ok_or_else(|| crate::error::value_error(format!("'{status}' is not a valid ActionStatus")))?,
         result: load_payload(&row.text("result_json")?)?,
-        resulting_revision: py_int(row.get("resulting_revision")?)
+        resulting_revision: value_int(row.get("resulting_revision")?)
             .ok_or_else(|| crate::error::value_error("invalid literal for int()"))?,
     })
 }
@@ -64,7 +63,7 @@ impl AuthorityStore {
         let Some(turn) = turn.into_iter().next() else {
             return Err(rejected("TURN is unavailable", "command_rejected"));
         };
-        let status = py_str(&turn[0]);
+        let status = stored_text(&turn[0])?;
         let turn_status = TurnStatus::parse(&status)
             .ok_or_else(|| crate::error::value_error(format!("'{status}' is not a valid TurnStatus")))?;
         let state = crate::snapshots::read_state(&connection, campaign_id)?;

@@ -12,9 +12,9 @@ use crate::authority_store::AuthorityStore;
 use crate::campaigns::parse_canonical;
 use crate::error::{value_error, StoreError, StoreResult};
 use crate::handle::StoreHandle;
+use crate::json_text::json_string;
 use crate::packages::{exact_manifest, verify_blob};
-use crate::pytext::{py_int, py_str};
-use crate::rows::named_rows;
+use crate::rows::{named_rows, stored_text, value_int};
 use rusqlite::Connection;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::owned_payload;
@@ -58,7 +58,7 @@ impl AuthorityStore {
                 "package_file_catalog_oversized",
             ));
         }
-        Ok(rows.iter().map(|row| py_str(&row[0])).collect())
+        rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
     }
 
     /// `package_file_bytes`: one exact package file under a byte bound, or `None` when the
@@ -129,7 +129,7 @@ impl AuthorityStore {
     ) -> StoreResult<String> {
         let record = self.manifest_record(package_id, version, content_sha256)?;
         match record.get("metadata").and_then(|metadata| metadata.get("label")) {
-            Some(label) => Ok(json_text(label)),
+            Some(label) => json_string(label),
             None => Err(StoreError::Other("'label'".into())),
         }
     }
@@ -167,12 +167,12 @@ impl PackageFileReader<'_> {
             return Ok(None);
         };
         let byte_count =
-            py_int(&row[0]).ok_or_else(|| value_error("invalid literal for int() with base 10"))?;
+            value_int(&row[0]).ok_or_else(|| value_error("invalid literal for int() with base 10"))?;
         if byte_count > maximum_bytes {
             return Err(rejected("Package file exceeds its consumer byte limit", "package_file_oversized"));
         }
         let value = {
-            let mut chunks = verify_blob(&self.connection, &py_str(&row[1]))?;
+            let mut chunks = verify_blob(&self.connection, &stored_text(&row[1])?)?;
             if chunks.len() == 1 {
                 chunks.pop().expect("one chunk")
             } else {
@@ -184,11 +184,6 @@ impl PackageFileReader<'_> {
         }
         Ok(Some(value))
     }
-}
-
-/// `str(value)` of a parsed JSON value.
-fn json_text(value: &Json) -> String {
-    crate::rows::json_str(value)
 }
 
 impl StoreHandle {

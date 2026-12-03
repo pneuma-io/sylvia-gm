@@ -8,6 +8,7 @@
 
 use crate::error::StoreResult;
 use crate::pytext::{normalized_casefold, py_strip};
+use crate::rows::stored_text;
 use crate::sql;
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -248,9 +249,9 @@ pub(crate) fn all_rows(connection: &Connection, query: &str) -> StoreResult<Vec<
 fn column_names(connection: &Connection, table: &str) -> StoreResult<Vec<(String, bool)>> {
     let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
     let rows = statement.query_map([], |row| {
-        let name: Value = row.get(1)?;
+        let name: String = row.get(1)?;
         let not_null: Value = row.get(3)?;
-        Ok((crate::pytext::py_str(&name), matches!(not_null, Value::Integer(value) if value != 0)))
+        Ok((name, matches!(not_null, Value::Integer(value) if value != 0)))
     })?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
@@ -340,7 +341,7 @@ pub fn apply_purge_extension(connection: &Connection) -> StoreResult<()> {
 /// `tuple(str(row[0]).casefold() for row in PRAGMA integrity_check) == ("ok",)`.
 fn integrity_ok(connection: &Connection) -> StoreResult<bool> {
     let rows = all_rows(connection, "PRAGMA integrity_check")?;
-    Ok(rows.len() == 1 && casefold_equals(&crate::pytext::py_str(&rows[0][0]), "ok"))
+    Ok(rows.len() == 1 && casefold_equals(&stored_text(&rows[0][0])?, "ok"))
 }
 
 /// `str(text).casefold() == ascii`, as Python compares `PRAGMA journal_mode`.
@@ -408,9 +409,9 @@ pub fn schema_identity_of(connection: &Connection) -> StoreResult<SchemaIdentity
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     )?;
     let rows = statement.query_map([], |row| {
-        let name: Value = row.get(0)?;
-        let sql: Value = row.get(1)?;
-        Ok((crate::pytext::py_str(&name), normalized_casefold(&crate::pytext::py_str(&sql))))
+        let name: String = row.get(0)?;
+        let sql: String = row.get(1)?;
+        Ok((name, normalized_casefold(&sql)))
     })?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
@@ -422,9 +423,9 @@ pub fn trigger_identity_of(connection: &Connection) -> StoreResult<SchemaIdentit
         "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ({placeholders}) ORDER BY name"
     ))?;
     let rows = statement.query_map(rusqlite::params_from_iter(TRIGGER_NAMES.iter()), |row| {
-        let name: Value = row.get(0)?;
-        let sql: Value = row.get(1)?;
-        Ok((crate::pytext::py_str(&name), normalized_casefold(&crate::pytext::py_str(&sql))))
+        let name: String = row.get(0)?;
+        let sql: String = row.get(1)?;
+        Ok((name, normalized_casefold(&sql)))
     })?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }

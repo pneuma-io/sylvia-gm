@@ -4,6 +4,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::handle::StoreHandle;
+use crate::json_text::json_string;
 use crate::lanes::builder_chat_lane;
 use crate::rows::{named_rows, parse, Named};
 use crate::work::CampaignWorkGuard;
@@ -81,7 +82,7 @@ impl StoreHandle {
         let parent = self.raw_context(parent_session_id).await?;
         let mut transcript = Vec::new();
         for message_id in transcript_ids {
-            let wanted = crate::rows::json_str(message_id);
+            let wanted = json_string(message_id)?;
             let source = parent.messages.iter().rev().find(|message| message.message_id() == wanted);
             let Some(source) = source.filter(|source| {
                 matches!(source.kind(), SessionMessageKind::Talk | SessionMessageKind::User)
@@ -90,7 +91,7 @@ impl StoreHandle {
             };
             let content = match source.content().get("text") {
                 None => String::new(),
-                Some(text) => crate::rows::json_str(text),
+                Some(text) => json_string(text)?,
             };
             let mut item = JsonMap::new();
             item.insert("source_message_id".into(), source.message_id().into());

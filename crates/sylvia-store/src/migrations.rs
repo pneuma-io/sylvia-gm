@@ -6,6 +6,7 @@
 
 use crate::campaigns::parse_mapping;
 use crate::error::{schema_identity, StoreResult};
+use crate::rows::{stored_text, value_int};
 use crate::schema::{all_rows, execute_script, execute_statements};
 use crate::sql;
 use rusqlite::types::Value;
@@ -25,8 +26,8 @@ pub fn apply_state_ownership_migration(connection: &Connection) -> StoreResult<(
         "SELECT DISTINCT campaign_id, namespace FROM campaign_state ORDER BY campaign_id, namespace",
     )?;
     for row in namespaces {
-        let campaign_id = crate::pytext::py_str(&row[0]);
-        let namespace = crate::pytext::py_str(&row[1]);
+        let campaign_id = stored_text(&row[0])?;
+        let namespace = stored_text(&row[1])?;
         let owner = backfill_owner(connection, &campaign_id, &namespace)?;
         connection.execute(
             "INSERT INTO campaign_state_namespace_owners \
@@ -41,7 +42,7 @@ fn string_column(connection: &Connection, query: &str, params: &[&str]) -> Store
     let mut statement = connection.prepare(query)?;
     let rows =
         statement.query_map(rusqlite::params_from_iter(params.iter()), |row| row.get::<_, Value>(0))?;
-    Ok(rows.map(|value| value.map(|value| crate::pytext::py_str(&value))).collect::<Result<Vec<_>, _>>()?)
+    rows.map(|value| stored_text(&value?)).collect()
 }
 
 /// `sqlite_state_ownership._backfill_owner`.
@@ -125,7 +126,7 @@ pub fn apply_continuity_migration(connection: &Connection) -> StoreResult<()> {
 pub fn migrate_legacy_campaigns(connection: &Connection) -> StoreResult<()> {
     let campaigns = all_rows(connection, "SELECT campaign_id, revision FROM campaigns ORDER BY campaign_id")?;
     for campaign in campaigns {
-        let campaign_id = crate::pytext::py_str(&campaign[0]);
+        let campaign_id = stored_text(&campaign[0])?;
         let rows = {
             let mut statement = connection.prepare(
                 "SELECT package_id, version, sha256, role, load_order \
@@ -137,13 +138,13 @@ pub fn migrate_legacy_campaigns(connection: &Connection) -> StoreResult<()> {
         };
         let mut representation = Vec::with_capacity(rows.len());
         for row in &rows {
-            let load_order = crate::pytext::py_int(&row[4])
+            let load_order = value_int(&row[4])
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
             let mut item = JsonMap::new();
-            item.insert("id".into(), Json::String(crate::pytext::py_str(&row[0])));
-            item.insert("version".into(), Json::String(crate::pytext::py_str(&row[1])));
-            item.insert("content_sha256".into(), Json::String(crate::pytext::py_str(&row[2])));
-            item.insert("role".into(), Json::String(crate::pytext::py_str(&row[3])));
+            item.insert("id".into(), Json::String(stored_text(&row[0])?));
+            item.insert("version".into(), Json::String(stored_text(&row[1])?));
+            item.insert("content_sha256".into(), Json::String(stored_text(&row[2])?));
+            item.insert("role".into(), Json::String(stored_text(&row[3])?));
             item.insert("load_order".into(), Json::from(load_order));
             representation.push(Json::Object(item));
         }
@@ -154,17 +155,17 @@ pub fn migrate_legacy_campaigns(connection: &Connection) -> StoreResult<()> {
             rusqlite::params![lock_id, campaign_id, closure],
         )?;
         for row in &rows {
-            let load_order = crate::pytext::py_int(&row[4])
+            let load_order = value_int(&row[4])
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
             connection.execute(
                 "INSERT INTO campaign_lock_memberships VALUES (?, ?, ?, ?, ?, ?)",
                 rusqlite::params![
                     lock_id,
                     load_order,
-                    crate::pytext::py_str(&row[0]),
-                    crate::pytext::py_str(&row[1]),
-                    crate::pytext::py_str(&row[2]),
-                    crate::pytext::py_str(&row[3]),
+                    stored_text(&row[0])?,
+                    stored_text(&row[1])?,
+                    stored_text(&row[2])?,
+                    stored_text(&row[3])?,
                 ],
             )?;
         }
@@ -188,17 +189,16 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
         connection,
         "SELECT canonical_json FROM package_manifests          WHERE status = 'published' ORDER BY package_id, version, content_sha256",
     )? {
-        let record = Json::Object(parse_mapping(&crate::pytext::py_str(&row[0]))?);
+        let record = Json::Object(parse_mapping(&stored_text(&row[0])?)?);
         let manifest = sylvia_domain::package_library::manifest_from_record(&record, None)?;
         crate::packages::insert_or_compare_declarations(connection, &manifest)?;
     }
-    let text = |value: &Value| crate::pytext::py_str(value);
     for row in all_rows(
         connection,
         "SELECT campaign_id, participant_id, kind, package_id, package_version, data_json          FROM participants ORDER BY campaign_id, participant_id",
     )? {
-        let (campaign_id, participant_id) = (text(&row[0]), text(&row[1]));
-        let (package_id, package_version) = (text(&row[3]), text(&row[4]));
+        let (campaign_id, participant_id) = (stored_text(&row[0])?, stored_text(&row[1])?);
+        let (package_id, package_version) = (stored_text(&row[3])?, stored_text(&row[4])?);
         let content_rows: Vec<Vec<Value>> = {
             let mut statement = connection.prepare(
                 "SELECT DISTINCT membership.content_sha256                  FROM campaign_locks AS lock                  JOIN campaign_lock_memberships AS membership ON membership.lock_id = lock.lock_id                  WHERE lock.campaign_id = ? AND lock.created_revision = 0                  AND membership.package_id = ? AND membership.version = ?",
@@ -211,11 +211,11 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
         let mut package_sha256: Option<String> = None;
         let mut declaration: Option<(Value, Value, Value)> = None;
         if content_rows.len() == 1 {
-            let sha256 = text(&content_rows[0][0]);
+            let sha256 = stored_text(&content_rows[0][0])?;
             declaration = connection
                 .query_row(
                     "SELECT schema_id, schema_sha256, schema_json                      FROM package_participant_artifacts WHERE package_id = ? AND version = ?                      AND content_sha256 = ? AND kind = ?",
-                    params![package_id, package_version, sha256, text(&row[2])],
+                    params![package_id, package_version, sha256, stored_text(&row[2])?],
                     |found| Ok((found.get(0)?, found.get(1)?, found.get(2)?)),
                 )
                 .optional()?;
@@ -223,8 +223,8 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
         }
         let mut validated = false;
         if let Some((schema_id, schema_sha256, schema_json)) = &declaration {
-            let data = parse_mapping(&text(&row[5]))?;
-            let schema = parse_mapping(&text(schema_json))?;
+            let data = parse_mapping(&stored_text(&row[5])?)?;
+            let schema = parse_mapping(&stored_text(schema_json)?)?;
             match sylvia_domain::schema_admission::validate_json_value(
                 &Json::Object(data),
                 &schema,
@@ -233,7 +233,7 @@ pub fn migrate_v4_participants(connection: &Connection) -> StoreResult<()> {
                 Ok(()) => {
                     connection.execute(
                         "UPDATE participants SET package_sha256 = ?, schema_id = ?,                          schema_sha256 = ?, validation_status = 'validated'                          WHERE campaign_id = ? AND participant_id = ?",
-                        params![package_sha256, text(schema_id), text(schema_sha256), campaign_id, participant_id],
+                        params![package_sha256, stored_text(schema_id)?, stored_text(schema_sha256)?, campaign_id, participant_id],
                     )?;
                     validated = true;
                 }

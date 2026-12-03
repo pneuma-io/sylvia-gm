@@ -101,3 +101,110 @@ pub fn state(folder: &Path) -> Json {
     result.insert("migration_sources".into(), Json::Array(listed.into_iter().map(Json::String).collect()));
     Json::Object(result)
 }
+
+/// Recorded Python outcomes the store now deliberately differs from (#628;
+/// `docs/rust-port/differences.md`, "Value parsing: sylvia-store"). Python compared and converted
+/// stored values with its own rules (`True == 1`, `1 == 1.0`, `int("8")`, a string iterated as a
+/// list); the store reads them by type, so each case below, a value of the wrong type in a saved
+/// record, an archive or a request, now gets the outcome given here. `(test, case, outcome)`.
+const INTENDED: &[(&str, &str, &str)] = &[
+    (
+        "archive_validation",
+        "manifest_format_version_true",
+        r#"{"error":"CommandRejected","code":"portable_export_invalid_manifest","message":"Portable campaign export is invalid"}"#,
+    ),
+    (
+        "archive_validation",
+        "manifest_member_size_text",
+        r#"{"error":"CommandRejected","code":"portable_export_invalid_archive","message":"Portable campaign export is invalid"}"#,
+    ),
+    (
+        "campaign_archive",
+        "migration_version_true",
+        r#"{"error":"CommandRejected","code":"portable_export_invalid_migration_provenance"}"#,
+    ),
+    (
+        "campaign_archive",
+        "migration_version_float",
+        r#"{"error":"CommandRejected","code":"portable_export_invalid_migration_provenance"}"#,
+    ),
+    (
+        "legacy_builder_store",
+        "existing-same-receipt-spaced",
+        r#"{"error":"CommandRejected","code":"command_rejected","message":"Builder migration found an existing independent workspace"}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_string #1 \"read_campaign_ending\"",
+        r#"{"ok":{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_string #2 \"read_campaign_endings\"",
+        r#"{"ok":[{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}]}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_object #1 \"read_campaign_ending\"",
+        r#"{"ok":{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_object #2 \"read_campaign_endings\"",
+        r#"{"ok":[{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}]}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_number #1 \"read_campaign_ending\"",
+        r#"{"ok":{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_number #2 \"read_campaign_endings\"",
+        r#"{"ok":[{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}]}"#,
+    ),
+    ("plan_readers", "structure_number #0 \"read_act_markers\"", r#"{"ok":[]}"#),
+    (
+        "sessions",
+        "agent_sessions #8 \"append_agent_message\"",
+        r#"{"error":"IdempotencyConflict","code":"idempotency_conflict","message":"Agent message identity payload does not match"}"#,
+    ),
+    (
+        "stored_authority",
+        "action_result_float_total",
+        r#"{"error":"SchemaIdentityError","code":"schema_identity_mismatch","message":"Saved campaign records failed an integrity check"}"#,
+    ),
+    (
+        "stored_authority",
+        "action_result_integer_success",
+        r#"{"error":"SchemaIdentityError","code":"schema_identity_mismatch","message":"Saved campaign records failed an integrity check"}"#,
+    ),
+    (
+        "stored_authority",
+        "receipt_result_float_total",
+        r#"{"error":"SchemaIdentityError","code":"schema_identity_mismatch","message":"Saved campaign records failed an integrity check"}"#,
+    ),
+    (
+        "stored_authority",
+        "result_revision_float",
+        r#"{"error":"SchemaIdentityError","code":"schema_identity_mismatch","message":"Campaign operation result authority is invalid"}"#,
+    ),
+    (
+        "stored_authority",
+        "receipt_provenance_version_true",
+        r#"{"error":"SchemaIdentityError","code":"schema_identity_mismatch","message":"Authority stored recovery receipt integrity is invalid"}"#,
+    ),
+    (
+        "stored_authority",
+        "receipt_result_revision_text",
+        r#"{"error":"SchemaIdentityError","code":"schema_identity_mismatch","message":"Recovery receipt result is corrupt"}"#,
+    ),
+];
+
+/// The outcome a case now has instead of Python's, when it is one of [`INTENDED`].
+pub fn intended(test: &str, case: &str) -> Option<Json> {
+    INTENDED
+        .iter()
+        .find(|(t, c, _)| *t == test && *c == case)
+        .map(|(_, _, outcome)| sylvia_base::pyjson::loads(outcome).expect("an intended outcome is JSON"))
+}

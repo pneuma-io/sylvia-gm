@@ -2,7 +2,7 @@
 //! rows and ownership triggers must be exactly one supported state of the stored version.
 
 use crate::error::{schema_identity, StoreResult};
-use crate::pytext::{py_int, py_str};
+use crate::rows::{stored_text, value_int};
 use crate::schema::{
     all_rows, expected_campaign_extension_rows, expected_trigger_identity, migration_row, schema_identity_of,
     trigger_identity_of, Known, CAMPAIGN_SCHEMA_VERSION, MIGRATION_5_NAME, PREDECESSOR_MIGRATION_5_SHA256,
@@ -95,9 +95,9 @@ fn migration_rows(connection: &Connection) -> StoreResult<MigrationRows> {
     )?;
     rows.iter()
         .map(|row| {
-            let version = py_int(&row[0])
+            let version = value_int(&row[0])
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
-            Ok((version, py_str(&row[1]), py_str(&row[2])))
+            Ok((version, stored_text(&row[1])?, stored_text(&row[2])?))
         })
         .collect()
 }
@@ -174,8 +174,8 @@ fn check_identity(connection: &Connection, version: Option<i64>, flavor: Flavor)
     let tables: BTreeSet<String> =
         all_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'")?
             .iter()
-            .map(|row| py_str(&row[0]))
-            .collect();
+            .map(|row| stored_text(&row[0]))
+            .collect::<StoreResult<_>>()?;
     let mut required: Vec<&str> = REQUIRED_TABLES.to_vec();
     let mut has_recovery_extension = false;
     let mut has_purge = false;

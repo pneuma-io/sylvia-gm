@@ -19,7 +19,7 @@ use crate::packages::{
     activation_result_from_row, compatible_migration_identity, read_candidate, verify_published_lock,
     COMPATIBLE_UPDATE_AUTHORITY,
 };
-use crate::rows::{named_rows, require_active_campaign, Named};
+use crate::rows::{named_rows, require_active_campaign, stored_text, text_is, value_int, Named};
 use crate::snapshots::read_state;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeMap;
@@ -172,7 +172,7 @@ pub fn commit_activation(
     let campaign = Named { columns: &columns, values: rows.swap_remove(0) };
     let current_lock = match campaign.get("current_lock_id")? {
         rusqlite::types::Value::Null => "None".to_owned(),
-        other => crate::pytext::py_str(other),
+        other => stored_text(other)?,
     };
     if campaign.int("revision")? != commit.expected_revision || current_lock != commit.expected_lock_id {
         return Err(rejected("Activation authority changed", "stale_revision"));
@@ -203,7 +203,7 @@ pub fn commit_activation(
         })?;
         for row in rows {
             let (namespace, key) = row?;
-            let relational = (crate::pytext::py_str(&namespace), crate::pytext::py_str(&key));
+            let relational = (stored_text(&namespace)?, stored_text(&key)?);
             let flat = format!("{}.{}", relational.0, relational.1);
             if prior_flat_keys.insert(flat, relational).is_some() {
                 return Err(migration_invalid("Migrated state identity is ambiguous"));
@@ -222,9 +222,9 @@ pub fn commit_activation(
             let (namespace, owner) = row?;
             let owner = match owner {
                 rusqlite::types::Value::Null => None,
-                other => Some(crate::pytext::py_str(&other)),
+                other => Some(stored_text(&other)?),
             };
-            prior_owners.insert(crate::pytext::py_str(&namespace), owner);
+            prior_owners.insert(stored_text(&namespace)?, owner);
         }
     }
     let mut migrated_rows: Vec<(String, String, &Json)> = Vec::new();
@@ -289,11 +289,7 @@ pub fn commit_activation(
         })?;
         for row in rows {
             let (id, version, sha) = row?;
-            existing.insert((
-                crate::pytext::py_str(&id),
-                crate::pytext::py_str(&version),
-                crate::pytext::py_str(&sha),
-            ));
+            existing.insert((stored_text(&id)?, stored_text(&version)?, stored_text(&sha)?));
         }
     }
     for entry in new.package_lock.entries() {
@@ -409,7 +405,7 @@ impl AuthorityStore {
             let candidate = read_candidate(&connection, candidate_id)?;
             let state = read_state(&connection, campaign_id)?;
             let completed = completed_turn(&connection, campaign_id)?;
-            let revision = crate::pytext::py_int(&revision)
+            let revision = value_int(&revision)
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
             Ok(ActivationBasis { revision, current, candidate, state, completed })
         })
@@ -445,8 +441,7 @@ impl AuthorityStore {
             let current_state = read_state(&connection, campaign_id)?;
             Ok(activation.is_none()
                 && campaign.is_some_and(|(current_revision, current_lock)| {
-                    crate::pytext::py_int(&current_revision) == Some(revision)
-                        && crate::pytext::py_str(&current_lock) == lock_id
+                    value_int(&current_revision) == Some(revision) && text_is(&current_lock, lock_id)
                 })
                 && current_state == *state)
         })()
@@ -479,13 +474,10 @@ impl AuthorityStore {
             else {
                 return Err(rejected("Campaign activation authority is unavailable", "command_rejected"));
             };
-            let revision = crate::pytext::py_int(&revision)
+            let revision = value_int(&revision)
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
-            old_authority = Some((
-                revision,
-                crate::pytext::py_str(&lock_id),
-                read_state(&connection, commit.campaign_id)?,
-            ));
+            old_authority =
+                Some((revision, stored_text(&lock_id)?, read_state(&connection, commit.campaign_id)?));
             let result = commit_activation(&connection, commit)?;
             if let Some(fault) = &self.faults.before_activation_commit {
                 fault()?;

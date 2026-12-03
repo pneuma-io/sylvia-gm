@@ -6,11 +6,11 @@
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::{current_lock_record, parse_canonical, read_lock_record};
 use crate::error::{StoreError, StoreResult};
+use crate::json_text::json_string;
 use crate::packages::{
     activation_result_from_row, compatible_migration_identity, COMPATIBLE_UPDATE_AUTHORITY,
 };
-use crate::pytext::py_str;
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, Named};
 use crate::snapshots::read_state;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -19,7 +19,6 @@ use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::package_library::{
     PackageLockAvailability, PackageLockRecord, StatePredicate, ToolDeclaration,
 };
-use sylvia_domain::pyops::py_truthy;
 
 /// `package_catalog_basis(campaign_id)`'s answer: the current lock, the state, the current
 /// turn's status, the writer, the lifecycle and every exact package-bound tool declaration.
@@ -62,16 +61,22 @@ pub(crate) fn declared_tool(
                 .ok_or_else(|| StoreError::Other("TypeError: a predicate is not a mapping".into()))?;
             let field = |key: &str| item.get(key).ok_or_else(|| key_error(key));
             Ok(StatePredicate {
-                namespace: sylvia_domain::pyops::py_str(field("namespace")?),
-                key: sylvia_domain::pyops::py_str(field("key")?),
+                namespace: json_string(field("namespace")?)?,
+                key: json_string(field("key")?)?,
                 equals: field("equals")?.clone(),
-                negated: item.get("negated").is_some_and(py_truthy),
+                negated: match item.get("negated") {
+                    None | Some(Json::Null) => false,
+                    Some(Json::Bool(negated)) => *negated,
+                    Some(_) => {
+                        return Err(StoreError::Other("A stored predicate's negated is not a boolean".into()))
+                    }
+                },
             })
         })
         .collect::<StoreResult<_>>()?;
     let strings = |column: &str| -> StoreResult<Vec<String>> {
         match parse_canonical(&row.text(column)?)? {
-            Json::Array(items) => Ok(items.iter().map(sylvia_domain::pyops::py_str).collect()),
+            Json::Array(items) => items.iter().map(json_string).collect(),
             _ => Err(StoreError::Other(format!("TypeError: {column} is not a list"))),
         }
     };
@@ -219,7 +224,7 @@ fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<C
         )?
         .1;
         for row in tools {
-            let name = py_str(&row[0]);
+            let name = stored_text(&row[0])?;
             if let Some(declaration) =
                 declared_tool(connection, (entry.package_id(), entry.version(), entry.sha256(), &name))?
             {
@@ -228,9 +233,9 @@ fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<C
         }
     }
     Ok(CatalogBasis {
-        turn_status: py_str(&turn[0]),
-        writer: py_str(&campaign[0]),
-        lifecycle: py_str(&campaign[1]),
+        turn_status: stored_text(&turn[0])?,
+        writer: stored_text(&campaign[0])?,
+        lifecycle: stored_text(&campaign[1])?,
         lock,
         state,
         declarations,

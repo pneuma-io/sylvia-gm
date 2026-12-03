@@ -9,8 +9,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
 use crate::json_text::load_payload;
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::pyjson::{dumps, Dump};
@@ -37,13 +36,13 @@ fn stale(message: &str) -> StoreError {
 }
 
 fn int(value: &Value) -> StoreResult<i64> {
-    py_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int()"))
+    value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int()"))
 }
 
-fn optional_text(value: &Value) -> Option<String> {
+fn optional_text(value: &Value) -> StoreResult<Option<String>> {
     match value {
-        Value::Null => None,
-        other => Some(py_str(other)),
+        Value::Null => Ok(None),
+        other => stored_text(other).map(Some),
     }
 }
 
@@ -68,7 +67,7 @@ pub(crate) fn pending_from_row(row: &Named<'_>) -> StoreResult<PendingMechanicsA
         return Err(schema_identity("Stored player action origin is invalid"));
     }
     let invalid = || schema_identity("Stored mechanics choice descriptor is invalid");
-    let session = optional_text(row.get("initiating_session_id")?);
+    let session = optional_text(row.get("initiating_session_id")?)?;
     let parsed = (|| -> Option<(MechanicsChoiceRequest, Vec<MechanicsChoiceAnswer>)> {
         let mut request = JsonMap::new();
         for key in ["choice_id", "prompt", "options"] {
@@ -245,7 +244,7 @@ impl AuthorityStore {
             )?
             .1;
             if let Some(alias) = alias.first() {
-                if py_str(&alias[0]) != reservation.payload_hash || py_str(&alias[1]) != reservation.action_id
+                if !text_is(&alias[0], reservation.payload_hash) || !text_is(&alias[1], reservation.action_id)
                 {
                     return Err(idempotency_conflict("Idempotency key payload does not match"));
                 }
@@ -274,17 +273,17 @@ impl AuthorityStore {
             .1;
             let admitted = match (campaign.first(), turn.first()) {
                 (Some(campaign), Some(turn)) => {
-                    py_str(&campaign[0]) == LifecycleState::Active.as_str()
-                        && py_str(&campaign[1]) == reservation.writer.as_str()
-                        && py_int(&campaign[2]) == Some(reservation.expected_revision)
-                        && py_str(&turn[0]) == TurnStatus::Open.as_str()
+                    text_is(&campaign[0], LifecycleState::Active.as_str())
+                        && text_is(&campaign[1], reservation.writer.as_str())
+                        && value_int(&campaign[2]) == Some(reservation.expected_revision)
+                        && text_is(&turn[0], TurnStatus::Open.as_str())
                 }
                 _ => false,
             };
             if !admitted {
                 return Err(stale("Mechanics choice basis no longer admits reservation"));
             }
-            let lock_id = py_str(&campaign[0][3]);
+            let lock_id = stored_text(&campaign[0][3])?;
             if table_exists(&connection, "pending_mechanics_actions")?
                 && !named_rows(
                     &connection,
@@ -386,7 +385,7 @@ impl AuthorityStore {
             .1;
             let current = stored.as_ref() == Some(pending)
                 && campaign.first().is_some_and(|row| {
-                    py_int(&row[0]) == Some(pending.basis_revision) && py_str(&row[1]) == pending.lock_id
+                    value_int(&row[0]) == Some(pending.basis_revision) && text_is(&row[1], &pending.lock_id)
                 });
             if !current {
                 return Err(stale("Mechanics choice basis has drifted"));
@@ -466,17 +465,17 @@ impl AuthorityStore {
             )?
             .1;
             for row in completed {
-                let result = load_payload(&py_str(&row[2]))?;
+                let result = load_payload(&stored_text(&row[2])?)?;
                 let answers =
                     answers_from_payload(result.get("mechanics_choice_answers").unwrap_or(&Json::Null))?;
                 for (index, answer) in answers.iter().enumerate() {
                     if answer.resolution_id != identity.resolution_id {
                         continue;
                     }
-                    if !answer_matches(answer, index, identity, &py_str(&row[0])) {
+                    if !answer_matches(answer, index, identity, &stored_text(&row[0])?) {
                         return Err(idempotency_conflict("Mechanics choice resolution payload differs"));
                     }
-                    let status = py_str(&row[1]);
+                    let status = stored_text(&row[1])?;
                     return Ok(Some(ResolutionReplay::Receipt(ActionReceipt {
                         campaign_id: campaign_id.to_owned(),
                         action_id: identity.action_id.to_owned(),
@@ -491,7 +490,7 @@ impl AuthorityStore {
             return Ok(None);
         };
         let row = Named { columns: &columns, values };
-        let session = optional_text(row.get("session_id")?);
+        let session = optional_text(row.get("session_id")?)?;
         if row.text("action_id")? != identity.action_id
             || row.text("choice_id")? != identity.choice_id
             || row.text("option_id")? != identity.option_id

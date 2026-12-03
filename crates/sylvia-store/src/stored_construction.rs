@@ -12,9 +12,8 @@
 
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
-use crate::json_text::{load_json, load_payload};
-use crate::pytext::{py_int, py_str};
-use crate::rows::{json_str, named_rows, Named};
+use crate::json_text::{json_string, load_json, load_payload};
+use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -27,7 +26,6 @@ use sylvia_domain::authority::{
     WriterRole,
 };
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::BUILDER_SKILLS;
 
 const INVALID: &str = "Saved campaign construction records failed an integrity check";
@@ -70,9 +68,7 @@ pub(crate) fn operation_result(row: &Named<'_>) -> StoreResult<OperationResult> 
     let campaign_id = row.text("campaign_id")?;
     let resulting_revision = row.int("resulting_revision")?;
     if result.get("campaign_id") != Some(&Json::String(campaign_id.clone()))
-        || !result
-            .get("resulting_revision")
-            .is_some_and(|value| py_eq(value, &Json::from(resulting_revision)))
+        || !result.get("resulting_revision").is_some_and(|value| value == &Json::from(resulting_revision))
     {
         return Err(schema_identity("Campaign operation result authority is invalid"));
     }
@@ -88,9 +84,9 @@ pub(crate) fn operation_result(row: &Named<'_>) -> StoreResult<OperationResult> 
     {
         return Ok(OperationResult::Continuity(CampaignContinuityReceipt {
             campaign_id,
-            operation_id: json_str(&result["operation_id"]),
-            record_id: json_str(&result["record_id"]),
-            kind: json_str(&result["kind"]),
+            operation_id: json_string(&result["operation_id"])?,
+            record_id: json_string(&result["record_id"])?,
+            kind: json_string(&result["kind"])?,
             resulting_revision,
         }));
     }
@@ -100,8 +96,8 @@ pub(crate) fn operation_result(row: &Named<'_>) -> StoreResult<OperationResult> 
         if !is_keys(&result, &["campaign_id", "lifecycle", "writer", "resulting_revision", "session_id"]) {
             return Err(invalid());
         }
-        let lifecycle = LifecycleState::parse(&json_str(&result["lifecycle"])).ok_or_else(invalid)?;
-        let writer = WriterRole::parse(&json_str(&result["writer"])).ok_or_else(invalid)?;
+        let lifecycle = LifecycleState::parse(&json_string(&result["lifecycle"])?).ok_or_else(invalid)?;
+        let writer = WriterRole::parse(&json_string(&result["writer"])?).ok_or_else(invalid)?;
         let session_id = match &result["session_id"] {
             Json::Null => None,
             Json::String(text) => Some(text.clone()),
@@ -186,7 +182,7 @@ fn object<const N: usize>(pairs: [(&str, Json); N]) -> Json {
 }
 
 fn int(value: &Value) -> StoreResult<i64> {
-    py_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
+    value_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
 }
 
 /// `value != text` for a stored SQLite value and a Python `str`.
@@ -194,10 +190,10 @@ fn differs(value: &Value, text: &str) -> bool {
     !matches!(value, Value::Text(stored) if stored == text)
 }
 
-fn optional_text(value: &Value) -> Json {
+fn optional_text(value: &Value) -> StoreResult<Json> {
     match value {
-        Value::Null => Json::Null,
-        value => Json::String(py_str(value)),
+        Value::Null => Ok(Json::Null),
+        value => stored_text(value).map(Json::String),
     }
 }
 
@@ -301,7 +297,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
             let basis = || int(operation.get("basis_revision")?);
             let refused = match (&turn, &lock) {
                 (Some(turn), Some(lock)) => {
-                    py_str(&lock[0]) != campaign_id
+                    !text_is(&lock[0], &campaign_id)
                         || int(&turn[0])? > basis()?
                         || int(&lock[1])? > basis()?
                         || int(operation.get("resulting_revision")?)? < basis()?
@@ -328,7 +324,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
             )?;
             let refused = match (&result, &record, &revision) {
                 (OperationResult::Continuity(receipt), Some(record), Some(revision)) => {
-                    py_str(&revision[0]) != *operation_id
+                    !text_is(&revision[0], operation_id)
                         || int(operation.get("resulting_revision")?)?
                             != int(operation.get("basis_revision")?)?
                                 .checked_add(1)
@@ -336,9 +332,8 @@ fn check(connection: &Connection) -> StoreResult<()> {
                         || receipt.operation_id != *operation_id
                         || receipt.record_id != record.text("record_id")?
                         || receipt.kind != record.text("kind")?
-                        || !py_eq(
-                            &Json::Object(payload.clone()),
-                            &object([
+                        || Json::Object(payload.clone())
+                            != object([
                                 ("operation_id", operation_id.as_str().into()),
                                 ("operation_kind", "commit_campaign_continuity".into()),
                                 ("campaign_id", campaign_id.as_str().into()),
@@ -349,8 +344,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
                                 ("status", record.text("status")?.into()),
                                 ("payload", Json::Object(load_payload(&record.text("payload_json")?)?)),
                                 ("basis_message_ids", load_json(&record.text("basis_message_ids_json")?)?),
-                            ]),
-                        )
+                            ])
                 }
                 _ => true,
             };
@@ -407,11 +401,11 @@ fn check(connection: &Connection) -> StoreResult<()> {
             item.insert("kind".into(), row.text("kind")?.into());
             item.insert("package_id".into(), row.text("package_id")?.into());
             item.insert("package_version".into(), row.text("package_version")?.into());
-            item.insert("package_sha256".into(), optional_text(row.get("package_sha256")?));
-            item.insert("schema_id".into(), optional_text(row.get("schema_id")?));
-            item.insert("schema_sha256".into(), optional_text(row.get("schema_sha256")?));
+            item.insert("package_sha256".into(), optional_text(row.get("package_sha256")?)?);
+            item.insert("schema_id".into(), optional_text(row.get("schema_id")?)?);
+            item.insert("schema_sha256".into(), optional_text(row.get("schema_sha256")?)?);
             item.insert("validation_status".into(), row.text("validation_status")?.into());
-            item.insert("adaptation_id".into(), optional_text(row.get("adaptation_id")?));
+            item.insert("adaptation_id".into(), optional_text(row.get("adaptation_id")?)?);
             let current = load_payload(&row.text("data_json")?)?;
             let history = crate::participant_history::participant_data_history(
                 connection,
@@ -509,7 +503,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
                 &campaign_id,
                 confirmation_revision,
             )?
-            || !py_eq(&Json::Object(confirmation_payload.clone()), &Json::Object(expected));
+            || Json::Object(confirmation_payload.clone()) != Json::Object(expected);
         if refused {
             return Err(value_error("Campaign confirmation authority is invalid"));
         }
@@ -517,7 +511,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
 
         let lane_value = construction.get("lane")?.clone();
         let Value::Null = construction.get("begin_operation_id")? else {
-            let lane = py_str(&lane_value);
+            let lane = stored_text(&lane_value)?;
             let begin_id = construction.text("begin_operation_id")?;
             let begin = operations.get(&begin_id);
             let canonical_input = load_payload(&construction.text("canonical_input_json")?)?;
@@ -538,16 +532,14 @@ fn check(connection: &Connection) -> StoreResult<()> {
                         || begin.int("basis_revision")? != confirmation_revision
                         || begin.int("resulting_revision")? != begin_revision
                         || Some(begin_revision) != confirmation_revision.checked_add(1)
-                        || !py_eq(
-                            &Json::Object(begin_payload),
-                            &object([
+                        || Json::Object(begin_payload)
+                            != object([
                                 ("operation_id", begin_id.as_str().into()),
                                 ("operation_kind", "begin_campaign_construction".into()),
                                 ("campaign_id", campaign_id.as_str().into()),
                                 ("lane", lane.as_str().into()),
                                 ("canonical_input", Json::Object(canonical_input.clone())),
-                            ]),
-                        )
+                            ])
                         || differs(&revision_operation(connection, &campaign_id, begin_revision)?, &begin_id)
                 }
                 _ => true,
@@ -589,15 +581,13 @@ fn check(connection: &Connection) -> StoreResult<()> {
                         || completion.int("basis_revision")? != begin_revision
                         || completion.int("resulting_revision")? != completion_revision
                         || Some(completion_revision) != begin_revision.checked_add(1)
-                        || !py_eq(
-                            &Json::Object(completion_payload),
-                            &object([
+                        || Json::Object(completion_payload)
+                            != object([
                                 ("operation_id", completion_id.as_str().into()),
                                 ("operation_kind", "complete_campaign_construction".into()),
                                 ("campaign_id", campaign_id.as_str().into()),
                                 ("canonical_plan", Json::Object(canonical_plan)),
-                            ]),
-                        )
+                            ])
                         || construction.text("canonical_representation_sha256")? != representation_sha256
                         || completed.lane != lane
                         || completed.canonical_representation_sha256 != representation_sha256
@@ -656,7 +646,7 @@ fn check(connection: &Connection) -> StoreResult<()> {
                     || lifecycle.lifecycle.as_str() != transition.text("to_lifecycle")?
                     || lifecycle.writer.as_str() != transition.text("to_writer")?
                     || lifecycle.session_id != transition.optional_text("designated_session_id")?
-                    || py_str(&revision[0]) != operation_id
+                    || !text_is(&revision[0], &operation_id)
             }
             _ => true,
         };

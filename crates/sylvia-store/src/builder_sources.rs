@@ -19,7 +19,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::pyops::py_eq;
 
 /// `SOURCE_DIRECTORY`.
 pub const SOURCE_DIRECTORY: &str = ".builder-sources";
@@ -149,7 +148,7 @@ fn read_purge_marker(operation_path: &Path) -> StoreResult<(String, String)> {
         return Err(invalid());
     };
     if payload.get("format") != Some(&Json::String(MARKER_FORMAT.into()))
-        || !payload.get("version").is_some_and(|version| py_eq(version, &Json::from(1)))
+        || !payload.get("version").is_some_and(|version| version == &Json::from(1))
         || keys != HashSet::from(["format", "version", "campaign_id", "operation_id"])
     {
         return Err(invalid());

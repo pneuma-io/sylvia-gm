@@ -10,7 +10,6 @@ use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignRecord, GuidedCampaignDraft, LifecycleState, WriterRole};
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::{SessionMessageKind, SessionRecord};
 
 /// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
@@ -87,7 +86,7 @@ impl AuthorityStore {
                 let matches = |id: &str, kind: SessionMessageKind, payload: &JsonMap| {
                     find(id).is_some_and(|message| {
                         message.kind() == kind
-                            && py_eq(&Json::Object(message.content().clone()), &Json::Object(payload.clone()))
+                            && Json::Object(message.content().clone()) == Json::Object(payload.clone())
                     })
                 };
                 if &existing != campaign

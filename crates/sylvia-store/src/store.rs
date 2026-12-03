@@ -13,7 +13,7 @@ use crate::migrations::{
     migrate_v4_participants,
 };
 use crate::owner_lock::{authority_lock_identity, OwnerLock};
-use crate::pytext::py_str;
+use crate::rows::{stored_text, value_int};
 use crate::schema::{
     self, apply_draft_lifecycle_migration, apply_effort_migration, apply_lifecycle_extension,
     apply_mechanics_choice_migration, apply_portable_recovery_extension, apply_reasoning_migration,
@@ -229,7 +229,7 @@ impl AuthorityStore {
         let journal_mode: Option<Value> =
             connection.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0)).optional()?;
         match journal_mode {
-            Some(mode) if schema::casefold_equals(&py_str(&mode), "wal") => Ok(()),
+            Some(mode) if schema::casefold_equals(&stored_text(&mode)?, "wal") => Ok(()),
             _ => Err(schema_identity("Authority schema identity could not be verified")),
         }
     }
@@ -276,9 +276,9 @@ impl AuthorityStore {
         )?
         .iter()
         .map(|row| {
-            let version = crate::pytext::py_int(&row[0])
+            let version = value_int(&row[0])
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
-            Ok((version, py_str(&row[1]), py_str(&row[2])))
+            Ok((version, stored_text(&row[1])?, stored_text(&row[2])?))
         })
         .collect::<StoreResult<_>>()?;
         connection.execute_batch("BEGIN IMMEDIATE")?;

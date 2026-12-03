@@ -15,8 +15,8 @@ use crate::campaign_archive::{
     CapturedRows, TABLES,
 };
 use crate::error::{StoreError, StoreResult};
-use crate::pytext::{py_int, py_str};
-use crate::rows::named_rows;
+use crate::json_text::json_string;
+use crate::rows::{named_rows, stored_text, value_int};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -175,7 +175,7 @@ fn query_rows(connection: &Connection, query: &str, parameters: &[String]) -> St
 fn int_value(value: &Value) -> StoreResult<i64> {
     match value {
         Value::Null => Ok(0),
-        other => py_int(other).ok_or_else(|| StoreError::Other("invalid literal for int()".into())),
+        other => value_int(other).ok_or_else(|| StoreError::Other("invalid literal for int()".into())),
     }
 }
 
@@ -360,7 +360,7 @@ fn read_export_rows(
             {
                 let text = match &row["content_json"] {
                     Json::String(text) => text.clone(),
-                    other => crate::rows::json_str(other),
+                    other => json_string(other)?,
                 };
                 let policy = HookPolicy { refuse_duplicates: true, refuse_constants: true };
                 let Ok(read) = pyjson::loads_hooked(&text, policy) else { return Err(read_failed()) };
@@ -575,7 +575,7 @@ impl AuthorityStore {
         }
         let captured_revision = match &campaign_rows[0]["revision"] {
             Json::Number(number) => number.as_i64(),
-            Json::String(text) => py_int(&Value::Text(text.clone())),
+            Json::String(text) => value_int(&Value::Text(text.clone())),
             _ => None,
         }
         .ok_or_else(|| StoreError::Other("invalid literal for int()".into()))?;
@@ -589,8 +589,8 @@ impl AuthorityStore {
         .map(|row| {
             let mut item = JsonMap::new();
             item.insert("version".into(), Json::from(int_value(&row[0])?));
-            item.insert("applied_name".into(), Json::String(py_str(&row[1])));
-            item.insert("sql_sha256".into(), Json::String(py_str(&row[2])));
+            item.insert("applied_name".into(), Json::String(stored_text(&row[1])?));
+            item.insert("sql_sha256".into(), Json::String(stored_text(&row[2])?));
             Ok(Json::Object(item))
         })
         .collect::<StoreResult<_>>()?;
@@ -605,11 +605,11 @@ impl AuthorityStore {
         .map(|row| {
             let mut item = JsonMap::new();
             for (index, key) in campaign_archive::SCHEMA_EXTENSION_FIELDS.iter().enumerate() {
-                item.insert((*key).to_owned(), Json::String(py_str(&row[index])));
+                item.insert((*key).to_owned(), Json::String(stored_text(&row[index])?));
             }
-            Json::Object(item)
+            Ok(Json::Object(item))
         })
-        .collect();
+        .collect::<StoreResult<_>>()?;
         let mut provenance = JsonMap::new();
         provenance.insert("schema_migrations".into(), Json::Array(migrations));
         provenance.insert("schema_extensions".into(), Json::Array(extensions));
@@ -637,14 +637,17 @@ impl AuthorityStore {
             let session_ids: HashSet<String> = rows
                 .get("agent_sessions")
                 .iter()
-                .map(|row| crate::rows::json_str(&row["session_id"]))
-                .collect();
+                .map(|row| json_string(&row["session_id"]))
+                .collect::<StoreResult<_>>()?;
             Some(crate::private_records::encode(&private_rows, &session_ids)?)
         } else {
             None
         };
-        let blob_sha256s =
-            rows.get("package_blobs").iter().map(|row| crate::rows::json_str(&row["blob_sha256"])).collect();
+        let blob_sha256s = rows
+            .get("package_blobs")
+            .iter()
+            .map(|row| json_string(&row["blob_sha256"]))
+            .collect::<StoreResult<_>>()?;
         Ok(ExportCapture {
             campaign_id: campaign_id.to_owned(),
             captured_revision,

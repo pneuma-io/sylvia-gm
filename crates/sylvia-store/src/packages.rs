@@ -23,8 +23,7 @@ use crate::campaigns::{
 };
 use crate::error::{rejected, schema_identity, StoreError, StoreResult};
 use crate::json_text::dump;
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -39,7 +38,6 @@ use sylvia_domain::package_library::{
     ActivationResult, ActivationStatus, CandidateStatus, PackageCandidate, PackageLockAvailability,
     PackageManifest, PackageStagingRecord, ParticipantArtifactDeclaration, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::DomainError;
 
 /// `sqlite_packages._dump`: canonical JSON text.
@@ -81,10 +79,10 @@ fn begin_staging(connection: &Connection, install_id: &str, manifest_json: &str)
         )
         .optional()?;
     if let Some((status, stored)) = existing {
-        if py_str(&stored) != manifest_json {
+        if !text_is(&stored, manifest_json) {
             return Err(idempotency_conflict("Install identity payload does not match"));
         }
-        if py_str(&status) != "staging" {
+        if !text_is(&status, "staging") {
             return Err(idempotency_conflict("Install identity is already terminal"));
         }
         connection.execute("DELETE FROM package_staging_chunks WHERE install_id = ?", [install_id])?;
@@ -142,8 +140,8 @@ fn insert_or_compare_blob(connection: &Connection, blob_sha256: &str, chunks: &[
              WHERE blob_sha256 = ? ORDER BY chunk_order",
             &[&blob_sha256],
         )?;
-        if py_int(&stored_bytes) != Some(byte_count)
-            || py_int(&stored_chunks) != Some(chunks.len() as i64)
+        if value_int(&stored_bytes) != Some(byte_count)
+            || value_int(&stored_chunks) != Some(chunks.len() as i64)
             || stored != expected
         {
             return Err(rejected(
@@ -187,7 +185,7 @@ fn insert_or_compare_package(connection: &Connection, manifest: &PackageManifest
             |row| row.get(0),
         )
         .optional()?;
-    if stored.map(|value| py_str(&value)) != Some(capabilities_json) {
+    if !stored.is_some_and(|value| text_is(&value, &capabilities_json)) {
         return Err(rejected(
             "Package identity conflicts with immutable metadata",
             "package_identity_conflict",
@@ -389,7 +387,7 @@ fn publish_archive(
     let status: Option<Value> = connection
         .query_row("SELECT status FROM package_staging WHERE install_id = ?", [install_id], |row| row.get(0))
         .optional()?;
-    if status.map(|value| py_str(&value)).as_deref() != Some("staging") {
+    if !status.is_some_and(|value| text_is(&value, "staging")) {
         return Err(rejected("Package staging is unavailable", "staging_unavailable"));
     }
     let manifests = &admitted.manifests;
@@ -410,12 +408,12 @@ fn publish_archive(
                  WHERE install_id = ? AND file_order = ? ORDER BY chunk_order",
                 &[&install_id, &file_order],
             )?;
-            if rows.iter().enumerate().any(|(order, row)| py_int(&row[0]) != Some(order as i64)) {
+            if rows.iter().enumerate().any(|(order, row)| value_int(&row[0]) != Some(order as i64)) {
                 return Err(rejected("Staged chunk order is incomplete", "staging_invalid"));
             }
             let chunks: Vec<Vec<u8>> =
                 rows.iter().map(|row| blob_bytes(&row[2])).collect::<StoreResult<_>>()?;
-            if rows.iter().zip(&chunks).any(|(row, chunk)| sha(chunk) != py_str(&row[1])) {
+            if rows.iter().zip(&chunks).any(|(row, chunk)| !text_is(&row[1], &sha(chunk))) {
                 return Err(rejected("Staged chunk hash is invalid", "staging_invalid"));
             }
             if chunks.iter().map(Vec::len).sum::<usize>() as i64 != manifest_file.byte_count() {
@@ -511,7 +509,7 @@ fn publish_archive(
     )?
     .iter()
     .map(|row| {
-        py_int(&row[0]).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
+        value_int(&row[0]).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
     })
     .collect::<StoreResult<_>>()?;
     if staged != expected_chunked {
@@ -575,15 +573,15 @@ fn membership_identities(
     connection: &Connection,
     candidate_id: &str,
 ) -> StoreResult<Vec<(String, String, String)>> {
-    Ok(exact_rows(
+    exact_rows(
         connection,
         "SELECT package_id, version, content_sha256 FROM package_candidate_memberships \
          WHERE candidate_id = ? ORDER BY closure_order",
         &[&candidate_id],
     )?
     .iter()
-    .map(|row| (py_str(&row[0]), py_str(&row[1]), py_str(&row[2])))
-    .collect())
+    .map(|row| Ok((stored_text(&row[0])?, stored_text(&row[1])?, stored_text(&row[2])?)))
+    .collect::<StoreResult<_>>()
 }
 
 /// `candidate_participant_declarations`.
@@ -646,7 +644,7 @@ pub fn read_candidate(connection: &Connection, candidate_id: &str) -> StoreResul
 pub fn list_candidates(connection: &Connection) -> StoreResult<Vec<PackageCandidate>> {
     exact_rows(connection, "SELECT candidate_id FROM package_candidates ORDER BY rowid DESC", &[])?
         .iter()
-        .map(|row| read_candidate(connection, &py_str(&row[0])))
+        .map(|row| read_candidate(connection, &stored_text(&row[0])?))
         .collect()
 }
 
@@ -665,7 +663,7 @@ pub fn read_staging(connection: &Connection, install_id: &str) -> StoreResult<Pa
     )?;
     Ok(PackageStagingRecord {
         install_id: install_id.to_owned(),
-        status: py_str(&status),
+        status: stored_text(&status)?,
         chunk_count: count,
     })
 }
@@ -692,7 +690,7 @@ pub fn verify_blob(connection: &Connection, blob_sha256: &str) -> StoreResult<Ve
         .map(|values| blob_bytes(Named { columns: &columns, values }.get("data")?))
         .collect::<StoreResult<Vec<_>>>()?;
     let int = |value: &Value| {
-        py_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
+        value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
     };
     if chunks.len() as i64 != int(&chunk_count)?
         || chunks.iter().map(Vec::len).sum::<usize>() as i64 != int(&byte_count)?
@@ -752,7 +750,8 @@ pub fn primary_manifest_for_lock(
             "package_lock_invalid",
         ));
     }
-    let (package_id, version, sha256) = (py_str(&rows[0][0]), py_str(&rows[0][1]), py_str(&rows[0][2]));
+    let (package_id, version, sha256) =
+        (stored_text(&rows[0][0])?, stored_text(&rows[0][1])?, stored_text(&rows[0][2])?);
     let manifest = manifest_from_identity(connection, (&package_id, &version, &sha256))?;
     if manifest.role != sylvia_domain::authority::PackageRole::Primary {
         return Err(rejected(
@@ -815,7 +814,7 @@ pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<Activat
     let report = parse_canonical(&row.text("result_json")?)?;
     if let Json::Object(map) = &report {
         if let Some(authority) = map.get("authority") {
-            if !py_eq(authority, &Json::from(COMPATIBLE_UPDATE_AUTHORITY))
+            if authority != &Json::from(COMPATIBLE_UPDATE_AUTHORITY)
                 || !compatible_migration_identity(&row.text("migration_id")?)
             {
                 return Err(rejected("Stored activation authority is invalid", "activation_result_corrupt"));
@@ -823,7 +822,7 @@ pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<Activat
             expected.insert("authority".into(), COMPATIBLE_UPDATE_AUTHORITY.into());
         }
     }
-    if !py_eq(&report, &Json::Object(expected)) {
+    if report != Json::Object(expected) {
         return Err(rejected("Stored activation result is inconsistent", "activation_result_corrupt"));
     }
     Ok(ActivationResult {
@@ -847,7 +846,7 @@ pub(crate) fn reclaim(
 ) -> StoreResult<sylvia_domain::package_library::ReclamationResult> {
     let count = |query: &str| -> StoreResult<i64> {
         let value: Value = connection.query_row(query, [], |row| row.get(0))?;
-        py_int(&value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
+        value_int(&value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
     };
     let campaign_lock_roots = count("SELECT COUNT(*) FROM campaign_locks")?;
     let candidate_roots =
@@ -857,10 +856,10 @@ pub(crate) fn reclaim(
     let read_roots = count("SELECT COUNT(*) FROM package_read_leases")?;
     let recovery_roots = count("SELECT COUNT(*) FROM package_recovery_roots")?;
     let text_rows = |query: &str, values: &[&dyn rusqlite::ToSql]| -> StoreResult<Vec<Vec<String>>> {
-        Ok(exact_rows(connection, query, values)?
+        exact_rows(connection, query, values)?
             .iter()
-            .map(|row| row.iter().map(py_str).collect())
-            .collect())
+            .map(|row| row.iter().map(stored_text).collect::<StoreResult<Vec<_>>>())
+            .collect::<StoreResult<_>>()
     };
     let mut rooted_packages = BTreeSet::new();
     for query in [
@@ -1013,7 +1012,7 @@ pub fn verify_package_authority(connection: &Connection) -> StoreResult<()> {
 }
 
 fn int_of(value: &Value) -> Checked<i64> {
-    py_int(value).ok_or(Check::Invalid)
+    value_int(value).ok_or(Check::Invalid)
 }
 
 fn invalid<T>() -> Checked<T> {
@@ -1105,7 +1104,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
             // Staging commits each verified chunk separately, so an interrupted import owns
             // only a prefix and must stay reopenable for retry.
             let prefix: BTreeSet<usize> = expected_chunked.iter().copied().take(observed.len()).collect();
-            if observed != prefix || !py_eq(&report["code"], &Json::from("staging")) {
+            if observed != prefix || report["code"] != "staging" {
                 return invalid();
             }
         } else if observed != expected_chunked {
@@ -1123,7 +1122,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
         }
     }
     for row in exact_rows(connection, "SELECT blob_sha256 FROM package_blobs", &[])? {
-        verify_blob(connection, &py_str(&row[0]))?;
+        verify_blob(connection, &stored_text(&row[0])?)?;
     }
     let (manifest_columns, manifest_rows) =
         named_rows(connection, "SELECT * FROM package_manifests WHERE status = 'published'", &[])?;
@@ -1145,7 +1144,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
             ("provenance_json", &manifest.provenance),
             ("compatibility_json", &manifest.compatibility),
         ] {
-            if !py_eq(&parse_canonical(&row.text(column)?)?, &Json::Object(expected.clone())) {
+            if parse_canonical(&row.text(column)?)? != Json::Object(expected.clone()) {
                 return invalid();
             }
         }
@@ -1189,7 +1188,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
         }
     }
     for row in exact_rows(connection, "SELECT candidate_id FROM package_candidates", &[])? {
-        let candidate = read_candidate(connection, &py_str(&row[0]))?;
+        let candidate = read_candidate(connection, &stored_text(&row[0])?)?;
         if closure_sha256(candidate.package_lock()) != candidate.closure_sha256() {
             return invalid();
         }
@@ -1198,7 +1197,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
         }
     }
     for row in exact_rows(connection, "SELECT lock_id FROM campaign_locks", &[])? {
-        let lock = read_lock_record(connection, &py_str(&row[0]))?;
+        let lock = read_lock_record(connection, &stored_text(&row[0])?)?;
         if closure_sha256(&lock.package_lock) != lock.closure_sha256 {
             return invalid();
         }
@@ -1287,7 +1286,7 @@ fn verify_packages(connection: &Connection) -> Checked<()> {
             })
             .optional()?;
         let revision_ok = matches!(&revision, Some((action, activation_id))
-            if *action == Value::Null && py_str(activation_id) == result.activation_id);
+            if *action == Value::Null && text_is(activation_id, &result.activation_id));
         let campaign_ok = match &campaign_revision {
             Some(value) => int_of(value)? >= result.resulting_revision,
             None => false,
@@ -1454,7 +1453,7 @@ pub fn surfaces_for_lock(
         let Some(canonical) = row else {
             return Err(schema_identity("Current package surface manifest is unavailable"));
         };
-        let manifest = crate::campaigns::manifest_from_json(&py_str(&canonical))?;
+        let manifest = crate::campaigns::manifest_from_json(&stored_text(&canonical)?)?;
         prompts.extend(manifest.prompt_fragments.iter().cloned());
         ui.extend(manifest.ui_surfaces.iter().cloned());
     }

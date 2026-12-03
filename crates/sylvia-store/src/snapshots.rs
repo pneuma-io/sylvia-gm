@@ -9,7 +9,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::json_text::{load_json, load_payload};
-use crate::rows::{named_rows, parse, Named};
+use crate::rows::{named_rows, parse, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -81,8 +81,8 @@ pub(crate) fn read_state(connection: &Connection, campaign_id: &str) -> StoreRes
          WHERE campaign_id = ? ORDER BY namespace, state_key",
         &[&campaign_id],
     )? {
-        let key = format!("{}.{}", crate::pytext::py_str(&row[0]), crate::pytext::py_str(&row[1]));
-        state.insert(key, load_json(&crate::pytext::py_str(&row[2]))?);
+        let key = format!("{}.{}", stored_text(&row[0])?, stored_text(&row[1])?);
+        state.insert(key, load_json(&stored_text(&row[2])?)?);
     }
     Ok(state)
 }
@@ -287,8 +287,8 @@ fn read_snapshot_on(
         "SELECT turn_id, status FROM turns WHERE campaign_id = ? ORDER BY turn_id",
         &[&campaign_id],
     )? {
-        let turn_id = crate::pytext::py_str(&row[0]);
-        let status = parse(&crate::pytext::py_str(&row[1]), TurnStatus::parse, "TurnStatus")?;
+        let turn_id = stored_text(&row[0])?;
+        let status = parse(&stored_text(&row[1])?, TurnStatus::parse, "TurnStatus")?;
         match turns.iter_mut().find(|(known, _)| *known == turn_id) {
             Some(entry) => entry.1 = status,
             None => turns.push((turn_id, status)),

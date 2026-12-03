@@ -11,8 +11,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
-use crate::pytext::{py_int, py_str};
-use crate::rows::named_rows;
+use crate::rows::{named_rows, stored_text, text_is, value_int};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
 use crate::stored_construction::OperationResult;
 use rusqlite::Connection;
@@ -96,7 +95,7 @@ fn check_purge_basis(connection: &Connection, command: &PurgeCommand<'_>) -> Sto
     let Some(campaign) = rows.first() else {
         return Err(rejected("Campaign is missing or already purged", "command_rejected"));
     };
-    let revision = py_int(&campaign[2])
+    let revision = value_int(&campaign[2])
         .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
     if revision != command.expected_revision {
         return Err(StoreError::Coded(authority_coded(
@@ -104,8 +103,8 @@ fn check_purge_basis(connection: &Connection, command: &PurgeCommand<'_>) -> Sto
             "Campaign purge expected revision is stale",
         )));
     }
-    if py_str(&campaign[0]) != LifecycleState::Tombstoned.as_str()
-        || py_str(&campaign[1]) != WriterRole::None.as_str()
+    if !text_is(&campaign[0], LifecycleState::Tombstoned.as_str())
+        || !text_is(&campaign[1], WriterRole::None.as_str())
     {
         return Err(rejected("Campaign must be tombstoned before purge", "command_rejected"));
     }
@@ -161,7 +160,7 @@ fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> 
         return Err(schema_identity("Campaign purge left invalid foreign keys"));
     }
     let integrity = named_rows(connection, "PRAGMA integrity_check", &[])?.1;
-    let ok = integrity.len() == 1 && sylvia_base::pystr::casefold(&py_str(&integrity[0][0])) == "ok";
+    let ok = integrity.len() == 1 && sylvia_base::pystr::casefold(&stored_text(&integrity[0][0])?) == "ok";
     if !ok {
         return Err(schema_identity("Campaign purge failed integrity verification"));
     }

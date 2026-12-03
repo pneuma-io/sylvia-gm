@@ -8,6 +8,7 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
+use crate::json_text::json_string;
 use crate::rows::{named_rows, Named};
 use crate::sessions::{
     append_message, insert_session, message_from_row, read_messages, read_session, update_session_status,
@@ -16,7 +17,6 @@ use rusqlite::Connection;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCreationSubflow, WriterRole};
-use sylvia_domain::pyops::{py_eq, py_str};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionRecord, SessionStatus};
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
@@ -65,18 +65,17 @@ fn interview_state(messages: &[SessionMessage]) -> Option<&SessionMessage> {
     })
 }
 
-/// `int(value)` of a saved revision (`.get(key, 0)`).
+/// A saved revision (`.get(key, 0)`), which must be a JSON integer.
 fn revision_of(content: &JsonMap) -> StoreResult<i64> {
     match content.get("construction_revision") {
         None => Ok(0),
         Some(Json::Number(number)) if number.is_i64() => Ok(number.as_i64().expect("checked")),
-        Some(Json::Bool(flag)) => Ok(i64::from(*flag)),
         Some(_) => Err(sylvia_domain::DomainError::value("invalid literal for int() with base 10").into()),
     }
 }
 
 fn same(value: Option<&Json>, wanted: &Json) -> bool {
-    value.is_some_and(|value| py_eq(value, wanted))
+    value.is_some_and(|value| value == wanted)
 }
 
 /// `start_guided_creation_subflow`'s keyword arguments, with the child session the
@@ -259,13 +258,9 @@ fn start(connection: &Connection, start: &SubflowStart<'_>) -> StoreResult<(Guid
     Ok((result(next_revision), true))
 }
 
-/// `isinstance(value, Sequence) and bool(value)`: a non-empty list or string.
+/// Whether a result lists any conflicts: a non-empty list.
 fn nonempty_sequence(value: Option<&Json>) -> bool {
-    match value {
-        Some(Json::Array(items)) => !items.is_empty(),
-        Some(Json::String(text)) => !text.is_empty(),
-        _ => false,
-    }
+    matches!(value, Some(Json::Array(items)) if !items.is_empty())
 }
 
 /// The result, and whether anything was written (see [`start`]).
@@ -301,8 +296,12 @@ fn returned(
                 campaign_id: request.campaign_id.to_owned(),
                 parent_session_id: request.parent_session_id.to_owned(),
                 child_session_id: request.child_session_id.to_owned(),
-                purpose: last.get("purpose").map(py_str).unwrap_or_else(|| "None".into()),
-                current_step: content.get("current_step").map(py_str).unwrap_or_else(|| "None".into()),
+                purpose: last.get("purpose").map(json_string).transpose()?.unwrap_or_else(|| "None".into()),
+                current_step: content
+                    .get("current_step")
+                    .map(json_string)
+                    .transpose()?
+                    .unwrap_or_else(|| "None".into()),
                 status: status.to_owned(),
                 construction_revision: revision_of(content)?,
             },
@@ -327,8 +326,10 @@ fn returned(
         return Err(coded("StaleRevision", "Creation Subflow is no longer active"));
     }
     let (current, active) = (current.expect("usable"), active.expect("usable"));
-    let text = |key: &str| active.get(key).map(py_str).unwrap_or_else(|| "None".into());
-    let (purpose, resume_step) = (text("purpose"), text("resume_step"));
+    let text = |key: &str| -> StoreResult<String> {
+        Ok(active.get(key).map(json_string).transpose()?.unwrap_or_else(|| "None".into()))
+    };
+    let (purpose, resume_step) = (text("purpose")?, text("resume_step")?);
     let allowed: &[&str] = match purpose.as_str() {
         "ruleset" => &["publish_ruleset_candidate"],
         "setting" => &["write_file"],
@@ -482,11 +483,13 @@ fn returned(
     let Some(Json::Object(answers_value)) = current.get("answers") else {
         return Err(coded("SchemaIdentityError", "Campaign Interview answers are invalid"));
     };
-    let mut answers: JsonMap =
-        answers_value.iter().map(|(key, value)| (key.clone(), Json::from(py_str(value)))).collect();
+    let mut answers: JsonMap = answers_value
+        .iter()
+        .map(|(key, value)| Ok((key.clone(), Json::from(json_string(value)?))))
+        .collect::<StoreResult<_>>()?;
     if request.use_result && resume_step != "review" && purpose != "adaptive_interpretation" {
         let answer = if purpose == "campaign_customization" {
-            text("trigger_message_id")
+            text("trigger_message_id")?
         } else {
             return_message_id.clone()
         };
@@ -494,7 +497,6 @@ fn returned(
     }
     let mut retained: Vec<Json> = match current.get("subflows") {
         Some(Json::Array(items)) => items.clone(),
-        Some(Json::String(text)) => text.chars().map(|c| Json::from(c.to_string())).collect(),
         _ => Vec::new(),
     };
     let returned = object(vec![

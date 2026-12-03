@@ -2,11 +2,9 @@
 //! committed `participant_updated` consequences.
 
 use crate::error::{json_error, value_error, StoreError, StoreResult};
-use crate::pytext::py_str;
-use crate::rows::named_rows;
+use crate::rows::{named_rows, stored_text};
 use rusqlite::Connection;
 use sylvia_base::{CodedError, Json, JsonMap};
-use sylvia_domain::pyops::py_eq;
 
 /// `participant_data_history(connection, campaign_id, participant_id, current)`: `current` first,
 /// then each earlier value, walking the contiguous reverse history.
@@ -27,7 +25,7 @@ pub(crate) fn participant_data_history(
     )?
     .1;
     for row in rows {
-        let payload = sylvia_base::pyjson::loads(&py_str(&row[0])).map_err(json_error)?;
+        let payload = sylvia_base::pyjson::loads(&stored_text(&row[0])?).map_err(json_error)?;
         // Python calls `payload.get`: an `AttributeError` on anything but an object, which no
         // caller catches. (The stored-authority verifier refuses such event payloads first.)
         let Json::Object(payload) = payload else {
@@ -51,7 +49,7 @@ pub(crate) fn participant_data_history(
             continue;
         }
         let last = values.last().cloned().unwrap_or(Json::Null);
-        let after_matches = payload.get("after").is_some_and(|after| py_eq(after, &last));
+        let after_matches = payload.get("after").is_some_and(|after| after == &last);
         let Some(before @ Json::Object(_)) = payload.get("before") else {
             return Err(value_error("Participant update history is discontinuous"));
         };

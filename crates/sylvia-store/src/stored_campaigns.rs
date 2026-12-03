@@ -17,8 +17,7 @@
 use crate::campaigns::read_lock_record;
 use crate::error::{schema_identity, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, load_json, load_payload};
-use crate::pytext::py_str;
-use crate::rows::{named_rows, parse, Named};
+use crate::rows::{named_rows, parse, stored_text, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
@@ -31,7 +30,6 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::player_actions::valid_player_action_consequence;
-use sylvia_domain::pyops::py_eq;
 
 const INVALID: &str = "Saved campaign records failed an integrity check";
 
@@ -120,7 +118,7 @@ pub(crate) fn lock_lineage(
         "SELECT lock_id FROM campaign_locks WHERE campaign_id = ? ORDER BY created_revision",
         &[&campaign_id],
     )?;
-    locks.rows.iter().map(|row| read_lock_record(connection, &py_str(&row[0]))).collect()
+    locks.rows.iter().map(|row| read_lock_record(connection, &stored_text(&row[0])?)).collect()
 }
 
 /// The keyword arguments Python passes for one campaign row.
@@ -195,8 +193,8 @@ pub(crate) fn verify_campaign_authority(
         Table::read(connection, "PRAGMA table_info(campaign_revisions)", &[])?
             .rows
             .iter()
-            .map(|row| py_str(&row[1]))
-            .collect();
+            .map(|row| stored_text(&row[1]))
+            .collect::<StoreResult<_>>()?;
     let has = |name: &str| revision_columns.contains(name);
     let (has_plans, has_handoffs, has_constructions, has_lifecycles, has_continuity) = (
         has("plan_id"),
@@ -532,7 +530,7 @@ pub(crate) fn verify_campaign_authority(
         let state = lifecycle_state.as_ref().ok_or_else(invalid)?;
         match state.get("retained_active_writer")? {
             Value::Null => return Err(invalid()),
-            retained => py_str(retained),
+            retained => stored_text(retained)?,
         }
     } else {
         current_writer.to_owned()
@@ -575,7 +573,7 @@ pub(crate) fn verify_campaign_authority(
         let prior_lifecycle = state.get("tombstone_prior_lifecycle")?;
         let prior_writer = state.get("tombstone_prior_writer")?;
         if retained_writer != &Value::Null {
-            let retained = py_str(retained_writer);
+            let retained = stored_text(retained_writer)?;
             if retained != WriterRole::Builder.as_str() && retained != WriterRole::Dm.as_str() {
                 return Err(invalid());
             }
@@ -632,7 +630,12 @@ pub(crate) fn verify_campaign_authority(
                 .query_row(
                     "SELECT 1 FROM campaign_lock_memberships WHERE lock_id = ? \
                      AND package_id = ? AND version = ? AND content_sha256 = ?",
-                    [py_str(lock_id), package_id.clone(), package_version.clone(), package_sha256.clone()],
+                    [
+                        stored_text(lock_id)?,
+                        package_id.clone(),
+                        package_version.clone(),
+                        package_sha256.clone(),
+                    ],
                     |_| Ok(()),
                 )
                 .optional()?
@@ -751,10 +754,10 @@ pub(crate) fn verify_campaign_authority(
             ("status", status.as_str().into()),
             ("resulting_revision", resulting_revision.into()),
         ]);
-        if !py_eq(&payloads[0], &declared)
-            || !py_eq(&payloads[1], &called)
-            || !py_eq(&payloads[2], &returned)
-            || !py_eq(&payloads[payloads.len() - 1], &finished)
+        if payloads[0] != declared
+            || payloads[1] != called
+            || payloads[2] != returned
+            || payloads[payloads.len() - 1] != finished
         {
             return Err(invalid());
         }
@@ -768,11 +771,9 @@ pub(crate) fn verify_campaign_authority(
                 mutation_final_values.iter().find(|(known, _)| *known == identity).map(|(_, value)| value);
             if !canonical_payload_is_safe(&nested(&namespace, &key, before.clone()))
                 || !canonical_payload_is_safe(&nested(&namespace, &key, after.clone()))
-                || !py_eq(
-                    &payloads[3 + ordinal],
-                    &object(vec![("namespace", namespace.as_str().into()), ("key", key.as_str().into())]),
-                )
-                || previous.is_some_and(|value| !py_eq(value, &before))
+                || payloads[3 + ordinal]
+                    != object(vec![("namespace", namespace.as_str().into()), ("key", key.as_str().into())])
+                || previous.is_some_and(|value| value != &before)
             {
                 return Err(invalid());
             }
@@ -790,7 +791,7 @@ pub(crate) fn verify_campaign_authority(
                 }
             }
             if !canonical_payload_is_safe(&Json::Object(consequence_payload.clone()))
-                || !py_eq(&payloads[consequence_offset + ordinal], &Json::Object(consequence_payload.clone()))
+                || payloads[consequence_offset + ordinal] != Json::Object(consequence_payload.clone())
                 || (status == ActionStatus::Failed
                     && !valid_player_action_consequence(&consequence_payload, expected_revision))
             {
@@ -811,10 +812,7 @@ pub(crate) fn verify_campaign_authority(
         for row in &idempotency_rows {
             if row.text("payload_hash")? != payload_hash
                 || action_status(&row.text("status")?)? != status
-                || !py_eq(
-                    &Json::Object(load_payload(&row.text("result_json")?)?),
-                    &Json::Object(result.clone()),
-                )
+                || Json::Object(load_payload(&row.text("result_json")?)?) != Json::Object(result.clone())
                 || row.int("resulting_revision")? != resulting_revision
             {
                 return Err(invalid());
@@ -844,7 +842,7 @@ pub(crate) fn verify_campaign_authority(
         let resolved_sequence = interruption.get("resolved_sequence")?;
         let last_action_refused = match last_action_id {
             Value::Null => false,
-            value => match action_by_id.get(&py_str(value)) {
+            value => match action_by_id.get(&stored_text(value)?) {
                 None => true,
                 Some(action) => action.text("turn_id")? != turn_id,
             },
@@ -860,7 +858,7 @@ pub(crate) fn verify_campaign_authority(
         }
         let mut retry_events: Vec<&Named<'_>> = Vec::new();
         if retry_id != &Value::Null {
-            let retry = py_str(retry_id);
+            let retry = stored_text(retry_id)?;
             for event in &events {
                 if !is_null(event, "attempt_id")? && event.text("attempt_id")? == retry {
                     retry_events.push(event);
@@ -874,7 +872,7 @@ pub(crate) fn verify_campaign_authority(
         }
         if resolved_sequence != &Value::Null {
             let resolved = || {
-                crate::pytext::py_int(resolved_sequence)
+                value_int(resolved_sequence)
                     .ok_or_else(|| value_error("invalid literal for int() with base 10"))
             };
             let mut matched = None;
@@ -894,7 +892,7 @@ pub(crate) fn verify_campaign_authority(
                     }
                     differs(event.get("event_type")?, CanonicalEventType::Talk.as_str())
                         || resolved()? != last
-                        || event.text("attempt_id")? != py_str(retry_id)
+                        || event.text("attempt_id")? != stored_text(retry_id)?
                 }
             };
             if refused {
@@ -904,7 +902,7 @@ pub(crate) fn verify_campaign_authority(
     }
     for (identity, value) in &mutation_final_values {
         match current_state.get(identity) {
-            Some(current) if py_eq(current, value) => {}
+            Some(current) if current == value => {}
             _ => return Err(invalid()),
         }
     }
@@ -915,7 +913,7 @@ pub(crate) fn verify_campaign_authority(
         &[&campaign_id],
     )?;
     for row in &orphans.rows {
-        if !action_by_id.contains_key(&py_str(&row[0])) {
+        if !action_by_id.contains_key(&stored_text(&row[0])?) {
             return Err(invalid());
         }
     }

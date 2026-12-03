@@ -12,10 +12,10 @@
 use crate::authority_store::AuthorityStore;
 use crate::campaign_archive::{self, FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, TABLES};
 use crate::error::{schema_identity, StoreError, StoreResult};
-use crate::pytext::py_str;
+use crate::json_text::json_string;
 use crate::recovery::{receipt_result, result_json, verify_recovery_receipts, CampaignRecoveryResult};
 use crate::recovery_staging::{uncaught, StagedCampaignArchive};
-use crate::rows::named_rows;
+use crate::rows::{named_rows, stored_text};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -384,34 +384,22 @@ fn row_is_new(connection: &Connection, table: &str, row: &Row) -> StoreResult<bo
     Ok(false)
 }
 
-fn text_of(cell: &Cell) -> String {
+fn text_of(cell: &Cell) -> StoreResult<String> {
     match cell {
-        Cell::Json(value) => crate::rows::json_str(value),
-        Cell::Bytes(bytes) => sylvia_domain::pyops::py_bytes_repr(bytes),
+        Cell::Json(value) => json_string(value),
+        Cell::Bytes(_) => Err(StoreError::Other("Stored JSON value is not text".into())),
     }
 }
 
-/// Python's `int(value)` of a parsed JSON value, or its `TypeError`/`ValueError`.
+/// A JSON integer (64-bit, signed or unsigned); anything else is a damaged record.
 fn int_of(cell: &Cell) -> StoreResult<i128> {
-    let refused =
-        || uncaught("TypeError", "int() argument must be a string, a bytes-like object or a real number");
     match cell {
-        Cell::Json(Json::Bool(flag)) => Ok(i128::from(*flag)),
         Cell::Json(Json::Number(number)) => number
             .as_i64()
             .map(i128::from)
             .or_else(|| number.as_u64().map(i128::from))
-            .or_else(|| number.as_f64().filter(|float| float.is_finite()).map(|float| float.trunc() as i128))
-            .ok_or_else(refused),
-        Cell::Json(Json::String(text)) => {
-            crate::pytext::py_int(&Value::Text(text.clone())).map(i128::from).ok_or_else(|| {
-                uncaught(
-                    "ValueError",
-                    format!("invalid literal for int() with base 10: {}", sylvia_base::pystr::repr(text)),
-                )
-            })
-        }
-        _ => Err(refused()),
+            .ok_or_else(|| StoreError::Other("Stored JSON value is not an integer".into())),
+        _ => Err(StoreError::Other("Stored JSON value is not an integer".into())),
     }
 }
 
@@ -422,7 +410,7 @@ fn blob_chunk_rows(
 ) -> StoreResult<()> {
     staged.for_each_row("package_blobs", |blob| {
         let blob = Row::from_json(blob);
-        let blob_sha256 = text_of(blob.get("blob_sha256")?);
+        let blob_sha256 = text_of(blob.get("blob_sha256")?)?;
         let (mut chunk_order, mut byte_count) = (0i64, 0i128);
         staged.for_each_blob_chunk(&blob_sha256, |chunk| {
             byte_count += chunk.len() as i128;
@@ -462,7 +450,7 @@ fn staging_chunk_rows(
         let staging = Row::from_json(staging);
         // `json.loads(str(...))["packages"]`: a missing member or a non-container is refused.
         let manifest =
-            sylvia_base::pyjson::loads(&text_of(staging.get("manifest_json")?)).map_err(|_| graph())?;
+            sylvia_base::pyjson::loads(&text_of(staging.get("manifest_json")?)?).map_err(|_| graph())?;
         let packages = match &manifest {
             Json::Object(object) => object.get("packages").cloned().ok_or_else(graph)?,
             _ => return Err(graph()),
@@ -491,7 +479,7 @@ fn staging_chunk_rows(
                         .map(Cell::Json)
                         .ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
                 };
-                let blob_sha256 = text_of(&field("sha256")?);
+                let blob_sha256 = text_of(&field("sha256")?)?;
                 let mut byte_count = 0i128;
                 let mut chunk_order = 0i64;
                 staged.for_each_blob_chunk(&blob_sha256, |chunk| {
@@ -537,7 +525,7 @@ fn physical_rows(
 /// The present tables.
 fn present_tables(connection: &Connection) -> StoreResult<Vec<String>> {
     let rows = named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?.1;
-    Ok(rows.iter().map(|row| py_str(&row[0])).collect())
+    rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
 }
 
 /// The primary identity of a new row, for `plan_keys_absent`.

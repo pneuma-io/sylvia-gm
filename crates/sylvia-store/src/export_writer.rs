@@ -35,7 +35,7 @@ use crate::campaign_archive::{
 };
 use crate::error::{BackupFailure, StoreError};
 use crate::export::{ExportCapture, ExportFailure};
-use crate::pytext::{py_int, py_str};
+use crate::rows::{text_is, value_int};
 use crate::safe_file::{self, stat_identity, Publication};
 use rusqlite::types::Value;
 use sha2::Digest;
@@ -565,8 +565,8 @@ impl AuthorityStore {
                 })
                 .map_err(|error| as_failure(error.into()))?;
             let (bytes, chunks) = metadata.ok_or_else(corrupt)?;
-            let declared_bytes = py_int(&bytes).ok_or_else(publication_failed)?;
-            let declared_chunks = py_int(&chunks).ok_or_else(publication_failed)?;
+            let declared_bytes = value_int(&bytes).ok_or_else(publication_failed)?;
+            let declared_chunks = value_int(&chunks).ok_or_else(publication_failed)?;
             // Python's exact floor division.
             let chunk = STREAM_CHUNK_BYTES as i128;
             if (i128::from(declared_bytes) + chunk - 1).div_euclid(chunk) != i128::from(declared_chunks) {
@@ -629,10 +629,10 @@ impl AuthorityStore {
             _ => return Err(publication_failed()),
         };
         // Python's `or` chain: each check only once the ones before it passed.
-        if py_int(&order).ok_or_else(publication_failed)? != ordinal
-            || py_int(&byte_count).ok_or_else(publication_failed)? != length
+        if value_int(&order).ok_or_else(publication_failed)? != ordinal
+            || value_int(&byte_count).ok_or_else(publication_failed)? != length
             || length > STREAM_CHUNK_BYTES as i64
-            || py_str(&chunk_sha256) != sha256_hex(&data)
+            || !text_is(&chunk_sha256, &sha256_hex(&data))
         {
             return Err(corrupt());
         }

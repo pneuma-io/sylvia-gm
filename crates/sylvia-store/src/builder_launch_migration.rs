@@ -9,12 +9,12 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{rejected, value_error, StoreError, StoreResult};
+use crate::json_text::json_int;
 use crate::sessions::{insert_builder_chat, read_messages, read_session, update_session_status};
 use std::path::{Path, PathBuf};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, WriterRole};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus};
 
 fn authority(kind: &'static str, message: &str) -> StoreError {
@@ -148,27 +148,9 @@ fn is_content_purpose(value: Option<&Json>) -> StoreResult<bool> {
     }
 }
 
-/// `int(value)` for a JSON value.
-fn python_int(value: &Json) -> StoreResult<i64> {
-    match value {
-        Json::Bool(flag) => Ok(i64::from(*flag)),
-        Json::Number(number) => {
-            if let Some(integer) = number.as_i64() {
-                return Ok(integer);
-            }
-            let float = number.as_f64().unwrap_or(f64::NAN);
-            if !float.is_finite() {
-                return Err(value_error("cannot convert float to integer"));
-            }
-            Ok(float.trunc() as i64)
-        }
-        Json::String(text) => sylvia_base::pystr::parse_int(text).map_err(|_| {
-            value_error(format!("invalid literal for int() with base 10: {}", sylvia_base::pystr::repr(text)))
-        }),
-        _ => Err(StoreError::Other(
-            "int() argument must be a string, a bytes-like object or a real number".into(),
-        )),
-    }
+/// A saved revision, which must be a JSON integer; a bool, a float or text is refused.
+fn revision_int(value: &Json) -> StoreResult<i64> {
+    json_int(value).ok_or_else(|| value_error("Saved construction revision is not an integer"))
 }
 
 fn is_link(map: &JsonMap) -> bool {
@@ -200,10 +182,8 @@ fn detach_legacy_chat(
     let link = messages.iter().find(|message| is_link(message.content()));
     let parent_id = match link.map(|link| link.content()) {
         Some(content)
-            if py_eq(
-                content.get("purpose").unwrap_or(&null),
-                launch_context.get("purpose").unwrap_or(&null),
-            ) && py_eq(content.get("campaign_id").unwrap_or(&null), &campaign) =>
+            if content.get("purpose").unwrap_or(&null) == launch_context.get("purpose").unwrap_or(&null)
+                && content.get("campaign_id").unwrap_or(&null) == &campaign =>
         {
             match content.get("parent_session_id") {
                 Some(Json::String(parent)) => parent.clone(),
@@ -288,21 +268,21 @@ fn detach_legacy_chat(
     let session_value = Json::String(session_id.to_owned());
     let active_matches = matches!(
         active,
-        Some(Json::Object(map)) if py_eq(map.get("child_session_id").unwrap_or(&null), &session_value)
+        Some(Json::Object(map)) if map.get("child_session_id").unwrap_or(&null) == &session_value
     );
     let mut remaining = Vec::new();
     for item in &retained {
         let Json::Object(map) = item else {
             return Err(StoreError::Other("a 'subflows' item has no attribute 'get'".into()));
         };
-        if !py_eq(map.get("child_session_id").unwrap_or(&null), &session_value) {
+        if map.get("child_session_id").unwrap_or(&null) != &session_value {
             remaining.push(item.clone());
         }
     }
     if !active_matches && remaining.len() == retained.len() {
         return Ok(());
     }
-    let revision = python_int(
+    let revision = revision_int(
         state
             .get("construction_revision")
             .ok_or_else(|| StoreError::Other("KeyError: 'construction_revision'".into()))?,
@@ -445,7 +425,7 @@ pub fn retain_legacy_workspace(
                 .ok()
                 .and_then(|bytes| String::from_utf8(bytes).ok())
                 .and_then(|text| sylvia_base::pyjson::loads(&text).ok());
-            if parsed.is_some_and(|parsed| py_eq(&parsed, &receipt)) {
+            if parsed.is_some_and(|parsed| parsed == receipt) {
                 return Ok(target);
             }
         }

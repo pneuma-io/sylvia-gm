@@ -6,14 +6,13 @@
 //! any one of them.
 
 use crate::error::{value_error, StoreResult};
-use crate::json_text::{bind_json, json_loads, session_payload};
+use crate::json_text::{bind_json, field, json_loads, json_string, optional_field, session_payload};
 use crate::rows::{first, named_rows, parse, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
 use sylvia_base::Json;
 use sylvia_domain::campaign_sequel::MAX_ADVENTURES;
-use sylvia_domain::pyops::{py_get_attr, py_item};
 use sylvia_domain::session::{CampaignPlan, CampaignPlanFields, PlanAcceptanceStatus, PlanValidationOutcome};
 
 /// One `campaign_plans` row, as `sqlite3.Row` gives it.
@@ -69,8 +68,8 @@ pub fn adventure_rows(connection: &Connection, campaign_id: &str) -> StoreResult
         let content = current.content()?;
         let revision = named.int("plan_revision");
         result.push(current);
-        let Some(Json::Object(metadata)) = py_get_attr(&content, "sequel")? else { break };
-        let previous_id = bind_json(py_item(&Json::Object(metadata.clone()), "previous_plan_id")?)?;
+        let Some(Json::Object(metadata)) = optional_field(&content, "sequel")? else { break };
+        let previous_id = bind_json(field(&Json::Object(metadata.clone()), "previous_plan_id")?)?;
         let previous = first_plan(
             connection,
             "SELECT * FROM campaign_plans WHERE plan_id = ? AND campaign_id = ?",
@@ -94,7 +93,7 @@ pub(crate) fn plan_from_row(row: &Named<'_>) -> StoreResult<CampaignPlan> {
         parsed if crate::json_text::dump(&parsed) != provenance_text => {
             return Err(value_error("Stored session JSON is not canonical"))
         }
-        Json::Array(items) => items.iter().map(crate::rows::json_str).collect(),
+        Json::Array(items) => items.iter().map(json_string).collect::<StoreResult<_>>()?,
         _ => return Err(value_error("Stored Campaign Plan provenance is not an array")),
     };
     Ok(CampaignPlan::new(CampaignPlanFields {
