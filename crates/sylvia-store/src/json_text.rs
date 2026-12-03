@@ -9,7 +9,6 @@ use crate::error::{value_error, StoreError, StoreResult};
 use rusqlite::types::Value;
 use sylvia_base::pyjson::{dumps, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::pyops::py_type_name;
 
 /// `_dump`: the canonical stored text (sorted keys, compact, UTF-8).
 pub(crate) fn dump(value: &Json) -> String {
@@ -79,7 +78,7 @@ pub(crate) fn bind_json(value: &Json) -> StoreResult<Value> {
         other => {
             return Err(StoreError::Other(format!(
                 "Error binding parameter 1: type '{}' is not supported",
-                py_type_name(other)
+                json_type(other)
             )))
         }
     })
@@ -113,5 +112,83 @@ pub(crate) fn session_payload(text: &str) -> StoreResult<JsonMap> {
     match parsed {
         Json::Object(map) => Ok(map),
         _ => Err(crate::error::value_error("Stored session message content is not an object")),
+    }
+}
+
+/// A stored JSON value that must be a string; any other value is a damaged record.
+pub(crate) fn json_string(value: &Json) -> StoreResult<String> {
+    value.as_str().map(str::to_owned).ok_or_else(|| StoreError::Other("Stored JSON value is not text".into()))
+}
+
+/// A JSON integer that fits in 64 bits; `None` for a bool, a float, text or anything else.
+pub(crate) fn json_int(value: &Json) -> Option<i64> {
+    match value {
+        Json::Number(number) => number.as_i64(),
+        _ => None,
+    }
+}
+
+/// `value[key]` of a stored JSON object; a missing member or a value that is not an object is a
+/// damaged record.
+pub(crate) fn field<'a>(value: &'a Json, key: &str) -> StoreResult<&'a Json> {
+    optional_field(value, key)?.ok_or_else(|| StoreError::Other(format!("Stored JSON has no {key}")))
+}
+
+/// `value.get(key)` of a stored JSON object; a value that is not an object is a damaged record.
+pub(crate) fn optional_field<'a>(value: &'a Json, key: &str) -> StoreResult<Option<&'a Json>> {
+    match value {
+        Json::Object(map) => Ok(map.get(key)),
+        other => Err(StoreError::Other(format!("Stored JSON {} is not an object", json_type(other)))),
+    }
+}
+
+/// A JSON value's type, for messages.
+pub(crate) fn json_type(value: &Json) -> &'static str {
+    match value {
+        Json::Null => "null",
+        Json::Bool(_) => "boolean",
+        Json::Number(_) => "number",
+        Json::String(_) => "string",
+        Json::Array(_) => "array",
+        Json::Object(_) => "object",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn json_integers_and_text_are_read_by_type() {
+        assert_eq!(json_int(&json!(8)), Some(8));
+        // Python's `int()` took a bool, a float and a numeric string; these are not integers.
+        for value in [json!(true), json!(8.0), json!(8.5), json!("8"), json!(null), json!([8])] {
+            assert_eq!(json_int(&value), None, "{value}");
+        }
+        assert_eq!(json_string(&json!("plan-1")).unwrap(), "plan-1");
+        // Python's `str()` gave "True", "None" and "5"; a stored identity is text or damaged.
+        for value in [json!(true), json!(null), json!(5), json!(["plan-1"])] {
+            assert!(json_string(&value).is_err(), "{value}");
+        }
+    }
+
+    #[test]
+    fn stored_json_members_are_read_from_objects() {
+        let record = json!({"plan_id": "plan-1", "empty": null});
+        assert_eq!(field(&record, "plan_id").unwrap(), &json!("plan-1"));
+        assert!(field(&record, "missing").is_err());
+        assert_eq!(optional_field(&record, "missing").unwrap(), None);
+        // Python's `.get` on a list or string raised `AttributeError`, an internal fault.
+        assert!(optional_field(&json!(["plan_id"]), "plan_id").is_err());
+        assert_eq!(json_type(&json!({})), "object");
+    }
+
+    #[test]
+    fn json_values_compare_as_json() {
+        // Python's `==`: `True == 1` and `1 == 1.0`. Stored values now compare by type.
+        assert_ne!(json!(true), json!(1));
+        assert_ne!(json!(1.0), json!(1));
+        assert_eq!(json!({"a": 1, "b": "x"}), json!({"b": "x", "a": 1}), "member order is ignored");
     }
 }

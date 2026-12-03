@@ -19,6 +19,7 @@ use crate::campaign_archive::{
     failure, limit, PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME,
 };
 use crate::error::{StoreError, StoreResult};
+use crate::json_text::json_string;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs::File;
@@ -28,7 +29,6 @@ use sylvia_base::pyjson::{self, HookPolicy};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::package_archive::zip_bounds::preflight_zip_directory_source;
 use sylvia_domain::package_archive::zipfile::{file_source, ReadError, ZipArchive, ZipError, ZipInfo};
-use sylvia_domain::pyops::py_eq;
 
 /// `STREAM_CHUNK_BYTES`.
 pub const STREAM_CHUNK_BYTES: usize = 65_536;
@@ -177,7 +177,7 @@ impl StagedCampaignArchive {
             let item = decode_json(&line[..line.len() - 1], "portable_export_invalid_authority_framing")?;
             let schema = || recovery_failure("portable_export_invalid_authority_schema", None);
             let Json::Object(mut item) = item else { return Err(schema()) };
-            if !item.get("table").is_some_and(|name| py_eq(name, &Json::from(table))) {
+            if !item.get("table").is_some_and(|name| name == &Json::from(table)) {
                 return Err(schema());
             }
             let Some(Json::Object(mut row)) = item.remove("row") else { return Err(schema()) };
@@ -226,7 +226,7 @@ impl StagedCampaignArchive {
         if !self
             .manifest
             .get("format_version")
-            .is_some_and(|version| py_eq(version, &Json::from(PRIVATE_FORMAT_VERSION)))
+            .is_some_and(|version| version == &Json::from(PRIVATE_FORMAT_VERSION))
         {
             return Ok(Vec::new());
         }
@@ -245,7 +245,7 @@ impl StagedCampaignArchive {
         let mut session_ids = HashSet::new();
         self.for_each_row("agent_sessions", |row| {
             let id = row.get("session_id").ok_or_else(|| uncaught("KeyError", "'session_id'"))?;
-            session_ids.insert(crate::rows::json_str(id));
+            session_ids.insert(json_string(id)?);
             Ok(())
         })?;
         crate::private_records::decode(&data, &session_ids)

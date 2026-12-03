@@ -6,44 +6,31 @@
 
 use crate::error::{value_error, StoreError, StoreResult};
 use crate::json_text::bind_json;
+use crate::json_text::{field, json_int, json_type, optional_field};
 use crate::plans::adventure_rows;
 use crate::rows::{named_rows, Named};
 use sylvia_base::Json;
 use sylvia_base::JsonMap;
-use sylvia_domain::pyops::py_type_name;
 
 pub use sylvia_domain::campaign_sequel::MAX_ADVENTURES;
 
-fn item<'a>(value: &'a Json, key: &str) -> StoreResult<&'a Json> {
-    Ok(sylvia_domain::pyops::py_item(value, key)?)
-}
-
-/// `value + 1` for a stored JSON number, with Python's `TypeError` for anything else.
+/// The next sequel number after a stored one, which must be a JSON integer.
 fn plus_one(value: &Json) -> StoreResult<Json> {
-    match value {
-        Json::Bool(flag) => Ok(Json::from(i64::from(*flag) + 1)),
-        Json::Number(number) => match (number.as_i64(), number.as_f64()) {
-            (Some(integer), _) => integer
-                .checked_add(1)
-                .map(Json::from)
-                .ok_or_else(|| StoreError::Other("integer result exceeds the supported 64-bit range".into())),
-            (None, Some(float)) => Ok(Json::from(float + 1.0)),
-            _ => Err(StoreError::Other("unsupported operand type(s) for +".into())),
-        },
-        other => Err(StoreError::Other(format!(
-            "unsupported operand type(s) for +: '{}' and 'int'",
-            py_type_name(other)
-        ))),
-    }
+    json_int(value)
+        .and_then(|number| number.checked_add(1))
+        .map(Json::from)
+        .ok_or_else(|| StoreError::Other("Stored sequel number is not an integer".into()))
 }
 
-/// `list(dict.fromkeys(items))`: first occurrences in order, by Python equality; an unhashable
-/// item is a `TypeError`.
+/// `list(dict.fromkeys(items))`: first occurrences in order. Items are scalars (the story
+/// boundaries); an array or object is a damaged record.
 pub fn unique(items: Vec<Json>) -> StoreResult<Vec<Json>> {
     let mut kept: Vec<Json> = Vec::new();
     for value in items {
-        sylvia_domain::pyops::py_require_hashable(&value)?;
-        if !kept.iter().any(|existing| sylvia_domain::pyops::py_eq(existing, &value)) {
+        if matches!(value, Json::Array(_) | Json::Object(_)) {
+            return Err(StoreError::Other(format!("Stored story boundary is an {}", json_type(&value))));
+        }
+        if !kept.iter().any(|existing| existing == &value) {
             kept.push(value);
         }
     }
@@ -57,127 +44,86 @@ pub fn verify_sequel(
     previous: &sylvia_domain::session::CampaignPlan,
 ) -> StoreResult<()> {
     use sylvia_domain::campaign_sequel::{digest, json_object, prepare_story, review_payload};
-    use sylvia_domain::pyops::{py_eq, py_get_attr, py_iter};
     let (f, p) = (plan.fields(), previous.fields());
     let content = Json::Object(plan.content().clone());
     let previous_content = Json::Object(previous.content().clone());
-    let metadata = Json::Object(json_object(item(&content, "sequel")?)?.clone());
-    let previous_story = Json::Object(json_object(item(&previous_content, "campaign_plan")?)?.clone());
+    let metadata = Json::Object(json_object(field(&content, "sequel")?)?.clone());
+    let previous_story = Json::Object(json_object(field(&previous_content, "campaign_plan")?)?.clone());
     let empty = Json::Object(JsonMap::new());
     let previous_metadata =
-        Json::Object(json_object(py_get_attr(&previous_content, "sequel")?.unwrap_or(&empty))?.clone());
-    let (basis, request) = (item(&metadata, "preview")?, item(&metadata, "request")?);
-    review_payload(item(request, "review")?)?;
+        Json::Object(json_object(optional_field(&previous_content, "sequel")?.unwrap_or(&empty))?.clone());
+    let (basis, request) = (field(&metadata, "preview")?, field(&metadata, "request")?);
+    review_payload(field(request, "review")?)?;
     let text = |value: &str| Json::from(value);
     let previous_number =
-        py_get_attr(py_get_attr(&previous_metadata, "preview")?.unwrap_or(&empty), "number")?
+        optional_field(optional_field(&previous_metadata, "preview")?.unwrap_or(&empty), "number")?
             .cloned()
             .unwrap_or_else(|| Json::from(1));
-    let differs = !py_eq(item(&metadata, "previous_plan_id")?, &text(&p.plan_id))
+    let differs = field(&metadata, "previous_plan_id")? != &text(&p.plan_id)
         || f.campaign_id != p.campaign_id
         || f.package_lock_id != p.package_lock_id
-        || !py_eq(item(basis, "previous_plan_sha256")?, &text(&p.content_sha256))
-        || !py_eq(item(basis, "previous_plan_id")?, &text(&p.plan_id))
-        || !py_eq(item(basis, "expected_revision")?, &Json::from(f.resulting_campaign_revision - 1))
-        || !py_eq(item(request, "expected_revision")?, item(basis, "expected_revision")?)
-        || !py_eq(item(request, "source_id")?, item(basis, "source_id")?)
-        || !py_eq(item(&metadata, "source_id")?, item(basis, "source_id")?)
-        || !py_eq(item(request, "session_id")?, &text(&f.source_session_id))
-        || !py_eq(item(basis, "session_id")?, &text(&f.source_session_id))
-        || !py_eq(item(basis, "campaign_id")?, &text(&f.campaign_id))
-        || !py_eq(item(basis, "number")?, &plus_one(&previous_number)?)
+        || field(basis, "previous_plan_sha256")? != &text(&p.content_sha256)
+        || field(basis, "previous_plan_id")? != &text(&p.plan_id)
+        || field(basis, "expected_revision")? != &Json::from(f.resulting_campaign_revision - 1)
+        || field(request, "expected_revision")? != field(basis, "expected_revision")?
+        || field(request, "source_id")? != field(basis, "source_id")?
+        || field(&metadata, "source_id")? != field(basis, "source_id")?
+        || field(request, "session_id")? != &text(&f.source_session_id)
+        || field(basis, "session_id")? != &text(&f.source_session_id)
+        || field(basis, "campaign_id")? != &text(&f.campaign_id)
+        || field(basis, "number")? != &plus_one(&previous_number)?
         || f.plan_revision != p.plan_revision + 1
-        || !py_eq(item(request, "preview_sha256")?, &text(&digest(basis)))
-        || !py_eq(&text(&digest(item(&metadata, "source_plan")?)), item(basis, "source_plan_sha256")?)
-        || !py_eq(
-            &text(&digest(item(&content, "campaign_plan_markdown")?)),
-            item(basis, "source_markdown_sha256")?,
-        )
-        || !py_eq(item(item(&metadata, "source_plan")?, "bindings")?, item(&previous_story, "bindings")?);
+        || field(request, "preview_sha256")? != &text(&digest(basis))
+        || &text(&digest(field(&metadata, "source_plan")?)) != field(basis, "source_plan_sha256")?
+        || &text(&digest(field(&content, "campaign_plan_markdown")?))
+            != field(basis, "source_markdown_sha256")?
+        || field(field(&metadata, "source_plan")?, "bindings")? != field(&previous_story, "bindings")?;
     if differs {
         return Err(value_error("Campaign sequel source or review identity is invalid"));
     }
     let mut identity = JsonMap::new();
     identity.insert("campaign".into(), text(&f.campaign_id));
-    identity.insert("operation".into(), item(request, "operation_id")?.clone());
+    identity.insert("operation".into(), field(request, "operation_id")?.clone());
     if f.plan_id != format!("campaign-sequel-{}", &digest(&Json::Object(identity))[..32]) {
         return Err(value_error("Campaign sequel request identity is invalid"));
     }
-    let number = match item(basis, "number")? {
+    let number = match field(basis, "number")? {
         Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or_default(),
         other => {
             return Err(StoreError::Other(format!(
                 "prepare_story needs an integer number, not {}",
-                py_type_name(other)
+                json_type(other)
             )))
         }
     };
-    let (prepared, mapping) = prepare_story(json_object(item(&metadata, "source_plan")?)?, number)?;
+    let (prepared, mapping) = prepare_story(json_object(field(&metadata, "source_plan")?)?, number)?;
     let mut expected = prepared.clone();
     let prepared_json = Json::Object(prepared);
-    let mut boundaries =
-        py_iter(py_get_attr(&previous_story, "boundaries")?.unwrap_or(&Json::Array(Vec::new())))?;
-    boundaries
-        .extend(py_iter(py_get_attr(&prepared_json, "boundaries")?.unwrap_or(&Json::Array(Vec::new())))?);
+    // Saved boundaries are a list; anything else can't be the reviewed preparation.
+    let changed = || value_error("Campaign sequel changed its reviewed preparation or identity mapping");
+    let boundaries_of = |story: &Json| -> StoreResult<Vec<Json>> {
+        match optional_field(story, "boundaries")? {
+            None => Ok(Vec::new()),
+            Some(Json::Array(items)) => Ok(items.clone()),
+            Some(_) => Err(changed()),
+        }
+    };
+    let mut boundaries = boundaries_of(&previous_story)?;
+    boundaries.extend(boundaries_of(&prepared_json)?);
     expected.insert("boundaries".into(), Json::Array(unique(boundaries)?));
-    let identity_mapping = python_dict(item(&metadata, "identity_mapping")?)?;
-    if digest(&Json::Object(expected)) != digest(item(&content, "campaign_plan")?)
-        || identity_mapping.is_none_or(|stored| !py_eq(&Json::Object(stored), &Json::Object(mapping)))
+    let identity_mapping = identity_mapping(field(&metadata, "identity_mapping")?);
+    if digest(&Json::Object(expected)) != digest(field(&content, "campaign_plan")?)
+        || identity_mapping.is_none_or(|stored| Json::Object(stored) != Json::Object(mapping))
     {
-        return Err(value_error("Campaign sequel changed its reviewed preparation or identity mapping"));
+        return Err(changed());
     }
     Ok(())
 }
 
-/// `dict(value)` of a stored JSON value: an object as it is, or a list of key-value pairs (a
-/// two-item list, or a two-character string); anything else fails as Python's `dict()` does.
-/// A key that is not text cannot equal a stored mapping's key, so it is kept apart.
-fn python_dict(value: &Json) -> StoreResult<Option<JsonMap>> {
-    let items = match value {
-        Json::Object(map) => return Ok(Some(map.clone())),
-        Json::Array(items) => items,
-        other => return Err(StoreError::Other(format!("'{}' object is not iterable", py_type_name(other)))),
-    };
-    let mut map = JsonMap::new();
-    let mut comparable = true;
-    for (index, element) in items.iter().enumerate() {
-        let (key, entry) = match element {
-            Json::Array(pair) if pair.len() == 2 => (pair[0].clone(), pair[1].clone()),
-            Json::String(text) if text.chars().count() == 2 => {
-                let mut chars = text.chars();
-                (
-                    Json::from(chars.next().unwrap_or_default().to_string()),
-                    Json::from(chars.next().unwrap_or_default().to_string()),
-                )
-            }
-            Json::Array(pair) => {
-                return Err(value_error(format!(
-                    "dictionary update sequence element #{index} has length {}; 2 is required",
-                    pair.len()
-                )))
-            }
-            Json::String(text) => {
-                return Err(value_error(format!(
-                    "dictionary update sequence element #{index} has length {}; 2 is required",
-                    text.chars().count()
-                )))
-            }
-            other => {
-                return Err(StoreError::Other(format!(
-                    "cannot convert dictionary update sequence element #{index} to a sequence ({})",
-                    py_type_name(other)
-                )))
-            }
-        };
-        sylvia_domain::pyops::py_require_hashable(&key)?;
-        match key {
-            Json::String(key) => {
-                map.insert(key, entry);
-            }
-            _ => comparable = false,
-        }
-    }
-    Ok(comparable.then_some(map))
+/// A stored identity mapping, which must be a JSON object; anything else can't match the
+/// mapping the review prepared.
+fn identity_mapping(value: &Json) -> Option<JsonMap> {
+    value.as_object().cloned()
 }
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
@@ -220,7 +166,7 @@ impl crate::authority_store::AuthorityStore {
         let mut response = JsonMap::new();
         response.insert("action_id".into(), Json::from(row.text("action_id")?));
         response.insert("turn_id".into(), Json::from(row.text("turn_id")?));
-        response.insert("origin".into(), item(&payload, "origin")?.clone());
+        response.insert("origin".into(), field(&payload, "origin")?.clone());
         Ok(Some(sylvia_domain::authority::owned_payload(&Json::Object(response))?))
     }
 
@@ -235,12 +181,11 @@ impl crate::authority_store::AuthorityStore {
     ) -> StoreResult<sylvia_domain::session::CampaignPlan> {
         use sylvia_domain::authority::WriterRole;
         use sylvia_domain::campaign_sequel::{digest, json_object};
-        use sylvia_domain::pyops::py_eq;
         use sylvia_domain::session::{SessionMessageKind, SessionStatus};
         let fields = plan.fields();
         let content = Json::Object(plan.content().clone());
-        let metadata = Json::Object(json_object(item(&content, "sequel")?)?.clone());
-        let (basis, request) = (item(&metadata, "preview")?, item(&metadata, "request")?);
+        let metadata = Json::Object(json_object(field(&content, "sequel")?)?.clone());
+        let (basis, request) = (field(&metadata, "preview")?, field(&metadata, "request")?);
         self.in_immediate(|connection| {
             if let Some(existing) = crate::plans::read_plan(connection, &fields.plan_id)? {
                 if existing.fields().payload_sha256 != fields.payload_sha256 {
@@ -265,7 +210,7 @@ impl crate::authority_store::AuthorityStore {
             if campaign.text("writer")? != WriterRole::Dm.as_str() {
                 return Err(coded("WrongWriter", "Only a campaign in play can receive an adventure"));
             }
-            if !py_eq(&Json::from(campaign.int("revision")?), item(basis, "expected_revision")?) {
+            if &Json::from(campaign.int("revision")?) != field(basis, "expected_revision")? {
                 return Err(coded("StaleRevision", "Campaign changed; review the adventure again"));
             }
             if campaign.optional_text("current_lock_id")?.as_deref() != Some(fields.package_lock_id.as_str())
@@ -274,12 +219,10 @@ impl crate::authority_store::AuthorityStore {
             }
             let rows = adventure_rows(connection, &fields.campaign_id)?;
             let last = match rows.last() {
-                Some(last) if py_eq(&Json::from(last.plan_id()?), item(&metadata, "previous_plan_id")?) => {
-                    last
-                }
+                Some(last) if &Json::from(last.plan_id()?) == field(&metadata, "previous_plan_id")? => last,
                 _ => return Err(coded("StaleRevision", "The accepted adventure changed; review again")),
             };
-            if !py_eq(&Json::from(rows.len() as i64 + 1), item(basis, "number")?) {
+            if (&Json::from(rows.len() as i64 + 1)) != field(basis, "number")? {
                 return Err(coded("StaleRevision", "The adventure sequence changed; review again"));
             }
             let previous = crate::plans::plan_from_row(&last.named())?;
@@ -306,7 +249,7 @@ impl crate::authority_store::AuthorityStore {
                 [session.session_id()],
                 |row| row.get(0),
             )?;
-            if !py_eq(&Json::from(sequence), item(basis, "latest_message_sequence")?) {
+            if &Json::from(sequence) != field(basis, "latest_message_sequence")? {
                 return Err(coded(
                     "StaleRevision",
                     "Campaign narration changed; review its ending and future again",
@@ -359,7 +302,7 @@ impl crate::authority_store::AuthorityStore {
                     fields.payload_sha256
                 ],
             )?;
-            let expected_revision = bind_json(item(basis, "expected_revision")?)?;
+            let expected_revision = bind_json(field(basis, "expected_revision")?)?;
             let updated = connection.execute(
                 "UPDATE campaigns SET revision = ? WHERE campaign_id = ? AND revision = ? \
                  AND lifecycle = 'active' AND writer = 'dm' AND current_lock_id = ?",

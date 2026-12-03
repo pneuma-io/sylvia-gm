@@ -195,6 +195,8 @@ fn retain_legacy_workspace_matches_python_on_every_case() {
         let (campaign_id, session_id) =
             (case["campaign_id"].as_str().unwrap(), case["session_id"].as_str().unwrap());
         for (attempt, expected) in case["outcomes"].as_array().unwrap().iter().enumerate() {
+            let expected =
+                &common::intended("legacy_builder_store", name).unwrap_or_else(|| expected.clone());
             let result = retain_legacy_workspace(&root, campaign_id, session_id).map(|path| {
                 Json::String(
                     path.strip_prefix(sylvia_store_resolve(&root))

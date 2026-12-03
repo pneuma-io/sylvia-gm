@@ -12,10 +12,9 @@
 
 use crate::campaigns::{handoff_from_row, read_lock_record, session_from_row};
 use crate::error::{schema_identity, StoreError, StoreResult};
-use crate::json_text::{dump, load_payload};
+use crate::json_text::{dump, field, load_payload};
 use crate::plans::plan_from_row;
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use crate::sessions::{message_from_row, read_builder_chats};
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -27,7 +26,6 @@ use sylvia_domain::model_capability::model_guidance_payload_sha256;
 use sylvia_domain::package_library::{
     CandidateStatus, PackageCandidate, PackageLockAvailability, PackageLockRecord,
 };
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::{
     builder_dm_handoff_payload_sha256, campaign_plan_payload_sha256, BuilderDMHandoff,
     BuilderDMHandoffRequest, CampaignPlan, CampaignPlanRequest, SessionMessage, SessionMessageKind,
@@ -148,8 +146,8 @@ pub(crate) fn verify_session_identities(connection: &Connection) -> StoreResult<
         named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?
             .1
             .iter()
-            .map(|row| py_str(&row[0]))
-            .collect();
+            .map(|row| stored_text(&row[0]))
+            .collect::<StoreResult<_>>()?;
     if !present.iter().any(|name| name == "agent_sessions") {
         return Ok(());
     }
@@ -235,7 +233,7 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
             expected.insert("safe_payload".into(), Json::Object(payload.clone()));
             let mut expected = owned_payload(&Json::Object(expected))?;
             let content = Json::Object(message.content().clone());
-            if !py_eq(&content, &Json::Object(expected.clone())) && event_type == "tool_call" {
+            if content != Json::Object(expected.clone()) && event_type == "tool_call" {
                 let identity: Vec<Option<&str>> = ["package_id", "package_version", "package_sha256"]
                     .iter()
                     .map(|key| payload.get(*key).and_then(Json::as_str))
@@ -252,7 +250,7 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                     }
                 }
             }
-            if !py_eq(&content, &Json::Object(expected)) {
+            if content != Json::Object(expected) {
                 return invalid();
             }
         }
@@ -290,8 +288,8 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
         named_rows(connection, "SELECT campaign_id FROM campaigns ORDER BY campaign_id", &[])?
             .1
             .iter()
-            .map(|row| py_str(&row[0]))
-            .collect();
+            .map(|row| stored_text(&row[0]))
+            .collect::<StoreResult<_>>()?;
     for campaign_id in &campaign_ids {
         let mut plan_columns = Vec::new();
         let plan_rows = rows(
@@ -396,15 +394,13 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                 return invalid();
             }
             if let Some(Json::Object(sequel)) = sequel {
-                let previous_id = sequel
-                    .get("previous_plan_id")
-                    .map_or_else(|| "None".to_owned(), sylvia_domain::pyops::py_str);
-                let Some(previous) = plans.get(&previous_id) else { return invalid() };
+                let previous_id = sequel.get("previous_plan_id").and_then(Json::as_str);
+                let Some(previous) = previous_id.and_then(|id| plans.get(id)) else { return invalid() };
                 crate::sequel::verify_sequel(&plan, previous)?;
                 // The adoption evidence: the Plan's first provenance message, written right after
                 // the reviewed preview's last message.
                 let sequel_json = Json::Object(sequel.clone());
-                let request = sylvia_domain::pyops::py_item(&sequel_json, "request")?;
+                let request = field(&sequel_json, "request")?;
                 let mut adoption = JsonMap::new();
                 adoption.insert("kind".into(), "campaign_sequel_adoption".into());
                 adoption.insert("plan_id".into(), f.plan_id.clone().into());
@@ -415,8 +411,8 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                     .first()
                     .and_then(|id| source_messages.get(id.as_str()))
                     .ok_or(Flow::Invalid)?;
-                let preview = sylvia_domain::pyops::py_item(&sequel_json, "preview")?;
-                let latest = sylvia_domain::pyops::py_item(preview, "latest_message_sequence")?;
+                let preview = field(&sequel_json, "preview")?;
+                let latest = field(preview, "latest_message_sequence")?;
                 let after_latest = match latest {
                     Json::Number(number) if number.is_i64() => {
                         Json::from(number.as_i64().unwrap_or_default() + 1)
@@ -425,8 +421,8 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
                     Json::Number(number) => Json::from(number.as_f64().unwrap_or_default() + 1.0),
                     _ => return invalid(),
                 };
-                if !py_eq(&Json::Object(evidence.content().clone()), &Json::Object(adoption))
-                    || !py_eq(&Json::from(evidence.sequence()), &after_latest)
+                if Json::Object(evidence.content().clone()) != Json::Object(adoption)
+                    || evidence.sequence() != after_latest
                 {
                     return invalid();
                 }
@@ -455,8 +451,8 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
             )?;
             if expected_payload != f.payload_sha256
                 || f.resulting_campaign_revision < f.plan_revision
-                || revision.is_none_or(|(_, row)| py_str(&row[0]) != f.plan_id)
-                || lock.is_none_or(|(_, row)| py_str(&row[0]) != f.campaign_id)
+                || revision.is_none_or(|(_, row)| !text_is(&row[0], &f.plan_id))
+                || lock.is_none_or(|(_, row)| !text_is(&row[0], &f.campaign_id))
             {
                 return invalid();
             }
@@ -550,10 +546,10 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
             return invalid();
         }
         let Some(campaign) = &campaign else { return invalid() };
-        if py_int(campaign.get("revision")?).ok_or(Flow::Invalid)? < h.resulting_campaign_revision
+        if value_int(campaign.get("revision")?).ok_or(Flow::Invalid)? < h.resulting_campaign_revision
             || !crate::packages::lock_is_ancestor(connection, &h.campaign_id, &h.package_lock_id)?
-            || turn.is_none_or(|(_, row)| py_str(&row[0]) != "completed")
-            || revision.is_none_or(|(_, row)| py_str(&row[0]) != h.handoff_id)
+            || turn.is_none_or(|(_, row)| !text_is(&row[0], "completed"))
+            || revision.is_none_or(|(_, row)| !text_is(&row[0], &h.handoff_id))
         {
             return invalid();
         }

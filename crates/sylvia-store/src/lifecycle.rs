@@ -11,8 +11,7 @@ use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, StoreError, StoreResult};
 use crate::guided_start::{insert_campaign_operation, NewOperation};
 use crate::packages::has_only_draft_lifecycle_history;
-use crate::pytext::py_str;
-use crate::rows::{named_rows, parse, Named};
+use crate::rows::{named_rows, parse, stored_text, Named};
 use crate::sessions::{restore_stopped_session, update_session_status};
 use crate::stored_construction::OperationResult;
 use rusqlite::types::Value;
@@ -128,7 +127,7 @@ fn stopped_session(
         }
         return Ok(None);
     };
-    let session_id = py_str(&row[0]);
+    let session_id = stored_text(&row[0])?;
     if required_id != Some(session_id.as_str()) {
         return Err(rejected("Designated campaign session is not exact"));
     }
@@ -140,16 +139,16 @@ fn stopped_session(
     )?
     .1;
     for row in running {
-        update_session_status(connection, &py_str(&row[0]), SessionStatus::Stopped)?;
+        update_session_status(connection, &stored_text(&row[0])?, SessionStatus::Stopped)?;
     }
     Ok(Some(session_id))
 }
 
 /// `None if value is None else str(value)`.
-fn optional_text(value: &Value) -> Option<String> {
+fn optional_text(value: &Value) -> StoreResult<Option<String>> {
     match value {
-        Value::Null => None,
-        other => Some(py_str(other)),
+        Value::Null => Ok(None),
+        other => stored_text(other).map(Some),
     }
 }
 
@@ -269,7 +268,7 @@ impl AuthorityStore {
                     session_id =
                         stopped_session(connection, campaign_id, writer, commit.designated_session_id)?;
                 } else {
-                    session_id = optional_text(state.get("designated_session_id")?);
+                    session_id = optional_text(state.get("designated_session_id")?)?;
                 }
                 to_lifecycle = if archive { LifecycleState::Archived } else { LifecycleState::Tombstoned };
                 to_writer = WriterRole::None;
@@ -295,8 +294,8 @@ impl AuthorityStore {
                             return Err(rejected("Archived campaign has no restorable writer authority"));
                         }
                         to_lifecycle = LifecycleState::Active;
-                        to_writer = writer_of(&py_str(retained))?;
-                        session_id = optional_text(state.get("designated_session_id")?);
+                        to_writer = writer_of(&stored_text(retained)?)?;
+                        session_id = optional_text(state.get("designated_session_id")?)?;
                         if commit.designated_session_id != session_id.as_deref() {
                             return Err(rejected(
                                 "Restore designated session does not match archived campaign",
@@ -309,9 +308,9 @@ impl AuthorityStore {
                         if *prior == Value::Null || *prior_writer == Value::Null {
                             return Err(rejected("Tombstoned campaign has no restorable prior state"));
                         }
-                        to_lifecycle = lifecycle_of(&py_str(prior))?;
-                        to_writer = writer_of(&py_str(prior_writer))?;
-                        session_id = optional_text(state.get("tombstone_prior_session_id")?);
+                        to_lifecycle = lifecycle_of(&stored_text(prior)?)?;
+                        to_writer = writer_of(&stored_text(prior_writer)?)?;
+                        session_id = optional_text(state.get("tombstone_prior_session_id")?)?;
                         connection.execute(
                             "UPDATE campaign_lifecycle_state SET tombstone_prior_lifecycle = NULL, \
                              tombstone_prior_writer = NULL, tombstone_prior_session_id = NULL \
@@ -369,7 +368,8 @@ impl AuthorityStore {
         .1
         .into_iter()
         .next()
-        .map(|row| py_str(&row[0]));
+        .map(|row| stored_text(&row[0]))
+        .transpose()?;
         let current_lock = campaign.get("current_lock_id")?;
         let unbound = turn.is_none()
             && *current_lock == Value::Null
@@ -384,7 +384,7 @@ impl AuthorityStore {
         result.insert("writer".into(), to_writer.as_str().into());
         result.insert("resulting_revision".into(), resulting_revision.into());
         result.insert("session_id".into(), session_id.clone().map_or(Json::Null, Json::String));
-        let lock_id = (!unbound).then(|| py_str(current_lock));
+        let lock_id = if unbound { None } else { Some(stored_text(current_lock)?) };
         insert_campaign_operation(
             connection,
             &NewOperation {

@@ -72,8 +72,10 @@ fn migration_provenance_is_validated_as_python_validates_it() {
                 None => json!({"error": format!("{error:?}")}),
             },
         };
-        if got != case["outcome"] {
-            failures.push(format!("{label}: Rust {got}, Python {}", case["outcome"]));
+        let want = common::intended("campaign_archive", case["name"].as_str().unwrap())
+            .unwrap_or_else(|| case["outcome"].clone());
+        if got != want {
+            failures.push(format!("{label}: Rust {got}, expected {want}"));
         }
     }
     assert!(failures.is_empty(), "{} cases differ:\n{}", failures.len(), failures.join("\n"));

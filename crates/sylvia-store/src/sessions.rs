@@ -15,10 +15,9 @@
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::session_from_row;
 use crate::error::{rejected, value_error, StoreError, StoreResult};
-use crate::json_text::{dump, session_payload};
+use crate::json_text::{dump, field, json_string, session_payload};
 use crate::plans::{plan_from_row, read_plan};
-use crate::pytext::py_eq;
-use crate::rows::{first, named_rows, parse, require_active_campaign, Named};
+use crate::rows::{first, named_rows, parse, require_active_campaign, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -159,7 +158,7 @@ pub(crate) fn append_message(
     )? {
         let captured = message_from_row(&Named { columns: &columns, values })?;
         if captured.kind() != kind
-            || !py_eq(&Json::Object(captured.content().clone()), &Json::Object(content.clone()))
+            || Json::Object(captured.content().clone()) != Json::Object(content.clone())
             || captured.canonical_sequence() != canonical_sequence
         {
             return Err(authority("IdempotencyConflict", "Agent message identity payload does not match"));
@@ -915,7 +914,7 @@ fn optional_int(
     values: &[&dyn rusqlite::ToSql],
 ) -> StoreResult<Option<i64>> {
     let value: Value = connection.query_row(query, values, |row| row.get(0))?;
-    Ok(crate::pytext::py_int(&value))
+    Ok(value_int(&value))
 }
 
 /// `sqlite_session.read_activity_basis`: only the selected accepted input and its terminal
@@ -953,10 +952,9 @@ fn read_activity_basis(
     .next();
     let selected = match (attempt_id, &accepted) {
         (Some(attempt), _) => Some(attempt.to_owned()),
-        (None, Some(message)) => Some(sylvia_domain::pyops::py_str(sylvia_domain::pyops::py_item(
-            &Json::Object(message.content().clone()),
-            "attempt_id",
-        )?)),
+        (None, Some(message)) => {
+            Some(json_string(field(&Json::Object(message.content().clone()), "attempt_id")?)?)
+        }
         (None, None) => None,
     };
     let terminal = match &selected {

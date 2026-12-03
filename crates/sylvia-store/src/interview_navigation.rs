@@ -10,13 +10,13 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{StoreError, StoreResult};
-use crate::rows::{named_rows, Named};
+use crate::json_text::json_string;
+use crate::rows::{named_rows, value_int, Named};
 use crate::sessions::{append_message, insert_builder_chat, message_from_row, read_messages, read_session};
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, GuidedCreationSubflow, WriterRole};
-use sylvia_domain::pyops::{py_eq, py_str};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
@@ -90,7 +90,7 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
             let same = replay
                 .content()
                 .get("navigation_request")
-                .is_some_and(|saved| py_eq(saved, &Json::Object(navigation_request.clone())));
+                .is_some_and(|saved| saved == &Json::Object(navigation_request.clone()));
             if !same {
                 return Err(coded(
                     "IdempotencyConflict",
@@ -116,9 +116,9 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
         None => {
             let state = interview_state(&messages);
             if state.get("phase") != Some(&Json::from("draft"))
-                || !state.get("construction_revision").is_some_and(|revision| {
-                    py_eq(revision, &Json::from(request.expected_construction_revision))
-                })
+                || !state
+                    .get("construction_revision")
+                    .is_some_and(|revision| revision == &Json::from(request.expected_construction_revision))
                 || !state.get("active_subflow").is_none_or(Json::is_null)
             {
                 return Err(coded(
@@ -191,7 +191,7 @@ fn navigate(connection: &Connection, request: &NavigateDraft<'_>) -> StoreResult
         builder_session_id: request.builder_session_id.to_owned(),
         current_step: request.target_step.to_owned(),
         construction_revision: revision,
-        resulting_revision: crate::pytext::py_int(&resulting_revision).unwrap_or_default(),
+        resulting_revision: value_int(&resulting_revision).unwrap_or_default(),
         answer_message_id: None,
     })
 }
@@ -246,7 +246,7 @@ fn launch_from_interview(
         let same = replay
             .content()
             .get("launch_request")
-            .is_some_and(|saved| py_eq(saved, &Json::Object(launch_request.clone())));
+            .is_some_and(|saved| saved == &Json::Object(launch_request.clone()));
         if !same {
             return Err(coded("IdempotencyConflict", "Builder launch identity payload does not match"));
         }
@@ -260,7 +260,7 @@ fn launch_from_interview(
             || current.get("current_step") != Some(&Json::from(launch.expected_step))
             || !current
                 .get("construction_revision")
-                .is_some_and(|revision| py_eq(revision, &Json::from(launch.expected_construction_revision)))
+                .is_some_and(|revision| revision == &Json::from(launch.expected_construction_revision))
             || !current.get("active_subflow").is_none_or(Json::is_null)
         {
             return Err(coded("StaleRevision", "Campaign Interview cannot open this Builder chat"));
@@ -268,11 +268,12 @@ fn launch_from_interview(
         let mut selections = JsonMap::new();
         if let Some(Json::Object(answers)) = current.get("answers") {
             for (step, message_id) in answers {
-                let wanted = py_str(message_id);
+                let wanted = message_id.as_str();
                 // `{message.message_id: message ...}`: the last message with that identity.
-                let message = messages.iter().rev().find(|message| message.message_id() == wanted);
+                let message = messages.iter().rev().find(|message| Some(message.message_id()) == wanted);
                 if let Some(message) = message.filter(|message| message.kind() == SessionMessageKind::User) {
-                    let text = message.content().get("text").map(py_str).unwrap_or_default();
+                    let text =
+                        message.content().get("text").map(json_string).transpose()?.unwrap_or_default();
                     let value = message
                         .content()
                         .get("interview_value")
@@ -333,7 +334,10 @@ fn launch_from_interview(
                         "role",
                         if message.kind() == SessionMessageKind::User { "user" } else { "assistant" }.into(),
                     ),
-                    ("content", message.content().get("text").map(py_str).unwrap_or_default().into()),
+                    (
+                        "content",
+                        message.content().get("text").and_then(Json::as_str).unwrap_or_default().into(),
+                    ),
                 ]))
             })
             .collect();

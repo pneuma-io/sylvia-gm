@@ -16,10 +16,10 @@
 use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_lock_record;
 use crate::error::{schema_identity, StoreError, StoreResult};
-use crate::json_text::{dump, load_payload};
+use crate::json_text::{dump, json_string, load_payload};
 use crate::packages::primary_manifest_for_lock;
 use crate::plans::read_plan;
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, text_is, Named};
 use crate::sessions::{append_message, insert_session, read_handoff, read_messages, read_session};
 use rusqlite::params;
 use rusqlite::types::Value;
@@ -110,7 +110,7 @@ impl AuthorityStore {
                 else {
                     return Err(schema_identity("Guided Campaign start replay is incomplete"));
                 };
-                if crate::pytext::py_str(&turn[0]) != "open" {
+                if !text_is(&turn[0], "open") {
                     return Err(schema_identity("Guided Campaign start replay is incomplete"));
                 }
                 let construction = Named { columns: &construction_columns, values: construction };
@@ -150,7 +150,7 @@ impl AuthorityStore {
             let confirmation_payload =
                 load_payload(&Named { columns: &confirmation_columns, values: confirmation }.text("semantic_payload_json")?)?;
             let builder_session_id = match confirmation_payload.get("builder_session").and_then(|b| b.get("session_id")) {
-                Some(value) => crate::rows::json_str(value),
+                Some(value) => json_string(value)?,
                 None => return Err(StoreError::Other("'builder_session'".into())),
             };
             let builder = read_session(connection, &builder_session_id)?;

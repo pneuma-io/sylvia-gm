@@ -18,8 +18,7 @@
 use crate::campaigns::{current_lock_record, current_package_ids};
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::json_text::{dump, load_json};
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, text_is, value_int, value_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::Json;
@@ -38,15 +37,15 @@ fn invalid() -> StoreError {
 }
 
 fn int(value: &Value) -> StoreResult<i64> {
-    py_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
+    value_int(value).ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))
 }
 
 fn tables(connection: &Connection) -> StoreResult<Vec<String>> {
-    Ok(named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?
+    named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?
         .1
         .iter()
-        .map(|row| py_str(&row[0]))
-        .collect())
+        .map(|row| stored_text(&row[0]))
+        .collect::<StoreResult<_>>()
 }
 
 fn exists(connection: &Connection, query: &str, value: &str) -> StoreResult<bool> {
@@ -283,10 +282,10 @@ fn verify_state_ownership(connection: &Connection) -> StoreResult<()> {
     )?
     .1;
     for row in owners {
-        let (campaign_id, namespace) = (py_str(&row[0]), py_str(&row[1]));
+        let (campaign_id, namespace) = (stored_text(&row[0])?, stored_text(&row[1])?);
         let owner = match &row[2] {
             Value::Null => None,
-            value => Some(py_str(value)),
+            value => Some(stored_text(value)?),
         };
         let package_ids = current_package_ids(connection, &campaign_id)?;
         if !owner_matches_package_lock(package_ids.iter().map(String::as_str), &namespace, owner.as_deref()) {
@@ -303,7 +302,7 @@ fn verify_state_ownership(connection: &Connection) -> StoreResult<()> {
             &[&campaign_id, &namespace],
         )?
         .1;
-        if writers.iter().any(|writer| Some(py_str(&writer[0])) != owner) {
+        if writers.iter().any(|writer| value_text(&writer[0]) != owner.as_deref()) {
             return Err(schema_identity("Campaign state namespace owner conflicts with mutation history"));
         }
     }
@@ -338,7 +337,7 @@ pub(crate) fn read_lock(connection: &Connection, campaign_id: &str) -> StoreResu
         )
         .optional()?;
     if let Some((Value::Null, hash)) = &row {
-        if py_str(hash) == UNBOUND_CAMPAIGN_LOCK_HASH {
+        if text_is(hash, UNBOUND_CAMPAIGN_LOCK_HASH) {
             return Ok(PackageLock::new(Vec::new())?);
         }
     }
@@ -350,8 +349,8 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     let integrity: Vec<String> = named_rows(connection, "PRAGMA integrity_check", &[])?
         .1
         .iter()
-        .map(|row| sylvia_base::pystr::casefold(&py_str(&row[0])))
-        .collect();
+        .map(|row| stored_text(&row[0]).map(|text| sylvia_base::pystr::casefold(&text)))
+        .collect::<StoreResult<_>>()?;
     if integrity != ["ok"] {
         return Err(invalid());
     }

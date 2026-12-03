@@ -9,8 +9,7 @@
 use crate::campaigns::parse_mapping;
 use crate::error::{value_error, StoreResult};
 use crate::participant_history::participant_data_history;
-use crate::pytext::py_str;
-use crate::rows::{named_rows, parse, Named};
+use crate::rows::{named_rows, parse, stored_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
@@ -21,7 +20,6 @@ use sylvia_domain::authority::{
     ParticipantValidationStatus,
 };
 use sylvia_domain::package_library::{canonical_json_bytes, manifest_from_record, PackageManifest};
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::schema_admission::validate_json_value;
 
 /// `_published_manifests`: every published manifest, parsed before any is checked.
@@ -35,7 +33,7 @@ fn published_manifests(connection: &Connection) -> StoreResult<Vec<PackageManife
     .1;
     rows.iter()
         .map(|row| {
-            let record = Json::Object(parse_mapping(&py_str(&row[0]))?);
+            let record = Json::Object(parse_mapping(&stored_text(&row[0])?)?);
             Ok(manifest_from_record(&record, None)?)
         })
         .collect()
@@ -99,7 +97,7 @@ fn declaration(
     content_sha256: Option<&str>,
     kind: &str,
 ) -> StoreResult<Option<(String, String, String)>> {
-    Ok(connection
+    connection
         .query_row(
             "SELECT schema_id, schema_sha256, schema_json FROM package_participant_artifacts \
              WHERE package_id = ? AND version = ? AND content_sha256 = ? AND kind = ?",
@@ -107,7 +105,10 @@ fn declaration(
             |row| Ok((row.get::<_, Value>(0)?, row.get::<_, Value>(1)?, row.get::<_, Value>(2)?)),
         )
         .optional()?
-        .map(|(id, sha256, schema)| (py_str(&id), py_str(&sha256), py_str(&schema))))
+        .map(|(id, sha256, schema)| {
+            StoreResult::Ok((stored_text(&id)?, stored_text(&sha256)?, stored_text(&schema)?))
+        })
+        .transpose()
 }
 
 /// `verify_f5_campaign_authority`.
@@ -373,7 +374,7 @@ fn verify_participants(
                 && participant.package_sha256() == adaptation.package_sha256()
                 && participant.schema_id() == adaptation.schema_id()
                 && participant.schema_sha256() == adaptation.schema_sha256()
-                && history.iter().any(|value| py_eq(&data, value));
+                && history.iter().any(|value| &data == value);
             if !matches {
                 return Err(value_error("Participant adaptation provenance does not match"));
             }

@@ -12,7 +12,7 @@ use rusqlite::Connection;
 use std::io::Read;
 use std::path::Path;
 use sylvia_base::Json;
-use sylvia_store::{continuity, migrations, plans, StoreError, StoreResult};
+use sylvia_store::{continuity, migrations, plans, StoreResult};
 
 fn gunzip(relative: &str) -> Vec<u8> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors").join(relative);
@@ -81,10 +81,6 @@ fn call(connection: &Connection, item: &Json) -> StoreResult<Json> {
     }
 }
 
-/// Python exceptions whose text the port reproduces; for SQLite's own errors only the class of
-/// failure (an internal fault) is compared.
-const UNCAUGHT_WITH_TEXT: [&str; 4] = ["KeyError", "AttributeError", "TypeError", "StopIteration"];
-
 fn check(label: &str, connection: &Connection, got: StoreResult<Json>, want: &Json) {
     let Some(kind) = want.get("error").and_then(Json::as_str) else {
         assert_eq!(
@@ -113,13 +109,10 @@ fn check(label: &str, connection: &Connection, got: StoreResult<Json>, want: &Js
             );
         }
         _ => {
+            // An uncaught exception (a `KeyError`, a `TypeError`, a SQLite error) is the owner's internal
+            // fault, whose reply text is fixed; only the class of failure is compared. The store reads
+            // stored values by type, so a damaged value's fault text is Sylvia's, not Python's (#628).
             assert!(error.rejection().is_none(), "{label}: Rust rejection {error:?}, Python {want}");
-            if UNCAUGHT_WITH_TEXT.contains(&kind) {
-                assert!(
-                    matches!(&error, StoreError::Other(text) if text == message),
-                    "{label}: {error:?}, Python {want}"
-                );
-            }
         }
     }
     // A failed write leaves the records written before it, in both.
@@ -147,6 +140,7 @@ fn every_plan_reader_case_matches_python() {
             case["calls"].as_array().unwrap().iter().zip(case["outcomes"].as_array().unwrap()).enumerate()
         {
             let label = format!("{name} #{index} {}", item["fn"]);
+            let want = &common::intended("plan_readers", &label).unwrap_or_else(|| want.clone());
             check(&label, &connection, call(&connection, item), want);
         }
     }

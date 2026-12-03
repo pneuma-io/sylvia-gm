@@ -69,7 +69,7 @@ fn damaged_profiles_open_as_python_opens_them() {
         if let Some(want) = case.get("f5") {
             failures.extend(f5_differs(name, &database, want));
         }
-        let want = &case["outcome"];
+        let want = &common::intended("stored_authority", name).unwrap_or_else(|| case["outcome"].clone());
         let failure = match (AuthorityStore::open_for_application_owner(&database, None), want.get("error")) {
             (Ok(mut store), None) => {
                 store.close();

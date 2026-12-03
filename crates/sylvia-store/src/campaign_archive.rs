@@ -9,9 +9,9 @@
 //! against Python's values.
 
 use crate::error::{StoreError, StoreResult};
+use crate::json_text::json_int;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::pyops::py_eq;
 
 /// `FORMAT_ID`.
 pub const FORMAT_ID: &str = "sylvia-gm-campaign-export";
@@ -690,13 +690,9 @@ fn has_fields(object: &JsonMap, fields: &[&str], ordered: bool) -> bool {
         && (!ordered || object.keys().zip(fields).all(|(key, field)| key == field))
 }
 
-/// `int(value)` of a value already compared equal to an integer (`True` and `1.0` among them).
+/// A value already compared equal to an integer.
 fn as_int(value: &Json) -> i64 {
-    match value {
-        Json::Bool(flag) => i64::from(*flag),
-        Json::Number(number) => number.as_i64().unwrap_or_else(|| number.as_f64().unwrap_or(-1.0) as i64),
-        _ => -1,
-    }
+    json_int(value).unwrap_or(-1)
 }
 
 /// `extension_names != sorted(extension_names) or len(extension_names) != len(set(...))`.
@@ -706,7 +702,7 @@ fn names_sorted_and_unique(names: &[&Json]) -> StoreResult<bool> {
     if names.len() < 2 {
         return Ok(true);
     }
-    let distinct = (0..names.len()).all(|i| (i + 1..names.len()).all(|j| !py_eq(names[i], names[j])));
+    let distinct = (0..names.len()).all(|i| (i + 1..names.len()).all(|j| names[i] != names[j]));
     if names.iter().all(|name| matches!(name, Json::String(_))) {
         let texts: Vec<&str> = names.iter().filter_map(|name| name.as_str()).collect();
         return Ok(texts.windows(2).all(|pair| pair[0] <= pair[1]) && distinct);
@@ -758,11 +754,7 @@ pub fn validate_migration_provenance(
     let Some(migrations) = objects(migrations, &SCHEMA_MIGRATION_FIELDS) else { return Err(invalid()) };
     let Some(extensions) = objects(extensions, &SCHEMA_EXTENSION_FIELDS) else { return Err(invalid()) };
     // `[item["version"] for item in migrations] != list(range(1, len(migrations) + 1))`.
-    if !migrations
-        .iter()
-        .enumerate()
-        .all(|(index, item)| py_eq(&item["version"], &Json::from(index as i64 + 1)))
-    {
+    if !migrations.iter().enumerate().all(|(index, item)| item["version"] == index as i64 + 1) {
         return Err(invalid());
     }
     if migrations

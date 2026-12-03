@@ -38,8 +38,9 @@ fn archives_validate_as_python_validates_them() {
                 None => json!({"fault": format!("{error:?}")}),
             },
         };
-        if got != case["verdict"] {
-            failures.push(format!("{name}: Rust {got}, Python {}", case["verdict"]));
+        let want = common::intended("archive_validation", name).unwrap_or_else(|| case["verdict"].clone());
+        if got != want {
+            failures.push(format!("{name}: Rust {got}, expected {want}"));
         }
     }
     assert_eq!(cases.len(), 85);

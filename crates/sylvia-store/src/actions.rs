@@ -15,8 +15,7 @@ use crate::authority_store::AuthorityStore;
 use crate::campaigns::current_package_ids;
 use crate::error::{rejected, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, load_json, load_payload};
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, require_active_campaign, Named};
+use crate::rows::{named_rows, require_active_campaign, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use sylvia_base::{Json, JsonMap};
@@ -90,21 +89,21 @@ pub struct IdempotencyHit {
 
 /// `Enum(str(value))`; Python raises `ValueError` for an unknown value.
 fn parse_enum<T>(value: &Value, parse: fn(&str) -> Option<T>, name: &str) -> StoreResult<T> {
-    let text = py_str(value);
+    let text = stored_text(value)?;
     parse(&text).ok_or_else(|| value_error(format!("'{text}' is not a valid {name}")))
 }
 
 fn int(value: &Value) -> StoreResult<i64> {
-    py_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
+    value_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
 }
 
 /// The receipt Python builds from an `actions` or `idempotency_records` row.
 fn receipt_from(campaign_id: &str, row: &[Value]) -> StoreResult<ActionReceipt> {
     Ok(ActionReceipt {
         campaign_id: campaign_id.to_owned(),
-        action_id: py_str(&row[0]),
+        action_id: stored_text(&row[0])?,
         status: parse_enum(&row[1], ActionStatus::parse, "ActionStatus")?,
-        result: load_payload(&py_str(&row[2]))?,
+        result: load_payload(&stored_text(&row[2])?)?,
         resulting_revision: int(&row[3])?,
     })
 }
@@ -140,7 +139,7 @@ pub(crate) fn package_uses_content_declarations(
     let Some(row) = row else {
         return Err(rejected("Action package is unavailable", "command_rejected"));
     };
-    let manifest = sylvia_base::pyjson::loads(&py_str(&row[0]))
+    let manifest = sylvia_base::pyjson::loads(&stored_text(&row[0])?)
         .map_err(|_| crate::error::schema_identity("Package manifest identity is invalid"))?;
     Ok(matches!(manifest.get("content_declarations"), Some(Json::String(_))))
 }
@@ -178,13 +177,13 @@ fn resolution_on(
     )? {
         let session = match &prior[5] {
             Value::Null => None,
-            value => Some(py_str(value)),
+            value => Some(stored_text(value)?),
         };
-        if py_str(&prior[0]) != command.action_id
-            || py_str(&prior[1]) != resolution.choice_id
-            || py_str(&prior[2]) != resolution.option_id
-            || py_str(&prior[3]) != digest
-            || py_str(&prior[4]) != descriptor_sha256
+        if !text_is(&prior[0], &command.action_id)
+            || !text_is(&prior[1], &resolution.choice_id)
+            || !text_is(&prior[2], &resolution.option_id)
+            || !text_is(&prior[3], &digest)
+            || !text_is(&prior[4], &descriptor_sha256)
             || session != choice.session_id
         {
             return Err(conflict("Mechanics choice resolution identity payload does not match"));
@@ -215,10 +214,7 @@ fn resolution_on(
         && stored.package_version == command.package_version
         && stored.package_sha256 == command.package_sha256
         && stored.tool_name == command.tool_name
-        && sylvia_domain::pyops::py_eq(
-            &Json::Object(stored.parameters.clone()),
-            &Json::Object(command.parameters.clone()),
-        )
+        && Json::Object(stored.parameters.clone()) == Json::Object(command.parameters.clone())
         && stored.payload_hash == command.payload_hash
         && stored.choice == resolution.expected_request
         && stored.prior_answers == resolution.prior_answers
@@ -236,8 +232,8 @@ fn resolution_on(
     )?
     .1
     .iter()
-    .map(|row| py_str(&row[0]))
-    .collect();
+    .map(|row| stored_text(&row[0]))
+    .collect::<StoreResult<_>>()?;
     let Some((first, rest)) = aliases.split_first() else {
         return Err(crate::error::schema_identity(
             "Stored mechanics choice reservation has no transport identity",
@@ -286,7 +282,7 @@ pub(crate) fn owner_for_mutation(
     if let Some(row) = existing {
         let recorded = match &row[0] {
             Value::Null => None,
-            value => Some(py_str(value)),
+            value => Some(stored_text(value)?),
         };
         let ids = current_package_ids(connection, command.campaign_id)?;
         if !owner_matches_package_lock(ids.iter().map(String::as_str), namespace, recorded.as_deref())
@@ -375,7 +371,7 @@ impl AuthorityStore {
              FROM idempotency_records WHERE campaign_id = ? AND idempotency_key = ?",
             &[&campaign_id, &command.idempotency_key],
         )? {
-            if py_str(&existing[0]) != command.payload_hash {
+            if !text_is(&existing[0], &command.payload_hash) {
                 return Err(coded(
                     "IdempotencyConflict",
                     "idempotency_conflict",
@@ -462,7 +458,7 @@ impl AuthorityStore {
                 dump(&parameters),
                 command.payload_hash,
                 dump(&result),
-                py_str(&campaign[3]),
+                stored_text(&campaign[3])?,
             ],
         )?;
         let mut sequence: i64 = connection.query_row(
@@ -524,7 +520,7 @@ impl AuthorityStore {
                 &[&campaign_id, &mutation.namespace, &mutation.key],
             )?;
             let before = match previous {
-                Some(row) => load_json(&py_str(&row[0]))?,
+                Some(row) => load_json(&stored_text(&row[0])?)?,
                 None => Json::Null,
             };
             connection.execute(
@@ -567,7 +563,7 @@ impl AuthorityStore {
             consequences.push(object(vec![
                 ("kind", "participant_updated".into()),
                 ("participant_id", mutation.participant_id.clone().into()),
-                ("before", Json::Object(load_payload(&py_str(&previous[0]))?)),
+                ("before", Json::Object(load_payload(&stored_text(&previous[0])?)?)),
                 ("after", Json::Object(mutation.data.clone())),
             ]));
             connection.execute(
@@ -730,7 +726,7 @@ impl AuthorityStore {
             "SELECT turn_id FROM turns WHERE campaign_id = ? AND status = 'open'",
             &[&campaign_id],
         )?;
-        Ok(row.map(|row| py_str(&row[0])))
+        row.map(|row| stored_text(&row[0])).transpose()
     }
 
     /// `complete_turn`.
@@ -774,7 +770,7 @@ impl AuthorityStore {
         else {
             return Err(rejected("TURN identity is unavailable", "command_rejected"));
         };
-        Ok(py_str(&row[0]) == TurnStatus::Completed.as_str())
+        Ok(text_is(&row[0], TurnStatus::Completed.as_str()))
     }
 
     /// `idempotency_hit`.
@@ -811,7 +807,7 @@ impl AuthorityStore {
             return Ok(None);
         };
         Ok(Some(IdempotencyHit {
-            payload_hash: py_str(&row[0]),
+            payload_hash: stored_text(&row[0])?,
             receipt: receipt_from(campaign_id, &row[1..])?,
         }))
     }

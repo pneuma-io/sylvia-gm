@@ -26,6 +26,7 @@ use crate::campaign_archive::{
     PRODUCT_ID, SOURCE_AUTHORITY_SCHEMA_VERSIONS, TABLES,
 };
 use crate::error::StoreError;
+use crate::json_text::json_int;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
@@ -35,7 +36,6 @@ use sylvia_domain::package_archive::zipfile::{ReadError, ZipArchive, ZipInfo, ZI
 use sylvia_domain::package_library::{
     canonical_json_bytes, manifest_from_record, resolve_package_graph, PackageGraphNode, PackageManifest,
 };
-use sylvia_domain::pyops::{py_eq, py_number_cmp, py_str};
 use sylvia_domain::state_ownership::owner_matches_package_lock;
 use unicode_normalization::UnicodeNormalization;
 
@@ -216,47 +216,38 @@ fn key(value: &Json) -> Checked<Key> {
     })
 }
 
-/// `a < b` for two unequal values, as Python orders them; anything it cannot order is its
-/// `TypeError`.
+/// `a < b` for two unequal values: text by text, arrays item by item, numbers by value. Values
+/// of different kinds are not ordered and are refused.
 fn less(a: &Json, b: &Json) -> Checked<bool> {
     match (a, b) {
         (Json::String(left), Json::String(right)) => Ok(left < right),
-        (Json::Array(left), Json::Array(right)) => tuple_less_equal(left, right).map(|le| le && !py_eq(a, b)),
-        _ => match py_number_cmp(a, b) {
-            Some(order) => Ok(order == std::cmp::Ordering::Less),
-            None => Err(Fail::Fault),
+        (Json::Array(left), Json::Array(right)) => tuple_less_equal(left, right).map(|le| le && a != b),
+        (Json::Number(left), Json::Number(right)) => match (left.as_i64(), right.as_i64()) {
+            (Some(left), Some(right)) => Ok(left < right),
+            _ => match (left.as_f64(), right.as_f64()) {
+                (Some(left), Some(right)) => {
+                    left.partial_cmp(&right).map(|order| order.is_lt()).ok_or(Fail::Fault)
+                }
+                _ => Err(Fail::Fault),
+            },
         },
+        _ => Err(Fail::Fault),
     }
 }
 
 /// `tuple(a) <= tuple(b)`: the first unequal items decide; with none, the shorter is smaller.
 fn tuple_less_equal(a: &[Json], b: &[Json]) -> Checked<bool> {
     for (left, right) in a.iter().zip(b) {
-        if !py_eq(left, right) {
+        if left != right {
             return less(left, right);
         }
     }
     Ok(a.len() <= b.len())
 }
 
-/// `int(value)` of a parsed JSON value.
+/// A JSON integer; a bool, a float or text is refused.
 fn int_of(value: &Json) -> Checked<i64> {
-    match value {
-        Json::Bool(flag) => Ok(i64::from(*flag)),
-        Json::Number(number) => number
-            .as_i64()
-            .or_else(|| {
-                number
-                    .as_f64()
-                    .filter(|float| float.is_finite() && float.abs() < 9.2e18)
-                    .map(|float| float.trunc() as i64)
-            })
-            .ok_or(Fail::Fault),
-        Json::String(text) => {
-            crate::pytext::py_int(&rusqlite::types::Value::Text(text.clone())).ok_or(Fail::Fault)
-        }
-        _ => Err(Fail::Fault),
-    }
+    json_int(value).ok_or(Fail::Fault)
 }
 
 /// `_decode_json(data, code)`: strict UTF-8 without a byte order mark, no duplicate members, no
@@ -425,8 +416,13 @@ fn validate_manifest_shape_and_bytes(manifest: &Json, encoded: &[u8], enforce: b
 /// `(str(row["package_id"]), str(row["version"]), str(row[sha_column]))`.
 type Identity = (String, String, String);
 
-fn package_identity(row: &JsonMap, sha_column: &str) -> Identity {
-    (py_str(&row["package_id"]), py_str(&row["version"]), py_str(&row[sha_column]))
+fn package_identity(row: &JsonMap, sha_column: &str) -> Checked<Identity> {
+    Ok((json_text(&row["package_id"])?, json_text(&row["version"])?, json_text(&row[sha_column])?))
+}
+
+/// A string member of an archive row; any other value is refused.
+fn json_text(value: &Json) -> Checked<String> {
+    value.as_str().map(str::to_owned).ok_or(Fail::Fault)
 }
 
 /// `_PackageSummary`.
@@ -698,7 +694,7 @@ fn manifest_relation_rows(manifest: &PackageManifest) -> Vec<(&'static str, Json
 /// `_record_manifest_summary(summary, row)`.
 fn record_manifest_summary(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     let graph_failure = || fail("portable_export_invalid_package_graph");
-    let canonical = py_str(&row["canonical_json"]);
+    let canonical = json_text(&row["canonical_json"])?;
     let decoded = match pyjson::loads_hooked(
         &canonical,
         HookPolicy { refuse_duplicates: true, refuse_constants: true },
@@ -725,7 +721,7 @@ fn record_manifest_summary(summary: &mut Summary, row: &JsonMap) -> Checked<()> 
         let (package_id, version, sha256) = manifest.identity();
         (package_id.to_owned(), version.to_owned(), sha256.to_owned())
     };
-    if summary.manifests.contains_key(&identity) || identity != package_identity(row, "content_sha256") {
+    if summary.manifests.contains_key(&identity) || identity != package_identity(row, "content_sha256")? {
         return Err(graph_failure());
     }
     for (table, expected_row) in manifest_relation_rows(&manifest) {
@@ -755,9 +751,13 @@ fn record_manifest_summary(summary: &mut Summary, row: &JsonMap) -> Checked<()> 
     Ok(())
 }
 
-/// `str(value)`, or `None` for `null`.
-fn optional_text(value: &Json) -> Option<String> {
-    (!value.is_null()).then(|| py_str(value))
+/// A string member, or `None` for `null`; any other value is refused.
+fn optional_text(value: &Json) -> Checked<Option<String>> {
+    if value.is_null() {
+        Ok(None)
+    } else {
+        json_text(value).map(Some)
+    }
 }
 
 /// `_record_authority_summary(summary, raw_line, expected_campaign_id=..., source_schema_version=...)`.
@@ -832,47 +832,47 @@ fn record_authority_summary(
     }
     if let Some(campaign_id) = materialized.get("campaign_id") {
         key(campaign_id)?;
-        if !py_eq(campaign_id, &Json::from(expected_campaign_id)) {
+        if campaign_id != &Json::from(expected_campaign_id) {
             return Err(fail("portable_export_invalid_authority_closure"));
         }
     }
     let field = |column: &str| &materialized[column];
-    let text = |column: &str| py_str(&materialized[column]);
+    let text = |column: &str| json_text(&materialized[column]);
     let mut parent_values: Vec<(&'static str, &Json)> = Vec::new();
     match table_name {
         "campaign_operations" => parent_values.push(("operations", field("operation_id"))),
         "turns" => parent_values.push(("turns", field("turn_id"))),
         "campaign_locks" => {
             parent_values.push(("locks", field("lock_id")));
-            let lock_id = text("lock_id");
+            let lock_id = text("lock_id")?;
             summary.closure_lock_ids.insert(lock_id.clone());
-            summary.lock_closure_sha256.insert(lock_id.clone(), text("closure_sha256"));
-            summary.lock_availability.insert(lock_id, text("availability"));
+            summary.lock_closure_sha256.insert(lock_id.clone(), text("closure_sha256")?);
+            summary.lock_availability.insert(lock_id, text("availability")?);
         }
         "actions" => {
             parent_values.push(("actions", field("action_id")));
-            summary.closure_action_ids.insert(text("action_id"));
+            summary.closure_action_ids.insert(text("action_id")?);
         }
         "package_activations" => parent_values.push(("activations", field("activation_id"))),
         "campaign_plans" => {
             parent_values.push(("plans", field("plan_id")));
-            summary.closure_plan_ids.insert(text("plan_id"));
+            summary.closure_plan_ids.insert(text("plan_id")?);
         }
         "builder_dm_handoffs" => {
             parent_values.push(("handoffs", field("handoff_id")));
-            summary.closure_handoff_ids.insert(text("handoff_id"));
+            summary.closure_handoff_ids.insert(text("handoff_id")?);
             summary
                 .handoff_package_bases
-                .push((text("package_lock_id"), optional_text(field("package_candidate_id"))));
+                .push((text("package_lock_id")?, optional_text(field("package_candidate_id"))?));
         }
         "agent_sessions" => {
             parent_values.push(("sessions", field("session_id")));
-            summary.closure_session_ids.insert(text("session_id"));
+            summary.closure_session_ids.insert(text("session_id")?);
         }
         "participants" => parent_values.push(("participants", field("participant_id"))),
         "package_candidates" => {
             parent_values.push(("candidates", field("candidate_id")));
-            summary.closure_candidate_ids.insert(text("candidate_id"));
+            summary.closure_candidate_ids.insert(text("candidate_id")?);
         }
         "package_staging" => parent_values.push(("installs", field("install_id"))),
         "canonical_events" => {
@@ -900,7 +900,7 @@ fn record_authority_summary(
     match table_name {
         "campaigns" => {
             summary.campaign_id = Some(field("campaign_id").clone());
-            summary.current_lock_id = optional_text(field("current_lock_id"));
+            summary.current_lock_id = optional_text(field("current_lock_id"))?;
             summary.campaign_revision = Some(int_of(field("revision"))?);
         }
         "campaign_revisions" => {
@@ -910,26 +910,26 @@ fn record_authority_summary(
         }
         "package_manifests" => record_manifest_summary(summary, &materialized)?,
         "campaign_package_memberships" => {
-            summary.roots.insert(package_identity(&materialized, "sha256"));
+            summary.roots.insert(package_identity(&materialized, "sha256")?);
         }
         "campaign_lock_memberships" => {
-            let identity = package_identity(&materialized, "content_sha256");
+            let identity = package_identity(&materialized, "content_sha256")?;
             summary.roots.insert(identity.clone());
-            let lock_id = text("lock_id");
-            summary.lock_memberships.entry(lock_id.clone()).or_default().push((identity, text("role")));
+            let lock_id = text("lock_id")?;
+            summary.lock_memberships.entry(lock_id.clone()).or_default().push((identity, text("role")?));
             let order = int_of(field("closure_order"))?;
             summary.lock_membership_orders.entry(lock_id).or_default().push(order);
         }
         "campaign_state_namespace_owners" => {
-            summary.namespace_owners.insert(text("namespace"), optional_text(field("owner_package_id")));
+            summary.namespace_owners.insert(text("namespace")?, optional_text(field("owner_package_id"))?);
         }
         "campaign_state" => {
-            summary.state_namespaces.insert(text("namespace"));
+            summary.state_namespaces.insert(text("namespace")?);
         }
         "package_candidate_memberships" => {
-            let identity = package_identity(&materialized, "content_sha256");
+            let identity = package_identity(&materialized, "content_sha256")?;
             summary.roots.insert(identity.clone());
-            let candidate_id = text("candidate_id");
+            let candidate_id = text("candidate_id")?;
             summary.candidate_memberships.entry(candidate_id.clone()).or_default().push(identity);
             let order = int_of(field("closure_order"))?;
             summary.candidate_membership_orders.entry(candidate_id).or_default().push(order);
@@ -949,31 +949,31 @@ fn record_authority_summary(
                 candidate_id.clone(),
                 (install_id.clone(), sha256_hex(report_json.as_bytes()), status.clone()),
             );
-            summary.candidate_closure_sha256.insert(candidate_id.clone(), text("closure_sha256"));
+            summary.candidate_closure_sha256.insert(candidate_id.clone(), text("closure_sha256")?);
         }
         "package_staging" => record_staging(summary, &materialized)?,
         "actions" if !field("package_id").is_null() => {
-            let identity = (text("package_id"), text("package_version"), text("package_sha256"));
+            let identity = (text("package_id")?, text("package_version")?, text("package_sha256")?);
             summary.roots.insert(identity.clone());
-            summary.action_bindings.insert((text("lock_id"), identity, text("tool_name")));
+            summary.action_bindings.insert((text("lock_id")?, identity, text("tool_name")?));
         }
         "participants" => {
             if !field("adaptation_id").is_null() {
                 summary.participant_has_adaptation = true;
             }
             if !field("package_id").is_null() {
-                let identity = (text("package_id"), text("package_version"), text("package_sha256"));
+                let identity = (text("package_id")?, text("package_version")?, text("package_sha256")?);
                 summary.roots.insert(identity.clone());
                 summary.participant_bindings.insert((
                     identity,
-                    text("kind"),
-                    text("schema_id"),
-                    text("schema_sha256"),
+                    text("kind")?,
+                    text("schema_id")?,
+                    text("schema_sha256")?,
                 ));
             }
         }
         "package_blobs" => {
-            let blob_sha256 = text("blob_sha256");
+            let blob_sha256 = text("blob_sha256")?;
             summary.closure_blob_sha256s.insert(blob_sha256.clone());
             summary
                 .blob_metadata
@@ -981,7 +981,7 @@ fn record_authority_summary(
         }
         "package_manifest_files" => {
             let byte_count = key(field("byte_count"))?;
-            summary.file_blob_byte_counts.entry(text("blob_sha256")).or_default().insert(byte_count);
+            summary.file_blob_byte_counts.entry(text("blob_sha256")?).or_default().insert(byte_count);
         }
         _ => {}
     }
@@ -1008,9 +1008,9 @@ fn record_staging(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
         _ => return Err(graph_failure()),
     };
     let Json::Object(manifest_object) = &manifest_value else { return Err(graph_failure()) };
-    let format_known = [1, 2, 3, 4].iter().any(|format| {
-        py_eq(&manifest_object.get("format").cloned().unwrap_or(Json::Null), &Json::from(*format))
-    });
+    let format_known = [1, 2, 3, 4]
+        .iter()
+        .any(|format| manifest_object.get("format").cloned().unwrap_or(Json::Null) == *format);
     let Some(Json::Array(records)) = manifest_object.get("packages") else { return Err(graph_failure()) };
     if !keys_are(manifest_object, &["format", "packages"], true)
         || !format_known
@@ -1144,7 +1144,7 @@ fn validate_streamed_authority(summary: &Summary, expected_campaign_id: &str) ->
     let closure = || fail("portable_export_invalid_authority_closure");
     let graph_failure = || fail("portable_export_invalid_package_graph");
     if summary.count("campaigns") != 1
-        || !summary.campaign_id.as_ref().is_some_and(|id| py_eq(id, &Json::from(expected_campaign_id)))
+        || !summary.campaign_id.as_ref().is_some_and(|id| id == &Json::from(expected_campaign_id))
         || summary.campaign_revision.is_none()
         || summary.maximum_revision != summary.campaign_revision
     {
@@ -1491,13 +1491,14 @@ fn validate_open_archive(archive: &ZipArchive<'_>, expected_campaign_id: &str) -
             Err(other) => return Err(other),
         };
     let Json::Array(declared) = &manifest["non_manifest_members"] else { return Err(Fail::Fault) };
-    let declared_names: Vec<String> = declared.iter().map(|item| py_str(&item["name"])).collect();
+    let declared_names: Vec<String> =
+        declared.iter().map(|item| json_text(&item["name"])).collect::<Checked<_>>()?;
     if declared_names.iter().map(String::as_str).ne(names[..names.len() - 1].iter().copied()) {
         return Err(fail("portable_export_invalid_undeclared_member"));
     }
     let mut streamed_blobs: HashMap<String, (u64, String)> = HashMap::new();
     for item in declared {
-        let name = py_str(&item["name"]);
+        let name = json_text(&item["name"])?;
         let info = infos.iter().find(|info| info.filename == name).ok_or(Fail::Fault)?;
         let (byte_count, digest) = if name == "authority.jsonl" {
             (authority.byte_count, authority.sha256.clone())
@@ -1508,7 +1509,7 @@ fn validate_open_archive(archive: &ZipArchive<'_>, expected_campaign_id: &str) -
             }
             (byte_count, digest)
         };
-        if py_str(&item["sha256"]) != digest {
+        if item["sha256"].as_str() != Some(digest.as_str()) {
             return Err(fail("portable_export_invalid_member_hash"));
         }
         if int_of(&item["byte_count"])? as i128 != i128::from(byte_count) {
@@ -1552,31 +1553,25 @@ fn validate_open_archive(archive: &ZipArchive<'_>, expected_campaign_id: &str) -
     }
     let invalid_manifest = || fail("portable_export_invalid_manifest");
     let expected_format = if private_index.is_some() { PRIVATE_FORMAT_VERSION } else { FORMAT_VERSION };
-    if !py_eq(&manifest["format_id"], &Json::from(FORMAT_ID))
-        || !py_eq(&manifest["format_version"], &Json::from(expected_format))
-    {
+    if manifest["format_id"] != FORMAT_ID || manifest["format_version"] != expected_format {
         return Err(invalid_manifest());
     }
-    if !py_eq(&manifest["product_id"], &Json::from(PRODUCT_ID))
-        || !py_eq(&manifest["product_generation"], &Json::from(PRODUCT_GENERATION))
-    {
+    if manifest["product_id"] != PRODUCT_ID || manifest["product_generation"] != PRODUCT_GENERATION {
         return Err(invalid_manifest());
     }
     let version_known = key(&manifest["source_authority_schema_version"]).is_ok_and(|version| {
         SOURCE_AUTHORITY_SCHEMA_VERSIONS.iter().any(|known| version == Key::Int(i128::from(*known)))
     });
     if !version_known
-        || !py_eq(
-            &manifest["source_authority_schema_identity_sha256"],
-            &Json::from(campaign_archive::source_authority_schema_claim_sha256(int_of(
+        || manifest["source_authority_schema_identity_sha256"]
+            != campaign_archive::source_authority_schema_claim_sha256(int_of(
                 &manifest["source_authority_schema_version"],
-            )?)),
-        )
+            )?)
     {
         return Err(fail("portable_export_invalid_source_schema"));
     }
     let closure = || fail("portable_export_invalid_authority_closure");
-    if !py_eq(&manifest["campaign_id"], &Json::from(expected_campaign_id)) {
+    if manifest["campaign_id"] != expected_campaign_id {
         return Err(closure());
     }
     if Some(int_of(&manifest["captured_revision"])?) != authority.campaign_revision {
@@ -1589,15 +1584,14 @@ fn validate_open_archive(archive: &ZipArchive<'_>, expected_campaign_id: &str) -
             .map(|(table, count)| ((*table).to_owned(), Json::from(*count)))
             .collect(),
     );
-    if !py_eq(&manifest["table_row_counts"], &counts)
-        || !py_eq(&manifest["authority_record_count"], &Json::from(authority.record_count))
+    if manifest["table_row_counts"] != counts || manifest["authority_record_count"] != authority.record_count
     {
         return Err(closure());
     }
-    if !py_eq(&manifest["blob_count"], &Json::from(member_blobs.len())) {
+    if manifest["blob_count"] != member_blobs.len() {
         return Err(blob_closure());
     }
-    if !py_eq(&manifest["closure_index"], &streamed_closure_index(&authority)) {
+    if manifest["closure_index"] != streamed_closure_index(&authority) {
         return Err(closure());
     }
     Ok(manifest)

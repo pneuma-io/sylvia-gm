@@ -16,8 +16,8 @@ use crate::campaign_archive::{
     self, FORMAT_ID, FORMAT_VERSION, PRODUCT_GENERATION, PRODUCT_ID, SOURCE_AUTHORITY_SCHEMA_VERSIONS,
 };
 use crate::error::{schema_identity, StoreError, StoreResult};
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::json_text::{json_int, json_string};
+use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -26,7 +26,6 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{canonical_payload_is_safe, validate_authority_identity};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
 
 /// `CampaignRecoveryResult`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,29 +63,6 @@ pub fn result_json(result: &CampaignRecoveryResult) -> String {
     pyjson::dumps(&Json::Object(value), Dump::CANONICAL.sorted(false))
 }
 
-/// `str(value)` of a parsed JSON value.
-fn json_text(value: &Json) -> String {
-    crate::rows::json_str(value)
-}
-
-/// `int(value)` of a parsed JSON value: an integer, a bool, a finite float truncated, or a
-/// string of digits; anything else is Python's `TypeError` or `ValueError`.
-fn json_int(value: &Json) -> Option<i64> {
-    match value {
-        Json::Bool(flag) => Some(i64::from(*flag)),
-        Json::Number(number) => number.as_i64().or_else(|| {
-            number
-                .as_f64()
-                .filter(|float| float.is_finite())
-                .map(f64::trunc)
-                .filter(|float| float.abs() < 9.2e18)
-                .map(|float| float as i64)
-        }),
-        Json::String(text) => py_int(&Value::Text(text.clone())),
-        _ => None,
-    }
-}
-
 /// `receipt_result(row, ...)`: the stored result, after the semantic identity is compared.
 /// The verifier passes the row's own payload, so only a corrupt result can fail here.
 pub(crate) fn receipt_result(
@@ -118,9 +94,9 @@ pub(crate) fn receipt_result(
         }
     };
     Ok(CampaignRecoveryResult {
-        campaign_id: json_text(field("campaign_id")?),
+        campaign_id: json_string(field("campaign_id")?)?,
         captured_revision: json_int(field("captured_revision")?).ok_or_else(corrupt)?,
-        archive_sha256: json_text(field("archive_sha256")?),
+        archive_sha256: json_string(field("archive_sha256")?)?,
         byte_count: json_int(field("byte_count")?).ok_or_else(corrupt)?,
     })
 }
@@ -141,7 +117,7 @@ fn identity(value: &Value, label: &str, sha256: bool) -> Result<String, Refusal>
 }
 
 fn int_of(value: &Value) -> Result<i64, Refusal> {
-    py_int(value).ok_or(Refusal::Invalid)
+    value_int(value).ok_or(Refusal::Invalid)
 }
 
 /// `type(value) is int`.
@@ -154,7 +130,7 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
     let recovery_id = identity(get("recovery_id")?, "Recovery identity", false)?;
     let campaign_id = identity(get("campaign_id")?, "Recovery campaign identity", false)?;
     let archive_sha256 = identity(get("archive_sha256")?, "Recovery archive SHA-256", true)?;
-    let payload_json = py_str(get("semantic_payload_json")?);
+    let payload_json = stored_text(get("semantic_payload_json")?).map_err(|_| Refusal::Invalid)?;
     let payload_sha256 = identity(get("semantic_payload_sha256")?, "Recovery semantic SHA-256", true)?;
     let Ok(Json::Object(payload)) = pyjson::loads(&payload_json) else { return Err(Refusal::Invalid) };
     let as_json = Json::Object(payload.clone());
@@ -170,17 +146,17 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
     let text = |value: &str| Json::String(value.to_owned());
     let integers =
         ["captured_revision", "archive_byte_count", "format_version", "source_authority_schema_version"];
-    let invalid = !py_eq(member("operation_id"), &text(&recovery_id))
-        || !py_eq(member("operation_kind"), &text("recover_campaign"))
-        || !py_eq(member("campaign_id"), &text(&campaign_id))
+    let invalid = member("operation_id") != &text(&recovery_id)
+        || member("operation_kind") != &text("recover_campaign")
+        || member("campaign_id") != &text(&campaign_id)
         || integers.iter().any(|key| !is_int(member(key)))
-        || !py_eq(member("archive_sha256"), &text(&archive_sha256))
-        || !py_eq(member("archive_byte_count"), &Json::from(int_of(get("archive_byte_count")?)?))
-        || !py_eq(member("captured_revision"), &Json::from(int_of(get("captured_revision")?)?))
-        || !py_eq(member("format_id"), &text(FORMAT_ID))
-        || !py_eq(member("format_version"), &Json::from(FORMAT_VERSION))
-        || !py_eq(member("product_id"), &text(PRODUCT_ID))
-        || !py_eq(member("product_generation"), &text(PRODUCT_GENERATION));
+        || member("archive_sha256") != &text(&archive_sha256)
+        || member("archive_byte_count") != &Json::from(int_of(get("archive_byte_count")?)?)
+        || member("captured_revision") != &Json::from(int_of(get("captured_revision")?)?)
+        || member("format_id") != &text(FORMAT_ID)
+        || member("format_version") != &Json::from(FORMAT_VERSION)
+        || member("product_id") != &text(PRODUCT_ID)
+        || member("product_generation") != &text(PRODUCT_GENERATION);
     if invalid {
         return Err(Refusal::Invalid);
     }
@@ -188,10 +164,9 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
     let Some(version) = version.filter(|version| SOURCE_AUTHORITY_SCHEMA_VERSIONS.contains(version)) else {
         return Err(Refusal::Invalid);
     };
-    if !py_eq(
-        member("source_authority_schema_identity_sha256"),
-        &text(&campaign_archive::source_authority_schema_claim_sha256(version)),
-    ) {
+    if member("source_authority_schema_identity_sha256")
+        != &text(&campaign_archive::source_authority_schema_claim_sha256(version))
+    {
         return Err(Refusal::Invalid);
     }
     campaign_archive::validate_migration_provenance(
@@ -204,7 +179,7 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
         error @ StoreError::Coded(_) if error.is_schema_identity() => Refusal::Escapes(error),
         _ => Refusal::Invalid,
     })?;
-    if result_json(&result) != py_str(get("result_json")?)
+    if !text_is(get("result_json")?, &result_json(&result))
         || result.campaign_id != campaign_id
         || result.captured_revision != int_of(get("captured_revision")?)?
         || result.archive_sha256 != archive_sha256
@@ -227,7 +202,7 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
 /// `verify_recovery_receipts`: every durable recovery receipt reconciled with its campaign.
 pub fn verify_recovery_receipts(connection: &Connection) -> StoreResult<()> {
     let tables = named_rows(connection, "SELECT name FROM sqlite_master WHERE type = 'table'", &[])?.1;
-    if !tables.iter().any(|row| py_str(&row[0]) == "campaign_recovery_receipts") {
+    if !tables.iter().any(|row| text_is(&row[0], "campaign_recovery_receipts")) {
         return Ok(());
     }
     let invalid = || schema_identity("Authority stored recovery receipt integrity is invalid");

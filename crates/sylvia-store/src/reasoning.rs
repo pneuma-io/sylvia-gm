@@ -8,13 +8,11 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, json_error, StoreError, StoreResult};
-use crate::pytext::py_str;
-use crate::rows::named_rows;
+use crate::rows::{named_rows, stored_text};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use sylvia_base::pyjson;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::pyops::py_eq;
 
 fn rejected(message: &str) -> StoreError {
     crate::error::rejected(message, "command_rejected")
@@ -156,7 +154,7 @@ fn value_json(value: &Value) -> Json {
         Value::Integer(integer) => Json::from(*integer),
         Value::Real(real) => Json::from(*real),
         Value::Text(text) => Json::String(text.clone()),
-        Value::Blob(bytes) => Json::String(py_str(&Value::Blob(bytes.clone()))),
+        Value::Blob(bytes) => Json::String(format!("b'{}'", String::from_utf8_lossy(bytes))),
     }
 }
 
@@ -201,7 +199,7 @@ pub fn read_thinking(
     if rows.is_empty() {
         return Ok(None);
     }
-    Ok(Some(rows.iter().map(|row| py_str(&row[0])).collect()))
+    Ok(Some(rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()?))
 }
 
 /// `read_continuation(connection, session_id, response_id, provider_id=..., model_id=...)`: the
@@ -222,7 +220,7 @@ pub fn read_continuation(
     .1;
     match rows.as_slice() {
         [] => Ok(None),
-        [row] => pyjson::loads(&py_str(&row[0])).map(Some).map_err(json_error),
+        [row] => pyjson::loads(&stored_text(&row[0])?).map(Some).map_err(json_error),
         _ => Err(rejected("Native continuation identity is ambiguous")),
     }
 }
@@ -256,16 +254,16 @@ pub fn read_actor_context(
     let mut messages = Vec::new();
     let mut last = JsonMap::new();
     for row in &rows {
-        let payload = pyjson::loads(&py_str(&row[0])).map_err(json_error)?;
+        let payload = pyjson::loads(&stored_text(&row[0])?).map_err(json_error)?;
         let Json::Object(payload) = payload else {
             return Err(StoreError::Other(format!(
                 "'{}' object has no attribute 'get'",
-                sylvia_domain::pyops::py_type_name(&payload)
+                crate::json_text::json_type(&payload)
             )));
         };
         let Some(Json::Object(context)) = payload.get("actor_context") else { return Err(invalid()) };
-        if !context.get("format").is_some_and(|format| py_eq(format, &Json::from(1)))
-            || !context.get("context_id").is_some_and(|id| py_eq(id, &Json::from(context_id)))
+        if !context.get("format").is_some_and(|format| format == &Json::from(1))
+            || !context.get("context_id").is_some_and(|id| id == &Json::from(context_id))
         {
             return Err(invalid());
         }

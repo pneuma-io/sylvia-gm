@@ -156,7 +156,9 @@ fn every_session_run_matches_python() {
         for (index, (op, want)) in
             operations.iter().zip(run_record["outcomes"].as_array().unwrap()).enumerate()
         {
-            check(&format!("{name} #{index} {}", op["op"]), run(&store, &folder, op), want);
+            let label = format!("{name} #{index} {}", op["op"]);
+            let want = &common::intended("sessions", &label).unwrap_or_else(|| want.clone());
+            check(&label, run(&store, &folder, op), want);
         }
         store.close();
         let python = folder.join("python.sqlite3");

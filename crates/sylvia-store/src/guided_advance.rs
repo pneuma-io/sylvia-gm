@@ -6,11 +6,11 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::{schema_identity, StoreError, StoreResult};
 use crate::guided::digest24;
-use crate::rows::{json_str, named_rows, Named};
+use crate::json_text::json_string;
+use crate::rows::{named_rows, Named};
 use crate::sessions::{append_message, message_from_row, read_session};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, GuidedCampaignDraft, WriterRole};
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind, SessionStatus};
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
@@ -123,7 +123,7 @@ impl AuthorityStore {
             let stale = state.get("phase") != Some(&Json::String("draft".into()))
                 || !state
                     .get("construction_revision")
-                    .is_some_and(|value| py_eq(value, &Json::from(advance.expected_construction_revision)))
+                    .is_some_and(|value| value == &Json::from(advance.expected_construction_revision))
                 || !matches!(state.get("active_subflow"), None | Some(Json::Null))
                 || (state.get("current_step") != Some(&Json::String(advance.current_step.into()))
                     && !answers_value.contains_key(advance.current_step));
@@ -133,14 +133,12 @@ impl AuthorityStore {
             let mut answers = JsonMap::new();
             for (key, value) in answers_value {
                 if advance.preceding_steps.contains(&key.as_str()) {
-                    answers.insert(key.clone(), json_str(value).into());
+                    answers.insert(key.clone(), json_string(value)?.into());
                 }
             }
-            // `list(value) if isinstance(value, Sequence) else []`: a string is a sequence of its
-            // characters.
+            // The saved subflows: a list, or none.
             let retained: Vec<Json> = match state.get("subflows") {
                 Some(Json::Array(items)) => items.clone(),
-                Some(Json::String(text)) => text.chars().map(|c| Json::String(c.to_string())).collect(),
                 _ => Vec::new(),
             };
             let user_content = object(vec![

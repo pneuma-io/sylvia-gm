@@ -7,9 +7,8 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{rejected, StoreError, StoreResult};
-use crate::json_text::session_payload;
-use crate::pytext::{py_int, py_str};
-use crate::rows::{json_str, named_rows, parse, Named};
+use crate::json_text::{json_string, session_payload};
+use crate::rows::{named_rows, parse, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use sylvia_base::{pystr, Json, JsonMap};
@@ -83,8 +82,8 @@ pub(crate) fn shared_manifest_from_identity(
         )
         .optional()?;
     match row {
-        Some((canonical, status)) if py_str(&status) == "published" => {
-            manifest_from_json(&py_str(&canonical))
+        Some((canonical, status)) if text_is(&status, "published") => {
+            manifest_from_json(&stored_text(&canonical)?)
         }
         _ => Err(rejected("Exact package manifest is unavailable", "package_unavailable")),
     }
@@ -98,7 +97,7 @@ pub(crate) fn package_lock_from_memberships(
     let mut entries = Vec::with_capacity(rows.len());
     for row in rows {
         // closure_order, package_id, version, content_sha256, role
-        let identity = (py_str(&row[1]), py_str(&row[2]), py_str(&row[3]));
+        let identity = (stored_text(&row[1])?, stored_text(&row[2])?, stored_text(&row[3])?);
         let published = connection
             .query_row(
                 "SELECT 1 FROM package_manifests WHERE package_id = ? AND version = ? \
@@ -131,8 +130,8 @@ pub(crate) fn package_lock_from_memberships(
                 [&identity.0, &identity.1, &identity.2],
                 |row| row.get(0),
             )?;
-            let capabilities = match parse_canonical(&py_str(&capabilities_json))? {
-                Json::Array(items) => items.iter().map(json_str).collect(),
+            let capabilities = match parse_canonical(&stored_text(&capabilities_json)?)? {
+                Json::Array(items) => items.iter().map(json_string).collect::<StoreResult<_>>()?,
                 other => {
                     return Err(StoreError::Other(format!("Stored capabilities are not a sequence: {other}")))
                 }
@@ -158,8 +157,8 @@ pub(crate) fn package_lock_from_memberships(
                 .collect::<StoreResult<Vec<_>>>()?;
             (dependencies, capabilities)
         };
-        let role = parse(&py_str(&row[4]), PackageRole::parse, "PackageRole")?;
-        let load_order = py_int(&row[0])
+        let role = parse(&stored_text(&row[4])?, PackageRole::parse, "PackageRole")?;
+        let load_order = value_int(&row[0])
             .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
         entries.push(PackageLockEntry::new(
             identity.0,
@@ -215,13 +214,13 @@ pub fn current_lock_record(connection: &Connection, campaign_id: &str) -> StoreR
         Some(Value::Null) | None => {
             Err(rejected("Campaign package lock is unavailable", "package_unavailable"))
         }
-        Some(lock_id) => read_lock_record(connection, &py_str(&lock_id)),
+        Some(lock_id) => read_lock_record(connection, &stored_text(&lock_id)?),
     }
 }
 
 /// The package ids of a campaign's current lock, in closure order.
 pub(crate) fn current_package_ids(connection: &Connection, campaign_id: &str) -> StoreResult<Vec<String>> {
-    Ok(all_rows_with(
+    all_rows_with(
         connection,
         "SELECT membership.package_id FROM campaigns AS campaign \
          JOIN campaign_lock_memberships AS membership \
@@ -230,8 +229,8 @@ pub(crate) fn current_package_ids(connection: &Connection, campaign_id: &str) ->
         &[&campaign_id],
     )?
     .iter()
-    .map(|row| py_str(&row[0]))
-    .collect())
+    .map(|row| stored_text(&row[0]))
+    .collect::<StoreResult<_>>()
 }
 
 fn all_rows_with(
@@ -251,7 +250,7 @@ pub(crate) fn session_from_row(row: &Named<'_>) -> StoreResult<SessionRecord> {
     let scope = match sylvia_base::pyjson::loads(&row.text("scope_json")?)
         .map_err(crate::error::json_error)?
     {
-        Json::Array(items) => items.iter().map(json_str).collect(),
+        Json::Array(items) => items.iter().map(json_string).collect::<StoreResult<_>>()?,
         Json::String(text) => text.chars().map(String::from).collect(),
         Json::Object(map) => map.keys().cloned().collect(),
         other => return Err(StoreError::Other(format!("'{}' object is not iterable", python_type(&other)))),
@@ -367,7 +366,7 @@ fn interview_name(
     let Some(content) = content else {
         return Ok(None);
     };
-    let parsed = sylvia_base::pyjson::loads(&py_str(&content)).map_err(crate::error::json_error)?;
+    let parsed = sylvia_base::pyjson::loads(&stored_text(&content)?).map_err(crate::error::json_error)?;
     let Json::Object(content) = parsed else {
         return Err(StoreError::Other(format!("'{}' object has no attribute 'get'", python_type(&parsed))));
     };
@@ -442,7 +441,7 @@ fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRe
                     .optional()?;
                 let metadata = match metadata {
                     Some(text) => {
-                        sylvia_base::pyjson::loads(&py_str(&text)).map_err(crate::error::json_error)?
+                        sylvia_base::pyjson::loads(&stored_text(&text)?).map_err(crate::error::json_error)?
                     }
                     None => Json::Object(JsonMap::new()),
                 };
@@ -467,7 +466,9 @@ fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRe
         )?;
         let turns = turn_rows
             .iter()
-            .map(|row| Ok((py_str(&row[0]), parse(&py_str(&row[1]), TurnStatus::parse, "TurnStatus")?)))
+            .map(|row| {
+                Ok((stored_text(&row[0])?, parse(&stored_text(&row[1])?, TurnStatus::parse, "TurnStatus")?))
+            })
             .collect::<StoreResult<Vec<_>>>()?;
         let (top_level_sessions, handoffs, session_activity_ordinal) = if session_schema_available {
             let (session_columns, session_rows) = named_rows(
@@ -499,7 +500,7 @@ fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRe
                 [&campaign_id],
                 |row| row.get(0),
             )?;
-            let ordinal = py_int(&ordinal)
+            let ordinal = value_int(&ordinal)
                 .ok_or_else(|| crate::error::value_error("invalid literal for int() with base 10"))?;
             (sessions, handoffs, ordinal)
         } else {

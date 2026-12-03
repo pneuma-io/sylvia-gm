@@ -20,8 +20,7 @@ use crate::error::{StoreError, StoreResult};
 use crate::handle::StoreHandle;
 use crate::json_text::{dump, load_payload};
 use crate::packages::verify_published_lock;
-use crate::pytext::py_str;
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, Named};
 use crate::sessions::{read_messages, read_session};
 use crate::stored_construction::{operation_result, OperationResult};
 use rusqlite::types::Value;
@@ -33,7 +32,6 @@ use sylvia_domain::authority::{
     ParticipantValidationStatus, StateValue, WriterRole,
 };
 use sylvia_domain::package_library::{closure_sha256, PackageLockAvailability, PackageLockRecord};
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
 /// `_UNBOUND_CAMPAIGN_LOCK_HASH`.
@@ -308,7 +306,7 @@ pub(crate) fn participant_adaptation_admitted_on(
     let data = Json::Object(fields.data.clone());
     // Python builds the whole comparison tuple before `all`, so the data history is read
     // whenever the data differ.
-    let data_matches = if py_eq(&data, &adapted_data) {
+    let data_matches = if data == adapted_data {
         true
     } else {
         let (_, sources) = named_rows(
@@ -320,11 +318,11 @@ pub(crate) fn participant_adaptation_admitted_on(
         for source in sources {
             let history = crate::participant_history::participant_data_history(
                 connection,
-                &py_str(&source[0]),
+                &stored_text(&source[0])?,
                 &fields.participant_id,
                 fields.data.clone(),
             )?;
-            if history.iter().any(|value| py_eq(value, &adapted_data)) {
+            if history.iter().any(|value| value == &adapted_data) {
                 found = true;
                 break;
             }
@@ -378,7 +376,7 @@ impl AuthorityStore {
                 &[&entry.package_id(), &entry.version(), &entry.sha256()],
             )?;
             let Some(row) = rows.into_iter().next() else { return Ok(false) };
-            if load_payload(&py_str(&row[0]))?.contains_key("participant_artifacts") {
+            if load_payload(&stored_text(&row[0])?)?.contains_key("participant_artifacts") {
                 return Ok(false);
             }
         }
@@ -454,7 +452,7 @@ impl AuthorityStore {
         let optional_payload = |column: &str| -> StoreResult<Option<JsonMap>> {
             match construction.get(column)? {
                 Value::Null => Ok(None),
-                value => load_payload(&py_str(value)).map(Some),
+                value => load_payload(&stored_text(value)?).map(Some),
             }
         };
         Ok(CampaignConstructionBasis {

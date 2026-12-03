@@ -5,8 +5,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::json_text::load_payload;
-use crate::pytext::py_str;
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, Named};
 use crate::sessions::{message_from_row, read_messages, read_session};
 use rusqlite::types::Value;
 use sylvia_base::pyjson::{self, Dump};
@@ -51,8 +50,8 @@ impl AuthorityStore {
         )?
         .1
         .iter()
-        .map(|row| py_str(&row[0]))
-        .collect();
+        .map(|row| stored_text(&row[0]))
+        .collect::<StoreResult<_>>()?;
         let kinds = json_list(evidence_kinds);
         let mut contexts = Vec::new();
         for session_id in identities {
@@ -100,7 +99,7 @@ impl AuthorityStore {
             &[&campaign_id, &through, &json_list(&attempts)],
         )?
         .1;
-        Ok(rows.iter().map(|row| py_str(&row[0])).collect())
+        rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
     }
 
     /// `player_action_markers(campaign_id, action_ids, marker_kind)`: each selected action's
@@ -165,7 +164,7 @@ impl AuthorityStore {
                 let row = Named { columns: &columns, values };
                 // `{"record_id": ..., **payload}`: the payload's own `record_id` keeps the first place.
                 let mut entity = JsonMap::new();
-                entity.insert("record_id".into(), py_str(row.get("record_id")?).into());
+                entity.insert("record_id".into(), stored_text(row.get("record_id")?)?.into());
                 entity.extend(load_payload(&row.text("payload_json")?)?);
                 Ok(entity)
             })

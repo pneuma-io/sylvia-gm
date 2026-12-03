@@ -14,10 +14,10 @@
 
 use crate::authority_store::AuthorityStore;
 use crate::error::{rejected, schema_identity, value_error, StoreError, StoreResult};
-use crate::json_text::{bind_json, dump, json_loads, load_payload};
+use crate::json_text::{bind_json, dump, json_loads, json_string, load_payload};
+use crate::json_text::{field, optional_field};
 use crate::plans::{adventure_rows, PlanRow};
-use crate::pytext::{py_int, py_str};
-use crate::rows::{named_rows, Named};
+use crate::rows::{named_rows, stored_text, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -32,7 +32,6 @@ use sylvia_domain::campaign_ending::{
 };
 use sylvia_domain::no_ruleset_plan::{is_no_ruleset_plan, no_ruleset_world_records};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::{py_eq, py_get_attr, py_item, py_iter, py_type_name};
 use sylvia_domain::session::SessionStatus;
 
 /// `_load_mapping`: plain `json.loads`, `None` for anything that is not a JSON object.
@@ -95,7 +94,7 @@ pub(crate) fn append_record(connection: &Connection, record: &ContinuityAppend<'
 }
 
 fn int(value: &Value) -> StoreResult<i64> {
-    py_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
+    value_int(value).ok_or_else(|| value_error("invalid literal for int() with base 10"))
 }
 
 /// `{**payload, "record_id": ..., "record_kind": ..., "admitted_revision": ...}`.
@@ -208,7 +207,7 @@ pub(crate) fn verify_authority(connection: &Connection) -> StoreResult<()> {
         &[],
     )?;
     for row in campaigns {
-        let campaign_id = py_str(&row[0]);
+        let campaign_id = stored_text(&row[0])?;
         read_view(connection, &campaign_id)?;
         let (_, sequences) = named_rows(
             connection,
@@ -252,7 +251,7 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
         &[],
     )?;
     for row in rows {
-        let Some(content) = load_mapping(&py_str(&row[3])) else { continue };
+        let Some(content) = load_mapping(&stored_text(&row[3])?) else { continue };
         let get = |key: &str| content.get(key).cloned().unwrap_or(Json::Null);
         let text_of = |key: &str| content.get(key).and_then(Json::as_str).map(str::to_owned);
         let mut payload = JsonMap::new();
@@ -291,8 +290,8 @@ pub(crate) fn backfill_legacy_messages(connection: &Connection) -> StoreResult<(
             }
             _ => continue,
         };
-        let campaign_id = py_str(&row[0]);
-        let legacy_key = format!("{}\0{}", py_str(&row[1]), py_str(&row[2]));
+        let campaign_id = stored_text(&row[0])?;
+        let legacy_key = format!("{}\0{}", stored_text(&row[1])?, stored_text(&row[2])?);
         let entry_id = format!("legacy-{}", &sha256_hex(legacy_key.as_bytes())[..32]);
         let basis: Vec<String> = match content.get("basis_message_ids") {
             Some(Json::Array(items)) => items.iter().filter_map(Json::as_str).map(str::to_owned).collect(),
@@ -331,9 +330,8 @@ fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityRec
     let campaign_id = row.text("campaign_id")?;
     let resulting_revision = row.int("resulting_revision")?;
     // Python's `!=`: a stored `5.0` (or `true` for 1) equals the integer revision.
-    let revision_matches = result
-        .get("resulting_revision")
-        .is_some_and(|value| crate::pytext::py_eq(value, &Json::from(resulting_revision)));
+    let revision_matches =
+        result.get("resulting_revision").is_some_and(|value| value == &Json::from(resulting_revision));
     if result.get("campaign_id") != Some(&Json::String(campaign_id.clone())) || !revision_matches {
         return Err(schema_identity("Campaign operation result authority is invalid"));
     }
@@ -343,12 +341,12 @@ fn continuity_receipt_from(row: &Named<'_>) -> StoreResult<CampaignContinuityRec
     if row.text("operation_kind")? != "commit_campaign_continuity" || keys != expected {
         return Err(StoreError::NotPorted("campaign operation results other than continuity receipts"));
     }
-    let text = |key: &str| crate::rows::json_str(&result[key]);
+    let text = |key: &str| json_string(&result[key]);
     Ok(CampaignContinuityReceipt {
         campaign_id,
-        operation_id: text("operation_id"),
-        record_id: text("record_id"),
-        kind: text("kind"),
+        operation_id: text("operation_id")?,
+        record_id: text("record_id")?,
+        kind: text("kind")?,
         resulting_revision,
     })
 }
@@ -583,26 +581,22 @@ fn first_row(
 
 // ---- Plan-derived continuity: chapter markers, endings and the accepted initial state ----
 
-/// `len(value)`, with Python's `TypeError` for a value that has no length.
-fn py_len(value: &Json) -> StoreResult<i64> {
-    let length = match value {
-        Json::Array(items) => items.len(),
-        Json::String(text) => sylvia_base::pystr::len(text),
-        Json::Object(map) => map.len(),
-        other => {
-            return Err(StoreError::Other(format!("object of type '{}' has no len()", py_type_name(other))))
-        }
-    };
-    i64::try_from(length)
-        .map_err(|_| StoreError::Other("cannot fit 'int' into an index-sized integer".into()))
+/// The number of acts in a Plan's structure; a structure that is not a list has none.
+fn structure_len(value: &Json) -> StoreResult<i64> {
+    let length = value.as_array().map_or(0, Vec::len);
+    i64::try_from(length).map_err(|_| StoreError::Other("Stored plan structure is too long".into()))
 }
 
-/// `json.loads(row['content_json']).get('campaign_plan', {}).get('structure', ())`.
+/// A Plan's structure: `campaign_plan.structure` of its content, a list. A Plan without one, or
+/// with one that is not a list, has no structure.
 fn plan_structure(row: &PlanRow) -> StoreResult<Json> {
     let content = row.content()?;
     let empty = Json::Object(JsonMap::new());
-    let plan = py_get_attr(&content, "campaign_plan")?.unwrap_or(&empty);
-    Ok(py_get_attr(plan, "structure")?.cloned().unwrap_or_else(|| Json::Array(Vec::new())))
+    let plan = optional_field(&content, "campaign_plan")?.unwrap_or(&empty);
+    Ok(match optional_field(plan, "structure")? {
+        Some(Json::Array(items)) => Json::Array(items.clone()),
+        _ => Json::Array(Vec::new()),
+    })
 }
 
 /// The text of a SQLite value, the only kind that can equal a `str` key in Python.
@@ -659,7 +653,7 @@ fn act_marker_anchor(
             |row| row.get(0),
         )
         .optional()?;
-    Ok(anchor.map(|value| py_str(&value)))
+    anchor.map(|value| stored_text(&value)).transpose()
 }
 
 /// `read_act_markers`: saved chapter boundaries as ordinals, never private Plan titles or
@@ -671,7 +665,9 @@ pub fn read_act_markers(
 ) -> StoreResult<Vec<JsonMap>> {
     let mut structure = Vec::new();
     for row in adventure_rows(connection, campaign_id)? {
-        structure.extend(py_iter(&plan_structure(&row)?)?);
+        if let Json::Array(items) = plan_structure(&row)? {
+            structure.extend(items);
+        }
     }
     // A dict comprehension: a repeated act id keeps its last ordinal.
     let mut ordinals: HashMap<String, i64> = HashMap::new();
@@ -719,7 +715,7 @@ pub fn read_act_markers(
             }
             continue;
         }
-        let basis_json = py_str(row.get("basis_message_ids_json")?);
+        let basis_json = stored_text(row.get("basis_message_ids_json")?)?;
         if !anchors.contains_key(&basis_json) {
             let anchor = act_marker_anchor(connection, session_id, &basis_json)?;
             anchors.insert(basis_json.clone(), anchor);
@@ -747,7 +743,7 @@ fn campaign_ending(
     act_offset: i64,
 ) -> StoreResult<Option<JsonMap>> {
     let content = plan_row.content()?;
-    let Some(Json::Object(plan)) = py_get_attr(&content, "campaign_plan")? else { return Ok(None) };
+    let Some(Json::Object(plan)) = optional_field(&content, "campaign_plan")? else { return Ok(None) };
     let plan_json = Json::Object(plan.clone());
     // A dict comprehension: a repeated progress id keeps its first position and last ending.
     let mut endings: Vec<(String, JsonMap)> = Vec::new();
@@ -770,7 +766,7 @@ fn campaign_ending(
     let rows: Vec<Named<'_>> = rows.into_iter().map(|values| Named { columns: &columns, values }).collect();
     let progress = rows
         .iter()
-        .map(|row| json_loads(&py_str(row.get("payload_json")?)))
+        .map(|row| json_loads(&stored_text(row.get("payload_json")?)?))
         .collect::<StoreResult<Vec<_>>>()?;
     let resolved = resolved_progress(progress.iter())?;
     let ending_of = |id: &str| endings.iter().find(|(key, _)| key == id).map(|(_, ending)| ending);
@@ -791,8 +787,8 @@ fn campaign_ending(
     let mut first = None;
     for row in &rows {
         if text_of(row.get("record_id")?) == Some(reached.as_str()) {
-            let payload = json_loads(&py_str(row.get("payload_json")?))?;
-            if py_get_attr(&payload, "status")?.is_some_and(|status| py_eq(status, &Json::from("resolved"))) {
+            let payload = json_loads(&stored_text(row.get("payload_json")?)?)?;
+            if optional_field(&payload, "status")?.is_some_and(|status| status == &Json::from("resolved")) {
                 first = Some(row);
                 break;
             }
@@ -801,12 +797,12 @@ fn campaign_ending(
     // `next()` over an exhausted generator raises a bare `StopIteration`.
     let Some(first) = first else { return Err(StoreError::Other(String::new())) };
     let Some(anchor) =
-        act_marker_anchor(connection, session_id, &py_str(first.get("basis_message_ids_json")?))?
+        act_marker_anchor(connection, session_id, &stored_text(first.get("basis_message_ids_json")?)?)?
     else {
         return Ok(None);
     };
     let ending_json = Json::Object(ending);
-    let ending_id = py_item(&ending_json, "id")?.clone();
+    let ending_id = field(&ending_json, "id")?.clone();
     let choice: Option<Value> = connection
         .query_row(
             "SELECT json_extract(content_json, '$.campaign_ending_choice.choice') \
@@ -818,7 +814,7 @@ fn campaign_ending(
         )
         .optional()?;
     let act_number = if required_story_items(plan)?.is_subset(&resolved) {
-        let length = py_len(py_item(&plan_json, "structure")?)?;
+        let length = structure_len(field(&plan_json, "structure")?)?;
         Json::from(
             act_offset.checked_add(length).ok_or_else(|| StoreError::Other("act number overflow".into()))?,
         )
@@ -829,9 +825,9 @@ fn campaign_ending(
     result.insert("ending_id".into(), ending_id);
     result.insert("after_message_id".into(), anchor.into());
     result.insert("act_number".into(), act_number);
-    result.insert("plan_title".into(), py_item(&plan_json, "title")?.clone());
-    result.insert("open_world".into(), py_item(&ending_json, "open_world")?.clone());
-    result.insert("has_after_story".into(), Json::Bool(!py_item(&ending_json, "after_story")?.is_null()));
+    result.insert("plan_title".into(), field(&plan_json, "title")?.clone());
+    result.insert("open_world".into(), field(&ending_json, "open_world")?.clone());
+    result.insert("has_after_story".into(), Json::Bool(!field(&ending_json, "after_story")?.is_null()));
     result.insert(
         "choice".into(),
         match choice {
@@ -854,7 +850,7 @@ pub fn read_campaign_ending(
     let mut offset: i64 = 0;
     for row in earlier {
         offset = offset
-            .checked_add(py_len(&plan_structure(row)?)?)
+            .checked_add(structure_len(&plan_structure(row)?)?)
             .ok_or_else(|| StoreError::Other("act offset overflow".into()))?;
     }
     campaign_ending(connection, session_id, campaign_id, current, offset)
@@ -878,7 +874,7 @@ pub fn read_campaign_endings(
             result.push(owned_payload(&Json::Object(ending))?);
         }
         offset = offset
-            .checked_add(py_len(&plan_structure(row)?)?)
+            .checked_add(structure_len(&plan_structure(row)?)?)
             .ok_or_else(|| StoreError::Other("act offset overflow".into()))?;
     }
     Ok(result)
@@ -1011,7 +1007,7 @@ pub(crate) fn seed_accepted_plans(connection: &Connection) -> StoreResult<()> {
     )?;
     for values in rows {
         let row = Named { columns: &columns, values };
-        let Some(content) = load_mapping(&py_str(row.get("content_json")?)) else { continue };
+        let Some(content) = load_mapping(&stored_text(row.get("content_json")?)?) else { continue };
         if let Some(Json::Object(plan)) = content.get("campaign_plan") {
             seed_initial_state(
                 connection,
