@@ -1,0 +1,522 @@
+//! The spatial effects: map mutations and spatial queries.
+
+use crate::pyerror::PyResult;
+use crate::ruleset::pydata::{contains, in_str_keys, in_str_set, keys_equal, keys_except};
+use sylvia_base::pyyaml::Data;
+
+use super::common::*;
+
+/// `_validate_spatial_mutation_effect(...)`.
+pub(super) fn validate_spatial_mutation_effect(
+    tool_name: &str,
+    effect: &Data,
+    body: &Data,
+    path: &str,
+) -> PyResult<Errors> {
+    let label = format!("Tool '{tool_name}': {path} spatial_mutation");
+    let mut errors = Errors::new();
+    let (Data::Dict(body_pairs), Data::Dict(effect_pairs)) = (body, effect) else { unreachable!() };
+    if !keys_equal(body_pairs, &["scene", "map_id", "expected_revision", "target", "patch"]) {
+        errors.push(format!("{label} uses an invalid closed body"));
+    }
+    if !keys_except(effect_pairs, &["spatial_mutation", "store_as", "condition"]).is_empty() {
+        errors.push(format!("{label} effect contains unsupported fields"));
+    }
+    if !text(body.get_str("scene")).is_some_and(is_state_path) {
+        errors.push(format!("{label} scene must be a package-owned state path"));
+    }
+    if !text(body.get_str("map_id")).is_some_and(|t| !t.is_empty()) {
+        errors.push(format!("{label} map_id must be text or a context template"));
+    }
+    let revision = body.get_str("expected_revision");
+    if !int_or_template(revision) || matches!(revision, Some(Data::Bool(_))) {
+        errors.push(format!("{label} expected_revision must be an integer or context template"));
+    }
+    if !text(effect.get_str("store_as")).is_some_and(is_private_identifier) {
+        errors.push(format!("{label} requires a private store_as"));
+    }
+    let target = body.get_str("target").cloned().unwrap_or(Data::None);
+    let Data::Dict(target_pairs) = &target else {
+        errors.push(format!("{label} target is invalid"));
+        return Ok(errors);
+    };
+    if !keys_equal(target_pairs, &["kind", "id"]) {
+        errors.push(format!("{label} target is invalid"));
+        return Ok(errors);
+    }
+    let kind = target.get_str("kind").cloned().unwrap_or(Data::None);
+    let allowed: &[&str] = if in_str_keys(&kind, &["geometry"])? {
+        &["volume", "active", "movement", "occupies_cells", "visibility", "metadata"]
+    } else if in_str_keys(&kind, &["entity"])? {
+        &["position", "footprint", "height", "facing", "active", "movement", "visibility", "metadata"]
+    } else {
+        errors.push(format!("{label} target kind is invalid"));
+        return Ok(errors);
+    };
+    if !text(target.get_str("id")).is_some_and(|t| !t.is_empty()) {
+        errors.push(format!("{label} target id must be text or a context template"));
+    }
+    let patch_ok = matches!(body.get_str("patch"), Some(Data::Dict(patch)) if !patch.is_empty() && keys_except(patch, allowed).is_empty());
+    if !patch_ok {
+        errors.push(format!("{label} patch uses unsupported fields"));
+    }
+    Ok(errors)
+}
+
+fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
+    Some(match operation {
+        "circle_route" => &[
+            "map_id",
+            "moving_entity_id",
+            "destination",
+            "moving_radius",
+            "circles",
+            "metadata_filter",
+            "max_tests",
+            "edge_costs",
+        ],
+        "circle_overlap" => &[
+            "map_id",
+            "moving_entity_id",
+            "fixed_entity_id",
+            "destination",
+            "moving_radius",
+            "fixed_radius",
+            "origin",
+        ],
+        "body_proximity" => &["map_id", "moving_entity_id", "fixed_entity_id", "destination", "radius"],
+        "sweep" => &[
+            "map_id",
+            "moving_entity_id",
+            "destination",
+            "include_entities",
+            "exclude_entity_ids",
+            "metadata_filter",
+        ],
+        "placement" => &[
+            "map_id",
+            "moving_entity_id",
+            "origin",
+            "exclude_entity_ids",
+            "metadata_filter",
+            "max_candidates",
+            "containing_zone_id",
+            "reference_face",
+        ],
+        "ray" => &["map_id", "origin", "destination", "include", "max_intersections"],
+        "exposure" => &["map_id", "observer", "target", "samples", "include", "metadata_filter"],
+        "path" => &[
+            "map_id",
+            "start",
+            "goal",
+            "allow_diagonal",
+            "corner_policy",
+            "include_entities",
+            "moving_entity_id",
+            "metadata_filter",
+            "max_steps",
+        ],
+        "crossed_zones" => &["map_id", "path", "max_crossings"],
+        "area" => &["map_id", "shape", "include", "max_results"],
+        _ => return None,
+    })
+}
+
+/// `_validate_spatial_include(errors, label, value, allowed)`.
+fn spatial_include(errors: &mut Errors, label: &str, value: Option<&Data>, allowed: &[&str]) {
+    if template(value) {
+        return;
+    }
+    let ok = match value {
+        Some(Data::List(items)) if !items.is_empty() => {
+            let texts: Option<Vec<&str>> =
+                items.iter().map(|item| text(Some(item)).filter(|t| allowed.contains(t))).collect();
+            texts.is_some_and(|texts| {
+                let mut unique = texts.clone();
+                unique.sort_unstable();
+                unique.dedup();
+                unique.len() == texts.len()
+            })
+        }
+        _ => false,
+    };
+    if !ok {
+        errors.push(format!("{label} include list is invalid"));
+    }
+}
+
+/// `_validate_spatial_limit(errors, label, value, field, minimum, maximum)`.
+fn spatial_limit(
+    errors: &mut Errors,
+    label: &str,
+    value: Option<&Data>,
+    field: &str,
+    minimum: i64,
+    maximum: i64,
+) {
+    if template(value) {
+        return;
+    }
+    if !matches!(value, Some(Data::Int(n)) if (minimum..=maximum).contains(n)) {
+        errors.push(format!("{label} {field} is outside bounds"));
+    }
+}
+
+fn text_nonempty(value: Option<&Data>) -> bool {
+    text(value).is_some_and(|t| !t.is_empty())
+}
+
+/// `_validate_spatial_query_effect(...)`.
+#[allow(clippy::too_many_lines)]
+pub(super) fn validate_spatial_query_effect(
+    tool_name: &str,
+    effect: &Data,
+    body: &Data,
+    path: &str,
+) -> PyResult<Errors> {
+    let label = format!("Tool '{tool_name}': {path} spatial_query");
+    let mut errors = Errors::new();
+    let (Data::Dict(body_pairs), Data::Dict(effect_pairs)) = (body, effect) else { unreachable!() };
+    let operation = text(body.get_str("operation"));
+    let fields = operation.and_then(spatial_query_fields);
+    let expected_body: Vec<&str> = match (operation, fields) {
+        (Some("snapshot"), _) => vec!["scene", "operation"],
+        (Some(_), Some(_)) => {
+            let mut expected = vec!["scene", "operation", "query"];
+            if contains(body_pairs, "snapshot") {
+                expected.push("snapshot");
+            }
+            expected
+        }
+        _ => {
+            errors.push(format!("{label} operation is invalid"));
+            return Ok(errors);
+        }
+    };
+    let operation = operation.expect("checked");
+    if !keys_equal(body_pairs, &expected_body) {
+        errors.push(format!("{label} uses an invalid closed body"));
+    }
+    if !keys_except(effect_pairs, &["spatial_query", "store_as", "condition"]).is_empty() {
+        errors.push(format!("{label} effect contains unsupported fields"));
+    }
+    if !text(body.get_str("scene")).is_some_and(is_state_path) {
+        errors.push(format!("{label} scene must be a package-owned state path"));
+    }
+    if !text(effect.get_str("store_as")).is_some_and(is_private_identifier) {
+        errors.push(format!("{label} requires a private store_as"));
+    }
+    if operation == "snapshot" {
+        return Ok(errors);
+    }
+    if let Some(snapshot) = body.get_str("snapshot").filter(|v| !matches!(v, Data::None)) {
+        if !template(Some(snapshot)) {
+            errors.push(format!("{label} snapshot must reference private execution context"));
+        }
+    }
+    let query = body.get_str("query").cloned().unwrap_or(Data::None);
+    let Data::Dict(query_pairs) = &query else {
+        errors.push(format!("{label} query must be an object"));
+        return Ok(errors);
+    };
+    let mut expected: Vec<&str> = fields.expect("checked").to_vec();
+    let drop = |expected: &mut Vec<&str>, name: &str| expected.retain(|field| *field != name);
+    if operation == "circle_overlap" && !contains(query_pairs, "origin") {
+        drop(&mut expected, "origin");
+    }
+    if operation == "circle_route" && !contains(query_pairs, "edge_costs") {
+        drop(&mut expected, "edge_costs");
+    }
+    if operation == "path" && !contains(query_pairs, "moving_entity_id") {
+        drop(&mut expected, "moving_entity_id");
+    }
+    if matches!(operation, "path" | "exposure") && !contains(query_pairs, "metadata_filter") {
+        drop(&mut expected, "metadata_filter");
+    }
+    if operation == "sweep" {
+        for name in ["metadata_filter", "exclude_entity_ids"] {
+            if !contains(query_pairs, name) {
+                drop(&mut expected, name);
+            }
+        }
+    }
+    if operation == "placement" {
+        for name in ["containing_zone_id", "reference_face"] {
+            if !contains(query_pairs, name) {
+                drop(&mut expected, name);
+            }
+        }
+    }
+    if !keys_equal(query_pairs, &expected) {
+        errors.push(format!("{label} {operation} query uses invalid fields"));
+        return Ok(errors);
+    }
+    let q = |name: &str| query.get_str(name);
+    if !text_nonempty(q("map_id")) {
+        errors.push(format!("{label} map_id must be text or a context template"));
+    }
+    match operation {
+        "ray" => {
+            for name in ["origin", "destination"] {
+                if !coordinate(q(name), 3, false) {
+                    errors.push(format!("{label} {name} must be a three-coordinate value"));
+                }
+            }
+            spatial_include(&mut errors, &label, q("include"), &["geometry", "entities"]);
+            spatial_limit(&mut errors, &label, q("max_intersections"), "max_intersections", 1, 1024);
+        }
+        "exposure" => {
+            match q("observer") {
+                Some(observer @ Data::Dict(pairs)) if keys_equal(pairs, &["point"]) => {
+                    if !coordinate(observer.get_str("point"), 3, false) {
+                        errors.push(format!("{label} observer point must contain three coordinates"));
+                    }
+                }
+                _ => errors.push(format!("{label} observer is invalid")),
+            }
+            let target_ok = matches!(q("target"), Some(target @ Data::Dict(pairs)) if keys_equal(pairs, &["entity_id"]) && matches!(target.get_str("entity_id"), Some(Data::Str(_))));
+            if !target_ok {
+                errors.push(format!("{label} target is invalid"));
+            }
+            match q("samples") {
+                Some(samples @ Data::Dict(pairs)) if keys_equal(pairs, &["horizontal", "vertical"]) => {
+                    spatial_limit(
+                        &mut errors,
+                        &label,
+                        samples.get_str("horizontal"),
+                        "horizontal samples",
+                        1,
+                        9,
+                    );
+                    spatial_limit(&mut errors, &label, samples.get_str("vertical"), "vertical samples", 1, 9);
+                }
+                _ => errors.push(format!("{label} samples are invalid")),
+            }
+            spatial_include(&mut errors, &label, q("include"), &["geometry", "entities"]);
+            if let Some(selector) = q("metadata_filter").filter(|v| !matches!(v, Data::None)) {
+                if !metadata_filter_ok(selector) {
+                    errors.push(format!("{label} metadata filter is invalid"));
+                }
+            }
+        }
+        "circle_route" => {
+            if !coordinate(q("destination"), 3, false) {
+                errors.push(format!("{label} destination must contain three coordinates"));
+            }
+            if !text_nonempty(q("moving_entity_id")) {
+                errors.push(format!("{label} moving_entity_id must be text or a template"));
+            }
+            let radius = q("moving_radius");
+            if !template(radius) && !radius.and_then(finite_number).is_some_and(|r| r > 0.0) {
+                errors.push(format!("{label} moving_radius must be positive or a template"));
+            }
+            let circles = q("circles");
+            let circles_ok = template(circles)
+                || matches!(circles, Some(Data::List(rows)) if rows.len() <= 64 && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "radius", "blocking"]))));
+            if !circles_ok {
+                errors.push(format!("{label} circles must be a bounded list or a template"));
+            }
+            if !matches!(q("metadata_filter"), Some(Data::Dict(pairs)) if keys_equal(pairs, &["key", "value", "missing_matches"]))
+            {
+                errors.push(format!("{label} metadata filter is invalid"));
+            }
+            let no_costs = Data::List(Vec::new());
+            let edge_costs = q("edge_costs").unwrap_or(&no_costs);
+            let costs_ok = template(Some(edge_costs))
+                || matches!(edge_costs, Data::List(rows) if rows.len() <= 16384 && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["start", "end", "cost"]))));
+            if !costs_ok {
+                errors.push(format!("{label} edge_costs must be a bounded list or a template"));
+            }
+            spatial_limit(&mut errors, &label, q("max_tests"), "max_tests", 1, 16384);
+        }
+        "body_proximity" | "circle_overlap" => {
+            if contains(query_pairs, "origin") && !coordinate(q("origin"), 3, false) {
+                errors.push(format!("{label} origin must contain three coordinates"));
+            }
+            if !coordinate(q("destination"), 3, false) {
+                errors.push(format!("{label} destination must contain three coordinates"));
+            }
+            for name in ["moving_entity_id", "fixed_entity_id"] {
+                if !text_nonempty(q(name)) {
+                    errors.push(format!("{label} {name} must be text or a template"));
+                }
+            }
+            let names: &[&str] =
+                if operation == "body_proximity" { &["radius"] } else { &["moving_radius", "fixed_radius"] };
+            for name in names {
+                let radius = q(name);
+                let ok = template(radius)
+                    || radius.and_then(finite_number).is_some_and(|r| {
+                        if *name == "radius" {
+                            r >= 0.0
+                        } else {
+                            r > 0.0
+                        }
+                    });
+                if !ok {
+                    errors.push(format!("{label} {name} must be a finite valid radius or a template"));
+                }
+            }
+        }
+        "sweep" => {
+            if !coordinate(q("destination"), 3, false) {
+                errors.push(format!("{label} destination must contain three coordinates"));
+            }
+            if !text_nonempty(q("moving_entity_id")) {
+                errors.push(format!("{label} moving_entity_id must be text or a template"));
+            }
+            if !bool_or_template(q("include_entities")) {
+                errors.push(format!("{label} include_entities must be boolean"));
+            }
+            let none_excluded = Data::List(Vec::new());
+            let excluded = q("exclude_entity_ids").unwrap_or(&none_excluded);
+            let excluded_ok = template(Some(excluded))
+                || matches!(excluded, Data::List(items) if items.len() <= 64 && items.iter().all(|item| matches!(item, Data::Str(_))));
+            if !excluded_ok {
+                errors.push(format!("{label} excluded entities are invalid"));
+            }
+            if let Some(selector) = q("metadata_filter").filter(|v| !matches!(v, Data::None)) {
+                if !metadata_filter_ok(selector) {
+                    errors.push(format!("{label} metadata filter is invalid"));
+                }
+            }
+        }
+        "placement" => {
+            if contains(query_pairs, "reference_face") {
+                let reference = q("reference_face").expect("present");
+                match reference {
+                    Data::Dict(pairs) if keys_equal(pairs, &["target", "face"]) => {
+                        let target = reference.get_str("target").expect("present");
+                        let target_ok = matches!(target, Data::Dict(pairs) if keys_equal(pairs, &["kind", "id"]))
+                            && matches!(target.get_str("kind"), Some(Data::Str(kind)) if kind == "geometry" || kind == "entity")
+                            && text_nonempty(target.get_str("id"));
+                        if !target_ok {
+                            errors.push(format!("{label} reference_face target is invalid"));
+                        }
+                        let face_ok = match reference.get_str("face") {
+                            Some(Data::Str(face)) => {
+                                ["east", "west", "north", "south", "up", "down"].contains(&face.as_str())
+                                    || is_spatial_template(face)
+                            }
+                            _ => false,
+                        };
+                        if !face_ok {
+                            errors.push(format!("{label} reference_face face is invalid"));
+                        }
+                    }
+                    _ => errors.push(format!("{label} reference_face is invalid")),
+                }
+            }
+            if contains(query_pairs, "containing_zone_id") && !text_nonempty(q("containing_zone_id")) {
+                errors.push(format!("{label} containing_zone_id must be text or a template"));
+            }
+            if !coordinate(q("origin"), 3, false) {
+                errors.push(format!("{label} origin must contain three coordinates"));
+            }
+            if !matches!(q("moving_entity_id"), Some(Data::Str(_))) {
+                errors.push(format!("{label} moving_entity_id must be text or a template"));
+            }
+            let excluded = q("exclude_entity_ids");
+            let excluded_ok = template(excluded)
+                || matches!(excluded, Some(Data::List(items)) if items.len() <= 64 && items.iter().all(|item| matches!(item, Data::Str(_))));
+            if !excluded_ok {
+                errors.push(format!("{label} excluded entities are invalid"));
+            }
+            if !q("metadata_filter").is_some_and(metadata_filter_ok) {
+                errors.push(format!("{label} metadata filter is invalid"));
+            }
+            spatial_limit(&mut errors, &label, q("max_candidates"), "max_candidates", 1, 100_000);
+        }
+        "path" => {
+            if let Some(selector) = q("metadata_filter").filter(|v| !matches!(v, Data::None)) {
+                if !metadata_filter_ok(selector) {
+                    errors.push(format!("{label} metadata filter is invalid"));
+                }
+            }
+            for name in ["start", "goal"] {
+                if !coordinate(q(name), 2, true) {
+                    errors.push(format!("{label} {name} must be a two-cell value"));
+                }
+            }
+            if !bool_or_template(q("allow_diagonal")) {
+                errors.push(format!("{label} allow_diagonal must be boolean"));
+            }
+            let corner = q("corner_policy").cloned().unwrap_or(Data::None);
+            if !in_str_set(&corner, &["allow_cutting", "forbid_cutting"])? && !template(Some(&corner)) {
+                errors.push(format!("{label} corner_policy is invalid"));
+            }
+            if !bool_or_template(q("include_entities")) {
+                errors.push(format!("{label} include_entities must be boolean"));
+            }
+            if let Some(moving) = q("moving_entity_id").filter(|v| !matches!(v, Data::None)) {
+                if !text_nonempty(Some(moving)) {
+                    errors.push(format!("{label} moving_entity_id must be text or a context template"));
+                }
+            }
+            spatial_limit(&mut errors, &label, q("max_steps"), "max_steps", 1, 4_000_000);
+        }
+        "crossed_zones" => {
+            let path_valid = match q("path") {
+                Some(Data::Str(text)) => is_spatial_template(text),
+                Some(Data::List(points)) => {
+                    (2..=256).contains(&points.len())
+                        && points.iter().all(|point| coordinate(Some(point), 3, false))
+                }
+                _ => false,
+            };
+            if !path_valid {
+                errors.push(format!("{label} path must contain 2 to 256 points"));
+            }
+            spatial_limit(&mut errors, &label, q("max_crossings"), "max_crossings", 1, 4096);
+        }
+        _ => {
+            let shape = q("shape").cloned().unwrap_or(Data::None);
+            let fields: &[(&str, &[&str])] = &[
+                ("box", &["kind", "min", "max"]),
+                ("cylinder", &["kind", "center", "radius", "height"]),
+                ("sphere", &["kind", "center", "radius"]),
+                ("cone", &["kind", "apex", "direction", "length", "radius"]),
+                ("prism", &["kind", "origin", "direction", "up", "length", "width", "height"]),
+            ];
+            let kind = text(shape.get_str("kind")).filter(|_| matches!(shape, Data::Dict(_)));
+            let entry = kind.and_then(|kind| fields.iter().find(|(name, _)| *name == kind));
+            let s = |name: &str| shape.get_str(name);
+            match (&shape, entry) {
+                (Data::Dict(pairs), Some((kind, names))) => {
+                    if !keys_equal(pairs, names) {
+                        errors.push(format!("{label} area shape uses invalid fields"));
+                    } else {
+                        let invalid = match *kind {
+                            "box" => (!coordinate(s("min"), 3, false) || !coordinate(s("max"), 3, false))
+                                .then_some("area box coordinates are invalid"),
+                            "cylinder" => (!coordinate(s("center"), 3, false)
+                                || !positive_number_or_template(s("radius"))
+                                || !positive_number_or_template(s("height")))
+                            .then_some("area cylinder values are invalid"),
+                            "sphere" => (!coordinate(s("center"), 3, false)
+                                || !positive_number_or_template(s("radius")))
+                            .then_some("area sphere values are invalid"),
+                            "cone" => (!coordinate(s("apex"), 3, false)
+                                || !coordinate(s("direction"), 3, false)
+                                || !positive_number_or_template(s("length"))
+                                || !positive_number_or_template(s("radius")))
+                            .then_some("area cone values are invalid"),
+                            _ => (!["origin", "direction", "up"].iter().all(|f| coordinate(s(f), 3, false))
+                                || !["length", "width", "height"]
+                                    .iter()
+                                    .all(|f| positive_number_or_template(s(f))))
+                            .then_some("area prism values are invalid"),
+                        };
+                        if let Some(message) = invalid {
+                            errors.push(format!("{label} {message}"));
+                        }
+                    }
+                }
+                _ => errors.push(format!("{label} area shape is invalid")),
+            }
+            spatial_include(&mut errors, &label, q("include"), &["geometry", "entities", "zones"]);
+            spatial_limit(&mut errors, &label, q("max_results"), "max_results", 1, 4096);
+        }
+    }
+    Ok(errors)
+}
