@@ -7,7 +7,7 @@
 //! is why it takes the graph mutably.
 
 use super::error::{Mark, MarkedError, MarkedKind, YamlError};
-use super::parser::{Event, EventKind};
+use super::events::{Event, EventKind};
 use super::{EventSource, Loader};
 use crate::pystr::repr;
 use regex::Regex;

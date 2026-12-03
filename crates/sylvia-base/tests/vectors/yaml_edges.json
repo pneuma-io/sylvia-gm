@@ -21,13 +21,13 @@
   },
   {
     "text": "a: 2001-12-14\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"date\",\"2001-12-14\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"date\",\"2001-12-14\"]]]]"
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: 2001-12-14t21:59:43.10-05:00\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"datetime\",\"2001-12-14T21:59:43.100000-05:00\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"datetime\",\"2001-12-14T21:59:43.100000-05:00\"]]]]"
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: '2001-12-14'\n",
@@ -36,28 +36,28 @@
   },
   {
     "text": "a: !!timestamp 2001-12-14\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"date\",\"2001-12-14\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"date\",\"2001-12-14\"]]]]"
+    "pure": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a date or time (timestamp) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: !!binary aGVsbG8=\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"bytes\",\"68656c6c6f\"]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"bytes\",\"68656c6c6f\"]]]]"
+    "pure": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read binary data from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: !!set {x, y}\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"set\",[[\"str\",\"x\"],[\"str\",\"y\"]]]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"set\",[[\"str\",\"x\"],[\"str\",\"y\"]]]]]]"
+    "pure": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a set from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: !!omap [x: 1, y: 2]\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]],[\"tuple\",[[\"str\",\"y\"],[\"int\",2]]]]]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]],[\"tuple\",[[\"str\",\"y\"],[\"int\",2]]]]]]]]"
+    "pure": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read an ordered map (omap) from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: !!pairs [x: 1, x: 2]\n",
-    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]],[\"tuple\",[[\"str\",\"x\"],[\"int\",2]]]]]]]]",
-    "c": "[\"dict\",[[[\"str\",\"a\"],[\"list\",[[\"tuple\",[[\"str\",\"x\"],[\"int\",1]]],[\"tuple\",[[\"str\",\"x\"],[\"int\",2]]]]]]]]"
+    "pure": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4",
+    "c": "ConstructorError: Sylvia does not read a list of pairs from YAML; quote the value to keep it as text\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: !!str 12\nb: !!int '12'\nc: !!float 1\nd: !!bool 'yes'\n",
@@ -66,7 +66,7 @@
   },
   {
     "text": "a: !custom x\n",
-    "pure": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4:\n    a: !custom x\n       ^",
+    "pure": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4",
     "c": "ConstructorError: could not determine a constructor for the tag '!custom'\n  in \"<unicode string>\", line 1, column 4"
   },
   {
@@ -81,7 +81,7 @@
   },
   {
     "text": "a: 1\n---\nb: 2\n",
-    "pure": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1:\n    a: 1\n    ^\nbut found another document\n  in \"<unicode string>\", line 2, column 1:\n    ---\n    ^",
+    "pure": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1",
     "c": "ComposerError: expected a single document in the stream\n  in \"<unicode string>\", line 1, column 1\nbut found another document\n  in \"<unicode string>\", line 2, column 1"
   },
   {
@@ -91,12 +91,12 @@
   },
   {
     "text": "a: *missing\n",
-    "pure": "ComposerError: found undefined alias 'missing'\n  in \"<unicode string>\", line 1, column 4:\n    a: *missing\n       ^",
+    "pure": "ComposerError: found undefined alias 'missing'\n  in \"<unicode string>\", line 1, column 4",
     "c": "ComposerError: found undefined alias\n  in \"<unicode string>\", line 1, column 4"
   },
   {
     "text": "a: 1\t\n",
-    "pure": "ScannerError: while scanning for the next token\nfound character '\\t' that cannot start any token\n  in \"<unicode string>\", line 1, column 5:\n    a: 1\t\n        ^",
+    "pure": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]",
     "c": "[\"dict\",[[[\"str\",\"a\"],[\"int\",1]]]]"
   },
   {
@@ -111,12 +111,12 @@
   },
   {
     "text": "? [1, 2]\n: x\n",
-    "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1:\n    ? [1, 2]\n    ^\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3:\n    ? [1, 2]\n      ^",
+    "pure": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3",
     "c": "ConstructorError: while constructing a mapping\n  in \"<unicode string>\", line 1, column 1\nfound unhashable key\n  in \"<unicode string>\", line 1, column 3"
   },
   {
     "text": "a: [1, 2\n",
-    "pure": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4:\n    a: [1, 2\n       ^\nexpected ',' or ']', but got '<stream end>'\n  in \"<unicode string>\", line 2, column 1:\n    \n    ^",
+    "pure": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1",
     "c": "ParserError: while parsing a flow sequence\n  in \"<unicode string>\", line 1, column 4\ndid not find expected ',' or ']'\n  in \"<unicode string>\", line 2, column 1"
   },
   {

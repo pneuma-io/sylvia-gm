@@ -129,9 +129,10 @@
         "nodes": 161,
         "runtime": "ok",
         "source": "ok",
-        "load_runtime": "loaded",
-        "load_source": "loaded"
-      }
+        "load_runtime": "ConstructorError",
+        "load_source": "ConstructorError"
+      },
+      "note": "#625: holds !!binary, which Sylvia refuses at load; the bounds check still passes first."
     },
     {
       "source": "ruleset_validation_vectors.json#2739",

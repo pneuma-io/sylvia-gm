@@ -1,23 +1,27 @@
-//! YAML exactly as PyYAML 6.0.3 loads and dumps it: `yaml.SafeLoader`, `yaml.CSafeLoader` and
-//! `yaml.safe_dump`.
+//! Sylvia's YAML: one loader on libyaml's parser, with Sylvia's YAML 1.1 composer, resolver and
+//! constructor, and the writer for user settings ([`safe_dump`]).
 //!
-//! [`Loader::Pure`] is PyYAML's pure-Python pipeline, ported stage by stage: reader and scanner,
-//! parser, composer with the resolver, and `SafeConstructor`. Sylvia also loads package runtimes
-//! and authored Rulesets with `CSafeLoader`: libyaml 0.2.5's reader, scanner and parser, with
-//! `_yaml.pyx`'s composer, under the same constructor. That parser is not PyYAML's. It accepts
-//! tabs PyYAML refuses (`a: 1\t`), skips a byte order mark at the start of any line, reads its
-//! input in 16 KiB chunks (so a refused character late in a long file is reported after an
-//! earlier syntax error), moves the final marks to a new line, and words every error its own
-//! way. [`Loader::C`] is a port of that C code (`scanner_c.rs`, `parser_c.rs`), so each loader
-//! gives Python's values, error classes, messages and marks for the loader it stands for.
+//! libyaml (`libyaml-safer`, safe Rust) scans and parses YAML 1.1 into events (`events`). The
+//! composer builds the node graph from them: one node per written node, an alias a reference to
+//! its anchor's node, so a caller can check the graph's size and depth before anything is
+//! expanded, as Sylvia's bounded loaders do ([`Hooks`]). The constructor then builds values with
+//! YAML 1.1's implicit typing, kept so authored files do not change type:
 //!
-//! Integers beyond the signed 64-bit range and strings holding a lone surrogate are refused
-//! (`docs/rust-port/differences.md` rows 5 and 3), and [`safe_dump`] writes a date reached twice
-//! in full where PyYAML anchors it (the date row there).
+//! - booleans `yes`/`no`/`on`/`off`/`true`/`false` in any of their three spellings;
+//! - null `~`, `null` and empty; integers with `_`, `0x`, `0b`, a leading-`0` octal and base 60
+//!   (`1:30`); floats need a `.` (`1e5` is text), with `.inf` and `.nan`;
+//! - merge keys (`<<`) and aliases; a repeated key keeps its first place and its last value,
+//!   unless the caller refuses repeats;
+//! - one document per text.
 //!
-//! Loading is compose then construct, so a caller can inspect the node graph before
-//! construction, as Sylvia's bounded loaders do, and override the constructor methods its Python
-//! loader subclass overrides ([`Hooks`]):
+//! The timestamp, binary, set, omap and pairs types are refused with a `ConstructorError` naming
+//! the tag (an unquoted date such as `2026-01-01` resolves to a timestamp), since no Sylvia value
+//! can hold them; quoting the value keeps it as text. Integers beyond the signed 64-bit range and
+//! strings holding a lone surrogate are refused (`docs/rust-port/differences.md` rows 5 and 3).
+//!
+//! [`Loader`] remains for its callers: both values read the same way. `Loader::Pure` keeps
+//! the composer's wording for an undefined alias or a repeated anchor, which names the anchor.
+//! The old name `pyyaml` stays until the final clean-up sweep (#636).
 //!
 //! ```
 //! use sylvia_base::pyyaml::{self, Hooks, Loader};
@@ -31,10 +35,7 @@ mod construct;
 mod data;
 mod emit;
 mod error;
-mod parser;
-mod parser_c;
-mod scanner;
-mod scanner_c;
+mod events;
 mod value;
 
 pub use compose::{resolve_scalar, Composed, Node, NodeGraph, NodeId, NodeKind, MAP_TAG, SEQ_TAG, STR_TAG};
@@ -42,121 +43,81 @@ pub use construct::{construct, Constructor, DocumentHook, FlattenHook, Hooks, Ma
 pub use data::{data_key_eq, Data, Recursive};
 pub use emit::safe_dump;
 pub use error::{Mark, MarkedError, MarkedKind, YamlError};
-pub use parser::{Event, EventKind};
 pub use value::{fresh_float, key_eq, Date, DateTime, Loaded, NotJson, Object, ObjectId, Value, SHARED_NAN};
 
 use compose::Composer;
-use parser::Parser;
-use parser_c::CParser;
-pub(crate) use scanner::utf8_error_text;
-use scanner::{Reader, Scanner};
-use scanner_c::CScanner;
+pub(crate) use events::EventSource;
 
-/// Which PyYAML loader's parser to behave as.
+/// Which caller's loader: both read with libyaml and the same constructor (module documentation).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Loader {
-    /// `yaml.SafeLoader`: `yaml.safe_load` and every pure-Python loader.
+    /// Ruleset sources, configuration and user settings.
     Pure,
-    /// `yaml.CSafeLoader`: libyaml's parser with the same constructor.
+    /// Package runtimes.
     C,
 }
 
-/// The parser behind a loader: PyYAML's own, or libyaml's under `CSafeLoader`.
-pub(crate) enum EventSource {
-    Pure(Box<Parser>),
-    C(Box<CParser>),
-}
-
-impl EventSource {
-    /// `decode_document_tags`: whether `%TAG` directives must decode (`yaml.parse` converts
-    /// every event; the C composer never reads them).
-    fn new(
-        text: &str,
-        stream_name: Option<&str>,
-        loader: Loader,
-        decode_document_tags: bool,
-    ) -> Result<Self, YamlError> {
-        Ok(match loader {
-            Loader::Pure => Self::Pure(Box::new(Parser::new(Scanner::new(Reader::new(text, stream_name)?)))),
-            Loader::C => {
-                Self::C(Box::new(CParser::new(CScanner::new(text, stream_name), decode_document_tags)))
-            }
-        })
-    }
-
-    pub(crate) fn peek_event(&mut self) -> Result<Option<&Event>, YamlError> {
-        match self {
-            Self::Pure(parser) => parser.peek_event(),
-            Self::C(parser) => parser.peek_event(),
-        }
-    }
-
-    pub(crate) fn get_event(&mut self) -> Result<Option<Event>, YamlError> {
-        match self {
-            Self::Pure(parser) => parser.get_event(),
-            Self::C(parser) => parser.get_event(),
-        }
-    }
-}
-
-/// `yaml.parse(text, Loader=...)`: every event of the stream.
-pub fn parse(text: &str, loader: Loader) -> Result<Vec<Event>, YamlError> {
-    let mut parser = EventSource::new(text, None, loader, true)?;
-    let mut events = Vec::new();
-    while let Some(event) = parser.get_event()? {
-        events.push(event);
-    }
-    Ok(events)
-}
-
-/// `yaml.compose(text, Loader=...)`: the single document's node graph.
+/// The single document's node graph.
 pub fn compose(text: &str, loader: Loader) -> Result<Composed, YamlError> {
     compose_named(text, None, loader)
 }
 
 fn compose_named(text: &str, stream_name: Option<&str>, loader: Loader) -> Result<Composed, YamlError> {
-    Composer::new(EventSource::new(text, stream_name, loader, false)?, loader).single_node()
+    Composer::new(EventSource::new(text, stream_name), loader).single_node()
 }
 
-/// `yaml.load(text, Loader=...)` for a loader with the given overrides.
+/// The single document's value, with a caller's constructor overrides.
 pub fn load(text: &str, loader: Loader, hooks: Hooks) -> Result<Loaded, YamlError> {
     let mut composed = compose(text, loader)?;
     construct(&mut composed, hooks)
 }
 
-/// `yaml.load(source, Loader=...)` for a source whose marks carry another name: `bytes` input
-/// reads as `"<byte string>"` (`campaign_rules_update.py` passes the stored file's bytes).
-/// Pass the bytes decoded as UTF-8; that is exact for valid UTF-8 without a UTF-16 byte order
-/// mark, the only bytes Sylvia stores. A text file stream reads differently in PyYAML (in
-/// chunks, marks without a snippet) and is not covered here.
+/// [`load`] with marks that name `stream_name` (a stored file's bytes read as
+/// `"<byte string>"`). Pass the bytes decoded as UTF-8.
 pub fn load_named(text: &str, stream_name: &str, loader: Loader, hooks: Hooks) -> Result<Loaded, YamlError> {
     let mut composed = compose_named(text, Some(stream_name), loader)?;
     construct(&mut composed, hooks)
 }
 
-/// `yaml.safe_load(text)`.
+/// The value of `text`.
 pub fn safe_load(text: &str) -> Result<Loaded, YamlError> {
     load(text, Loader::Pure, Hooks::default())
 }
 
-/// `yaml.safe_load(stream)` for a text file stream, as `config/loader.py` reads the shipped
-/// defaults (`with open(path, encoding="utf-8") as fh: yaml.safe_load(fh)`).
-///
-/// `text` is what `fh.read()` returns, newlines already translated (see [`read_text`]), and
-/// `stream_name` is `fh.name`. PyYAML reads the stream 4,096 characters at a time and checks
-/// each piece when the scanner first needs it, so a refused character is reported only once the
-/// scan reaches its piece; marks carry no snippet.
+/// The value of a file's text (see [`read_text`]); marks name the file.
 pub fn safe_load_stream(text: &str, stream_name: &str) -> Result<Loaded, YamlError> {
-    let reader = Reader::new_stream(text, stream_name)?;
-    let source = EventSource::Pure(Box::new(Parser::new(Scanner::new(reader))));
-    let mut composed = Composer::new(source, Loader::Pure).single_node()?;
+    let mut composed = compose_named(text, Some(stream_name), Loader::Pure)?;
     construct(&mut composed, Hooks::default())
 }
 
-/// The text Python's text mode reads (`open(path, encoding="utf-8").read()` and
-/// `Path.read_text(encoding="utf-8")`): UTF-8, with `\r\n` and `\r` read as `\n`. Invalid
-/// UTF-8 gives the `UnicodeDecodeError` text Python raises.
+/// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`. Invalid UTF-8 gives the
+/// `UnicodeDecodeError` text (`'utf-8' codec can't decode byte ...`).
 pub fn read_text(bytes: &[u8]) -> Result<String, String> {
-    let text = String::from_utf8(bytes.to_vec()).map_err(|error| scanner::utf8_error_text(bytes, &error))?;
+    let text = String::from_utf8(bytes.to_vec()).map_err(|error| utf8_error_text(bytes, &error))?;
     Ok(if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text })
+}
+
+/// The `UnicodeDecodeError` text for bytes that are not UTF-8.
+pub(crate) fn utf8_error_text(codes: &[u8], error: &std::string::FromUtf8Error) -> String {
+    let start = error.utf8_error().valid_up_to();
+    let byte = codes[start];
+    match error.utf8_error().error_len() {
+        None if codes.len() - start > 1 => {
+            format!(
+                "'utf-8' codec can't decode bytes in position {start}-{}: unexpected end of data",
+                codes.len() - 1
+            )
+        }
+        None => format!(
+            "'utf-8' codec can't decode byte 0x{byte:02x} in position {start}: unexpected end of data"
+        ),
+        Some(_) => {
+            let reason = if (0x80..=0xC1).contains(&byte) || byte >= 0xF5 {
+                "invalid start byte"
+            } else {
+                "invalid continuation byte"
+            };
+            format!("'utf-8' codec can't decode byte 0x{byte:02x} in position {start}: {reason}")
+        }
+    }
 }

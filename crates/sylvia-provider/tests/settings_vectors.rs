@@ -95,8 +95,24 @@ fn provider_settings_and_session_readers_match_python() {
     let folder = temporary_folder();
     let path = folder.join("config.yaml");
     let mut failures = Vec::new();
+    let mut refused_types = Vec::new();
     for case in vectors["documents"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
+        // differences.md row Y2 (#625): a settings file holding a date or a set no longer loads, so
+        // a reader that opens it gets "could not be read" (a session reader that refuses its
+        // argument first is unchanged).
+        let refused_type = case["user"].as_str().is_some_and(|text| {
+            sylvia_base::pyyaml::safe_load(text)
+                .is_err_and(|error| error.to_string().contains("quote the value to keep it as text"))
+        });
+        let mut case = case.clone();
+        if refused_type {
+            refused_types.push(name.to_owned());
+            let unreadable = json!({"error": {"class": "ConfigError", "message": "The local provider settings file could not be read"}});
+            case["provider_settings"] = unreadable.clone();
+            case["session_speed"][0] = unreadable;
+        }
+        let case = &case;
         let _ = std::fs::remove_file(&path);
         if let Some(text) = case["user"].as_str() {
             std::fs::write(&path, text.replace("<PROTECTION>", protection::PROTECTION)).unwrap();
@@ -117,6 +133,7 @@ fn provider_settings_and_session_readers_match_python() {
             ));
         }
     }
+    assert_eq!(refused_types, ["row-date", "row-set"], "settings holding a refused YAML type");
     std::fs::write(
         &path,
         "providers:\n  openai:\n    enabled: true\n    models: [{id: gpt-5}, {id: 3}, 'x']\n  lm_studio:\n    models: [{id: q}]\n\

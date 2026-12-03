@@ -8,7 +8,7 @@ library's notices are in the licenses folder (RUST-STDLIB-*), and the source of 
 MPL-2.0 crates is in licenses/COVERED-SOURCE.zip.
 
 Parts:
-  1. Rust crates (448 crates, 267 distinct licence texts)
+  1. Rust crates (449 crates, 267 distinct licence texts)
   2. Other components (17 entries): code translated from other
      projects, the native libraries the Windows speech runtime loads, and the Microsoft
      WebView2 loader
@@ -216,6 +216,7 @@ libc 0.2.191 | MIT OR Apache-2.0 | linux, windows | T15 T131
 libdbus-sys 0.2.7 | Apache-2.0/MIT | linux | T57 T58
 libloading 0.9.1 | ISC | windows | T132
 libsqlite3-sys 0.32.0 | MIT | linux, windows | T133
+libyaml-safer 0.3.0 | licence file only | linux, windows | T3
 libz-sys 1.1.24 | MIT OR Apache-2.0 | linux, windows | T9 T134 T135
 link-cplusplus 1.0.12 | MIT OR Apache-2.0 | windows | T15 T3
 linux-raw-sys 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | linux | T136 T9 T137 T3
@@ -705,24 +706,25 @@ concurrent-queue 2.5.0 (LICENSE-MIT); cxx 1.0.205 (LICENSE-MIT); daachorse 3.0.3
 dary_heap 0.3.9 (LICENSE-MIT); dtoa 1.0.11 (LICENSE-MIT); endi 1.1.1 (LICENSE-MIT); erased-serde
 0.4.10 (LICENSE-MIT); event-listener 5.4.2 (LICENSE-MIT); event-listener-strategy 0.5.4
 (LICENSE-MIT); fastrand 2.5.0 (LICENSE-MIT); futures-lite 2.6.1 (LICENSE-MIT); itoa 1.0.18
-(LICENSE-MIT); itoa 1.0.19 (LICENSE-MIT); link-cplusplus 1.0.12 (LICENSE-MIT); linux-raw-sys
-0.12.1 (LICENSE-MIT); minimal-lexical 0.2.1 (LICENSE-MIT); monostate 0.1.18 (LICENSE-MIT);
-once_cell 1.21.4 (LICENSE-MIT); ordered-stream 0.2.0 (LICENSE-MIT); parking 2.2.1 (LICENSE-MIT);
-pin-project-lite 0.2.17 (LICENSE-MIT); pin-project-lite 0.2.18 (LICENSE-MIT); piper 0.2.5
-(LICENSE-MIT); polling 3.11.0 (LICENSE-MIT); proc-macro2 1.0.107 (LICENSE-MIT); quote 1.0.47
-(LICENSE-MIT); rustc-hash 2.1.3 (LICENSE-MIT); rustix 1.1.4 (LICENSE-MIT); rustix 1.1.6
-(LICENSE-MIT); semver 1.0.28 (LICENSE-MIT); serde 1.0.228 (LICENSE-MIT); serde 1.0.229
-(LICENSE-MIT); serde-untagged 0.1.9 (LICENSE-MIT); serde_core 1.0.228 (LICENSE-MIT); serde_core
-1.0.229 (LICENSE-MIT); serde_json 1.0.150 (LICENSE-MIT); serde_json 1.0.154 (LICENSE-MIT);
-servo_arc 0.4.3 (LICENSE-MIT); syn 2.0.119 (LICENSE-MIT); thiserror 1.0.69 (LICENSE-MIT);
-thiserror 2.0.18 (LICENSE-MIT); thiserror 2.0.21 (LICENSE-MIT); typeid 1.0.3 (LICENSE-MIT);
-unic-char-property 0.9.0 (LICENSE-MIT (upstream, github.com/open-i18n/rust-unic at 58786053));
-unic-char-range 0.9.0 (LICENSE-MIT (upstream, github.com/open-i18n/rust-unic at 58786053));
-unic-common 0.9.0 (LICENSE-MIT (upstream, github.com/open-i18n/rust-unic at 58786053));
-unic-ucd-ident 0.9.0 (LICENSE-MIT (upstream, github.com/open-i18n/rust-unic at 8a6ce830));
-unic-ucd-version 0.9.0 (LICENSE-MIT (upstream, github.com/open-i18n/rust-unic at 58786053));
-unicode-ident 1.0.24 (LICENSE-MIT); x11 2.21.0 (LICENSE-MIT); x11-dl 2.21.0 (LICENSE-MIT); zmij
-1.0.21 (LICENSE-MIT); zmij 1.0.23 (LICENSE-MIT); zvariant_utils 3.5.0 (LICENSE)
+(LICENSE-MIT); itoa 1.0.19 (LICENSE-MIT); libyaml-safer 0.3.0 (LICENSE-MIT); link-cplusplus
+1.0.12 (LICENSE-MIT); linux-raw-sys 0.12.1 (LICENSE-MIT); minimal-lexical 0.2.1 (LICENSE-MIT);
+monostate 0.1.18 (LICENSE-MIT); once_cell 1.21.4 (LICENSE-MIT); ordered-stream 0.2.0
+(LICENSE-MIT); parking 2.2.1 (LICENSE-MIT); pin-project-lite 0.2.17 (LICENSE-MIT);
+pin-project-lite 0.2.18 (LICENSE-MIT); piper 0.2.5 (LICENSE-MIT); polling 3.11.0 (LICENSE-MIT);
+proc-macro2 1.0.107 (LICENSE-MIT); quote 1.0.47 (LICENSE-MIT); rustc-hash 2.1.3 (LICENSE-MIT);
+rustix 1.1.4 (LICENSE-MIT); rustix 1.1.6 (LICENSE-MIT); semver 1.0.28 (LICENSE-MIT); serde
+1.0.228 (LICENSE-MIT); serde 1.0.229 (LICENSE-MIT); serde-untagged 0.1.9 (LICENSE-MIT);
+serde_core 1.0.228 (LICENSE-MIT); serde_core 1.0.229 (LICENSE-MIT); serde_json 1.0.150
+(LICENSE-MIT); serde_json 1.0.154 (LICENSE-MIT); servo_arc 0.4.3 (LICENSE-MIT); syn 2.0.119
+(LICENSE-MIT); thiserror 1.0.69 (LICENSE-MIT); thiserror 2.0.18 (LICENSE-MIT); thiserror 2.0.21
+(LICENSE-MIT); typeid 1.0.3 (LICENSE-MIT); unic-char-property 0.9.0 (LICENSE-MIT (upstream,
+github.com/open-i18n/rust-unic at 58786053)); unic-char-range 0.9.0 (LICENSE-MIT (upstream,
+github.com/open-i18n/rust-unic at 58786053)); unic-common 0.9.0 (LICENSE-MIT (upstream,
+github.com/open-i18n/rust-unic at 58786053)); unic-ucd-ident 0.9.0 (LICENSE-MIT (upstream,
+github.com/open-i18n/rust-unic at 8a6ce830)); unic-ucd-version 0.9.0 (LICENSE-MIT (upstream,
+github.com/open-i18n/rust-unic at 58786053)); unicode-ident 1.0.24 (LICENSE-MIT); x11 2.21.0
+(LICENSE-MIT); x11-dl 2.21.0 (LICENSE-MIT); zmij 1.0.21 (LICENSE-MIT); zmij 1.0.23
+(LICENSE-MIT); zvariant_utils 3.5.0 (LICENSE)
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated

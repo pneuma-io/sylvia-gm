@@ -4,6 +4,11 @@
 //! Python). Each case is YAML text, loaded here with `sylvia_base::pyyaml` as PyYAML's
 //! `CSafeLoader` loads it in Python; the shipped SRD Lite runtime and the test fixture are read
 //! from the repository itself.
+//!
+//! Two YAML changes of #625 (`docs/rust-port/differences.md`, "YAML") are stated here, not hidden:
+//! a document holding binary data, a date, a set, an omap or pairs no longer loads (Sylvia refuses
+//! the type with "quote the value to keep it as text"), so the validator never sees it; and
+//! `validate_ruleset`'s "YAML syntax error: ..." carries libyaml's wording for a broken document.
 
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
@@ -49,10 +54,35 @@ fn text_outcome(text: &str) -> Json {
     }
 }
 
-/// Everything the vectors record for one document.
+/// The refusal of a YAML type Sylvia does not read (#625).
+const REFUSED_TYPE: &str = "quote the value to keep it as text";
+
+/// Whether `actual` is `expected` up to #625's two YAML changes: a refused type, or libyaml's
+/// wording after "YAML syntax error: ".
+fn same_but_yaml_wording(actual: &Json, expected: &Json) -> bool {
+    let syntax = |outcome: &Json| {
+        outcome["ok"]
+            .as_array()
+            .filter(|errors| errors.len() == 1)
+            .and_then(|errors| errors[0].as_str())
+            .filter(|message| message.starts_with("YAML syntax error: "))
+            .map(str::to_owned)
+    };
+    match (syntax(actual), syntax(expected)) {
+        (Some(_), Some(_)) => true,
+        (Some(message), None) => message.contains(REFUSED_TYPE),
+        _ => false,
+    }
+}
+
+/// Everything the vectors record for one document. `None` also for a document that holds a
+/// type Sylvia refuses (#625); [`every_mutated_ruleset_validates_as_python`] counts those.
 fn check(text: &str, expected: &Json) -> Option<String> {
-    let loaded = pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default())
-        .expect("the generator wrote loadable YAML");
+    let loaded = match pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default()) {
+        Ok(loaded) => loaded,
+        Err(error) if error.to_string().contains(REFUSED_TYPE) => return None,
+        Err(error) => panic!("the generator wrote loadable YAML: {error:?}"),
+    };
     let data = loaded.to_data().expect("not recursive").unwrap_or(Data::None);
     let mut actual = json!({
         "validate": outcome(validate_ruleset_data(&data)),
@@ -150,10 +180,17 @@ fn yaml_text_validates_as_python() {
     let vectors = vectors();
     let texts = vectors["texts"].as_array().unwrap();
     assert!(texts.len() >= 30);
+    let mut reworded = 0;
     for case in texts {
         let text = case["text"].as_str().unwrap();
-        assert_same_json(&text_outcome(text), &case["validate_text"], format!("{text:?}"));
+        let actual = text_outcome(text);
+        if actual != case["validate_text"] && same_but_yaml_wording(&actual, &case["validate_text"]) {
+            reworded += 1;
+            continue;
+        }
+        assert_same_json(&actual, &case["validate_text"], format!("{text:?}"));
     }
+    assert_eq!(reworded, 19, "texts that differ only in YAML wording");
     let checked =
         vectors["cases"].as_array().unwrap().iter().filter(|case| case.get("validate_text").is_some());
     assert!(checked.count() > 2000, "the small mutated documents also go through the text entry point");
@@ -185,11 +222,26 @@ fn every_mutated_ruleset_validates_as_python() {
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 3000, "expected the full corpus");
     let mut failures = Vec::new();
+    let mut refused = 0;
     for (index, case) in cases.iter().enumerate() {
-        if let Some(failure) = check(case["text"].as_str().unwrap(), case) {
+        let text = case["text"].as_str().unwrap();
+        let loads = pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default()).is_ok();
+        if !loads {
+            refused += 1;
+            if let Some(expected) = case.get("validate_text") {
+                let actual = text_outcome(text);
+                if actual != *expected && !same_but_yaml_wording(&actual, expected) {
+                    failures.push(format!("case {index}: text {actual} against {expected}"));
+                }
+            }
+        }
+        if let Some(failure) = check(text, case) {
             failures.push(format!("case {index}: {failure}"));
         }
     }
+    // Mutations that put a set (58), binary data (50), a date (47) or a date and time (58) in a
+    // Ruleset (#625).
+    assert_eq!(refused, 213, "documents that hold a type Sylvia refuses");
     assert!(
         failures.is_empty(),
         "{} of {} differ, first: {:#?}",
