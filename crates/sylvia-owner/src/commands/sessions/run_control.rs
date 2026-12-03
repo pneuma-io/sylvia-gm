@@ -1,368 +1,35 @@
-//! Session commands: `interfaces/commands/sessions.py`, on lane 4's `CampaignSessionLoop`.
-//! Here: `resume_agent_session`, the reasoning and speed switches and `steer_session`. The
-//! turn commands (`submit_session_input`, `start_dm_session`, `manual_retry_session`,
-//! `stop_agent_session`) follow; `session_context`/`session_history_page` and the narration
-//! stream commands wait for lane 3's narration attempts.
+//! Running a session: submitting input, starting the DM, steering, stopping and retrying a turn,
+//! and the narration stream commands. Python: `interfaces/commands/sessions.py`.
 
-use crate::dispatch::DispatchContext;
+use super::common::{campaign_loop, config_json, pending_once_model, protocol, MAX_USER_TEXT_CHARS};
+use super::model_settings::{selection_from_reference, switch_session_model};
+use crate::commands::params::optional_nonnegative_int;
+use crate::dispatch_types::DispatchContext;
 use std::sync::Arc;
-use sylvia_agent::session_loop::campaign::CampaignSessionLoop;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
-
-/// `handle_resume_agent_session`: `ctx.bus.resume_agent_session(session_id)`, through the
-/// supervisor's verified owner (`LocalOwnerSupervisor.resume_agent_session`) to
-/// `AuthorityOwner.resume_agent_session`: one explicitly selected stopped writer session is
-/// active again.
-pub async fn handle_resume_agent_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let _operation = super::operation(ctx)?;
-    let record = ctx
-        .store
-        .call(move |store| store.resume_agent_session(&session_id))
-        .await
-        .map_err(super::campaigns::store_error)?;
-    Ok(super::builder::session_record_value(&record))
-}
-
-/// `_MAX_USER_TEXT_CHARS`: the steering and input text limit.
-const MAX_USER_TEXT_CHARS: usize = 131_072;
-
-/// `OwnerProtocolError(message)`.
-fn protocol(message: &str) -> CodedError {
-    CodedError::rejected(message).with_error_type("OwnerProtocolError")
-}
-
-/// The owner's `CampaignSessionLoop` (lane 4). The owner builds one at launch; a context built
-/// without it (a unit test) has none.
-pub(crate) fn campaign_loop(ctx: &DispatchContext) -> CodedResult<&Arc<CampaignSessionLoop>> {
-    ctx.campaign_loop
-        .as_ref()
-        .ok_or_else(|| CodedError::new("internal_error", "The session loop is not running"))
-}
-
-/// A configuration value as the JSON the handlers return.
-fn config_json(value: &Data) -> CodedResult<Json> {
-    sylvia_provider::config::reply_json(value).map_err(super::providers::config_error)
-}
-
-/// `session_model_once_settings(config_path, session_id=...)`: a pending next-reply model as
-/// `(provider_id, model_id)`, or `None`.
-fn pending_once_model(ctx: &DispatchContext, session_id: &str) -> CodedResult<Option<(String, String)>> {
-    let path = super::providers::config_path(ctx);
-    let session = Data::Str(session_id.to_owned());
-    let pending = super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_settings::session_model_once_settings(sources, &path, &session)
-    })?;
-    Ok(match config_json(&pending)? {
-        Json::Object(model) => match (model.get("provider_id"), model.get("model_id")) {
-            (Some(Json::String(provider)), Some(Json::String(model))) => {
-                Some((provider.clone(), model.clone()))
-            }
-            _ => None,
-        },
-        _ => None,
-    })
-}
-
-fn once_pair(model: &Option<(String, String)>) -> Option<(&str, &str)> {
-    model.as_ref().map(|(provider, model)| (provider.as_str(), model.as_str()))
-}
-
-/// `AuthorityOwner.session_context(session_id).session`.
-async fn session_fields(ctx: &DispatchContext, session_id: &str) -> CodedResult<SessionRecordFields> {
-    let context = ctx.store.session_context(session_id).await.map_err(super::campaigns::store_error)?;
-    Ok(context.session.fields().clone())
-}
-
-/// `handle_switch_session_reasoning`: `_switch_session_reasoning(...)`. A saved (`current`) or
-/// next-reply (`once`) effort is validated at the same idle-session boundary as a model change.
-pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let Some(effort) = params.get("effort") else {
-        return Err(protocol("Reasoning selection requires effort"));
-    };
-    // The call's arguments, in Python's order.
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let mode = super::campaigns::optional_text(params, "mode")?.unwrap_or_else(|| "current".to_owned());
-    let choices = super::providers::model_choices(ctx).await?;
-    campaign_loop(ctx)?.assert_idle(&session_id)?;
-    if mode != "current" && mode != "once" {
-        return Err(protocol("Reasoning scope must be current chat or next reply"));
-    }
-    let effort = match effort {
-        Json::Null => None,
-        Json::String(text) => Some(text.clone()),
-        _ => return Err(protocol("Reasoning effort must be a native setting or null")),
-    };
-    let prior = session_fields(ctx, &session_id).await?;
-    let pending_model = pending_once_model(ctx, &session_id)?;
-    let saved = if mode == "current" {
-        effort.clone().filter(|value| value != "mode_default")
-    } else {
-        prior.reasoning_effort.clone()
-    };
-    let once = if mode == "once" { effort.clone() } else { prior.reasoning_effort_once.clone() };
-    let mut updated = prior.clone();
-    updated.reasoning_effort = saved.clone();
-    updated.reasoning_effort_once = once.clone();
-    if mode == "current" {
-        let model = crate::session_reasoning::selected_model_info(&updated, &choices)?;
-        sylvia_provider::reasoning::select_reasoning(
-            model.as_ref(),
-            updated.role.as_str(),
-            saved.as_deref().map(Some),
-            "mode_default",
-        )?;
-    }
-    let state = crate::session_reasoning::reasoning_state(&updated, &choices, once_pair(&pending_model))?;
-    // Clearing one stale preference must stay possible when both saved values became
-    // unsupported; a valid chat change may leave an older once choice for a separate reset.
-    let valid = state.get("valid") == Some(&Json::Bool(true));
-    let clearing =
-        (mode == "once" && effort.is_none()) || (mode == "current" && prior.reasoning_effort_once.is_some());
-    if !valid && !clearing {
-        let message = state.get("error").map(sylvia_provider::pyobj::py_str).unwrap_or_default();
-        return Err(CodedError::rejected(message));
-    }
-    let record = ctx
-        .store
-        .update_agent_session_reasoning(&session_id, saved.as_deref(), once.as_deref())
-        .await
-        .map_err(super::campaigns::store_error)?;
-    let mut reply = JsonMap::new();
-    reply.insert("status".into(), if mode == "once" { "staged_once" } else { "switched" }.into());
-    reply.insert("session".into(), super::builder::session_record_value(&record));
-    reply.insert("reasoning_state".into(), Json::Object(state));
-    Ok(Json::Object(reply))
-}
-
-/// `handle_switch_session_speed`: `_switch_session_speed(...)`. One chat's speed, saved at the
-/// same idle-session boundary as its model and effort.
-pub async fn handle_switch_session_speed(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let Some(speed) = params.get("speed") else {
-        return Err(protocol("Speed selection requires speed"));
-    };
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let choices = super::providers::model_choices(ctx).await?;
-    campaign_loop(ctx)?.assert_idle(&session_id)?;
-    let speed = match speed {
-        Json::Null => None,
-        Json::String(text) => Some(text.clone()),
-        _ => return Err(protocol("Speed must be a native setting, standard, or null")),
-    };
-    let session = session_fields(ctx, &session_id).await?;
-    let model = crate::session_reasoning::selected_model_info(&session, &choices)?;
-    let chosen =
-        sylvia_provider::speed::select_speed(model.as_ref(), speed.as_deref().map(Some), true, "session")?
-            .effective;
-    let path = super::providers::config_path(ctx);
-    let (session_key, chosen_value) =
-        (Data::Str(session_id.clone()), chosen.clone().map_or(Data::None, Data::Str));
-    super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_writes::set_session_speed_settings(
-            sources,
-            &path,
-            &session_key,
-            &chosen_value,
-        )
-    })?;
-    let pending_model = pending_once_model(ctx, &session_id)?;
-    let state = crate::session_reasoning::speed_state(
-        &session,
-        &choices,
-        chosen.as_deref(),
-        once_pair(&pending_model),
-    )?;
-    let mut reply = JsonMap::new();
-    reply.insert("status".into(), "switched".into());
-    reply.insert("speed_state".into(), Json::Object(state));
-    Ok(Json::Object(reply))
-}
 
 /// `handle_steer_session`: one steering message for the session's live run. With no live run
 /// the loop refuses it (`Agent session has no active provider work`).
 pub async fn handle_steer_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let steering_text = super::campaigns::required(params, "text")?;
+    let steering_text = crate::commands::params::required(params, "text")?;
     if sylvia_base::pystr::len(&steering_text) > MAX_USER_TEXT_CHARS {
         return Err(protocol("text exceeds the session steering limit"));
     }
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let message_id = super::campaigns::required(params, "message_id")?;
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let message_id = crate::commands::params::required(params, "message_id")?;
     campaign_loop(ctx)?.steer(&session_id, &steering_text, &message_id).await?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "accepted".into());
     Ok(Json::Object(reply))
 }
 
-/// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
-/// bool) passes as itself; anything else is given a value the store refuses with Python's
-/// `ValueError` text. An integer beyond 64 bits keeps its sign: a positive cursor past
-/// every sequence reads from the end, a limit past 200 is refused.
-fn page_integer(value: &Json, refused: i64) -> i64 {
-    match value {
-        Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or(refused),
-        Json::Number(number) if number.is_u64() => i64::MAX,
-        _ => refused,
-    }
-}
-
-/// `handle_session_context`, for `session_context` and `session_history_page`: the chat's
-/// display history (a page of it for `session_history_page`, read after the activity basis so
-/// a completed result includes its final prose), its private-thinking index, the loop's live
-/// projections, and its reasoning, speed and model state.
-pub async fn handle_session_context(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    use crate::owner_json::{json_value, session_messages_value};
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let session_loop = campaign_loop(ctx)?;
-    let activity = session_loop.builder_activity(&session_id, None).await?;
-    let mut page_fields = JsonMap::new();
-    let (display_session, display_messages) = if ctx.method == "session_history_page" {
-        let before = match params.get("before_sequence") {
-            None | Some(Json::Null) => None,
-            Some(value) => Some(page_integer(value, 0)),
-        };
-        let limit = params.get("limit").map_or(50, |value| page_integer(value, 0));
-        let id = session_id.clone();
-        let _operation = super::operation(ctx)?;
-        let page = ctx
-            .store
-            .call(move |store| store.session_history_page(&id, before, limit))
-            .await
-            .map_err(super::campaigns::store_error)?;
-        let number = |value: Option<i64>| value.map_or(Json::Null, Json::from);
-        let records = |records: &[JsonMap]| -> CodedResult<Json> {
-            Ok(Json::Array(
-                records
-                    .iter()
-                    .map(|record| json_value(&Json::Object(record.clone())))
-                    .collect::<CodedResult<_>>()?,
-            ))
-        };
-        page_fields.insert("next_before_sequence".into(), number(page.next_before_sequence));
-        page_fields.insert("latest_sequence".into(), number(page.latest_sequence));
-        page_fields.insert("latest_user_sequence".into(), number(page.latest_user_sequence));
-        page_fields.insert("launch_messages".into(), session_messages_value(&page.launch_messages)?);
-        page_fields.insert("latest_canonical_sequence".into(), number(page.latest_canonical_sequence));
-        page_fields.insert("act_markers".into(), records(&page.act_markers)?);
-        page_fields.insert(
-            "campaign_ending".into(),
-            match &page.campaign_ending {
-                Some(ending) => json_value(&Json::Object(ending.clone()))?,
-                None => Json::Null,
-            },
-        );
-        page_fields.insert("campaign_endings".into(), records(&page.campaign_endings)?);
-        let questions: Vec<_> = page
-            .builder_question_messages
-            .iter()
-            .filter(|message| {
-                sylvia_agent::builder::question_answers::builder_question_details(message.content()).is_some()
-            })
-            .cloned()
-            .collect();
-        page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
-        (page.session, page.messages)
-    } else {
-        let context = ctx.store.session_context(&session_id).await.map_err(super::campaigns::store_error)?;
-        (context.session, context.messages)
-    };
-    let path = super::providers::config_path(ctx);
-    let settings = config_json(&super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_settings::provider_settings(sources, &path)
-    })?)?;
-    let pending_value = {
-        let session = Data::Str(session_id.clone());
-        config_json(&super::providers::with_sources(|sources| {
-            sylvia_provider::config::provider_settings::session_model_once_settings(sources, &path, &session)
-        })?)?
-    };
-    let pending_model = pending_once_model(ctx, &session_id)?;
-    let thinking = sylvia_app::authority::narration_attempts::private_provider_index(&ctx.store, &session_id)
-        .await
-        .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
-    let fields = display_session.fields().clone();
-    let mut reply = JsonMap::new();
-    reply.insert("session".into(), super::builder::session_record_value(&display_session));
-    reply.insert("messages".into(), session_messages_value(&display_messages)?);
-    reply.insert(
-        "thinking".into(),
-        Json::Array(
-            thinking
-                .iter()
-                .map(|entry| json_value(&Json::Object(entry.clone())))
-                .collect::<CodedResult<_>>()?,
-        ),
-    );
-    for (key, value) in page_fields {
-        reply.insert(key, value);
-    }
-    reply.insert(
-        "provisional".into(),
-        Json::Array(
-            session_loop.provisional_session_projection(&session_id).into_iter().map(Json::Object).collect(),
-        ),
-    );
-    reply.insert("activity".into(), activity.map_or(Json::Null, Json::Object));
-    reply.insert(
-        "activity_progress".into(),
-        session_loop.activity_progress(&session_id).await?.map_or(Json::Null, Json::Object),
-    );
-    reply.insert(
-        "context_status_hint".into(),
-        session_loop.context_status_hint(&session_id).map_or(Json::Null, Json::String),
-    );
-    let choices = super::providers::model_choices(ctx).await?;
-    reply.insert(
-        "reasoning_state".into(),
-        Json::Object(crate::session_reasoning::reasoning_state(
-            &fields,
-            &choices,
-            once_pair(&pending_model),
-        )?),
-    );
-    let saved_speed = {
-        let session = Data::Str(session_id.clone());
-        config_json(&super::providers::with_sources(|sources| {
-            sylvia_provider::config::provider_settings::session_speed_settings(sources, &path, &session)
-        })?)?
-    };
-    let choices = super::providers::model_choices(ctx).await?;
-    reply.insert(
-        "speed_state".into(),
-        Json::Object(crate::session_reasoning::speed_state(
-            &fields,
-            &choices,
-            saved_speed.as_str(),
-            once_pair(&pending_model),
-        )?),
-    );
-    let mut current = JsonMap::new();
-    current.insert("provider_id".into(), fields.provider_id.clone().into());
-    current.insert("model_id".into(), fields.model_id.clone().into());
-    let mut model_state = JsonMap::new();
-    model_state.insert("current".into(), Json::Object(current));
-    model_state.insert("once".into(), pending_value);
-    model_state.insert("default_model".into(), settings.get("default_model").cloned().unwrap_or(Json::Null));
-    model_state.insert("chat_defaults".into(), settings.get("chat_defaults").cloned().unwrap_or(Json::Null));
-    reply.insert("model_state".into(), Json::Object(model_state));
-    Ok(Json::Object(reply))
-}
-
-/// `_optional_nonnegative_int(params, key)`: absent or `null` is `None`.
-pub(crate) fn optional_nonnegative_int(params: &JsonMap, key: &str) -> CodedResult<Option<i64>> {
-    match params.get(key) {
-        None | Some(Json::Null) => Ok(None),
-        Some(_) => super::campaigns::required_nonnegative_int(params, key).map(Some),
-    }
-}
-
 /// `handle_interrupt_stream`: `ctx.bus.interrupt_stream(campaign_id, attempt_id)`, which is the
 /// supervisor's `interrupt_narration` (the owner interrupts the attempt, then the lease is
 /// released). The owner process registers no stream sinks, so none is dropped.
 pub async fn handle_interrupt_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
     let interruption = ctx.leases.interrupt_narration(&campaign_id, &attempt_id).await?;
     Ok(crate::owner_json::interruption_value(&interruption))
 }
@@ -370,9 +37,9 @@ pub async fn handle_interrupt_stream(ctx: &DispatchContext, params: &JsonMap) ->
 /// `handle_disconnect_stream`: `{"disconnect_deadline": supervisor.signal_disconnect(...,
 /// expected_generation=...)}`, the generation required.
 pub async fn handle_disconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let generation = super::campaigns::required_nonnegative_int(params, "attachment_generation")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let generation = crate::commands::params::required_nonnegative_int(params, "attachment_generation")?;
     let deadline = ctx.leases.signal_disconnect(&campaign_id, &attempt_id, Some(generation)).await?;
     let mut reply = JsonMap::new();
     reply.insert("disconnect_deadline".into(), crate::owner_json::float_value(deadline)?);
@@ -382,8 +49,8 @@ pub async fn handle_disconnect_stream(ctx: &DispatchContext, params: &JsonMap) -
 /// `handle_stream_heartbeat`: the supervisor's `heartbeat_narration`, which renews a tracked
 /// renderer attachment lease.
 pub async fn handle_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
     let generation = optional_nonnegative_int(params, "attachment_generation")?;
     let (deadline, generation) =
         ctx.leases.heartbeat_narration(&campaign_id, &attempt_id, generation).await?;
@@ -393,30 +60,14 @@ pub async fn handle_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) ->
     Ok(Json::Object(reply))
 }
 
-/// `handle_narration_attempt_status`: `{"status": owner.narration_attempt_status(...)}`.
-pub async fn handle_narration_attempt_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let status = sylvia_app::authority::narration_attempts::narration_attempt_status(
-        &ctx.store,
-        &campaign_id,
-        &attempt_id,
-    )
-    .await
-    .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
-    let mut reply = JsonMap::new();
-    reply.insert("status".into(), status.into());
-    Ok(Json::Object(reply))
-}
-
 /// `handle_reconnect_stream`: `bus.reconnect_stream(...)`, the supervisor's
 /// `reconnect_narration` as a `ReconnectedStream` (the canonical replay and the next attachment
 /// generation). Its listener ignores the replayed provisional tokens.
 pub async fn handle_reconnect_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let acknowledged = super::campaigns::required_nonnegative_int(params, "acknowledged_sequence")?;
-    let generation = super::campaigns::required_nonnegative_int(params, "attachment_generation")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let acknowledged = crate::commands::params::required_nonnegative_int(params, "acknowledged_sequence")?;
+    let generation = crate::commands::params::required_nonnegative_int(params, "attachment_generation")?;
     let (replay, generation) =
         ctx.leases.reconnect_narration(&campaign_id, &attempt_id, acknowledged, Some(generation)).await?;
     crate::owner_json::reconnected_stream_value(&replay, generation)
@@ -424,215 +75,6 @@ pub async fn handle_reconnect_stream(ctx: &DispatchContext, params: &JsonMap) ->
 
 /// `_MAX_CAMPAIGN_PLAN_BYTES`: the admitted Plan's usability limit.
 const MAX_CAMPAIGN_PLAN_BYTES: usize = 1024 * 1024;
-
-/// A config value given to a settings function, from a request parameter (`params.get(key)`).
-fn data_of(value: Option<&Json>) -> CodedResult<Data> {
-    match value {
-        None => Ok(Data::None),
-        Some(value) => sylvia_provider::config::data_from_json(value).map_err(super::providers::config_error),
-    }
-}
-
-/// `_selection_from_reference(choices, reference)`: an exact or uniquely named configured model,
-/// never a guess.
-fn selection_from_reference(choices: &[Json], reference: &str) -> CodedResult<(String, String)> {
-    let folded = sylvia_base::pystr::casefold(reference);
-    let mut unique: Vec<(String, String)> = Vec::new();
-    for choice in choices {
-        let (Some(Json::String(provider_id)), Some(Json::String(model_id))) =
-            (choice.get("provider_id"), choice.get("model_id"))
-        else {
-            continue;
-        };
-        let prefix = format!("{}/", provider_id.replace('_', "-"));
-        let upstream = model_id.strip_prefix(&prefix).unwrap_or(model_id);
-        let mut candidates =
-            vec![sylvia_base::pystr::casefold(model_id), sylvia_base::pystr::casefold(upstream)];
-        if let Some(Json::String(name)) = choice.get("model_name") {
-            candidates.push(sylvia_base::pystr::casefold(name));
-        }
-        let pair = (provider_id.clone(), model_id.clone());
-        if candidates.contains(&folded) && !unique.contains(&pair) {
-            unique.push(pair);
-        }
-    }
-    if unique.len() != 1 {
-        return Err(CodedError::rejected(
-            "Model reference is unavailable or ambiguous; use the configured picker",
-        ));
-    }
-    Ok(unique.remove(0))
-}
-
-/// `_release_previous_model_threads(prior, updated, choices)`: a chat that leaves a subscription
-/// model leaves nothing for its kept thread (ChatGPT) or process (Claude Code).
-fn release_previous_model_threads(
-    prior: &SessionRecordFields,
-    updated: &SessionRecordFields,
-    choices: &[Json],
-) -> CodedResult<()> {
-    if (prior.provider_id.as_str(), prior.model_id.as_str())
-        == (updated.provider_id.as_str(), updated.model_id.as_str())
-    {
-        return Ok(());
-    }
-    let Some(previous) = crate::session_reasoning::selected_model_info(prior, choices)? else {
-        return Ok(());
-    };
-    let wire = vec![previous.wire_model_id().to_owned()];
-    match previous.transport.as_str() {
-        "codex_app_server" => {
-            sylvia_provider::chatgpt::release_kept_threads(&wire);
-        }
-        "claude_code" => {
-            sylvia_provider::claude_kept::release_kept_processes(None, Some(&wire));
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
-/// `AuthorityOwner.update_agent_session_model`: the session's campaign work and lane, then the
-/// store's update.
-pub(crate) async fn update_session_model(
-    ctx: &DispatchContext,
-    session_id: &str,
-    provider_id: &str,
-    model_id: &str,
-) -> CodedResult<sylvia_domain::session::SessionRecord> {
-    let _operation = super::operation(ctx)?;
-    let _work = ctx.store.session_campaign_work(session_id).await.map_err(super::campaigns::store_error)?;
-    let _lane = ctx.store.lanes().sessions.acquire(session_id).await;
-    let (session, provider, model) = (session_id.to_owned(), provider_id.to_owned(), model_id.to_owned());
-    ctx.store
-        .call(move |store| store.update_agent_session_model(&session, &provider, &model))
-        .await
-        .map_err(super::campaigns::store_error)
-}
-
-/// `_switch_session_model(...)`: one idle-session model switch for the chat (`current`), Settings
-/// too (`global`), or the next reply only (`once`).
-async fn switch_session_model(
-    ctx: &DispatchContext,
-    session_id: &str,
-    provider_id: &Data,
-    model_id: &Data,
-    mode: &str,
-    choices: &[Json],
-) -> CodedResult<Json> {
-    campaign_loop(ctx)?.assert_idle(session_id)?;
-    let path = super::providers::config_path(ctx);
-    let selection = config_json(&super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_settings::require_configured_model(
-            sources,
-            &path,
-            provider_id,
-            model_id,
-        )
-    })?)?;
-    let text = |key: &str| selection.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
-    let (chosen_provider, chosen_model) = (text("provider_id"), text("model_id"));
-    let prior = session_fields(ctx, session_id).await?;
-    let mut destination = prior.clone();
-    destination.provider_id = chosen_provider.clone();
-    destination.model_id = chosen_model.clone();
-    crate::session_reasoning::validate_model_preferences(&destination, choices, mode == "once")?;
-    let session_key = Data::Str(session_id.to_owned());
-    let (provider_data, model_data) = (Data::Str(chosen_provider.clone()), Data::Str(chosen_model.clone()));
-    if mode == "once" {
-        super::providers::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::set_session_model_once_settings(
-                sources,
-                &path,
-                &session_key,
-                &provider_data,
-                &model_data,
-            )
-        })?;
-        let context = ctx.store.session_context(session_id).await.map_err(super::campaigns::store_error)?;
-        let mut reply = JsonMap::new();
-        reply.insert("status".into(), "staged_once".into());
-        reply.insert("session".into(), super::builder::session_record_value(&context.session));
-        reply.insert("once".into(), selection.clone());
-        return Ok(Json::Object(reply));
-    }
-    if mode != "current" && mode != "global" {
-        return Err(protocol("Model switch mode is unsupported"));
-    }
-    let updated = update_session_model(ctx, session_id, &chosen_provider, &chosen_model).await?;
-    let updated_fields = updated.fields().clone();
-    release_previous_model_threads(&prior, &updated_fields, choices)?;
-    if mode == "global" {
-        let saved = super::providers::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::set_default_model_settings(
-                sources,
-                &path,
-                &provider_data,
-                &model_data,
-            )
-        });
-        if let Err(error) = saved {
-            update_session_model(ctx, session_id, &prior.provider_id, &prior.model_id).await?;
-            return Err(error);
-        }
-    }
-    let pending = config_json(&super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_settings::session_model_once_settings(sources, &path, &session_key)
-    })?)?;
-    if let Json::Object(pending) = &pending {
-        let expected = |key: &str| data_of(pending.get(key));
-        let (expected_provider, expected_model) = (expected("provider_id")?, expected("model_id")?);
-        super::providers::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::clear_session_model_once_settings(
-                sources,
-                &path,
-                &session_key,
-                &expected_provider,
-                &expected_model,
-            )
-        })?;
-    }
-    // Speed tiers belong to a model: one the new model does not offer is cleared, visibly.
-    let saved_speed = config_json(&super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_settings::session_speed_settings(sources, &path, &session_key)
-    })?)?;
-    let mut speed =
-        crate::session_reasoning::speed_state(&updated_fields, choices, saved_speed.as_str(), None)?;
-    let speed_cleared = !saved_speed.is_null() && speed.get("valid") != Some(&Json::Bool(true));
-    if speed_cleared {
-        super::providers::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::set_session_speed_settings(
-                sources,
-                &path,
-                &session_key,
-                &Data::None,
-            )
-        })?;
-        speed = crate::session_reasoning::speed_state(&updated_fields, choices, None, None)?;
-    }
-    let settings = config_json(&super::providers::with_sources(|sources| {
-        sylvia_provider::config::provider_settings::provider_settings(sources, &path)
-    })?)?;
-    let mut reply = JsonMap::new();
-    reply.insert("status".into(), if mode == "global" { "switched_global" } else { "switched" }.into());
-    reply.insert("session".into(), super::builder::session_record_value(&updated));
-    reply.insert("once".into(), Json::Null);
-    reply.insert("default_model".into(), settings.get("default_model").cloned().unwrap_or(Json::Null));
-    reply.insert("speed_state".into(), Json::Object(speed));
-    reply.insert("speed_cleared".into(), speed_cleared.into());
-    Ok(Json::Object(reply))
-}
-
-/// `handle_switch_session_model` (`providers.py`): `_switch_session_model(...)` with the
-/// request's model.
-pub async fn handle_switch_session_model(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let provider_id = data_of(params.get("provider_id"))?;
-    let model_id = data_of(params.get("model_id"))?;
-    let mode = super::campaigns::optional_text(params, "mode")?.unwrap_or_else(|| "current".to_owned());
-    let choices = super::providers::model_choices(ctx).await?;
-    switch_session_model(ctx, &session_id, &provider_id, &model_id, &mode, &choices).await
-}
 
 /// `_admitted_dm_campaign_plan(owner, campaign_id=..., session_id=...)`: the DM session's
 /// admitted Plan text and structured Plan, from the latest adventure descended from its handoff.
@@ -646,20 +88,20 @@ async fn admitted_dm_campaign_plan(
     let admitted = || CodedError::rejected("DM session requires an admitted Builder campaign plan");
     // `owner.campaign_plan`, `owner.builder_dm_handoff` and `owner.campaign_adventures`: each
     // its own operation.
-    let operation = super::operation(ctx)?;
+    let operation = crate::commands::operation(ctx)?;
     let plan = ctx
         .store
         .call(move |store| store.campaign_plan_hit(&plan_id))
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     drop(operation);
     let Some(plan) = plan else { return Err(admitted()) };
-    let operation = super::operation(ctx)?;
+    let operation = crate::commands::operation(ctx)?;
     let handoff = ctx
         .store
         .call(move |store| store.handoff_hit(&handoff_id))
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     drop(operation);
     let Some(handoff) = handoff else { return Err(admitted()) };
     let (plan_fields, handoff_fields) = (plan.fields(), handoff.fields());
@@ -671,12 +113,12 @@ async fn admitted_dm_campaign_plan(
         return Err(CodedError::rejected("DM session does not match the admitted campaign plan"));
     }
     let id = campaign_id.to_owned();
-    let operation = super::operation(ctx)?;
+    let operation = crate::commands::operation(ctx)?;
     let adventures = ctx
         .store
         .call(move |store| store.campaign_adventures(&id))
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     drop(operation);
     if adventures.first().is_none_or(|first| first.fields().plan_id != plan_fields.plan_id) {
         return Err(CodedError::rejected("Current adventure is not descended from the admitted handoff"));
@@ -734,13 +176,13 @@ fn ending_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
 pub async fn handle_submit_session_input(
     ctx: &DispatchContext,
     params: &JsonMap,
-) -> crate::dispatch::DispatchResult {
-    use crate::dispatch::Failure;
+) -> crate::dispatch_types::DispatchResult {
+    use crate::dispatch_types::Failure;
     use sylvia_domain::authority::WriterRole;
     let ending = ending_choice(params)?;
-    let builder_start = super::campaigns::optional_bool(params, "builder_start")?;
-    let player_action_id = super::campaigns::optional_text(params, "player_action_id")?;
-    let automatic_response = super::campaigns::optional_bool(params, "automatic_response")?;
+    let builder_start = crate::commands::params::optional_bool(params, "builder_start")?;
+    let player_action_id = crate::commands::params::optional_text(params, "player_action_id")?;
+    let automatic_response = crate::commands::params::optional_bool(params, "automatic_response")?;
     if automatic_response && player_action_id.is_none() {
         return Err(protocol("Automatic response requires its saved player action").into());
     }
@@ -775,9 +217,10 @@ pub async fn handle_submit_session_input(
     if ooc_text.as_deref().is_some_and(|text| sylvia_base::pystr::len(text) > MAX_USER_TEXT_CHARS) {
         return Err(protocol("ooc_text exceeds the session input limit").into());
     }
-    let session_id = super::campaigns::required(params, "session_id")?;
+    let session_id = crate::commands::params::required(params, "session_id")?;
     let question_answers = params.get("builder_question_answers").filter(|value| !value.is_null());
-    let context = ctx.store.session_context(&session_id).await.map_err(super::campaigns::store_error)?;
+    let context =
+        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
     let redirect_given = params.get("redirect_interruption_id").is_some_and(sylvia_provider::pyobj::truthy);
     if let Some(answers) = question_answers {
         if builder_start
@@ -792,7 +235,11 @@ pub async fn handle_submit_session_input(
             &context, answers, &user_text,
         )?;
     }
-    let model_command = if ooc_text.is_none() { crate::run::model_slash_command(&user_text)? } else { None };
+    let model_command = if ooc_text.is_none() {
+        crate::commands::sessions::model_settings::model_slash_command(&user_text)?
+    } else {
+        None
+    };
     if let Some((reference, mode)) = model_command {
         let Some(reference) = reference else {
             campaign_loop(ctx)?.assert_idle(&session_id)?;
@@ -801,9 +248,11 @@ pub async fn handle_submit_session_input(
             reply.insert("mode".into(), mode.into());
             return Ok(Json::Object(reply));
         };
-        let (provider_id, model_id) =
-            selection_from_reference(&super::providers::model_choices(ctx).await?, &reference)?;
-        let choices = super::providers::model_choices(ctx).await?;
+        let (provider_id, model_id) = selection_from_reference(
+            &crate::commands::provider_config::model_choices(ctx).await?,
+            &reference,
+        )?;
+        let choices = crate::commands::provider_config::model_choices(ctx).await?;
         return Ok(switch_session_model(
             ctx,
             &session_id,
@@ -832,8 +281,8 @@ pub async fn handle_submit_session_input(
         return Err(protocol("ooc_text is available only to DM sessions").into());
     }
     let turn_id = match context.session.campaign_id() {
-        Some(_) => super::campaigns::required(params, "turn_id")?,
-        None => super::campaigns::optional_text(params, "turn_id")?
+        Some(_) => crate::commands::params::required(params, "turn_id")?,
+        None => crate::commands::params::optional_text(params, "turn_id")?
             .unwrap_or_else(|| format!("builder-chat-{session_id}")),
     };
     if let Some(action_id) = &player_action_id {
@@ -844,19 +293,19 @@ pub async fn handle_submit_session_input(
             automatic_response,
         )
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
         // `response_basis["turn_id"] != turn_id`.
         if response_basis.get("turn_id") != Some(&Json::String(turn_id.clone())) {
             return Err(protocol("The saved player action belongs to another turn").into());
         }
     }
-    let path = super::providers::config_path(ctx);
+    let path = crate::commands::provider_config::config_path(ctx);
     let session_key = Data::Str(session_id.clone());
     let pending_once = pending_once_model(ctx, &session_id)?;
     let consume_pending_once = || -> CodedResult<()> {
         let Some((provider_id, model_id)) = &pending_once else { return Ok(()) };
         let (provider_id, model_id) = (Data::Str(provider_id.clone()), Data::Str(model_id.clone()));
-        super::providers::with_sources(|sources| {
+        crate::commands::provider_config::with_sources(|sources| {
             sylvia_provider::config::provider_writes::clear_session_model_once_settings(
                 sources,
                 &path,
@@ -874,7 +323,7 @@ pub async fn handle_submit_session_input(
     }
     let effective_session = sylvia_domain::session::SessionRecord::new(effective_fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
-    let resolver = super::providers::providers(ctx)?;
+    let resolver = crate::commands::provider_config::providers(ctx)?;
     let mut provider = match resolver.resolve(&effective_session).await {
         Ok(provider) => provider,
         Err(error) => {
@@ -884,7 +333,7 @@ pub async fn handle_submit_session_input(
     };
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     let full_audit = {
-        let _operation = super::operation(ctx)?;
+        let _operation = crate::commands::operation(ctx)?;
         ctx.store.narration().admin_full_audit_enabled()
     };
     if full_audit {
@@ -901,7 +350,7 @@ pub async fn handle_submit_session_input(
             if pending_once.is_some() { "once" } else { "session" },
         ));
     }
-    let saved_speed = config_json(&super::providers::with_sources(|sources| {
+    let saved_speed = config_json(&crate::commands::provider_config::with_sources(|sources| {
         sylvia_provider::config::provider_settings::session_speed_settings(sources, &path, &session_key)
     })?)?;
     let bound = sylvia_provider::reasoning::bind_session_reasoning(
@@ -922,7 +371,7 @@ pub async fn handle_submit_session_input(
                 let basis =
                     sylvia_app::authority::guided::campaign_construction_basis(&ctx.store, campaign_id)
                         .await
-                        .map_err(super::campaigns::store_error)?;
+                        .map_err(crate::commands::params::store_error)?;
                 if basis.builder_session_id == session_id && basis.completion_revision.is_none() {
                     return Err(protocol(
                         "The campaign Interview keeps its exact transcript. Compaction is unavailable.",
@@ -966,7 +415,7 @@ pub async fn handle_submit_session_input(
         };
         let compact = sylvia_agent::working_context::compact_provider(Arc::clone(&provider), messages);
         // `run_compaction(session_id, attempt_id, compact_provider)`, then `consume_pending_once`.
-        let outcome = match super::campaigns::required(params, "attempt_id") {
+        let outcome = match crate::commands::params::required(params, "attempt_id") {
             Err(error) => Err(Failure::from(error)),
             Ok(attempt_id) => match campaign_loop(ctx) {
                 Err(error) => Err(Failure::from(error)),
@@ -1030,7 +479,7 @@ pub async fn handle_submit_session_input(
             Err(failure) => session_failure_reply(failure),
         };
     }
-    if super::campaigns::optional_bool(params, "allow_public_web")? {
+    if crate::commands::params::optional_bool(params, "allow_public_web")? {
         return Err(protocol("allow_public_web is available only to Builder sessions").into());
     }
     let Some(campaign_id) = context.session.campaign_id() else {
@@ -1059,8 +508,8 @@ pub async fn handle_submit_session_input(
         ),
     );
     let outcome = async {
-        let attempt_id = super::campaigns::required(params, "attempt_id")?;
-        let message_id = super::campaigns::required(params, "message_id")?;
+        let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+        let message_id = crate::commands::params::required(params, "message_id")?;
         let mut request = sylvia_agent::session_loop::SessionRunRequest::new(
             session_id.clone(),
             turn_id.clone(),
@@ -1078,7 +527,7 @@ pub async fn handle_submit_session_input(
         request.player_action_id = player_action_id.clone();
         request.automatic_response = automatic_response;
         request.redirect_interruption_id =
-            super::campaigns::optional_text(params, "redirect_interruption_id")?;
+            crate::commands::params::optional_text(params, "redirect_interruption_id")?;
         let result = campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await;
         session_run_reply(result)
     }
@@ -1090,8 +539,8 @@ pub async fn handle_submit_session_input(
 /// A loop failure as the owner replies (see [`session_run_reply`]).
 fn session_failure_reply(
     failure: sylvia_agent::session_loop::SessionFailure,
-) -> crate::dispatch::DispatchResult {
-    use crate::dispatch::Failure;
+) -> crate::dispatch_types::DispatchResult {
+    use crate::dispatch_types::Failure;
     use sylvia_agent::provider_turn::TurnFailure;
     use sylvia_agent::session_loop::SessionFailure;
     match failure {
@@ -1105,8 +554,8 @@ fn session_failure_reply(
 /// class (`AgentLoopError` is an uncaught `RuntimeError`, the fixed internal-error reply).
 fn session_run_reply(
     result: Result<sylvia_agent::session_loop::SessionRunResult, sylvia_agent::session_loop::SessionFailure>,
-) -> crate::dispatch::DispatchResult {
-    use crate::dispatch::Failure;
+) -> crate::dispatch_types::DispatchResult {
+    use crate::dispatch_types::Failure;
     use sylvia_agent::provider_turn::TurnFailure;
     use sylvia_agent::session_loop::SessionFailure;
     match result {
@@ -1126,7 +575,7 @@ async fn session_provider(
     selection_mode: &str,
     gm_mode: bool,
 ) -> CodedResult<Arc<dyn sylvia_provider::provider::Provider>> {
-    let provider = super::providers::providers(ctx)?.resolve(session).await?;
+    let provider = crate::commands::provider_config::providers(ctx)?.resolve(session).await?;
     session_provider_from(ctx, session, provider, selection_mode, gm_mode)
 }
 
@@ -1141,7 +590,7 @@ fn session_provider_from(
 ) -> CodedResult<Arc<dyn sylvia_provider::provider::Provider>> {
     let fields = session.fields();
     let full_audit = {
-        let _operation = super::operation(ctx)?;
+        let _operation = crate::commands::operation(ctx)?;
         ctx.store.narration().admin_full_audit_enabled()
     };
     if full_audit {
@@ -1158,9 +607,9 @@ fn session_provider_from(
             selection_mode,
         ));
     }
-    let path = super::providers::config_path(ctx);
+    let path = crate::commands::provider_config::config_path(ctx);
     let session_key = Data::Str(fields.session_id.clone());
-    let saved_speed = config_json(&super::providers::with_sources(|sources| {
+    let saved_speed = config_json(&crate::commands::provider_config::with_sources(|sources| {
         sylvia_provider::config::provider_settings::session_speed_settings(sources, &path, &session_key)
     })?)?;
     let bound = sylvia_provider::reasoning::bind_session_reasoning(
@@ -1211,13 +660,14 @@ fn dm_adapter(
 pub async fn handle_start_dm_session(
     ctx: &DispatchContext,
     params: &JsonMap,
-) -> crate::dispatch::DispatchResult {
+) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
     use sylvia_domain::session::SessionMessageKind;
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let turn_id = super::campaigns::required(params, "turn_id")?;
-    let context = ctx.store.session_context(&session_id).await.map_err(super::campaigns::store_error)?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let turn_id = crate::commands::params::required(params, "turn_id")?;
+    let context =
+        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
     let mismatch = || CodedError::rejected("Campaign start session authority does not match");
     if context.session.role() != WriterRole::Dm || context.session.campaign_id() != Some(campaign_id.as_str())
     {
@@ -1225,7 +675,7 @@ pub async fn handle_start_dm_session(
     }
     let open_turn = sylvia_app::authority::turns::current_open_turn(&ctx.store, &campaign_id)
         .await
-        .map_err(super::campaigns::store_error)?;
+        .map_err(crate::commands::params::store_error)?;
     if open_turn.as_deref() != Some(turn_id.as_str()) {
         return Err(mismatch().into());
     }
@@ -1262,8 +712,9 @@ pub async fn handle_start_dm_session(
 /// session's open TURN is then completed.
 pub async fn handle_stop_agent_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     use sylvia_domain::authority::WriterRole;
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let context = ctx.store.session_context(&session_id).await.map_err(super::campaigns::store_error)?;
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let context =
+        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
     let stopped = campaign_loop(ctx)?.stop_agent_session(&session_id).await?;
     if context.session.role() == WriterRole::Dm {
         let Some(campaign_id) = context.session.campaign_id() else {
@@ -1271,14 +722,14 @@ pub async fn handle_stop_agent_session(ctx: &DispatchContext, params: &JsonMap) 
         };
         let open_turn = sylvia_app::authority::turns::current_open_turn(&ctx.store, campaign_id)
             .await
-            .map_err(super::campaigns::store_error)?;
+            .map_err(crate::commands::params::store_error)?;
         if let Some(open_turn) = open_turn {
             sylvia_app::authority::turns::complete_turn(&ctx.store, campaign_id, &open_turn)
                 .await
-                .map_err(super::campaigns::store_error)?;
+                .map_err(crate::commands::params::store_error)?;
         }
     }
-    Ok(super::builder::session_record_value(&stopped))
+    Ok(crate::commands::builder::session_record_value(&stopped))
 }
 
 /// `_json_value(ManualRetryResult)`: `{input, canonical, replayed}`, the input's dataclass
@@ -1323,17 +774,18 @@ fn manual_retry_value(result: &sylvia_domain::authority::ManualRetryResult) -> C
 pub async fn handle_manual_retry_session(
     ctx: &DispatchContext,
     params: &JsonMap,
-) -> crate::dispatch::DispatchResult {
+) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let context = ctx.store.session_context(&session_id).await.map_err(super::campaigns::store_error)?;
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let context =
+        ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
     let pending_once = pending_once_model(ctx, &session_id)?;
-    let path = super::providers::config_path(ctx);
+    let path = crate::commands::provider_config::config_path(ctx);
     let session_key = Data::Str(session_id.clone());
     let clear_pending = || -> CodedResult<()> {
         let Some((provider_id, model_id)) = &pending_once else { return Ok(()) };
         let (provider_id, model_id) = (Data::Str(provider_id.clone()), Data::Str(model_id.clone()));
-        super::providers::with_sources(|sources| {
+        crate::commands::provider_config::with_sources(|sources| {
             sylvia_provider::config::provider_writes::clear_session_model_once_settings(
                 sources,
                 &path,
@@ -1352,7 +804,7 @@ pub async fn handle_manual_retry_session(
     let effective = sylvia_domain::session::SessionRecord::new(fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
     let selection_mode = if pending_once.is_some() { "once" } else { "session" };
-    let resolver = super::providers::providers(ctx)?;
+    let resolver = crate::commands::provider_config::providers(ctx)?;
     let resolved = resolver.resolve(&effective).await;
     if let Err(error) = resolved {
         clear_pending()?;
@@ -1407,8 +859,8 @@ pub async fn handle_manual_retry_session(
         Arc::clone(&control),
     );
     let outcome = async {
-        let interruption_id = super::campaigns::required(params, "interruption_id")?;
-        let retry_id = super::campaigns::required(params, "retry_id")?;
+        let interruption_id = crate::commands::params::required(params, "interruption_id")?;
+        let retry_id = crate::commands::params::required(params, "retry_id")?;
         let factory_adapter = Arc::clone(&adapter);
         let cancel_control = Arc::clone(&control);
         let request = sylvia_agent::session_loop::campaign::RetryRequest {

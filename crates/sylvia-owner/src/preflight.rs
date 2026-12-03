@@ -10,7 +10,7 @@
 //! ledger's tags change nothing a request carries, and the ledger itself plans only real
 //! requests.
 
-use crate::dispatch::Failure;
+use crate::dispatch_types::Failure;
 use crate::owner_reads::OwnerReads;
 use crate::services::ProviderResolver;
 use futures_util::future::BoxFuture;

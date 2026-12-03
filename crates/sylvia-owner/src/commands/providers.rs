@@ -4,7 +4,11 @@
 //! the manager's request): `interfaces/_chat_start.explicit_effort` and `explicit_speed`, and
 //! `interfaces/_session_reasoning.catalog_model_info`.
 
-use crate::dispatch::DispatchContext;
+use super::provider_config::{
+    catalog_model_info, config_error, config_path, explicit_effort, explicit_speed, model_choices, providers,
+    with_sources,
+};
+use crate::dispatch_types::DispatchContext;
 use std::path::PathBuf;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::config::discovery::{
@@ -20,38 +24,7 @@ use sylvia_provider::config::provider_writes::{
     SaveProvider,
 };
 use sylvia_provider::config::validation::{validate_provider_model, Validate};
-use sylvia_provider::config::{data_from_json, default_config_path, reply_json, ConfigFailure, Data};
-use sylvia_provider::pyobj::py_str;
-use sylvia_provider::reasoning::{reasoning_values, select_reasoning, suggested_from_data, Advertised};
-use sylvia_provider::speed::{select_speed, speed_options, AdvertisedTiers};
-use sylvia_provider::types::{transport, ModelInfo};
-
-/// A configuration failure as the owner answers it: `ConfigError` and `ValueError` are
-/// rejections; anything else is the internal error with its class.
-pub(crate) fn config_error(failure: ConfigFailure) -> CodedError {
-    failure.rejection().unwrap_or_else(|| {
-        let class = match &failure {
-            ConfigFailure::Python { class, .. } => *class,
-            ConfigFailure::Config(_) => "ConfigError",
-        };
-        CodedError::new("internal_error", failure.to_string()).with_error_type(class)
-    })
-}
-
-/// Run `operation` with the product's configuration sources: the shipped defaults, this
-/// platform's credential protection and the process environment.
-pub(crate) fn with_sources<T>(
-    operation: impl FnOnce(ConfigSources<'_>) -> Result<T, ConfigFailure>,
-) -> CodedResult<T> {
-    let default_config = default_config_path();
-    let env = Environment::current();
-    operation(ConfigSources { default_config: &default_config, seal: &PlatformSeal, env: &env })
-        .map_err(config_error)
-}
-
-pub(crate) fn config_path(ctx: &DispatchContext) -> PathBuf {
-    ctx.storage_root.join("config.yaml")
-}
+use sylvia_provider::config::{data_from_json, default_config_path, reply_json, Data};
 
 /// `params.get(key)` as the Python value it holds (`None` when absent).
 fn param(params: &JsonMap, key: &str) -> CodedResult<Data> {
@@ -60,24 +33,6 @@ fn param(params: &JsonMap, key: &str) -> CodedResult<Data> {
 
 fn reply(value: &Data) -> CodedResult<Json> {
     reply_json(value).map_err(config_error)
-}
-
-/// `OwnerProtocolError("Provider settings reload is unavailable")` when there is no resolver.
-pub(crate) fn providers(
-    ctx: &DispatchContext,
-) -> CodedResult<&std::sync::Arc<dyn crate::services::ProviderResolver>> {
-    ctx.providers.as_ref().ok_or_else(|| {
-        CodedError::rejected("Provider settings reload is unavailable").with_error_type("OwnerProtocolError")
-    })
-}
-
-/// `ctx.model_choices()`.
-pub(crate) async fn model_choices(ctx: &DispatchContext) -> CodedResult<Vec<Json>> {
-    let Some(providers) = ctx.providers.as_ref() else {
-        return Err(CodedError::new("internal_error", "The provider resolver is not available.")
-            .with_error_type("RuntimeError"));
-    };
-    providers.model_choices().await
 }
 
 /// `handle_model_choices`: `tuple(ctx.model_choices())`.
@@ -225,85 +180,6 @@ pub async fn handle_set_chat_defaults(ctx: &DispatchContext, params: &JsonMap) -
     reply(&with_sources(|sources| {
         set_chat_defaults_settings(sources, &path, &provider, &model, &effort, &speed)
     })?)
-}
-
-/// `_chat_start.explicit_effort(model, role, value)`: a chosen effort checked against this model;
-/// the value a chat stores (`None` for the mode default).
-pub fn explicit_effort(model: Option<&ModelInfo>, role: &str, value: &Json) -> CodedResult<Option<String>> {
-    let Json::String(value) = value else {
-        return Err(CodedError::rejected("Reasoning effort must be a named setting"));
-    };
-    select_reasoning(model, role, Some(Some(value)), "mode_default")?;
-    Ok((value != "mode_default").then(|| value.clone()))
-}
-
-/// `_chat_start.explicit_speed(model, value)`: a chosen speed checked against this model; the
-/// value a chat stores (`None` for standard speed).
-pub fn explicit_speed(model: Option<&ModelInfo>, value: &Json) -> CodedResult<Option<String>> {
-    let Json::String(value) = value else {
-        return Err(CodedError::rejected("Speed must be a named setting"));
-    };
-    Ok(select_speed(model, Some(Some(value)), true, "session")?.effective)
-}
-
-const TRANSPORTS: [&str; 6] = [
-    transport::CHAT_COMPLETIONS,
-    transport::RESPONSES,
-    transport::ANTHROPIC_MESSAGES,
-    transport::CODEX_APP_SERVER,
-    transport::GEMINI_GENERATE_CONTENT,
-    transport::CLAUDE_CODE,
-];
-
-fn value_error(message: impl Into<String>) -> CodedError {
-    CodedError::rejected(message).with_error_type("ValueError")
-}
-
-/// `_session_reasoning.catalog_model_info(provider_id, model_id, choices)`: one configured model's
-/// effort and speed capabilities from its `model_choices` row, or `None` if it is not listed.
-pub fn catalog_model_info(
-    provider_id: &str,
-    model_id: &str,
-    choices: &[Json],
-) -> CodedResult<Option<ModelInfo>> {
-    let Some(choice) = choices.iter().find(|item| {
-        item.get("provider_id").and_then(Json::as_str) == Some(provider_id)
-            && item.get("model_id").and_then(Json::as_str) == Some(model_id)
-    }) else {
-        return Ok(None);
-    };
-    let field =
-        |key: &str| choice.get(key).map(|value| data_from_json(value).map_err(config_error)).transpose();
-    let efforts = field("supported_reasoning_efforts")?;
-    let suggested = field("default_reasoning_effort")?;
-    let (supported, suggested) =
-        reasoning_values(&Advertised::from_data(efforts.as_ref()), suggested_from_data(suggested.as_ref()))
-            .map_err(value_error)?;
-    let wire = match choice.get("transport") {
-        None => transport::CHAT_COMPLETIONS.to_owned(),
-        Some(Json::String(name)) if TRANSPORTS.contains(&name.as_str()) => name.clone(),
-        Some(_) => return Err(value_error("Configured model transport is unsupported")),
-    };
-    let text_or = |key: &str, fallback: &str| choice.get(key).map_or_else(|| fallback.to_owned(), py_str);
-    let mut model = ModelInfo::new(
-        model_id,
-        text_or("model_name", model_id),
-        text_or("provider_name", ""),
-        provider_id,
-        "unknown",
-    );
-    model.supported_reasoning_efforts = supported;
-    model.default_reasoning_effort = suggested;
-    model.reasoning_control = choice.get("reasoning_control").and_then(Json::as_str).map(str::to_owned);
-    model.reasoning_source = text_or("reasoning_source", "unknown");
-    let speeds = field("speed_options")?;
-    model.speed_options = speed_options(&AdvertisedTiers::from_data(speeds.as_ref()))
-        .map_err(value_error)?
-        .filter(|tiers| !tiers.is_empty());
-    model.speed_control = choice.get("speed_control").and_then(Json::as_str).map(str::to_owned);
-    model.speed_source = text_or("speed_source", "unknown");
-    model.transport = wire;
-    Ok(Some(model.post_init()))
 }
 
 /// A download client that could not be built (a bad proxy setting): every request fails as a
@@ -466,7 +342,7 @@ pub async fn handle_admin_full_audit_status(ctx: &DispatchContext, _params: &Jso
 
 /// `handle_set_admin_full_audit`: `set_admin_full_audit(_optional_bool(params, "enabled"))`.
 pub async fn handle_set_admin_full_audit(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let enabled = super::campaigns::optional_bool(params, "enabled")?;
+    let enabled = crate::commands::params::optional_bool(params, "enabled")?;
     let _operation = super::operation(ctx)?;
     Ok(Json::Object(ctx.store.narration().set_admin_full_audit(enabled)))
 }
@@ -474,7 +350,7 @@ pub async fn handle_set_admin_full_audit(ctx: &DispatchContext, params: &JsonMap
 /// `handle_admin_full_audit_record`: one exact trace, `{"index", "trace"}`, unless its compact
 /// ASCII encoding is over the live-view limit, which answers with its size instead.
 pub async fn handle_admin_full_audit_record(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let index = super::campaigns::required_nonnegative_int(params, "index")?;
+    let index = crate::commands::params::required_nonnegative_int(params, "index")?;
     // `admin_full_audit_record(index)`: `with self._operation(), self._narration_lock:`.
     let _operation = super::operation(ctx)?;
     let trace = ctx.store.narration().with(|inner| {
@@ -603,7 +479,7 @@ fn audit_temporary_file(folder: &std::path::Path, name: &str) -> std::io::Result
 /// `handle_export_admin_full_audit`: one immutable audit snapshot, written atomically to the
 /// selected file (a temporary file beside it, fsynced, then renamed over it).
 pub async fn handle_export_admin_full_audit(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let text = super::campaigns::required(params, "destination_path")?;
+    let text = crate::commands::params::required(params, "destination_path")?;
     let selected = std::path::PathBuf::from(&text);
     let Some(name) = selected.file_name().map(|name| name.to_string_lossy().into_owned()) else {
         return Err(protocol("Audit export destination must be an absolute file path"));
@@ -612,7 +488,7 @@ pub async fn handle_export_admin_full_audit(ctx: &DispatchContext, params: &Json
         return Err(protocol("Audit export destination must be an absolute file path"));
     }
     let parent = selected.parent().unwrap_or(&selected);
-    let parent = super::campaigns::resolve_strict(parent)
+    let parent = crate::commands::params::resolve_strict(parent)
         .map_err(|error| command_rejected(&audit_export_save_error(&error)))?;
     let destination = parent.join(&name);
     // `not destination.exists() or destination.is_file()`.
@@ -681,8 +557,8 @@ fn record_view_bytes(record: &Json) -> usize {
 
 /// `handle_interrupt_provider_stream`: cancel only the live Builder or provider attempt.
 pub async fn handle_interrupt_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
     ctx.leases.interrupt_provider_work(&campaign_id, &attempt_id)?;
     let mut reply = JsonMap::new();
     reply.insert("status".into(), "interrupted".into());
@@ -691,9 +567,9 @@ pub async fn handle_interrupt_provider_stream(ctx: &DispatchContext, params: &Js
 
 /// `handle_disconnect_provider_stream`: `{"disconnect_deadline": ...}`.
 pub async fn handle_disconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let generation = super::sessions::optional_nonnegative_int(params, "attachment_generation")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
     let deadline = ctx.leases.disconnect_provider_work(&campaign_id, &attempt_id, generation)?;
     let mut reply = JsonMap::new();
     reply.insert("disconnect_deadline".into(), crate::owner_json::float_value(deadline)?);
@@ -702,9 +578,9 @@ pub async fn handle_disconnect_provider_stream(ctx: &DispatchContext, params: &J
 
 /// `handle_provider_stream_heartbeat`: `{"attachment_deadline", "attachment_generation"}`.
 pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let generation = super::sessions::optional_nonnegative_int(params, "attachment_generation")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
     let (deadline, generation) = ctx.leases.heartbeat_provider_work(&campaign_id, &attempt_id, generation)?;
     let mut reply = JsonMap::new();
     reply.insert("attachment_deadline".into(), crate::owner_json::float_value(deadline)?);
@@ -716,10 +592,11 @@ pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &Js
 /// else the lease's status. A live admitted run can precede its lease or outlive its release, so
 /// only saved terminal evidence completes it.
 pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let activity =
-        super::sessions::campaign_loop(ctx)?.builder_activity(&session_id, Some(&attempt_id)).await?;
+    let session_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let activity = crate::commands::sessions::common::campaign_loop(ctx)?
+        .builder_activity(&session_id, Some(&attempt_id))
+        .await?;
     if let Some(activity) = &activity {
         if activity.get("status").and_then(Json::as_str) != Some("active") {
             return crate::owner_json::json_value(&Json::Object(activity.clone()));
@@ -736,9 +613,9 @@ pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonM
 
 /// `handle_reconnect_provider_stream`: `{"attachment_generation": ...}`.
 pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let generation = super::sessions::optional_nonnegative_int(params, "attachment_generation")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
     let generation = ctx.leases.reconnect_provider_work(&campaign_id, &attempt_id, generation)?;
     let mut reply = JsonMap::new();
     reply.insert("attachment_generation".into(), generation.into());
@@ -748,9 +625,9 @@ pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &Js
 /// `handle_inspect_provider_thinking`: `{"text": owner.inspect_provider_thinking(...)}`, the
 /// selected response's readable thinking or `null`.
 pub async fn handle_inspect_provider_thinking(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let session_id = super::campaigns::required(params, "session_id")?;
-    let attempt_id = super::campaigns::required(params, "attempt_id")?;
-    let response_id = super::campaigns::required(params, "response_id")?;
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let response_id = crate::commands::params::required(params, "response_id")?;
     let text = sylvia_app::authority::turn_reads::inspect_provider_thinking(
         &ctx.store,
         &session_id,
@@ -758,7 +635,7 @@ pub async fn handle_inspect_provider_thinking(ctx: &DispatchContext, params: &Js
         &response_id,
     )
     .await
-    .map_err(super::campaigns::store_error)?;
+    .map_err(crate::commands::params::store_error)?;
     let mut reply = JsonMap::new();
     reply.insert("text".into(), text.map_or(Json::Null, Json::String));
     Ok(Json::Object(reply))
@@ -767,9 +644,9 @@ pub async fn handle_inspect_provider_thinking(ctx: &DispatchContext, params: &Js
 /// `handle_model_guidance`: the selected model against the campaign's primary Ruleset, as
 /// `_json_value(ModelGuidanceDecision)` plus its `warning_required` and `may_continue`.
 pub async fn handle_model_guidance(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = super::campaigns::required(params, "campaign_id")?;
-    let model_id = super::campaigns::required(params, "model_id")?;
-    let override_accepted = super::campaigns::optional_bool(params, "override_accepted")?;
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let model_id = crate::commands::params::required(params, "model_id")?;
+    let override_accepted = crate::commands::params::optional_bool(params, "override_accepted")?;
     let guidance = sylvia_app::authority::construction_handoff::model_guidance(
         &ctx.store,
         &campaign_id,
@@ -777,8 +654,8 @@ pub async fn handle_model_guidance(ctx: &DispatchContext, params: &JsonMap) -> C
         override_accepted,
     )
     .await
-    .map_err(super::campaigns::store_error)?;
-    let Json::Object(mut value) = super::campaigns::model_guidance_value(&guidance) else {
+    .map_err(crate::commands::params::store_error)?;
+    let Json::Object(mut value) = crate::commands::campaigns::model_guidance_value(&guidance) else {
         unreachable!("a guidance value is an object")
     };
     value.insert("warning_required".into(), guidance.warning_required().into());

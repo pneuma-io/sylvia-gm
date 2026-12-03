@@ -1,7 +1,7 @@
 //! `interfaces/commands/packages.py`: the package commands.
 
-use super::campaigns::{required, required_artifact_id, resolve_strict, store_error};
-use crate::dispatch::DispatchContext;
+use crate::commands::params::{required, required_artifact_id, resolve_strict, store_error};
+use crate::dispatch_types::DispatchContext;
 use sylvia_app::import_repair_sessions::{caught_as, domain_caught_as, CaughtAs};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
@@ -437,7 +437,7 @@ mod tests {
             sylvia_store::AuthorityStore::open_for_application_owner(&path, None)
         })
         .unwrap();
-        let context = crate::dispatch::DispatchContext {
+        let context = crate::dispatch_types::DispatchContext {
             owner_id: "package-export-test".into(),
             storage_root: folder.clone(),
             handshake_verified: true,
@@ -475,7 +475,7 @@ mod tests {
                     }
                     serde_json::json!({ "ok": value })
                 }
-                Err(crate::dispatch::Failure::Rejected(error)) => {
+                Err(crate::dispatch_types::Failure::Rejected(error)) => {
                     // A protocol refusal carries the owner's own code; Python's has none.
                     let code = if error.error_type == Some("OwnerProtocolError") {
                         Json::Null
@@ -611,7 +611,7 @@ mod tests {
         let bundled = std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
             sylvia_app::bundled_packages::BundledSources::from_repository_root(&crate::util::source_root()),
         ));
-        let context = crate::dispatch::DispatchContext {
+        let context = crate::dispatch_types::DispatchContext {
             owner_id: "plan-bundle-test".into(),
             storage_root: storage.clone(),
             handshake_verified: true,
@@ -656,7 +656,7 @@ mod tests {
                     }
                     serde_json::json!({ "ok": value })
                 }
-                Err(crate::dispatch::Failure::Rejected(error)) => {
+                Err(crate::dispatch_types::Failure::Rejected(error)) => {
                     let code = if error.error_type == Some("OwnerProtocolError") {
                         Json::Null
                     } else {

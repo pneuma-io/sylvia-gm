@@ -2,7 +2,7 @@
 //! (`sylvia_agent::builder::turn::BuilderOwner`), over the dispatch context's store (lane 1's B3b,
 //! reviewed by lane 5).
 
-use crate::dispatch::DispatchContext;
+use crate::dispatch_types::DispatchContext;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sylvia_app::bundled_packages::BundledPackages;
@@ -41,7 +41,7 @@ impl sylvia_agent::builder::turn::BuilderOwner for DispatchBuilderOwner {
             self.store
                 .append_agent_message(session_id, message_id, kind, content)
                 .await
-                .map_err(crate::commands::campaigns::store_error)
+                .map_err(crate::commands::params::store_error)
         })
     }
 

@@ -1,0 +1,193 @@
+//! Session reads: resuming an agent session, its context and history pages, and the narration
+//! attempt status. Python: `interfaces/commands/sessions.py`.
+
+use super::common::{campaign_loop, config_json, once_pair, pending_once_model};
+use crate::dispatch_types::DispatchContext;
+use sylvia_base::{CodedResult, Json, JsonMap};
+use sylvia_provider::config::Data;
+
+/// `handle_resume_agent_session`: `ctx.bus.resume_agent_session(session_id)`, through the
+/// supervisor's verified owner (`LocalOwnerSupervisor.resume_agent_session`) to
+/// `AuthorityOwner.resume_agent_session`: one explicitly selected stopped writer session is
+/// active again.
+pub async fn handle_resume_agent_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let _operation = crate::commands::operation(ctx)?;
+    let record = ctx
+        .store
+        .call(move |store| store.resume_agent_session(&session_id))
+        .await
+        .map_err(crate::commands::params::store_error)?;
+    Ok(crate::commands::builder::session_record_value(&record))
+}
+
+/// A history page's `before_sequence` or `limit`, as the store reads it: an integer (not a
+/// bool) passes as itself; anything else is given a value the store refuses with Python's
+/// `ValueError` text. An integer beyond 64 bits keeps its sign: a positive cursor past
+/// every sequence reads from the end, a limit past 200 is refused.
+fn page_integer(value: &Json, refused: i64) -> i64 {
+    match value {
+        Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or(refused),
+        Json::Number(number) if number.is_u64() => i64::MAX,
+        _ => refused,
+    }
+}
+
+/// `handle_session_context`, for `session_context` and `session_history_page`: the chat's
+/// display history (a page of it for `session_history_page`, read after the activity basis so
+/// a completed result includes its final prose), its private-thinking index, the loop's live
+/// projections, and its reasoning, speed and model state.
+pub async fn handle_session_context(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    use crate::owner_json::{json_value, session_messages_value};
+    let session_id = crate::commands::params::required(params, "session_id")?;
+    let session_loop = campaign_loop(ctx)?;
+    let activity = session_loop.builder_activity(&session_id, None).await?;
+    let mut page_fields = JsonMap::new();
+    let (display_session, display_messages) = if ctx.method == "session_history_page" {
+        let before = match params.get("before_sequence") {
+            None | Some(Json::Null) => None,
+            Some(value) => Some(page_integer(value, 0)),
+        };
+        let limit = params.get("limit").map_or(50, |value| page_integer(value, 0));
+        let id = session_id.clone();
+        let _operation = crate::commands::operation(ctx)?;
+        let page = ctx
+            .store
+            .call(move |store| store.session_history_page(&id, before, limit))
+            .await
+            .map_err(crate::commands::params::store_error)?;
+        let number = |value: Option<i64>| value.map_or(Json::Null, Json::from);
+        let records = |records: &[JsonMap]| -> CodedResult<Json> {
+            Ok(Json::Array(
+                records
+                    .iter()
+                    .map(|record| json_value(&Json::Object(record.clone())))
+                    .collect::<CodedResult<_>>()?,
+            ))
+        };
+        page_fields.insert("next_before_sequence".into(), number(page.next_before_sequence));
+        page_fields.insert("latest_sequence".into(), number(page.latest_sequence));
+        page_fields.insert("latest_user_sequence".into(), number(page.latest_user_sequence));
+        page_fields.insert("launch_messages".into(), session_messages_value(&page.launch_messages)?);
+        page_fields.insert("latest_canonical_sequence".into(), number(page.latest_canonical_sequence));
+        page_fields.insert("act_markers".into(), records(&page.act_markers)?);
+        page_fields.insert(
+            "campaign_ending".into(),
+            match &page.campaign_ending {
+                Some(ending) => json_value(&Json::Object(ending.clone()))?,
+                None => Json::Null,
+            },
+        );
+        page_fields.insert("campaign_endings".into(), records(&page.campaign_endings)?);
+        let questions: Vec<_> = page
+            .builder_question_messages
+            .iter()
+            .filter(|message| {
+                sylvia_agent::builder::question_answers::builder_question_details(message.content()).is_some()
+            })
+            .cloned()
+            .collect();
+        page_fields.insert("builder_question_messages".into(), session_messages_value(&questions)?);
+        (page.session, page.messages)
+    } else {
+        let context =
+            ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
+        (context.session, context.messages)
+    };
+    let path = crate::commands::provider_config::config_path(ctx);
+    let settings = config_json(&crate::commands::provider_config::with_sources(|sources| {
+        sylvia_provider::config::provider_settings::provider_settings(sources, &path)
+    })?)?;
+    let pending_value = {
+        let session = Data::Str(session_id.clone());
+        config_json(&crate::commands::provider_config::with_sources(|sources| {
+            sylvia_provider::config::provider_settings::session_model_once_settings(sources, &path, &session)
+        })?)?
+    };
+    let pending_model = pending_once_model(ctx, &session_id)?;
+    let thinking = sylvia_app::authority::narration_attempts::private_provider_index(&ctx.store, &session_id)
+        .await
+        .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
+    let fields = display_session.fields().clone();
+    let mut reply = JsonMap::new();
+    reply.insert("session".into(), crate::commands::builder::session_record_value(&display_session));
+    reply.insert("messages".into(), session_messages_value(&display_messages)?);
+    reply.insert(
+        "thinking".into(),
+        Json::Array(
+            thinking
+                .iter()
+                .map(|entry| json_value(&Json::Object(entry.clone())))
+                .collect::<CodedResult<_>>()?,
+        ),
+    );
+    for (key, value) in page_fields {
+        reply.insert(key, value);
+    }
+    reply.insert(
+        "provisional".into(),
+        Json::Array(
+            session_loop.provisional_session_projection(&session_id).into_iter().map(Json::Object).collect(),
+        ),
+    );
+    reply.insert("activity".into(), activity.map_or(Json::Null, Json::Object));
+    reply.insert(
+        "activity_progress".into(),
+        session_loop.activity_progress(&session_id).await?.map_or(Json::Null, Json::Object),
+    );
+    reply.insert(
+        "context_status_hint".into(),
+        session_loop.context_status_hint(&session_id).map_or(Json::Null, Json::String),
+    );
+    let choices = crate::commands::provider_config::model_choices(ctx).await?;
+    reply.insert(
+        "reasoning_state".into(),
+        Json::Object(crate::session_reasoning::reasoning_state(
+            &fields,
+            &choices,
+            once_pair(&pending_model),
+        )?),
+    );
+    let saved_speed = {
+        let session = Data::Str(session_id.clone());
+        config_json(&crate::commands::provider_config::with_sources(|sources| {
+            sylvia_provider::config::provider_settings::session_speed_settings(sources, &path, &session)
+        })?)?
+    };
+    let choices = crate::commands::provider_config::model_choices(ctx).await?;
+    reply.insert(
+        "speed_state".into(),
+        Json::Object(crate::session_reasoning::speed_state(
+            &fields,
+            &choices,
+            saved_speed.as_str(),
+            once_pair(&pending_model),
+        )?),
+    );
+    let mut current = JsonMap::new();
+    current.insert("provider_id".into(), fields.provider_id.clone().into());
+    current.insert("model_id".into(), fields.model_id.clone().into());
+    let mut model_state = JsonMap::new();
+    model_state.insert("current".into(), Json::Object(current));
+    model_state.insert("once".into(), pending_value);
+    model_state.insert("default_model".into(), settings.get("default_model").cloned().unwrap_or(Json::Null));
+    model_state.insert("chat_defaults".into(), settings.get("chat_defaults").cloned().unwrap_or(Json::Null));
+    reply.insert("model_state".into(), Json::Object(model_state));
+    Ok(Json::Object(reply))
+}
+
+/// `handle_narration_attempt_status`: `{"status": owner.narration_attempt_status(...)}`.
+pub async fn handle_narration_attempt_status(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
+    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let status = sylvia_app::authority::narration_attempts::narration_attempt_status(
+        &ctx.store,
+        &campaign_id,
+        &attempt_id,
+    )
+    .await
+    .map_err(sylvia_app::authority::actions::ActionError::into_coded)?;
+    let mut reply = JsonMap::new();
+    reply.insert("status".into(), status.into());
+    Ok(Json::Object(reply))
+}

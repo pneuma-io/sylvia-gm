@@ -19,7 +19,7 @@ use sylvia_provider::BoxFuture;
 use sylvia_store::{StoreError, StoreHandle};
 
 fn coded(error: StoreError) -> CodedError {
-    crate::commands::campaigns::store_error(error)
+    crate::commands::params::store_error(error)
 }
 
 /// The owner's reads over one store handle (and the narration and audit state it carries).

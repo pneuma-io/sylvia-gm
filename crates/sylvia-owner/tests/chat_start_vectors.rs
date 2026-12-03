@@ -5,7 +5,7 @@
 
 use serde_json::{json, Map, Value as J};
 use sylvia_base::CodedError;
-use sylvia_owner::commands::providers::{catalog_model_info, explicit_effort, explicit_speed};
+use sylvia_owner::commands::provider_config::{catalog_model_info, explicit_effort, explicit_speed};
 use sylvia_provider::types::{ModelInfo, SpeedOption};
 
 fn vectors() -> J {

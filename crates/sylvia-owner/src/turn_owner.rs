@@ -4,7 +4,7 @@
 //! #414 and #420, and the store's own operations). A call added later that lane 3 has not
 //! ported yet answers `rust_port_pending`, naming the `AuthorityOwner` method.
 
-use crate::commands::campaigns::store_error;
+use crate::commands::params::store_error;
 use crate::owner_reads::OwnerReads;
 use sylvia_agent::provider_session::reads::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
@@ -769,7 +769,7 @@ impl TurnOwner for OwnerReads {
 
 #[cfg(test)]
 mod tests {
-    use crate::dispatch::Failure;
+    use crate::dispatch_types::Failure;
     use sylvia_agent::stateless_mcp::listing::listing_refusal;
     use sylvia_base::CodedError;
 

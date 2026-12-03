@@ -134,20 +134,20 @@ Ported: 137 of 137 (`shutdown`, `panel_action_receipt`, `player_action_availabil
 | `complete_turn` | `actions.handle_complete_turn` | no | yes | `action-commands` |
 | `stop_agent_session` | `sessions.handle_stop_agent_session` | yes | yes | `turn-refusals` (before the loop; a DM session's `complete_turn` waits for lane 3's N2) |
 | `resume_agent_session` | `sessions.handle_resume_agent_session` | yes | yes | `builder-chat-create` |
-| `rename_campaign` | `campaigns.handle_rename_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns.rs`) |
-| `archive_campaign` | `campaigns.handle_archive_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns.rs`) |
-| `restore_archived_campaign` | `campaigns.handle_restore_archived_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns.rs`) |
-| `trash_campaign` | `campaigns.handle_trash_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns.rs`) |
-| `restore_trashed_campaign` | `campaigns.handle_restore_trashed_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns.rs`) |
-| `purge_campaign` | `campaigns.handle_purge_campaign` | yes | yes | paired run through owner dispatch (lane 3's Python run of `handle_purge_campaign`, `commands/campaigns.rs`); launch reconciliation by `tests/purge_reconcile.rs` |
+| `rename_campaign` | `campaigns.handle_rename_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns/tests.rs`) |
+| `archive_campaign` | `campaigns.handle_archive_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns/tests.rs`) |
+| `restore_archived_campaign` | `campaigns.handle_restore_archived_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns/tests.rs`) |
+| `trash_campaign` | `campaigns.handle_trash_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns/tests.rs`) |
+| `restore_trashed_campaign` | `campaigns.handle_restore_trashed_campaign` | yes | yes | none yet; lane 3's Python run through `sylvia-app/tests/lifecycle.rs` and the owner's dispatch (`commands/campaigns/tests.rs`) |
+| `purge_campaign` | `campaigns.handle_purge_campaign` | yes | yes | paired run through owner dispatch (lane 3's Python run of `handle_purge_campaign`, `commands/campaigns/tests.rs`); launch reconciliation by `tests/purge_reconcile.rs` |
 | `backup_database` | `campaigns.handle_backup_database` | no | yes | `admin-commands`, `admin-srd` |
 | `export_campaign_plan_file` | `campaigns.handle_export_campaign_plan_file` | no | yes | `plan-export` |
 | `export_package_candidate` | `packages.handle_export_package_candidate` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_export_package_candidate`, `commands/packages.rs`); the operation by `sylvia-app/tests/package_export.rs` |
 | `export_package_candidate_file` | `packages.handle_export_package_candidate` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_export_package_candidate`, `commands/packages.rs`); the operation by `sylvia-app/tests/package_export.rs` |
-| `export_campaign` | `campaigns.handle_export_campaign` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_export_campaign`, `commands/campaigns.rs`); the store's export by `sylvia-store/tests/export_writer.rs` |
-| `export_campaign_file` | `campaigns.handle_export_campaign` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_export_campaign`, `commands/campaigns.rs`); the store's export by `sylvia-store/tests/export_writer.rs` |
-| `recover_campaign` | `campaigns.handle_recover_campaign` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_recover_campaign` and `handle_recover_campaign_file`, `commands/campaigns.rs`) on three storage roots, with each final database |
-| `recover_campaign_file` | `campaigns.handle_recover_campaign_file` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_recover_campaign` and `handle_recover_campaign_file`, `commands/campaigns.rs`) on three storage roots, with each final database |
+| `export_campaign` | `campaigns.handle_export_campaign` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_export_campaign`, `commands/campaigns/tests.rs`); the store's export by `sylvia-store/tests/export_writer.rs` |
+| `export_campaign_file` | `campaigns.handle_export_campaign` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_export_campaign`, `commands/campaigns/tests.rs`); the store's export by `sylvia-store/tests/export_writer.rs` |
+| `recover_campaign` | `campaigns.handle_recover_campaign` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_recover_campaign` and `handle_recover_campaign_file`, `commands/campaigns/tests.rs`) on three storage roots, with each final database |
+| `recover_campaign_file` | `campaigns.handle_recover_campaign_file` | no | yes | paired run through owner dispatch (lane 3's Python run of `handle_recover_campaign` and `handle_recover_campaign_file`, `commands/campaigns/tests.rs`) on three storage roots, with each final database |
 | `cancel_display_load` | run loop | yes | yes | `local-services` |
 | `cancel_local_report` | run loop | no | yes | `local-services` |
 | `load_desktop_drafts` | run loop | yes | yes | `local-services` |
