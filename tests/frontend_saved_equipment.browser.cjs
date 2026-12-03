@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const root = path.resolve(__dirname, '..');
 const frontend = path.join(root, 'src-tauri/frontend');
 const record = JSON.parse(fs.readFileSync(path.join(root, 'rulesets/srd-lite/package-record.json'), 'utf8'));
@@ -14,9 +15,8 @@ test('saved physical copies and authored versatile grips render and bind without
   const page = await browser.newPage();
   await page.route('https://sylvia-equipment.test/**',async route => {
    const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-   if (!['app.html','app.css','app.js','panel-workspace.js','shot-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
-   let body = fs.readFileSync(path.join(frontend,name));
-   if (name==='app.js') body = body.toString().replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });",'').replace('  // ---- Public API ----','window.equipmentQA={state,renderPreparedEquipment,inventoryEquipmentSelection};\n  // ---- Public API ----');
+   if (!['app.html','app.css',...APP_PARTS,'panel-workspace.js','shot-playback.js','panel-host.js','assets/sylvia-portrait.png'].includes(name)) return route.abort();
+   const body = frontendFile(name,{init:false,expose:{equipmentQA:['state','renderPreparedEquipment','inventoryEquipmentSelection']}});
    await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
   });
   await page.goto('https://sylvia-equipment.test/');

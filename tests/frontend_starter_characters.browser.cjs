@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const authored = JSON.parse(fs.readFileSync(path.join(__dirname,
   '../app-data/campaign/srd-starters.json'), 'utf8'));
@@ -29,11 +30,8 @@ for (const width of [1280, 640]) test(`Starter chooser, preview and editable cop
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
       const file = path.resolve(frontend, name);
       if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
-      let body = fs.readFileSync(file);
-      if (name === 'app.js') body = body.toString().replace(
-        "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----',
-          'window.starterQA = { state, renderCampaignPartyOptions, initStarterCharacterControls, createHostBridge };\n  // ---- Public API ----');
+      const body = frontendFile(name, { init: false, expose: {
+        starterQA: ['state', 'renderCampaignPartyOptions', 'initStarterCharacterControls', 'createHostBridge'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
         name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
     });

@@ -1,12 +1,11 @@
 const {test}=require('node:test');
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 const root=process.env.SYLVIA_SOURCE_ROOT || path.join(__dirname,'..');
 const fixture=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/td-delivered-character-selection.json')));
 function setup(actor){
  const context={window:{},document:{addEventListener(){}}};
- let source=fs.readFileSync(path.join(root,'src-tauri/frontend/app.js'),'utf8');
- source=source.replace('  // ---- Public API ----','window.panelQA={state,renderCharacterPanel,renderInventoryPanel,synchronizePanelActor,rulesetCardMarkup};\n  // ---- Public API ----');
- vm.runInNewContext(source,context);
+ runFrontend(context,{expose:{panelQA:['state','renderCharacterPanel','renderInventoryPanel','synchronizePanelActor','rulesetCardMarkup']}});
  const api=context.window.panelQA,character=JSON.parse(JSON.stringify(fixture.character));
  const loadout={id:'operations.loadout',renderer:'inventory',data:character.data,actions:[]};
  api.state.panelProjection={player_control:fixture.player_control,surfaces:[fixture.map,character,loadout]};

@@ -1,11 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 const sandbox = { window: {}, document: { addEventListener() {} } };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+runFrontend(sandbox);
 const { withActMarkers, groupedAgentActivity } = sandbox.window.SylviaGMFrontend;
 const marker = (act_number, status, after_message_id) => ({ act_number, status, after_message_id });
 

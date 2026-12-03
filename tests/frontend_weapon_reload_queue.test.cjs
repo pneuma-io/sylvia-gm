@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/td-delivered-character-selection.json')));
 const SURFACE = fixture.character.id;
@@ -14,11 +14,9 @@ const SURFACE = fixture.character.id;
 function load() {
   const context = { window: {}, document: { addEventListener() {}, getElementById: () => null, querySelector: () => null,
     querySelectorAll: () => [] }, crypto: { randomUUID: (() => { let n = 0; return () => `uuid-${++n}`; })() } };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  source = source.replace('  // ---- Public API ----',
-    'renderRulesetPanels=async()=>{};refreshQueuePresentation=()=>{};' +
-    'window.reloadQueueQA={state,queueWeaponReloadSteps,ensureSessionActivity};\n  // ---- Public API ----');
-  vm.runInNewContext(source, context);
+  runFrontend(context, { inject: [['renderRulesetPanels', 'renderRulesetPanels=async()=>{};'],
+    ['refreshQueuePresentation', 'refreshQueuePresentation=()=>{};']],
+  expose: { reloadQueueQA: ['state', 'queueWeaponReloadSteps', 'ensureSessionActivity'] } });
   return context.window.reloadQueueQA;
 }
 

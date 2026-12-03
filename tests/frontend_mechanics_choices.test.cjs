@@ -1,15 +1,11 @@
 // Exercise the shipped choice handler across an intermediate and final answer.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
+const { section } = require('./frontend_sources.cjs');
 
 test('successive choices carry their sequence and narrate only after commit', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const start = source.indexOf('  function wireMechanicsChoiceControls(');
-  const end = source.indexOf('  function renderProjection(', start);
-  assert(start >= 0 && end > start);
+  const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
   const commands = [], renders = [], responses = [];
   const button = { dataset: { actionId: 'action', basisRevision: '7',
     choiceId: 'save', optionId: 'reroll', choiceSequence: '0' }, disabled: false };
@@ -23,7 +19,7 @@ test('successive choices carry their sequence and narrate only after commit', as
     renderPlayerProjection: async (...args) => renders.push(args),
     respondToPlayerAction: async (...args) => responses.push(args),
   };
-  vm.runInNewContext(source.slice(start, end), context);
+  vm.runInNewContext(code, context);
   context.wireMechanicsChoiceControls(container);
   await button.click();
   assert.equal(commands[0].choiceSequence, 0);
@@ -42,9 +38,7 @@ test('successive choices carry their sequence and narrate only after commit', as
 });
 
 test('a refused choice says it was not applied while the saved result repaints', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const start = source.indexOf('  function wireMechanicsChoiceControls(');
-  const end = source.indexOf('  function renderProjection(', start);
+  const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
   const statuses = [], renders = [], responses = [];
   const button = { dataset: { actionId: 'move', basisRevision: '3', choiceId: 'movement-trigger-order',
     optionId: 'OVERWATCH', choiceSequence: '0' }, disabled: false };
@@ -59,7 +53,7 @@ test('a refused choice says it was not applied while the saved result repaints',
     setInlineStatus: (message) => statuses.push(message),
     friendlyCommandError: (fallback, error) => fallback + ': ' + error.message,
   };
-  vm.runInNewContext(source.slice(start, end), context);
+  vm.runInNewContext(code, context);
   context.wireMechanicsChoiceControls({ querySelectorAll: () => [button] });
   await button.click();
   assert.equal(renders.length, 1);
@@ -69,9 +63,7 @@ test('a refused choice says it was not applied while the saved result repaints',
 
 // Run the shipped choice handler once against a scripted owner reply and repaint.
 async function chooseWith({ reply, repaint = async () => {}, queueRead = null }) {
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const start = source.indexOf('  function wireMechanicsChoiceControls(');
-  const end = source.indexOf('  function renderProjection(', start);
+  const code = section('  function wireMechanicsChoiceControls(', '  function renderProjection(');
   const calls = [], statuses = [], renders = [], responses = [], events = [];
   const button = { dataset: { actionId: 'move', basisRevision: '3', choiceId: 'movement-trigger-order',
     optionId: 'SUPPRESSION', choiceSequence: '0' }, disabled: false };
@@ -87,7 +79,7 @@ async function chooseWith({ reply, repaint = async () => {}, queueRead = null })
     setInlineStatus: (message) => statuses.push(message),
     friendlyCommandError: (fallback, error) => fallback + ': ' + error.message,
   };
-  vm.runInNewContext(source.slice(start, end), context);
+  vm.runInNewContext(code, context);
   context.wireMechanicsChoiceControls({ querySelectorAll: () => [button] });
   await button.click();
   return { calls, statuses, renders, responses, events };

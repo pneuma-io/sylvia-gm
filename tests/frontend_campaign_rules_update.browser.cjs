@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const repo = path.resolve(__dirname, '..');
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const phase = process.env.SYLVIA_TEST_RULES_UPDATE_PHASE;
@@ -54,11 +55,11 @@ async function openPage(browser, url) {
   const page = await browser.newPage({ viewport: { width: 1180, height: 1050 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.route('**/app.js', async route => {
-    let source = fs.readFileSync(path.join(repo, 'src-tauri/frontend/app.js'), 'utf8');
-    source = source.replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '');
-    await route.fulfill({ body: source, contentType: 'text/javascript' });
-  });
+  for (const part of APP_PARTS) {
+    await page.route(`**/${part}`, async route => {
+      await route.fulfill({ body: frontendFile(part, { init: false }), contentType: 'text/javascript' });
+    });
+  }
   await page.goto(`${url}/app.html`);
   await installRpc(page);
   return { page, errors };

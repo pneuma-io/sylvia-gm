@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const {chromium} = require('playwright');
 const {fixture} = require('./fixtures/tile-table.cjs');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend=path.resolve(__dirname,'../src-tauri/frontend');
 test('tile selection is inert; current exact choice commits once; stale preview and rejection preserve state', {timeout:30000}, async()=>{
   const browser=await chromium.launch({headless:true,channel:process.platform==='win32'?'msedge':undefined});
@@ -13,9 +14,7 @@ test('tile selection is inert; current exact choice commits once; stale preview 
     await page.route('https://tiles.test/**',async route=>{
       const name=new URL(route.request().url()).pathname.slice(1)||'app.html',file=path.join(frontend,name);
       if(!fs.existsSync(file))return route.abort();
-      let body=fs.readFileSync(file);
-      if(name==='app.js')body=body.toString().replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });",'')
-        .replace('  // ---- Public API ----','window.tileQA={state,renderRulesetPanelProjection,ensureSessionActivity,updateModelSwitchButtons};\n  // ---- Public API ----');
+      const body=frontendFile(name,{init:false,expose:{tileQA:['state','renderRulesetPanelProjection','ensureSessionActivity','updateModelSwitchButtons']}});
       await route.fulfill({body,contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html'});
     });
     await page.goto('https://tiles.test/');

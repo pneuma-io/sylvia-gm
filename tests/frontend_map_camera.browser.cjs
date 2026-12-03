@@ -1,8 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 // Exercise real layout and delayed preview rendering; a DOM stub cannot model scroll clamping.
@@ -13,13 +13,10 @@ test(`${pageName}: tactical camera survives pending and settled action previews`
     const page = await browser.newPage({ viewport: { width, height } });
     await page.route('**/*', async route => {
       const name = new URL(route.request().url()).pathname.slice(1);
-      if (!['app.html', 'panel.html', 'app.js', 'app.css', 'panel-workspace.js', 'panel-host.js',
+      if (!['app.html', 'panel.html', ...APP_PARTS, 'app.css', 'panel-workspace.js', 'panel-host.js',
         'shot-playback.js', 'campaign-plan-browser.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
-      let body = fs.readFileSync(path.join(frontend, name));
-      if (name === 'app.js') body = body.toString()
-        .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----', `window.cameraTest = { state, renderRulesetPanelProjection,
-          updateTacticalSelection, tacticalTargetSelection }; // ---- Public API ----`);
+      const body = frontendFile(name, { init: false, expose: { cameraTest: ['state', 'renderRulesetPanelProjection',
+        'updateTacticalSelection', 'tacticalTargetSelection'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
         name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
     });

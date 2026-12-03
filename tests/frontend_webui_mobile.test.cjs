@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const { install } = require('../src-tauri/frontend/webui-mobile.js');
+const { section } = require('./frontend_sources.cjs');
 
 function harness() {
   const eventTarget = () => ({
@@ -102,9 +102,7 @@ test('background and persisted resume use lifecycle callbacks, never a submit co
 });
 
 function visibilityContext(reconnect) {
-  const source = fs.readFileSync(require.resolve('../src-tauri/frontend/app.js'), 'utf8');
-  const start = source.indexOf('  let browserVisibilityGeneration = 0;');
-  const end = source.indexOf('\n  async function restoreDisconnectedStream()', start);
+  const code = section('  let browserVisibilityGeneration = 0;', '\n  async function restoreDisconnectedStream()');
   const activity = { attemptId: 'original-attempt', acknowledgedSequence: 4, attachmentGeneration: 2 };
   const calls = [];
   const context = { window: { __sylviaBrowserInvoke: () => {} }, document: { hidden: false },
@@ -115,7 +113,7 @@ function visibilityContext(reconnect) {
     startStreamHeartbeat: () => calls.push('heartbeat'), startProjectionPolling: () => calls.push('poll'),
   };
   vm.createContext(context);
-  vm.runInContext(source.slice(start, end) + '\n globalThis.change = setBrowserVisibility;', context);
+  vm.runInContext(code + '\n globalThis.change = setBrowserVisibility;', context);
   return { context, calls };
 }
 

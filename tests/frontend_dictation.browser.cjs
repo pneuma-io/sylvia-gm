@@ -1,8 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 async function withComposer(check) {
@@ -15,16 +15,12 @@ async function withComposer(check) {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://dictation.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      const allowed = ['app.html', 'app.css', 'app.js', 'dictation.js', 'tile-table.css', 'tile-faces.js', 'tile-table.js', 'panel-workspace.js',
+      const allowed = ['app.html', 'app.css', ...APP_PARTS, 'dictation.js', 'tile-table.css', 'tile-faces.js', 'tile-table.js', 'panel-workspace.js',
         'panel-host.js', 'shot-playback.js', 'piece-table.js', 'campaign-plan-browser.js', 'assets/sylvia-portrait.png'];
       if (!allowed.includes(name)) return route.abort();
-      let body = fs.readFileSync(path.join(frontend, name));
-      if (name === 'app.js') body = body.toString().replace(
-        "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----', `window.dictationTest = { state, wireControls,
-          refreshSessionInputAdmission, ensureSessionActivity, restoreSelectedSessionDraft,
-          renderRulesetPanelProjection, applyPanelSelection };
-          // ---- Public API ----`);
+      const body = frontendFile(name, { init: false, expose: { dictationTest: ['state', 'wireControls',
+        'refreshSessionInputAdmission', 'ensureSessionActivity', 'restoreSelectedSessionDraft',
+        'renderRulesetPanelProjection', 'applyPanelSelection'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
         name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
     });

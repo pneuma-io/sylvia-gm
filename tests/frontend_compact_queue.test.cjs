@@ -1,12 +1,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const root=process.env.SYLVIA_QA_SOURCE||path.join(__dirname,'..');
+const { runFrontend } = require('./frontend_sources.cjs');
 function harness(queue){
   const context={window:{},document:{addEventListener(){}}};
-  const source=fs.readFileSync(path.join(root,'src-tauri/frontend/app.js'),'utf8')
-    .replace('  // ---- Public API ----','window.compactQueueQA={state,sequenceMarkup};\n  // ---- Public API ----');
-  vm.runInNewContext(source,context);
+  runFrontend(context,{expose:{compactQueueQA:['state','sequenceMarkup']}});
   const api=context.window.compactQueueQA;
   Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
     bridge:{compose_action_sequence(){}},actionSequence:queue});

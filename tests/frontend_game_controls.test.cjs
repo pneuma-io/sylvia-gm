@@ -1,8 +1,8 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const { runFrontend, frontendFile, APP_PARTS } = require('./frontend_sources.cjs');
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/td-delivered-map-controls.json')));
-function setup(){const context={window:{SylviaPanelHost:{create:()=>({snapshot:()=>null,effects:{preferences:()=>({visual:'off',volume:0,muted:true})}})}},document:{addEventListener(){}}};let source=fs.readFileSync(path.join(__dirname,'../src-tauri/frontend/app.js'),'utf8');
- source=source.replace('  // ---- Public API ----','window.controlsQA={state,panelMarkup,tacticalEdgeLineStyle,tacticalBoxStyle,tacticalDimensions,panelPlayerReason,panelSize,tacticalPreviewMarkup,panelActionCheckKey};\n  // ---- Public API ----');
- vm.runInNewContext(source,context);const api=context.window.controlsQA,projection=JSON.parse(JSON.stringify(fixture));api.state.panelProjection=projection;
+function setup(){const context={window:{SylviaPanelHost:{create:()=>({snapshot:()=>null,effects:{preferences:()=>({visual:'off',volume:0,muted:true})}})}},document:{addEventListener(){}}};
+ runFrontend(context,{expose:{controlsQA:['state','panelMarkup','tacticalEdgeLineStyle','tacticalBoxStyle','tacticalDimensions','panelPlayerReason','panelSize','tacticalPreviewMarkup','panelActionCheckKey']}});const api=context.window.controlsQA,projection=JSON.parse(JSON.stringify(fixture));api.state.panelProjection=projection;
  const surface=projection.surfaces.find(s=>s.renderer==='tactical_grid');api.state.tacticalSelections[surface.id]={map_revision:surface.data.map_revision,actor:'hex'};api.state.tacticalViews[surface.id]={previewActionId:'move'};
  return {api,surface,projection};}
 test('Map shows declared action choices and one commit; character detail stays separate',()=>{const {api,surface}=setup();const before=JSON.stringify(surface.data),html=api.panelMarkup(surface);
@@ -50,13 +50,10 @@ test('coordinate Tab entry retains Map tools and focus only in the same campaign
     const frontend = path.join(__dirname, '../src-tauri/frontend');
     await page.route('https://map-tools.test/**', async route => {
       const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
-      if (!['app.html', 'app.js', 'app.css', 'panel-workspace.js', 'panel-host.js',
+      if (!['app.html', ...APP_PARTS, 'app.css', 'panel-workspace.js', 'panel-host.js',
           'shot-playback.js', 'assets/sylvia-portrait.png'].includes(name)) return route.abort();
-      let body = fs.readFileSync(path.join(frontend, name));
-      if (name === 'app.js') body = body.toString()
-        .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-        .replace('  // ---- Public API ----',
-          'window.mapToolsTest={state,gamePanels,renderRulesetPanelProjection};\n  // ---- Public API ----');
+      const body = frontendFile(name, { init: false,
+        expose: { mapToolsTest: ['state', 'gamePanels', 'renderRulesetPanelProjection'] } });
       await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript'
         : name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
     });

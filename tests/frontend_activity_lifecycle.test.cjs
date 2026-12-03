@@ -1,13 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 // Regression probes for the confirmed activity contract.
 const sandbox = { window: {}, document: { addEventListener() {} } };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,
-  '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+runFrontend(sandbox);
 const group = (messages, role, live = null) =>
   sandbox.window.SylviaGMFrontend.groupedAgentActivity(
     messages, messages.map(m => m.kind === 'user' ? 'USER' : ''), {}, role, live,
@@ -198,10 +195,7 @@ test('Builder details retain checks and saves while the publication result remai
 function syncHarness(reduced = false) {
   const environment = { window: { matchMedia: () => ({ matches: reduced }) },
     document: { addEventListener() {} } };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + 'window.syncActivityForTest = syncActivityRow;\n' + source.slice(insertion);
-  vm.runInNewContext(source, environment);
+  runFrontend(environment, { inject: [['syncActivityRow', 'window.syncActivityForTest = syncActivityRow;']] });
   return environment.window.syncActivityForTest;
 }
 

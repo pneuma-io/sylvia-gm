@@ -1,10 +1,8 @@
 // Exercise the actual panel click and confirmation flow with synthetic owner replies.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
 const { webcrypto } = require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function element() {
   const listeners = new Map();
@@ -39,19 +37,13 @@ function harness(required = true, proposal = {}, values = new Map()) {
     localStorage: { getItem: (key) => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) },
     sessionStorage: { getItem: () => null, setItem() {} },
   };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `
-    window.panelTest = { state, ensureSessionActivity, renderRulesetPanelProjection, pendingPanelCommand, recoverPanelAction };
-    refreshSelectedCampaign = async () => {};
-    renderRulesetPanels = async () => {};
-  ` + source.slice(insertion);
-  source = ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  vm.runInNewContext(source, context);
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'],
+    expose: { panelTest: ['state', 'ensureSessionActivity', 'renderRulesetPanelProjection', 'pendingPanelCommand', 'recoverPanelAction'] },
+    inject: [['refreshSelectedCampaign', 'refreshSelectedCampaign = async () => {};'],
+      ['renderRulesetPanels', 'renderRulesetPanels = async () => {};']] });
   const api = context.window.panelTest;
   Object.assign(api.state, {
     activeCampaignId: 'campaign', activeSessionId: 'gm', activeSnapshot: { revision: 0 }, view: 'session',

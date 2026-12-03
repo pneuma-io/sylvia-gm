@@ -1,10 +1,8 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 const sandbox = {window: {}, document: {addEventListener() {}}};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+runFrontend(sandbox);
 const render = sandbox.window.SylviaGMFrontend.toolResultMarkup;
 const attack = {label: 'guard', value: 'Attack roll', emphasis: false,
   equation: {die_sides: 20, roll: 4, modifier: 10, total: 14}};

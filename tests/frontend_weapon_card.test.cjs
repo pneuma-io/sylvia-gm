@@ -1,16 +1,11 @@
 // The ready-weapon card shows carried weapon facts; prices belong to the owner's action preview.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function weaponCard(entity) {
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + '  window.weaponTest = { weaponCardMarkup };\n' + source.slice(insertion);
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  vm.runInNewContext(source, sandbox);
+  runFrontend(sandbox, { expose: { weaponTest: ['weaponCardMarkup'] } });
   return sandbox.window.weaponTest.weaponCardMarkup(entity);
 }
 

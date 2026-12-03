@@ -1,9 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function element() {
   return { innerHTML: '', dataset: {}, hidden: false, style: {},
@@ -19,18 +17,12 @@ function harness() {
     document: { body: element(), getElementById: node, addEventListener() {}, createElement: element },
     localStorage: { getItem: () => null, setItem() {} },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
-  let source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-  const insertion = source.lastIndexOf('  return {');
-  source = source.slice(0, insertion) + `
-    window.previewTest = { state, renderTacticalGridPanel, panelActionCheckKey,
-      updateTacticalSelection, tacticalTargetSelection, tacticalPreviewMarkup, refreshPanelActionChecks, panelMarkup };
-  ` + source.slice(insertion);
-  source = ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'].map((name) =>
-    fs.readFileSync(path.join(__dirname, '../src-tauri/frontend', name), 'utf8')).join('\n') + '\n' + source;
   context.setTimeout ||= setTimeout;
   context.clearTimeout ||= clearTimeout;
   context.window.innerWidth = 1400;
-  vm.runInNewContext(source, context);
+  runFrontend(context, { scripts: ['panel-workspace.js', 'shot-playback.js', 'panel-host.js'], expose: {
+    previewTest: ['state', 'renderTacticalGridPanel', 'panelActionCheckKey', 'updateTacticalSelection',
+      'tacticalTargetSelection', 'tacticalPreviewMarkup', 'refreshPanelActionChecks', 'panelMarkup'] } });
   return context.window.previewTest;
 }
 

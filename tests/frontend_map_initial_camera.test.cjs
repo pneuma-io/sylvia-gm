@@ -1,14 +1,9 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
-const start = source.indexOf('  function tacticalInitialScroll(');
-const end = source.indexOf('  function wireTacticalGrid(', start);
-assert(start >= 0 && end > start);
+const { section } = require('./frontend_sources.cjs');
 const context = {};
-vm.runInNewContext(source.slice(start, end), context);
+vm.runInNewContext(section('  function tacticalInitialScroll(', '  function wireTacticalGrid('), context);
 const camera = context.tacticalInitialScroll;
 const dimensions = {lower: [-100, -100, -100], upper: [100, 100, 100], cellSize: 5};
 const viewport = {width: 400, height: 300};

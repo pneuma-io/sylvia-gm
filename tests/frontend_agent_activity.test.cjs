@@ -1,12 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function group(messages, cards, context, role, live = null) {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+  runFrontend(sandbox);
   return sandbox.window.SylviaGMFrontend.groupedAgentActivity(messages, cards, context, role, live).join('');
 }
 
@@ -46,7 +44,7 @@ test('GM activity can identify saved results when their call is outside the load
 
 test('attached source receipts show completed ingestion without exposing source metadata', () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+  runFrontend(sandbox);
   const card = sandbox.window.SylviaGMFrontend.toolResultMarkup;
   for (const sourceCount of [1, 2]) {
     const html = card({ tool_name: 'attached_local_sources', result: {
@@ -63,7 +61,7 @@ test('attached source receipts show completed ingestion without exposing source 
 
 test('saved failed operations render a terminal failure instead of pending or success', () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+  runFrontend(sandbox);
   const card = sandbox.window.SylviaGMFrontend.toolResultMarkup;
   for (const tool_name of ['fpv_fragmentation_strike', 'write_file', 'test_ruleset_draft', 'publish_ruleset_candidate']) {
     for (const content of [
@@ -81,7 +79,7 @@ test('saved failed operations render a terminal failure instead of pending or su
 
 test('participant correction stays visible and later success creates no generic receipt', () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+  runFrontend(sandbox);
   const app = sandbox.window.SylviaGMFrontend;
   const failure = { tool_name: 'check_participant_draft', parameters: { authored_profile: 'PRIVATE INPUT' },
     result: { success: false, status: 'rejected', message: 'The Ruleset calculates these resources.',
@@ -104,7 +102,7 @@ test('participant correction stays visible and later success creates no generic 
 
 test('participant rejection escapes and bounds diagnostics and accepts schema issues', () => {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8'), sandbox);
+  runFrontend(sandbox);
   const card = sandbox.window.SylviaGMFrontend.toolResultMarkup;
   const html = card({ tool_name: 'check_participant_draft', result: { success: false,
     message: '<script>bad</script>', validation_errors: Array.from({ length: 10 }, (_, i) => ({

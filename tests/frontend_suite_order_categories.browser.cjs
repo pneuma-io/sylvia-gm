@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/srd-lite-combat-projection.json'), 'utf8'));
 
@@ -19,11 +20,8 @@ async function open(browser, projection) {
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     const file = path.join(frontend, name);
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
-    let body = fs.readFileSync(file);
-    if (name === 'app.js') body = body.toString()
-      .replace("document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', `window.orderQA = { state, wireControls, initSidebarResize, renderRulesetPanelProjection,
-        renderSidebarState, showSessionView, ensureSessionActivity, updateTacticalSelection }; // ---- Public API ----`);
+    const body = frontendFile(name, { init: false, expose: { orderQA: ['state', 'wireControls', 'initSidebarResize',
+      'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity', 'updateTacticalSelection'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });

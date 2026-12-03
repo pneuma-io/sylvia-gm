@@ -1,14 +1,12 @@
 // The main-window transport must expose the executable queue's real Tauri adapters.
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 test('main Tauri bridge forwards inspected queue identities and exact confirmed execution',async()=>{
   const calls=[];
   const context={window:{__TAURI__:{core:{invoke:async(name,args)=>{
     calls.push({name,args});return {accepted:true};
   }}}},document:{addEventListener(){}}};
-  let source=fs.readFileSync(path.join(__dirname,'../src-tauri/frontend/app.js'),'utf8');
-  source=source.replace('  // ---- Public API ----','window.bridgeQA={createHostBridge,panelWindowBridge};\n  // ---- Public API ----');
-  vm.runInNewContext(source,context);
+  runFrontend(context,{expose:{bridgeQA:['createHostBridge','panelWindowBridge']}});
   const bridge=context.window.bridgeQA.createHostBridge();
   assert.equal(typeof bridge.compose_action_sequence,'function');
   assert.equal(typeof bridge.execute_action_sequence,'function');
@@ -30,10 +28,9 @@ test('main Tauri bridge forwards inspected queue identities and exact confirmed 
 
 test('Builder panels never read campaign queue authority or retain an enabled queue mode',async()=>{
   const context={window:{},document:{addEventListener(){},getElementById:()=>({textContent:'',hidden:false})}};
-  let source=fs.readFileSync(path.join(__dirname,'../src-tauri/frontend/app.js'),'utf8');
-  source=source.replace('  // ---- Public API ----',
-    'gamePanels=()=>({effectRevision:()=>null});renderRulesetPanelProjection=()=>{};window.builderQueueQA={state,renderRulesetPanels,sequenceMarkup};\n  // ---- Public API ----');
-  vm.runInNewContext(source,context);
+  runFrontend(context,{inject:[['gamePanels','gamePanels=()=>({effectRevision:()=>null});'],
+    ['renderRulesetPanelProjection','renderRulesetPanelProjection=()=>{};']],
+  expose:{builderQueueQA:['state','renderRulesetPanels','sequenceMarkup']}});
   const api=context.window.builderQueueQA;
   let queueReads=0;
   Object.assign(api.state,{activeCampaignId:'campaign',activeSessionId:'builder',activeSessionRole:'builder',
@@ -53,10 +50,7 @@ test('Builder panels never read campaign queue authority or retain an enabled qu
 
 test('paused native boundary explains the next step without exposing engine tool names',()=>{
   const context={window:{},document:{addEventListener(){}}};
-  let source=fs.readFileSync(path.join(__dirname,'../src-tauri/frontend/app.js'),'utf8');
-  source=source.replace('  // ---- Public API ----',
-    'window.pausedQueueQA={state,sequenceMarkup};\n  // ---- Public API ----');
-  vm.runInNewContext(source,context);
+  runFrontend(context,{expose:{pausedQueueQA:['state','sequenceMarkup']}});
   const api=context.window.pausedQueueQA;
   Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
     bridge:{compose_action_sequence(){}},actionSequence:{session_id:'gm',status:'paused',
@@ -75,9 +69,7 @@ test('paused native boundary explains the next step without exposing engine tool
 
 function presentationQueue(queue) {
   const context = {window:{},document:{addEventListener(){}}};
-  const source = fs.readFileSync(path.join(__dirname,'../src-tauri/frontend/app.js'),'utf8')
-    .replace('  // ---- Public API ----', 'window.queuePresentationQA={state,sequenceMarkup};\n  // ---- Public API ----');
-  vm.runInNewContext(source,context);
+  runFrontend(context,{expose:{queuePresentationQA:['state','sequenceMarkup']}});
   const api = context.window.queuePresentationQA;
   Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',view:'session',
     bridge:{compose_action_sequence(){}},actionSequence:queue});

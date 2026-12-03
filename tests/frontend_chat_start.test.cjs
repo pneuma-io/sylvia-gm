@@ -2,25 +2,17 @@
 // before an automatic first model call, and the paths that must not send when it is cancelled.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const chatStartModule = require('../src-tauri/frontend/chat-start.js');
 const readyCampaigns = require('../src-tauri/frontend/ready-campaigns.js');
-
-const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
+const { section } = require('./frontend_sources.cjs');
 
 // Values built inside the renderer sandbox belong to another realm; compare their content.
 const plain = value => JSON.parse(JSON.stringify(value));
 
 // Take one real function out of the renderer so it runs against explicit test doubles.
-function slice(startMarker, endMarker) {
-  const start = source.indexOf(startMarker);
-  const end = source.indexOf(endMarker, start + 1);
-  assert.ok(start >= 0 && end > start, `missing renderer section: ${startMarker}`);
-  return source.slice(start, end);
-}
+const slice = section;
 
 const fastModel = {
   provider_id: 'chatgpt', provider_name: 'ChatGPT', model_id: 'chatgpt/gpt-6.1-sol', model_name: 'GPT-6.1 Sol',

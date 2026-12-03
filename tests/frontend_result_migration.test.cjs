@@ -1,15 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { runFrontend } = require('./frontend_sources.cjs');
 
 function app() {
   const sandbox = { window: {}, document: { addEventListener() {} } };
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8')
-    .replace('    toolResultMarkup,', '    toolResultMarkup, renderProjection,');
-  vm.runInNewContext(source, sandbox);
-  return sandbox.window.SylviaGMFrontend;
+  runFrontend(sandbox, { expose: { projectionQA: ['renderProjection'] } });
+  return { ...sandbox.window.SylviaGMFrontend, ...sandbox.window.projectionQA };
 }
 
 test('historical thinking uses the current disclosure without old boxes or a text preview', () => {

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { frontendFile } = require('./frontend_sources.cjs');
 const frontend = path.resolve(__dirname, '../src-tauri/frontend');
 
 async function screenshot(page, name) {
@@ -22,13 +23,9 @@ async function openShell(browser, viewport = { width: 1400, height: 950 }) {
     const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
     const file = path.join(frontend, name);
     if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
-    let body = fs.readFileSync(file);
-    if (name === 'app.js') body = body.toString().replace(
-      "document.addEventListener('DOMContentLoaded', () => { void SylviaGMFrontend.init(); });", '')
-      .replace('  // ---- Public API ----', `window.startTest = { state, wireControls,
-        refreshProviderSettings, refreshModelChoices, renderSessionModelState, ensureSessionActivity,
-        openSettings, closeSettings, chooseChatStart, updateModelSwitchButtons };
-        // ---- Public API ----`);
+    const body = frontendFile(name, { init: false, expose: { startTest: ['state', 'wireControls',
+      'refreshProviderSettings', 'refreshModelChoices', 'renderSessionModelState', 'ensureSessionActivity',
+      'openSettings', 'closeSettings', 'chooseChatStart', 'updateModelSwitchButtons'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
       name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
   });

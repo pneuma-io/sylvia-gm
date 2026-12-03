@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { runFrontend, section } = require('./frontend_sources.cjs');
 
 // The authority's answers and the player's projections at each stage are a recording of a real
 // admitted package on a real SQLite authority (crates/sylvia-app/tests/vectors/audit_saved_choice,
@@ -43,10 +44,9 @@ test('real saved choice commitment removes the generic receipt and retains reope
     if (mode === 'reopen') return {projections: projections('the projection after the reopen')};
     throw new Error(mode);
   };
-  const source = fs.readFileSync(path.join(__dirname, '../src-tauri/frontend/app.js'), 'utf8');
   const sandbox = {window: {}, document: {addEventListener() {}}};
-  vm.runInNewContext(source.replace('    toolResultMarkup,', '    toolResultMarkup, renderProjection,'), sandbox);
-  const api = sandbox.window.SylviaGMFrontend;
+  runFrontend(sandbox, {expose: {projectionQA: ['renderProjection']}});
+  const api = {...sandbox.window.SylviaGMFrontend, ...sandbox.window.projectionQA};
   const pending = invoke('init');
   const savedChoice = pending.projections.find(p => p.kind === 'mechanics_choice');
   assert(savedChoice);
@@ -66,9 +66,7 @@ test('real saved choice commitment removes the generic receipt and retains reope
     renderPlayerProjection: async () => { currentHTML = committed.projections.map(p => api.renderProjection(p)).join(''); },
     respondToPlayerAction: async (...args) => { assert.deepEqual(args, ['campaign-runtime', 'local-seeded-narration', choice.action_id]); narrated = invoke('narrate'); },
   };
-  const start = source.indexOf('  function wireMechanicsChoiceControls(');
-  const end = source.indexOf('  function renderProjection(', start);
-  vm.runInNewContext(source.slice(start, end), context);
+  vm.runInNewContext(section('  function wireMechanicsChoiceControls(', '  function renderProjection('), context);
   context.wireMechanicsChoiceControls(container);
   return button.click().then(() => {
     assert.equal(committed.status, 'committed');
