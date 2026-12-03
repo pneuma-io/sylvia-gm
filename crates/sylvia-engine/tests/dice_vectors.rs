@@ -1,4 +1,5 @@
-//! Compare sylvia_engine's dice, dice expressions and RNG queue with the frozen Python reference.
+//! Sylvia's dice and dice expressions against the rolls 0.4.1 made (the simulation queue's cases
+//! went with `rng_queue`, which no product code used).
 //!
 //! Regenerate with `tests/vectors/generate_dice_vectors.py` (needs the snapshot's Python).
 
@@ -10,7 +11,6 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::testing::{assert_same_json, json_difference};
 use sylvia_engine::dice::{Die, RollResult, RollSource};
 use sylvia_engine::dice_expr::{parse_dice_expr, roll_initiative_expr};
-use sylvia_engine::rng_queue::RngQueue;
 use sylvia_engine::{Dice, PyError, PyRandom, PyResult};
 
 fn vectors() -> &'static Value {
@@ -225,29 +225,6 @@ fn context_streams_behave_like_python_context_variables() {
     });
     assert_same_json(&json!(results), &scripted["results"], "scripted results");
     assert_same_json(&json!(*calls.borrow()), &scripted["calls"], "scripted calls");
-}
-
-#[test]
-fn rng_queue_matches_python() {
-    let vectors = vectors();
-    for case in vectors["queues"].as_array().unwrap() {
-        let seed = int(&case["seed"]);
-        let mut queue = RngQueue::new(int(&case["size"]), Some(seed)).unwrap();
-        assert_same_json(&queue.to_dict(), &case["first"], format!("seed {seed}"));
-        assert_eq!(RngQueue::from_dict(&queue.to_dict()).as_ref(), Some(&queue));
-        let consumed: Vec<Value> = (0..=queue.size).map(|_| queue.consume().to_dict()).collect();
-        assert_same_json(&json!(consumed), &case["consumed"], "consumed");
-        assert_eq!(queue.to_context_block(), case["block"].as_str().unwrap());
-        assert_eq!(queue.remaining(), int(&case["remaining"]));
-        queue.regenerate(None);
-        assert_same_json(&queue.to_dict(), &case["again"], "again");
-        queue.regenerate(Some(seed + 1));
-        assert_eq!(queue.to_dict(), case["reseeded"]);
-    }
-    for case in vectors["queue_errors"].as_array().unwrap() {
-        let error = RngQueue::new(int(&case["size"]), Some(1)).unwrap_err();
-        assert_eq!(error.message, case["message"].as_str().unwrap());
-    }
 }
 
 /// The fixed refusal for an integer beyond `i64` (differences.md row 5).
