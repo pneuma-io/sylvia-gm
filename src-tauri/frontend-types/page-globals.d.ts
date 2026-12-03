@@ -19,4 +19,5 @@ interface Element {
   hidden: boolean;
   disabled: boolean;
   focus(options?: FocusOptions): void;
+  value: string;
 }

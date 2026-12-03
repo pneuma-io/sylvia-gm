@@ -26,13 +26,19 @@
     'renderPlayerProjection', 'wireThinkingInspection',
   ]);
   const {
-    hideConstructionPanel, refreshSessionInputAdmission, renderSidebarState,
-    restoreSelectedSessionDraft, resumeGuidedCampaignDraft, saveSelectedSessionDraft,
-    selectedIndexEntry, selectedSessionEntry, submitInput,
+    hideConstructionPanel, resumeGuidedCampaignDraft,
+  } = lateBound('SylviaCampaignConstruction', [
+    'hideConstructionPanel', 'resumeGuidedCampaignDraft',
+  ]);
+  const {
+    refreshSessionInputAdmission, selectedIndexEntry, selectedSessionEntry,
+  } = lateBound('SylviaCampaignActions', [
+    'refreshSessionInputAdmission', 'selectedIndexEntry', 'selectedSessionEntry',
+  ]);
+  const {
+    renderSidebarState, restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput,
   } = lateBound('SylviaApp', [
-    'hideConstructionPanel', 'refreshSessionInputAdmission', 'renderSidebarState',
-    'restoreSelectedSessionDraft', 'resumeGuidedCampaignDraft', 'saveSelectedSessionDraft',
-    'selectedIndexEntry', 'selectedSessionEntry', 'submitInput',
+    'renderSidebarState', 'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'submitInput',
   ]);
   // ---- End of imports ----
 

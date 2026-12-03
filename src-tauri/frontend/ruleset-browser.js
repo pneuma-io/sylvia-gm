@@ -16,11 +16,13 @@
   const { panelIdentifierLabel } = lateBound('SylviaGamePanels', ['panelIdentifierLabel']);
   const {
     renderCharacterProfiles, resolveCampaignCreationOptions, showConstructionPanel,
-    startCampaignBuilder, submitInput, updateConstructionCompatibility, updateConstructionPlans,
-  } = lateBound('SylviaApp', [
+    updateConstructionCompatibility, updateConstructionPlans,
+  } = lateBound('SylviaCampaignConstruction', [
     'renderCharacterProfiles', 'resolveCampaignCreationOptions', 'showConstructionPanel',
-    'startCampaignBuilder', 'submitInput', 'updateConstructionCompatibility', 'updateConstructionPlans',
+    'updateConstructionCompatibility', 'updateConstructionPlans',
   ]);
+  const { startCampaignBuilder } = lateBound('SylviaCampaignActions', ['startCampaignBuilder']);
+  const { submitInput } = lateBound('SylviaApp', ['submitInput']);
   // ---- End of imports ----
 
   // Keep import outcomes visible in Settings, including when opened from Home.

@@ -17,11 +17,8 @@
   const { weaponReloadPlan } = window.SylviaRigMotion;
   // Defined in scripts that load after this one: looked up when called.
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
-  const {
-    refreshSelectedCampaign, submitInput,
-  } = lateBound('SylviaApp', [
-    'refreshSelectedCampaign', 'submitInput',
-  ]);
+  const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
+  const { submitInput } = lateBound('SylviaApp', ['submitInput']);
   // ---- End of imports ----
 
   // App-owned presentation participates in the same workspace as package panels.

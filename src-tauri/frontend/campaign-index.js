@@ -24,14 +24,18 @@
     'cancelCampaignOpening', 'openCampaign', 'updateChronology', 'updateLifecycleControls',
   ]);
   const { renderBuilderSession } = lateBound('SylviaSessionRender', ['renderBuilderSession']);
+  const { hideConstructionPanel } = lateBound('SylviaCampaignConstruction', ['hideConstructionPanel']);
   const {
-    hideConstructionPanel, persistDisconnectedActivities, refreshSessionInputAdmission,
-    renderSidebarState, restoreSelectedSessionDraft, saveSelectedSessionDraft, stopProjectionPolling,
-    stopStreamHeartbeat,
+    refreshSessionInputAdmission,
+  } = lateBound('SylviaCampaignActions', [
+    'refreshSessionInputAdmission',
+  ]);
+  const {
+    persistDisconnectedActivities, renderSidebarState, restoreSelectedSessionDraft,
+    saveSelectedSessionDraft, stopProjectionPolling, stopStreamHeartbeat,
   } = lateBound('SylviaApp', [
-    'hideConstructionPanel', 'persistDisconnectedActivities', 'refreshSessionInputAdmission',
-    'renderSidebarState', 'restoreSelectedSessionDraft', 'saveSelectedSessionDraft',
-    'stopProjectionPolling', 'stopStreamHeartbeat',
+    'persistDisconnectedActivities', 'renderSidebarState', 'restoreSelectedSessionDraft',
+    'saveSelectedSessionDraft', 'stopProjectionPolling', 'stopStreamHeartbeat',
   ]);
   // ---- End of imports ----
 
