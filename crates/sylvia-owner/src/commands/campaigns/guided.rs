@@ -871,10 +871,8 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
             if existing.builder_session_id != builder_session_id
                 || existing.display_name != display_name
                 || existing.package_candidate_id != package_candidate_id
-                || !sylvia_domain::pyops::py_eq(
-                    &guided_start_selection_input(&existing.canonical_input),
-                    &guided_start_selection_input(&canonical_input),
-                )
+                || guided_start_selection_input(&existing.canonical_input)
+                    != guided_start_selection_input(&canonical_input)
             {
                 return Err(rejected(
                     "The interrupted guided Start basis differs from the current selections",

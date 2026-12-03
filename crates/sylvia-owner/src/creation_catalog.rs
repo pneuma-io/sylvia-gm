@@ -26,7 +26,6 @@ use sylvia_base::{pystr, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, PackageCandidate};
-use sylvia_domain::pyops::{py_eq, py_str, py_truthy};
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
@@ -369,6 +368,16 @@ fn binding_with(base: &JsonMap, ruleset: &JsonMap) -> Json {
     Json::Object(binding)
 }
 
+/// A catalog value that must be text; anything else is a damaged catalog.
+fn string(value: &Json) -> DomainResult<String> {
+    value.as_str().map(str::to_owned).ok_or_else(|| DomainError::uncaught("TypeError", "expected text"))
+}
+
+/// A present, non-empty mapping.
+fn nonempty_object(value: Option<&Json>) -> bool {
+    matches!(value, Some(Json::Object(map)) if !map.is_empty())
+}
+
 fn object(value: &Json) -> DomainResult<JsonMap> {
     value.as_object().cloned().ok_or_else(|| DomainError::uncaught("TypeError", "expected a mapping"))
 }
@@ -518,8 +527,8 @@ fn catalog(
         .iter()
         .filter(|item| {
             is(item, "kind", "campaign_plan")
-                && item.get("ruleset").is_some_and(py_truthy)
-                && item.get("campaign_setting").is_some_and(py_truthy)
+                && nonempty_object(item.get("ruleset"))
+                && nonempty_object(item.get("campaign_setting"))
         })
         .cloned()
         .collect();
@@ -527,9 +536,9 @@ fn catalog(
         let rule = object(field(plan_item, "ruleset")?)?;
         let world = object(field(plan_item, "campaign_setting")?)?;
         let rule_id = field(&rule, "id")?.clone();
-        let position = items.iter().position(|item| {
-            is(item, "kind", "ruleset") && item.get("id").is_some_and(|id| py_eq(id, &rule_id))
-        });
+        let position = items
+            .iter()
+            .position(|item| is(item, "kind", "ruleset") && item.get("id").is_some_and(|id| id == &rule_id));
         let index = match position {
             Some(index) => index,
             None => {
@@ -546,9 +555,7 @@ fn catalog(
                     .flat_map(|candidate| candidate.package_lock().entries())
                     .find(|entry| {
                         let (id, version, sha256) = entry.identity();
-                        py_eq(identity.0, &text(id))
-                            && py_eq(identity.1, &text(version))
-                            && py_eq(identity.2, &text(sha256))
+                        identity.0 == &text(id) && identity.1 == &text(version) && identity.2 == &text(sha256)
                     });
                 if let Some(installed) = installed {
                     let label = store_owner
@@ -563,7 +570,7 @@ fn catalog(
         let choice = &mut items[index];
         let mut settings = listed(choice, "compatible_settings");
         let world_id = field(&world, "id")?.clone();
-        let present = settings.iter().any(|binding| binding.get("id").is_some_and(|id| py_eq(id, &world_id)));
+        let present = settings.iter().any(|binding| binding.get("id").is_some_and(|id| id == &world_id));
         if !present {
             settings.push(binding_with(&world, &rule));
             choice.insert("compatible_settings".into(), Json::Array(settings));
@@ -585,14 +592,14 @@ fn catalog(
     let ruleset_id = field(&bundled_ruleset, "id")?.clone();
     let setting_id = field(&bundled_setting, "id")?.clone();
     for item in &mut items {
-        let matches = |item: &JsonMap, id: &Json| item.get("id").is_some_and(|value| py_eq(value, id));
+        let matches = |item: &JsonMap, id: &Json| item.get("id").is_some_and(|value| value == id);
         if is(item, "kind", "ruleset") && matches(item, &ruleset_id) {
             item.insert("content_sha256".into(), field(&bundled_ruleset, "content_sha256")?.clone());
             let id = field(item, "id")?.clone();
             item.insert("selection_id".into(), id);
             let mut settings: Vec<Json> = listed(item, "compatible_settings")
                 .into_iter()
-                .filter(|existing| !existing.get("id").is_some_and(|id| py_eq(id, &setting_id)))
+                .filter(|existing| !existing.get("id").is_some_and(|id| id == &setting_id))
                 .collect();
             settings.push(binding_with(&bundled_setting, &bundled_ruleset));
             item.insert("compatible_settings".into(), Json::Array(settings));
@@ -604,14 +611,14 @@ fn catalog(
     let mut ruleset_indexes: BTreeMap<String, usize> = BTreeMap::new();
     for (index, item) in items.iter().enumerate() {
         if is(item, "kind", "ruleset") {
-            ruleset_indexes.insert(py_str(field(item, "id")?), index);
+            ruleset_indexes.insert(string(field(item, "id")?)?, index);
         }
     }
     let identity_of = |item: &JsonMap| -> DomainResult<(String, String, String)> {
         Ok((
-            py_str(field(item, "id")?),
-            py_str(field(item, "version")?),
-            py_str(item.get("content_sha256").unwrap_or(&text(""))),
+            string(field(item, "id")?)?,
+            string(field(item, "version")?)?,
+            string(item.get("content_sha256").unwrap_or(&text("")))?,
         ))
     };
     let mut known_settings: BTreeSet<(String, String, String)> = BTreeSet::new();
@@ -631,8 +638,11 @@ fn catalog(
         let Some(primary) = primary(candidate) else { continue };
         let existing_index = ruleset_indexes.get(primary.package_id()).copied();
         let candidate_priority = priority(primary.version());
-        let existing_priority =
-            existing_index.map(|index| priority(&py_str(items[index].get("version").unwrap_or(&text("0")))));
+        let existing_priority = existing_index
+            .map(|index| {
+                string(items[index].get("version").unwrap_or(&text("0"))).map(|version| priority(&version))
+            })
+            .transpose()?;
         if existing_priority.as_ref().is_some_and(|existing| candidate_priority < *existing) {
             continue;
         }
@@ -651,16 +661,16 @@ fn catalog(
         if let (Some(index), Some(existing)) = (existing_index, existing_priority.as_ref()) {
             if candidate_priority == *existing {
                 let existing_item = &items[index];
-                let existing_sha = py_str(existing_item.get("content_sha256").unwrap_or(&text("")));
+                let existing_sha = string(existing_item.get("content_sha256").unwrap_or(&text("")))?;
                 let existing_settings: BTreeSet<(String, String, String)> =
                     listed(existing_item, "compatible_settings")
                         .iter()
                         .filter_map(Json::as_object)
                         .map(|binding| {
-                            let part = |key: &str| py_str(binding.get(key).unwrap_or(&text("")));
-                            (part("id"), part("version"), part("content_sha256"))
+                            let part = |key: &str| string(binding.get(key).unwrap_or(&text("")));
+                            Ok((part("id")?, part("version")?, part("content_sha256")?))
                         })
-                        .collect();
+                        .collect::<DomainResult<_>>()?;
                 let offered: BTreeSet<(String, String, String)> =
                     setting_identities.iter().cloned().collect();
                 let primary_conflict = !existing_sha.is_empty() && primary.sha256() != existing_sha;
@@ -686,14 +696,15 @@ fn catalog(
         }
         let title = match existing_index {
             Some(index) => {
-                let existing = items[index].get("title").filter(|title| py_truthy(title));
-                existing.map_or_else(|| primary.package_id().to_owned(), py_str)
+                let existing =
+                    items[index].get("title").and_then(Json::as_str).filter(|title| !title.is_empty());
+                existing.map_or_else(|| primary.package_id().to_owned(), str::to_owned)
             }
             None => label(primary.package_id(), primary.version(), primary.sha256())?,
         };
-        let is_bundled = py_eq(&bundled_identity.0, &text(primary.package_id()))
-            && py_eq(&bundled_identity.1, &text(primary.version()))
-            && py_eq(&bundled_identity.2, &text(primary.sha256()));
+        let is_bundled = bundled_identity.0 == text(primary.package_id())
+            && bundled_identity.1 == text(primary.version())
+            && bundled_identity.2 == text(primary.sha256());
         let kept_selection = existing_index.is_some_and(|index| {
             is(&items[index], "selection_id", primary.package_id())
                 && is(&items[index], "content_sha256", primary.sha256())
@@ -740,7 +751,7 @@ fn catalog(
         .filter(|entry| entry.role() == PackageRole::Primary)
         .map(|entry| entry.package_id().to_owned())
         .collect();
-    let bundled_setting_version = py_str(field(&bundled_setting, "version")?);
+    let bundled_setting_version = string(field(&bundled_setting, "version")?)?;
     let bundled_setting_sha = field(&bundled_setting, "content_sha256")?.clone();
     let mut snapshots: IndexMap<String, IndexMap<String, Json>> = IndexMap::new();
     for candidate in &candidates {
@@ -749,16 +760,21 @@ fn catalog(
             continue;
         }
         for setting in campaign_setting_entries(candidate.package_lock()) {
-            if py_eq(&ruleset_id, &text(primary.package_id()))
-                && py_eq(&setting_id, &text(setting.package_id()))
+            if ruleset_id == text(primary.package_id())
+                && setting_id == text(setting.package_id())
                 && priority(setting.version()) <= priority(&bundled_setting_version)
-                && !py_eq(&text(setting.sha256()), &bundled_setting_sha)
+                && text(setting.sha256()) != bundled_setting_sha
             {
                 continue;
             }
             let ruleset_settings = snapshots.entry(primary.package_id().to_owned()).or_default();
             if let Some(previous) = ruleset_settings.get(setting.package_id()) {
-                let previous_version = py_str(previous.get("version").unwrap_or(&Json::Null));
+                let previous_version = string(field(
+                    previous
+                        .as_object()
+                        .ok_or_else(|| DomainError::uncaught("TypeError", "expected a mapping"))?,
+                    "version",
+                )?)?;
                 if priority(setting.version()) <= priority(&previous_version) {
                     continue;
                 }
@@ -786,7 +802,7 @@ fn catalog(
         let choice = &mut items[index];
         let mut combined: Vec<Json> = settings.values().cloned().collect();
         for binding in listed(choice, "compatible_settings") {
-            let id = py_str(field(&object(&binding)?, "id")?);
+            let id = string(field(&object(&binding)?, "id")?)?;
             if !settings.contains_key(&id) {
                 combined.push(binding);
             }
@@ -806,14 +822,14 @@ fn catalog(
         // `list(dict.fromkeys(...))`.
         let mut unique: Vec<Json> = Vec::new();
         for alias in aliases {
-            if !unique.iter().any(|seen| py_eq(seen, &alias)) {
+            if !unique.iter().any(|seen| seen == &alias) {
                 unique.push(alias);
             }
         }
         choice.insert("selection_aliases".into(), Json::Array(unique));
     }
     let valid: BTreeSet<String> =
-        items.iter().map(|item| py_str(item.get("id").unwrap_or(&Json::Null))).collect();
+        items.iter().filter_map(|item| item.get("id").and_then(Json::as_str)).map(str::to_owned).collect();
     for ((_, artifact_id), item) in unavailable {
         if !valid.contains(&artifact_id) {
             items.push(item);
@@ -874,5 +890,27 @@ mod tests {
         let arabic = priority("\u{0661}.\u{0662}");
         assert_eq!((arabic.0, arabic.1, arabic.2), (1, Number::parse("1"), Number::parse("2")));
         assert!(priority("\u{FF11}0.0") > priority("9.0"));
+    }
+}
+
+#[cfg(test)]
+mod value_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn catalog_values_are_read_by_type() {
+        // A Plan offers its world only when both its Ruleset and Setting are non-empty mappings
+        // (#628, VO3); Python's `bool()` also passed a non-empty list or text, then failed.
+        assert!(nonempty_object(Some(&json!({"id": "srd"}))));
+        for value in [json!({}), json!(["srd"]), json!("srd"), json!(true), json!(null)] {
+            assert!(!nonempty_object(Some(&value)), "{value}");
+        }
+        assert!(!nonempty_object(None));
+        // Identities are text; Python's `str()` wrote `5` or `None` and compared that.
+        assert_eq!(string(&json!("srd-lite")).unwrap(), "srd-lite");
+        for value in [json!(5), json!(null), json!(["srd"])] {
+            assert!(string(&value).is_err(), "{value}");
+        }
     }
 }

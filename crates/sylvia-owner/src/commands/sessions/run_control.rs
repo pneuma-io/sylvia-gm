@@ -221,7 +221,7 @@ pub async fn handle_submit_session_input(
     let question_answers = params.get("builder_question_answers").filter(|value| !value.is_null());
     let context =
         ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
-    let redirect_given = params.get("redirect_interruption_id").is_some_and(sylvia_provider::pyobj::truthy);
+    let redirect_given = redirect_requested(params.get("redirect_interruption_id"));
     if let Some(answers) = question_answers {
         if builder_start
             || player_action_id.is_some()
@@ -881,4 +881,32 @@ pub async fn handle_manual_retry_session(
     .await;
     clear_pending()?;
     outcome
+}
+
+/// Whether a request asks to redirect an interruption: its `redirect_interruption_id` holds
+/// anything but null or empty text. Python's truthiness also took `0`, `false`, `[]` and `{}` as
+/// not asking (#628, VO5); those now ask, and the redirect's own checks refuse them.
+fn redirect_requested(value: Option<&Json>) -> bool {
+    match value {
+        None | Some(Json::Null) => false,
+        Some(Json::String(id)) => !id.is_empty(),
+        Some(_) => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_redirect_is_requested_by_anything_but_null_or_empty_text() {
+        assert!(redirect_requested(Some(&json!("interruption-1"))));
+        assert!(!redirect_requested(Some(&json!(""))));
+        assert!(!redirect_requested(Some(&json!(null))));
+        assert!(!redirect_requested(None));
+        for value in [json!(0), json!(false), json!([]), json!({})] {
+            assert!(redirect_requested(Some(&value)), "{value}");
+        }
+    }
 }

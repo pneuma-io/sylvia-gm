@@ -107,6 +107,7 @@ fn catalog_model_info_projects_choices_back_as_python_does() {
                 json!({"row": row, "error": value["error"]})
             }
         };
+        let case = &null_text_fields_fall_back(case);
         assert!(same(&actual, case), "expected {case}\n  got      {actual}");
         if case.get("value").is_some() {
             assert_eq!(
@@ -152,4 +153,25 @@ fn explicit_effort_and_speed_match_python() {
         };
         assert!(same(&actual, case), "expected {case}\n  got      {actual}");
     }
+}
+
+/// A listed model's text field that is `null` now takes its fallback, where Python wrote `str(None)`,
+/// `"None"` (#628; `docs/rust-port/differences.md` VO2). Python's recorded value, so adjusted.
+fn null_text_fields_fall_back(case: &J) -> J {
+    let mut case = case.clone();
+    let row = case["row"].clone();
+    if let Some(value) = case.get_mut("value").and_then(J::as_object_mut) {
+        let model_id = row["model_id"].clone();
+        for (key, field, fallback) in [
+            ("model_name", "name", model_id),
+            ("provider_name", "provider_name", json!("")),
+            ("reasoning_source", "reasoning_source", json!("unknown")),
+            ("speed_source", "speed_source", json!("unknown")),
+        ] {
+            if row.get(key) == Some(&J::Null) {
+                value.insert(field.into(), fallback);
+            }
+        }
+    }
+    case
 }

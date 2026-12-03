@@ -55,7 +55,7 @@ pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &Jso
     let clearing =
         (mode == "once" && effort.is_none()) || (mode == "current" && prior.reasoning_effort_once.is_some());
     if !valid && !clearing {
-        let message = state.get("error").map(sylvia_provider::pyobj::py_str).unwrap_or_default();
+        let message = selection_error(&state);
         return Err(CodedError::rejected(message));
     }
     let record = ctx
@@ -349,4 +349,26 @@ pub fn model_slash_command(user_text: &str) -> Result<Option<(Option<String>, &'
         Some(_) => return Err(Failure::protocol("Model command mode is unsupported")),
     };
     Ok(Some((references.first().map(|reference| (*reference).to_owned()), mode)))
+}
+
+/// The refusal a model selection's state reports: its `error` text. Python's `str()` also wrote
+/// a non-text error (`5`, `None`); a selection state's error is always text, so anything else is
+/// an empty message (#628, VO6).
+fn selection_error(state: &JsonMap) -> String {
+    state.get("error").and_then(Json::as_str).unwrap_or_default().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_selection_error_is_its_text() {
+        let state = |error: Json| json!({"valid": false, "error": error}).as_object().cloned().unwrap();
+        assert_eq!(selection_error(&state(json!("This model is unavailable"))), "This model is unavailable");
+        assert_eq!(selection_error(&state(json!(5))), "");
+        assert_eq!(selection_error(&state(json!(null))), "");
+        assert_eq!(selection_error(&JsonMap::new()), "");
+    }
 }

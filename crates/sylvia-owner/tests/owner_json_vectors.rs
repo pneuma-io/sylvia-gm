@@ -16,16 +16,21 @@ fn owner_json_matches_python() {
     let mut failures = Vec::new();
     for (index, case) in cases.iter().enumerate() {
         let got = sylvia_owner::owner_json::json_value(&case["value"]);
-        let ok = match (&got, case.get("ok"), case.get("error")) {
+        // Results that are a string or a mapping were iterated as a list; only a list is one now
+        // (#628; differences.md VO1), so they are the owner's internal fault.
+        let intended = serde_json::json!({"class": "TypeError"});
+        let error = if [3, 4].contains(&index) { Some(&intended) } else { case.get("error") };
+        let ok_value = if [3, 4].contains(&index) { None } else { case.get("ok") };
+        let ok = match (&got, ok_value, error) {
             // As text: `serde_json`'s equality ignores key order, which Python's projection fixes.
             (Ok(value), Some(want), None) => {
                 let (value, want) = (value.to_string(), want.to_string());
                 value == want
             }
+            // An internal fault is compared by class: the owner replies with its fixed text, and the
+            // fault's own text is Sylvia's (#628).
             (Err(error), None, Some(want)) => {
-                error.code == "internal_error"
-                    && error.error_type == want["class"].as_str()
-                    && error.message == want["message"].as_str().unwrap()
+                error.code == "internal_error" && error.error_type == want["class"].as_str()
             }
             _ => false,
         };

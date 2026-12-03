@@ -315,20 +315,20 @@ fn wait(root: &Path, step: &str) -> Result<JsonMap, ClaudeSettingsError> {
                 megabytes("received"),
                 megabytes("total")
             ));
-        } else if step != "login" || !status.get("login_pending").is_some_and(sylvia_provider::pyobj::truthy)
-        {
+        } else if step != "login" || !crate::commands::params::flag(status.get("login_pending")) {
             return Ok(status);
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
 }
 
-/// `str(value)` for the message a failed install reports.
+/// The message a failed install reports: its text, `None` when there is none, or the JSON of
+/// another value.
 fn message_text(value: Option<&Json>) -> String {
     match value {
         Some(Json::String(text)) => text.clone(),
         None | Some(Json::Null) => "None".into(),
-        Some(other) => sylvia_provider::pyobj::py_str(other),
+        Some(other) => other.to_string(),
     }
 }
 
@@ -421,5 +421,21 @@ pub fn main(words: &[std::ffi::OsString]) -> i32 {
             err(&format!("{USAGE}{PROG}: error: {message}\n"));
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_failed_install_message_is_text() {
+        assert_eq!(message_text(Some(&json!("download failed"))), "download failed");
+        assert_eq!(message_text(None), "None");
+        assert_eq!(message_text(Some(&json!(null))), "None");
+        // Python's `str()` wrote `True` and `{'a': 1}`; another value is now its JSON (#628, VO7).
+        assert_eq!(message_text(Some(&json!(true))), "true");
+        assert_eq!(message_text(Some(&json!({"a": 1}))), r#"{"a":1}"#);
     }
 }

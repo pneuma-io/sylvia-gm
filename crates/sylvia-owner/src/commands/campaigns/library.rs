@@ -85,7 +85,7 @@ pub async fn handle_save_reusable_campaign_plan(
         state.get("current_step") == Some(&Json::String("review".into()))
             && state
                 .get("construction_revision")
-                .is_some_and(|revision| sylvia_domain::pyops::py_eq(revision, &Json::from(expected_revision)))
+                .is_some_and(|revision| revision == &Json::from(expected_revision))
             && state.get("active_subflow").is_none_or(Json::is_null)
     });
     if !reviewable || !derived {
@@ -456,7 +456,7 @@ pub async fn handle_export_campaign_plan_file(ctx: &DispatchContext, params: &Js
                 let exports = storage_root.join("exports");
                 let target = exports.join(format!("{export_id}.sylvia-gm-plan"));
                 std::fs::create_dir_all(&exports).map_err(|error| os_failure(&error))?;
-                let reusable = selected.get("reusable").is_some_and(sylvia_domain::pyops::py_truthy);
+                let reusable = crate::commands::params::flag(selected.get("reusable"));
                 let saved = if reusable {
                     let validate = |payload: &Json, text: &str| {
                         validate_retained_campaign_plan(store, &bundled, payload, text, None)
