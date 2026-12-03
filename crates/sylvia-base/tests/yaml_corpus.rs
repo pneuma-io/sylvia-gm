@@ -179,3 +179,69 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
     }
     assert!(differences.is_empty(), "{} inputs differ:\n{}", differences.len(), differences.join("\n"));
 }
+
+/// The decided YAML 1.1 edge cases (#625): implicit typing, the tags Sylvia does not read,
+/// merge keys, repeated keys, several documents, aliases, and parser leniencies. Each text's
+/// outcome under main's two loaders is in `vectors/yaml_edges.json`; a later change to a row is
+/// a reviewed difference (`docs/rust-port/differences.md`, "YAML").
+const EDGES: &[&str] = &[
+    "a: yes\nb: No\nc: on\nd: OFF\ne: y\nf: true\ng: True\nh: FALSE\n",
+    "a: ~\nb: null\nc:\nd: Null\n",
+    "a: 1_000\nb: 0x1F\nc: 017\nd: 0b101\ne: 1:30\nf: +12\ng: -0\nh: 0o17\n",
+    "a: 1e5\nb: 1.0e+5\nc: .inf\nd: -.Inf\ne: .nan\nf: 1_000.5\ng: 1:30.5\nh: 6.8523015e+5\n",
+    "a: 2001-12-14\n",
+    "a: 2001-12-14t21:59:43.10-05:00\n",
+    "a: '2001-12-14'\n",
+    "a: !!timestamp 2001-12-14\n",
+    "a: !!binary aGVsbG8=\n",
+    "a: !!set {x, y}\n",
+    "a: !!omap [x: 1, y: 2]\n",
+    "a: !!pairs [x: 1, x: 2]\n",
+    "a: !!str 12\nb: !!int '12'\nc: !!float 1\nd: !!bool 'yes'\n",
+    "a: !custom x\n",
+    "base: &b {x: 1, y: 1}\nd:\n  <<: *b\n  y: 2\n",
+    "a: 1\na: 2\n",
+    "a: 1\n---\nb: 2\n",
+    "a: &x [1, 2]\nb: *x\n",
+    "a: *missing\n",
+    "a: 1\t\n",
+    "a: 'x\u{2028}\n   y'\n",
+    r#"a: "\u2028"
+"#,
+    "? [1, 2]\n: x\n",
+    "a: [1, 2\n",
+    "\u{feff}a: 1\n",
+    "",
+];
+
+#[test]
+fn decided_edge_cases_keep_their_outcomes() {
+    let path = checkout().join("crates/sylvia-base/tests/vectors/yaml_edges.json");
+    let mut current = Vec::new();
+    for text in EDGES {
+        let outcome = |loader| match pyyaml::load(text, loader, Hooks::default()) {
+            Ok(loaded) => match loaded.to_data() {
+                Ok(Some(data)) => serde_json::to_string(&typed(&data)).unwrap(),
+                Ok(None) => "empty".into(),
+                Err(_) => "recursive".into(),
+            },
+            Err(error) => format!("{}: {error}", error.class_name()),
+        };
+        current
+            .push(serde_json::json!({"text": text, "pure": outcome(Loader::Pure), "c": outcome(Loader::C)}));
+    }
+    let current = Json::Array(current);
+    if std::env::var_os("SYLVIA_YAML_CORPUS_WRITE").is_some() {
+        std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&current).unwrap())).unwrap();
+        return;
+    }
+    let recorded: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut differences = Vec::new();
+    for (now, then) in current.as_array().unwrap().iter().zip(recorded.as_array().unwrap()) {
+        if now != then {
+            differences.push(format!("{:?}:\n  recorded {then}\n  now      {now}", now["text"]));
+        }
+    }
+    assert_eq!(current.as_array().unwrap().len(), recorded.as_array().unwrap().len());
+    assert!(differences.is_empty(), "{} edge cases differ:\n{}", differences.len(), differences.join("\n"));
+}
