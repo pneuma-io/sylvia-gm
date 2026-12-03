@@ -1,0 +1,97 @@
+{
+  "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package!packages/sylvia.srd-lite.bg3/content/spell-mechanics.yaml": {
+    "c": "8e3f764dc7bcf56d457aa06d2fd4a0ec88e8b209c73dc4a12b05b75c933d8307",
+    "content_sha256": "0d18d3c36aadab80668b453dfbb162b20d40e1c72cb406a4758ab4fbadc1d2f2",
+    "pure": "8e3f764dc7bcf56d457aa06d2fd4a0ec88e8b209c73dc4a12b05b75c933d8307"
+  },
+  "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package!packages/sylvia.srd-lite.bg3/provenance/full-srd/spell-mechanics.yaml": {
+    "c": "6d60b7538cab88c13ce5a80a3ca90a365d7e760b781d7a5e4a40e3b3b2299c1f",
+    "content_sha256": "d891ac0fc12d8fee48292dca23b01c76aeea5bbcfe7e084ff705a07dd2a24bfe",
+    "pure": "6d60b7538cab88c13ce5a80a3ca90a365d7e760b781d7a5e4a40e3b3b2299c1f"
+  },
+  "campaign-plans/a-debt-in-iron/setting.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "69ddc2c052aed258798203f8dc2999809d01d0c7d16fa70ae67b0646a42bd49c",
+    "content_sha256": "e6a092189682306ca667e56d53a037ec471aacf6e5dea7f3b3349f8cb6103f38",
+    "pure": "69ddc2c052aed258798203f8dc2999809d01d0c7d16fa70ae67b0646a42bd49c"
+  },
+  "campaign-plans/riichi-quick-test/setting.sylvia-gm-package!packages/pneuma.riichi-mahjong/runtime/ruleset.yaml": {
+    "c": "4bd6c3eedb64cc2022686a59220a9334a29c7caf02a79258209d19dad29ed65e",
+    "content_sha256": "3752141ff5e613d83818ccc0b40de0a406b6003e55656cf96024df346176db46",
+    "pure": "4bd6c3eedb64cc2022686a59220a9334a29c7caf02a79258209d19dad29ed65e"
+  },
+  "config/config.yaml": {
+    "c": "104c66a4af4d08c0dc232bc68a0d0d6c5c59b180c4f5e25fc627651b8d164643",
+    "content_sha256": "291ed5c3a42e829e644f3a5ee9c60f167c4ae01c2818a1e7158f180f80b541c0",
+    "pure": "104c66a4af4d08c0dc232bc68a0d0d6c5c59b180c4f5e25fc627651b8d164643"
+  },
+  "crates/sylvia-app/tests/vectors/audit_sequels/base/campaign-plans/campaign-plan-reusable-051ad843dce5469177fb0b03-9b60864b147a4021/setting.sylvia-gm-package!packages/sylvia-gm.conformance.signal-static/runtime/ruleset.yaml": {
+    "c": "bd2f614ccbc5ce706916821d8aa8f02e3b8990a584ca302b5a5f1fd9e82ce0ee",
+    "content_sha256": "ec4a0958706a012eabfac4bcf0f8c478399cf0608457e26f59699e3fe02bf4b8",
+    "pure": "bd2f614ccbc5ce706916821d8aa8f02e3b8990a584ca302b5a5f1fd9e82ce0ee"
+  },
+  "crates/sylvia-app/tests/vectors/plan_bundle/selected/damaged-riichi.sylvia-gm-package!packages/pneuma.riichi-mahjong/runtime/ruleset.yaml": {
+    "c": "326e257560796fa50950e2430813256aa00dbde66ea74dfeefb7b028187f69d8",
+    "content_sha256": "6b037f94723c53ee995d2bde8023087dcf0c472eb0dac3c73f48a2c509223b0d",
+    "pure": "326e257560796fa50950e2430813256aa00dbde66ea74dfeefb7b028187f69d8"
+  },
+  "crates/sylvia-base/tests/vectors/yaml/supported-journeys.yml": {
+    "c": "cfd5b84990f2be2594b6b459af84eb20b3033c84da7d0b52e531c529c06d4ce9",
+    "content_sha256": "69e36e22f376aca8c4b7390457ee01528d6f76beee1818b09efe23df45a4c2cd",
+    "pure": "cfd5b84990f2be2594b6b459af84eb20b3033c84da7d0b52e531c529c06d4ce9"
+  },
+  "crates/sylvia-store/tests/vectors/builder_sources/files/alt.yml": {
+    "c": "b82ef997c24371e6472d49d1f8cc703aee7046c16d9efb5e81f314867c4ee8a9",
+    "content_sha256": "c4462edb2ecb09b500bcf84a76256280862b9f74ef7c41db2a506834cec1c8b8",
+    "pure": "b82ef997c24371e6472d49d1f8cc703aee7046c16d9efb5e81f314867c4ee8a9"
+  },
+  "crates/sylvia-store/tests/vectors/builder_sources/files/list.yaml": {
+    "c": "769132d94b876517454eb7faca2ef7d371367f80bab4527499ef5952765e6d4f",
+    "content_sha256": "944799a2c1c9542525a53cfa991f3867bd6908aea1a2b63ac5575ccceb226580",
+    "pure": "769132d94b876517454eb7faca2ef7d371367f80bab4527499ef5952765e6d4f"
+  },
+  "rulesets/riichi-mahjong/ruleset-source.yaml": {
+    "c": "9bab6f5751924bb7422fde9a729b7bf742cfafc5c1fbd32374ff5d3919e55420",
+    "content_sha256": "5d4c2ad35470d3c1901675679e664621273f0edb857c2f0b6cd5f4b4c4cc61f8",
+    "pure": "9bab6f5751924bb7422fde9a729b7bf742cfafc5c1fbd32374ff5d3919e55420"
+  },
+  "tests/fixtures/SRD-Lite-117-QA-Legacy-Contract-Clean.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "28e6d807ce4e6d4e99d2b0ed353ad405d555104cb25fea6e9475c4f3931ba71b",
+    "content_sha256": "fa3ba95a249288561228a14eef3bb59ddd8398568cee062a20c8a9ce798b988a",
+    "pure": "28e6d807ce4e6d4e99d2b0ed353ad405d555104cb25fea6e9475c4f3931ba71b"
+  },
+  "tests/fixtures/alpha4-lite.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "309eae30427f7ef66ef4de8f7afe35fb2948b0f72c59c46bd8319f8477c2eebe",
+    "content_sha256": "04d0f5218795bc12f02e53b3a61009715b65d6ad07d1b2a2e6dafa51c3508560",
+    "pure": "309eae30427f7ef66ef4de8f7afe35fb2948b0f72c59c46bd8319f8477c2eebe"
+  },
+  "tests/fixtures/alpha5-lite.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "7c76c683eca3709b1031d3cb3942d4050a5d958fcf7dc50bb8ca6af71b661cbf",
+    "content_sha256": "328b2d7979a3d664f64b74521805eb9db65630965c15f61036bdad6c396fa560",
+    "pure": "7c76c683eca3709b1031d3cb3942d4050a5d958fcf7dc50bb8ca6af71b661cbf"
+  },
+  "tests/fixtures/lite-0.3.23.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "b090929695c175f0e22508f0f145741fe95eb931adb8d3576112791556a13470",
+    "content_sha256": "26298f8b14c477b7691f5a8ae68832da1b0a75432daf249a173c0f833fcda127",
+    "pure": "b090929695c175f0e22508f0f145741fe95eb931adb8d3576112791556a13470"
+  },
+  "tests/fixtures/lite-0.3.26.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "0a27b22fb7c47708cd73f554a088aa2b675fec6f423423d08260e28dcee6b328",
+    "content_sha256": "a65738f4c0458094291d0df7ee8d8b75b8edc7a78bffb104ee709a8d57d8513d",
+    "pure": "0a27b22fb7c47708cd73f554a088aa2b675fec6f423423d08260e28dcee6b328"
+  },
+  "tests/fixtures/lite-0.3.28.sylvia-gm-package!packages/sylvia.srd-lite.bg3/runtime/ruleset.yaml": {
+    "c": "82ea6003c69210cf92c059a6376d14b1823972ea168db906c1049f4d616803b2",
+    "content_sha256": "932e47dacbe4eb88d3e2727607cc96feab2f88a2e4be0cbd42a4f4692727313c",
+    "pure": "82ea6003c69210cf92c059a6376d14b1823972ea168db906c1049f4d616803b2"
+  },
+  "tests/fixtures/td-native-panels-0.1.6.sylvia-gm-package!packages/pneuma-io.trigger-discipline/runtime/ruleset.yaml": {
+    "c": "f64187cf1c36b699e6e4f36adc21c23557f60c4a5e3cafd9e118ea5aaa7db02c",
+    "content_sha256": "b08f35be426211548653a4d06ad79155212f43e42e80e598d3a1b0cb2bacf00e",
+    "pure": "f64187cf1c36b699e6e4f36adc21c23557f60c4a5e3cafd9e118ea5aaa7db02c"
+  },
+  "tests/fixtures/td-native-source-v23.sylvia-gm-package!packages/pneuma-io.trigger-discipline/runtime/ruleset.yaml": {
+    "c": "2287f1d20f9503093d1dd2b34c8ab40510130e59f370dbbad62dcd1117d18cbc",
+    "content_sha256": "1937574836eec60e51d562fe950e4b2e91928f41a7d68436b7757f5678614e49",
+    "pure": "2287f1d20f9503093d1dd2b34c8ab40510130e59f370dbbad62dcd1117d18cbc"
+  }
+}

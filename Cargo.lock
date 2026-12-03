@@ -2902,6 +2902,7 @@ dependencies = [
 name = "sylvia-base"
 version = "0.4.2"
 dependencies = [
+ "flate2",
  "hex",
  "regex",
  "serde_json",
