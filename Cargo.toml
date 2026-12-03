@@ -80,6 +80,9 @@ rustix = { version = "1", features = ["fs", "process"] }
 # browser (`config/_host_browser.py`).
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 getrandom = "0.2"
+# MT19937 for Sylvia's dice stream (`sylvia_engine::pyrandom`): seeded with the same key, it draws
+# the same numbers as 0.4.1, so pending choices and the dice vectors stay valid. No `rand_core`.
+rand_mt = { version = "6.1.0", default-features = false }
 # AES-256-GCM for the Linux saved-credential key file (`config/_credential_protection.py`,
 # Python's `cryptography` AESGCM). RustCrypto, pure Rust.
 aes-gcm = "0.10"

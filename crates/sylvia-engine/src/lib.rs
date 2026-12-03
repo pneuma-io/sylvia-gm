@@ -13,7 +13,6 @@ pub mod pyerror;
 pub mod pymath;
 pub mod pynum;
 pub mod pyrandom;
-pub mod rng_queue;
 pub mod ruleset;
 pub mod spatial;
 
