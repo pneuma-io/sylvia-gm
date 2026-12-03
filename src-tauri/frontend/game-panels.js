@@ -57,7 +57,7 @@
   } = lateBound('SylviaPlayLoop', [
     'respondToPlayerAction', 'submitInput',
   ]);
-  const { applySidebarWidth } = lateBound('SylviaApp', ['applySidebarWidth']);
+  const { applySidebarWidth } = lateBound('SylviaShell', ['applySidebarWidth']);
   // ---- End of imports ----
 
   let panelHost = null;

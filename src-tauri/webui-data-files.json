@@ -63,6 +63,7 @@
     "session-view.js",
     "settings-models.js",
     "settings-providers.js",
+    "shell.js",
     "shot-playback.js",
     "support-report.js",
     "tactical-map.js",

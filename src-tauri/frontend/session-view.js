@@ -40,7 +40,7 @@
   } = lateBound('SylviaPlayLoop', [
     'restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'submitInput',
   ]);
-  const { renderSidebarState } = lateBound('SylviaApp', ['renderSidebarState']);
+  const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
 
   function selectedCampaignOpening() {

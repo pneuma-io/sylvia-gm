@@ -37,7 +37,7 @@
     'persistDisconnectedActivities', 'restoreSelectedSessionDraft', 'saveSelectedSessionDraft',
     'stopProjectionPolling', 'stopStreamHeartbeat',
   ]);
-  const { renderSidebarState } = lateBound('SylviaApp', ['renderSidebarState']);
+  const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
 
   function showSessionView() {
