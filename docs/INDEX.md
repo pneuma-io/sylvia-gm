@@ -134,6 +134,8 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`rust-port/third-party-ports.md`](rust-port/third-party-ports.md) | Third-party code the Rust port translates and the native libraries it loads, with versions and licences. |
 | [`testing/feature-map.json`](testing/feature-map.json) | Player-facing features linked to their contract sections and existing checks; a supporting reference, not acceptance or run results. |
 | [`reference/content-formats.md`](reference/content-formats.md) | Installed content-definition retrieval, examples and validation owners; a supporting implementation reference. |
+| [`design/engine-actions.md`](design/engine-actions.md) | The #291 design: facts the engine works out from game state, no accept-then-fail, an exit for every pending state, precise refusals, the build-time check, the guarantee test and its pull requests. |
+| [`design/engine-actions-inventory.md`](design/engine-actions-inventory.md) | Every input of every public SRD Lite tool, with where its value comes from after #291. Generated; see the design. |
 | [`launch-compatibility.md`](launch-compatibility.md) | Lite package compatibility, current implementation ownership and bounded candidate evidence; current task and product contract select scope. |
 
 Supporting agent guidance explains repository workflows without selecting product behavior,

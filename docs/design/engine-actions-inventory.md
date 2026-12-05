@@ -2,11 +2,12 @@
 
 Every input the Game Master can give each SRD Lite 0.3.29 Ruleset tool, and where its value will come from once [Engine actions](engine-actions.md) is done.
 
-This is a first pass. A classifier proposed each row from the tool schemas in
-`rulesets/srd-lite/package-record.json`, and the design review checked the classes. In the
-annotation step (PR 7 in the design) each row becomes an annotation on the input itself, the
-build-time check requires one for every input, and `cargo xtask srd-lite inventory` writes this
-file from those annotations. From then on, this file is generated and must not be edited by hand.
+This is a first pass. A name-based classifier proposed each row from the tool schemas in
+`rulesets/srd-lite/package-record.json`; rows were spot-checked, not all reviewed. In PR 6 part E
+of the design, each row becomes an annotation on the input itself (`x-sylvia-gm-fact` or
+`x-sylvia-gm-role`) and is checked against the runtime there. The build-time check then requires
+one for every input. From PR 7 on, `cargo xtask srd-lite inventory` writes this file from those
+annotations, and it must not be edited by hand.
 
 ## How to read it
 
