@@ -295,7 +295,10 @@
         `<button class="btn btn-danger btn-sm" type="button" data-remove-provider="${escapeHtml(provider.provider_id)}">Remove connection and its models</button>` +
         `</div></details></div>` +
         (provider.credential_error ? `<p class="settings-note settings-note-warn" role="status">${escapeHtml(provider.credential_error)}</p>` : '') +
-        `${models || '<p>No saved models on this connection.</p>'}</section>`;
+        // A saved model the settings file holds in a form Sylvia can't read (#674).
+        (provider.unreadable_models || []).map((model) =>
+          `<p class="settings-note settings-note-warn" role="status">${escapeHtml(model.message)}</p>`).join('') +
+        `${models || (provider.unreadable_models?.length ? '' : '<p>No saved models on this connection.</p>')}</section>`;
     }).join('');
   }
   function positiveIntegerOrNull(value) {
