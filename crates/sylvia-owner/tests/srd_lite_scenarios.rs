@@ -250,7 +250,6 @@ fn a_ready_party_fight_starts_and_the_bard_dodges() {
 /// 0.4.1 release fights was refused with "Cone creature proxy needs its actual typed mechanics
 /// actor". The cast must begin, and its window complete.
 #[test]
-#[ignore = "#325: fixed in the SRD Lite 0.3.30 integration branch, which removes this"]
 fn sleep_resolves_with_the_ready_party_on_the_map() {
     // The bard is played as a companion, so the GM decides her turn and is offered its own
     // casting tool; the area check sees the same ready-party body either way.
@@ -292,7 +291,6 @@ fn sleep_resolves_with_the_ready_party_on_the_map() {
 /// declared intent pending, so the GM is offered only the tools that resolve it; casting must be
 /// among them.
 #[test]
-#[ignore = "#686: fixed in the SRD Lite 0.3.30 integration branch, which removes this"]
 fn the_player_bard_casts_sleep_on_her_turn() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let scenario = json!({
@@ -317,6 +315,52 @@ fn the_player_bard_casts_sleep_on_her_turn() {
                     "slot_resource": "spell_slot_1", "verbal_component_available": true,
                     "somatic_component_available": true, "material_component_available": true,
                     "material_item_ids": ["lute"], "environment_origin": [35, 0, 0]})),
+                {"kind": "narration", "text": "Sleep drifts over the wolf."}
+            ],
+            "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A creature prepared with ability scores and no `*_save` inputs saves with its ability
+/// modifiers, as a creature that isn't proficient does (SRD 5.2.1). Before 0.3.30 its saving
+/// throw modifiers were empty: Sleep was accepted at begin, then its completion failed with the
+/// generic `tool_execution_failed` ("Mapping key 'wisdom' is unavailable"), a #291 accept-then-fail.
+#[test]
+fn a_creature_without_prepared_saves_uses_its_ability_modifiers() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let mut wolf = wolf();
+    let arguments = wolf["arguments"].as_object_mut().unwrap();
+    for ability in ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"] {
+        arguments.remove(&format!("{ability}_save"));
+    }
+    let scenario = json!({
+        "id": "sleep-without-saves",
+        "description": "Sleep on a wolf prepared with ability scores and no saves.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 3}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Sleep on the wolf.",
+            "replies": [
+                wolf,
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "sleep", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true,
+                    "material_item_ids": ["lute"],
+                    "spell_arguments": {"environment_origin": [35, 0, 0]}})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
                 {"kind": "narration", "text": "Sleep drifts over the wolf."}
             ],
             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]

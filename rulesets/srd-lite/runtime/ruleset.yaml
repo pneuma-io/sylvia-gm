@@ -40413,6 +40413,30 @@ tools:
           charisma: charisma_score
       condition: strength_score != null
     - set:
+        field: creature_id.saving_throw_modifiers.strength
+        value: (strength_score - 10) // 2
+      condition: strength_save == null and strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.dexterity
+        value: (dexterity_score - 10) // 2
+      condition: dexterity_save == null and dexterity_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.constitution
+        value: (constitution_score - 10) // 2
+      condition: constitution_save == null and constitution_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.intelligence
+        value: (intelligence_score - 10) // 2
+      condition: intelligence_save == null and intelligence_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.wisdom
+        value: (wisdom_score - 10) // 2
+      condition: wisdom_save == null and wisdom_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.charisma
+        value: (charisma_score - 10) // 2
+      condition: charisma_save == null and charisma_score != null
+    - set:
         field: creature_id.skill_proficiencies
         value: skill_proficiencies
       condition: skill_proficiencies != null
@@ -73051,6 +73075,7 @@ tools:
                   label: _ignition_object
                   value: '''Ordinary flame ignited.'''
     metadata:
+      model_behavior: resolves_player_intent
       player_controls:
         confirmation: required
         response: on_request
@@ -87831,6 +87856,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -94453,6 +94479,7 @@ tools:
       on_success: The attack action is spent and the attack roll is resolved.
       on_failure: The attack is rejected.
     metadata:
+      model_behavior: resolves_player_intent
       category: combat
       costs_action: true
       activity_label: Prepare character attack
@@ -103526,6 +103553,7 @@ tools:
     - call: refresh_srd_lite_pending_area_preview
       params: {}
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -117741,6 +117769,7 @@ tools:
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
     metadata:
+      model_behavior: resolves_player_intent
       category: spells
       costs_action: true
       result_card:
@@ -143415,8 +143444,8 @@ tools:
       default: false
   check_srd_cone_creature_actor:
     pre_conditions:
-    - condition: target_state.creature_type != null
-      error: Cone creature proxy needs its actual typed mechanics actor.
+    - condition: target_state.creature_type != null or target_state.creature_kind == 'character'
+      error: An area's creature needs its creature type; record it when preparing the creature.
     effects:
     - set:
         field: _cone_actual_creature
@@ -166187,6 +166216,30 @@ tools:
           wisdom: wisdom_score
           charisma: charisma_score
       condition: strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.strength
+        value: (strength_score - 10) // 2
+      condition: strength_save == null and strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.dexterity
+        value: (dexterity_score - 10) // 2
+      condition: dexterity_save == null and dexterity_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.constitution
+        value: (constitution_score - 10) // 2
+      condition: constitution_save == null and constitution_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.intelligence
+        value: (intelligence_score - 10) // 2
+      condition: intelligence_save == null and intelligence_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.wisdom
+        value: (wisdom_score - 10) // 2
+      condition: wisdom_save == null and wisdom_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.charisma
+        value: (charisma_score - 10) // 2
+      condition: charisma_save == null and charisma_score != null
     - set:
         field: creature_id.skill_proficiencies
         value: skill_proficiencies
@@ -261042,6 +261095,30 @@ tools:
           wisdom: wisdom_score
           charisma: charisma_score
       condition: strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.strength
+        value: (strength_score - 10) // 2
+      condition: strength_save == null and strength_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.dexterity
+        value: (dexterity_score - 10) // 2
+      condition: dexterity_save == null and dexterity_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.constitution
+        value: (constitution_score - 10) // 2
+      condition: constitution_save == null and constitution_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.intelligence
+        value: (intelligence_score - 10) // 2
+      condition: intelligence_save == null and intelligence_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.wisdom
+        value: (wisdom_score - 10) // 2
+      condition: wisdom_save == null and wisdom_score != null
+    - set:
+        field: creature_id.saving_throw_modifiers.charisma
+        value: (charisma_score - 10) // 2
+      condition: charisma_save == null and charisma_score != null
     - set:
         field: creature_id.skill_proficiencies
         value: skill_proficiencies
