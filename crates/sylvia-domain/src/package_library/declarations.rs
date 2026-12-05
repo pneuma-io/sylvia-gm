@@ -6,7 +6,6 @@ use super::{parse_canonical_json_bytes, validate_portable_path_value, JsonShapeL
 use crate::authority::validate_authority_identity_value;
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::{py_eq, py_hashable, py_unhashable};
 use std::collections::BTreeSet;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{pystr, Json};
@@ -153,11 +152,8 @@ fn sha(value: &Json, label: &str) -> DomainResult<String> {
     Ok(validate_authority_identity_value(value, label, true)?.to_owned())
 }
 
-/// Python `value in a_set_of_strings`: `TypeError` for an unhashable value.
+/// Whether `value` is one of the texts `names`.
 fn member(value: &Json, names: &[&str]) -> DomainResult<bool> {
-    if !py_hashable(value) {
-        return Err(py_unhashable(value));
-    }
     Ok(value.as_str().is_some_and(|text| names.contains(&text)))
 }
 
@@ -188,7 +184,7 @@ fn content_sources(
         let locator_label = format!("{label} locator");
         let locator = object(&source["locator"], &locator_label)?;
         let kind = locator.get("kind").cloned().unwrap_or(Json::Null);
-        if py_eq(&kind, &Json::from("pdf_page_section")) {
+        if kind.as_str() == Some("pdf_page_section") {
             exact_keys(locator, &["kind", "page", "section_path", "derived_text_sha256"], &locator_label)?;
             let page = int_value(&locator["page"]).filter(|page| (1..=100_000).contains(page));
             let Some(page) = page else {
@@ -219,7 +215,7 @@ fn content_sources(
                 page_range: None,
                 content_sha256: None,
             });
-        } else if py_eq(&kind, &Json::from("pdf_page_range")) {
+        } else if kind.as_str() == Some("pdf_page_range") {
             exact_keys(locator, &["kind", "pages", "content_sha256"], &locator_label)?;
             let pages = bounded_array(&locator["pages"], &format!("{label} page range"), 2)?;
             let numbers: Vec<Option<i128>> = pages.iter().map(int_value).collect();
@@ -310,8 +306,8 @@ pub fn parse_campaign_setting_knowledge_bytes(bytes: &[u8]) -> DomainResult<Camp
         &["format_id", "format_version", "facts", "private_references"],
         "Campaign Setting knowledge",
     )?;
-    if !py_eq(&parsed["format_id"], &Json::from("sylvia-gm-campaign-setting-knowledge"))
-        || !py_eq(&parsed["format_version"], &Json::from(1))
+    if parsed["format_id"].as_str() != Some("sylvia-gm-campaign-setting-knowledge")
+        || parsed["format_version"] != 1
     {
         return Err(value("Campaign Setting knowledge format is unsupported"));
     }
@@ -387,9 +383,7 @@ pub fn parse_gameplay_support_bytes(bytes: &[u8]) -> DomainResult<GameplaySuppor
     let parsed = object(&parsed_json, "Gameplay support declarations")?;
     validate_content_shape("gameplay_support", &parsed_json, Some(GAMEPLAY_SUPPORT_PATH))?;
     exact_keys(parsed, &["format_id", "format_version", "records"], "Gameplay support declarations")?;
-    if !py_eq(&parsed["format_id"], &Json::from("sylvia-gm-gameplay-support"))
-        || !py_eq(&parsed["format_version"], &Json::from(1))
-    {
+    if parsed["format_id"].as_str() != Some("sylvia-gm-gameplay-support") || parsed["format_version"] != 1 {
         return Err(value("Gameplay support declaration format is unsupported"));
     }
     let mut records = Vec::new();
@@ -501,8 +495,8 @@ pub fn parse_content_declarations_bytes(bytes: &[u8]) -> DomainResult<PackageCon
         &["format_id", "format_version", "scope", "source_authorities", "inclusions", "exclusions"],
         "Package content declarations",
     )?;
-    if !py_eq(&parsed["format_id"], &Json::from("sylvia-gm-package-content-declarations"))
-        || !py_eq(&parsed["format_version"], &Json::from(1))
+    if parsed["format_id"].as_str() != Some("sylvia-gm-package-content-declarations")
+        || parsed["format_version"] != 1
     {
         return Err(value("Package content declaration format is unsupported"));
     }

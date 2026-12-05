@@ -2,7 +2,6 @@
 
 use crate::authority::{owned_payload, validate_authority_identity_value};
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::py_eq;
 use sylvia_base::{pystr, Json, JsonMap};
 
 /// `STARTING_STATE_FEATURE`.
@@ -84,7 +83,7 @@ pub fn parse_state_schemas(value: &Json) -> DomainResult<Vec<StateSchema>> {
             _ => return Err(DomainError::value("Starting-state schema fields are invalid")),
         };
         let visibility = fields.get("visibility").cloned().unwrap_or(Json::from("public"));
-        if !py_eq(&visibility, &Json::from("public")) && !py_eq(&visibility, &Json::from("engine")) {
+        if visibility.as_str() != Some("public") && visibility.as_str() != Some("engine") {
             return Err(DomainError::value("Starting-state visibility is invalid"));
         }
         let required = match fields.get("required") {

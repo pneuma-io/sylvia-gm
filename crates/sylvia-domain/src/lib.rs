@@ -38,6 +38,7 @@ pub mod content;
 pub mod error;
 pub mod interview_contribution;
 pub mod inventory;
+pub mod json_read;
 pub mod mechanics_choices;
 pub mod model_capability;
 pub mod no_ruleset_plan;

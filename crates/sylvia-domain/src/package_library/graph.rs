@@ -5,7 +5,6 @@ use super::manifest::PackageManifest;
 use super::ExactPackageDependency;
 use crate::authority::{PackageDependency, PackageLock, PackageLockEntry, PackageRole};
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::py_eq;
 use std::collections::{HashMap, HashSet};
 use sylvia_base::{pyjson, Json};
 
@@ -50,7 +49,7 @@ fn value(message: &str) -> DomainError {
 }
 
 fn is_setting(kind: Option<&Json>) -> bool {
-    kind.is_some_and(|kind| py_eq(kind, &Json::from("campaign_setting")))
+    kind.is_some_and(|kind| kind.as_str() == Some("campaign_setting"))
 }
 
 /// `resolve_package_graph(nodes)`: current Setting roots and legacy Ruleset roots, by exact

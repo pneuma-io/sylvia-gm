@@ -4,6 +4,8 @@
 //! (`json.dumps` of the dataclass fields in declaration order), or the exception class and
 //! message. Regenerate with `tests/vectors/generate_manifest_vectors.py`.
 
+mod common;
+
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::pyjson::{self, Dump};
@@ -235,7 +237,7 @@ fn manifests_match_python() {
     let records = base_records(&vectors);
     let cases = vectors["record_cases"].as_array().unwrap();
     assert!(cases.len() > 2000);
-    let mut failures = Vec::new();
+    let mut tally = common::Tally::default();
     for case in cases {
         let mut document = apply(&records[case["base"].as_str().unwrap()], case["edits"].as_array().unwrap());
         if case["rehash"].as_bool().unwrap() {
@@ -243,14 +245,9 @@ fn manifests_match_python() {
             document["content_sha256"] = Json::from(root);
         }
         let actual = outcome(manifest_from_record(&document, None), manifest);
-        if actual != expected(case) {
-            failures.push(format!(
-                "{} {}: python {}, rust {actual}",
-                case["base"], case["edits"], case["outcome"]
-            ));
-        }
+        tally.add("manifests", &format!("{} {}", case["base"], case["edits"]), &expected(case), &actual);
     }
-    report("manifests", failures, cases.len());
+    tally.assert("manifests", 0);
 }
 
 #[test]
@@ -259,7 +256,7 @@ fn declaration_documents_match_python() {
     let documents = vectors["documents"].as_object().unwrap();
     let cases = vectors["document_cases"].as_array().unwrap();
     assert!(cases.len() > 2000);
-    let mut failures = Vec::new();
+    let mut tally = common::Tally::default();
     for case in cases {
         let item = &documents[case["base"].as_str().unwrap()];
         let bytes = if let Some(raw) = case["raw"].as_str() {
@@ -275,14 +272,10 @@ fn declaration_documents_match_python() {
             "support" => outcome(parse_gameplay_support_bytes(&bytes), support),
             _ => outcome(parse_campaign_setting_knowledge_bytes(&bytes), knowledge),
         };
-        if actual != expected(case) {
-            failures.push(format!(
-                "{} {}: python {}, rust {actual}",
-                item["kind"], case["edits"], case["outcome"]
-            ));
-        }
+        let key = format!("{} {} {}", item["kind"], case["edits"], case["raw"]);
+        tally.add("documents", &key, &expected(case), &actual);
     }
-    report("documents", failures, cases.len());
+    tally.assert("documents", 0);
 }
 
 #[test]

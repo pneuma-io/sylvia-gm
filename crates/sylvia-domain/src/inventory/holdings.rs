@@ -3,7 +3,7 @@
 
 use crate::authority::validate_authority_identity_value;
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::{py_eq, py_item, py_str, py_truthy};
+use crate::json_read::{member, text};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::pystr;
@@ -38,7 +38,7 @@ fn exact_int(value: &Json) -> Option<i64> {
 }
 
 fn is_one_of(value: &Json, options: &[&str]) -> bool {
-    options.iter().any(|option| py_eq(value, &Json::from(*option)))
+    options.iter().any(|option| value == &Json::from(*option))
 }
 
 /// `validate_holdings(holdings, entity_ids=...)`: one complete inventory, without inferring
@@ -176,7 +176,7 @@ pub fn transfer_holding(
     // `{str(item["holding_id"]): dict(item) for item in current}`, in order.
     let mut by_id: Vec<(String, JsonMap)> = Vec::with_capacity(current.len() + 1);
     for item in current {
-        let key = py_str(&item["holding_id"]);
+        let key = text(item.get("holding_id").unwrap_or(&Json::Null))?.to_owned();
         match by_id.iter_mut().find(|(existing, _)| *existing == key) {
             Some(entry) => entry.1 = item,
             None => by_id.push((key, item)),
@@ -214,13 +214,11 @@ pub fn transfer_holding(
             }
         };
         let (source, destination) = (&by_id[source_at].1, &by_id[destination_at].1);
-        let differs =
-            |fields: &[&str]| fields.iter().any(|field| !py_eq(&destination[*field], &source[*field]));
+        let differs = |fields: &[&str]| fields.iter().any(|field| destination[*field] != source[*field]);
         if differs(&["item_id", "name", "kind", "stackable"]) {
             return Err(value("Inventory transfer cannot convert items or currencies"));
         }
-        if !py_eq(&destination["owner_id"], &destination_owner)
-            || !py_eq(&destination["holder_id"], &Json::String(holder_id))
+        if destination["owner_id"] != destination_owner || destination["holder_id"] != Json::String(holder_id)
         {
             return Err(value("Inventory destination has a different owner or holder"));
         }
@@ -248,27 +246,30 @@ pub fn player_inventory(
     let mut rows = Vec::new();
     if visible_entities.contains_key(character_id) {
         for item in holdings {
-            if !py_eq(py_item(item, "visibility")?, &Json::from("player_known"))
-                || !py_truthy(py_item(item, "quantity")?)
+            if member(item, "visibility")?.as_str() != Some("player_known")
+                || member(item, "quantity")?.as_i64().is_none_or(|quantity| quantity == 0)
             {
                 continue;
             }
-            let (owner, holder) = (py_item(item, "owner_id")?, py_item(item, "holder_id")?);
-            if !py_eq(&character, owner) && !py_eq(&character, holder) {
+            let (owner, holder) = (member(item, "owner_id")?, member(item, "holder_id")?);
+            if &character != owner && &character != holder {
                 continue;
             }
             let label = |id: &Json| {
-                visible_entities.get(&py_str(id)).cloned().unwrap_or_else(|| Json::from("Unknown"))
+                id.as_str()
+                    .and_then(|id| visible_entities.get(id))
+                    .cloned()
+                    .unwrap_or_else(|| Json::from("Unknown"))
             };
             rows.push(json!({
-                "holding_id": py_item(item, "holding_id")?,
-                "name": py_item(item, "name")?,
-                "kind": py_item(item, "kind")?,
-                "quantity": py_item(item, "quantity")?,
+                "holding_id": member(item, "holding_id")?,
+                "name": member(item, "name")?,
+                "kind": member(item, "kind")?,
+                "quantity": member(item, "quantity")?,
                 "owner": label(owner),
                 "holder": label(holder),
-                "carried": py_eq(holder, &character),
-                "owned": py_eq(owner, &character),
+                "carried": holder == &character,
+                "owned": owner == &character,
             }));
         }
     }

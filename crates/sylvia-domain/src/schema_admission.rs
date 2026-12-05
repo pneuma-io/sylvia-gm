@@ -15,7 +15,7 @@
 //! lengths count code points.
 
 use crate::error::{DomainError, DomainResult, MechanicsDetails, MechanicsValidationIssue};
-use crate::pyops::{py_eq, py_number_cmp};
+use crate::pyops::py_number_cmp;
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use sylvia_base::{pystr, Json, JsonMap};
@@ -250,7 +250,7 @@ const LEGACY_CONSTRAINT_KINDS: &[&str] =
 
 /// `validate_parameters(parameters, schema)`: the explicit object schemas of the tool catalogue.
 pub fn validate_parameters(parameters: &JsonMap, schema: &JsonMap) -> DomainResult<()> {
-    if !schema.get("type").is_some_and(|t| py_eq(t, &Json::from("object"))) {
+    if !schema.get("type").is_some_and(|t| t.as_str() == Some("object")) {
         return Err(rejected("Tool schema must declare an object"));
     }
     if schema.get("properties").is_some_and(|p| !p.is_object()) {
@@ -429,12 +429,12 @@ fn value_matches_type(value: &Json, expected: &str) -> bool {
 
 /// `value in enum` for a JSON list: `==` against each member.
 fn in_enum(value: &Json, members: &[Json]) -> bool {
-    members.iter().any(|member| py_eq(member, value))
+    members.iter().any(|member| member == value)
 }
 
 /// `any(item == prior for index, item in enumerate(value) for prior in value[:index])`.
 fn has_duplicates(items: &[Json]) -> bool {
-    items.iter().enumerate().any(|(index, item)| items[..index].iter().any(|prior| py_eq(item, prior)))
+    items.iter().enumerate().any(|(index, item)| items[..index].iter().any(|prior| item == prior))
 }
 
 /// `_parameter_value_issues(value, schema, path=..., parent_path=...)`: every actionable
@@ -771,7 +771,7 @@ fn validate_object_value(name: &str, value: &JsonMap, schema: &JsonMap) -> Domai
 fn validate_reference_value(value: &Json, schema: &JsonMap, participant_ids: &[&str]) -> DomainResult<()> {
     let schema = value_schema(schema, value)?;
     let schema = schema.as_ref();
-    if schema.get("x-sylvia-gm-reference").is_some_and(|r| py_eq(r, &Json::from("participant")))
+    if schema.get("x-sylvia-gm-reference").is_some_and(|r| r.as_str() == Some("participant"))
         && !value.as_str().is_some_and(|id| participant_ids.contains(&id))
     {
         return Err(rejected_code(
@@ -780,7 +780,7 @@ fn validate_reference_value(value: &Json, schema: &JsonMap, participant_ids: &[&
         ));
     }
     let expected = schema.get("type");
-    if expected.is_some_and(|t| py_eq(t, &Json::from("object"))) {
+    if expected.is_some_and(|t| t.as_str() == Some("object")) {
         if let Json::Object(members) = value {
             if schema.get("properties").is_some_and(|p| !p.is_object()) {
                 return Ok(());
@@ -791,7 +791,7 @@ fn validate_reference_value(value: &Json, schema: &JsonMap, participant_ids: &[&
                 }
             }
         }
-    } else if expected.is_some_and(|t| py_eq(t, &Json::from("array"))) {
+    } else if expected.is_some_and(|t| t.as_str() == Some("array")) {
         if let Json::Array(items) = value {
             if let Some(Json::Object(item_schema)) = schema.get("items") {
                 for item in items {

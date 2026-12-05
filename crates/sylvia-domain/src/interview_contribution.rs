@@ -4,7 +4,6 @@
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
 use crate::package_library::{parse_content_json_bytes, JsonShapeLimits};
-use crate::pyops::{py_eq, py_str, py_truthy};
 use serde_json::json;
 use sylvia_base::pystr;
 use sylvia_base::{Json, JsonMap};
@@ -49,7 +48,9 @@ impl InterviewContribution {
             .questions
             .iter()
             .enumerate()
-            .map(|(index, question)| format!("{}. {}", index + 1, py_str(&question["prompt"])))
+            .map(|(index, question)| {
+                format!("{}. {}", index + 1, question["prompt"].as_str().unwrap_or_default())
+            })
             .collect();
         format!("{}\n{}", self.title, prompts.join("\n"))
     }
@@ -86,7 +87,7 @@ pub fn parse_interview_contribution_bytes(
     validate_content_shape("interview_contribution", &raw, Some(INTERVIEW_CONTRIBUTION_PATH))?;
     // The schema has fixed every type read below.
     let contribution = raw.as_object().expect("the schema requires an object");
-    if !py_eq(&contribution["owner_kind"], &Json::from(expected_owner_kind)) {
+    if contribution["owner_kind"] != expected_owner_kind {
         return Err(DomainError::value("Interview Contribution owner is unsupported"));
     }
     let questions: Vec<JsonMap> = contribution["questions"]
@@ -137,23 +138,24 @@ pub fn validate_interview_contribution_answers(
     if answer.len() != 2 || !answer.contains_key("contribution_id") || !answer.contains_key("answers") {
         return Err(DomainError::value("Interview Contribution answer fields are invalid"));
     }
-    if !py_eq(&answer["contribution_id"], &Json::from(contribution.contribution_id.as_str())) {
+    if answer["contribution_id"] != contribution.contribution_id.as_str() {
         return Err(DomainError::value("Interview Contribution answer identity is stale"));
     }
     let Json::Object(answers) = &answer["answers"] else {
         return Err(DomainError::value("Interview Contribution answers must be an object"));
     };
-    let known_ids: Vec<String> = contribution.questions.iter().map(|q| py_str(&q["id"])).collect();
-    if answers.keys().any(|key| !known_ids.contains(key)) {
+    let known_ids: Vec<&str> = contribution.questions.iter().map(|q| identity(&q["id"])).collect();
+    if answers.keys().any(|key| !known_ids.contains(&key.as_str())) {
         return Err(DomainError::value("Interview Contribution contains unknown answers"));
     }
     let mut captured = JsonMap::new();
     for question in &contribution.questions {
-        let question_id = py_str(&question["id"]);
+        let question_id = identity(&question["id"]).to_owned();
         let active = match &question["condition"] {
             Json::Object(condition) => {
-                let current = captured.get(&py_str(&condition["question_id"])).cloned().unwrap_or(Json::Null);
-                py_eq(&current, &condition["equals"])
+                let current =
+                    captured.get(identity(&condition["question_id"])).cloned().unwrap_or(Json::Null);
+                current == condition["equals"]
             }
             _ => true,
         };
@@ -165,20 +167,20 @@ pub fn validate_interview_contribution_answers(
         }
         let raw_value = answers.get(&question_id).filter(|value| !value.is_null());
         let Some(raw_value) = raw_value else {
-            if py_truthy(&question["required"]) {
+            if question["required"] == Json::Bool(true) {
                 return Err(DomainError::value("Required Interview question is unanswered"));
             }
             continue;
         };
-        if py_eq(&question["type"], &Json::from("choice")) {
-            let allowed: Vec<String> = question["options"]
+        if question["type"].as_str() == Some("choice") {
+            let allowed: Vec<&str> = question["options"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|option| py_str(&option["id"]))
+                .map(|option| identity(&option["id"]))
                 .collect();
             match raw_value {
-                Json::String(choice) if allowed.contains(choice) => {
+                Json::String(choice) if allowed.contains(&choice.as_str()) => {
                     captured.insert(question_id, raw_value.clone());
                 }
                 _ => return Err(DomainError::value("Interview choice answer is invalid")),
@@ -191,4 +193,9 @@ pub fn validate_interview_contribution_answers(
         .as_object()
         .cloned()
         .expect("an object"))
+}
+
+/// An identity of a parsed contribution: text, as parsing guarantees (empty if it is not).
+fn identity(value: &Json) -> &str {
+    value.as_str().unwrap_or_default()
 }

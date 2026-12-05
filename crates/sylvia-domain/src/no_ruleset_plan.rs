@@ -6,7 +6,7 @@
 
 use crate::authority::validate_authority_identity_value;
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::{py_eq, py_item, py_iter, py_str, py_truthy};
+use crate::json_read::{member, owned_text, text};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::pystr;
@@ -17,7 +17,7 @@ pub const NO_RULESET_ENTITY_PREFIX: &str = "entities/";
 const ENTITY_CONTROL_FIELDS: [&str; 3] = ["name", "visibility", "known_by"];
 
 fn text_is(value: Option<&Json>, expected: &str) -> bool {
-    value.is_some_and(|value| py_eq(value, &Json::from(expected)))
+    value.is_some_and(|value| value == &Json::from(expected))
 }
 
 /// `is_no_ruleset_plan(plan)`: both bindings present and null.
@@ -35,11 +35,19 @@ fn entities(plan: &JsonMap) -> Vec<&JsonMap> {
     }
 }
 
+/// Whether a Plan declares a value it may not: anything but absent, `null`, `false` or an empty
+/// list or mapping.
+fn declares(value: &Json) -> bool {
+    !matches!(value, Json::Null | Json::Bool(false))
+        && !value.as_array().is_some_and(Vec::is_empty)
+        && !value.as_object().is_some_and(JsonMap::is_empty)
+}
+
 /// `validate_no_ruleset_world(plan)`: check the Plan's own world and return the paths it may
 /// reference.
 pub fn validate_no_ruleset_world(plan: &JsonMap) -> DomainResult<BTreeSet<String>> {
     if let Some(Json::Object(initial_state)) = plan.get("initial_state") {
-        if initial_state.get("mechanics").is_some_and(py_truthy) {
+        if initial_state.get("mechanics").is_some_and(declares) {
             return Err(DomainError::value("A No Ruleset Plan cannot declare Ruleset mechanical state"));
         }
         if initial_state.contains_key("party_placements") {
@@ -52,7 +60,7 @@ pub fn validate_no_ruleset_world(plan: &JsonMap) -> DomainResult<BTreeSet<String
                 return Err(DomainError::value("A No Ruleset Plan cannot fix a Setting player character"));
             }
         }
-        if party.get("required_companions").is_some_and(py_truthy) {
+        if party.get("required_companions").is_some_and(declares) {
             return Err(DomainError::value("A No Ruleset Plan cannot require Setting companions"));
         }
     }
@@ -62,7 +70,7 @@ pub fn validate_no_ruleset_world(plan: &JsonMap) -> DomainResult<BTreeSet<String
         let identity = validate_authority_identity_value(id, "No Ruleset Plan entity", false)?;
         let path = format!("{NO_RULESET_ENTITY_PREFIX}{identity}");
         let expected = json!({"id": identity, "path": path});
-        if !entity.get("source_ref").is_some_and(|source| source.is_object() && py_eq(source, &expected)) {
+        if !entity.get("source_ref").is_some_and(|source| source.is_object() && source == &expected) {
             return Err(DomainError::value(format!(
                 "No Ruleset Plan entity {identity} must use source_ref {{\"id\": \"{identity}\", \"path\": \"{path}\"}}"
             )));
@@ -106,24 +114,24 @@ pub fn no_ruleset_world_records(plan: &JsonMap) -> DomainResult<Vec<(String, Jso
     let mut records = Vec::new();
     for entity in entities(plan) {
         let entity_json = Json::Object(entity.clone());
-        let identity = py_str(py_item(&entity_json, "id")?);
-        let Json::Object(state) = py_item(&entity_json, "state")? else {
+        let identity = owned_text(member(&entity_json, "id")?)?;
+        let Json::Object(state) = member(&entity_json, "state")? else {
             return Err(DomainError::uncaught("AssertionError", ""));
         };
         let known_by = state.get("known_by").cloned().unwrap_or_else(|| json!([]));
-        let entity_kind = py_str(py_item(&entity_json, "kind")?);
-        let name = py_str(state.get("name").ok_or_else(|| DomainError::uncaught("KeyError", "'name'"))?);
+        let entity_kind = owned_text(member(&entity_json, "kind")?)?;
+        let name = owned_text(state.get("name").ok_or_else(|| DomainError::uncaught("KeyError", "'name'"))?)?;
         let attributes: JsonMap = state
             .iter()
             .filter(|(key, _)| !ENTITY_CONTROL_FIELDS.contains(&key.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
-        let visibility = state.get("visibility").map(py_str).unwrap_or_else(|| "gm_private".to_owned());
-        // `[str(item) for item in known_by] if isinstance(known_by, Sequence) else []`: text
-        // is a sequence of its characters.
+        let visibility =
+            state.get("visibility").map(owned_text).transpose()?.unwrap_or_else(|| "gm_private".to_owned());
+        // A list of identities; any other value names nobody.
         let known_by: Vec<Json> = match &known_by {
-            Json::Array(_) | Json::String(_) => {
-                py_iter(&known_by)?.iter().map(|item| Json::String(py_str(item))).collect()
+            Json::Array(items) => {
+                items.iter().map(|item| text(item).map(Json::from)).collect::<DomainResult<_>>()?
             }
             _ => Vec::new(),
         };
