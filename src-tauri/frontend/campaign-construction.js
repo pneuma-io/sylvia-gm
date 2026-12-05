@@ -7,7 +7,7 @@
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
   const { selectedSessionIsWorking, setInlineStatus } = window.SylviaSessionActivity;
   const { requireTextLength } = window.SylviaSettingsProviders;
-  const { chooseChatStart, defaultModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
+  const { chooseChatStart, newChatModelChoice, selectedModelChoice } = window.SylviaSettingsModels;
   const { rulesetPackageName } = window.SylviaRulesetBrowser;
   const {
     openBuilderChat, refreshBuilderChats, refreshCampaignIndex, showHome,
@@ -488,6 +488,19 @@
       : maximum === 0
         ? '(none allowed by this Campaign Plan)'
         : `(choose ${minimum}–${maximum})`;
+    // With nothing to choose, say where companions come from instead of leaving an empty box (#573).
+    const choosable = inputs.filter((input) =>
+      input.dataset.required !== 'true' && input.dataset.profileRequired !== 'true');
+    const empty = $('rift-companions-empty');
+    if (empty) {
+      empty.hidden = maximum === 0 || choosable.length > 0;
+      empty.textContent = empty.hidden ? ''
+        : minimum > 0
+          ? `This Campaign Plan needs at least ${minimum} companion${minimum === 1 ? '' : 's'}, and none is ` +
+            'ready to choose yet. Use Create New Companion below: Builder makes one with you, and it then appears here.'
+          : 'No companions are ready to choose yet. They are optional here; Create New Companion below makes one ' +
+            'with Builder.';
+    }
     enforceCompanionMaximum();
     updateCampaignPartyActionAvailability();
   }
@@ -987,7 +1000,7 @@
       if (['ruleset', 'setting', 'plan', 'player_character', 'companion'].includes(purpose)) {
         start = await chooseChatStart({
           role: 'builder', title: 'Start Builder chat', action: 'Start Builder',
-          model: selectedModelChoice() || defaultModelChoice(),
+          model: selectedModelChoice() || newChatModelChoice(),
         });
         if (!start) {
           setInlineStatus('Builder chat not started. Nothing was sent to the model.', 'construction');

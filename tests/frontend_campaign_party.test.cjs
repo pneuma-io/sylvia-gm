@@ -229,6 +229,42 @@ function harness(stepIds = ['participants'], storage = null) {
   };
 }
 
+// #573: an empty companions box says where companions come from.
+for (const [minimum, companions, expected] of [
+  [1, [], /needs at least 1 companion, and none is ready to choose yet\. Use Create New Companion below/],
+  [0, [], /optional here; Create New Companion below makes one with Builder/],
+  [1, ['vela'], null],
+]) {
+  test(`the companions box explains Create New Companion when empty (minimum ${minimum}, ${companions.length} saved)`, async () => {
+    const h = harness();
+    h.state.bridge = { campaign_party_options: async () => {
+      const options = partyOptions('plan-a', ['pc'], companions);
+      options.starting_party.custom_companions = { minimum, maximum: 5 };
+      return options;
+    } };
+    await h.refreshCampaignPartyOptions();
+    const hint = h.node('rift-companions-empty');
+    if (expected) {
+      assert.equal(hint.hidden, false);
+      assert.match(hint.textContent, expected);
+    } else {
+      assert.equal(hint.hidden, true);
+      assert.equal(hint.textContent, '');
+    }
+  });
+}
+
+test('the companions hint stays hidden when the plan allows no companions', async () => {
+  const h = harness();
+  h.state.bridge = { campaign_party_options: async () => {
+    const options = partyOptions('plan-a', ['pc']);
+    options.starting_party.custom_companions = { minimum: 0, maximum: 0 };
+    return options;
+  } };
+  await h.refreshCampaignPartyOptions();
+  assert.equal(h.node('rift-companions-empty').hidden, true);
+});
+
 test('saved companion missing from refreshed target requires explicit reselection', async () => {
   const h = harness();
   const saved = { archetype_id: 'pc', companion_ids: ['old-vela'] };
@@ -1023,6 +1059,20 @@ test('rejected Builder file work cannot display a successful review or save', ()
   assert.match(h.toolResultMarkup({
     tool_name: 'read_file', result: { success: true, path: 'reference.md' },
   }, ''), /File reviewed/);
+});
+
+// #616: a draft check that fails reads as work in progress, not a refused action.
+test('a failed Builder draft check says Builder can correct it', () => {
+  const h = harness();
+  for (const tool_name of ['check_ruleset_draft', 'check_campaign_setting_draft', 'check_campaign_plan_draft']) {
+    const card = h.toolResultMarkup({ tool_name, result: { success: false, status: 'rejected',
+      code: 'builder_ruleset_source_invalid', error: 'Builder Ruleset source is invalid' } }, '');
+    assert.match(card, /hasn’t passed its check yet\. Builder can correct it\. Saved work is kept\./);
+    assert.doesNotMatch(card, /unavailable with these choices|rejected/);
+  }
+  // Other refused actions keep the general wording.
+  assert.match(h.toolResultMarkup({ tool_name: 'start_campaign', result: { success: false, status: 'rejected' } }, ''),
+    /unavailable with these choices/);
 });
 
 test('Ruleset test cards expose escaped expected and actual failures without a save claim', () => {

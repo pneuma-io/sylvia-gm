@@ -171,7 +171,7 @@
       'inspect_builder_references'].includes(name)) return 'Read campaign data';
     if (['write_file', 'edit_file', 'create_file', 'copy_builder_reference'].includes(name)) return 'Write to file';
     if (['update_character', 'update_character_state', 'update_campaign_state',
-      'commit_campaign_file', 'update_campaign_file'].includes(name)) return 'Write to database';
+      'commit_campaign_file', 'update_campaign_file'].includes(name)) return 'Update campaign records';
     return null;
   }
   function builderProgressStage(name) {

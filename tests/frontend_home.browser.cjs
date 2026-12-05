@@ -232,17 +232,30 @@ test('Home navigation keeps session selection and drafts, and dialogs cancel cle
       'leaving the Interview keeps the draft on Home');
     assert.equal(await page.evaluate(() => window.calls.filter((c) => c === 'create_guided_campaign_draft').length), 2);
 
-    // Without a default model Build Something explains itself in Settings; with one it opens a Builder session.
+    // With no model at all Build Something explains itself in Settings. With a saved model but no
+    // default it opens a Builder session on that model (#619).
+    const savedChoices = await page.evaluate(() => {
+      const saved = window.homeTest.state.modelChoices;
+      window.homeTest.state.modelChoices = [];
+      return saved;
+    });
     await page.locator('#home-build-btn').click();
     assert.equal(await page.locator('#settings-overlay').isVisible(), true);
     assert.match(await page.locator('#models-action-status').innerText(), /Configure a provider before starting Builder/);
     await page.keyboard.press('Escape');
     assert.equal((await view(page)).view, 'home');
-    await page.evaluate(() => { window.homeTest.state.providerSettings = {
-      default_model: { provider_id: 'synthetic', model_id: 'synthetic-model' } }; });
+    await page.evaluate((choices) => {
+      const { state } = window.homeTest;
+      state.modelChoices = choices;
+      state.providerSettings = { default_model: null };
+      const create = state.bridge.create_builder_chat;
+      state.bridge.create_builder_chat = async (command) => { window.builderCommand = command; return create(command); };
+    }, savedChoices);
     await page.locator('#home-build-btn').click();
     await page.waitForFunction(() => window.homeTest.state.activeSessionId === 'chat-new');
     assert.equal(await page.locator('#rail-builder-btn').getAttribute('aria-current'), 'page');
+    assert.deepEqual(await page.evaluate(() => [window.builderCommand.provider_id, window.builderCommand.model_id]),
+      ['synthetic', 'synthetic-model']);
     await goHome(page);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

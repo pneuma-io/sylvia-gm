@@ -341,6 +341,7 @@
               <fieldset class="companion-picker">
                 <legend>Companions <span id="rift-companion-policy"></span></legend>
                 <div id="rift-companions"></div>
+                <p class="construction-summary" id="rift-companions-empty" role="status" hidden></p>
               </fieldset>
               <button type="button" class="btn btn-secondary btn-sm"
                       id="rift-create-companion"
@@ -1032,8 +1033,8 @@
                 <button class="btn btn-secondary btn-sm" type="button" data-claude-action="logout" hidden>Sign out</button>
                 <button class="btn btn-secondary btn-sm" type="button" id="claude-terms-btn" hidden>Anthropic&rsquo;s terms</button>
               </div>
-              <p class="provider-field-help" id="claude-install-help" hidden>Sylvia downloads Claude Code from Anthropic (about
-                350 MB), checks that Anthropic signed it, and keeps it in Sylvia&rsquo;s own folder. Nothing else on this computer
+              <p class="provider-field-help" id="claude-install-help" hidden>Sylvia downloads Claude Code from Anthropic (a few
+                hundred MB; the exact size shows while it downloads), checks that Anthropic signed it, and keeps it in Sylvia&rsquo;s own folder. Nothing else on this computer
                 is installed or changed. Claude Code is Anthropic&rsquo;s software, used under Anthropic&rsquo;s terms.</p>
               <p class="provider-field-help" id="claude-login-help" hidden>Claude Code opens Anthropic&rsquo;s sign-in page in your
                 browser. Use your Claude subscription, or sign in with an Anthropic Console account to pay per use instead.</p>

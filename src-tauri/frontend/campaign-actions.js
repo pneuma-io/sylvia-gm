@@ -12,7 +12,8 @@
   const { currentDictation } = window.SylviaDictationControls;
   const { openSettings } = window.SylviaSettingsProviders;
   const {
-    chooseChatStart, defaultModelChoice, selectedModelChoice, updateModelSwitchButtons,
+    chooseChatStart, defaultModelChoice, newChatModelChoice, refuseWithoutModel, selectedModelChoice,
+    updateModelSwitchButtons,
   } = window.SylviaSettingsModels;
   const { openBuilderChat, refreshBuilderChats, refreshCampaignIndex } = window.SylviaCampaignIndex;
   const { askInApp, gamePanels } = window.SylviaGamePanels;
@@ -38,7 +39,10 @@
 
   async function startBuilderChat(options = {}) {
     if (!state.bridge || !state.bridge.create_builder_chat) return;
-    const selected = defaultModelChoice();
+    // Without a default, Builder starts with the first configured model (#619); the owner
+    // picks Settings' default itself only when the command names no model.
+    const selected = newChatModelChoice();
+    const fallback = selected && !defaultModelChoice() ? selected : null;
     if (!selected) {
       // Explain where the user is sent; the open campaign's chat status is not about Builder.
       $('models-action-status').textContent = 'Configure a provider before starting Builder';
@@ -53,8 +57,8 @@
       const chat = await state.bridge.create_builder_chat({
         operation_id: `builder-chat-${nonce}`,
         display_name: options.displayName || 'New chat',
-        provider_id: null,
-        model_id: null,
+        provider_id: fallback ? fallback.provider_id : null,
+        model_id: fallback ? fallback.model_id : null,
       });
       await refreshBuilderChats();
       await openBuilderChat(chat.session.session_id);
@@ -122,7 +126,7 @@
   async function startCampaignBuilder(draftRequest = null) {
     if (!state.bridge || !state.bridge.create_guided_campaign_draft) return;
     hideConstructionPanel(false);
-    const selected = draftRequest || defaultModelChoice();
+    const selected = draftRequest || newChatModelChoice();
     const operationId = draftRequest?.operation_id || `guided-draft-${crypto.randomUUID()}`;
     setInlineStatus('Creating campaign Draft…');
     try {
@@ -155,7 +159,7 @@
     if (!state.bridge) return;
     const selected = selectedModelChoice();
     if (!selected) {
-      setInlineStatus('No configured models', 'construction');
+      refuseWithoutModel('construction');
       return;
     }
     const displayName = $('construction-name').value.trim();
@@ -264,7 +268,7 @@
       state.activeSessionId === interviewSessionId;
     let selected = selectedModelChoice();
     if (!selected) {
-      setInlineStatus('No configured DM model', 'construction');
+      refuseWithoutModel('construction');
       return;
     }
     if (state.campaignHandoffPending) return;
@@ -556,19 +560,24 @@
   }
   async function purgeSelectedCampaign() {
     if (!state.activeSnapshot || !state.bridge || !state.bridge.purge_campaign) return;
-    const phrase = `permanently purge ${state.activeCampaignId}`;
-    const confirmation = await askInApp({ title: 'Delete permanently', message: 'Type exactly:',
-      field: { match: phrase }, confirmLabel: 'Delete permanently', danger: true });
-    if (confirmation !== phrase) {
+    // The player types DELETE, as for Builder chats (#620); the owner still receives its own
+    // exact confirmation, which names the campaign by its ID.
+    const campaignId = state.activeCampaignId;
+    const name = selectedIndexEntry()?.display_name;
+    const confirmation = await askInApp({ title: 'Delete permanently',
+      message: `Permanently delete ${name ? `“${name}”` : 'this campaign'} and all its saved play? ` +
+        'This cannot be undone. Type DELETE to continue.',
+      field: { match: 'DELETE' }, confirmLabel: 'Delete permanently', danger: true });
+    if (confirmation !== 'DELETE' || state.activeCampaignId !== campaignId) {
       setInlineStatus('Permanent deletion cancelled', 'campaign-deletion');
       return;
     }
     try {
       await state.bridge.purge_campaign(
         `purge-${Date.now()}`,
-        state.activeCampaignId,
+        campaignId,
         state.activeSnapshot.revision,
-        confirmation
+        `permanently purge ${campaignId}`
       );
       state.activeCampaignId = null;
       state.activeSessionId = null;
@@ -771,19 +780,40 @@
     const includeThinking = $('export-include-thinking')?.checked === true;
     if ($('export-include-thinking')) $('export-include-thinking').checked = false;
     const nonce = Date.now();
+    const exportId = `export-file-${nonce}`;
+    const name = selectedIndexEntry()?.display_name;
     setCampaignDataStatus('Choose export destination…');
+    // The desktop host says when the destination is chosen and the archive is being written,
+    // which can take minutes on a slow disk (#603). Without that event the status stays as is.
+    let unlisten = null;
+    let finished = false;
+    try {
+      const listen = window.__TAURI__?.event?.listen;
+      if (listen) {
+        unlisten = await listen('campaign-export-writing', ({ payload }) => {
+          if (finished || payload?.export_id !== exportId) return;
+          setCampaignDataStatus(`Exporting ${name ? `“${name}”` : 'the campaign'}… This can take a few ` +
+            'minutes on a slow disk. Keep Sylvia open until it finishes.');
+        });
+      }
+    } catch (_) { /* The export still runs; only the in-progress line is unavailable. */ }
     try {
       const result = await state.bridge.export_campaign_file(
-        `export-file-${nonce}`,
+        exportId,
         `export-file-operation-${nonce}`,
         state.activeCampaignId,
         includeThinking
       );
+      finished = true;
       setCampaignDataStatus(result.status === 'cancelled'
         ? 'Export cancelled'
         : `Exported ${result.file_name || 'campaign archive'}`);
     } catch (e) {
+      finished = true;
       setCampaignDataStatus(friendlyCommandError('Export failed', e));
+    } finally {
+      finished = true;
+      if (typeof unlisten === 'function') unlisten();
     }
   }
   async function recoverCampaignFile() {

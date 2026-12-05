@@ -268,6 +268,13 @@
         ? 'The selected source file exceeds Builder’s supported size. Saved work is kept. Check the selected content before continuing.'
         : `Builder could not ${toolName === 'copy_builder_reference' ? 'copy' : 'read'} a selected reference. Saved work is kept. Check the selected source${toolName === 'copy_builder_reference' ? ' and draft workspace' : ''} before continuing.` };
     }
+    // A draft that fails its check is work in progress the Builder goes on to correct, not a
+    // refused action (#616).
+    if (rejected && ['check_ruleset_draft', 'check_campaign_setting_draft', 'check_campaign_plan_draft']
+      .includes(toolName)) {
+      return { feedback: true,
+        summary: 'The draft hasn’t passed its check yet. Builder can correct it. Saved work is kept.' };
+    }
     if (failed || rejected) {
       return { feedback: true, summary: failed
         ? 'Sylvia could not complete this action. Try again.'

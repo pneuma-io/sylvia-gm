@@ -27,7 +27,8 @@ test('GM activity labels identify current provider aliases for reads and campaig
   ];
   const html = group(messages, ['USER', '', ''], {}, 'dm');
   assert.equal((html.match(/Read campaign data/g) || []).length, 2);
-  assert.match(html, /Write to database/);
+  assert.match(html, /Update campaign records/);
+  assert.doesNotMatch(html, /Write to database/);
   assert.doesNotMatch(html, /Resolve game action|PRIVATE|tool_123/);
 });
 

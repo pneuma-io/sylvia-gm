@@ -649,8 +649,13 @@
     chatgptRequestBusy = true;
     let refreshPendingLogin = false;
     clearTimeout(chatgptStatusTimer);
-    buttons.forEach((button) => { button.disabled = true; });
-    status.textContent = 'Connecting…';
+    // A status read while sign-in waits keeps the waiting instruction and the buttons as they
+    // are, so the 1.5-second poll doesn't flash "Connecting…" over it (#618).
+    const waitingRead = action === 'status' && chatgptAccountStatus.login_pending === true;
+    if (!waitingRead) {
+      buttons.forEach((button) => { button.disabled = true; });
+      status.textContent = 'Connecting…';
+    }
     try {
       const model = action === 'add_model' ? {
         id: $('chatgpt-model-choice').value,
@@ -820,7 +825,9 @@
     }
     // A finished setup's result is shown until the next button press, then normal status returns.
     const outcome = claudeInstallOutcome && !installing && install.message;
-    const detail = String(outcome || (checked && typeof result.message === 'string' ? result.message : '')).trim();
+    // While sign-in waits, the status line is the one instruction; the owner's own detail
+    // would repeat it in other words (#618).
+    const detail = String(outcome || (checked && !pending && typeof result.message === 'string' ? result.message : '')).trim();
     $('claude-connection-detail').textContent = installing ? '' : detail;
     $('claude-connection-detail').hidden = installing || !detail || detail === $('claude-connection-status').textContent;
     $('claude-runtime-facts').hidden = !installed;

@@ -465,7 +465,7 @@ test('phase one keeps default window panels inline and refuses new floating wind
   await flush();
   assert.equal(JSON.stringify(main.host.snapshot()), before);
   assert.equal(bus.windows.size, 0);
-  assert.match(main.errors.at(-1), /keeps panels in the main workspace/);
+  assert.match(main.errors.at(-1), /Panels stay in the main window/);
   assert.deepEqual(main.dispatches, []);
   assert.equal(main.html().includes('data-panel-workspace-destination="new"'), false);
 });

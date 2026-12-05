@@ -645,6 +645,8 @@ test('account sign-in polls pending consent and stops after connection or leavin
   assert.ok(timer);
   signedIn = true;
   timer.fn();
+  // The poll keeps the one waiting instruction on screen instead of flashing "Connecting…" (#618).
+  assert.match(h.node('chatgpt-connection-status').textContent, /update automatically/);
   await h.flush();
   assert.deepEqual(calls, ['status', 'status', 'models']);
   assert.equal(h.node('chatgpt-model-card').hidden, false);
@@ -1292,7 +1294,7 @@ test('canonical inventory bookkeeping stays inside current GM activity without a
   await h.openCampaign('campaign', 'gm');
   const html = h.node('chronology').dataset.chronologyHtml;
   assert.equal((html.match(/class="agent-activity"/g) || []).length, 1);
-  assert.match(html, /Write to database/);
+  assert.match(html, /Update campaign records/);
   assert.doesNotMatch(html, /Update Srd Carried Inventory|Operation completed|PRIVATE INVENTORY/i);
 });
 
