@@ -1,17 +1,51 @@
-//! `repr(text)` for a `str`, and `str.isprintable()`, which decides what `repr` escapes.
+//! Quoting a text for a message, the way 0.4.1 quoted it (`repr`), and which characters it shows
+//! as they are.
 
 use std::fmt::Write as _;
 
-// Generated; kept exactly as the generator writes it.
-#[rustfmt::skip]
-#[path = "printable_table.rs"]
-mod table;
+/// Format characters (Unicode category `Cf`), which [`repr`] escapes: soft hyphen, Arabic and
+/// Syriac marks, zero-width and direction controls, word joiners, the byte-order mark,
+/// interlinear annotation, Egyptian and shorthand format controls, musical symbol beams and tags.
+const FORMAT: &[(u32, u32)] = &[
+    (0x00ad, 0x00ad),
+    (0x0600, 0x0605),
+    (0x061c, 0x061c),
+    (0x06dd, 0x06dd),
+    (0x070f, 0x070f),
+    (0x0890, 0x0891),
+    (0x08e2, 0x08e2),
+    (0x180e, 0x180e),
+    (0x200b, 0x200f),
+    (0x202a, 0x202e),
+    (0x2060, 0x2064),
+    (0x2066, 0x206f),
+    (0xfeff, 0xfeff),
+    (0xfff9, 0xfffb),
+    (0x110bd, 0x110bd),
+    (0x110cd, 0x110cd),
+    (0x13430, 0x1343f),
+    (0x1bca0, 0x1bca3),
+    (0x1d173, 0x1d17a),
+    (0xe0001, 0xe0001),
+    (0xe0020, 0xe007f),
+];
 
-/// `c.isprintable()`.
-pub fn is_printable(c: char) -> bool {
-    let code = u32::from(c);
-    let index = table::PRINTABLE.partition_point(|(start, _)| *start <= code);
-    index > 0 && code <= table::PRINTABLE[index - 1].1
+/// Whether [`repr`] shows `character` as it is. Not shown: controls, whitespace other than the
+/// ASCII space, format characters, private-use characters and noncharacters. 0.4.1 also escaped
+/// characters unassigned in Unicode 15.0, which this shows as they are
+/// (`docs/rust-port/differences.md`, "Text and numbers").
+pub fn is_printable(character: char) -> bool {
+    let code = u32::from(character);
+    if character == ' ' {
+        return true;
+    }
+    !(character.is_control()
+        || character.is_whitespace()
+        || FORMAT.iter().any(|(start, end)| (*start..=*end).contains(&code))
+        || (0xe000..=0xf8ff).contains(&code)
+        || code >= 0xf_0000
+        || (0xfdd0..=0xfdef).contains(&code)
+        || code & 0xfffe == 0xfffe)
 }
 
 /// `repr(text)`.
@@ -115,12 +149,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn repr_matches_python() {
-        assert_eq!(table::UNICODE_VERSION, "15.0.0");
+    fn repr_quotes_and_escapes() {
         assert_eq!(repr("plain"), "'plain'");
         assert_eq!(repr("5'"), "\"5'\"");
         assert_eq!(repr("a'b\"c"), "'a\\'b\"c'");
         assert_eq!(repr("\t\u{7f}\u{200b}\u{a0}é🎲"), "'\\t\\x7f\\u200b\\xa0é🎲'");
         assert!(is_printable('é') && !is_printable('\u{200b}') && !is_printable('\u{a0}'));
+        for hidden in ['\u{ad}', '\u{2028}', '\u{202e}', '\u{feff}', '\u{e000}', '\u{fffe}', '\u{10ffff}'] {
+            assert!(!is_printable(hidden), "{hidden:?}");
+        }
     }
 }

@@ -1,129 +1,87 @@
-//! Base64 as CPython 3.12 does it: `binascii.a2b_base64` and `binascii.b2a_base64`
-//! (`Modules/binascii.c`), and the `base64` functions Sylvia calls on top of them.
+//! Base64 with the standard alphabet and `=` padding (the `base64` crate).
 //!
-//! - `base64.decodebytes` (PyYAML's `!!binary`): [`a2b_base64`] without strict mode, which
-//!   skips characters outside the alphabet and stops at the padding.
-//! - `base64.b64decode(s, validate=True)` (saved credential envelopes): [`b64decode_validate`],
-//!   strict mode, which refuses any character outside the alphabet and any misplaced padding.
-//! - `base64.b64encode` and `base64.encodebytes`: [`b64encode`] and [`encodebytes`].
+//! - [`b64decode_validate`] and `a2b_base64(data, true)`: strict, for saved credential envelopes,
+//!   uploaded package archives and character-card metadata. Every character must be in the
+//!   alphabet and the padding complete; the unused low bits of the last character are not
+//!   checked, as 0.4.1 did not check them.
+//! - `a2b_base64(data, false)`: lenient, for YAML `!!binary` values: characters outside the
+//!   alphabet are skipped and the first complete padding ends the data.
+//! - [`b64encode`], [`b2a_base64`] and [`encodebytes`] (76-character lines).
 //!
-//! Errors are `binascii.Error` (a `ValueError`); the `String` is its message.
+//! Errors are the `base64` crate's descriptions; every caller replaces them with its own message.
+//! The old name stays until the final clean-up sweep (#636).
 
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const PAD: u8 = b'=';
+use base64::alphabet::STANDARD;
+use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
+use base64::engine::DecodePaddingMode;
+use base64::Engine as _;
 
-fn value_of(byte: u8) -> Option<u32> {
-    ALPHABET.iter().position(|c| *c == byte).map(|value| value as u32)
+/// Padded output; padded input required, its last character's spare bits not checked.
+const STRICT: GeneralPurpose = GeneralPurpose::new(
+    &STANDARD,
+    GeneralPurposeConfig::new()
+        .with_decode_padding_mode(DecodePaddingMode::RequireCanonical)
+        .with_decode_allow_trailing_bits(true),
+);
+
+/// Input without its padding.
+const UNPADDED: GeneralPurpose = GeneralPurpose::new(
+    &STANDARD,
+    GeneralPurposeConfig::new()
+        .with_decode_padding_mode(DecodePaddingMode::RequireNone)
+        .with_decode_allow_trailing_bits(true),
+);
+
+fn in_alphabet(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'+' || byte == b'/'
 }
 
-/// `binascii.a2b_base64(data, strict_mode=strict)`.
+/// `data` decoded, strictly or leniently (module documentation).
 pub fn a2b_base64(data: &[u8], strict: bool) -> Result<Vec<u8>, String> {
-    if strict && data.first() == Some(&PAD) {
-        return Err("Leading padding not allowed".into());
+    if strict {
+        return STRICT.decode(data).map_err(|error| error.to_string());
     }
-    let mut out = Vec::new();
-    let mut quad_pos = 0;
-    let mut left_char: u32 = 0;
+    let mut kept = Vec::with_capacity(data.len());
     let mut pads = 0;
-    let mut padding_started = false;
-    for (index, &byte) in data.iter().enumerate() {
-        if byte == PAD {
-            padding_started = true;
-            if strict && quad_pos == 0 {
-                return Err("Excess padding not allowed".into());
-            }
-            if quad_pos >= 2 {
+    for &byte in data {
+        if byte == b'=' {
+            // Padding counts once two data characters of the last group are in.
+            if kept.len() % 4 >= 2 {
                 pads += 1;
-                if quad_pos + pads >= 4 {
-                    // A complete pad sequence ends the input; strict mode refuses anything after it.
-                    if strict && index + 1 < data.len() {
-                        return Err("Excess data after padding".into());
-                    }
-                    return Ok(out);
+                if kept.len() % 4 + pads >= 4 {
+                    break;
                 }
             }
-            continue;
-        }
-        let Some(value) = value_of(byte) else {
-            if strict {
-                return Err("Only base64 data is allowed".into());
-            }
-            continue;
-        };
-        if strict && padding_started {
-            return Err("Discontinuous padding not allowed".into());
-        }
-        pads = 0;
-        match quad_pos {
-            0 => {
-                quad_pos = 1;
-                left_char = value;
-            }
-            1 => {
-                quad_pos = 2;
-                out.push(((left_char << 2) | (value >> 4)) as u8);
-                left_char = value & 0x0F;
-            }
-            2 => {
-                quad_pos = 3;
-                out.push(((left_char << 4) | (value >> 2)) as u8);
-                left_char = value & 0x03;
-            }
-            _ => {
-                quad_pos = 0;
-                out.push(((left_char << 6) | value) as u8);
-                left_char = 0;
-            }
+        } else if in_alphabet(byte) {
+            pads = 0;
+            kept.push(byte);
         }
     }
-    match quad_pos {
-        0 => Ok(out),
-        // binascii counts the data characters as (bytes written) / 3 * 4 + 1.
-        1 => Err(format!(
-            "Invalid base64-encoded string: number of data characters ({}) cannot be 1 more than a multiple of 4",
-            out.len() / 3 * 4 + 1
-        )),
-        _ => Err("Incorrect padding".into()),
-    }
+    UNPADDED.decode(&kept).map_err(|error| error.to_string())
 }
 
-/// `binascii.b2a_base64(data, newline=newline)`.
+/// `data` encoded, with a newline after it when `newline`.
 pub fn b2a_base64(data: &[u8], newline: bool) -> String {
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4 + 1);
-    for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[((n >> shift) & 63) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
+    let mut out = STRICT.encode(data);
     if newline {
         out.push('\n');
     }
     out
 }
 
-/// `base64.b64encode(data).decode()`.
+/// `data` encoded.
 pub fn b64encode(data: &[u8]) -> String {
-    b2a_base64(data, false)
+    STRICT.encode(data)
 }
 
-/// `base64.encodebytes(data).decode()`: lines of 76 characters (57 bytes), each ending in a
-/// newline; nothing for empty input.
+/// `data` encoded in lines of 76 characters (57 bytes), each ending in a newline; nothing for
+/// empty input.
 pub fn encodebytes(data: &[u8]) -> String {
     data.chunks(57).map(|line| b2a_base64(line, true)).collect()
 }
 
-/// `base64.b64decode(text, validate=True)` for a `str`: a non-ASCII character is refused first
-/// (`ValueError`), then strict `a2b_base64`.
+/// `text` decoded strictly.
 pub fn b64decode_validate(text: &str) -> Result<Vec<u8>, String> {
-    if !text.is_ascii() {
-        return Err("string argument should contain only ASCII characters".into());
-    }
     a2b_base64(text.as_bytes(), true)
 }
 
@@ -138,5 +96,20 @@ mod tests {
             assert_eq!(b64decode_validate(&b64encode(&data)).unwrap(), data);
             assert_eq!(a2b_base64(encodebytes(&data).as_bytes(), false).unwrap(), data);
         }
+        assert_eq!(encodebytes(&[0u8; 60]).lines().map(str::len).collect::<Vec<_>>(), [76, 4]);
+    }
+
+    #[test]
+    fn strict_refuses_what_lenient_skips() {
+        for bad in ["aGk", "aGk=x", "aG k=", "=aGk", "aGk==", "a===", "aGk=\n"] {
+            assert!(b64decode_validate(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(b64decode_validate("aGk=").unwrap(), b"hi");
+        // Spare bits in the last character are not checked.
+        assert_eq!(b64decode_validate("aGl=").unwrap(), b"hi");
+        assert_eq!(a2b_base64(b"aG k=\n", false).unwrap(), b"hi");
+        assert_eq!(a2b_base64(b"aGk=ignored", false).unwrap(), b"hi");
+        assert_eq!(a2b_base64(b"aGk", false).unwrap(), b"hi");
+        assert!(a2b_base64(b"a", false).is_err());
     }
 }

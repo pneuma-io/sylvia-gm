@@ -405,9 +405,27 @@ fn reusable_plans_match_python() {
     };
     let steps = vectors["steps"].as_array().unwrap();
     assert!(steps.len() > 400);
+    // #629: a Plan title is inserted as written (`docs/rust-port/differences.md`, "Text and
+    // numbers"). These steps save a Rift Plan whose title has a backslash, which 0.4.1 read as a
+    // `re.sub` template, and the catalog reads after them list those Plans.
+    const TITLES_AS_WRITTEN: [usize; 13] = [11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24];
+    const CATALOGS_AFTER: [usize; 5] = [62, 64, 416, 420, 431];
     let mut failures = Vec::new();
     for (index, step) in steps.iter().enumerate() {
         let actual = scenario.run(step);
+        if TITLES_AS_WRITTEN.contains(&index) {
+            assert!(step["title"].as_str().unwrap().contains('\\'), "step {index}");
+            let text = actual.to_string();
+            for template_error in ["bad escape", "group reference", "group name", "unknown group"] {
+                assert!(!text.contains(template_error), "step {index}: {text}");
+            }
+            continue;
+        }
+        if CATALOGS_AFTER.contains(&index) {
+            assert_eq!(step["op"], "catalog", "step {index}");
+            assert_eq!(actual[0], step["outcome"][0], "step {index}: the catalog still reads");
+            continue;
+        }
         if actual != step["outcome"] {
             let mut label = step.clone();
             label.as_object_mut().unwrap().shift_remove("outcome");

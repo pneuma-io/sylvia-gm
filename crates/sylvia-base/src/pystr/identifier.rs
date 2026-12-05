@@ -1,25 +1,11 @@
-//! `str.isidentifier()`, on CPython 3.12's Unicode 15.0 tables.
-//!
-//! Python accepts a first character with `XID_Start` (or `_`) and then `XID_Continue`
-//! characters, testing each character without normalizing. The tables are generated from the
-//! reference interpreter by `generate_identifier_table.py`.
+//! Identifiers: names that may stand alone in an expression or a key.
 
-// Generated; kept exactly as the generator writes it.
-#[rustfmt::skip]
-#[path = "identifier_table.rs"]
-mod table;
-
-fn contains(ranges: &[(u32, u32)], c: char) -> bool {
-    let code = u32::from(c);
-    let index = ranges.partition_point(|(start, _)| *start <= code);
-    index > 0 && code <= ranges[index - 1].1
-}
-
-/// `text.isidentifier()`.
+/// A first character with `XID_Start`, or `_`, then `XID_Continue` characters (the
+/// `unicode-ident` crate), each tested as written, without normalizing.
 pub fn isidentifier(text: &str) -> bool {
     let mut chars = text.chars();
-    chars.next().is_some_and(|first| contains(table::START, first))
-        && chars.all(|c| contains(table::CONTINUE, c))
+    chars.next().is_some_and(|first| first == '_' || unicode_ident::is_xid_start(first))
+        && chars.all(unicode_ident::is_xid_continue)
 }
 
 #[cfg(test)]
@@ -27,7 +13,7 @@ mod tests {
     use super::isidentifier;
 
     #[test]
-    fn python_identifiers() {
+    fn identifiers() {
         assert!(isidentifier("_name1"));
         assert!(isidentifier("Δx"));
         assert!(!isidentifier(""));

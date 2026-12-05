@@ -1,5 +1,5 @@
-//! Python `str` behaviour that Rust's `str` does not share, on CPython 3.12's Unicode 15.0
-//! tables. One file per topic; this file only declares and re-exports them.
+//! Text helpers on Rust's own Unicode support (`std`, `caseless`, `unicode-ident`): trimming,
+//! case folding, length, identifiers, quoting for messages and number text. One file per topic.
 
 mod alnum;
 mod casefold;

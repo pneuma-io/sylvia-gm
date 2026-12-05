@@ -1,6 +1,7 @@
-//! Compare sylvia_engine::pymath with CPython's `math.hypot` and `math.dist`, bit for bit.
-//!
-//! Regenerate with `tests/vectors/generate_pymath_vectors.py` (needs the snapshot's Python).
+//! Sylvia's geometry helpers (`sylvia_engine::pymath`: correctly rounded `hypot` and `dist`, and
+//! rounding to 12 digits), bit for bit. Correct rounding decides boundary cases such as a target
+//! exactly 30 feet away. The cases are a sample of those 0.4.1 computed: the first 50 of each
+//! kind (zeros, signed zeros, infinities, NaN, extremes) and every 100th of the rest.
 
 use serde_json::Value as Json;
 use sylvia_engine::pymath::{dist, hypot, round_digits};
@@ -16,7 +17,7 @@ fn same(actual: f64, wanted: u64) -> bool {
 }
 
 #[test]
-fn hypot_and_dist_match_cpython() {
+fn hypot_dist_and_rounding_keep_their_bits() {
     let vectors: Json =
         serde_json::from_str(include_str!("vectors/pymath_vectors.json")).expect("valid JSON");
     let mut failures = Vec::new();
@@ -50,7 +51,7 @@ fn hypot_and_dist_match_cpython() {
             ));
         }
     }
-    assert!(vectors["hypot"].as_array().unwrap().len() > 20000);
+    assert!(vectors["hypot"].as_array().unwrap().len() > 200);
     assert!(
         failures.is_empty(),
         "{} differ, first: {:#?}",
