@@ -204,10 +204,51 @@ pub(super) fn delete_by_handle(file: &File, _path: &Path) -> bool {
     ffi::set_delete_disposition(file)
 }
 
+/// The shortest path, in UTF-16 units, that [`extended`] gives its `\\?\` form: the limit the
+/// standard library applies to its own file calls (`CreateDirectoryW`'s 248 is the strictest).
+const EXTENDED_FROM_UNITS: usize = 248;
+
+fn starts_with(units: &[u16], prefix: &str) -> bool {
+    let prefix: Vec<u16> = prefix.encode_utf16().collect();
+    units.starts_with(&prefix)
+}
+
+/// The path to hand a raw kernel32 call: as given when it is short, and otherwise its
+/// extended-length form (`\\?\C:\...` or `\\?\UNC\server\share\...`), which lifts the 260-unit
+/// `MAX_PATH` limit (#671). The standard library's file calls do the same for themselves; the
+/// raw `MoveFileExW` below does not, so a long export or backup target failed to publish.
+/// The long form is made from the full path (`GetFullPathNameW`, which resolves `.`, `..` and
+/// `/` as the short form's call would), because Windows takes a `\\?\` path literally. A path
+/// already in a device or extended form, or one that has no full path, is left as it is.
+pub(super) fn extended(path: &Path) -> PathBuf {
+    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if units.len() < EXTENDED_FROM_UNITS
+        || ["\\\\?\\", "\\\\.\\", "\\??\\"].iter().any(|prefix| starts_with(&units, prefix))
+    {
+        return path.to_path_buf();
+    }
+    let Ok(full) = std::path::absolute(path) else { return path.to_path_buf() };
+    let full: Vec<u16> = full.as_os_str().encode_wide().collect();
+    let mut long: Vec<u16> = Vec::with_capacity(full.len() + 8);
+    if starts_with(&full, "\\\\?\\") || starts_with(&full, "\\\\.\\") {
+        return PathBuf::from(std::ffi::OsString::from_wide(&full));
+    } else if starts_with(&full, "\\\\") {
+        long.extend("\\\\?\\UNC\\".encode_utf16());
+        long.extend_from_slice(&full[2..]);
+    } else if full.get(1) == Some(&u16::from(b':')) && full.get(2) == Some(&u16::from(b'\\')) {
+        long.extend("\\\\?\\".encode_utf16());
+        long.extend_from_slice(&full);
+    } else {
+        return path.to_path_buf();
+    }
+    PathBuf::from(std::ffi::OsString::from_wide(&long))
+}
+
 pub(super) fn publish_replace(source: &Path, target: &Path, _parent_identity: Identity) -> Publication {
     // `wide()` refuses an embedded U+0000, which nothing reaches: the temporary is ours and a
-    // target with one fails earlier, at the claim. A refusal publishes nothing.
-    if ffi::move_replace_write_through(source, target) == Some(true) {
+    // target with one fails earlier, at the claim. A refusal publishes nothing. Long paths are
+    // passed in their extended-length form (#671).
+    if ffi::move_replace_write_through(&extended(source), &extended(target)) == Some(true) {
         Publication::Published
     } else {
         Publication::NotPublished
@@ -315,5 +356,49 @@ mod tests {
         assert!(!folder.join("c").exists());
         assert_eq!(ffi::move_replace_write_through(&source, &folder.join("c")), Some(true));
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn extended_lifts_only_long_paths_into_the_long_form() {
+        let short = Path::new(r"C:\Users\someone\exports\campaign.sylvia");
+        assert_eq!(extended(short), short, "a short path is passed as it is");
+        let deep = format!(r"C:\{}\x\..\{}\campaign.sylvia", "a".repeat(150), "b".repeat(120));
+        assert_eq!(
+            extended(Path::new(&deep)),
+            PathBuf::from(format!(r"\\?\C:\{}\{}\campaign.sylvia", "a".repeat(150), "b".repeat(120))),
+            "`..` is resolved before the literal long form"
+        );
+        let forward = format!("C:/{}/{}/c", "a".repeat(150), "b".repeat(120));
+        assert_eq!(
+            extended(Path::new(&forward)),
+            PathBuf::from(format!(r"\\?\C:\{}\{}\c", "a".repeat(150), "b".repeat(120)))
+        );
+        let unc = format!(r"\\server\share\{}\c", "a".repeat(260));
+        assert_eq!(
+            extended(Path::new(&unc)),
+            PathBuf::from(format!(r"\\?\UNC\server\share\{}\c", "a".repeat(260)))
+        );
+        let already = format!(r"\\?\C:\{}\c", "a".repeat(300));
+        assert_eq!(extended(Path::new(&already)), PathBuf::from(&already));
+    }
+
+    /// #671: a target longer than `MAX_PATH` is published, and replaces an existing file there.
+    #[test]
+    fn a_target_longer_than_max_path_is_published() {
+        let folder = std::env::temp_dir().join(format!("sylvia-store-long-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let deep = folder.join("d".repeat(120)).join("e".repeat(120)).join("f".repeat(60));
+        std::fs::create_dir_all(&deep).unwrap();
+        let target = deep.join("a campaign export with a long name.sylvia-campaign");
+        assert!(target.as_os_str().len() > 300, "{} units", target.as_os_str().len());
+        let source = deep.join(".temporary");
+        std::fs::write(&source, b"first").unwrap();
+        assert_eq!(publish_replace(&source, &target, (0, 0)), Publication::Published);
+        assert_eq!(std::fs::read(&target).unwrap(), b"first");
+        assert!(!source.exists(), "the temporary was moved");
+        std::fs::write(&source, b"second").unwrap();
+        assert_eq!(publish_replace(&source, &target, (0, 0)), Publication::Published);
+        assert_eq!(std::fs::read(&target).unwrap(), b"second", "an existing target is replaced");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }
