@@ -252,13 +252,17 @@ runtime, and the build-time check then keeps it complete.
 - **Typed schemas.** Every input that is a bare object today gets a full schema:
   - `combat_scenes[]` describes the scene: `map`, `geometry`, `entities`, `zones` and `terrain`,
     with each shape's required keys (`crates/sylvia-engine/src/spatial/scene.rs`'s closed sets).
-    The two keys GMs leave out, `occupies_cells` (default `false`) and `metadata` (default
-    `{}`), become optional, and the package fills them before the scene reaches `spatial_query`.
+    The two keys GMs leave out, `occupies_cells` (default `true`, the spatial engine's own
+    default, since a wall fills its cells) and `metadata` (default `{}`, for geometry and
+    zones), become optional, and the package fills them before the scene reaches
+    `spatial_query`.
   - The Guards and Wards, Plant Growth and True Polymorph shapes get the same treatment.
   - `validate_parameters` then refuses a malformed scene before initiative, with the path and
-    the missing or extra keys.
-- **The spatial closed-schema message names the keys:** "Spatial object at
-  `$.geometry[0]` is missing `occupies_cells`, `metadata`" instead of "uses a closed schema".
+    the missing or extra keys (`mechanics_validation_failed`, `validation.field_paths`, for
+    example `combat_scenes[0].geometry[0].volume`). Part A's scenario covers it.
+- **The spatial closed-schema message stays as it is.** With typed scenes the host refuses a
+  malformed scene first, so `spatial_query` meets one only through a Ruleset defect. Changing
+  the engine's message would also change the frozen-Python parity vectors.
 - **Field paths for engine-side input errors.** When a spatial or other effect fails on a value
   that came straight from an input, the host maps it to that input's `field_paths`.
 - **`tool_execution_failed` remains only for genuine Ruleset defects.** These are recorded in
