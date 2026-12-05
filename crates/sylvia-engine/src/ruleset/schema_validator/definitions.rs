@@ -3,7 +3,7 @@
 
 use crate::error::EngineResult;
 use crate::ruleset::pydata::{
-    self, contains, in_list, in_str_set, keys_except, number_lt, repr, sorted, sorted_repr, to_str, declared,
+    self, contains, declared, in_list, in_str_set, keys_except, number_lt, repr, sorted, sorted_repr, to_str,
 };
 use sylvia_base::pyyaml::Data;
 

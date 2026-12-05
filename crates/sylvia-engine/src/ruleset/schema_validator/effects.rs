@@ -2,7 +2,7 @@
 //! procedures.
 
 use crate::error::EngineResult;
-use crate::ruleset::pydata::{contains, has_keys, keys_equal, keys_except, repr, sorted, to_str, declared};
+use crate::ruleset::pydata::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
 use sylvia_base::pyyaml::Data;
 
 use super::common::*;

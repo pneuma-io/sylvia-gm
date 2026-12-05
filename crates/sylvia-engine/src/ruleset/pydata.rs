@@ -313,9 +313,12 @@ fn order(a: &Data, b: &Data) -> std::cmp::Ordering {
         (Data::Str(x), Data::Str(y)) => x.cmp(y),
         (Data::Bytes(x), Data::Bytes(y)) => x.cmp(y),
         (Data::Date(x), Data::Date(y)) => (x.year, x.month, x.day).cmp(&(y.year, y.month, y.day)),
-        (Data::List(x), Data::List(y)) | (Data::Tuple(x), Data::Tuple(y)) => {
-            x.iter().zip(y).map(|(p, q)| order(p, q)).find(|o| o.is_ne()).unwrap_or_else(|| x.len().cmp(&y.len()))
-        }
+        (Data::List(x), Data::List(y)) | (Data::Tuple(x), Data::Tuple(y)) => x
+            .iter()
+            .zip(y)
+            .map(|(p, q)| order(p, q))
+            .find(|o| o.is_ne())
+            .unwrap_or_else(|| x.len().cmp(&y.len())),
         _ => kind_rank(a).cmp(&kind_rank(b)),
     }
 }
@@ -410,7 +413,9 @@ mod tests {
     #[test]
     fn declared_and_membership_are_typed() {
         assert!(declared(&Data::Int(0)) && declared(&Data::Str("x".into())));
-        assert!(!declared(&Data::None) && !declared(&Data::Bool(false)) && !declared(&Data::List(Vec::new())));
+        assert!(
+            !declared(&Data::None) && !declared(&Data::Bool(false)) && !declared(&Data::List(Vec::new()))
+        );
         assert!(in_str_set(&Data::Str("a".into()), &["a"]));
         assert!(!in_str_set(&Data::List(vec![Data::Str("a".into())]), &["a"]));
         assert!(!in_list(&Data::Float(1.0), &[Data::Int(1)]));
