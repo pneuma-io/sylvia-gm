@@ -428,7 +428,72 @@
     $('ooc-note').classList.toggle('has-note', Boolean($('ooc-input').value.trim()));
     controllers.tutorials?.refresh();
     currentDictation()?.sync();
+    rescuePlayFocus();
     return canSubmit;
+  }
+  // ---- Keyboard focus in the play loop (#221) ----
+  // The control that has keyboard focus can be disabled, hidden or removed under it: the message
+  // box while the Game Master works, Stop once stopped, a Retry card once answered, Home's
+  // campaign button once the campaign opens. Focus would then fall to the page and the next Tab
+  // start again at the top. It moves instead to the most useful control.
+  let playFocusTracked = false;
+  let focusParkedOnTitle = false;
+  const PLAY_CONTROLS = '#player-input, #send-btn, #stop-btn, #ooc-input, .retry-card, #home-view, #session-title';
+  function focusUsable(element) {
+    return Boolean(element && element.isConnected && !element.disabled && !element.closest('[hidden]') &&
+      element.getClientRects().length > 0);
+  }
+  let lastPointerDown = -Infinity;
+  function trackPlayFocus(event) {
+    const element = event.target;
+    if (event.type === 'focusin') {
+      playFocusTracked = Boolean(element?.closest?.(PLAY_CONTROLS));
+      if (element !== $('session-title')) focusParkedOnTitle = false;
+      return;
+    }
+    if (event.relatedTarget || !playFocusTracked) return;
+    // Clicking outside any control is the person's choice; focus stays where they put it.
+    if (performance.now() - lastPointerDown < 1000 && focusUsable(element)) {
+      playFocusTracked = false;
+      return;
+    }
+    // Otherwise the page took focus away: a re-render moved the control, or it was disabled,
+    // hidden or removed. Once the change is painted, focus returns to it or to the best control.
+    const restore = () => {
+      const active = document.activeElement;
+      // Focus that left the page itself (another window, the browser's own controls) is not taken back.
+      if (!playFocusTracked || !document.hasFocus() ||
+          (active && active !== document.body && active !== document.documentElement)) return;
+      if (focusUsable(element) && element.closest(PLAY_CONTROLS) && state.view === 'session') {
+        element.focus({ preventScroll: true });
+      } else {
+        rescuePlayFocus();
+      }
+    };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(restore);
+    else setTimeout(restore, 0);
+  }
+  function rescuePlayFocus() {
+    if (!playFocusTracked || state.view !== 'session' || window.__sylviaPanelContext) return;
+    const title = $('session-title');
+    const active = document.activeElement;
+    const lost = !active || active === document.body || active === document.documentElement || !focusUsable(active);
+    if (!lost && !(focusParkedOnTitle && active === title)) return;
+    // Stop while the Game Master works, else the message box, else the turn's Manual Retry.
+    const target = [$('stop-btn'), $('player-input'), $('chronology')?.querySelector('.retry-card button')]
+      .find(focusUsable);
+    if (target) {
+      target.focus({ preventScroll: true });
+    } else if (lost && title) {
+      // Nothing to operate yet (the campaign is still opening): wait on its heading.
+      title.focus({ preventScroll: true });
+      focusParkedOnTitle = true;
+    }
+  }
+  function wirePlayFocus() {
+    document.addEventListener('pointerdown', () => { lastPointerDown = performance.now(); }, true);
+    document.addEventListener('focusin', trackPlayFocus);
+    document.addEventListener('focusout', trackPlayFocus);
   }
   function failureCategoryCopy(category) {
     const messages = {
@@ -869,6 +934,6 @@
     recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation,
     refreshSessionInputAdmission, renameSelectedCampaign, resetSequelReview, restoreSelectedCampaign,
     resumeSelectedSession, selectedIndexEntry, selectedSessionEntry, startBuilderChat,
-    startCampaignBuilder, stopSelectedSession, trashSelectedCampaign,
+    startCampaignBuilder, stopSelectedSession, trashSelectedCampaign, wirePlayFocus,
   };
 })();

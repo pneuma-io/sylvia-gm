@@ -180,35 +180,54 @@ const runningAnimations = page => page.evaluate(() => document.getAnimations()
   .filter(animation => animation.playState === 'running' && animation.constructor.name === 'CSSAnimation')
   .map(animation => animation.animationName));
 
-test('keyboard: Stop and Manual Retry are reached by Tab, operated by key and show their focus',
+// Wait until keyboard focus is on `locator` (a state wait): the page moves it after the control
+// that had it is disabled, hidden or removed (#221), never leaving it on the page itself.
+const focusMovesTo = (page, locator, label) => locator.evaluate(element => new Promise((resolve, reject) => {
+  const started = performance.now();
+  const check = () => {
+    if (document.activeElement === element) return resolve();
+    if (performance.now() - started > 4000) {
+      return reject(new Error(`focus is on ${document.activeElement?.id || document.activeElement?.tagName}`));
+    }
+    requestAnimationFrame(check);
+  };
+  check();
+})).catch(error => assert.fail(`${label}: ${error.message}`));
+
+test('keyboard: focus moves to a useful control after opening, Send, Stop and Manual Retry (#221)',
   { timeout: 60000 }, async () => {
     await journey(async ({ page, ui }) => {
       await ui.campaign('Greyhook').focus();
       await page.keyboard.press('Enter');
       await ui.title.filter({ hasText: 'Greyhook' }).waitFor();
       await enabled(page, ui.composer);
-      await ui.composer.focus();
+      await focusMovesTo(page, ui.composer, 'opening a campaign from Home');
       await page.keyboard.type('[hold] I listen at the door.');
       await page.keyboard.press('Enter');
       await ui.stop.waitFor();
-      // Focus currently falls to the page when the message box is disabled (issue #221); Tab
-      // still continues from the message box to Stop.
-      await pressUntilFocused(page, 'Tab', ui.stop, 4);
+      await focusMovesTo(page, ui.stop, 'Send while the Game Master works');
       assert.equal(await focusShown(ui.stop), true, 'Stop shows its keyboard focus');
       await page.keyboard.press('Space');
       await ui.status.filter({ hasText: 'Stopped' }).waitFor();
+      await focusMovesTo(page, ui.composer, 'Stop');
 
-      await ui.composer.focus();
       await page.keyboard.type('[fail] I open the door.');
       await page.keyboard.press('Enter');
       await ui.retry.waitFor();
-      await pressUntilFocused(page, 'Shift+Tab', ui.retry, 8);
+      await focusMovesTo(page, ui.retry, 'a failed reply');
       assert.equal(await focusShown(ui.retry), true, 'Manual Retry shows its keyboard focus');
       await page.keyboard.press('Enter');
       await ui.story.getByText('The Game Master answers: I open the door.').waitFor();
       await enabled(page, ui.composer);
+      await focusMovesTo(page, ui.composer, 'Manual Retry');
+      // Tab order still runs through the message box, which shows its focus.
+      let presses = 0;
+      while (await page.evaluate(() => Boolean(document.activeElement?.closest('.input-composer')))) {
+        assert.ok(++presses <= 10, 'Shift+Tab leaves the message area');
+        await page.keyboard.press('Shift+Tab');
+      }
       const unfocused = await focusLook(ui.composer);
-      await pressUntilFocused(page, 'Tab', ui.composer, 12);
+      await pressUntilFocused(page, 'Tab', ui.composer, presses + 2);
       assert.equal(await focusShown(ui.composer, unfocused), true, 'the message box shows its focus');
     });
   });
@@ -264,21 +283,13 @@ test('reduced motion: the working indicator animates only when motion is allowed
     assert.deepEqual(working.reduce, [], 'nothing animates while the GM works under reduced motion');
   });
 
-// Text measured below 4.5:1 and tracked by issue #222. Remove an entry once the theme is fixed;
-// every other element is held to the minimum in every theme.
-const CONTRAST_ISSUE_222 = {
-  slate: [],
-  sylvia: ['status line', 'Retry notice'],
-  'sylvia-dark': ['status line', 'Retry notice', 'Manual Retry'],
-};
-
+// Every element is held to the minimum in every theme (#222 raised the Sylvia and Dark colours).
 test('themes: interruption and recovery text and controls keep readable contrast in each theme',
   { timeout: 120000 }, async () => {
     for (const theme of THEMES) {
       await journey(async ({ page, ui }) => {
         assert.equal(await page.locator('body').getAttribute('data-theme'), theme);
         const readable = async (name, element, minimum = 4.5) => {
-          if (CONTRAST_ISSUE_222[theme].includes(name)) return;
           const ratio = await contrast(element);
           assert.ok(ratio >= minimum, `${theme}: ${name} contrast ${ratio.toFixed(2)} is at least ${minimum}`);
         };

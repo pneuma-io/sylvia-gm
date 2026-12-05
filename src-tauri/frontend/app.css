@@ -124,7 +124,8 @@
   --bg-card-hover: #2c2742;
   --bg-input: #181523;
   --text-narration: #b0a5c0;
-  --text-dim: #8478a0;
+  /* At least 4.5:1 on every Sylvia background, for status and recovery text (#222). */
+  --text-dim: #9a90b1;
   --text-bright: #c8bde0;
   --text-muted: #5f5578;
   --accent-primary: #746699;
@@ -143,11 +144,13 @@
   --bg-card-hover: #221e38;
   --bg-input: #100d1a;
   --text-narration: #9b8ea8;
-  --text-dim: #6e6380;
+  /* At least 4.5:1 on every Dark background, for status and recovery text (#222). */
+  --text-dim: #9187a2;
   --text-bright: #bfb5d0;
   --text-muted: #4a4060;
   --accent-primary: #5a4d7a;
-  --accent-primary-bright: #7a6b9a;
+  /* Secondary button labels such as Manual Retry: at least 4.5:1 (#222). */
+  --accent-primary-bright: #9286ac;
   --accent-primary-dim: #3a3055;
   --border-color: #252040;
   --border-accent: #3a3055;
@@ -1010,6 +1013,9 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
 .chronology {
   flex: 1;
   overflow-y: auto;
+  /* Story keeps the reading position itself (session-view.js, #283). The browser's own scroll
+     anchoring moved it as well, but only sometimes, depending on frame timing (#623). */
+  overflow-anchor: none;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -2934,8 +2940,8 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   font-size: 12px;
   text-align: left;
 }
-.settings-theme-switch .theme-btn[data-theme="sylvia"] { --bg-primary: #181523; --bg-card: #252038; --accent-primary-bright: #9488b5; --text-bright: #c8bde0; --text-dim: #8478a0; }
-.settings-theme-switch .theme-btn[data-theme="sylvia-dark"] { --bg-primary: #100d1a; --bg-card: #1c1830; --accent-primary-bright: #7a6b9a; --text-bright: #bfb5d0; --text-dim: #6e6380; }
+.settings-theme-switch .theme-btn[data-theme="sylvia"] { --bg-primary: #181523; --bg-card: #252038; --accent-primary-bright: #9488b5; --text-bright: #c8bde0; --text-dim: #9a90b1; }
+.settings-theme-switch .theme-btn[data-theme="sylvia-dark"] { --bg-primary: #100d1a; --bg-card: #1c1830; --accent-primary-bright: #9286ac; --text-bright: #bfb5d0; --text-dim: #9187a2; }
 .theme-swatch { display: grid; grid-template-columns: 2fr 1fr 1fr; height: 54px; margin-bottom: 6px; overflow: hidden; border: 1px solid #ffffff14; border-radius: 8px; }
 .theme-swatch i:nth-child(1) { background: var(--bg-primary); }
 .theme-swatch i:nth-child(2) { background: var(--bg-card); }

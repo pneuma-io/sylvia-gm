@@ -81,7 +81,7 @@ const SylviaGMFrontend = (() => {
     openCampaignSequel, openReadyCampaign, previewCampaignSequel, purgeSelectedCampaign,
     recoverCampaignFile, refreshSelectedCampaign, refreshSequelConfirmation, renameSelectedCampaign,
     resetSequelReview, restoreSelectedCampaign, resumeSelectedSession, selectedIndexEntry,
-    startBuilderChat, startCampaignBuilder, stopSelectedSession, trashSelectedCampaign,
+    startBuilderChat, startCampaignBuilder, stopSelectedSession, trashSelectedCampaign, wirePlayFocus,
   } = window.SylviaCampaignActions;
   const {
     reconnect, renderResponseBlocks, restoreDisconnectedStream, retry, saveSelectedSessionDraft,
@@ -262,6 +262,7 @@ const SylviaGMFrontend = (() => {
     if (state.controlsWired) return;
     state.controlsWired = true;
     initComposerResize();
+    wirePlayFocus();
 
     document.querySelectorAll('.theme-btn').forEach((button) => {
       button.addEventListener('click', () => setTheme(button.dataset.theme));
