@@ -302,3 +302,29 @@ fn published_archives_are_the_validation_vectors_own() {
         assert_eq!(case["outcome"]["ok"]["archive_sha256"], digest_of(validated), "{export}");
     }
 }
+
+/// #671: an export target longer than Windows' 260-character `MAX_PATH` publishes the same
+/// archive as Python's `story` case, which exported to a short one.
+#[test]
+fn a_target_longer_than_max_path_publishes_the_same_archive() {
+    let record = common::read_json("tests/vectors/export_writer/export_runs.json");
+    let case = record["cases"].as_array().unwrap().iter().find(|case| case["name"] == "story").unwrap();
+    let folder = common::work_folder("export-writer-long-target");
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, base(case["base"].as_str().unwrap())).unwrap();
+    let deep = folder.join("exports").join("d".repeat(120)).join("e".repeat(120)).join("f".repeat(40));
+    std::fs::create_dir_all(&deep).unwrap();
+    let target = deep.join("a campaign exported somewhere deep.sylvia-gm-campaign");
+    assert!(target.as_os_str().len() > 300, "{} characters", target.as_os_str().len());
+    let store = AuthorityStore::open_for_application_owner(&database, None).unwrap();
+    let exported = store.export_campaign(case["campaign_id"].as_str().unwrap(), &target, false);
+    drop(store);
+    assert!(exported.is_ok(), "{exported:?}");
+    assert_eq!(Json::String(sha256_hex(std::fs::read(&target).unwrap())), case["target_sha256"]);
+    let left: Vec<String> = std::fs::read_dir(&deep)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(left.len(), 1, "only the archive is left: {left:?}");
+    let _ = std::fs::remove_dir_all(&folder);
+}
