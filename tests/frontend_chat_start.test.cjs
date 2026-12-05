@@ -181,7 +181,7 @@ for (const cancelled of [true, false]) {
       crypto: webcrypto,
       state: { pendingImportRepair: { repair_id: 'r'.repeat(64) }, bridge: {
         start_import_repair: async (command) => { calls.push(command); return { session: { session_id: 'repair-chat' } }; } } },
-      $: () => button, defaultModelChoice: () => fastModel, setPackageInstallStatus: text => status.push(text),
+      $: () => button, newChatModelChoice: () => fastModel, setPackageInstallStatus: text => status.push(text),
       openSettings() {}, closeSettings() {}, refreshBuilderChats: async () => {}, openBuilderChat: async () => {},
       submitInput: async (text, options) => calls.push({ submit: options }),
       chooseChatStart: chooseStub(cancelled ? null : chosen, asked),
@@ -217,7 +217,7 @@ function subflowContext(answer) {
           return { status: command.purpose === 'campaign_customization' ? 'linked' : 'independent',
             child_session_id: 'child', campaign_id: 'draft', construction_revision: 4 }; } } },
     updateCharacterProfileControls() {}, setInlineStatus: text => status.push(text),
-    selectedModelChoice: () => fastModel, defaultModelChoice: () => fastModel,
+    selectedModelChoice: () => fastModel, newChatModelChoice: () => fastModel,
     chooseChatStart: chooseStub(answer, asked),
     refreshBuilderChats: async () => {}, openBuilderChat: async () => {}, refreshCampaignIndex: async () => {},
     openCampaign: async () => {}, submitInput: async (text, options) => calls.push({ submit: options }),

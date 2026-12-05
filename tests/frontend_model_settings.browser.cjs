@@ -495,8 +495,10 @@ test('unavailable saved models never appear as a configured default for the curr
       api.closeSettings();
     }, missing);
     assert.equal(await page.locator('#chat-model-choice').inputValue(), '');
-    assert.match(await page.locator('#chat-model-picker-btn').innerText(), /Unavailable.*saved-model/);
-    assert.match(await page.locator('#chat-model-picker-btn').getAttribute('aria-label'), /unavailable/i);
+    // A model that isn't configured here is not named by its internal IDs (#262).
+    assert.equal(await page.locator('#chat-model-picker-btn').innerText(), 'Model not set up here');
+    assert.match(await page.locator('#chat-model-picker-btn').getAttribute('aria-label'), /not set up on this computer/);
+    assert.doesNotMatch(await page.locator('#chat-model-picker-btn').getAttribute('aria-label'), /removed-service/);
     assert.doesNotMatch(await page.locator('#chat-model-picker-btn').innerText(), /Alpha/);
     assert.deepEqual(await page.evaluate(() => window.fixture.calls.filter(c =>
       ['default', 'test', 'switch'].includes(c.kind))), []);
@@ -510,7 +512,7 @@ test('unavailable saved models never appear as a configured default for the curr
     await page.evaluate(missing => window.settingsTest.renderSessionModelState({
       model_state: { current: { provider_id: 'test-api', model_id: 'test-api/beta' }, once: missing },
     }), missing);
-    assert.match(await page.locator('#chat-model-picker-btn').innerText(), /Unavailable.*saved-model.*next reply/);
+    assert.equal(await page.locator('#chat-model-picker-btn').innerText(), 'Model not set up here · next reply');
     assert.equal(await page.locator('#chat-model-choice').inputValue(), '1');
     assert.deepEqual(errors, []);
     await page.close();

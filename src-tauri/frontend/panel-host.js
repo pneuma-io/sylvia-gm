@@ -454,7 +454,7 @@
       if (!context) return;
       const destination = command?.type === 'move' ? command.destination?.windowId : 'sidebar';
       if (destination !== 'sidebar' && !(destination === 'new' ? floatingShown() : browserWindows())) {
-        status('This candidate keeps panels in the main workspace. Arrange panels here instead.');
+        status('Panels stay in the main window. Arrange them here instead.');
         return;
       }
       if (loadingLayout && !['placement', 'close-window'].includes(command?.type)) return;
@@ -863,7 +863,7 @@
       dialog.className = 'player-action-dialog';
       dialog.innerHTML = `<h2>Arrange ${escape(surface.title || panelId)}</h2>` +
         (floatingShown() ? '<p>Floating windows stay reachable from the window dock at the bottom of the page.</p>'
-          : '<p>This candidate keeps panels in the main workspace.</p>') +
+          : '<p>Panels stay in the main window.</p>') +
         `<label>Move panel<select data-panel-destination>${destinations.map(([label], i) =>
           `<option value="${i}">${escape(label)}</option>`).join('')}</select></label>` +
         `<form method="dialog"><button class="btn btn-secondary" value="cancel">Cancel</button>` +

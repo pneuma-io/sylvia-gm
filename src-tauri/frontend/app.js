@@ -45,7 +45,7 @@ const SylviaGMFrontend = (() => {
     validateSelectedProvider,
   } = window.SylviaSettingsProviders;
   const {
-    chooseChatStart, closeChatModelPicker, closeReasoningPicker, defaultModelChoice,
+    chooseChatStart, closeChatModelPicker, closeReasoningPicker, defaultModelChoice, newChatModelChoice,
     refreshModelChoices, renderChatDefaultChoices, renderChatModelPicker, selectedModelChoice,
     setSelectedDefaultModel, switchSelectedSessionModel, switchSessionReasoning, switchSessionSpeed,
     updateModelSwitchButtons,
@@ -497,13 +497,13 @@ const SylviaGMFrontend = (() => {
       // The Game Master's opening follows the start, so its settings are chosen first. The dialog
       // starts from the defaults saved in Settings, not from whichever chat happens to be open.
       model: async () => {
-        const model = defaultModelChoice() || selectedModelChoice();
+        const model = defaultModelChoice() || selectedModelChoice() || newChatModelChoice();
         if (!model) return null;
         return await chooseChatStart({
           role: 'dm', title: 'Start Game Master', action: 'Start campaign', model,
         }) || { cancelled: true };
       },
-      customizationModel: () => defaultModelChoice(),
+      customizationModel: () => newChatModelChoice(),
       error: friendlyCommandError,
       onStarted: openReadyCampaign,
       onCustomize: async (row, result, draftRequest) => {

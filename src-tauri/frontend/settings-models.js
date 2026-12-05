@@ -6,7 +6,7 @@
   const { controllers, lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError } = window.SylviaDom;
   const {
-    selectedActivity, selectedActivityMatches, selectedSessionIsWorking,
+    selectedActivity, selectedActivityMatches, selectedSessionIsWorking, setInlineStatus,
   } = window.SylviaSessionActivity;
   const { refreshProviderSettings } = window.SylviaSettingsProviders;
   // Defined in scripts that load after this one: looked up when called.
@@ -188,12 +188,19 @@
     const unavailable = Boolean(saved && !configured);
     const selected = saved ? configured || saved : current;
     const emptySelectionLabel = state.modelChoices.length ? 'Choose a model' : 'No configured models';
-    $('chat-model-picker-btn').textContent = selected
-      ? `${unavailable ? 'Unavailable: ' : ''}${selected.model_name || selected.model_id}${once ? ' · next reply' : ''}`
-      : emptySelectionLabel;
-    const label = selected
-      ? `${unavailable ? 'Saved model unavailable' : 'Model'}: ${selected.provider_name || selected.provider_id} · ${selected.model_name || selected.model_id}${once ? ' · next reply only' : ' · this chat'}`
-      : emptySelectionLabel;
+    // A saved model that isn't configured here is named only by its display name; its IDs are
+    // internal (#262).
+    const missingName = unavailable && selected.model_name ? selected.model_name : '';
+    $('chat-model-picker-btn').textContent = unavailable
+      ? `${missingName ? `Unavailable: ${missingName}` : 'Model not set up here'}${once ? ' · next reply' : ''}`
+      : selected
+        ? `${selected.model_name || selected.model_id}${once ? ' · next reply' : ''}`
+        : emptySelectionLabel;
+    const label = unavailable
+      ? `${missingName ? `${missingName} is` : 'The model this chat used is'} not set up on this computer. Choose a configured model.`
+      : selected
+        ? `Model: ${selected.provider_name || selected.provider_id} · ${selected.model_name || selected.model_id}${once ? ' · next reply only' : ' · this chat'}`
+        : emptySelectionLabel;
     $('chat-model-picker-btn').title = label;
     $('chat-model-picker-btn').setAttribute('aria-label', label);
     $('chat-model-hint').textContent = unavailable
@@ -233,6 +240,24 @@
       choice.provider_id === configuredDefault.provider_id &&
       choice.model_id === configuredDefault.model_id
     ) || null;
+  }
+  // The model a new chat starts with: Settings' default, or else the first configured model, so
+  // saved models with no default still start a chat (#619). Null only when none is configured.
+  function newChatModelChoice() {
+    return defaultModelChoice() || state.modelChoices[0] || null;
+  }
+  // Why a step that needs this chat's model can't go ahead, and where the player chooses one.
+  function missingModelMessage() {
+    return state.modelChoices.length
+      ? 'Choose a model for this chat with the model button beside Send, or set a default in Settings › Models.'
+      : 'No models are set up yet. Add one in Settings › Models, then try again.';
+  }
+  // Refuse a step that needs this chat's model. When a configured model can be chosen, focus
+  // moves to the chat's model button, so the next key press opens the picker.
+  function refuseWithoutModel(target = 'chat') {
+    setInlineStatus(missingModelMessage(), target);
+    const picker = $('chat-model-picker-btn');
+    if (state.modelChoices.length && picker && !picker.disabled) picker.focus();
   }
   // Refresh chat controls without overriding the Ruleset's current action gates.
   function updateModelSwitchButtons() {
@@ -471,7 +496,8 @@
   // ---- Public API ----
   window.SylviaSettingsModels = {
     chooseChatStart, closeChatModelPicker, closeReasoningPicker, defaultModelChoice,
-    refreshModelChoices, refreshSavedSubscriptionCapabilities, renderChatDefaultChoices,
+    missingModelMessage, newChatModelChoice, refreshModelChoices, refreshSavedSubscriptionCapabilities,
+    refuseWithoutModel, renderChatDefaultChoices,
     renderChatModelPicker, renderReasoningPicker, selectedModelChoice, setSelectedDefaultModel,
     switchSelectedSessionModel, switchSessionReasoning, switchSessionSpeed, updateModelSwitchButtons,
   };

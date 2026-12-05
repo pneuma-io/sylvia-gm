@@ -180,7 +180,6 @@
         '<span aria-hidden="true">·</span>' + `${escapeHtml(setting)}</div>` +
         '<div class="home-recent-meta">' +
         `<span${session ? '' : ' class="home-missing-session"'}>${escapeHtml(sessionSummary(session))}</span>` +
-        `<span>Revision ${escapeHtml(recent.revision)}</span>` +
         `${streaming ? HOME_WORKING_MARKUP : ''}` +
         '</div>' +
         `${session ? '' : '<p class="settings-note settings-note-warn">This campaign has no saved session to continue.</p>'}` +

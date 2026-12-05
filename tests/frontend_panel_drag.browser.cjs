@@ -178,7 +178,7 @@ test('separate windows stay disabled and transferred drops reject stale campaign
     await page.evaluate(() => window.dragTest.host.changed({ type: 'move', panelId: 'party', destination: { windowId: 'new' } }));
     assert.deepEqual(await page.evaluate(() => window.dragTest.host.snapshot()), initial);
     assert.deepEqual(await page.evaluate(() => window.dragTest.statuses), [
-      'This candidate keeps panels in the main workspace. Arrange panels here instead.',
+      'Panels stay in the main window. Arrange them here instead.',
     ]);
     // Exercise a transferred payload through the actual receiver DOM; the same-context
     // and single-owner checks still apply to the supported main workspace.

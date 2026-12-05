@@ -6,7 +6,7 @@
   const { lateBound, state } = window.SylviaState;
   const { $, escapeHtml, friendlyCommandError, uploadCommandError } = window.SylviaDom;
   const { closeSettings, openSettings } = window.SylviaSettingsProviders;
-  const { chooseChatStart, defaultModelChoice } = window.SylviaSettingsModels;
+  const { chooseChatStart, newChatModelChoice } = window.SylviaSettingsModels;
   // Defined in scripts that load after this one: looked up when called.
   const {
     openBuilderChat, refreshBuilderChats,
@@ -127,7 +127,7 @@
   async function startImportRepair() {
     const repair = state.pendingImportRepair;
     if (!repair || !state.bridge?.start_import_repair) return;
-    const selected = defaultModelChoice();
+    const selected = newChatModelChoice();
     if (!selected) {
       setPackageInstallStatus('Configure a provider before starting Builder');
       openSettings('models');

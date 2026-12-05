@@ -317,7 +317,7 @@ test('lost interview-creation reply retries the real customization handoff with 
       if (calls.length === 1) throw new Error('reply lost after saving draft');
       return saved.get(command.operation_id);
     } } },
-    defaultModelChoice: () => null, crypto: { randomUUID: () => String(++identity) },
+    newChatModelChoice: () => null, crypto: { randomUUID: () => String(++identity) },
     hideConstructionPanel() {}, setInlineStatus() {}, refreshCampaignIndex: async () => {},
     openCampaign: async () => {}, $: () => ({}), friendlyCommandError: (label, error) => `${label}: ${error}`,
   };
