@@ -50,19 +50,48 @@ pub const LEGAL_FILES: [&str; 4] =
 /// `portable_artifact.ENTRY_MANIFEST`.
 pub const ENTRY_MANIFEST: &str = "ENTRY-HASHES.json";
 
-/// `portable_artifact.REQUIRED_PAYLOADS`.
+/// What every Rust build ships in its `resources` folder (`cargo xtask stage-owner`), at the
+/// paths it runs from: the folder's marker and the records of the two bundled packages, SRD Lite
+/// and Severed Lands. An update without them would leave a copy that cannot start its rules.
+#[cfg(not(feature = "reference-version"))]
+pub const SHIPPED_RESOURCES: [&str; 3] = [
+    "resources/sylvia-gm-resources.json",
+    "resources/rulesets/srd-lite/package-record.json",
+    "resources/campaign-settings/severed-lands/package-record.json",
+];
+/// Test builds only (`reference-version`): the Python reference shipped no `resources` folder.
+#[cfg(feature = "reference-version")]
+pub const SHIPPED_RESOURCES: [&str; 0] = [];
+
+/// The folders a portable copy holds besides its named files. The Rust layout keeps its content
+/// in `resources/` (#615); every path in them still passes [`payload_path`] and the package path
+/// rules (`validate_portable_path`).
+#[cfg(not(feature = "reference-version"))]
+pub const PORTABLE_FOLDERS: [&str; 2] = ["licenses/", "resources/"];
+/// Test builds only (`reference-version`): the Python reference's PyInstaller layout, which the
+/// update vectors were recorded on, had only `licenses/`.
+#[cfg(feature = "reference-version")]
+pub const PORTABLE_FOLDERS: [&str; 1] = ["licenses/"];
+
+/// The bundled packages a portable copy of the Python reference carried at its top level.
+#[cfg(not(feature = "reference-version"))]
+const ROOT_PACKAGES: [&str; 0] = [];
+#[cfg(feature = "reference-version")]
+const ROOT_PACKAGES: [&str; 2] = ["SRD-Lite.sylvia-gm-package", "Severed-Lands.sylvia-gm-package"];
+
+/// `portable_artifact.REQUIRED_PAYLOADS`: the files a complete portable copy has. For the Rust
+/// layout (`cargo xtask build-release windows`): both programs, the portable marker and README,
+/// the licence files at the top and in `licenses/`, the notices, and [`SHIPPED_RESOURCES`]. The
+/// Python reference's layout (the update vectors, `reference-version`) had the two bundled
+/// packages at the top level instead of a `resources` folder.
 pub fn required_payloads() -> Vec<String> {
-    let mut names: Vec<String> = [
-        "Sylvia GM.exe",
-        "sylvia-gm-owner.exe",
-        "sylvia-portable.json",
-        "README-PORTABLE.txt",
-        "SRD-Lite.sylvia-gm-package",
-        "Severed-Lands.sylvia-gm-package",
-    ]
-    .into_iter()
-    .map(str::to_string)
-    .collect();
+    let mut names: Vec<String> =
+        ["Sylvia GM.exe", "sylvia-gm-owner.exe", "sylvia-portable.json", "README-PORTABLE.txt"]
+            .into_iter()
+            .chain(ROOT_PACKAGES)
+            .chain(SHIPPED_RESOURCES)
+            .map(str::to_string)
+            .collect();
     names.extend(LEGAL_FILES.iter().map(|name| name.to_string()));
     names.extend(LEGAL_FILES.iter().map(|name| format!("licenses/{name}")));
     names.extend(
@@ -71,6 +100,16 @@ pub fn required_payloads() -> Vec<String> {
             .map(str::to_string),
     );
     names
+}
+
+/// Whether a portable copy may hold this path: one of [`required_payloads`] or the portable
+/// metadata, or a path in one of the [`PORTABLE_FOLDERS`]. A release's manifest and the live
+/// copy's own inventory both follow it, so an update never installs a copy the next update
+/// would refuse.
+pub fn portable_payload_allowed(name: &str) -> bool {
+    [ENTRY_MANIFEST, "BUILD-IDENTITY.json", "SOURCE-INPUTS.json"].contains(&name)
+        || required_payloads().iter().any(|known| known == name)
+        || PORTABLE_FOLDERS.iter().any(|folder| name.starts_with(folder))
 }
 
 fn invalid_version() -> CodedError {
@@ -527,6 +566,13 @@ fn parse(raw: &[u8], context: Context<'_>, current_recovery: bool) -> CodedResul
             _ => return Err(update_error("invalid_metadata", "The application file inventory is invalid.")),
         };
         let name = payload_path(&row["path"])?;
+        // Not in the Python reference, which checked this only on the live copy (#615).
+        if cfg!(not(feature = "reference-version"))
+            && context.distribution == "portable"
+            && !portable_payload_allowed(&name)
+        {
+            return Err(update_error("unsafe_payload", "The update contains an unexpected portable path."));
+        }
         let folded = name.to_ascii_lowercase();
         if names.contains(&folded) {
             return Err(update_error("unsafe_payload", "The update contains duplicate application paths."));
@@ -553,6 +599,8 @@ fn parse(raw: &[u8], context: Context<'_>, current_recovery: bool) -> CodedResul
                 .into_iter()
                 .map(str::to_string),
         );
+        // The installer puts the same resources folder beside the programs.
+        names.extend(SHIPPED_RESOURCES.iter().map(|name| name.to_string()));
         names
     };
     if !required.iter().all(|name| names.contains(&name.to_ascii_lowercase())) {
