@@ -352089,8 +352089,57 @@ tools:
           error: Starting coordinate combat needs one combat_scenes entry or a saved scene.
       on_false:
       - set:
-          field: _reentry_requested
+          field: _reentry_shape_scene
           value: scenes[0]
+      - set:
+          field: _reentry_shape_geometry
+          value: []
+      - set:
+          field: _reentry_shape_geometry_defaults
+          value:
+            occupies_cells: true
+            metadata: {}
+      - set:
+          field: _reentry_shape_rows
+          value: _reentry_shape_scene.geometry
+      - for_each:
+          collection: _reentry_shape_rows
+          as: _reentry_shape_item
+          do:
+          - set:
+              field: _reentry_shape_filled
+              value: merge(_reentry_shape_geometry_defaults, _reentry_shape_item)
+          - list_push:
+              list: _reentry_shape_geometry
+              value: _reentry_shape_filled
+      - set:
+          field: _reentry_shape_zones
+          value: []
+      - set:
+          field: _reentry_shape_zone_defaults
+          value:
+            metadata: {}
+      - set:
+          field: _reentry_shape_rows
+          value: _reentry_shape_scene.zones
+      - for_each:
+          collection: _reentry_shape_rows
+          as: _reentry_shape_item
+          do:
+          - set:
+              field: _reentry_shape_filled
+              value: merge(_reentry_shape_zone_defaults, _reentry_shape_item)
+          - list_push:
+              list: _reentry_shape_zones
+              value: _reentry_shape_filled
+      - set:
+          field: _reentry_shape_changes
+          value:
+            geometry: _reentry_shape_geometry
+            zones: _reentry_shape_zones
+      - set:
+          field: _reentry_requested
+          value: merge(_reentry_shape_scene, _reentry_shape_changes)
       - set:
           field: lasting_state.lite_combat_scene_admission
           value: _reentry_requested
@@ -370950,6 +370999,287 @@ parameter_declarations:
     max_items: 1
     items:
       type: object
+      additionalProperties: false
+      required:
+      - format
+      - map
+      - geometry
+      - entities
+      - zones
+      - terrain
+      properties:
+        format:
+          type: integer
+          enum:
+          - 1
+        map:
+          type: object
+          additionalProperties: false
+          required:
+          - id
+          - revision
+          - bounds
+          - grid
+          - layers
+          properties:
+            id:
+              type: string
+            revision:
+              type: integer
+              minimum: 0
+            bounds:
+              type: object
+              additionalProperties: false
+              required:
+              - min
+              - max
+              properties:
+                min:
+                  type: array
+                  items:
+                    type: number
+                max:
+                  type: array
+                  items:
+                    type: number
+            grid:
+              type: object
+              additionalProperties: false
+              required:
+              - cell_size
+              - unit
+              - origin
+              properties:
+                cell_size:
+                  type: number
+                unit:
+                  type: string
+                  enum:
+                  - ft
+                origin:
+                  type: array
+                  items:
+                    type: number
+            layers:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                - id
+                - min_elevation
+                - max_elevation
+                properties:
+                  id:
+                    type: string
+                  min_elevation:
+                    type: number
+                  max_elevation:
+                    type: number
+        geometry:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - map_id
+            - volume
+            - active
+            - movement
+            - visibility
+            - destroyed
+            properties:
+              id:
+                type: string
+              map_id:
+                type: string
+              volume:
+                type: object
+                additionalProperties: false
+                required:
+                - kind
+                - min
+                - max
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                    - box
+                  min:
+                    type: array
+                    items:
+                      type: number
+                  max:
+                    type: array
+                    items:
+                      type: number
+              active:
+                type: boolean
+              movement:
+                type: string
+                enum:
+                - passable
+                - blocking
+              occupies_cells:
+                type: boolean
+              visibility:
+                type: string
+                enum:
+                - clear
+                - opaque
+              metadata:
+                type: object
+              destroyed:
+                type: object
+                additionalProperties: false
+                required:
+                - active
+                - movement
+                - visibility
+                properties:
+                  active:
+                    type: boolean
+                  movement:
+                    type: string
+                    enum:
+                    - passable
+                    - blocking
+                  visibility:
+                    type: string
+                    enum:
+                    - clear
+                    - opaque
+        entities:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - map_id
+            - position
+            - footprint
+            - height
+            - facing
+            - active
+            - movement
+            - visibility
+            - metadata
+            properties:
+              id:
+                type: string
+              map_id:
+                type: string
+              position:
+                type: array
+                items:
+                  type: number
+              footprint:
+                type: object
+                additionalProperties: false
+                required:
+                - kind
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                    - box
+                    - circle
+                  half_extents:
+                    type: array
+                    items:
+                      type: number
+                  radius:
+                    type: number
+              height:
+                type: number
+              facing:
+                type: array
+                items:
+                  type: number
+              active:
+                type: boolean
+              movement:
+                type: string
+                enum:
+                - passable
+                - blocking
+              visibility:
+                type: string
+                enum:
+                - clear
+                - opaque
+              metadata:
+                type: object
+        zones:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - map_id
+            - shape
+            properties:
+              id:
+                type: string
+              map_id:
+                type: string
+              shape:
+                type: object
+                additionalProperties: false
+                required:
+                - kind
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                    - box
+                    - cylinder
+                  min:
+                    type: array
+                    items:
+                      type: number
+                  max:
+                    type: array
+                    items:
+                      type: number
+                  center:
+                    type: array
+                    items:
+                      type: number
+                  radius:
+                    type: number
+                  height:
+                    type: number
+              metadata:
+                type: object
+        terrain:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - cell
+            - layer_id
+            - cost
+            properties:
+              cell:
+                type: array
+                items:
+                  type: integer
+                  minimum: 0
+              layer_id:
+                type: string
+              cost:
+                type: number
+    description: 'One spatial scene, format 1. Geometry entries are walls, doors and other blockers:
+      volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and
+      visibility after destruction. occupies_cells (default true) and metadata (default {}) may be
+      left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height);
+      zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind:
+      circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.'
   param_body_a9b6a6723d314fb4:
     name: body
     type: array

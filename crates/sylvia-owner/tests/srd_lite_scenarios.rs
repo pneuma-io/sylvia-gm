@@ -141,6 +141,10 @@ fn trace(directory: &Path) -> Vec<String> {
             "PENDING actions={} stack={} movement={}",
             state["pending_srd_actions"], state["pending_srd_action_stack"], state["pending_srd_movement"]
         ));
+        lines.push(format!(
+            "SCENE geometry={} zones={}",
+            state["spatial_scene"]["geometry"], state["spatial_scene"]["zones"]
+        ));
     }
     if let Ok(entities) = connection.query_row(
         "SELECT value_json FROM campaign_state WHERE state_key = 'entities'",
@@ -364,6 +368,101 @@ fn a_creature_without_prepared_saves_uses_its_ability_modifiers() {
                 {"kind": "narration", "text": "Sleep drifts over the wolf."}
             ],
             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"}]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wall as the GM wrote it in the 0.4.1 release fight: no `occupies_cells`, no `metadata`.
+fn yard_wall(id: &str, min: [f64; 3], max: [f64; 3]) -> J {
+    json!({"id": id, "map_id": "field", "active": true, "movement": "blocking", "visibility": "opaque",
+           "volume": {"kind": "box", "min": min, "max": max},
+           "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+}
+
+fn walled_fight(geometry: Vec<J>, zones: Vec<J>) -> J {
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 0.0], "beast")]);
+    scene["geometry"] = J::Array(geometry);
+    scene["zones"] = J::Array(zones);
+    tool(
+        "start_combat_encounter_entities",
+        json!({
+        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+        "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+    )
+}
+
+/// #276: walls (and a zone) without `occupies_cells` and `metadata` start the fight. Before
+/// 0.3.30 the scene failed deep inside `spatial_query` ("Spatial object uses a closed schema at
+/// $.geometry[0]") and the GM got the generic `tool_execution_failed`. The package now fills
+/// `occupies_cells` (the engine's own default, true) and `metadata` ({}) before the scene is
+/// admitted.
+#[test]
+fn walls_without_occupies_cells_or_metadata_start_the_fight() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let zone = json!({"id": "yard-puddle", "map_id": "field",
+                      "shape": {"kind": "cylinder", "center": [10, 10, 0], "radius": 5, "height": 1}});
+    let scenario = json!({
+        "id": "walls-start-the-fight",
+        "description": "The GM starts a fight in a yard with two walls written without defaults.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I keep my guard up against the wolf.",
+            "replies": [
+                wolf(),
+                walled_fight(vec![yard_wall("yard-facade-west", [0.0, 14.0, 0.0], [10.0, 15.0, 12.0]),
+                                  yard_wall("yard-facade-east", [40.0, 14.0, 0.0], [50.0, 15.0, 12.0])],
+                             vec![zone]),
+                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                {"kind": "narration", "text": "Neri keeps her guard up between the walls."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": ["sylvia.srd-lite.bg3.state", "spatial_scene", "geometry", 0, "id"], "equals": "yard-facade-west"},
+                {"subject": "state", "path": ["sylvia.srd-lite.bg3.state", "spatial_scene", "geometry", 0, "occupies_cells"], "equals": true},
+                {"subject": "state", "path": ["sylvia.srd-lite.bg3.state", "spatial_scene", "geometry", 1, "metadata"], "equals": {}},
+                {"subject": "state", "path": ["sylvia.srd-lite.bg3.state", "spatial_scene", "zones", 0, "metadata"], "equals": {}}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #276: a wall without its volume is refused before initiative (the scripted dice allow no
+/// roll), and the refusal names the field instead of the generic `tool_execution_failed`: the
+/// typed `combat_scenes` schema lets the host's input check name the path.
+#[test]
+fn a_wall_without_its_volume_is_refused_before_initiative() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut wall = yard_wall("yard-facade-west", [0.0, 14.0, 0.0], [10.0, 15.0, 12.0]);
+    wall.as_object_mut().unwrap().remove("volume");
+    let scenario = json!({
+        "id": "wall-without-volume",
+        "description": "The GM starts a fight with a wall that has no volume.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I keep my guard up against the wolf.",
+            "replies": [
+                wolf(),
+                walled_fight(vec![wall], vec![]),
+                {"kind": "narration", "text": "The yard holds its breath."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [1, "result", "code"], "equals": "mechanics_validation_failed"},
+                {"subject": "tool_results", "path": [1, "result", "validation", "field_paths"],
+                 "equals": ["combat_scenes[0].geometry[0].volume"]}
+            ]
         }]
     });
     let result = play(scenario);

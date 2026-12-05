@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "8fa3c053c51fb593543fb27e9db7825815a2ab388a4023446d96ad7977271c3d",
+  "content_sha256": "52f0fccdc95a0d12572accccc80c08f692ca565d2a8849b8d095119b79d61564",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14593111,
+      "bytes": 14602383,
       "path": "runtime/ruleset.yaml",
-      "sha256": "f9dc72ee329a82897a5e20923bca25c8e441df3569ea334da0f6a6b6b86dd9eb"
+      "sha256": "3f43d6eb828d67ba2bda6e8104432221770e985ee030e13d3fc80be1d49140ad"
     },
     {
       "bytes": 59661,
@@ -49360,7 +49360,397 @@
         "additionalProperties": false,
         "properties": {
           "combat_scenes": {
+            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
             "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entities": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "facing": {
+                        "items": {
+                          "type": "number"
+                        },
+                        "type": "array"
+                      },
+                      "footprint": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "half_extents": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "kind": {
+                            "enum": [
+                              "box",
+                              "circle"
+                            ],
+                            "type": "string"
+                          },
+                          "radius": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      "height": {
+                        "type": "number"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "map_id": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object"
+                      },
+                      "movement": {
+                        "enum": [
+                          "passable",
+                          "blocking"
+                        ],
+                        "type": "string"
+                      },
+                      "position": {
+                        "items": {
+                          "type": "number"
+                        },
+                        "type": "array"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "clear",
+                          "opaque"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "map_id",
+                      "position",
+                      "footprint",
+                      "height",
+                      "facing",
+                      "active",
+                      "movement",
+                      "visibility",
+                      "metadata"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "format": {
+                  "enum": [
+                    1
+                  ],
+                  "type": "integer"
+                },
+                "geometry": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "destroyed": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "movement": {
+                            "enum": [
+                              "passable",
+                              "blocking"
+                            ],
+                            "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "clear",
+                              "opaque"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "active",
+                          "movement",
+                          "visibility"
+                        ],
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "map_id": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object"
+                      },
+                      "movement": {
+                        "enum": [
+                          "passable",
+                          "blocking"
+                        ],
+                        "type": "string"
+                      },
+                      "occupies_cells": {
+                        "type": "boolean"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "clear",
+                          "opaque"
+                        ],
+                        "type": "string"
+                      },
+                      "volume": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "box"
+                            ],
+                            "type": "string"
+                          },
+                          "max": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "min": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "min",
+                          "max"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "map_id",
+                      "volume",
+                      "active",
+                      "movement",
+                      "visibility",
+                      "destroyed"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "map": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bounds": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "max": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
+                        },
+                        "min": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "type": "object"
+                    },
+                    "grid": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cell_size": {
+                          "type": "number"
+                        },
+                        "origin": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
+                        },
+                        "unit": {
+                          "enum": [
+                            "ft"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cell_size",
+                        "unit",
+                        "origin"
+                      ],
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "layers": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "max_elevation": {
+                            "type": "number"
+                          },
+                          "min_elevation": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "min_elevation",
+                          "max_elevation"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "revision": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revision",
+                    "bounds",
+                    "grid",
+                    "layers"
+                  ],
+                  "type": "object"
+                },
+                "terrain": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "cell": {
+                        "items": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "cost": {
+                        "type": "number"
+                      },
+                      "layer_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cell",
+                      "layer_id",
+                      "cost"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "zones": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "map_id": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object"
+                      },
+                      "shape": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "center": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "height": {
+                            "type": "number"
+                          },
+                          "kind": {
+                            "enum": [
+                              "box",
+                              "cylinder"
+                            ],
+                            "type": "string"
+                          },
+                          "max": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "min": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "radius": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "map_id",
+                      "shape"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "format",
+                "map",
+                "geometry",
+                "entities",
+                "zones",
+                "terrain"
+              ],
               "type": "object"
             },
             "maxItems": 1,
@@ -49441,7 +49831,397 @@
         "additionalProperties": false,
         "properties": {
           "combat_scenes": {
+            "description": "One spatial scene, format 1. Geometry entries are walls, doors and other blockers: volume is a box {kind: box, min [x,y,z], max [x,y,z]}; destroyed gives active, movement and visibility after destruction. occupies_cells (default true) and metadata (default {}) may be left out. Zone shapes are a box (min, max) or an upright cylinder (center [x,y,z], radius, height); zone metadata defaults to {}. A creature footprint is {kind: box, half_extents [x,y]} or {kind: circle, radius}. Terrain entries give a grid cell [x,y], a map layer_id and a movement cost.",
             "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entities": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "facing": {
+                        "items": {
+                          "type": "number"
+                        },
+                        "type": "array"
+                      },
+                      "footprint": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "half_extents": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "kind": {
+                            "enum": [
+                              "box",
+                              "circle"
+                            ],
+                            "type": "string"
+                          },
+                          "radius": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      "height": {
+                        "type": "number"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "map_id": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object"
+                      },
+                      "movement": {
+                        "enum": [
+                          "passable",
+                          "blocking"
+                        ],
+                        "type": "string"
+                      },
+                      "position": {
+                        "items": {
+                          "type": "number"
+                        },
+                        "type": "array"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "clear",
+                          "opaque"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "map_id",
+                      "position",
+                      "footprint",
+                      "height",
+                      "facing",
+                      "active",
+                      "movement",
+                      "visibility",
+                      "metadata"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "format": {
+                  "enum": [
+                    1
+                  ],
+                  "type": "integer"
+                },
+                "geometry": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "destroyed": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "movement": {
+                            "enum": [
+                              "passable",
+                              "blocking"
+                            ],
+                            "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "clear",
+                              "opaque"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "active",
+                          "movement",
+                          "visibility"
+                        ],
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "map_id": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object"
+                      },
+                      "movement": {
+                        "enum": [
+                          "passable",
+                          "blocking"
+                        ],
+                        "type": "string"
+                      },
+                      "occupies_cells": {
+                        "type": "boolean"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "clear",
+                          "opaque"
+                        ],
+                        "type": "string"
+                      },
+                      "volume": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "box"
+                            ],
+                            "type": "string"
+                          },
+                          "max": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "min": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "min",
+                          "max"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "map_id",
+                      "volume",
+                      "active",
+                      "movement",
+                      "visibility",
+                      "destroyed"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "map": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bounds": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "max": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
+                        },
+                        "min": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "type": "object"
+                    },
+                    "grid": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cell_size": {
+                          "type": "number"
+                        },
+                        "origin": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "type": "array"
+                        },
+                        "unit": {
+                          "enum": [
+                            "ft"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cell_size",
+                        "unit",
+                        "origin"
+                      ],
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "layers": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "max_elevation": {
+                            "type": "number"
+                          },
+                          "min_elevation": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "min_elevation",
+                          "max_elevation"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "revision": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revision",
+                    "bounds",
+                    "grid",
+                    "layers"
+                  ],
+                  "type": "object"
+                },
+                "terrain": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "cell": {
+                        "items": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "type": "array"
+                      },
+                      "cost": {
+                        "type": "number"
+                      },
+                      "layer_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cell",
+                      "layer_id",
+                      "cost"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "zones": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "map_id": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object"
+                      },
+                      "shape": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "center": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "height": {
+                            "type": "number"
+                          },
+                          "kind": {
+                            "enum": [
+                              "box",
+                              "cylinder"
+                            ],
+                            "type": "string"
+                          },
+                          "max": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "min": {
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          },
+                          "radius": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "map_id",
+                      "shape"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "format",
+                "map",
+                "geometry",
+                "entities",
+                "zones",
+                "terrain"
+              ],
               "type": "object"
             },
             "maxItems": 1,
