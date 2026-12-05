@@ -90,6 +90,12 @@ rand_mt = { version = "6.1.0", default-features = false }
 # its events feed `sylvia_base::pyyaml`'s composer, so the bounded loaders check the node graph
 # before any alias expands. MIT.
 libyaml-safer = "=0.3.0"
+# Text: Unicode full case folding for case-insensitive matching (`sylvia_base::pystr::casefold`),
+# and identifier characters (XID_Start/XID_Continue) for names. Both on their own Unicode tables.
+caseless = "0.2.2"
+unicode-ident = "1"
+# Base64 (`sylvia_base::pybase64`): credential envelopes, package uploads, card metadata.
+base64 = "0.22"
 # AES-256-GCM for the Linux saved-credential key file (`config/_credential_protection.py`,
 # Python's `cryptography` AESGCM). RustCrypto, pure Rust.
 aes-gcm = "0.10"

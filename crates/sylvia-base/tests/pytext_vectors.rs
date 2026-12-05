@@ -1,10 +1,9 @@
-//! Compare `pyjson::loads_bytes`, `pyre` templates, `pystr::splitlines` and
-//! `pystr::isidentifier` with the frozen Python.
-//!
-//! Regenerate with `tests/vectors/generate_pytext_vectors.py` (needs the snapshot's Python).
+//! `json::loads_bytes`, `pystr::splitlines` and `pystr::isidentifier` against what 0.4.1 gave,
+//! recorded from its Python. (Its replacement-template cases went with Python's `re` templates in
+//! #629: a Plan title is now inserted as written.)
 
 use serde_json::json;
-use sylvia_base::{pyjson, pyre, pystr, Json};
+use sylvia_base::{pyjson, pystr, Json};
 
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/pytext_vectors.json")).expect("vector file is valid JSON")
@@ -64,24 +63,6 @@ fn loads_bytes_matches_python() {
         };
         if !agrees {
             failures.push(format!("{}: python {}, rust {result:?}", case["data"], case["outcome"]));
-        }
-    }
-    report(&failures, cases.len());
-}
-
-#[test]
-fn templates_match_python() {
-    let vectors = vectors();
-    let cases = vectors["templates"].as_array().unwrap();
-    let mut failures = Vec::new();
-    for case in cases {
-        let template = case["template"].as_str().unwrap();
-        let actual = match pyre::parse_template(template, 0) {
-            Ok(pieces) => json!(["ok", pyre::expand(&pieces, &["x"])]),
-            Err(error) => json!([error.class, error.message]),
-        };
-        if actual != case["outcome"] {
-            failures.push(format!("{template:?}: python {}, rust {actual}", case["outcome"]));
         }
     }
     report(&failures, cases.len());

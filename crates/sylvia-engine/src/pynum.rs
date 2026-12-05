@@ -1,19 +1,18 @@
-//! Python `int`/`float` arithmetic over JSON numbers, and the builtin `sum()`.
+//! Integer and float arithmetic over JSON numbers, and Sylvia's `sum()` (Ruleset expressions and
+//! weighted table rolls).
 //!
-//! `sum()` in CPython 3.12 (`Python/bltinmodule.c`, `builtin_sum_impl`) has three phases: an
-//! integer fast path, a float fast path that uses Neumaier's compensated summation for floats
-//! (and adds integers that fit a C `long` plainly), and a generic phase of ordinary `+` once an
-//! item leaves a fast path. A float sum therefore depends on where its items fall, and so on
-//! the size of C `long`: 64 bits on Linux and macOS, 32 bits on Windows. This module follows
-//! CPython on each platform.
+//! The sum has three phases: exact integers while every item is an integer within 64 bits; then,
+//! once a float arrives, Neumaier's compensated summation of the floats, with each integer within
+//! 64 bits added to it plainly; then ordinary `+` once an item leaves those paths (an integer
+//! beyond 64 bits). It is the same on every platform. 0.4.1 used CPython's `sum()`, whose float
+//! path depends on the size of C `long` (32 bits on Windows, 64 on Linux), so a few float sums
+//! differed between them; Sylvia now gives Linux's result everywhere
+//! (`docs/rust-port/differences.md`, "Text and numbers").
 
 use crate::pyerror::{PyError, PyResult};
 use sylvia_base::Json;
 
-/// `LONG_MAX` of the platform's C compiler, which CPython's fast paths test against.
-#[cfg(windows)]
-const C_LONG_MAX: i128 = i32::MAX as i128;
-#[cfg(not(windows))]
+/// The largest integer the fast paths add: 64 bits on every platform.
 const C_LONG_MAX: i128 = i64::MAX as i128;
 const C_LONG_MIN: i128 = -C_LONG_MAX - 1;
 /// `_PyLong_IsCompact`: one 30-bit digit, read without the `long` conversion.
@@ -226,6 +225,17 @@ mod tests {
         // Plain addition gives 0.9999999999999999; CPython 3.12 gives 1.0.
         let tenths: Vec<Json> = (0..10).map(|_| json!(0.1)).collect();
         assert_eq!(py_sum(&tenths).unwrap(), PyNumber::Float(1.0));
+    }
+
+    /// The case 0.4.1 split by platform: an integer above 32 bits in a compensated float sum. It
+    /// stays on the compensated path everywhere now, so the lost 1.0 is kept, on Windows as on
+    /// Linux (0.4.1 on Windows left the path there and gave 3000000000.0).
+    #[test]
+    fn a_float_sum_is_the_same_on_every_platform() {
+        let items = [json!(1e16), json!(1.0), json!(3_000_000_000_i64), json!(-1e16)];
+        assert_eq!(py_sum(&items).unwrap(), PyNumber::Float(3_000_000_001.0));
+        let numbers = [1e16, 1.0, -1e16].map(PyNumber::Float);
+        assert_eq!(py_sum_numbers(numbers), PyNumber::Float(1.0));
     }
 
     #[test]

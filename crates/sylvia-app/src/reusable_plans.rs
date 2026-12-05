@@ -760,7 +760,9 @@ mod tests {
     use serde_json::json;
     use sylvia_base::pyjson;
 
-    /// `_strip_section` and the retitling `re.sub` on the generator's random renderings.
+    /// `_strip_section` and retitling on the generator's random renderings. A title with a
+    /// backslash is inserted as written since #629 (`docs/rust-port/differences.md`, "Text and
+    /// numbers"); 0.4.1 read it as a `re.sub` template (escapes, group references, errors).
     #[test]
     fn text_helpers_match_python() {
         let vectors = pyjson::loads(include_str!("../tests/vectors/reusable_plan_vectors.json")).unwrap();
@@ -776,6 +778,19 @@ mod tests {
                 Ok(text) => json!(["ok", text]),
                 Err(error) => json!([error.python_class(), error.message()]),
             };
+            let title = case["title"].as_str().unwrap();
+            if title.contains('\\') {
+                let as_written = format!("# {title}");
+                let kept = retitled[0] == "ok"
+                    && (retitled[1].as_str().unwrap().contains(&as_written)
+                        || !markdown.lines().any(|line| line.starts_with("# ")));
+                if !kept {
+                    failures.push(format!(
+                        "retitle {markdown:?} with {title:?}: not as written, rust {retitled}"
+                    ));
+                }
+                continue;
+            }
             if retitled != case["retitled"] {
                 failures.push(format!("retitle {markdown:?}: python {}, rust {retitled}", case["retitled"]));
             }
