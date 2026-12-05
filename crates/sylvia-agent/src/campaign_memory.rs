@@ -35,7 +35,7 @@ fn revision(record: &JsonMap) -> i64 {
 }
 
 /// `str(value)` for a JSON value.
-fn py_str(value: &Json) -> String {
+fn python_text(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
         other => pystr::repr_json(other),
@@ -44,7 +44,7 @@ fn py_str(value: &Json) -> String {
 
 /// `record.get(key, default)` as `str`.
 fn text_or(record: &JsonMap, key: &str, default: &Json) -> String {
-    py_str(record.get(key).unwrap_or(default))
+    python_text(record.get(key).unwrap_or(default))
 }
 
 /// `zip_longest(*groups)` flattened, skipping the fill values.
@@ -68,7 +68,7 @@ pub fn select_with(
             let record_id_or_index = item.get("record_id").cloned().unwrap_or_else(|| index_json.clone());
             let mut result = JsonMap::new();
             result.insert("source".into(), "campaign_state".into());
-            result.insert("path".into(), py_str(&record_id_or_index).into());
+            result.insert("path".into(), python_text(&record_id_or_index).into());
             result.insert("label".into(), text_or(item, "name", &record_id_or_index).into());
             result.insert("kind".into(), if is_entity(item) { "entity" } else { "fact" }.into());
             result.insert("index".into(), index_json);

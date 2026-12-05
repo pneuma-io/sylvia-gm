@@ -15,52 +15,44 @@ use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_eq, py_iter, py_require_hashable, py_str, py_truthy, py_type_name};
+use sylvia_domain::json_read::{json_type, python_text, same_value};
 
-/// `isinstance(value, int)`: an integer or a boolean.
+/// Whether a journal value is an integer.
 fn is_int(value: &Json) -> bool {
-    matches!(value, Json::Bool(_)) || value.as_i64().is_some() || value.as_u64().is_some()
+    value.as_i64().is_some()
 }
 
-/// `int(value)`: a boolean or integer as itself, a float truncated, a string parsed; anything
-/// else is Python's `TypeError`.
-pub fn py_int(value: &Json) -> DomainResult<i64> {
-    match value {
-        Json::Bool(flag) => Ok(i64::from(*flag)),
-        Json::Number(number) => {
-            if let Some(integer) = number.as_i64() {
-                return Ok(integer);
-            }
-            let float = number.as_f64().unwrap_or(f64::NAN);
-            if float.is_finite() && float.abs() < 9.2e18 {
-                Ok(float.trunc() as i64)
-            } else {
-                Err(DomainError::uncaught("OverflowError", "cannot convert float to integer"))
-            }
-        }
-        Json::String(text) => sylvia_base::pystr::parse_int(text)
-            .map_err(|error| DomainError::uncaught("ValueError", error.to_string())),
-        other => Err(DomainError::type_error(format!(
-            "int() argument must be a string, a bytes-like object or a real number, not '{}'",
-            match other {
-                Json::Null => "NoneType",
-                other => py_type_name(other),
-            }
-        ))),
-    }
+/// A journal integer (a generation, a count, a boundary). Sylvia writes integers; any other value
+/// is a damaged journal, an internal fault (`differences.md` VA1). Python's `int()` also took a
+/// boolean, a float or numeric text.
+pub fn journal_int(value: &Json) -> DomainResult<i64> {
+    value
+        .as_i64()
+        .ok_or_else(|| DomainError::type_error(format!("JSON {} is not an integer", json_type(value))))
 }
 
-/// `int(value or 0)`.
+/// A count that may be absent: absent or `null` is zero.
 fn int_or_zero(value: Option<&Json>) -> DomainResult<i64> {
     match value {
-        Some(value) if py_truthy(value) => py_int(value),
-        _ => Ok(0),
+        None | Some(Json::Null) => Ok(0),
+        Some(value) => journal_int(value),
     }
+}
+
+/// A journal head: text; an absent or non-text head matches no chain.
+fn head_text(value: Option<&Json>) -> String {
+    value.and_then(Json::as_str).unwrap_or_default().to_owned()
+}
+
+/// Whether a saved hash is set: non-empty text.
+fn has_text(value: &&Json) -> bool {
+    value.as_str().is_some_and(|text| !text.is_empty())
 }
 
 /// `_genesis(epoch, generation)`: the chain's first head.
 pub fn genesis(epoch: &str, generation: &Json) -> String {
-    sha(&format!("{JOURNAL_KIND}/v{JOURNAL_VERSION}|{epoch}|{}", py_str(generation)))
+    // The chain's hash is over the text it has always used for the generation (VA2).
+    sha(&format!("{JOURNAL_KIND}/v{JOURNAL_VERSION}|{epoch}|{}", python_text(generation)))
 }
 
 /// `_chain(head, entries)`: the head after appending `entries`, one link each.
@@ -83,7 +75,6 @@ pub fn valid_entry(entry: &Json) -> DomainResult<bool> {
         return Ok(false);
     }
     let class = entry.get("c").unwrap_or(&Json::Null);
-    py_require_hashable(class)?;
     Ok(class.as_str().is_some_and(|class| {
         ["conversation", "latest", "event", "state", TOOL_CHANGE_CLASS].contains(&class)
     }))
@@ -148,11 +139,11 @@ impl JournalState {
     }
 }
 
-/// `max(values)` of Python `int`s (integers and booleans): the first of equal maxima is kept.
-fn py_max(values: &[Json]) -> DomainResult<Option<Json>> {
+/// The greatest of journal integers; the first of equal maxima is kept.
+fn max_int(values: &[Json]) -> DomainResult<Option<Json>> {
     let mut best: Option<(i64, &Json)> = None;
     for value in values {
-        let number = py_int(value)?;
+        let number = journal_int(value)?;
         if best.is_none_or(|(best, _)| number > best) {
             best = Some((number, value));
         }
@@ -162,7 +153,7 @@ fn py_max(values: &[Json]) -> DomainResult<Option<Json>> {
 
 /// `latest + 1`.
 fn plus_one(value: &Json) -> DomainResult<Json> {
-    Ok(Json::from(py_int(value)? + 1))
+    Ok(Json::from(journal_int(value)? + 1))
 }
 
 /// What [`saved_tip`] answers: the newest saved record's generation, journal length and head.
@@ -188,20 +179,16 @@ pub fn saved_tip(records: &[Json], epoch: &str) -> DomainResult<Option<SavedTip>
     }
     let mut latest = i64::MIN;
     for row in &rows {
-        latest = latest.max(py_int(&row["generation"])?);
+        latest = latest.max(journal_int(&row["generation"])?);
     }
-    let last = rows
-        .iter()
-        .rev()
-        .find(|row| py_eq(&row["generation"], &Json::from(latest)))
-        .expect("the maximum is one of the rows");
+    let last =
+        rows.iter().rev().find(|row| row["generation"] == latest).expect("the maximum is one of the rows");
     let entries = match last.get("entries") {
         Some(Json::Array(items)) => items.len() as i64,
-        Some(Json::String(text)) => sylvia_base::pystr::len(text) as i64,
         _ => 0,
     };
     let count = int_or_zero(last.get("base_count"))? + entries;
-    Ok(Some(SavedTip { generation: latest, count, head: py_str(last.get("head").unwrap_or(&Json::Null)) }))
+    Ok(Some(SavedTip { generation: latest, count, head: head_text(last.get("head")) }))
 }
 
 /// `load_journal(records, epoch=..., context_owner=..., seal=...)`: the epoch's latest
@@ -218,16 +205,16 @@ pub fn load_journal(
         .iter()
         .filter(|record| saved(record, JOURNAL_KIND))
         .filter_map(Json::as_object)
-        .filter(|record| record.get("epoch").is_some_and(|value| py_eq(value, &epoch_json)))
+        .filter(|record| record.get("epoch").is_some_and(|value| value == &epoch_json))
         .collect();
     if rows.is_empty() {
         return Ok((JournalState::fresh(epoch, Json::from(0)), None));
     }
     let generations: Vec<Json> =
         rows.iter().filter_map(|row| row.get("generation")).filter(|value| is_int(value)).cloned().collect();
-    let latest = py_max(&generations)?.unwrap_or_else(|| Json::from(0));
+    let latest = max_int(&generations)?.unwrap_or_else(|| Json::from(0));
     let chain_rows: Vec<&&JsonMap> =
-        rows.iter().filter(|row| py_eq(row.get("generation").unwrap_or(&Json::Null), &latest)).collect();
+        rows.iter().filter(|row| row.get("generation").unwrap_or(&Json::Null) == &latest).collect();
     let mut state = JournalState::fresh(epoch, latest.clone());
     let mut valid = !chain_rows.is_empty() && generations.len() == rows.len();
     if valid {
@@ -236,14 +223,11 @@ pub fn load_journal(
                 Some(Json::Array(entries)) => Some(entries),
                 _ => None,
             };
-            let linked = record
-                .get("version")
-                .is_some_and(|version| py_eq(version, &Json::from(JOURNAL_VERSION)))
-                && context_owner
-                    .is_none_or(|owner| py_eq(record.get("context_owner").unwrap_or(&Json::Null), owner))
-                && record
-                    .get("base_count")
-                    .is_some_and(|count| py_eq(count, &Json::from(state.entries.len())))
+            let linked = record.get("version").is_some_and(|version| version == &Json::from(JOURNAL_VERSION))
+                && context_owner.is_none_or(|owner| {
+                    same_value(record.get("context_owner").unwrap_or(&Json::Null), owner)
+                })
+                && record.get("base_count").is_some_and(|count| count == &Json::from(state.entries.len()))
                 && record.get("previous_head").is_some_and(|head| head.as_str() == Some(state.head.as_str()))
                 && match entries {
                     Some(entries) => all_valid(entries)?,
@@ -257,7 +241,7 @@ pub fn load_journal(
                 break;
             };
             state.entries.extend(entries.iter().filter_map(Json::as_object).cloned());
-            state.head = py_str(&record["head"]);
+            state.head = head_text(record.get("head"));
             state.heads.insert(state.entries.len(), state.head.clone());
             state.keyframe_bytes = match record.get("keyframe_bytes") {
                 Some(value) => int_or_zero(Some(value))?,
@@ -270,10 +254,10 @@ pub fn load_journal(
             if let Some(floor) = record.get("thinking_floor").and_then(Json::as_i64) {
                 state.thinking_floor = state.thinking_floor.max(floor);
             }
-            if let Some(prefix) = record.get("prefix_sha256").filter(|value| py_truthy(value)) {
+            if let Some(prefix) = record.get("prefix_sha256").filter(has_text) {
                 state.last_prefix = Some(prefix.clone());
             }
-            if let Some(toolset) = record.get("toolset_sha256").filter(|value| py_truthy(value)) {
+            if let Some(toolset) = record.get("toolset_sha256").filter(has_text) {
                 state.last_toolset = Some(toolset.clone());
             }
         }
@@ -289,27 +273,25 @@ pub fn load_journal(
         let record = record.as_object().expect("saved evidence is a mapping");
         let field = |key: &str| record.get(key).unwrap_or(&Json::Null);
         let status = field("status");
-        let earlier = py_eq(field("version"), &Json::from(NATIVE_VERSION))
-            && py_eq(field("epoch"), &epoch_json)
-            && py_eq(field("generation"), &state.generation)
-            && context_owner.is_none_or(|owner| py_eq(field("context_owner"), owner))
+        let earlier = field("version") == &Json::from(NATIVE_VERSION)
+            && field("epoch") == &epoch_json
+            && field("generation") == &state.generation
+            && context_owner.is_none_or(|owner| same_value(field("context_owner"), owner))
             && is_int(field("boundary"));
         if !earlier {
             continue;
         }
-        let boundary = py_int(field("boundary"))?;
+        let boundary = journal_int(field("boundary"))?;
         // `state.heads.get(boundary) == record.get("head")`: a missing head on both sides matches.
         let head = usize::try_from(boundary)
             .ok()
             .and_then(|key| state.heads.get(&key))
             .map_or(Json::Null, |head| Json::from(head.as_str()));
-        if !py_eq(&head, field("head")) {
+        if &head != field("head") {
             continue;
         }
-        // `status in NATIVE_STATUSES` hashes the status, so a list or mapping raises here.
-        py_require_hashable(status)?;
         if !status.as_str().is_some_and(|status| NATIVE_STATUSES.contains(&status))
-            || !matches!(field("records"), Json::Array(_) | Json::String(_))
+            || !matches!(field("records"), Json::Array(_))
         {
             continue;
         }
@@ -366,7 +348,7 @@ pub fn native_inputs(state: &JournalState) -> DomainResult<NativeInputs> {
         let inside = usize::try_from(*key).is_ok_and(|key| boundaries.contains(&key));
         if inside && native_status(state, *key) == Some("collected") {
             let listed = match native.get("records") {
-                Some(value) if py_truthy(value) => py_iter(value)?,
+                Some(Json::Array(items)) if !items.is_empty() => items.clone(),
                 _ => Vec::new(),
             };
             records.insert(*key, listed);

@@ -5,7 +5,7 @@
 
 use super::request::contains_serialized_tool_call;
 use super::tools::CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT;
-use crate::argument_contracts::py_str;
+use crate::argument_contracts::python_text;
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::pystr::repr;
@@ -298,7 +298,7 @@ pub fn project_response_blocks(
         safe.insert("kind".into(), field("kind")?);
         safe.insert("text".into(), field("text")?);
         if block.get("kind").and_then(Json::as_str) == Some("npc_dialogue") {
-            let speaker_id = py_str(&field("speaker_id")?);
+            let speaker_id = python_text(&field("speaker_id")?);
             let mut label = names.get(&speaker_id).cloned();
             if label.is_none() && speaker_id == "anonymous" {
                 if let Some(speaker_name) = block.get("speaker_name") {

@@ -3,6 +3,8 @@
 //! the calls real ledger-mode GM requests make, and hand-made cases for the rules they do not
 //! reach.
 
+mod intended;
+
 use serde_json::{json, Value as Json};
 use sylvia_agent::context_ledger::state::{
     apply_state_update, comparable_facts, fact_key, narration_facts_given, parse_state, reconstruct_state,
@@ -119,8 +121,11 @@ fn check(group: &str, minimum: usize) {
             Some(raised) => json!({ "raised": raised }),
             None => json!({ "result": case["result"] }),
         };
-        assert_same_json(&found, &expected, format!("{group} #{index} {function}"));
+        let label = format!("{group} #{index} {function}");
+        let expected = intended::expected(&format!("ledger_state/{group}"), &label, &found, &expected);
+        assert_same_json(&found, &expected, label);
     }
+    intended::assert_all_met(&format!("ledger_state/{group}"));
 }
 
 #[test]

@@ -7,7 +7,7 @@ use crate::native_continuation::attach_chat_metadata;
 use crate::working_context::CHECKPOINT_KIND;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::pyops::{py_eq, py_str, py_truthy};
+use sylvia_domain::json_read::{is_set, python_text};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 
 fn entry(pairs: Vec<(&str, Json)>) -> JsonMap {
@@ -17,7 +17,7 @@ fn entry(pairs: Vec<(&str, Json)>) -> JsonMap {
 /// The optional `provider_response_id` and `native_continuation` an assistant message carries.
 fn response_fields(message: &mut JsonMap, content: &JsonMap) {
     for key in ["provider_response_id", "native_continuation"] {
-        if let Some(value) = content.get(key).filter(|value| py_truthy(value)) {
+        if let Some(value) = content.get(key).filter(|value| is_set(value)) {
             message.insert(key.to_owned(), value.clone());
         }
     }
@@ -94,7 +94,7 @@ pub fn provider_history(
         }
         let content = message.content();
         let kind = content.get("kind").unwrap_or(&Json::Null);
-        let kind_is = |name: &str| py_eq(kind, &text(name));
+        let kind_is = |name: &str| kind == &text(name);
         if frozen_in(kind, &[CHECKPOINT_KIND, "context_compaction_requested", "context_compaction_terminal"])?
         {
             continue;
@@ -106,11 +106,11 @@ pub fn provider_history(
             continue;
         }
         if kind_is("builder_attempt_terminal")
-            && content.get("status").is_some_and(|status| py_eq(status, &text("completed")))
+            && content.get("status").is_some_and(|status| status == &text("completed"))
         {
             continue;
         }
-        let message_text = || Json::from(py_str(content.get("text").unwrap_or(&Json::from(""))));
+        let message_text = || Json::from(python_text(content.get("text").unwrap_or(&Json::from(""))));
         match message.kind() {
             SessionMessageKind::User | SessionMessageKind::Steering => {
                 history.push(entry(vec![("role", text("user")), ("content", message_text())]));
@@ -163,8 +163,8 @@ pub fn provider_history(
                         return Err(rejected("Creation Subflow transcript projection is invalid"));
                     }
                     history.push(entry(vec![
-                        ("role", Json::from(py_str(role))),
-                        ("content", Json::from(py_str(item.get("content").unwrap_or(&Json::from(""))))),
+                        ("role", Json::from(python_text(role))),
+                        ("content", Json::from(python_text(item.get("content").unwrap_or(&Json::from(""))))),
                     ]));
                 }
             }
@@ -203,13 +203,13 @@ pub fn coalesce_builder_responses(history: Vec<JsonMap>) -> Vec<JsonMap> {
     let mut current: Option<usize> = None;
     for message in history {
         let response_id = message.get("provider_response_id").cloned().unwrap_or(Json::Null);
-        if message.get("role").is_some_and(|role| py_eq(role, &Json::from("assistant"))) {
+        if message.get("role").is_some_and(|role| role.as_str() == Some("assistant")) {
             if let Some(index) = current {
-                let same = py_truthy(&response_id)
-                    && grouped[index].get("provider_response_id").is_some_and(|id| py_eq(id, &response_id));
+                let same = is_set(&response_id)
+                    && grouped[index].get("provider_response_id").is_some_and(|id| id == &response_id);
                 if same {
                     let target = &mut grouped[index];
-                    if let Some(calls) = message.get("tool_calls").filter(|calls| py_truthy(calls)) {
+                    if let Some(calls) = message.get("tool_calls").filter(|calls| is_set(calls)) {
                         let mut joined = match target.get("tool_calls") {
                             Some(Json::Array(existing)) => existing.clone(),
                             _ => Vec::new(),
@@ -217,8 +217,7 @@ pub fn coalesce_builder_responses(history: Vec<JsonMap>) -> Vec<JsonMap> {
                         joined.extend(calls.as_array().cloned().unwrap_or_default());
                         target.insert("tool_calls".into(), Json::Array(joined));
                     }
-                    if let Some(Json::String(text)) =
-                        message.get("content").filter(|content| py_truthy(content))
+                    if let Some(Json::String(text)) = message.get("content").filter(|content| is_set(content))
                     {
                         let before = match target.get("content") {
                             Some(Json::String(before)) => before.clone(),
@@ -226,10 +225,8 @@ pub fn coalesce_builder_responses(history: Vec<JsonMap>) -> Vec<JsonMap> {
                         };
                         target.insert("content".into(), Json::from(before + text));
                     }
-                    if let Some(native) =
-                        message.get("native_continuation").filter(|native| py_truthy(native))
-                    {
-                        if !target.get("native_continuation").is_some_and(py_truthy) {
+                    if let Some(native) = message.get("native_continuation").filter(|native| is_set(native)) {
+                        if !target.get("native_continuation").is_some_and(is_set) {
                             target.insert("native_continuation".into(), native.clone());
                         }
                     }
@@ -239,7 +236,7 @@ pub fn coalesce_builder_responses(history: Vec<JsonMap>) -> Vec<JsonMap> {
             grouped.push(message);
             current = Some(grouped.len() - 1);
         } else {
-            let tool = message.get("role").is_some_and(|role| py_eq(role, &Json::from("tool")));
+            let tool = message.get("role").is_some_and(|role| role.as_str() == Some("tool"));
             grouped.push(message);
             if !tool {
                 current = None;
@@ -271,8 +268,8 @@ pub fn builder_native_request(
         let requirement_map = requirement.as_object();
         let matching_origin = match (requirement_map, provider_identity) {
             (Some(requirement), Some((provider, model))) => {
-                requirement.get("provider_id").is_some_and(|id| py_eq(id, &Json::from(provider)))
-                    && requirement.get("model_id").is_some_and(|id| py_eq(id, &Json::from(model)))
+                requirement.get("provider_id").is_some_and(|id| id == &Json::from(provider))
+                    && requirement.get("model_id").is_some_and(|id| id == &Json::from(model))
             }
             _ => false,
         };
@@ -289,7 +286,7 @@ pub fn builder_native_request(
                 })
                 .clone()
         };
-        let is_assistant = message.get("role").is_some_and(|role| py_eq(role, &Json::from("assistant")));
+        let is_assistant = message.get("role").is_some_and(|role| role.as_str() == Some("assistant"));
         if !resend_reasoning {
             message.shift_remove("reasoning_content");
         } else if is_assistant
@@ -313,7 +310,7 @@ pub fn builder_native_request(
         if transport == Some("anthropic_messages")
             && read.is_some()
             && response.is_some()
-            && message.get("tool_calls").is_some_and(py_truthy)
+            && message.get("tool_calls").is_some_and(is_set)
             && !message.contains_key("anthropic_content")
         {
             match retained() {
@@ -324,7 +321,7 @@ pub fn builder_native_request(
                             .iter()
                             .filter_map(Json::as_object)
                             .filter(|block| {
-                                block.get("type").is_some_and(|kind| py_eq(kind, &Json::from("tool_use")))
+                                block.get("type").is_some_and(|kind| kind.as_str() == Some("tool_use"))
                             })
                             .map(|block| block.get("id").cloned().unwrap_or(Json::Null))
                             .collect(),
@@ -336,7 +333,7 @@ pub fn builder_native_request(
                         .flatten()
                         .map(|call| call.get("id").cloned().unwrap_or(Json::Null))
                         .collect();
-                    if ids.len() != saved.len() || ids.iter().zip(&saved).any(|(a, b)| !py_eq(a, b)) {
+                    if ids.len() != saved.len() || ids.iter().zip(&saved).any(|(a, b)| a != b) {
                         return Err(rejected_code(
                             "Saved native Builder continuation does not match this exchange",
                             "provider_native_continuation_mismatch",

@@ -5,6 +5,8 @@
 //! Regenerate with `tests/vectors/generate_builder_foundation_vectors.py` (needs the snapshot's
 //! Python).
 
+mod intended;
+
 use serde_json::json;
 use sylvia_agent::builder::evidence::{
     builder_durable_tool_result, builder_tool_evidence, tool_call_details,
@@ -93,6 +95,7 @@ struct Failures(Vec<String>, usize);
 impl Failures {
     fn check(&mut self, what: impl std::fmt::Display, python: &Json, rust: Json) {
         self.1 += 1;
+        let python = &intended::expected("builder_foundations", &what.to_string(), &rust, python);
         if &rust != python {
             let (python, rust) = (python.to_string(), rust.to_string());
             self.0.push(format!(
@@ -234,4 +237,5 @@ fn builder_foundations_match_python() {
 
     let Failures(failures, total) = failures;
     assert!(failures.is_empty(), "{} of {total} checks differ:\n{}", failures.len(), failures.join("\n"));
+    intended::assert_all_met("builder_foundations");
 }

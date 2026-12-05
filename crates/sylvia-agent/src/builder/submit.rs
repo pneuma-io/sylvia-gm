@@ -273,7 +273,7 @@ impl TurnOwner {
                 .iter()
                 .find(|item| item.get("role").is_some_and(|role| role == "primary"))
                 .ok_or_else(|| DomainError::uncaught("StopIteration", ""))?;
-            let label = sylvia_domain::pyops::py_str(primary.get("label").unwrap_or(&Json::Null));
+            let label = sylvia_domain::json_read::python_text(primary.get("label").unwrap_or(&Json::Null));
             self.rename(&chat_name(&format!("{label} · Ruleset")))?;
         }
         Ok(safe_candidate_projection(&candidate))
@@ -543,7 +543,7 @@ fn one_declaration<'a>(
 }
 
 fn identity_text(value: Option<&Json>) -> String {
-    value.map_or_else(|| "None".to_owned(), sylvia_domain::pyops::py_str)
+    value.map_or_else(|| "None".to_owned(), sylvia_domain::json_read::python_text)
 }
 
 /// The submit handler's Builder branch.
@@ -1192,7 +1192,7 @@ fn resolve_profile(
             let Some(known) = provenance.get(key) else {
                 return Err(DomainError::uncaught("KeyError", pystr::repr(key)));
             };
-            if !sylvia_domain::pyops::py_eq(value, known) {
+            if value != known {
                 same = false;
                 break;
             }
@@ -1537,9 +1537,9 @@ fn campaign_content_items(turn: &TurnOwner) -> Result<Vec<JsonMap>, DomainError>
     let mut items = turn.creation_catalog().map_err(domain_error)?;
     let key = |kind: &Json, id: &Json, version: &Json| {
         (
-            sylvia_domain::pyops::py_str(kind),
-            sylvia_domain::pyops::py_str(id),
-            sylvia_domain::pyops::py_str(version),
+            sylvia_domain::json_read::python_text(kind),
+            sylvia_domain::json_read::python_text(id),
+            sylvia_domain::json_read::python_text(version),
         )
     };
     let empty = Json::from("");

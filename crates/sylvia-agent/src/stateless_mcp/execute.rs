@@ -34,7 +34,7 @@ use sylvia_domain::authority::{
     MechanicsChoiceRequest,
 };
 use sylvia_domain::error::{DomainError, MechanicsDetails, MechanicsValidationIssue};
-use sylvia_domain::pyops::py_str;
+use sylvia_domain::json_read::python_text;
 
 fn rejected(message: &str, code: &str) -> AuthorityFailure {
     CodedError::new(code, message).with_error_type("CommandRejected").into()
@@ -325,7 +325,7 @@ fn refusal_from_payload(
     expected: &ModelMechanicsTool,
     payload: &JsonMap,
 ) -> Result<AuthorityFailure, AuthorityFailure> {
-    let code = payload.get("code").map_or_else(|| "mcp_action_rejected".to_owned(), py_str);
+    let code = payload.get("code").map_or_else(|| "mcp_action_rejected".to_owned(), python_text);
     let validation = payload.get("validation").and_then(Json::as_object);
     let field_paths: Vec<String> = match validation.and_then(|validation| validation.get("field_paths")) {
         Some(Json::Array(paths)) => paths.iter().filter_map(Json::as_str).map(str::to_owned).collect(),
@@ -379,7 +379,7 @@ fn refusal_from_payload(
 
 /// The client's reading of a success result.
 fn receipt_from_payload(payload: &JsonMap) -> Result<ActionExecution, AuthorityFailure> {
-    let text = |key: &str| payload.get(key).map(py_str);
+    let text = |key: &str| payload.get(key).map(python_text);
     // `int(payload[key])` for the integers the handler wrote.
     let integer = |key: &str| payload.get(key).and_then(Json::as_i64);
     if payload.get("status").and_then(Json::as_str) == Some("awaiting_choice") {
@@ -388,8 +388,8 @@ fn receipt_from_payload(payload: &JsonMap) -> Result<ActionExecution, AuthorityF
         let options = choice.get("options").and_then(Json::as_array).ok_or_else(invalid)?;
         let option = |value: &JsonMap| -> Option<MechanicsChoiceOption> {
             Some(MechanicsChoiceOption {
-                option_id: py_str(value.get("option_id")?),
-                label: py_str(value.get("label")?),
+                option_id: python_text(value.get("option_id")?),
+                label: python_text(value.get("label")?),
             })
         };
         let options: Vec<MechanicsChoiceOption> = options
@@ -408,8 +408,8 @@ fn receipt_from_payload(payload: &JsonMap) -> Result<ActionExecution, AuthorityF
                 .ok_or_else(invalid)?,
             turn_id: text("turn_id").ok_or_else(invalid)?,
             choice: MechanicsChoiceRequest {
-                choice_id: choice.get("choice_id").map(py_str).ok_or_else(invalid)?,
-                prompt: choice.get("prompt").map(py_str).ok_or_else(invalid)?,
+                choice_id: choice.get("choice_id").map(python_text).ok_or_else(invalid)?,
+                prompt: choice.get("prompt").map(python_text).ok_or_else(invalid)?,
                 options,
             },
         }));
@@ -423,7 +423,7 @@ fn receipt_from_payload(payload: &JsonMap) -> Result<ActionExecution, AuthorityF
         action_id: text("action_id").ok_or_else(invalid)?,
         status: payload
             .get("status")
-            .map(py_str)
+            .map(python_text)
             .and_then(|status| ActionStatus::parse(&status))
             .ok_or_else(invalid)?,
         result: result.clone(),

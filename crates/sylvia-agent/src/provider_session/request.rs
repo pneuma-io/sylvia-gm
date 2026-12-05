@@ -10,7 +10,7 @@
 //! in a task that feeds a channel, and [`RoundStream::next`] does the polling: a cancelled
 //! control first, then any checkpoint write, then the next chunk.
 
-use super::context::{py_str, ProviderSessionAdapter, SessionProviderInput};
+use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::tagged::Tagged;
 use super::tools::package_tool_alias;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
@@ -29,6 +29,7 @@ use std::time::Duration;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{pystr, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, WriterRole};
+use sylvia_domain::json_read::python_text;
 use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_provider::catalog::output_allowance;
@@ -87,7 +88,7 @@ pub fn native_content_for_text_operation(
     let text_blocks: Vec<&JsonMap> =
         blocks.iter().filter(|block| kind(block).as_deref() == Some("text")).collect();
     let joined: String =
-        text_blocks.iter().map(|block| block.get("text").map_or_else(String::new, py_str)).collect();
+        text_blocks.iter().map(|block| block.get("text").map_or_else(String::new, python_text)).collect();
     if text_blocks.is_empty() || joined != text {
         return Ok(None);
     }
@@ -185,7 +186,7 @@ pub fn legacy_tool_exchange(
             pyjson::dumps(&Json::Array(retired), Dump::DEFAULT.ascii(false).separators(",", ":"))
         );
         let content = match message.get("content") {
-            Some(content) if truthy(content) => format!("{}\n{note}", py_str(content)),
+            Some(content) if truthy(content) => format!("{}\n{note}", python_text(content)),
             _ => note,
         };
         message.insert("content".into(), content.into());
@@ -309,7 +310,7 @@ impl RoundStream {
             return Ok(());
         }
         let kind = write.payload.get("kind").and_then(Json::as_str).unwrap_or("");
-        let field = |key: &str| write.payload.get(key).map_or_else(String::new, py_str);
+        let field = |key: &str| write.payload.get(key).map_or_else(String::new, python_text);
         let identity = match kind {
             crate::context_ledger::JOURNAL_KIND => format!("wire-journal-{}", field("journal_record_id")),
             crate::context_ledger::NATIVE_KIND => format!("claude-native-{}", field("native_record_id")),
@@ -332,7 +333,7 @@ impl ProviderSessionAdapter {
         if !matches!(key, Some("chatgpt_subscription" | "openrouter")) {
             return Ok(messages);
         }
-        let content = |message: &JsonMap| message.get("content").map_or_else(String::new, py_str);
+        let content = |message: &JsonMap| message.get("content").map_or_else(String::new, python_text);
         let system = |message: &JsonMap| message.get("role").and_then(Json::as_str) == Some("system");
         let declared = messages.iter().any(|message| {
             system(message)
@@ -452,7 +453,7 @@ impl ProviderSessionAdapter {
                     .turn_owner()?
                     .provider_continuation(
                         input.session.session_id(),
-                        &py_str(response_id),
+                        &python_text(response_id),
                         &session.provider_id,
                         &session.model_id,
                     )
@@ -547,8 +548,8 @@ impl ProviderSessionAdapter {
         let tools = record.get("tools").and_then(Json::as_array).ok_or_else(|| key_error("tools"))?;
         let mut aliases = DeclaredAliases::new();
         for tool in tools {
-            let name = py_str(field(tool, "name")?);
-            let capability = py_str(field(tool, "capability")?);
+            let name = python_text(field(tool, "name")?);
+            let capability = python_text(field(tool, "capability")?);
             let alias = package_tool_alias(pin.package_id(), pin.version(), pin.sha256(), &name, &capability);
             aliases.insert((pin.package_id().to_owned(), name, capability), alias);
         }

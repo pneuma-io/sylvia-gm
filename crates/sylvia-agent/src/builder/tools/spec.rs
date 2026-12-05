@@ -159,7 +159,10 @@ impl ToolSpec {
             });
         }
         Ok(Self {
-            name: name.as_str().map(str::to_owned).unwrap_or_else(|| sylvia_domain::pyops::py_str(name)),
+            name: name
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| sylvia_domain::json_read::python_text(name)),
             description,
             parameters,
             handler,
@@ -176,7 +179,7 @@ impl ToolSpec {
 fn parameter_schema(parameter: &ToolParameter) -> Json {
     let mut schema = JsonMap::new();
     schema.insert("type".into(), Json::from(parameter.type_.as_str()));
-    let description = if sylvia_domain::pyops::py_truthy(&parameter.description) {
+    let description = if sylvia_domain::json_read::is_set(&parameter.description) {
         parameter.description.clone()
     } else {
         Json::from("")
@@ -185,7 +188,7 @@ fn parameter_schema(parameter: &ToolParameter) -> Json {
     if parameter.type_ == "array" {
         schema.insert("items".into(), serde_json::json!({"type": "string"}));
     }
-    if sylvia_domain::pyops::py_truthy(&parameter.enum_values) {
+    if sylvia_domain::json_read::is_set(&parameter.enum_values) {
         schema.insert("enum".into(), parameter.enum_values.clone());
     }
     Json::Object(schema)

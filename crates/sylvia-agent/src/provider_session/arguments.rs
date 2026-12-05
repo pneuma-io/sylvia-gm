@@ -3,7 +3,7 @@
 //! exact state references filled in (`_normalize_state_references`), and the required inputs
 //! still missing (`_missing_required_arguments`).
 
-use crate::argument_contracts::{py_str, type_name};
+use crate::argument_contracts::{python_text, type_name};
 use crate::native_continuation::python_equal;
 use indexmap::IndexMap;
 use serde_json::Value as Json;
@@ -28,7 +28,7 @@ fn rejected(code: &str, message: impl Into<String>) -> DerivationError {
 
 /// `str(value)`, as an f-string writes it.
 fn formatted(value: Option<&Json>) -> String {
-    value.map_or_else(|| "None".to_owned(), py_str)
+    value.map_or_else(|| "None".to_owned(), python_text)
 }
 
 /// `value in container` for a decoded JSON container: a list's items by `==`, a dict's keys, or
@@ -275,7 +275,7 @@ pub fn normalize_state_references(
 pub fn missing_required_arguments(parameters: &JsonMap, schema: &JsonMap) -> Vec<String> {
     match schema.get("required") {
         Some(Json::Array(required)) => {
-            required.iter().map(py_str).filter(|name| !parameters.contains_key(name)).collect()
+            required.iter().map(python_text).filter(|name| !parameters.contains_key(name)).collect()
         }
         _ => Vec::new(),
     }

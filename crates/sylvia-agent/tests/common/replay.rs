@@ -669,10 +669,14 @@ pub fn check_ending(
                 raised["class"],
                 "{name}: the class"
             );
-            // An uncaught exception has no `code`; the owner reports it as `internal_error`.
+            // An uncaught exception has no `code`; the owner reports it as `internal_error`, with its
+            // fixed reply text. Its own text is Sylvia's since values are read by type (#628, VA1),
+            // so only a refusal's message is compared.
             let code = raised["code"].as_str().unwrap_or("internal_error");
             assert_eq!(error.code.as_str(), code, "{name}: the code");
-            assert_eq!(J::from(error.message.as_str()), raised["message"], "{name}: the message");
+            if code != "internal_error" {
+                assert_eq!(J::from(error.message.as_str()), raised["message"], "{name}: the message");
+            }
         }
         // Python's consumer closed the generator after its last event; Rust's stopped it there.
         (Err(TurnFailure::Coded(error)), Some(raised)) if raised["class"] == "GeneratorExit" => {
@@ -688,6 +692,20 @@ pub fn check_ending(
         }
         (outcome, raised) => panic!("{name}: got {outcome:?}, Python raised {raised:?}"),
     }
+}
+
+/// A recorded setup variant that is not replayed since values are read by type (#628): its entry
+/// in `vectors/intended_628.json` under the test `turn_setup`, keyed by the variant and saying
+/// why. Such a variant's saved values are damaged on purpose, so Rust's owner calls or ending
+/// diverge from Python's at once.
+pub fn not_replayed(name: &str) -> bool {
+    let entries: J = serde_json::from_str(include_str!("../vectors/intended_628.json")).expect("a JSON list");
+    entries.as_array().into_iter().flatten().any(|entry| {
+        entry["test"] == "turn_setup"
+            && entry["case"].as_str().is_some_and(|variant| name.ends_with(&format!("({variant})")))
+            && entry["row"].as_str().is_some_and(|row| row.starts_with("VA"))
+            && entry["now"].get("not_replayed").is_some()
+    })
 }
 
 /// One recorded turn (`_turn_events` whole) replayed through `turn_events`, answered as Python's

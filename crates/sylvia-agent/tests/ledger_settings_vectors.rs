@@ -2,6 +2,8 @@
 //! answers (`tests/vectors/ledger_settings_vectors.json`, written by
 //! `generate_ledger_settings_vectors.py` from `agent/_context_ledger.py`).
 
+mod intended;
+
 use serde_json::{json, Value as Json};
 use sylvia_agent::context_ledger::{
     check_fixed_blocks_tagged, context_mode, deferred_tool_list, fixed_tool_list, host_seal, journal_marker,
@@ -84,9 +86,16 @@ fn export_markers_match_python() {
     };
     for case in cases {
         let value = object(&case["value"]);
-        assert_same_json(&outcome(journal_marker(&value)), &case["journal"], format!("journal of {value:?}"));
-        assert_same_json(&outcome(native_marker(&value)), &case["native"], format!("native of {value:?}"));
+        for (part, found, recorded) in [
+            ("journal", outcome(journal_marker(&value)), &case["journal"]),
+            ("native", outcome(native_marker(&value)), &case["native"]),
+        ] {
+            let label = format!("{part} of {value:?}");
+            let expected = intended::expected("ledger_settings/markers", &label, &found, recorded);
+            assert_same_json(&found, &expected, label);
+        }
     }
+    intended::assert_all_met("ledger_settings/markers");
 }
 
 #[test]
@@ -105,6 +114,9 @@ fn the_tag_check_matches_python() {
             Ok(()) => json!("ok"),
             Err(error) => json!({"error": error.error_type, "message": error.message}),
         };
-        assert_same_json(&found, &case["outcome"], case["name"].as_str().unwrap());
+        let label = case["name"].as_str().unwrap();
+        let expected = intended::expected("ledger_settings/tags", label, &found, &case["outcome"]);
+        assert_same_json(&found, &expected, label);
     }
+    intended::assert_all_met("ledger_settings/tags");
 }

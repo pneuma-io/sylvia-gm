@@ -12,6 +12,7 @@ use std::sync::Arc;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{CanonicalEventType, EventVisibility, Participant, WriterRole};
+use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
@@ -384,7 +385,7 @@ impl ProviderSessionAdapter {
             })
             .collect();
         // `sorted(..., key=str(record_id or ""))`, stable.
-        initial.sort_by_key(|item| item.get("record_id").map_or_else(String::new, py_str));
+        initial.sort_by_key(|item| item.get("record_id").map_or_else(String::new, python_text));
         let initial_facts: Vec<Json> = initial.iter().map(|item| item["text"].clone()).collect();
         Ok(json!({
             "player_character": player_character,
@@ -407,14 +408,6 @@ pub(crate) fn truthy(value: &Json) -> bool {
         Json::Array(items) => !items.is_empty(),
         Json::Object(map) => !map.is_empty(),
         Json::Bool(true) => true,
-    }
-}
-
-/// `str(value)` for a JSON value.
-pub(crate) fn py_str(value: &Json) -> String {
-    match value {
-        Json::String(text) => text.clone(),
-        other => pystr::repr_json(other),
     }
 }
 
@@ -786,10 +779,10 @@ impl ProviderSessionAdapter {
             Some(Json::Number(number)) if number.as_f64() == Some(0.0) => String::new(),
             Some(Json::Array(items)) if items.is_empty() => String::new(),
             Some(Json::Object(map)) if map.is_empty() => String::new(),
-            Some(other) => py_str(other),
+            Some(other) => python_text(other),
         };
         let queries = [
-            player_content.get("text").map_or_else(String::new, py_str),
+            player_content.get("text").map_or_else(String::new, python_text),
             truthy_str(player_content.get("ooc_text")),
             truthy_str(current_scene.get("location_id")),
             truthy_str(current_scene.get("summary")),
@@ -816,7 +809,7 @@ impl ProviderSessionAdapter {
                 .filter(|fact| {
                     (fact.get("visibility").and_then(Json::as_str) == Some("player_known")) == player
                 })
-                .map(|fact| py_str(&fact["record_id"]))
+                .map(|fact| python_text(&fact["record_id"]))
                 .collect();
             ids.sort();
             Json::Array(ids.into_iter().map(Json::String).collect())
@@ -876,7 +869,7 @@ impl ProviderSessionAdapter {
                     Json::Object(map) => map.clone(),
                     _ => continue,
                 };
-                let secret_id = secret.get("id").map_or_else(|| format!("secret-{index}"), py_str);
+                let secret_id = secret.get("id").map_or_else(|| format!("secret-{index}"), python_text);
                 let audiences = reveals.get(&secret_id).and_then(Json::as_array).cloned().unwrap_or_default();
                 let player = audiences.iter().any(|audience| audience.as_str() == Some("player"));
                 if let Some(Json::String(fact)) = secret.get("fact") {
@@ -906,7 +899,7 @@ impl ProviderSessionAdapter {
                 if let Some(Json::String(path)) = location.get("path") {
                     // `str(setting_binding["id"])`: a missing key is Python's `KeyError`.
                     let field = |key: &str| {
-                        binding.get(key).map(py_str).ok_or_else(|| {
+                        binding.get(key).map(python_text).ok_or_else(|| {
                             CodedError::new("internal_error", pystr::repr(key)).with_error_type("KeyError")
                         })
                     };
