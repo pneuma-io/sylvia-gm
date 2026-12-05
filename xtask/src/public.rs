@@ -681,6 +681,10 @@ mod tests {
         ];
         portable.extend(LEGAL_FILES);
         portable.extend(licenses.iter().map(String::as_str));
+        // The resources folder every Rust build ships, in both layouts.
+        let resources = sylvia_owner::desktop_update::manifest::SHIPPED_RESOURCES;
+        installed.extend(resources);
+        portable.extend(resources);
         Payloads { installed: files(&installed, owner), portable: files(&portable, owner) }
     }
 
