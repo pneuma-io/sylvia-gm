@@ -882,8 +882,16 @@ pub(crate) fn verify_campaign_authority(
                     break;
                 }
             }
+            // A Retry that ends without TALK is resolved by an event of the interruption's own
+            // action, as `resolve_interruption` accepts (#467): Python refused that on open.
+            let by_its_action = |event: &Named<'_>| -> StoreResult<bool> {
+                Ok(last_action_id != &Value::Null
+                    && !is_null(event, "action_id")?
+                    && event.text("action_id")? == stored_text(last_action_id)?)
+            };
             let refused = match matched {
                 None => true,
+                Some(event) if by_its_action(event)? => false,
                 Some(_) if retry_events.is_empty() => true,
                 Some(event) => {
                     let mut last = i64::MIN;
