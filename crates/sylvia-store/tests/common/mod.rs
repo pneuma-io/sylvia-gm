@@ -164,6 +164,17 @@ const INTENDED: &[(&str, &str, &str)] = &[
         r#"{"ok":[{"ending_id":"end-quiet","after_message_id":"canonical-2","act_number":0,"plan_title":"The Drowned Bell","open_world":false,"has_after_story":false,"choice":"epilogue"}]}"#,
     ),
     ("plan_readers", "structure_number #0 \"read_act_markers\"", r#"{"ok":[]}"#),
+    // A saved act identity that is not text is a damaged Plan (differences.md VD1, sylvia-domain).
+    (
+        "plan_readers",
+        "structure_duplicates #1 \"read_campaign_ending\"",
+        r#"{"error":"TypeError","message":"JSON number is not text"}"#,
+    ),
+    (
+        "plan_readers",
+        "structure_duplicates #2 \"read_campaign_endings\"",
+        r#"{"error":"TypeError","message":"JSON number is not text"}"#,
+    ),
     (
         "sessions",
         "agent_sessions #8 \"append_agent_message\"",
