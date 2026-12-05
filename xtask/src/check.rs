@@ -314,6 +314,9 @@ pub fn source_checks(root: &Path, name_file: Option<&Path>) -> Results {
     run(&mut results, "speech runtime files are pinned alike", || check_speech_natives_pinned(root));
     run(&mut results, "no WebView2 requirement in shipped text", || check_no_webview2_requirement(root));
     run(&mut results, "Builder skill documents match the compiled-in texts", || check_builder_skills(root));
+    run(&mut results, "SRD Lite records, tool schemas and bound Plans are current", || {
+        crate::srd_lite::check(root).map(|()| "srd-lite check".to_owned())
+    });
     run(&mut results, "no private names in the source", || {
         identity_check(root, name_file, &[Scanned::Source])
     });

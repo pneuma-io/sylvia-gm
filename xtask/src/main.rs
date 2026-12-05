@@ -14,6 +14,7 @@ mod natives;
 mod notices;
 mod public;
 mod skills;
+mod srd_lite;
 mod stage;
 mod update_key;
 mod util;
@@ -46,6 +47,15 @@ Releases
   linux-bundled-notices --appdir DIR --output FILE --build-system TEXT [--own-folder NAME]
                               notices for the system libraries an AppImage carries
 
+Packages
+  srd-lite record [--check]   regenerate SRD Lite's package records from their sources
+  srd-lite tools NAME...|--all
+                              rebuild public tool schemas from their runtime parameters
+  srd-lite version X.Y.Z      set SRD Lite's version, then regenerate its records
+  srd-lite rebind [--check]   rebind the bundled Lite Plans to the current SRD Lite and re-pin
+                              what quotes them (ready campaigns, Builder references)
+  srd-lite check              records, tool schemas, Plans and references are all current
+
 Checks
   cycles [--list]             fail on an import cycle of more than three files that
                               xtask/cycles-allowlist.txt doesn't name; --list shows every cycle
@@ -76,6 +86,7 @@ fn main() {
         "notices" => notices::main(&root, rest),
         "release-identity" => identity::main(&root, rest),
         "update-key" => update_key::main(&root, rest),
+        "srd-lite" => srd_lite::main(&root, rest),
         "linux-bundled-notices" => bundled::main(rest),
         "linux-installed-check" => installed::main(rest),
         "standin" => installed::standin::main(rest),
