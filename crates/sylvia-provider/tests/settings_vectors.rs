@@ -102,7 +102,15 @@ fn provider_settings_and_session_readers_match_python() {
             std::fs::write(&path, text.replace("<PROTECTION>", protection::PROTECTION)).unwrap();
         }
         let actual = reply(settings::provider_settings(sources, &path));
-        if !same(&actual, &case["provider_settings"]) {
+        // Differences row Y3 (#674): where Python's page failed on a model value JSON cannot hold
+        // (a date), the page now shows, with that model listed as unreadable.
+        let unreadable_model_reported = case["provider_settings"]["error"]["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with("Owner projection type is not JSON-compatible"))
+            && actual["value"]["configured"].as_array().is_some_and(|providers| {
+                providers.iter().any(|provider| provider.get("unreadable_models").is_some())
+            });
+        if !unreadable_model_reported && !same(&actual, &case["provider_settings"]) {
             failures.push(format!("{name}\n  expected {}\n  got      {actual}", case["provider_settings"]));
         }
         let speeds: Vec<J> = [json!("s1"), json!(""), json!(5)]

@@ -666,3 +666,33 @@ test('saved character choices retain exact bindings while displaying the friendl
     await page.close();
   } finally { await browser.close(); }
 });
+
+// #674: a saved model whose settings hold a value Sylvia can't read (an unquoted date) is reported on
+// its connection with the owner's message, and the readable models on that connection still show.
+test('an unreadable saved model is reported on its connection and the others still show', async () => {
+  const browser = await chromium.launch({ channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined), headless: true });
+  try {
+    const { page, errors } = await openShell(browser);
+    const message = 'Model "dated" could not be read: its `documented_at` holds a date. ' +
+      'In the provider settings file, quote the value to keep it as text.';
+    await page.evaluate(async message => {
+      window.fixture.settings.configured[0].unreadable_models = [{ id: 'dated', message }];
+      await window.settingsTest.refreshProviderSettings();
+    }, message);
+    const card = page.locator('#configured-provider-list .saved-model-connection').first();
+    assert.equal(await card.locator('.settings-note-warn').innerText(), message);
+    assert.equal(await card.locator('[data-edit-model="alpha"]').count(), 1);
+    assert.equal(await card.locator('[data-edit-model="beta"]').count(), 1);
+    assert.equal(await card.locator('[data-edit-model="dated"]').count(), 0);
+
+    // A connection whose only model is unreadable shows the message, not "No saved models".
+    await page.evaluate(async () => {
+      window.fixture.settings.configured[0].models = [];
+      await window.settingsTest.refreshProviderSettings();
+    });
+    assert.equal(await card.locator('.settings-note-warn').innerText(), message);
+    assert.doesNotMatch(await card.innerText(), /No saved models on this connection/);
+    assert.deepEqual(errors, []);
+    await page.close();
+  } finally { await browser.close(); }
+});

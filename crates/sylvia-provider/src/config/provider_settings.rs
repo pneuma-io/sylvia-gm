@@ -442,7 +442,28 @@ fn opt_bool(value: Option<bool>) -> Data {
     value.map_or(Data::None, Data::Bool)
 }
 
-/// `provider_settings(config_path)`: safe provider metadata, no credentials or header values.
+/// The first value of a projected model the page cannot show (#674): the model's key holding it,
+/// and what it is. A hand-edited settings file can hold an unquoted date, a date and time, or
+/// binary data (#625 reads them so the providers around it stay available); JSON has no such
+/// value, so the model is reported instead of failing the whole page.
+fn unreadable_value(model: &Data) -> Option<(String, &'static str)> {
+    fn kind(value: &Data) -> Option<&'static str> {
+        match value {
+            Data::Date(_) => Some("a date"),
+            Data::DateTime(_) => Some("a date and time"),
+            Data::Bytes(_) => Some("binary data"),
+            Data::List(items) | Data::Tuple(items) | Data::Set(items) => items.iter().find_map(kind),
+            Data::Dict(pairs) => pairs.iter().find_map(|(_, item)| kind(item)),
+            _ => None,
+        }
+    }
+    let Data::Dict(pairs) = model else { return None };
+    pairs.iter().find_map(|(key, value)| kind(value).map(|found| (py_str(key), found)))
+}
+
+/// `provider_settings(config_path)`: safe provider metadata, no credentials or header values. A
+/// saved model holding a value the page cannot show is listed under `unreadable_models` (its id
+/// and a message naming the value to quote) instead of `models`; the key is there only then.
 pub fn provider_settings(sources: ConfigSources<'_>, config_path: &Path) -> Result<Data, ConfigFailure> {
     let config = load_config(sources.default_config, Some(config_path), sources.seal, sources.env)?;
     let raw_document = read_user_settings(sources.seal, config_path)?;
@@ -463,12 +484,23 @@ pub fn provider_settings(sources: ConfigSources<'_>, config_path: &Path) -> Resu
                 Err(ConfigFailure::Config(_)) => (true, 0, text(UNAVAILABLE_MESSAGE)),
                 Err(other) => return Err(other),
             };
-        let models = definition
-            .models
-            .iter()
-            .map(|row| project_configured_model(provider_id, row, found.default_transport))
-            .collect::<Result<Vec<_>, _>>()?;
-        configured.push(dict(vec![
+        let mut models = Vec::new();
+        let mut unreadable = Vec::new();
+        for row in &definition.models {
+            let model = project_configured_model(provider_id, row, found.default_transport)?;
+            match unreadable_value(&model) {
+                None => models.push(model),
+                Some((key, kind)) => {
+                    let id = py_str(&row_get(row, "id", Data::None));
+                    let message = format!(
+                        "Model {id:?} could not be read: its `{key}` holds {kind}. In the provider \
+                         settings file, quote the value to keep it as text."
+                    );
+                    unreadable.push(dict(vec![("id", text(&id)), ("message", text(&message))]));
+                }
+            }
+        }
+        let mut pairs = vec![
             ("provider_id", text(provider_id)),
             ("preset_id", text(preset_id)),
             ("name", text(if definition.name.is_empty() { found.name } else { &definition.name })),
@@ -478,7 +510,12 @@ pub fn provider_settings(sources: ConfigSources<'_>, config_path: &Path) -> Resu
             ("header_count", Data::Int(header_count)),
             ("credential_error", credential_error),
             ("models", Data::List(models)),
-        ]));
+        ];
+        // Only when there is one, so a readable page is exactly 0.4.1's.
+        if !unreadable.is_empty() {
+            pairs.push(("unreadable_models", Data::List(unreadable)));
+        }
+        configured.push(dict(pairs));
     }
     let mut safe_default = Data::None;
     if let Some(default_model) =
