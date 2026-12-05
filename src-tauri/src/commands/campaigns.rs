@@ -528,7 +528,14 @@ pub async fn export_campaign_file(
     include_thinking: Option<bool>,
 ) -> Result<Value, String> {
     trusted_caller(&window)?;
-    let suggested = campaign_export_file_name(campaign_title(&window, &campaign_id).await.as_deref());
+    // The title is looked up while the confirmation is open. A busy owner (a large profile's first
+    // reads take minutes on a slow disk) must not hold the dialogs back: after the confirmation the
+    // save dialog waits at most TITLE_WAIT for it, then suggests a plain name.
+    let (title_sender, title_receiver) = std::sync::mpsc::channel();
+    let (lookup_window, lookup_campaign) = (window.clone(), campaign_id.clone());
+    tauri::async_runtime::spawn(async move {
+        let _ = title_sender.send(campaign_title(&lookup_window, &lookup_campaign).await);
+    });
     // Explain the portable archive before opening its destination; never block renderer heartbeats.
     let confirmed = rfd::AsyncMessageDialog::new()
         .set_parent(&window)
@@ -543,6 +550,11 @@ pub async fn export_campaign_file(
     if confirmed != rfd::MessageDialogResult::Ok {
         return Ok(json!({"status": "cancelled"}));
     }
+    let title = tauri::async_runtime::spawn_blocking(move || title_receiver.recv_timeout(TITLE_WAIT).ok().flatten())
+        .await
+        .ok()
+        .flatten();
+    let suggested = campaign_export_file_name(title.as_deref());
     let Some(destination) = file_dialog(&window)
         .add_filter("Sylvia GM Campaign", &["sylvia-gm-campaign"])
         .set_file_name(&suggested)
@@ -576,6 +588,9 @@ pub async fn export_campaign_file(
     export_finished(export.as_mut(), &exported);
     exported
 }
+
+/// How long the save dialog waits, after the confirmation, for the campaign's title.
+const TITLE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The campaign's title as the campaign list shows it, for the suggested export file name.
 async fn campaign_title(window: &WebviewWindow, campaign_id: &str) -> Option<String> {
