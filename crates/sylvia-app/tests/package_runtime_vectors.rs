@@ -109,6 +109,28 @@ fn holds_refused_yaml_type(bytes: &[u8]) -> bool {
         .is_err_and(|error| error.to_string().contains("quote the value to keep it as text"))
 }
 
+/// The cases whose outcome changed on purpose since the Ruleset validator reads authored values
+/// by type (#628): `vectors/intended_628.json`, each entry `{"case": index, "part": "result" or
+/// "execution", "row": "VE…", "now": outcome}`. A runtime Python's validator crashed on
+/// (`unhashable type`) is now refused as an invalid executable layer (VE1), and one whose tool
+/// declares a `metadata.category` that is `false` or `[]` is refused rather than accepted (VE2).
+fn intended() -> Vec<(usize, String, Json)> {
+    let entries: Json = serde_json::from_str(include_str!("vectors/intended_628.json")).unwrap();
+    entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            assert!(entry["row"].as_str().unwrap().starts_with("VE"), "a sylvia-engine row");
+            (
+                entry["case"].as_u64().unwrap() as usize,
+                entry["part"].as_str().unwrap().to_owned(),
+                entry["now"].clone(),
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn every_case_validates_as_python() {
     let vectors = vectors();
@@ -119,6 +141,17 @@ fn every_case_validates_as_python() {
     assert!(cases.len() > 1900, "expected the full corpus");
     let mut failures = Vec::new();
     let mut refused_types = 0;
+    let intended = intended();
+    let mut met = 0;
+    let mut pinned = |index: usize, part: &str, wanted: Json| -> Json {
+        match intended.iter().find(|(at, name, _)| *at == index && name == part) {
+            Some((_, _, now)) => {
+                met += 1;
+                now.clone()
+            }
+            None => wanted,
+        }
+    };
     for (index, case) in cases.iter().enumerate() {
         let set = &sets[case["declarations"].as_u64().unwrap() as usize];
         let actual = outcome(package_id, set, &runtime_bytes(case));
@@ -131,6 +164,7 @@ fn every_case_validates_as_python() {
         } else {
             case["result"].clone()
         };
+        let wanted = pinned(index, "result", wanted);
         if json_difference(&actual, &wanted).is_some() {
             failures.push(format!("case {index}: python {wanted}\n  rust {actual}"));
         }
@@ -141,6 +175,7 @@ fn every_case_validates_as_python() {
             } else {
                 python.clone()
             };
+            let wanted = pinned(index, "execution", wanted);
             if json_difference(&actual, &wanted).is_some() {
                 failures.push(format!("case {index} execution: python {wanted}\n  rust {actual}"));
             }
@@ -149,6 +184,7 @@ fn every_case_validates_as_python() {
     // A date (case 64), binary data (65) and a set (66), which 0.4.1 refused as non-JSON, and an
     // impossible `!!timestamp` (70), which it already refused as invalid YAML.
     assert_eq!(refused_types, 4, "runtimes holding a YAML type Sylvia refuses");
+    assert_eq!(met, intended.len(), "every intended_628.json entry names a case");
     assert!(
         failures.is_empty(),
         "{} of {} differ, first: {:#?}",

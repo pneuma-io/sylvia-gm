@@ -25,7 +25,7 @@ pub use tools::validate_parameter_declarations;
 
 use super::parameter_declarations::{resolve_parameter_declarations, ParameterDeclarationError};
 use super::pydata::{contains, keys, to_str};
-use crate::pyerror::{PyError, PyResult};
+use crate::error::{EngineError, EngineResult};
 use sylvia_base::pyyaml::{self, Data, YamlError};
 
 use common::*;
@@ -46,7 +46,7 @@ pub enum RulesetTextError {
     /// (`ValueError` from `!!int x` or an impossible `!!timestamp`).
     Load(YamlError),
     /// A `TypeError` from validation itself.
-    Validation(PyError),
+    Validation(EngineError),
     /// Aliases that make the document contain itself (`differences.md` row 25).
     Recursive,
 }
@@ -63,7 +63,7 @@ pub fn validate_ruleset(yaml_content: &str) -> Result<Errors, RulesetTextError> 
     validate_ruleset_data(&data).map_err(RulesetTextError::Validation)
 }
 
-pub fn validate_ruleset_data(data: &Data) -> PyResult<Errors> {
+pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
     let Data::Dict(pairs) = data else {
         return Ok(vec!["Ruleset YAML must be a mapping (dict) at top level".into()]);
     };
@@ -207,6 +207,8 @@ mod tests {
         let triggers: Vec<Data> = VALID_TRIGGERS.iter().map(|t| Data::Str((*t).into())).collect();
         let near = suggest(&Data::Str("on_turn_strat".into()), &triggers).unwrap();
         assert_eq!(near.as_deref(), Some("on_turn_start"));
-        assert!(suggest(&Data::Str("x".into()), &[Data::Int(1)]).is_err());
+        // Only names are suggested: a non-text option or target has no suggestion (VE1).
+        assert_eq!(suggest(&Data::Str("x".into()), &[Data::Int(1)]).unwrap(), None);
+        assert_eq!(suggest(&Data::Int(1), &triggers).unwrap(), None);
     }
 }

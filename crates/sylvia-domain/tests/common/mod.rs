@@ -10,6 +10,10 @@
 //!   that explains it (`VD1`..`VD9`): a damaged value that Python accepted, or refused with a
 //!   different message. Each entry names its test and case and the outcome Rust gives now.
 //!
+//! - **A format refusal that now names what it expects** (VD9): the recorded message followed by
+//!   exactly the suffix [`VD9_SUFFIXES`] gives it, such as `Package runtime format is unsupported:
+//!   runtime_format must be 1`. Such cases compare as the recorded message and are counted.
+//!
 //! Every other outcome (each result and each refusal a caller catches) must be byte-identical.
 //! `SYLVIA_VECTOR_DIFFS=<file>` appends every case that is neither identical nor an internal-fault
 //! pair to that file, one JSON line each, for review.
@@ -19,6 +23,47 @@
 use serde_json::{json, Value as Json};
 use std::io::Write;
 use std::sync::OnceLock;
+
+/// The format refusals that now say what they expect (VD9): `(recorded message, suffix)`.
+pub const VD9_SUFFIXES: [(&str, &str); 6] = [
+    (
+        "Campaign Plan format is unsupported",
+        ": format_id must be \"sylvia-gm-campaign-plan\" and format_version must be 2",
+    ),
+    (
+        "Campaign Setting knowledge format is unsupported",
+        ": format_id must be \"sylvia-gm-campaign-setting-knowledge\" and format_version must be 1",
+    ),
+    (
+        "Gameplay support declaration format is unsupported",
+        ": format_id must be \"sylvia-gm-gameplay-support\" and format_version must be 1",
+    ),
+    (
+        "Package content declaration format is unsupported",
+        ": format_id must be \"sylvia-gm-package-content-declarations\" and format_version must be 1",
+    ),
+    ("Package host contract is unsupported", ": host_contract must be 1"),
+    ("Package runtime format is unsupported", ": runtime_format must be 1"),
+];
+
+/// `outcome` with a VD9 refusal's message as it was recorded, and whether it was reworded.
+fn without_vd9_suffix(outcome: &Json) -> (Json, bool) {
+    let mut outcome = outcome.clone();
+    let message = match &mut outcome {
+        Json::Array(pair) if pair.len() >= 2 => pair.get_mut(1),
+        Json::Object(map) => map.get_mut("message"),
+        _ => None,
+    };
+    if let Some(Json::String(text)) = message {
+        for (recorded, suffix) in VD9_SUFFIXES {
+            if text.strip_suffix(suffix) == Some(recorded) {
+                *text = recorded.to_owned();
+                return (outcome, true);
+            }
+        }
+    }
+    (outcome, false)
+}
 
 /// The Python exceptions no caller catches: each is an internal fault.
 const INTERNAL: [&str; 4] = ["KeyError", "TypeError", "AttributeError", "IndexError"];
@@ -64,6 +109,7 @@ fn is_internal_fault(outcome: &Json) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
     Same,
+    Reworded,
     InternalFault,
     Intended,
     Different,
@@ -71,8 +117,10 @@ pub enum Verdict {
 
 /// The verdict for `case` of `test`.
 pub fn judge(test: &str, case: &str, recorded: &Json, actual: &Json) -> Verdict {
+    let (actual, reworded) = without_vd9_suffix(actual);
+    let actual = &actual;
     if actual == recorded {
-        return Verdict::Same;
+        return if reworded { Verdict::Reworded } else { Verdict::Same };
     }
     if is_internal_fault(recorded) && is_internal_fault(actual) {
         return Verdict::InternalFault;
@@ -93,6 +141,7 @@ pub fn judge(test: &str, case: &str, recorded: &Json, actual: &Json) -> Verdict 
 #[derive(Debug, Default)]
 pub struct Tally {
     pub same: usize,
+    pub reworded: usize,
     pub internal_fault: usize,
     pub intended: usize,
     pub different: Vec<String>,
@@ -102,6 +151,7 @@ impl Tally {
     pub fn add(&mut self, test: &str, case: &str, recorded: &Json, actual: &Json) {
         match judge(test, case, recorded, actual) {
             Verdict::Same => self.same += 1,
+            Verdict::Reworded => self.reworded += 1,
             Verdict::InternalFault => self.internal_fault += 1,
             Verdict::Intended => self.intended += 1,
             Verdict::Different => {

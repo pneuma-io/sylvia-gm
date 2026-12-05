@@ -309,7 +309,9 @@ pub fn parse_campaign_setting_knowledge_bytes(bytes: &[u8]) -> DomainResult<Camp
     if parsed["format_id"].as_str() != Some("sylvia-gm-campaign-setting-knowledge")
         || parsed["format_version"] != 1
     {
-        return Err(value("Campaign Setting knowledge format is unsupported"));
+        return Err(value(
+            "Campaign Setting knowledge format is unsupported: format_id must be \"sylvia-gm-campaign-setting-knowledge\" and format_version must be 1",
+        ));
     }
     let mut private_references = Vec::new();
     for item in bounded_array(&parsed["private_references"], "Campaign Setting private references", 256)? {
@@ -384,7 +386,9 @@ pub fn parse_gameplay_support_bytes(bytes: &[u8]) -> DomainResult<GameplaySuppor
     validate_content_shape("gameplay_support", &parsed_json, Some(GAMEPLAY_SUPPORT_PATH))?;
     exact_keys(parsed, &["format_id", "format_version", "records"], "Gameplay support declarations")?;
     if parsed["format_id"].as_str() != Some("sylvia-gm-gameplay-support") || parsed["format_version"] != 1 {
-        return Err(value("Gameplay support declaration format is unsupported"));
+        return Err(value(
+            "Gameplay support declaration format is unsupported: format_id must be \"sylvia-gm-gameplay-support\" and format_version must be 1",
+        ));
     }
     let mut records = Vec::new();
     for raw in bounded_array(&parsed["records"], "Gameplay support records", GAMEPLAY_SUPPORT_RECORD_LIMIT)? {
@@ -498,7 +502,9 @@ pub fn parse_content_declarations_bytes(bytes: &[u8]) -> DomainResult<PackageCon
     if parsed["format_id"].as_str() != Some("sylvia-gm-package-content-declarations")
         || parsed["format_version"] != 1
     {
-        return Err(value("Package content declaration format is unsupported"));
+        return Err(value(
+            "Package content declaration format is unsupported: format_id must be \"sylvia-gm-package-content-declarations\" and format_version must be 1",
+        ));
     }
     let inclusion_values =
         bounded_array(&parsed["inclusions"], "Content inclusions", CONTENT_DECLARATION_RECORD_LIMIT)?;

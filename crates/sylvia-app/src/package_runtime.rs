@@ -24,7 +24,7 @@ use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarati
 use sylvia_engine::ruleset::pydata::{py_eq, str_is_alnum, truthy};
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
 use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_data};
-use sylvia_engine::{PyError, PyErrorKind};
+use sylvia_engine::{EngineError, ErrorKind};
 
 /// `PACKAGE_RUNTIME_PATH`.
 pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
@@ -71,8 +71,8 @@ fn reject<T>(message: impl Into<String>) -> Outcome<T> {
     Err(PackageRuntimeFailure::Rejected(PackageRuntimeError::new(message)))
 }
 
-impl From<PyError> for PackageRuntimeFailure {
-    fn from(error: PyError) -> Self {
+impl From<EngineError> for PackageRuntimeFailure {
+    fn from(error: EngineError) -> Self {
         Self::Uncaught { class: error.kind.name(), message: error.message }
     }
 }
@@ -216,33 +216,33 @@ fn json_of(value: &Data) -> Json {
 
 /// What `for effect in effects` followed by `"name" in effect` and `effect.get(...)` raises for
 /// an item that is not a mapping (`steps` the shared schema did not constrain).
-fn non_mapping_effect(item: &Data, handler: &str) -> PyError {
+fn non_mapping_effect(item: &Data, handler: &str) -> EngineError {
     let type_name = sylvia_engine::ruleset::pydata::type_name(item);
     match item {
         Data::Str(text) if text.contains(handler) => {
-            PyError::type_error("string indices must be integers, not 'str'")
+            EngineError::type_error("string indices must be integers, not 'str'")
         }
         Data::List(items) | Data::Tuple(items)
             if items.iter().any(|x| py_eq(x, &Data::Str(handler.into()))) =>
         {
-            PyError::type_error(format!("{type_name} indices must be integers or slices, not str"))
+            EngineError::type_error(format!("{type_name} indices must be integers or slices, not str"))
         }
         Data::Str(_) | Data::List(_) | Data::Tuple(_) | Data::Bytes(_) | Data::Set(_) => {
-            PyError::of(PyErrorKind::AttributeError, format!("'{type_name}' object has no attribute 'get'"))
+            EngineError::of(ErrorKind::AttributeError, format!("'{type_name}' object has no attribute 'get'"))
         }
-        _ => PyError::type_error(format!("argument of type '{type_name}' is not iterable")),
+        _ => EngineError::type_error(format!("argument of type '{type_name}' is not iterable")),
     }
 }
 
 /// The items `for effect in effects` visits: a list's items, a mapping's keys, a text's
 /// characters. (`effects` and `steps` are `... or []`, so `None` never arrives here.)
-fn effect_items(effects: &Data) -> Result<Vec<Data>, PyError> {
+fn effect_items(effects: &Data) -> Result<Vec<Data>, EngineError> {
     match effects {
         Data::List(items) | Data::Tuple(items) => Ok(items.clone()),
         Data::Dict(pairs) => Ok(pairs.iter().map(|(key, _)| key.clone()).collect()),
         Data::Str(text) => Ok(text.chars().map(|c| Data::Str(c.to_string())).collect()),
         Data::None => Ok(Vec::new()),
-        other => Err(PyError::type_error(format!(
+        other => Err(EngineError::type_error(format!(
             "'{}' object is not iterable",
             sylvia_engine::ruleset::pydata::type_name(other)
         ))),
@@ -440,7 +440,7 @@ fn listed(value: &Data) -> Outcome<Json> {
         Data::Dict(pairs) => pairs.iter().map(|(key, _)| json_of(key)).collect(),
         Data::Str(text) => text.chars().map(|c| Json::String(c.to_string())).collect(),
         other => {
-            return Err(PyError::type_error(format!(
+            return Err(EngineError::type_error(format!(
                 "'{}' object is not iterable",
                 sylvia_engine::ruleset::pydata::type_name(other)
             ))
@@ -527,7 +527,7 @@ fn required_items(value: Option<&Json>) -> Outcome<Vec<Json>> {
             if let Some(item) = items.iter().find(|item| item.is_array() || item.is_object()) {
                 // A declaration's input schema is an owned payload, so its containers are frozen.
                 let kind = if item.is_array() { "FrozenJsonList" } else { "FrozenJsonDict" };
-                return Err(PyError::type_error(format!("unhashable type: '{kind}'")).into());
+                return Err(EngineError::type_error(format!("unhashable type: '{kind}'")).into());
             }
             Ok(items.clone())
         }
@@ -540,7 +540,7 @@ fn required_items(value: Option<&Json>) -> Outcome<Vec<Json>> {
                 Json::Number(_) => "int",
                 _ => "NoneType",
             };
-            Err(PyError::type_error(format!("'{kind}' object is not iterable")).into())
+            Err(EngineError::type_error(format!("'{kind}' object is not iterable")).into())
         }
     }
 }
@@ -672,10 +672,7 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     let runtime = match load_runtime_tables(&resolved) {
         Ok(runtime) => runtime,
         Err(error)
-            if matches!(
-                error.kind,
-                PyErrorKind::KeyError | PyErrorKind::TypeError | PyErrorKind::ValueError
-            ) =>
+            if matches!(error.kind, ErrorKind::KeyError | ErrorKind::TypeError | ErrorKind::ValueError) =>
         {
             return reject("Package runtime executable layer could not load")
         }

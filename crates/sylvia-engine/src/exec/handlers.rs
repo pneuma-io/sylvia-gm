@@ -556,7 +556,7 @@ pub(crate) fn sort_by_key(
     items: &mut Vec<Value>,
     keys: Vec<Value>,
     reverse: bool,
-) -> Result<(), crate::pyerror::PyError> {
+) -> Result<(), crate::error::EngineError> {
     let mut pairs: Vec<(Value, Value)> = keys.into_iter().zip(items.drain(..)).collect();
     if reverse {
         pairs.reverse();

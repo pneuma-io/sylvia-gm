@@ -1,10 +1,9 @@
 //! The `definitions` section: definition tables, their schemas and rows, and the lookups
 //! into them.
 
-use crate::pyerror::PyResult;
+use crate::error::EngineResult;
 use crate::ruleset::pydata::{
-    self, contains, in_list, in_str_set, keys_except, number_lt, repr, sorted, sorted_repr, to_str, truthy,
-    unhashable,
+    self, contains, declared, in_list, in_str_set, keys_except, number_lt, repr, sorted, sorted_repr, to_str,
 };
 use sylvia_base::pyyaml::Data;
 
@@ -65,15 +64,15 @@ fn is_plain_number(value: Option<&Data>) -> bool {
 }
 
 /// `_validate_definition_schema(schema, label=label)`.
-pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -> PyResult<Errors> {
+pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let as_data = Data::Dict(schema.to_vec());
     let unknown = keys_except(schema, DEFINITION_SCHEMA_FIELDS);
     if !unknown.is_empty() {
-        errors.push(format!("{label} contains unsupported field '{}'", to_str(&sorted(&unknown)?[0])));
+        errors.push(format!("{label} contains unsupported field '{}'", to_str(&sorted(&unknown)[0])));
     }
     let expected = as_data.get_str("type");
-    if !in_str_set(expected.unwrap_or(&Data::None), DEFINITION_SCHEMA_TYPES)? {
+    if !in_str_set(expected.unwrap_or(&Data::None), DEFINITION_SCHEMA_TYPES) {
         errors.push(format!("{label} has an invalid type"));
         return Ok(errors);
     }
@@ -178,12 +177,12 @@ pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -
 fn plain_eq(a: &Data, b: &Data) -> bool {
     match (a, b) {
         (Data::Float(x), Data::Float(y)) => x == y,
-        _ => pydata::py_eq(a, b),
+        _ => a == b,
     }
 }
 
 /// `_validate_definition_value(value, schema, label=label)`.
-fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> PyResult<Errors> {
+fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> EngineResult<Errors> {
     let expected = schema.get_str("type");
     if !schema_value_matches(value, expected) {
         return Ok(vec![format!("{label} has invalid type")]);
@@ -227,9 +226,6 @@ fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> PyResu
             ) {
                 let mut missing = Vec::new();
                 for name in required {
-                    if let Some(error) = unhashable(name) {
-                        return Err(error);
-                    }
                     if !value_pairs.iter().any(|(key, _)| sylvia_base::pyyaml::data_key_eq(key, name)) {
                         missing.push(name.clone());
                     }
@@ -245,7 +241,7 @@ fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> PyResu
                         })
                         .map(|(key, _)| key.clone())
                         .collect();
-                    let extra = sorted(&extra)?;
+                    let extra = sorted(&extra);
                     if let Some(first) = extra.first() {
                         errors.push(format!("{label} contains undeclared field '{}'", to_str(first)));
                     }
@@ -292,7 +288,7 @@ fn is_discriminated(schema: &[(Data, Data)]) -> bool {
 }
 
 /// `_validate_definition_row_schema(schema, label=label)`.
-fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> PyResult<Errors> {
+fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let as_data = Data::Dict(schema.to_vec());
     if !is_discriminated(schema) {
         let mut errors = validate_definition_schema(schema, label)?;
@@ -307,12 +303,12 @@ fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> PyRes
     let mut errors = Errors::new();
     let unknown = keys_except(schema, &["discriminator", "variants"]);
     if !unknown.is_empty() {
-        errors.push(format!("{label} contains unsupported field '{}'", to_str(&sorted(&unknown)?[0])));
+        errors.push(format!("{label} contains unsupported field '{}'", to_str(&sorted(&unknown)[0])));
     }
     if !text(as_data.get_str("discriminator")).is_some_and(is_identifier) {
         errors.push(format!("{label} has an invalid discriminator"));
     }
-    let Some(Data::Dict(variants)) = as_data.get_str("variants").filter(|v| truthy(v)) else {
+    let Some(Data::Dict(variants)) = as_data.get_str("variants").filter(|v| declared(v)) else {
         errors.push(format!("{label} has invalid variants"));
         return Ok(errors);
     };
@@ -338,7 +334,7 @@ fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> PyRes
 }
 
 /// `_validate_definition_row(row, schema, label=label)`.
-fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> PyResult<Errors> {
+fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let schema_data = Data::Dict(schema.to_vec());
     if !is_discriminated(schema) {
         return validate_definition_value(row, &schema_data, label);
@@ -376,7 +372,7 @@ fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> 
 pub(super) fn validate_definition_row_schemas(
     definitions: &[(Data, Data)],
     schemas: &[(Data, Data)],
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (table_path, schema) in schemas {
         let label = format!("Definition table '{}' schema", to_str(table_path));
@@ -414,7 +410,7 @@ pub(super) fn validate_definition_lookups(
     owners: &[(String, Data, Data)],
     definitions: &[(Data, Data)],
     row_schemas: &[(Data, Data)],
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let allowed = ["table", "key", "default", "required", "exact_selector"];
     for (owner_label, tool_def, effects) in owners {
@@ -438,7 +434,7 @@ pub(super) fn validate_definition_lookups(
             let location = format!("{owner_label}: table_lookup");
             let unknown = keys_except(body_pairs, &allowed);
             if !unknown.is_empty() {
-                errors.push(format!("{location} has unsupported fields: {}", sorted_repr(&unknown)?));
+                errors.push(format!("{location} has unsupported fields: {}", sorted_repr(&unknown)));
             }
             let store_as = effect.get_str("store_as").cloned().unwrap_or(Data::Str("_table_result".into()));
             if !text(Some(&store_as)).is_some_and(is_private_identifier) {
@@ -472,9 +468,6 @@ pub(super) fn validate_definition_lookups(
                 errors.push(format!("{location} exact selector requires a definition row schema"));
             }
             let selector_name = body.get_str("key").cloned().unwrap_or(Data::None);
-            if let Some(error) = unhashable(&selector_name) {
-                return Err(error);
-            }
             let selector = parameters
                 .iter()
                 .find(|(key, _)| sylvia_base::pyyaml::data_key_eq(key, &selector_name))

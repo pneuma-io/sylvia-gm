@@ -79,7 +79,9 @@ fn same_but_yaml_wording(actual: &Json, expected: &Json) -> bool {
 
 /// Everything the vectors record for one document. `None` also for a document that holds a
 /// type Sylvia refuses (#625); [`every_mutated_ruleset_validates_as_python`] counts those.
-fn check(text: &str, expected: &Json) -> Option<String> {
+/// The outcomes of one mutated document, with the keys `expected` records; `None` for a document
+/// Sylvia refuses to load (#625).
+fn actual_outcome(text: &str, expected: &Json) -> Option<Json> {
     let loaded = match pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default()) {
         Ok(loaded) => loaded,
         Err(error) if error.to_string().contains(REFUSED_TYPE) => return None,
@@ -117,6 +119,28 @@ fn check(text: &str, expected: &Json) -> Option<String> {
     if expected.get("validate_text").is_some() {
         actual["validate_text"] = text_outcome(text);
     }
+    Some(actual)
+}
+
+/// The cases whose outcome changed on purpose since the validator reads authored values by type
+/// (#628, `differences.md` rows VE1 and VE2): `vectors/intended_628.json`, each entry
+/// `{"case": index, "row": "VE…", "now": {outcome key: outcome}}`. The recorded vectors stay
+/// Python's.
+fn intended() -> Vec<(usize, Json)> {
+    let entries: Json = serde_json::from_str(include_str!("vectors/intended_628.json")).unwrap();
+    entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            assert!(entry["row"].as_str().unwrap().starts_with("VE"), "a sylvia-engine row");
+            (entry["case"].as_u64().unwrap() as usize, entry["now"].clone())
+        })
+        .collect()
+}
+
+fn check(text: &str, expected: &Json) -> Option<String> {
+    let actual = actual_outcome(text, expected)?;
     let mut wanted = expected.clone();
     for key in ["text", "source", "tests"] {
         wanted.as_object_mut().unwrap().shift_remove(key);
@@ -225,7 +249,17 @@ fn every_mutated_ruleset_validates_as_python() {
     assert!(cases.len() > 3000, "expected the full corpus");
     let mut failures = Vec::new();
     let mut refused = 0;
+    let intended = intended();
+    let mut met = 0;
     for (index, case) in cases.iter().enumerate() {
+        let mut case = case.clone();
+        if let Some((_, now)) = intended.iter().find(|(at, _)| *at == index) {
+            for (key, outcome) in now.as_object().unwrap() {
+                case[key.as_str()] = outcome.clone();
+            }
+            met += 1;
+        }
+        let case = &case;
         let text = case["text"].as_str().unwrap();
         let loads = pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default()).is_ok();
         if !loads {
@@ -238,9 +272,17 @@ fn every_mutated_ruleset_validates_as_python() {
             }
         }
         if let Some(failure) = check(text, case) {
+            if let Some(path) = std::env::var_os("SYLVIA_VECTOR_DIFFS") {
+                use std::io::Write;
+                let actual = actual_outcome(text, case);
+                let line = json!({"case": index, "actual": actual, "python": case});
+                let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+                writeln!(file, "{line}").unwrap();
+            }
             failures.push(format!("case {index}: {failure}"));
         }
     }
+    assert_eq!(met, intended.len(), "every intended_628.json entry names a case");
     // Mutations that put a set (58), binary data (50), a date (47) or a date and time (58) in a
     // Ruleset (#625).
     assert_eq!(refused, 213, "documents that hold a type Sylvia refuses");

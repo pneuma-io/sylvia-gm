@@ -14,7 +14,7 @@ use super::ops::{self, PowError};
 use super::parser::{function_whitelist, parse_expression, BinaryOp, Literal, Node, UnaryOp};
 use super::text_cache::TextCache;
 use super::value::{numeric, py_eq, Dict, Method, Numeric, Value};
-use crate::pyerror::{int_range_error, PyError, PyErrorKind};
+use crate::error::{int_range_error, EngineError, ErrorKind};
 use std::cell::Cell;
 use std::sync::Arc;
 
@@ -31,7 +31,7 @@ pub enum EvalError {
     Expression(ExpressionError),
     /// A Python built-in exception that escapes the evaluator.
     #[error("{0}")]
-    Py(PyError),
+    Py(EngineError),
 }
 
 impl EvalError {
@@ -58,8 +58,8 @@ impl From<ExpressionError> for EvalError {
     }
 }
 
-impl From<PyError> for EvalError {
-    fn from(error: PyError) -> Self {
+impl From<EngineError> for EvalError {
+    fn from(error: EngineError) -> Self {
         Self::Py(error)
     }
 }
@@ -103,28 +103,31 @@ impl Default for ExecutionBudget {
 
 impl ExecutionBudget {
     /// `consume_operation()`.
-    pub fn consume_operation(&self) -> Result<(), PyError> {
+    pub fn consume_operation(&self) -> Result<(), EngineError> {
         self.operations.set(self.operations.get() + 1);
         if self.operations.get() > self.max_operations {
-            return Err(PyError::of(PyErrorKind::RuntimeError, "Package runtime operation budget exceeded"));
+            return Err(EngineError::of(
+                ErrorKind::RuntimeError,
+                "Package runtime operation budget exceeded",
+            ));
         }
         Ok(())
     }
 
     /// `enter_call()`: one level deeper, refused past `max_call_depth`.
-    pub fn enter_call(&self) -> Result<(), PyError> {
+    pub fn enter_call(&self) -> Result<(), EngineError> {
         self.call_depth.set(self.call_depth.get() + 1);
         if self.call_depth.get() > self.max_call_depth {
             self.call_depth.set(self.call_depth.get() - 1);
-            return Err(PyError::of(PyErrorKind::RuntimeError, "Package runtime call depth exceeded"));
+            return Err(EngineError::of(ErrorKind::RuntimeError, "Package runtime call depth exceeded"));
         }
         Ok(())
     }
 
     /// `leave_call()`.
-    pub fn leave_call(&self) -> Result<(), PyError> {
+    pub fn leave_call(&self) -> Result<(), EngineError> {
         if self.call_depth.get() < 1 {
-            return Err(PyError::of(PyErrorKind::RuntimeError, "Package runtime call depth underflow"));
+            return Err(EngineError::of(ErrorKind::RuntimeError, "Package runtime call depth underflow"));
         }
         self.call_depth.set(self.call_depth.get() - 1);
         Ok(())
@@ -543,10 +546,10 @@ fn comparison(op: BinaryOp, left: &Value, right: &Value) -> EvalResult<bool> {
 }
 
 /// The `TypeError` Python raises when hashing a value for a dict lookup, if any.
-fn unhashable(value: &Value) -> Option<PyError> {
+fn unhashable(value: &Value) -> Option<EngineError> {
     match value {
         Value::List(_) | Value::Dict(_) => {
-            Some(PyError::type_error(format!("unhashable type: '{}'", value.type_name())))
+            Some(EngineError::type_error(format!("unhashable type: '{}'", value.type_name())))
         }
         Value::Tuple(items) => items.iter().find_map(unhashable),
         Value::Object(object) => object.fields.iter().find_map(|(_, field)| unhashable(field)),
@@ -629,7 +632,7 @@ fn signature(name: &str) -> Option<Signature> {
 
 /// CPython's `TypeError` for calling a Python function with the wrong number of positional
 /// arguments.
-fn arity_error(signature: &Signature, given: usize) -> Option<PyError> {
+fn arity_error(signature: &Signature, given: usize) -> Option<EngineError> {
     let expected = signature.parameters.len();
     let plural = |n: usize| if n == 1 { "" } else { "s" };
     if given > expected {
@@ -638,7 +641,7 @@ fn arity_error(signature: &Signature, given: usize) -> Option<PyError> {
         } else {
             format!("{given} {} given", if given == 1 { "was" } else { "were" })
         };
-        return Some(PyError::type_error(format!(
+        return Some(EngineError::type_error(format!(
             "{}() takes {expected} positional argument{} but {given_text}",
             signature.reported,
             plural(expected)
@@ -654,7 +657,7 @@ fn arity_error(signature: &Signature, given: usize) -> Option<PyError> {
             [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
             [] => unreachable!("some are missing"),
         };
-        return Some(PyError::type_error(format!(
+        return Some(EngineError::type_error(format!(
             "{}() missing {} required positional argument{}: {names}",
             signature.reported,
             missing.len(),
@@ -698,19 +701,19 @@ fn call(name: &str, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<Value> {
         Ok(value) => Ok(value),
         // The budget's RuntimeError passes through, as in Python. So does the 64-bit refusal,
         // which is not Python behaviour and so is not dressed as a Python call error.
-        Err(error) if error.kind == PyErrorKind::RuntimeError => Err(error.into()),
+        Err(error) if error.kind == ErrorKind::RuntimeError => Err(error.into()),
         Err(error) if error.message == sylvia_base::pystr::INT_RANGE_MESSAGE => Err(error.into()),
         Err(error) => Err(expression_error(format!("Error calling {name}(): {}", error.message))),
     }
 }
 
-fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result<Value, PyError> {
+fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result<Value, EngineError> {
     match name {
         "max" => extreme(args, Order::Gt, "max"),
         "min" => extreme(args, Order::Lt, "min"),
         "abs" => {
             let [value] = args else {
-                return Err(PyError::type_error(format!(
+                return Err(EngineError::type_error(format!(
                     "abs() takes exactly one argument ({} given)",
                     args.len()
                 )));
@@ -718,14 +721,15 @@ fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result
             match value {
                 Value::Int(int) => int.checked_abs().map(Value::Int).ok_or_else(int_range_error),
                 Value::Float(float) => Ok(Value::Float(float.abs())),
-                other => {
-                    Err(PyError::type_error(format!("bad operand type for abs(): '{}'", other.type_name())))
-                }
+                other => Err(EngineError::type_error(format!(
+                    "bad operand type for abs(): '{}'",
+                    other.type_name()
+                ))),
             }
         }
         "floor" | "ceil" => {
             let [value] = args else {
-                return Err(PyError::type_error(format!(
+                return Err(EngineError::type_error(format!(
                     "math.{name}() takes exactly one argument ({} given)",
                     args.len()
                 )));
@@ -736,7 +740,9 @@ fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result
                     let rounded = if name == "floor" { float.floor() } else { float.ceil() };
                     ops::float_to_int(rounded).map(Value::Int)
                 }
-                other => Err(PyError::type_error(format!("must be real number, not {}", other.type_name()))),
+                other => {
+                    Err(EngineError::type_error(format!("must be real number, not {}", other.type_name())))
+                }
             }
         }
         _ => {
@@ -749,7 +755,7 @@ fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result
                     Value::List(items) | Value::Tuple(items) => Ok(Value::Int(len(items.len()))),
                     Value::Dict(map) => Ok(Value::Int(len(map.len()))),
                     Value::Str(text) => Ok(Value::Int(len(text.chars().count()))),
-                    _ => Err(PyError::type_error("len() requires an array, object or string")),
+                    _ => Err(EngineError::type_error("len() requires an array, object or string")),
                 },
                 ("merge", [Value::Dict(original), Value::Dict(changes)]) => {
                     let mut merged = (**original).clone();
@@ -758,7 +764,7 @@ fn apply(name: &str, args: &[Value], budget: Option<&ExecutionBudget>) -> Result
                     }
                     Ok(Value::dict(merged))
                 }
-                ("merge", _) => Err(PyError::value("merge requires two objects")),
+                ("merge", _) => Err(EngineError::value("merge requires two objects")),
                 ("indices", [stop]) => coll::indices(stop),
                 ("portion", [value, start, stop]) => coll::portion(value, start, stop),
                 ("joined", [first, second]) => coll::joined(first, second),
@@ -785,24 +791,27 @@ fn len(count: usize) -> i64 {
 
 /// `max(*args)` / `min(*args)`: one argument is iterated, several are compared; the first of
 /// equal extremes wins.
-fn extreme(args: &[Value], order: Order, name: &str) -> Result<Value, PyError> {
+fn extreme(args: &[Value], order: Order, name: &str) -> Result<Value, EngineError> {
     let items: Vec<Value> = match args {
         [] => {
-            return Err(PyError::type_error(format!("{name} expected at least 1 argument, got 0")));
+            return Err(EngineError::type_error(format!("{name} expected at least 1 argument, got 0")));
         }
         [single] => match single {
             Value::List(items) | Value::Tuple(items) => items.to_vec(),
             Value::Dict(map) => map.keys().map(|key| Value::str(key.as_str())).collect(),
             Value::Str(text) => text.chars().map(|c| Value::str(c.to_string())).collect(),
             other => {
-                return Err(PyError::type_error(format!("'{}' object is not iterable", other.type_name())))
+                return Err(EngineError::type_error(format!(
+                    "'{}' object is not iterable",
+                    other.type_name()
+                )))
             }
         },
         many => many.to_vec(),
     };
     let mut iter = items.into_iter();
     let Some(mut best) = iter.next() else {
-        return Err(PyError::value(format!("{name}() iterable argument is empty")));
+        return Err(EngineError::value(format!("{name}() iterable argument is empty")));
     };
     for item in iter {
         if py_order(order, &item, &best)? {

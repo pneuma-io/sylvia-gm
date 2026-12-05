@@ -531,7 +531,9 @@ pub fn validate_campaign_plan(
     exact(plan, &PLAN_FIELDS, "Campaign Plan", &["opening_direction", "ending"], Some("$"))?;
     if plan["format_id"] != CAMPAIGN_PLAN_FORMAT_ID || plan["format_version"] != CAMPAIGN_PLAN_FORMAT_VERSION
     {
-        return Err(value_error("Campaign Plan format is unsupported"));
+        return Err(value_error(format!(
+            "Campaign Plan format is unsupported: format_id must be \"{CAMPAIGN_PLAN_FORMAT_ID}\" and format_version must be {CAMPAIGN_PLAN_FORMAT_VERSION}"
+        )));
     }
     let plan_id = identity(&plan["id"], "Campaign Plan identity")?;
     let revision_ok = match &plan["revision"] {

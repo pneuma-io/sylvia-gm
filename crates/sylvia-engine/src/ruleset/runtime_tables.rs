@@ -5,9 +5,9 @@
 //! fields here are the loaded [`Data`] as is. Execution comes later in the port.
 
 use super::parameter_declarations::resolve_parameter_declarations;
-use super::pydata::{self, truthy};
+use super::pydata::{self, declared};
 use super::schema_validator::validate_parameter_declarations;
-use crate::pyerror::{PyError, PyResult};
+use crate::error::{EngineError, EngineResult};
 use sylvia_base::pyyaml::Data;
 
 /// `ToolParameter`: one declared tool parameter, its fields as authored.
@@ -77,7 +77,7 @@ impl RuntimeTables {
 /// `value.get(key, default) or default_when_falsy`.
 fn get_or(map: &Data, key: &str, default: Data) -> Data {
     match map.get_str(key) {
-        Some(value) if truthy(value) => value.clone(),
+        Some(value) if declared(value) => value.clone(),
         _ => default,
     }
 }
@@ -89,24 +89,26 @@ fn get(map: &Data, key: &str, default: Data) -> Data {
 /// `for pd in value` over what `defn.get("parameters", []) or []` gives: the dicts among a
 /// list's items. A mapping iterates its keys and text its characters, neither of which is a
 /// dict; anything else is not iterable.
-fn parameter_items(value: &Data) -> PyResult<Vec<&Data>> {
+fn parameter_items(value: &Data) -> EngineResult<Vec<&Data>> {
     match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => {
             Ok(items.iter().filter(|item| matches!(item, Data::Dict(_))).collect())
         }
         Data::Dict(_) | Data::Str(_) | Data::Bytes(_) => Ok(Vec::new()),
-        other => Err(PyError::type_error(format!("'{}' object is not iterable", pydata::type_name(other)))),
+        other => {
+            Err(EngineError::type_error(format!("'{}' object is not iterable", pydata::type_name(other))))
+        }
     }
 }
 
 /// `RulesetRuntime(None, data)`: Python raises `ValueError` with the declaration errors joined
 /// by `"; "`, or what building the tables raises.
-pub fn load_runtime_tables(data: &[(Data, Data)]) -> PyResult<RuntimeTables> {
+pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables> {
     let declaration_errors = validate_parameter_declarations(data)?;
     if !declaration_errors.is_empty() {
-        return Err(PyError::value(declaration_errors.join("; ")));
+        return Err(EngineError::value(declaration_errors.join("; ")));
     }
-    let ruleset = resolve_parameter_declarations(data).map_err(|error| PyError::value(error.message))?;
+    let ruleset = resolve_parameter_declarations(data).map_err(|error| EngineError::value(error.message))?;
     let root = Data::Dict(ruleset.clone());
     let mut tools = Vec::new();
     if let Some(Data::Dict(raw_tools)) = root.get_str("tools") {
@@ -183,29 +185,29 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> PyResult<RuntimeTables> {
 
 /// `tool.effects and isinstance(tool.effects[0].get("require"), dict) and (condition is False
 /// or condition == "false")`.
-fn refused_from_the_start(effects: &Data) -> PyResult<bool> {
-    if !truthy(effects) {
+fn refused_from_the_start(effects: &Data) -> EngineResult<bool> {
+    if !declared(effects) {
         return Ok(false);
     }
     let first = match effects {
         Data::List(items) | Data::Tuple(items) => &items[0],
-        Data::Dict(_) => return Err(PyError::of(crate::pyerror::PyErrorKind::KeyError, "0")),
+        Data::Dict(_) => return Err(EngineError::of(crate::error::ErrorKind::KeyError, "0")),
         Data::Str(_) => {
-            return Err(PyError::of(
-                crate::pyerror::PyErrorKind::AttributeError,
+            return Err(EngineError::of(
+                crate::error::ErrorKind::AttributeError,
                 "'str' object has no attribute 'get'",
             ))
         }
         other => {
-            return Err(PyError::type_error(format!(
+            return Err(EngineError::type_error(format!(
                 "'{}' object is not subscriptable",
                 pydata::type_name(other)
             )))
         }
     };
     let Data::Dict(_) = first else {
-        return Err(PyError::of(
-            crate::pyerror::PyErrorKind::AttributeError,
+        return Err(EngineError::of(
+            crate::error::ErrorKind::AttributeError,
             format!("'{}' object has no attribute 'get'", pydata::type_name(first)),
         ));
     };
@@ -214,7 +216,7 @@ fn refused_from_the_start(effects: &Data) -> PyResult<bool> {
     };
     Ok(match require.get_str("condition") {
         Some(Data::Bool(false)) => true,
-        Some(condition) => pydata::py_eq(condition, &Data::Str("false".into())),
+        Some(condition) => condition == &Data::Str("false".into()),
         None => false,
     })
 }

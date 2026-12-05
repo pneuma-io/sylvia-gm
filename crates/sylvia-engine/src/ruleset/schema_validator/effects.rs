@@ -1,15 +1,15 @@
 //! Effects and conditions: each effect of a tool or procedure, a request for a choice, and the
 //! procedures.
 
-use crate::pyerror::PyResult;
-use crate::ruleset::pydata::{contains, has_keys, keys_equal, keys_except, repr, sorted, to_str, truthy};
+use crate::error::EngineResult;
+use crate::ruleset::pydata::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
 use sylvia_base::pyyaml::Data;
 
 use super::common::*;
 use super::spatial::{validate_spatial_mutation_effect, validate_spatial_query_effect};
 
 /// `_validate_effects(tool_name, effects)`: each effect, recursively.
-pub fn validate_effects(tool_name: &str, effects: &[Data]) -> PyResult<Errors> {
+pub fn validate_effects(tool_name: &str, effects: &[Data]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (i, effect) in effects.iter().enumerate() {
         let Data::Dict(_) = effect else {
@@ -22,7 +22,7 @@ pub fn validate_effects(tool_name: &str, effects: &[Data]) -> PyResult<Errors> {
 }
 
 /// `_validate_single_effect(tool_name, effect, path)`.
-fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> PyResult<Errors> {
+fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let Data::Dict(effect_pairs) = effect else { unreachable!("callers pass dicts") };
     let condition = effect.get_str("condition");
@@ -155,14 +155,14 @@ fn validate_request_choice_effect(
     effect: &Data,
     body: &Data,
     path: &str,
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let Data::Dict(body_pairs) = body else { unreachable!() };
     let unknown = keys_except(body_pairs, &["choice_id", "prompt", "options"]);
     if !unknown.is_empty() {
         errors.push(format!(
             "Tool '{tool_name}': {path} request_choice contains unknown field '{}'",
-            to_str(&sorted(&unknown)?[0])
+            to_str(&sorted(&unknown)[0])
         ));
     }
     if !text(body.get_str("choice_id")).is_some_and(is_choice_identity) {
@@ -207,7 +207,10 @@ fn validate_request_choice_effect(
 // ── Procedures ─────────────────────────────────────────────────────────────────
 
 /// `_validate_procedures(procedures, all_tool_names)`.
-pub(super) fn validate_procedures(procedures: &[(Data, Data)], all_tool_names: &[Data]) -> PyResult<Errors> {
+pub(super) fn validate_procedures(
+    procedures: &[(Data, Data)],
+    all_tool_names: &[Data],
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let triggers: Vec<Data> = VALID_TRIGGERS.iter().map(|name| Data::Str((*name).to_owned())).collect();
     for (proc_name, proc_def) in procedures {
@@ -217,7 +220,7 @@ pub(super) fn validate_procedures(procedures: &[(Data, Data)], all_tool_names: &
             continue;
         };
         let trigger = proc_def.get_str("trigger").cloned().unwrap_or(Data::None);
-        if !truthy(&trigger) {
+        if !declared(&trigger) {
             errors.push(format!("Procedure '{name}': missing 'trigger'"));
         } else if !text(Some(&trigger)).is_some_and(is_trigger_name) {
             let target = Data::Str(to_str(&trigger));
@@ -254,7 +257,7 @@ pub(super) fn validate_procedures(procedures: &[(Data, Data)], all_tool_names: &
                     )?);
                 }
                 if let Some(call @ Data::Str(call_name)) = step.get_str("call") {
-                    if truthy(call)
+                    if declared(call)
                         && !all_tool_names.iter().any(|known| sylvia_base::pyyaml::data_key_eq(known, call))
                     {
                         let hint = suggest(call, all_tool_names)?

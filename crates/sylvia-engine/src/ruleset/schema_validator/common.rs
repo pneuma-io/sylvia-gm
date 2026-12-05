@@ -2,10 +2,10 @@
 //! patterns, the value readers and the expression check, the numeric and template value
 //! checks, and the "Did you mean" suggestion.
 
+use crate::error::{EngineError, EngineResult};
 use crate::expr::parse_expression;
 use crate::expr::text_cache::TextCache;
-use crate::pyerror::{PyError, PyResult};
-use crate::ruleset::pydata::{self, anchored_match, is_int, keys, keys_equal, to_str};
+use crate::ruleset::pydata::{self, anchored_match, is_int, keys, keys_equal};
 use sylvia_base::pystr::strip;
 use sylvia_base::pyyaml::Data;
 
@@ -178,14 +178,17 @@ pub(super) fn nonblank(value: Option<&Data>) -> bool {
 }
 
 /// `for item in value`, as Python iterates it.
-pub(super) fn iterate(value: &Data) -> PyResult<Vec<Data>> {
+pub(super) fn iterate(value: &Data) -> EngineResult<Vec<Data>> {
     Ok(match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => items.clone(),
         Data::Dict(pairs) => keys(pairs),
         Data::Str(text) => text.chars().map(|c| Data::Str(c.to_string())).collect(),
         Data::Bytes(bytes) => bytes.iter().map(|b| Data::Int(i64::from(*b))).collect(),
         other => {
-            return Err(PyError::type_error(format!("'{}' object is not iterable", pydata::type_name(other))))
+            return Err(EngineError::type_error(format!(
+                "'{}' object is not iterable",
+                pydata::type_name(other)
+            )))
         }
     })
 }
@@ -290,11 +293,15 @@ pub(super) fn iter_effects(effects: &Data, out: &mut Vec<Data>) {
 /// Python takes the first minimum in set order, which hash randomisation varies between runs;
 /// ties here go to the first in sorted order of `str()` (`differences.md`). An option without a
 /// length raises CPython's `TypeError`, as `_levenshtein` does.
-pub fn suggest(target: &Data, options: &[Data]) -> PyResult<Option<String>> {
-    let target_items = pydata::sized_items(target)?;
+pub fn suggest(target: &Data, options: &[Data]) -> EngineResult<Option<String>> {
+    // Only a name has a closest name; any other value gets no suggestion (VE1).
+    let Data::Str(target) = target else { return Ok(None) };
+    let characters = |text: &str| -> Vec<Data> { text.chars().map(|c| Data::Str(c.to_string())).collect() };
+    let target_items = characters(target);
     let mut scored = Vec::with_capacity(options.len());
     for option in options {
-        scored.push((levenshtein_items(&target_items, &pydata::sized_items(option)?), to_str(option)));
+        let Data::Str(option) = option else { continue };
+        scored.push((levenshtein_items(&target_items, &characters(option)), option.clone()));
     }
     scored.sort();
     Ok(scored.into_iter().next().filter(|(distance, _)| *distance <= 3).map(|(_, text)| text))
@@ -319,7 +326,7 @@ fn levenshtein_items(a: &[Data], b: &[Data]) -> usize {
         for (j, cb) in b.iter().enumerate() {
             let insert = previous[j + 1] + 1;
             let delete = current[j] + 1;
-            let substitute = previous[j] + usize::from(!pydata::py_eq(ca, cb));
+            let substitute = previous[j] + usize::from(ca != cb);
             current.push(insert.min(delete).min(substitute));
         }
         previous = current;

@@ -1,6 +1,6 @@
 //! The spatial effects: map mutations and spatial queries.
 
-use crate::pyerror::PyResult;
+use crate::error::EngineResult;
 use crate::ruleset::pydata::{contains, in_str_keys, in_str_set, keys_equal, keys_except};
 use sylvia_base::pyyaml::Data;
 
@@ -12,7 +12,7 @@ pub(super) fn validate_spatial_mutation_effect(
     effect: &Data,
     body: &Data,
     path: &str,
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let label = format!("Tool '{tool_name}': {path} spatial_mutation");
     let mut errors = Errors::new();
     let (Data::Dict(body_pairs), Data::Dict(effect_pairs)) = (body, effect) else { unreachable!() };
@@ -45,9 +45,9 @@ pub(super) fn validate_spatial_mutation_effect(
         return Ok(errors);
     }
     let kind = target.get_str("kind").cloned().unwrap_or(Data::None);
-    let allowed: &[&str] = if in_str_keys(&kind, &["geometry"])? {
+    let allowed: &[&str] = if in_str_keys(&kind, &["geometry"]) {
         &["volume", "active", "movement", "occupies_cells", "visibility", "metadata"]
-    } else if in_str_keys(&kind, &["entity"])? {
+    } else if in_str_keys(&kind, &["entity"]) {
         &["position", "footprint", "height", "facing", "active", "movement", "visibility", "metadata"]
     } else {
         errors.push(format!("{label} target kind is invalid"));
@@ -173,7 +173,7 @@ pub(super) fn validate_spatial_query_effect(
     effect: &Data,
     body: &Data,
     path: &str,
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let label = format!("Tool '{tool_name}': {path} spatial_query");
     let mut errors = Errors::new();
     let (Data::Dict(body_pairs), Data::Dict(effect_pairs)) = (body, effect) else { unreachable!() };
@@ -442,7 +442,7 @@ pub(super) fn validate_spatial_query_effect(
                 errors.push(format!("{label} allow_diagonal must be boolean"));
             }
             let corner = q("corner_policy").cloned().unwrap_or(Data::None);
-            if !in_str_set(&corner, &["allow_cutting", "forbid_cutting"])? && !template(Some(&corner)) {
+            if !in_str_set(&corner, &["allow_cutting", "forbid_cutting"]) && !template(Some(&corner)) {
                 errors.push(format!("{label} corner_policy is invalid"));
             }
             if !bool_or_template(q("include_entities")) {

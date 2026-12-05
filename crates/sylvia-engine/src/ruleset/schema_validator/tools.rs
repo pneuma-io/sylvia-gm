@@ -1,9 +1,9 @@
 //! Tools and their parameters: the tool table, model-facing availability, campaign preparation,
 //! the model decision boundary and scope, parameter declarations and preconditions.
 
-use crate::pyerror::{PyErrorKind, PyResult};
+use crate::error::{EngineResult, ErrorKind};
 use crate::ruleset::pydata::{
-    self, contains, has_keys, in_str_set, keys_equal, keys_except, not_text, to_str, truthy,
+    self, contains, declared, has_keys, in_str_set, keys_equal, keys_except, to_str,
 };
 use sylvia_base::pystr::strip;
 use sylvia_base::pyyaml::Data;
@@ -15,7 +15,7 @@ use super::effects::validate_effects;
 // ── Tools ──────────────────────────────────────────────────────────────────────
 
 /// `_validate_tools(tools)`.
-pub(super) fn validate_tools(tools: &[(Data, Data)]) -> PyResult<Errors> {
+pub(super) fn validate_tools(tools: &[(Data, Data)]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (tool_name, tool_def) in tools {
         let name = to_str(tool_name);
@@ -23,8 +23,8 @@ pub(super) fn validate_tools(tools: &[(Data, Data)]) -> PyResult<Errors> {
             errors.push(format!("Tool '{name}': must be a mapping"));
             continue;
         };
-        let Data::Str(tool_text) = tool_name else { return Err(not_text(tool_name)) };
-        if !is_snake_tool_name(tool_text) {
+        // A name that is not text is not snake_case either (VE1).
+        if !matches!(tool_name, Data::Str(tool_text) if is_snake_tool_name(tool_text)) {
             errors.push(format!("Tool '{name}': invalid name (must be snake_case)"));
         }
         match tool_def.get_str("parameters").cloned().unwrap_or(Data::List(Vec::new())) {
@@ -45,7 +45,7 @@ pub(super) fn validate_tools(tools: &[(Data, Data)]) -> PyResult<Errors> {
         if let Some(metadata @ Data::Dict(_)) = tool_def.get_str("metadata").or(Some(&Data::Dict(Vec::new())))
         {
             if let Some(category) = metadata.get_str("category") {
-                if truthy(category) && !matches!(category, Data::Str(_)) {
+                if !matches!(category, Data::None | Data::Str(_)) {
                     errors.push(format!("Tool '{name}': metadata.category must be a string"));
                 }
             }
@@ -54,9 +54,6 @@ pub(super) fn validate_tools(tools: &[(Data, Data)]) -> PyResult<Errors> {
                 Data::Dict(_) => model_behavior.get_str("kind").cloned().unwrap_or(Data::None),
                 other => other.clone(),
             };
-            if let Some(error) = pydata::set_membership_error(&behavior_kind) {
-                return Err(error);
-            }
             let known = matches!(&behavior_kind, Data::None)
                 || matches!(&behavior_kind, Data::Str(kind) if [
                     "optional",
@@ -178,7 +175,7 @@ fn is_state_reference(reference: &Data) -> Option<bool> {
 }
 
 /// `_validate_model_decision_boundary(value)`.
-pub(super) fn validate_model_decision_boundary(value: &Data) -> PyResult<Errors> {
+pub(super) fn validate_model_decision_boundary(value: &Data) -> EngineResult<Errors> {
     if matches!(value, Data::None) {
         return Ok(Vec::new());
     }
@@ -250,7 +247,7 @@ pub(super) fn validate_model_decision_boundary(value: &Data) -> PyResult<Errors>
     } else {
         errors.push("Model decision boundary participant_control fields are invalid".into());
     }
-    if !in_str_set(field("default_owner"), &["player", "gm"])? {
+    if !in_str_set(field("default_owner"), &["player", "gm"]) {
         errors.push("Model decision boundary default owner is invalid".into());
     }
     errors.extend(validate_campaign_preparation(value.get_str("preparation")));
@@ -350,7 +347,7 @@ pub(super) fn validate_model_decision_scope(value: &Data) -> Errors {
 
 /// `validate_parameter_declarations(data)`: every pooled descriptor through the tool-parameter
 /// checks, a `TypeError` or `ValueError` there becoming one "is invalid" message.
-pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> PyResult<Errors> {
+pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> EngineResult<Errors> {
     let empty = Data::Dict(Vec::new());
     let pool = data
         .iter()
@@ -366,7 +363,7 @@ pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> PyResult<Errors
             std::slice::from_ref(descriptor),
         ) {
             Ok(found) => errors.extend(found),
-            Err(error) if matches!(error.kind, PyErrorKind::TypeError | PyErrorKind::ValueError) => {
+            Err(error) if matches!(error.kind, ErrorKind::TypeError | ErrorKind::ValueError) => {
                 errors.push(format!("Parameter declaration '{}' is invalid", to_str(name)));
             }
             Err(error) => return Err(error),
@@ -376,7 +373,7 @@ pub fn validate_parameter_declarations(data: &[(Data, Data)]) -> PyResult<Errors
 }
 
 /// `_validate_tool_params(tool_name, params)`.
-fn validate_tool_params(tool_name: &str, params: &[Data]) -> PyResult<Errors> {
+fn validate_tool_params(tool_name: &str, params: &[Data]) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (i, param) in params.iter().enumerate() {
         let Data::Dict(pairs) = param else {
@@ -384,16 +381,16 @@ fn validate_tool_params(tool_name: &str, params: &[Data]) -> PyResult<Errors> {
             continue;
         };
         let name_value = param.get_str("name").cloned().unwrap_or(Data::None);
-        if !truthy(&name_value) {
+        if !declared(&name_value) {
             errors.push(format!("Tool '{tool_name}': parameter {i} missing 'name'"));
         } else if !matches!(name_value, Data::Str(_)) {
             errors.push(format!("Tool '{tool_name}': parameter {i} name must be a string"));
         }
         let name = to_str(&name_value);
         let ptype = param.get_str("type").cloned().unwrap_or(Data::Str("string".into()));
-        if !truthy(&ptype) {
+        if !declared(&ptype) {
             errors.push(format!("Tool '{tool_name}': parameter '{name}' missing 'type'"));
-        } else if !in_str_set(&ptype, VALID_PARAM_TYPES)? {
+        } else if !in_str_set(&ptype, VALID_PARAM_TYPES) {
             let mut valid = VALID_PARAM_TYPES.to_vec();
             valid.sort_unstable();
             errors.push(format!(
@@ -440,7 +437,7 @@ fn validate_tool_params(tool_name: &str, params: &[Data]) -> PyResult<Errors> {
             }
         }
         let list_constraints = ["min_items", "max_items", "unique_items"];
-        let list_type = in_str_set(&ptype, &["array", "entity_id_list"])?;
+        let list_type = in_str_set(&ptype, &["array", "entity_id_list"]);
         if !list_type && list_constraints.iter().any(|field| contains(pairs, field)) {
             errors.push(format!(
                 "Tool '{tool_name}': list constraints on parameter '{name}' are only valid for entity_id_list or array parameters"
@@ -493,7 +490,7 @@ fn validate_pre_conditions(tool_name: &str, pre_conditions: &[Data]) -> Errors {
             continue;
         }
         let condition = pre_condition.get_str("condition").cloned().unwrap_or(Data::None);
-        if !truthy(&condition) {
+        if !declared(&condition) {
             errors.push(format!("Tool '{tool_name}': pre_condition {i} missing 'condition'"));
         } else if let Data::Str(expression) = &condition {
             if let Some(error) = expression_error(expression) {

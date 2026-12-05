@@ -3,7 +3,7 @@
 
 use super::pydata::{self, is_sequence, sorted, to_str};
 use super::schema_validator::validate_effects;
-use crate::pyerror::PyResult;
+use crate::error::EngineResult;
 use sylvia_base::pyyaml::Data;
 
 /// `EFFECT_BODY_FIELDS`, in its declaration order.
@@ -149,8 +149,8 @@ fn body_fields(handler: &str) -> Option<&'static [&'static str]> {
 }
 
 /// `sorted(set(mapping) - allowed)`.
-fn undeclared(pairs: &[(Data, Data)], allowed: &[&str]) -> PyResult<Vec<Data>> {
-    sorted(&pydata::keys_except(pairs, allowed))
+fn undeclared(pairs: &[(Data, Data)], allowed: &[&str]) -> EngineResult<Vec<Data>> {
+    Ok(sorted(&pydata::keys_except(pairs, allowed)))
 }
 
 struct Collector {
@@ -162,7 +162,7 @@ impl Collector {
         self.errors.push((path, message.to_owned()));
     }
 
-    fn effects(&mut self, value: Option<&Data>, path: &str) -> PyResult<()> {
+    fn effects(&mut self, value: Option<&Data>, path: &str) -> EngineResult<()> {
         let Some(value) = value.filter(|v| is_sequence(v)) else { return Ok(()) };
         let (Data::List(items) | Data::Tuple(items)) = value else { unreachable!() };
         for (index, effect) in items.iter().enumerate() {
@@ -257,7 +257,7 @@ impl Collector {
 
 /// `runtime_authoring_shape_errors(raw)`: `(path, message)` for executable keys the runtime
 /// would ignore, at most 16.
-pub fn runtime_authoring_shape_errors(raw: &Data) -> PyResult<Vec<(String, String)>> {
+pub fn runtime_authoring_shape_errors(raw: &Data) -> EngineResult<Vec<(String, String)>> {
     let mut collector = Collector { errors: Vec::new() };
     let Data::Dict(_) = raw else { return Ok(collector.errors) };
     if let Some(Data::Dict(tools)) = raw.get_str("tools").or(Some(&Data::Dict(Vec::new()))) {

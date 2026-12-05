@@ -7,14 +7,14 @@
 //! with its message.
 
 use super::value::{numeric, Numeric, Value};
-use crate::pyerror::{int_range_error, PyError, PyErrorKind};
+use crate::error::{int_range_error, EngineError, ErrorKind};
 
 /// A sequence repetition longer than this raises `MemoryError` instead of exhausting memory
 /// (`differences.md`). CPython would try to allocate it.
 pub const MAX_REPEATED_ITEMS: usize = 1 << 26;
 
-fn unsupported(symbol: &str, left: &Value, right: &Value) -> PyError {
-    PyError::type_error(format!(
+fn unsupported(symbol: &str, left: &Value, right: &Value) -> EngineError {
+    EngineError::type_error(format!(
         "unsupported operand type(s) for {symbol}: '{}' and '{}'",
         left.type_name(),
         right.type_name()
@@ -29,7 +29,7 @@ fn to_float(number: Numeric) -> f64 {
     }
 }
 
-fn concat(left: &Value, right: &Value) -> Option<Result<Value, PyError>> {
+fn concat(left: &Value, right: &Value) -> Option<Result<Value, EngineError>> {
     let (kind, items) = match left {
         Value::List(items) => ("list", items),
         Value::Tuple(items) => ("tuple", items),
@@ -37,7 +37,7 @@ fn concat(left: &Value, right: &Value) -> Option<Result<Value, PyError>> {
     };
     let same = matches!((left, right), (Value::List(_), Value::List(_)) | (Value::Tuple(_), Value::Tuple(_)));
     if !same {
-        return Some(Err(PyError::type_error(format!(
+        return Some(Err(EngineError::type_error(format!(
             "can only concatenate {kind} (not \"{}\") to {kind}",
             right.type_name()
         ))));
@@ -50,7 +50,7 @@ fn concat(left: &Value, right: &Value) -> Option<Result<Value, PyError>> {
 }
 
 /// `left + right`.
-pub fn add(left: &Value, right: &Value) -> Result<Value, PyError> {
+pub fn add(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
             return a.checked_add(b).map(Value::Int).ok_or_else(int_range_error)
@@ -67,7 +67,7 @@ pub fn add(left: &Value, right: &Value) -> Result<Value, PyError> {
 }
 
 /// `left - right`.
-pub fn sub(left: &Value, right: &Value) -> Result<Value, PyError> {
+pub fn sub(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
             a.checked_sub(b).map(Value::Int).ok_or_else(int_range_error)
@@ -77,12 +77,12 @@ pub fn sub(left: &Value, right: &Value) -> Result<Value, PyError> {
     }
 }
 
-fn repeat(sequence: &Value, times: i64) -> Result<Value, PyError> {
+fn repeat(sequence: &Value, times: i64) -> Result<Value, EngineError> {
     let items = sequence.sequence().expect("a sequence");
     let count = if items.is_empty() { 0 } else { usize::try_from(times.max(0)).unwrap_or(usize::MAX) };
     let total = items.len().checked_mul(count).filter(|n| *n <= MAX_REPEATED_ITEMS);
     let Some(total) = total else {
-        return Err(PyError::of(PyErrorKind::MemoryError, ""));
+        return Err(EngineError::of(ErrorKind::MemoryError, ""));
     };
     let mut out = Vec::with_capacity(total);
     for _ in 0..count {
@@ -94,12 +94,12 @@ fn repeat(sequence: &Value, times: i64) -> Result<Value, PyError> {
     })
 }
 
-fn not_int_multiplier(other: &Value) -> PyError {
-    PyError::type_error(format!("can't multiply sequence by non-int of type '{}'", other.type_name()))
+fn not_int_multiplier(other: &Value) -> EngineError {
+    EngineError::type_error(format!("can't multiply sequence by non-int of type '{}'", other.type_name()))
 }
 
 /// `left * right`.
-pub fn mul(left: &Value, right: &Value) -> Result<Value, PyError> {
+pub fn mul(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
             return a.checked_mul(b).map(Value::Int).ok_or_else(int_range_error)
@@ -145,12 +145,12 @@ pub fn float_div_mod(vx: f64, wx: f64) -> (f64, f64) {
 }
 
 /// `int(x)` for a float: refused beyond `i64`; `inf` and `nan` are CPython's errors.
-pub fn float_to_int(value: f64) -> Result<i64, PyError> {
+pub fn float_to_int(value: f64) -> Result<i64, EngineError> {
     if value.is_nan() {
-        return Err(PyError::value("cannot convert float NaN to integer"));
+        return Err(EngineError::value("cannot convert float NaN to integer"));
     }
     if value.is_infinite() {
-        return Err(PyError::of(PyErrorKind::OverflowError, "cannot convert float infinity to integer"));
+        return Err(EngineError::of(ErrorKind::OverflowError, "cannot convert float infinity to integer"));
     }
     let truncated = value.trunc();
     if !(-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&truncated) {
@@ -161,7 +161,7 @@ pub fn float_to_int(value: f64) -> Result<i64, PyError> {
 }
 
 /// The evaluator's `int(left // right)` (the caller has already refused a zero divisor).
-pub fn floor_div_int(left: &Value, right: &Value) -> Result<Value, PyError> {
+pub fn floor_div_int(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
             let quotient = a.checked_div(b).ok_or_else(int_range_error)?;
@@ -177,7 +177,7 @@ pub fn floor_div_int(left: &Value, right: &Value) -> Result<Value, PyError> {
 }
 
 /// `left % right` (the caller has already refused a zero divisor).
-pub fn modulo(left: &Value, right: &Value) -> Result<Value, PyError> {
+pub fn modulo(left: &Value, right: &Value) -> Result<Value, EngineError> {
     match (numeric(left), numeric(right)) {
         (Some(Numeric::Int(a)), Some(Numeric::Int(b))) => {
             // `i64::MIN % -1` overflows in Rust; Python's answer is 0.
@@ -208,7 +208,7 @@ pub enum PowError {
     /// CPython's `OverflowError` from the platform `pow`; the evaluator words it itself.
     Overflow,
     /// Any other exception, as CPython raises it.
-    Raised(PyError),
+    Raised(EngineError),
 }
 
 fn is_odd_integer(value: f64) -> bool {
@@ -252,8 +252,8 @@ pub fn float_pow(iv: f64, iw: f64) -> Result<f64, PowError> {
     }
     if iv == 0.0 {
         if iw < 0.0 {
-            return Err(PowError::Raised(PyError::of(
-                PyErrorKind::ZeroDivisionError,
+            return Err(PowError::Raised(EngineError::of(
+                ErrorKind::ZeroDivisionError,
                 "0.0 cannot be raised to a negative power",
             )));
         }
@@ -264,8 +264,8 @@ pub fn float_pow(iv: f64, iw: f64) -> Result<f64, PowError> {
     if base < 0.0 {
         if iw != iw.floor() {
             // CPython returns a complex number here (`differences.md`).
-            return Err(PowError::Raised(PyError::of(
-                PyErrorKind::ValueError,
+            return Err(PowError::Raised(EngineError::of(
+                ErrorKind::ValueError,
                 "complex results are not supported",
             )));
         }
@@ -289,7 +289,7 @@ pub fn pow(left: &Value, right: &Value) -> Result<Value, PowError> {
             int_pow(base, exponent).map(Value::Int).ok_or_else(|| PowError::Raised(int_range_error()))
         }
         (Some(a), Some(b)) => float_pow(to_float(a), to_float(b)).map(Value::Float),
-        _ => Err(PowError::Raised(PyError::type_error(format!(
+        _ => Err(PowError::Raised(EngineError::type_error(format!(
             "unsupported operand type(s) for ** or pow(): '{}' and '{}'",
             left.type_name(),
             right.type_name()
@@ -307,11 +307,13 @@ fn int_pow(base: i64, exponent: i64) -> Option<i64> {
 }
 
 /// `-operand` (after the evaluator's own bool, str and None checks).
-pub fn neg(operand: &Value) -> Result<Value, PyError> {
+pub fn neg(operand: &Value) -> Result<Value, EngineError> {
     match operand {
         Value::Int(value) => value.checked_neg().map(Value::Int).ok_or_else(int_range_error),
         Value::Float(value) => Ok(Value::Float(-value)),
-        other => Err(PyError::type_error(format!("bad operand type for unary -: '{}'", other.type_name()))),
+        other => {
+            Err(EngineError::type_error(format!("bad operand type for unary -: '{}'", other.type_name())))
+        }
     }
 }
 
@@ -334,7 +336,7 @@ mod tests {
     fn huge_repetition_is_a_memory_error() {
         let one = Value::list(vec![Value::Int(1)]);
         let error = mul(&one, &Value::Int(i64::try_from(MAX_REPEATED_ITEMS).unwrap() + 1)).unwrap_err();
-        assert_eq!((error.kind, error.message.as_str()), (PyErrorKind::MemoryError, ""));
+        assert_eq!((error.kind, error.message.as_str()), (ErrorKind::MemoryError, ""));
         assert_eq!(mul(&Value::list(Vec::new()), &Value::Int(i64::MAX)), Ok(Value::list(Vec::new())));
         assert_eq!(mul(&one, &Value::Int(-3)), Ok(Value::list(Vec::new())));
         assert!(pow(&Value::Int(7), &Value::Int(i64::MAX)).is_err());
