@@ -105,9 +105,11 @@ After editing it:
    keeps the authored keys the runtime doesn't own: argument contracts, exposure and
    constraints. Add a new public tool's entry to the record by hand first: its capability,
    state predicates, turn statuses and writers.
-2. `cargo xtask srd-lite version X.Y.Z`. This sets the version in `package-identity.json` and
-   the record, then regenerates both SRD records (files, hashes, `content_sha256`) through the
-   package materializer.
+2. `cargo xtask srd-lite version X.Y.Z`. This sets the version in `package-identity.json`, the
+   record and the spell catalogue's `variant_version`. It then regenerates both SRD records
+   (files, hashes, `content_sha256`) through the package materializer. It also writes the owner's
+   pin of the bundled SRD archive (`crates/sylvia-owner/bundled-srd-validated.json`), but only
+   after that archive passes the full runtime validation a pinned launch skips.
 3. `cargo xtask srd-lite rebind`. This rebinds every bundled Lite Plan to the new SRD Lite
    through the Builder's snapshot path (each Plan's revision goes up by one; its authored
    content and owned Setting must come out unchanged). It then re-pins the two things that
@@ -124,6 +126,7 @@ After editing it:
    `docs/launch-compatibility.md` and the architecture contract.
 
 `cargo xtask srd-lite check` (part of `check-release source`) fails if:
-- the records don't match their sources;
+- the records or the owner's SRD pin don't match their sources;
+- the spell catalogue names another SRD Lite version;
 - a Plan or Builder example is bound to an older SRD Lite;
 - a tool's schema has drifted from its runtime parameters.

@@ -3,10 +3,11 @@
 //! (The comparison sessions check the first launch's database against Python's byte for byte.)
 //!
 //! #668: the bundled SRD archive that matches the owner's pin is installed without repeating
-//! its full validation. These tests check that the pin names the archive the repository builds
-//! and that archive passes the full validation, and that a pinned install stores exactly what a
-//! fully validated install stores, for a new profile and for an upgraded schema 11 profile,
-//! in-process and through the built owner.
+//! its full validation. These tests check that a pinned install stores exactly what a fully
+//! validated install stores, for a new profile and for an upgraded schema 11 profile, in-process
+//! and through the built owner. That the pin names the archive this repository builds, and that
+//! the archive passes the full validation, is `cargo xtask srd-lite check`'s
+//! (`check-release source`).
 
 use flate2::read::GzDecoder;
 use rusqlite::types::Value;
@@ -17,11 +18,9 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
-use sylvia_app::package_library::validate_admitted_package_runtimes;
-use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_owner::preinstall::{
-    preinstall_bundled, preinstall_bundled_riichi, preinstall_bundled_srd_with, srd_pin, SrdPin,
-    SrdValidation, SRD_PACKAGE_ID, SRD_PIN_PATH,
+    preinstall_bundled, preinstall_bundled_riichi, preinstall_bundled_srd_with, SrdPin, SrdValidation,
+    SRD_PACKAGE_ID,
 };
 use sylvia_store::AuthorityStore;
 
@@ -204,36 +203,6 @@ fn a_second_launch_installs_nothing_and_ids_follow_python() {
     assert_eq!(ids(&reopened), first);
     drop(reopened);
     std::fs::remove_dir_all(&folder).unwrap();
-}
-
-/// The pin is the archive this repository's bundled SRD builds, and that archive passes the full
-/// validation the pin lets a launch skip. `SYLVIA_UPDATE_SRD_PIN=1` rewrites the pin file after
-/// the validation passes.
-#[test]
-fn the_pin_is_the_bundled_srd_archive_and_it_passes_full_validation() {
-    let bundled = bundled();
-    let version = bundled.bundled_srd_version().unwrap();
-    let archive = bundled.bundled_srd_archive().unwrap();
-    let admitted = admit_package_archive(&archive).unwrap();
-    validate_admitted_package_runtimes(&admitted).expect("the bundled SRD passes the full validation");
-    let current = SrdPin::of(&version, &archive);
-    if std::env::var_os("SYLVIA_UPDATE_SRD_PIN").is_some_and(|value| value == "1") {
-        std::fs::write(repository_root().join(SRD_PIN_PATH), current.to_json()).unwrap();
-        return;
-    }
-    assert_eq!(
-        srd_pin().as_ref(),
-        Some(&current),
-        "{SRD_PIN_PATH} does not name the bundled SRD archive: run `cargo xtask srd-lite record` \
-         (until its pin step lands: `SYLVIA_UPDATE_SRD_PIN=1 cargo test -p sylvia-owner --test \
-         preinstall the_pin_is_the_bundled_srd_archive`). Until then, launches validate the SRD \
-         in full."
-    );
-    // The file reads back as written.
-    assert_eq!(
-        std::fs::read_to_string(repository_root().join(SRD_PIN_PATH)).unwrap().replace("\r\n", "\n"),
-        current.to_json()
-    );
 }
 
 /// A new profile: a launch with the pin stores exactly what a launch that validates in full

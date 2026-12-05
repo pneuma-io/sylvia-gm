@@ -48,7 +48,8 @@ Releases
                               notices for the system libraries an AppImage carries
 
 Packages
-  srd-lite record [--check]   regenerate SRD Lite's package records from their sources
+  srd-lite record [--check]   regenerate SRD Lite's package records, and the owner's pin of the
+                              bundled SRD archive, from their sources
   srd-lite tools NAME...|--all
                               rebuild public tool schemas from their runtime parameters
   srd-lite version X.Y.Z      set SRD Lite's version, then regenerate its records
