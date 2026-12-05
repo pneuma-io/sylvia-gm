@@ -6,21 +6,17 @@
 //! `download_artifact`, over a [`Transport`] the caller supplies. The HTTPS client itself
 //! (`HttpsTransport`) is `super::https`.
 
-use super::manifest::{Manifest, MANIFEST_LIMIT, OFFICIAL_RELEASES};
+use super::manifest::{Manifest, MANIFEST_LIMIT};
 use super::storage::stage_identity;
 use super::update_error;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use sylvia_base::pyurl::{has_bare_percent, unquote_strict, urlsplit};
 use sylvia_base::{CodedError, CodedResult};
 
 /// `_CHUNK`.
 pub const CHUNK: usize = 256 * 1024;
-/// `_REDIRECT_HOSTS`.
-pub const REDIRECT_HOSTS: [&str; 2] = ["github.com", "release-assets.githubusercontent.com"];
-
 /// A `threading.Event` used only as a cancellation flag.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<AtomicBool>);
@@ -55,75 +51,10 @@ pub trait Transport: Send + Sync {
     fn open<'a>(&'a self, url: &str, cancel: &Cancel) -> CodedResult<Box<dyn Response + 'a>>;
 }
 
-/// `official_request(url)`: the fixed release index, or one asset download of one release.
-pub fn official_request(url: &str) -> CodedResult<()> {
-    if url == OFFICIAL_RELEASES {
-        return Ok(());
-    }
-    let invalid = || update_error("untrusted_origin", "The update location is invalid.");
-    let parsed = urlsplit(url).map_err(|_| invalid())?;
-    let path = unquote_strict(&parsed.path).map_err(|_| invalid())?;
-    let prefix = "/pneuma-io/sylvia-gm/releases/download/";
-    let tail = path.strip_prefix(prefix).unwrap_or(&path);
-    let pieces: Vec<&str> = tail.split('/').collect();
-    if parsed.scheme != "https"
-        || parsed.netloc != "github.com"
-        || !parsed.query.is_empty()
-        || !parsed.fragment.is_empty()
-        || has_bare_percent(&parsed.path)
-        || !path.starts_with(prefix)
-        || path.contains('\\')
-        || url.contains('\\')
-        || url.chars().any(|c| (c as u32) <= 32)
-        || path.chars().any(|c| (c as u32) < 32)
-        || pieces.len() != 2
-        || pieces.iter().any(|piece| matches!(*piece, "" | "." | ".."))
-    {
-        return Err(update_error("untrusted_origin", "Only official Sylvia release requests are allowed."));
-    }
-    Ok(())
-}
-
-fn unsafe_redirect() -> CodedError {
-    update_error("unsafe_redirect", "The update service returned an unsafe redirect.")
-}
-
-/// `OfficialRedirects.redirect_request`'s check of `new_url`: HTTPS to a release host only,
-/// and on `github.com` an official request.
-pub fn check_redirect(new_url: &str) -> CodedResult<()> {
-    let parsed = urlsplit(new_url).map_err(|_| unsafe_redirect())?;
-    if parsed.scheme != "https"
-        || !REDIRECT_HOSTS.contains(&parsed.netloc.as_str())
-        || !parsed.fragment.is_empty()
-        || new_url.contains('\\')
-        || new_url.chars().any(|c| (c as u32) <= 32)
-    {
-        return Err(unsafe_redirect());
-    }
-    if parsed.netloc == "github.com" {
-        official_request(new_url)?;
-    }
-    Ok(())
-}
-
-/// `HttpsTransport.open`'s check of the final location after redirects.
-pub fn check_final_location(url: &str) -> CodedResult<()> {
-    let untrusted = || update_error("unsafe_redirect", "The final update location is not trusted.");
-    // Python lets a `ValueError` from `urlsplit` here escape the transport; the controller then
-    // reports its generic failure. Every redirect was checked already, so it cannot happen.
-    let parsed = urlsplit(url).map_err(|_| update_failed())?;
-    if parsed.scheme != "https"
-        || !(REDIRECT_HOSTS.contains(&parsed.netloc.as_str()) || parsed.netloc == "api.github.com")
-    {
-        return Err(untrusted());
-    }
-    Ok(())
-}
-
-/// The controller's report of a failure that is not an `UpdateError`.
-pub fn update_failed() -> CodedError {
-    update_error("update_failed", "The update operation failed. The current application is unchanged.")
-}
+/// The location checks, kept with the other location checks (`super::locations`).
+pub use super::locations::{
+    check_final_location, check_redirect, official_request, update_failed, REDIRECT_HOSTS,
+};
 
 /// `headers.get(name)`: the first field of that name, compared case-insensitively.
 fn header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {

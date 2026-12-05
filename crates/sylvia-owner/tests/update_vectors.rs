@@ -6,7 +6,6 @@ mod support;
 use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
 use support::{temporary_folder, Scripted};
-use sylvia_base::pyurl::{unquote_strict, urlsplit};
 use sylvia_base::CodedResult;
 use sylvia_owner::desktop_update::discovery::{discover, retain_current_manifest};
 use sylvia_owner::desktop_update::manifest::{
@@ -105,51 +104,53 @@ fn base64_decodes_like_binascii_strict_mode() {
 }
 
 #[test]
-fn urls_split_and_unquote_like_python() {
-    for case in rows("urlsplit") {
-        let got = urlsplit(case["url"].as_str().unwrap())
-            .ok()
-            .map(|split| json!([split.scheme, split.netloc, split.path, split.query, split.fragment]));
-        sylvia_base::testing::assert_same_json(&json!(got), &case["split"], format!("{}", case["url"]));
-    }
-    for case in rows("unquote") {
-        let got = unquote_strict(case["text"].as_str().unwrap()).ok();
-        sylvia_base::testing::assert_same_json(&json!(got), &case["result"], format!("{}", case["text"]));
-    }
-}
-
-#[test]
-fn release_locations_are_checked_like_python() {
+fn release_locations_are_never_looser_than_python() {
+    let mut looser = Vec::new();
+    let mut tightened = Vec::new();
+    let mut compare = |what: &str, input: String, got: J, python: &J| {
+        let accepted = |value: &J| value.get("ok").is_some() || *value == json!(true);
+        match (accepted(&got), accepted(python)) {
+            (true, true) if got != *python => {
+                looser.push(format!("{what} {input}: {got} where Python {python}"))
+            }
+            (true, false) => looser.push(format!("{what} {input}: accepted where Python {python}")),
+            (false, true) => tightened.push(format!("{what} {input}")),
+            _ => {}
+        }
+    };
     for case in rows("release_url") {
         let got = outcome(release_url(&case["url"], "0.4.2", case["distribution"].as_str()), J::String);
-        sylvia_base::testing::assert_same_json(
-            &got,
-            &case["result"],
-            format!("{} {}", case["url"], case["distribution"]),
-        );
+        compare("release_url", format!("{} {}", case["url"], case["distribution"]), got, &case["result"]);
     }
     for case in rows("official_request") {
         let got = outcome(official_request(case["url"].as_str().unwrap()), |()| J::Null);
-        sylvia_base::testing::assert_same_json(&got, &case["result"], format!("{}", case["url"]));
+        compare("official_request", case["url"].to_string(), got, &case["result"]);
     }
     for case in rows("redirects") {
         // Python's `redirect_request` returns the next request (`is None` is false) once allowed.
         let got = outcome(check_redirect(case["url"].as_str().unwrap()), |()| json!(false));
-        sylvia_base::testing::assert_same_json(&got, &case["result"], format!("{}", case["url"]));
+        compare("check_redirect", case["url"].to_string(), got, &case["result"]);
     }
     for case in rows("final_location") {
-        let result = check_final_location(case["url"].as_str().unwrap());
-        let got = match result {
-            Ok(()) => json!(true),
-            Err(error) if error.code == "unsafe_redirect" => json!(false),
-            Err(error) => {
-                assert_eq!(error.code, "update_failed");
-                J::Null
-            }
-        };
-        sylvia_base::testing::assert_same_json(&got, &case["trusted"], format!("{}", case["url"]));
+        let got = json!(check_final_location(case["url"].as_str().unwrap()).is_ok());
+        compare("check_final_location", case["url"].to_string(), got, &case["trusted"]);
     }
+    assert!(looser.is_empty(), "{} looser than Python:\n{}", looser.len(), looser.join("\n"));
+    // The count of deliberate tightenings over Python's cases; a change here needs a reason.
+    assert_eq!(
+        tightened.len(),
+        TIGHTENED_PYTHON_CASES,
+        "tightened cases:
+{}",
+        tightened.join(
+            "
+"
+        )
+    );
 }
+
+/// How many of Python's accepted cases the exact-form rule refuses.
+const TIGHTENED_PYTHON_CASES: usize = 28;
 
 #[test]
 fn payload_paths_are_checked_like_python() {

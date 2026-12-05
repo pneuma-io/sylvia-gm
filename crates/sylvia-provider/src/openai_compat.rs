@@ -15,7 +15,6 @@ use crate::chat::{self, ChatError, ChatStreamState};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
-use crate::httpx_url::HttpxUrl;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::pyobj::Incidental;
 use crate::responses::{self, ResponsesStreamState};
@@ -113,8 +112,7 @@ impl OpenAICompatProvider {
     ) -> Result<Self, BuildError> {
         let model_info =
             model_info.unwrap_or_else(|| ModelInfo::new("unknown", "Unknown", "BYOK", "byok", "byok"));
-        let hostname =
-            crate::pyurl::urlsplit(base_url).map_err(|error| BuildError::Value(error.0))?.hostname();
+        let hostname = crate::endpoints::endpoint(base_url).map_err(|error| BuildError::Value(error.0))?.host;
         let (preserve_reasoning, preserve_content) =
             chat::preserve_flags(hostname.as_deref(), &model_info.provider_key);
         let path = if model_info.transport == crate::types::transport::RESPONSES {
@@ -122,9 +120,8 @@ impl OpenAICompatProvider {
         } else {
             "/chat/completions"
         };
-        let endpoint = HttpxUrl::sdk_endpoint(base_url, path)
-            .map_err(|error| BuildError::InvalidUrl(error.0))?
-            .to_string();
+        let endpoint = crate::request_url::sdk_endpoint(base_url, path)
+            .map_err(|error| BuildError::InvalidUrl(error.0))?;
         Ok(Self {
             base_url: base_url.to_owned(),
             hostname,

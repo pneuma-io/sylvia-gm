@@ -134,6 +134,11 @@ part_lint() {
     echo "sylvia-owner enables sylvia-engine's vector-hooks feature"
     return 1
   fi
+  # A download client pinned to one PEM file (sylvia-provider's `test-trust`) is test tooling too.
+  if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-provider | grep -q 'test-trust'; then
+    echo "sylvia-owner enables sylvia-provider's test-trust feature"
+    return 1
+  fi
   # Test-only features of the owner: the WebUI host's browser-test hooks (`browser-hooks`), the
   # desktop update's fault plan (`fault-plan`), the fixed provider-session identities
   # (`fixed-ids`) and the update's running version pinned to the reference's

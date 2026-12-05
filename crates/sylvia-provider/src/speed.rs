@@ -4,8 +4,8 @@
 //! a tier where the exact route documents or advertises it, sends the provider's own value, and
 //! never claims the provider served the request at that tier.
 
+use crate::endpoints::UrlError;
 use crate::model_facts::{claude_model_facts, openai_model_facts};
-use crate::pyurl::UrlError;
 use crate::reasoning::{native_name, secure_endpoint};
 use crate::types::{transport, ModelInfo, SpeedOption};
 use sylvia_base::pystr;
@@ -131,7 +131,7 @@ pub fn configure_speed(model: ModelInfo, base_url: &str) -> Result<ModelInfo, Ur
         return Ok(model);
     }
     let (endpoint, secure) = secure_endpoint(base_url)?;
-    let hostname = endpoint.hostname();
+    let hostname = endpoint.host.clone();
     let wire_id = model.wire_model_id().to_owned();
     if secure
         && hostname.as_deref() == Some("api.openai.com")

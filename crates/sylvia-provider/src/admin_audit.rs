@@ -277,28 +277,11 @@ impl AdminAuditedProvider {
     /// `_provider_metadata()`: provider identity without credentials, headers or URL queries.
     fn provider_metadata(&self) -> Json {
         let model: Option<&ModelInfo> = self.provider.model_info();
-        let mut endpoint = "unavailable".to_owned();
-        if let Some(raw) = self.provider.base_url().filter(|raw| !raw.is_empty()) {
-            if let Ok(parts) = crate::pyurl::urlsplit(raw) {
-                if !parts.scheme.is_empty() && !parts.netloc.is_empty() {
-                    let mut host = parts.hostname().unwrap_or_default();
-                    if host.contains(':') && !host.starts_with('[') {
-                        host = format!("[{host}]");
-                    }
-                    let authority = match parts.port() {
-                        Ok(Some(port)) => format!("{host}:{port}"),
-                        _ => host,
-                    };
-                    // `urlunsplit((scheme, authority, path, "", ""))`.
-                    let path = if !parts.path.is_empty() && !parts.path.starts_with('/') {
-                        format!("/{}", parts.path)
-                    } else {
-                        parts.path.clone()
-                    };
-                    endpoint = format!("{}://{authority}{path}", parts.scheme);
-                }
-            }
-        }
+        let endpoint = self
+            .provider
+            .base_url()
+            .filter(|raw| !raw.is_empty())
+            .map_or_else(|| "unavailable".to_owned(), crate::endpoints::audit_endpoint);
         let text = |value: Option<&str>| value.unwrap_or("unavailable").to_owned();
         json!({
             "provider_id": self.provider_id,

@@ -1,64 +1,65 @@
-//! `urllib.request.urlopen(Request(url, headers={"User-Agent": ...}), timeout=30)` for
-//! `prepare_model`, on the owner's urllib-faithful client (`crate::urllib`).
+//! The model download of `prepare_model`: one `GET` per model file on the downloads' HTTPS client
+//! (`sylvia_provider::download`), with the caller's `User-Agent` and timeout.
 //!
-//! `urlopen` builds one opener per process on its first call (`build_opener()`: the proxies of
-//! that moment, `HTTPRedirectHandler`'s own limits and no extra check) and http.client's
-//! default HTTPS context, which offers ALPN `http/1.1`. Its failures are `OSError`s
-//! (`HTTPError`, `URLError`, `TimeoutError`), which `prepare_model` reports as `download`; an
-//! `http.client.HTTPException` that is not one (a malformed response, `IncompleteRead`) escapes
-//! it, and the worker answers `provider`.
+//! - **Trust:** this machine's (`download::Trust::System`: the operating system's verifier on
+//!   Windows, the system store on Linux).
+//! - **Proxies:** the system's, read at the first download of the process (as Python's
+//!   `urlopen` built its opener once).
+//! - **Redirects:** `http` and `https` locations are followed, at most 10, the same location at
+//!   most 4 times. The files are checked against their pinned size and SHA-256 afterwards.
+//!
+//! A failure to connect, a timeout or a status outside 2xx is [`FetchError::Os`], which
+//! `prepare_model` reports as `download`; a response that is not HTTP is [`FetchError::Other`].
 
 use super::{Fetch, FetchError, Response};
-use crate::urllib::{self, proxy::Proxies, trust, Failure, Interrupt, Opener};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
+use sylvia_provider::download::Trust;
+use sylvia_provider::download::{self, Failure, Interrupt, Redirects, Settings};
+use sylvia_provider::proxy::SystemProxies;
 
-/// `HTTPRedirectHandler.max_redirections` and `max_repeats`.
+/// The most redirects one download follows, and the most times one location may repeat.
 const MAX_REDIRECTIONS: usize = 10;
 const MAX_REPEATS: usize = 4;
 
 fn classify(failure: &Failure) -> FetchError {
     match failure {
         Failure::Http { .. } | Failure::Network(_) => FetchError::Os,
-        Failure::Protocol(_) | Failure::Value(_) | Failure::Refused(_) => FetchError::Other,
+        Failure::Protocol(_) | Failure::Invalid(_) | Failure::Refused(_) => FetchError::Other,
     }
 }
 
-/// The process's `urlopen`.
-pub struct UrllibFetch {
+/// The process's model download.
+pub struct ModelDownload {
     runtime: Arc<tokio::runtime::Runtime>,
-    /// The opener's proxies and TLS, built at the first call (`urllib.request._opener`);
-    /// `None` when no certificate can anchor a chain.
-    base: OnceLock<Option<urllib::Config>>,
-    sources: Box<dyn Fn() -> trust::TrustSources>,
-    proxies: Box<dyn Fn() -> Proxies>,
+    trust: Trust,
+    /// The proxies, read at the first download.
+    proxies: OnceLock<SystemProxies>,
+    read_proxies: Box<dyn Fn() -> SystemProxies>,
 }
 
-impl Default for UrllibFetch {
+impl Default for ModelDownload {
     fn default() -> Self {
-        Self::with_sources(Box::new(trust::TrustSources::system), Box::new(Proxies::system))
+        Self::with_settings(Trust::System, Box::new(SystemProxies::system))
     }
 }
 
-impl UrllibFetch {
-    /// `urlopen` reading its trust and proxies from these (tests give their own).
-    pub fn with_sources(
-        sources: Box<dyn Fn() -> trust::TrustSources>,
-        proxies: Box<dyn Fn() -> Proxies>,
-    ) -> Self {
+impl ModelDownload {
+    /// A download with this trust and these proxies (tests give their own).
+    pub fn with_settings(trust: Trust, proxies: Box<dyn Fn() -> SystemProxies>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .thread_name("sylvia-dictation-download")
             .enable_all()
             .build()
             .expect("the download runtime starts");
-        Self { runtime: Arc::new(runtime), base: OnceLock::new(), sources, proxies }
+        Self { runtime: Arc::new(runtime), trust, proxies: OnceLock::new(), read_proxies: proxies }
     }
 }
 
 struct Download {
     runtime: Arc<tokio::runtime::Runtime>,
-    response: urllib::Response,
+    response: download::Response,
 }
 
 impl Response for Download {
@@ -67,29 +68,19 @@ impl Response for Download {
     }
 }
 
-impl Fetch for UrllibFetch {
+impl Fetch for ModelDownload {
     fn open(&mut self, url: &str, user_agent: &str, timeout_s: u64) -> Result<Box<dyn Response>, FetchError> {
-        let (sources, proxies) = (&self.sources, &self.proxies);
-        let base = self.base.get_or_init(|| {
-            let trust = trust::DefaultTrust::new(&sources()).ok()?;
-            let tls = trust::client_config(trust, true).ok()?;
-            Some(urllib::Config {
-                timeout: Duration::from_secs(timeout_s),
-                headers: Vec::new(),
-                max_redirections: MAX_REDIRECTIONS,
-                max_repeats: MAX_REPEATS,
-                check: None,
-                proxies: proxies(),
-                tls: Arc::new(tls),
-            })
-        });
-        // No certificate can anchor a chain: every handshake fails, an `SSLError` (`OSError`).
-        let Some(base) = base else { return Err(FetchError::Os) };
-        let mut config = base.clone();
-        config.headers = vec![("User-Agent".into(), user_agent.into())];
-        config.timeout = Duration::from_secs(timeout_s);
-        let opener = Opener::new(config);
-        match self.runtime.block_on(opener.open(url, &Interrupt::default())) {
+        let proxies = self.proxies.get_or_init(|| (self.read_proxies)()).clone();
+        let settings = Settings {
+            timeout: Duration::from_secs(timeout_s),
+            headers: vec![("User-Agent".into(), user_agent.into())],
+            redirects: Redirects::Follow,
+            max_redirections: MAX_REDIRECTIONS,
+            max_repeats: MAX_REPEATS,
+            trust: self.trust.clone(),
+            proxies,
+        };
+        match self.runtime.block_on(download::open(&settings, url, &Interrupt::default())) {
             Ok(response) => Ok(Box::new(Download { runtime: Arc::clone(&self.runtime), response })),
             Err(failure) => Err(classify(&failure)),
         }

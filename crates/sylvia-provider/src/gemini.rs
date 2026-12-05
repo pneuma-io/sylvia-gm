@@ -20,7 +20,6 @@ use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
-use crate::httpx_url::HttpxUrl;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::pyobj::{py_eq, py_repr_str, py_str, truthy, type_name, Incidental};
 use crate::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
@@ -640,7 +639,7 @@ impl GeminiProvider {
     /// a header names one, the headers, and the `json=` body with its `Content-Length`. A header
     /// value that is not text is httpx's `TypeError`, inside the `try`.
     fn http_request(prepared: &Prepared) -> Result<HttpRequest, Fault> {
-        let url = HttpxUrl::parse(&prepared.url).map_err(|error| Fault::Raw(error.0))?.to_string();
+        let url = crate::request_url::normalise(&prepared.url).map_err(|error| Fault::Raw(error.0))?;
         let mut headers: Vec<(String, String)> =
             if prepared.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
                 Vec::new()

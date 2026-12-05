@@ -17,7 +17,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pybase64, pystr, pyurl, Json, JsonMap};
+use sylvia_base::weburl::{http_asset_reference, AssetRefusal};
+use sylvia_base::{pybase64, pystr, Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::pyops::py_eq;
 use sylvia_domain::{DomainError, DomainResult};
@@ -200,12 +201,13 @@ fn asset_uri(uri: &str) -> DomainResult<String> {
         return Err(value_error("Invalid asset reference; maximum URI length is 4096"));
     }
     if uri.starts_with("http://") || uri.starts_with("https://") {
-        let parsed = pyurl::urlsplit(uri).map_err(|error| value_error(error.to_string()))?;
-        let present = |part: Option<&str>| part.is_some_and(|part| !part.is_empty());
-        if parsed.hostname().is_none() || present(parsed.username()) || present(parsed.password()) {
-            return Err(value_error("Invalid remote asset reference; credentials are prohibited"));
-        }
-        return Ok(uri.to_owned());
+        return match http_asset_reference(uri) {
+            Ok(()) => Ok(uri.to_owned()),
+            Err(AssetRefusal::Unreadable(message)) => Err(value_error(message)),
+            Err(AssetRefusal::HostOrCredentials) => {
+                Err(value_error("Invalid remote asset reference; credentials are prohibited"))
+            }
+        };
     }
     if let Some(path) = uri.strip_prefix("embeded://") {
         // `PurePosixPath(path)`: absolute with a leading `/`; its parts drop empty and `.` ones.

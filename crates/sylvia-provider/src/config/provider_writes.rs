@@ -18,8 +18,8 @@ use super::user_settings::{read_user_settings, write_user_settings};
 use super::{ConfigFailure, Data, CONFIG_LOCK};
 use crate::catalog::DEFAULT_OUTPUT_ALLOWANCE;
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
+use crate::endpoints::{plain_base_url, BaseUrlRefusal};
 use crate::model_facts::documented_model_defaults;
-use crate::pyurl::urlsplit;
 use crate::reasoning::{reasoning_values, suggested_from_data, Advertised};
 use crate::routes::model_protocol;
 use crate::speed::{speed_options, AdvertisedTiers};
@@ -121,18 +121,15 @@ pub(super) fn base_url(preset: &Preset, value: &Data) -> Result<String, ConfigFa
     if Some(candidate.as_str()) == historical {
         candidate = expected.to_owned();
     }
-    let parsed = urlsplit(&candidate)
-        .map_err(|error| ConfigFailure::Python { class: "ValueError", message: error.0 })?;
-    if !matches!(parsed.scheme.as_str(), "http" | "https")
-        || parsed.hostname().is_none_or(|host| host.is_empty())
-        || parsed.username().is_some()
-        || parsed.password().is_some()
-        || !parsed.query.is_empty()
-        || !parsed.fragment.is_empty()
-    {
-        return Err(config("Provider endpoint must be a plain HTTP(S) API base URL"));
+    match plain_base_url(&candidate) {
+        Ok(()) => Ok(candidate),
+        Err(BaseUrlRefusal::Unreadable(error)) => {
+            Err(ConfigFailure::Python { class: "ValueError", message: error.0 })
+        }
+        Err(BaseUrlRefusal::NotPlain) => {
+            Err(config("Provider endpoint must be a plain HTTP(S) API base URL"))
+        }
     }
-    Ok(candidate)
 }
 
 /// `_display_name(value, fallback)`.

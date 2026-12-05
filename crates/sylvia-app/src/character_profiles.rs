@@ -17,7 +17,7 @@ use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
 use sylvia_base::pystr;
-use sylvia_base::pyurl::urlsplit;
+use sylvia_base::weburl::{http_asset_reference, AssetRefusal};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
@@ -264,12 +264,12 @@ fn validate_v2(value: &Json) -> DomainResult<()> {
             return invalid("Remove whitespace from the asset reference.");
         }
         if uri.starts_with("http://") || uri.starts_with("https://") {
-            let Ok(parsed) = urlsplit(uri) else { return invalid("Use a valid HTTP(S) asset reference.") };
-            if parsed.hostname().is_none()
-                || parsed.username().is_some_and(|name| !name.is_empty())
-                || parsed.password().is_some_and(|password| !password.is_empty())
-            {
-                return invalid("Supply a hostname and remove credentials from the asset reference.");
+            match http_asset_reference(uri) {
+                Ok(()) => {}
+                Err(AssetRefusal::Unreadable(_)) => return invalid("Use a valid HTTP(S) asset reference."),
+                Err(AssetRefusal::HostOrCredentials) => {
+                    return invalid("Supply a hostname and remove credentials from the asset reference.")
+                }
             }
         } else if let Some(digest) = uri.strip_prefix("asset:sha256:") {
             if !is_sha256(digest) {

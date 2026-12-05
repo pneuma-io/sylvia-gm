@@ -6,8 +6,8 @@
 //! for each target URL, or failed to build the client.
 
 use serde_json::Value;
-use sylvia_provider::httpx_url::HttpxUrl;
 use sylvia_provider::proxy::{getproxies, ProxyError, ProxyMap, ProxySource};
+use sylvia_provider::request_url::Url;
 
 fn vectors() -> Value {
     serde_json::from_str(include_str!("vectors/proxy_vectors.json")).expect("proxy vectors")
@@ -47,7 +47,7 @@ fn proxy_selection_matches_httpx() {
         match (ProxyMap::from_source(&source), scenario.get("error")) {
             (Ok(map), None) => {
                 for target in &targets {
-                    let url = HttpxUrl::parse(target).unwrap();
+                    let url = Url::parse(target).unwrap();
                     let chosen = map.proxy_for(&url).map(|proxy| proxy.url.clone());
                     assert_eq!(
                         chosen.as_deref(),
@@ -77,7 +77,7 @@ fn proxy_credentials_leave_the_url() {
         registry: None,
     };
     let map = ProxyMap::from_source(&source).unwrap();
-    let proxy = map.proxy_for(&HttpxUrl::parse("http://127.0.0.1:1234/v1").unwrap()).unwrap();
+    let proxy = map.proxy_for(&Url::parse("http://127.0.0.1:1234/v1").unwrap()).unwrap();
     assert_eq!(proxy.url, "http://p:1/");
     assert_eq!(proxy.auth, Some(("us@er".into(), "p:ss".into())));
 }

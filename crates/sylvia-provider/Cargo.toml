@@ -8,6 +8,12 @@ authors.workspace = true
 license-file = "../../LICENSE"
 publish.workspace = true
 
+[features]
+# Test builds only: `download::Trust::Only`, a download client that trusts exactly one PEM file
+# (the owner's transport tests use it for their own certificate authority). check.sh's lint
+# refuses a shipped owner that enables it.
+test-trust = []
+
 [dependencies]
 sylvia-base.workspace = true
 serde.workspace = true
@@ -21,6 +27,18 @@ hex.workspace = true
 reqwest.workspace = true
 # The same hyper reqwest uses, only to tell httpx's protocol errors apart (`net::httpx_get`). Added by lane 1.
 hyper.workspace = true
+url.workspace = true
+# The downloads' trust (`download::Trust::System`): rustls itself for the preconfigured client.
+rustls.workspace = true
+
+# Windows and macOS: the operating system's verifier.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+rustls-platform-verifier.workspace = true
+
+# Elsewhere (Linux): the system store, and the bundled roots as its fallback.
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+rustls-native-certs.workspace = true
+webpki-roots.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

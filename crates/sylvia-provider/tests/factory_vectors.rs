@@ -110,10 +110,11 @@ fn the_factory_builds_what_python_builds() {
                 }})
             }
             // Differences row 12: a non-ASCII host is refused when the provider is built, where
-            // httpx would have IDNA-encoded it on the first request.
+            // httpx would have IDNA-encoded it on the first request (since #627 with
+            // `request_url::problem`'s text).
             (Err(error), Some(expected))
                 if !case["config"]["base_url"].as_str().unwrap().is_ascii()
-                    && error.message.starts_with("Invalid IDNA hostname: ") =>
+                    && error.message.contains("not ASCII") =>
             {
                 json!({"value": expected})
             }

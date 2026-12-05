@@ -232,25 +232,26 @@ fn open_provider_setup_refuses_like_python() {
 }
 
 /// differences.md row 12: httpx IDNA-encodes a non-ASCII host name (`http://bücher.example` is
-/// sent to `xn--bcher-kva.example`); the port refuses such a host with httpx's own message for
-/// an invalid IDNA name. ASCII hosts, and the names httpx itself refuses, match exactly.
+/// sent to `xn--bcher-kva.example`). Sylvia refuses such a host before any request
+/// (`request_url::problem`: an authority that isn't ASCII), and so refuses every name httpx
+/// refuses too. ASCII hosts, punycode ones included, are sent as httpx sends them, apart from `/`
+/// for an empty path, which both send on the wire.
 #[test]
 fn non_ascii_hosts_are_refused_where_httpx_would_encode_them() {
-    use sylvia_provider::httpx_url::HttpxUrl;
+    use sylvia_provider::request_url::normalise;
     let vectors = vectors();
     for case in vectors["idna"].as_array().unwrap() {
         let url = case["url"].as_str().unwrap();
-        let parsed = HttpxUrl::parse(url);
+        let ours = normalise(url);
         match (case.get("value"), case.get("error")) {
             (Some(value), _) if url.is_ascii() => {
-                assert_eq!(parsed.unwrap().to_string(), value.as_str().unwrap())
+                let value = value.as_str().unwrap();
+                let ours = ours.unwrap();
+                assert!(ours == value || ours == format!("{value}/"), "{url}: {ours} where httpx {value}");
             }
-            (Some(_), _) => {
-                let message = parsed.unwrap_err().0;
-                assert!(message.starts_with("Invalid IDNA hostname: '"), "{url}: {message}");
-            }
-            (None, Some(error)) => {
-                assert_eq!(parsed.unwrap_err().0, error["message"].as_str().unwrap(), "{url}")
+            (Some(_), _) | (None, Some(_)) => {
+                let message = ours.unwrap_err().0;
+                assert!(message.contains("not ASCII"), "{url}: {message}");
             }
             (None, None) => unreachable!(),
         }

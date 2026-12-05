@@ -816,7 +816,7 @@ pub const LANGUAGE_CODES: [&str; 100] = [
 
 /// The owner built without the speech runtime, as Python's PyInstaller owner is everywhere but
 /// Windows: `sounddevice` and `faster_whisper` fail to import. The model download works, as
-/// `urllib` does there (`download::UrllibFetch`).
+/// the downloads' HTTPS client does there (`download::ModelDownload`).
 pub struct Absent {
     model: AbsentModel,
     fetch: Box<dyn Fetch>,
@@ -824,7 +824,7 @@ pub struct Absent {
 
 impl Default for Absent {
     fn default() -> Self {
-        Self { model: AbsentModel, fetch: Box::new(download::UrllibFetch::default()) }
+        Self { model: AbsentModel, fetch: Box::new(download::ModelDownload::default()) }
     }
 }
 

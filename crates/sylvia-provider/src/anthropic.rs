@@ -12,7 +12,6 @@ use crate::chat::{ChatError, SdkRequest};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
-use crate::httpx_url::HttpxUrl;
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::openai_compat::BuildError;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
@@ -1285,9 +1284,8 @@ impl AnthropicProvider {
         // `_build_client`: the SDK adds `/v1/messages` itself.
         let trimmed = base_url.trim_end_matches('/');
         let sdk_base = trimmed.strip_suffix("/v1").unwrap_or(trimmed);
-        let endpoint = HttpxUrl::sdk_endpoint(sdk_base, "/v1/messages")
-            .map_err(|error| BuildError::InvalidUrl(error.0))?
-            .to_string();
+        let endpoint = crate::request_url::sdk_endpoint(sdk_base, "/v1/messages")
+            .map_err(|error| BuildError::InvalidUrl(error.0))?;
         let cache_breakpoints =
             model_info.provider_key == "anthropic" && environment.ledger(&model_info.provider_key);
         Ok(Self {
