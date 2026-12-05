@@ -21,12 +21,19 @@
 //! Python's `json.dumps(record, indent=2, sort_keys=True) + "\n"`. `--check` writes nothing and
 //! fails when either file would change.
 //!
+//! `record` also writes the owner's pin of the bundled SRD archive
+//! (`crates/sylvia-owner/bundled-srd-validated.json`, `sylvia_owner::preinstall::SrdPin`): after
+//! the records, it builds the archive as the owner does (`bundled_srd_archive`), runs the full
+//! runtime validation a launch skips for a pinned archive, and writes the pin only if that
+//! passes. `--check` fails on a stale pin too.
+//!
 //! `tools` rebuilds the named public tools' `input_schema` from their runtime parameters, as the
 //! retired `_tool_schema` in `build_srd_5_2_1_mechanics.py` did, then runs `record`. Authored
 //! schema keys the runtime doesn't own (descriptions the runtime lacks, argument contracts,
 //! exposure, constraints) are kept. Run it for every tool whose parameters a change touches.
 //!
-//! `version` sets SRD Lite's version in `package-identity.json` and the record, then runs `record`.
+//! `version` sets SRD Lite's version in `package-identity.json`, the record and the spell
+//! catalogue's `variant_version`, then runs `record`.
 //!
 //! `rebind` rebinds the bundled Lite Plans to the current SRD Lite ([`plans`]) and re-pins what
 //! quotes them ([`pin`]). `--check` writes nothing and fails when a Plan or a Builder reference
@@ -43,9 +50,12 @@ use crate::util::{error, read, read_json, read_text, write, Result};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::package_library::validate_admitted_package_runtimes;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_base::json::{dumps, Dump};
+use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
+use sylvia_owner::preinstall::{SrdPin, SRD_PIN_PATH};
 
 /// The SRD Lite primary package and its exact SRD 5.2.1 reference dependency.
 const PRIMARY_ID: &str = "sylvia.srd-lite.bg3";
@@ -53,6 +63,7 @@ const REFERENCE_ID: &str = "pneuma.srd.5.2.1.reference";
 const PRIMARY_RECORD: &str = "rulesets/srd-lite/package-record.json";
 const REFERENCE_RECORD: &str = "rulesets/srd-lite/reference-package-record.json";
 const RUNTIME: &str = "rulesets/srd-lite/runtime/ruleset.yaml";
+const SPELL_CATALOGUE: &str = "rulesets/srd-lite/content/spell-catalogue.json";
 
 /// Tools whose checked-in schema already differs from their runtime parameters in SRD Lite
 /// 0.3.29: the record still shows the model `lasting_state` (the runtime hides it), and one
@@ -129,7 +140,26 @@ pub fn stale(root: &Path) -> Result<Vec<&'static str>> {
             differ.push(record.path);
         }
     }
+    // The pin follows the records, so it can only be judged once they are current.
+    if differ.is_empty() && read(&root.join(SRD_PIN_PATH))? != pin_bytes(root)? {
+        differ.push(SRD_PIN_PATH);
+    }
     Ok(differ)
+}
+
+/// The owner's pin of the bundled SRD archive (`SrdPin::to_json`), once the archive this checkout
+/// builds has passed the full runtime validation the pin lets a launch skip.
+fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(root));
+    let version =
+        bundled.bundled_srd_version().map_err(|e| error(format!("SRD version: {}", e.message())))?;
+    let archive =
+        bundled.bundled_srd_archive().map_err(|e| error(format!("SRD archive: {}", e.message())))?;
+    let admitted =
+        admit_package_archive(&archive).map_err(|e| error(format!("SRD archive: {}", e.message())))?;
+    validate_admitted_package_runtimes(&admitted)
+        .map_err(|e| error(format!("the bundled SRD fails its full validation: {}", e.message())))?;
+    Ok(SrdPin::of(&version, &archive).to_json().into_bytes())
 }
 
 /// The runtime's tools, each with its parameter IDs expanded into copies of their pooled
@@ -302,8 +332,19 @@ fn set_version(root: &Path, version: &str) -> Result<()> {
     write(&identity_path, record_bytes(&identity))?;
     let record_path = root.join(PRIMARY_RECORD);
     let mut record = read_json(&record_path)?;
+    let previous = record["version"].as_str().unwrap_or_default().to_owned();
     record["version"] = Value::from(version);
     write(&record_path, record_bytes(&record))?;
+    // The catalogue keeps its own bytes (CRLF, authored order): only the value changes.
+    let catalogue_path = root.join(SPELL_CATALOGUE);
+    let catalogue =
+        String::from_utf8(read(&catalogue_path)?).map_err(|_| error("the spell catalogue is not UTF-8"))?;
+    let (old, new) =
+        (format!("\"variant_version\": \"{previous}\""), format!("\"variant_version\": \"{version}\""));
+    if catalogue.matches(old.as_str()).count() != 1 {
+        fail!("{SPELL_CATALOGUE} does not name SRD Lite {previous} exactly once");
+    }
+    write(&catalogue_path, catalogue.replace(old.as_str(), &new))?;
     println!("SRD Lite is now {version}");
     record_files(root, false)
 }
@@ -346,6 +387,15 @@ pub fn check(root: &Path) -> Result<()> {
     println!("SRD Lite tool schemas match their runtime parameters");
     contract_inputs(root)?;
     println!("SRD Lite argument contracts name only inputs their tools declare");
+    let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;
+    let version = pin::srd_version(root)?;
+    if catalogue["variant_version"] != version.as_str() {
+        fail!(
+            "{SPELL_CATALOGUE} names SRD Lite {}, the record {version} (run `cargo xtask srd-lite version {version}`)",
+            catalogue["variant_version"]
+        );
+    }
+    println!("the spell catalogue names SRD Lite {version}");
     Ok(())
 }
 
@@ -382,7 +432,7 @@ fn record_files(root: &Path, check: bool) -> Result<()> {
         if !differ.is_empty() {
             fail!("stale SRD Lite records (run `cargo xtask srd-lite record`): {}", differ.join(", "));
         }
-        println!("SRD Lite records match their sources");
+        println!("SRD Lite records and the owner's SRD pin match their sources");
         return Ok(());
     }
     for record in regenerate(root)? {
@@ -393,6 +443,13 @@ fn record_files(root: &Path, check: bool) -> Result<()> {
             write(&path, &record.bytes)?;
             println!("wrote {}", record.path);
         }
+    }
+    let pin = pin_bytes(root)?;
+    if read(&root.join(SRD_PIN_PATH))? == pin {
+        println!("unchanged {SRD_PIN_PATH}");
+    } else {
+        write(&root.join(SRD_PIN_PATH), &pin)?;
+        println!("wrote {SRD_PIN_PATH}");
     }
     Ok(())
 }
