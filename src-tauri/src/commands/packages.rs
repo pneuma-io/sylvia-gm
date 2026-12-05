@@ -4,7 +4,9 @@ use serde_json::{json, Value};
 use tauri::WebviewWindow;
 use crate::owner_bridge::owner_call_async;
 use crate::trust::trusted_caller;
-use crate::commands::files::{file_dialog, handoff_package_archive, handoff_content_archive};
+use crate::commands::files::{
+    export_finished, export_started, file_dialog, handoff_content_archive, handoff_package_archive,
+};
 
 #[tauri::command]
 pub async fn package_candidates(window: WebviewWindow) -> Result<Value, String> {
@@ -167,15 +169,21 @@ pub async fn export_package_candidate_file(
         return Ok(json!({"status": "cancelled"}));
     };
     let destination = destination.path().to_path_buf();
-    let payload = owner_call_async(
-        window,
-        "export_package_candidate_file",
-        json!({"export_id": export_id, "candidate_id": candidate_id}),
-    )
-    .await?;
-    tauri::async_runtime::spawn_blocking(move || handoff_package_archive(payload, &destination))
-        .await
-        .map_err(|error| format!("Export handoff failed: {error}"))?
+    let mut export = export_started(&window, &destination);
+    let exported = async {
+        let payload = owner_call_async(
+            window,
+            "export_package_candidate_file",
+            json!({"export_id": export_id, "candidate_id": candidate_id}),
+        )
+        .await?;
+        tauri::async_runtime::spawn_blocking(move || handoff_package_archive(payload, &destination))
+            .await
+            .map_err(|error| format!("Export handoff failed: {error}"))?
+    }
+    .await;
+    export_finished(export.as_mut(), &exported);
+    exported
 }
 
 #[tauri::command]
@@ -195,16 +203,22 @@ pub async fn export_campaign_plan_file(
         return Ok(json!({"status": "cancelled"}));
     };
     let destination = destination.path().to_path_buf();
-    let payload = owner_call_async(
-        window,
-        "export_campaign_plan_file",
-        json!({"export_id": export_id, "plan_id": plan_id,
-               "expected_content_sha256": expected_content_sha256}),
-    )
-    .await?;
-    tauri::async_runtime::spawn_blocking(move || {
-        handoff_content_archive(payload, &destination, "sylvia-gm-plan")
-    })
-    .await
-    .map_err(|error| format!("Export handoff failed: {error}"))?
+    let mut export = export_started(&window, &destination);
+    let exported = async {
+        let payload = owner_call_async(
+            window,
+            "export_campaign_plan_file",
+            json!({"export_id": export_id, "plan_id": plan_id,
+                   "expected_content_sha256": expected_content_sha256}),
+        )
+        .await?;
+        tauri::async_runtime::spawn_blocking(move || {
+            handoff_content_archive(payload, &destination, "sylvia-gm-plan")
+        })
+        .await
+        .map_err(|error| format!("Export handoff failed: {error}"))?
+    }
+    .await;
+    export_finished(export.as_mut(), &exported);
+    exported
 }

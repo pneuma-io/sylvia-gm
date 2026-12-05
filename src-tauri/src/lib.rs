@@ -9,6 +9,7 @@ mod desktop_storage;
 mod desktop_update;
 mod desktop_update_process;
 mod dictation;
+mod exports;
 mod instance_policy;
 mod panel_drag;
 mod panel_windows;
@@ -75,6 +76,8 @@ mod rust_owner_switch_tests {
 enum BoxKind {
     Error,
     Information,
+    /// Yes or No.
+    Question,
 }
 
 /// Shows a message box and waits until it is dismissed. A question returns `true` for Yes.
@@ -91,6 +94,7 @@ fn message_box(kind: BoxKind, title: &str, description: impl Into<String>) -> bo
         let (message_type, buttons) = match kind {
             BoxKind::Error => (gtk::MessageType::Error, gtk::ButtonsType::Ok),
             BoxKind::Information => (gtk::MessageType::Info, gtk::ButtonsType::Ok),
+            BoxKind::Question => (gtk::MessageType::Question, gtk::ButtonsType::YesNo),
         };
         let dialog = gtk::MessageDialog::new(
             None::<&gtk::Window>,
@@ -113,6 +117,7 @@ fn message_box(kind: BoxKind, title: &str, description: impl Into<String>) -> bo
     let (level, buttons) = match kind {
         BoxKind::Error => (rfd::MessageLevel::Error, rfd::MessageButtons::Ok),
         BoxKind::Information => (rfd::MessageLevel::Info, rfd::MessageButtons::Ok),
+        BoxKind::Question => (rfd::MessageLevel::Warning, rfd::MessageButtons::YesNo),
     };
     rfd::MessageDialog::new()
         .set_title(title)
@@ -206,6 +211,7 @@ pub fn run() {
     builder
         .manage(PanelWindows::default())
         .manage(panel_drag::PanelDrags::default())
+        .manage(exports::Exports::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             let database = desktop_storage::database_path(
@@ -322,7 +328,7 @@ fn open_main_window(
     let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(
         if recovery_only { "update-recovery.html" } else { "app.html" }.into(),
     ))
-        .title("Sylvia GM")
+        .title(exports::MAIN_TITLE)
         .inner_size(first.width, first.height)
         .min_inner_size(first.min_width, first.min_height)
         .maximized(first.maximized)
@@ -372,6 +378,35 @@ fn open_main_window(
             if panel_app.state::<DesktopUpdateLaunch>().applying.load(Ordering::Acquire) {
                 api.prevent_close();
                 let _ = panel_app.emit("desktop_update_close_blocked", json!({}));
+                return;
+            }
+            // An export still being saved: offer to close once it is (#603).
+            let exports = panel_app.state::<exports::Exports>();
+            if let Some(file_name) = exports.running() {
+                api.prevent_close();
+                let title = if message_box(
+                    BoxKind::Question,
+                    "Sylvia GM - export still being saved",
+                    exports::close_question(&file_name),
+                ) {
+                    if exports.close_when_saved() {
+                        // It finished while the question was open.
+                        let app = panel_app.clone();
+                        let _ = panel_app.run_on_main_thread(move || {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.close();
+                            }
+                        });
+                        return;
+                    }
+                    exports::WAITING_TITLE
+                } else {
+                    exports.keep_open();
+                    exports::MAIN_TITLE
+                };
+                if let Some(window) = panel_app.get_webview_window("main") {
+                    let _ = window.set_title(title);
+                }
                 return;
             }
             panel_app.state::<dictation::Dictation>().close();
