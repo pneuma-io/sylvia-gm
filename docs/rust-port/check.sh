@@ -71,6 +71,12 @@ share_of() {
   for part in "${PARTS[@]}"; do printf '%s %s\n' "$part" "${owner[$part]}"; done
 }
 
+# Re-recording rewrites the vectors a check compares against, so a check run never does it.
+if [ -n "${SYLVIA_RERECORD_VECTORS:-}" ]; then
+  echo "SYLVIA_RERECORD_VECTORS is set: unset it. A check run never re-records its own expectations." >&2
+  exit 2
+fi
+
 selected=()
 whole=1
 case "${1:-}" in

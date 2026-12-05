@@ -30,6 +30,12 @@ fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The content 0.4.1 shipped (`tests/fixtures/shipped-0.4.1`), which Python's vectors were
+/// recorded on; the live tree moves on with each package bump.
+fn shipped_0_4_1() -> PathBuf {
+    repository().join("tests/fixtures/shipped-0.4.1")
+}
+
 /// Every file under `root`, by its `/`-joined relative path, with its SHA-256, sorted.
 fn files(root: &Path) -> Vec<Json> {
     fn walk(folder: &Path, root: &Path, found: &mut Vec<(String, String)>) {
@@ -71,7 +77,7 @@ async fn a_used_customization_saves_a_reusable_sibling_as_pythons_owner() {
     let path = database.clone();
     let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
-    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
+    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1())));
 
     // The test's state, made as Python makes it.
     let draft = create_guided_campaign_draft(

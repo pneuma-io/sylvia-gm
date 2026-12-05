@@ -1,0 +1,2020 @@
+{
+  "format_version": 1,
+  "provenance": {
+    "adventures": "Existing bundled Severed Lands Campaign Plans; story preparation unchanged.",
+    "characters": "Existing SRD starters and Tavin Bell; independent prepared role/level editions.",
+    "starter_source_sha256": "40fe46595f4b4b70d7188e96877e71a50c5342e8d4027f44026a4b265268a716",
+    "rules": "Contained SRD Lite 0.3.29; retained SRD 5.2.1 class and creation references.",
+    "notices": [
+      "LICENSING-STATUS.md",
+      "campaign-settings/severed-lands/ATTRIBUTION.md",
+      "rulesets/srd-lite/ATTRIBUTION.md"
+    ]
+  },
+  "campaigns": [
+    {
+      "id": "a-debt-in-iron",
+      "plan_content_sha256": "807843e609e4d4f75c6b65fbd61a73a4fa67370afcaf3f22c809b756bddbe3cf",
+      "bindings": {
+        "campaign_setting": {
+          "content_sha256": "b7d5a8cc0bc931c806f59377103bd1ce88bfb9006b0821abc26c548d2c5ec144",
+          "id": "pneuma.severed-lands",
+          "version": "1.0.0-alpha.2.naming.1"
+        },
+        "package_closure_sha256": "1c3c7630f17f173b31ff08e9f40866f9d158585ed13c3418eb60a1143a7417be",
+        "ruleset": {
+          "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+          "id": "sylvia.srd-lite.bg3",
+          "version": "0.3.29"
+        }
+      },
+      "party": [
+        {
+          "role": "player_character",
+          "required_character_id": "tavin-bell"
+        },
+        {
+          "role": "companion",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-cleric-1",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Cleric · Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
+            "authored_profile": "# Oren Reed\n\nHuman Cleric, level 1. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 13,
+                "dexterity": 14,
+                "intelligence": 11,
+                "strength": 12,
+                "wisdom": 17
+              },
+              "background": "Acolyte",
+              "classes": [
+                {
+                  "id": "cleric",
+                  "level": 1
+                }
+              ],
+              "cleric_order": "protector",
+              "level": 1,
+              "name": "Oren Reed",
+              "origin_feats": [
+                "magic_initiate",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "wisdom",
+                "charisma"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "insight",
+                "religion",
+                "medicine",
+                "persuasion",
+                "perception",
+                "history",
+                "survival",
+                "athletics"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [
+                {
+                  "ability": "wisdom",
+                  "source": "cleric",
+                  "spells": [
+                    "guidance",
+                    "sacred_flame",
+                    "light",
+                    "bless",
+                    "cure_wounds",
+                    "guiding_bolt",
+                    "healing_word"
+                  ]
+                },
+                {
+                  "ability": "wisdom",
+                  "source": "magic_initiate_cleric",
+                  "spells": [
+                    "spare_the_dying",
+                    "mending",
+                    "command"
+                  ]
+                }
+              ],
+              "tool_proficiencies": [
+                "calligraphers_supplies"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "companion"
+            },
+            "entity_state": {
+              "available_bonus_actions": [],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 8,
+              "inventory": [
+                "chain_shirt",
+                "shield",
+                "mace",
+                "holy_symbol",
+                "priests_pack",
+                "gp",
+                "calligraphers_supplies",
+                "book_prayers",
+                "parchment",
+                "robe",
+                "lodestones"
+              ],
+              "inventory_quantities": {
+                "book_prayers": 1,
+                "calligraphers_supplies": 1,
+                "chain_shirt": 1,
+                "gp": 15,
+                "holy_symbol": 2,
+                "lodestones": 2,
+                "mace": 1,
+                "parchment": 10,
+                "priests_pack": 1,
+                "robe": 1,
+                "shield": 1
+              },
+              "max_hp": 9,
+              "prepared_spells": [
+                "guidance",
+                "sacred_flame",
+                "light",
+                "bless",
+                "cure_wounds",
+                "guiding_bolt",
+                "healing_word",
+                "spare_the_dying",
+                "mending",
+                "command"
+              ],
+              "resource_maxima": {
+                "hit_die": 1,
+                "spell_slot_1": 2,
+                "second_wind": 0
+              },
+              "resources": {
+                "hit_die": 1,
+                "spell_slot_1": 2,
+                "second_wind": 0
+              },
+              "spell_materials": [
+                {
+                  "components": [
+                    "bless.1"
+                  ],
+                  "id": "holy_symbol",
+                  "inventory_item": "holy_symbol",
+                  "kind": "holy_symbol",
+                  "quantity": 1,
+                  "value_cp": 500
+                },
+                {
+                  "components": [
+                    "mending.1"
+                  ],
+                  "id": "lodestones",
+                  "inventory_item": "lodestones",
+                  "kind": "specific",
+                  "quantity": 1,
+                  "value_cp": 0
+                }
+              ],
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "mace",
+                  "off_hand": "shield"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_shirt",
+                "inventory_item": "chain_shirt",
+                "magic_bonus": 0
+              },
+              "worn_shield": {
+                "armor_type": "shield",
+                "inventory_item": "shield",
+                "magic_bonus": 0
+              },
+              "name": "Oren Reed",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 9,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 1,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 1,
+                "dexterity": 2,
+                "constitution": 1,
+                "intelligence": 0,
+                "wisdom": 5,
+                "charisma": 1
+              },
+              "fighter_level": 0,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": false,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "d081b91298cb5dac106fd15cd287038accdba00d69889dee59cef9d013f90b49"
+        }
+      ]
+    },
+    {
+      "id": "last-cart-through",
+      "plan_content_sha256": "2761b495bade19d8fabcef436e6abbd93468d6b0f9bb13434922bfabb75999f1",
+      "bindings": {
+        "campaign_setting": {
+          "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+          "id": "pneuma.severed-lands",
+          "version": "1.0.0-alpha.2.naming.1"
+        },
+        "package_closure_sha256": "12d5492c98b4c3dc465bb2fbfc50f4767b2a1734822308d0078d0293c0ff96ff",
+        "ruleset": {
+          "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+          "id": "sylvia.srd-lite.bg3",
+          "version": "0.3.29"
+        }
+      },
+      "party": [
+        {
+          "role": "player_character",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-fighter-2",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Fighter · Level 2. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
+            "authored_profile": "# Bram Alder\n\nHuman Fighter, level 2. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nAction Surge, one use per Short or Long Rest. Tactical Mind uses Second Wind; retain Defense. Fixed HP increase, including Constitution: 8.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 14,
+                "dexterity": 14,
+                "intelligence": 10,
+                "strength": 17,
+                "wisdom": 12
+              },
+              "advancements": [
+                {
+                  "class_id": "fighter",
+                  "features": [
+                    {
+                      "choice": "Action Surge, one use per Short or Long Rest.",
+                      "id": "action_surge",
+                      "source": "SRD 5.2.1 Fighter level 2"
+                    },
+                    {
+                      "choice": "Tactical Mind uses Second Wind; retain Defense.",
+                      "id": "tactical_mind",
+                      "source": "SRD 5.2.1 Fighter level 2"
+                    }
+                  ],
+                  "level": 2,
+                  "summary": "Prepared level-two edition; fixed HP increase and retained starting choices."
+                }
+              ],
+              "background": "Soldier",
+              "classes": [
+                {
+                  "id": "fighter",
+                  "level": 2
+                }
+              ],
+              "fighting_styles": [
+                {
+                  "source": "fighter",
+                  "style": "defense"
+                }
+              ],
+              "level": 2,
+              "name": "Bram Alder",
+              "origin_feats": [
+                "savage_attacker",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "strength",
+                "constitution"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "athletics",
+                "intimidation",
+                "perception",
+                "insight",
+                "nature",
+                "survival",
+                "acrobatics",
+                "stealth"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [],
+              "tool_proficiencies": [
+                "gaming_set_dice"
+              ],
+              "weapon_masteries": [
+                "greatsword",
+                "flail",
+                "spear"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "player_character"
+            },
+            "entity_state": {
+              "ammunition": {
+                "arrow": 20
+              },
+              "ammunition_expended": {
+                "arrow": 0
+              },
+              "available_bonus_actions": [
+                "second_wind"
+              ],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 10,
+              "inventory": [
+                "chain_mail",
+                "greatsword",
+                "flail",
+                "javelin",
+                "dungeoneers_pack",
+                "gp",
+                "spear",
+                "shortbow",
+                "arrow",
+                "gaming_set_dice",
+                "healers_kit",
+                "quiver",
+                "travelers_clothes"
+              ],
+              "inventory_quantities": {
+                "arrow": 20,
+                "chain_mail": 1,
+                "dungeoneers_pack": 1,
+                "flail": 1,
+                "gaming_set_dice": 1,
+                "gp": 18,
+                "greatsword": 1,
+                "healers_kit": 1,
+                "javelin": 8,
+                "quiver": 1,
+                "shortbow": 1,
+                "spear": 1,
+                "travelers_clothes": 1
+              },
+              "max_hp": 20,
+              "prepared_spells": [],
+              "resource_maxima": {
+                "hit_die": 2,
+                "second_wind": 2,
+                "action_surge": 1
+              },
+              "resources": {
+                "hit_die": 2,
+                "second_wind": 2,
+                "action_surge": 1
+              },
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "greatsword",
+                  "off_hand": "greatsword"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_mail",
+                "inventory_item": "chain_mail",
+                "magic_bonus": 0
+              },
+              "worn_shield": null,
+              "name": "Bram Alder",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 20,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 2,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 5,
+                "dexterity": 2,
+                "constitution": 4,
+                "intelligence": 0,
+                "wisdom": 1,
+                "charisma": -1
+              },
+              "fighter_level": 2,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": true,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "12d4ce7cb5a2312dd3fc5672610ec84e818d7cbca7b6667a13c96f15dd048118"
+        },
+        {
+          "role": "companion",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-cleric-2",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Cleric · Level 2. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
+            "authored_profile": "# Oren Reed\n\nHuman Cleric, level 2. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nTwo uses; Divine Spark and Turn Undead. Five Cleric spells prepared; add Shield of Faith. Fixed HP increase, including Constitution: 6.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 13,
+                "dexterity": 14,
+                "intelligence": 11,
+                "strength": 12,
+                "wisdom": 17
+              },
+              "advancements": [
+                {
+                  "class_id": "cleric",
+                  "features": [
+                    {
+                      "choice": "Two uses; Divine Spark and Turn Undead.",
+                      "id": "channel_divinity",
+                      "source": "SRD 5.2.1 Cleric level 2"
+                    },
+                    {
+                      "choice": "Five Cleric spells prepared; add Shield of Faith.",
+                      "id": "spellcasting",
+                      "source": "SRD 5.2.1 Cleric level 2"
+                    }
+                  ],
+                  "level": 2,
+                  "summary": "Prepared level-two edition; fixed HP increase and retained starting choices."
+                }
+              ],
+              "background": "Acolyte",
+              "classes": [
+                {
+                  "id": "cleric",
+                  "level": 2
+                }
+              ],
+              "cleric_order": "protector",
+              "level": 2,
+              "name": "Oren Reed",
+              "origin_feats": [
+                "magic_initiate",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "wisdom",
+                "charisma"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "insight",
+                "religion",
+                "medicine",
+                "persuasion",
+                "perception",
+                "history",
+                "survival",
+                "athletics"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [
+                {
+                  "ability": "wisdom",
+                  "source": "cleric",
+                  "spells": [
+                    "guidance",
+                    "sacred_flame",
+                    "light",
+                    "bless",
+                    "cure_wounds",
+                    "guiding_bolt",
+                    "healing_word",
+                    "shield_of_faith"
+                  ]
+                },
+                {
+                  "ability": "wisdom",
+                  "source": "magic_initiate_cleric",
+                  "spells": [
+                    "spare_the_dying",
+                    "mending",
+                    "command"
+                  ]
+                }
+              ],
+              "tool_proficiencies": [
+                "calligraphers_supplies"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "companion"
+            },
+            "entity_state": {
+              "available_bonus_actions": [],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 8,
+              "inventory": [
+                "chain_shirt",
+                "shield",
+                "mace",
+                "holy_symbol",
+                "priests_pack",
+                "gp",
+                "calligraphers_supplies",
+                "book_prayers",
+                "parchment",
+                "robe",
+                "lodestones"
+              ],
+              "inventory_quantities": {
+                "book_prayers": 1,
+                "calligraphers_supplies": 1,
+                "chain_shirt": 1,
+                "gp": 15,
+                "holy_symbol": 2,
+                "lodestones": 2,
+                "mace": 1,
+                "parchment": 10,
+                "priests_pack": 1,
+                "robe": 1,
+                "shield": 1
+              },
+              "max_hp": 15,
+              "prepared_spells": [
+                "guidance",
+                "sacred_flame",
+                "light",
+                "bless",
+                "cure_wounds",
+                "guiding_bolt",
+                "healing_word",
+                "spare_the_dying",
+                "mending",
+                "command",
+                "shield_of_faith"
+              ],
+              "resource_maxima": {
+                "channel_divinity": 2,
+                "hit_die": 2,
+                "spell_slot_1": 3,
+                "second_wind": 0
+              },
+              "resources": {
+                "channel_divinity": 2,
+                "hit_die": 2,
+                "spell_slot_1": 3,
+                "second_wind": 0
+              },
+              "spell_materials": [
+                {
+                  "components": [
+                    "bless.1"
+                  ],
+                  "id": "holy_symbol",
+                  "inventory_item": "holy_symbol",
+                  "kind": "holy_symbol",
+                  "quantity": 1,
+                  "value_cp": 500
+                },
+                {
+                  "components": [
+                    "mending.1"
+                  ],
+                  "id": "lodestones",
+                  "inventory_item": "lodestones",
+                  "kind": "specific",
+                  "quantity": 1,
+                  "value_cp": 0
+                }
+              ],
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "mace",
+                  "off_hand": "shield"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_shirt",
+                "inventory_item": "chain_shirt",
+                "magic_bonus": 0
+              },
+              "worn_shield": {
+                "armor_type": "shield",
+                "inventory_item": "shield",
+                "magic_bonus": 0
+              },
+              "name": "Oren Reed",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 15,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 1,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 1,
+                "dexterity": 2,
+                "constitution": 1,
+                "intelligence": 0,
+                "wisdom": 5,
+                "charisma": 1
+              },
+              "fighter_level": 0,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": false,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "c3ede65103fd97b323fa802e0796ce7deceb50ef979636cc5910ca9e50307274"
+        }
+      ]
+    },
+    {
+      "id": "the-cartographers-wake",
+      "plan_content_sha256": "8d1a687aa144f84099e1ac00fbf51f0036b299b020e2be1db4b42f36ed2d8c42",
+      "bindings": {
+        "campaign_setting": {
+          "content_sha256": "8b8ca023d05299b9173bbb4d21c4d9eef94b602eb02d47d5d31c9a74452308d1",
+          "id": "pneuma.severed-lands",
+          "version": "1.0.0-alpha.2.naming.1"
+        },
+        "package_closure_sha256": "12d5492c98b4c3dc465bb2fbfc50f4767b2a1734822308d0078d0293c0ff96ff",
+        "ruleset": {
+          "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+          "id": "sylvia.srd-lite.bg3",
+          "version": "0.3.29"
+        }
+      },
+      "party": [
+        {
+          "role": "player_character",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-rogue-2",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Rogue · Level 2. Use a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two.",
+            "authored_profile": "# Pip Venn\n\nHuman Rogue, level 2. Pronouns: they/them.\n\nQuick with a grin; checks that everyone has an exit. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Pip\n\nUse a shortsword or shortbow and seek a Sneak Attack opening. You have two Expertise choices; Cunning Action arrives at level two. Expertise: Stealth and Perception. Thieves' Cant is known.\n\n## Creation choices\n\nStandard array, then the Criminal background increases, is reflected in the final ability scores. Criminal supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies history. Skilled choices: insight survival deception. Class skill choices: acrobatics investigation perception persuasion. Starting equipment uses class option A and background option A, with 24 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nDash, Disengage or Hide as a Bonus Action. Fixed HP increase, including Constitution: 7.",
+            "participant": {
+              "abilities": {
+                "charisma": 10,
+                "constitution": 14,
+                "dexterity": 17,
+                "intelligence": 14,
+                "strength": 8,
+                "wisdom": 12
+              },
+              "advancements": [
+                {
+                  "class_id": "rogue",
+                  "features": [
+                    {
+                      "choice": "Dash, Disengage or Hide as a Bonus Action.",
+                      "id": "cunning_action",
+                      "source": "SRD 5.2.1 Rogue level 2"
+                    }
+                  ],
+                  "level": 2,
+                  "summary": "Prepared level-two edition; fixed HP increase and retained starting choices."
+                }
+              ],
+              "background": "Criminal",
+              "classes": [
+                {
+                  "id": "rogue",
+                  "level": 2
+                }
+              ],
+              "level": 2,
+              "name": "Pip Venn",
+              "origin_feats": [
+                "alert",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "dexterity",
+                "intelligence"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "sleight_of_hand",
+                "stealth",
+                "acrobatics",
+                "investigation",
+                "perception",
+                "persuasion",
+                "history",
+                "insight",
+                "survival",
+                "deception"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [],
+              "tool_proficiencies": [
+                "thieves_tools"
+              ],
+              "weapon_masteries": [
+                "shortsword",
+                "dagger"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "hand_crossbow",
+                "rapier",
+                "scimitar",
+                "shortsword",
+                "whip"
+              ],
+              "party_role": "player_character"
+            },
+            "entity_state": {
+              "ammunition": {
+                "arrow": 20
+              },
+              "ammunition_expended": {
+                "arrow": 0
+              },
+              "available_bonus_actions": [
+                "cunning_action"
+              ],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 8,
+              "inventory": [
+                "leather",
+                "dagger",
+                "shortsword",
+                "shortbow",
+                "arrow",
+                "quiver",
+                "thieves_tools",
+                "burglars_pack",
+                "gp",
+                "crowbar",
+                "pouch",
+                "travelers_clothes"
+              ],
+              "inventory_quantities": {
+                "arrow": 20,
+                "burglars_pack": 1,
+                "crowbar": 1,
+                "dagger": 4,
+                "gp": 24,
+                "leather": 1,
+                "pouch": 2,
+                "quiver": 1,
+                "shortbow": 1,
+                "shortsword": 1,
+                "thieves_tools": 2,
+                "travelers_clothes": 1
+              },
+              "max_hp": 17,
+              "prepared_spells": [],
+              "resource_maxima": {
+                "hit_die": 2,
+                "second_wind": 0
+              },
+              "resources": {
+                "hit_die": 2,
+                "second_wind": 0
+              },
+              "weapon_sets": {
+                "active_set": "ranged",
+                "format": 1,
+                "melee": {
+                  "main_hand": "shortsword",
+                  "off_hand": null
+                },
+                "ranged": {
+                  "main_hand": "shortbow",
+                  "off_hand": "shortbow"
+                }
+              },
+              "worn_armor": {
+                "armor_type": "leather_armor",
+                "inventory_item": "leather",
+                "magic_bonus": 0
+              },
+              "worn_shield": null,
+              "name": "Pip Venn",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 17,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 5,
+              "melee_reach": 5,
+              "constitution_modifier": 2,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": -1,
+                "dexterity": 5,
+                "constitution": 2,
+                "intelligence": 4,
+                "wisdom": 1,
+                "charisma": 0
+              },
+              "fighter_level": 0,
+              "armor_class": 14,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": false,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "1f95454629494f037a1d0fda82a9703323e3c82c5dede890a55cfa8b992319f6"
+        },
+        {
+          "role": "companion",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-fighter-2",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Fighter · Level 2. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
+            "authored_profile": "# Bram Alder\n\nHuman Fighter, level 2. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nAction Surge, one use per Short or Long Rest. Tactical Mind uses Second Wind; retain Defense. Fixed HP increase, including Constitution: 8.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 14,
+                "dexterity": 14,
+                "intelligence": 10,
+                "strength": 17,
+                "wisdom": 12
+              },
+              "advancements": [
+                {
+                  "class_id": "fighter",
+                  "features": [
+                    {
+                      "choice": "Action Surge, one use per Short or Long Rest.",
+                      "id": "action_surge",
+                      "source": "SRD 5.2.1 Fighter level 2"
+                    },
+                    {
+                      "choice": "Tactical Mind uses Second Wind; retain Defense.",
+                      "id": "tactical_mind",
+                      "source": "SRD 5.2.1 Fighter level 2"
+                    }
+                  ],
+                  "level": 2,
+                  "summary": "Prepared level-two edition; fixed HP increase and retained starting choices."
+                }
+              ],
+              "background": "Soldier",
+              "classes": [
+                {
+                  "id": "fighter",
+                  "level": 2
+                }
+              ],
+              "fighting_styles": [
+                {
+                  "source": "fighter",
+                  "style": "defense"
+                }
+              ],
+              "level": 2,
+              "name": "Bram Alder",
+              "origin_feats": [
+                "savage_attacker",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "strength",
+                "constitution"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "athletics",
+                "intimidation",
+                "perception",
+                "insight",
+                "nature",
+                "survival",
+                "acrobatics",
+                "stealth"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [],
+              "tool_proficiencies": [
+                "gaming_set_dice"
+              ],
+              "weapon_masteries": [
+                "greatsword",
+                "flail",
+                "spear"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "companion"
+            },
+            "entity_state": {
+              "ammunition": {
+                "arrow": 20
+              },
+              "ammunition_expended": {
+                "arrow": 0
+              },
+              "available_bonus_actions": [
+                "second_wind"
+              ],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 10,
+              "inventory": [
+                "chain_mail",
+                "greatsword",
+                "flail",
+                "javelin",
+                "dungeoneers_pack",
+                "gp",
+                "spear",
+                "shortbow",
+                "arrow",
+                "gaming_set_dice",
+                "healers_kit",
+                "quiver",
+                "travelers_clothes"
+              ],
+              "inventory_quantities": {
+                "arrow": 20,
+                "chain_mail": 1,
+                "dungeoneers_pack": 1,
+                "flail": 1,
+                "gaming_set_dice": 1,
+                "gp": 18,
+                "greatsword": 1,
+                "healers_kit": 1,
+                "javelin": 8,
+                "quiver": 1,
+                "shortbow": 1,
+                "spear": 1,
+                "travelers_clothes": 1
+              },
+              "max_hp": 20,
+              "prepared_spells": [],
+              "resource_maxima": {
+                "hit_die": 2,
+                "second_wind": 2,
+                "action_surge": 1
+              },
+              "resources": {
+                "hit_die": 2,
+                "second_wind": 2,
+                "action_surge": 1
+              },
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "greatsword",
+                  "off_hand": "greatsword"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_mail",
+                "inventory_item": "chain_mail",
+                "magic_bonus": 0
+              },
+              "worn_shield": null,
+              "name": "Bram Alder",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 20,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 2,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 5,
+                "dexterity": 2,
+                "constitution": 4,
+                "intelligence": 0,
+                "wisdom": 1,
+                "charisma": -1
+              },
+              "fighter_level": 2,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": true,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "1fdba2d792f0b9e63f18a925056f90ab2ffe48a3232d387173992de5f7e2e618"
+        },
+        {
+          "role": "companion",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-cleric-2",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Cleric · Level 2. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
+            "authored_profile": "# Oren Reed\n\nHuman Cleric, level 2. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.\n\n## Prepared level-two choices\n\nTwo uses; Divine Spark and Turn Undead. Five Cleric spells prepared; add Shield of Faith. Fixed HP increase, including Constitution: 6.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 13,
+                "dexterity": 14,
+                "intelligence": 11,
+                "strength": 12,
+                "wisdom": 17
+              },
+              "advancements": [
+                {
+                  "class_id": "cleric",
+                  "features": [
+                    {
+                      "choice": "Two uses; Divine Spark and Turn Undead.",
+                      "id": "channel_divinity",
+                      "source": "SRD 5.2.1 Cleric level 2"
+                    },
+                    {
+                      "choice": "Five Cleric spells prepared; add Shield of Faith.",
+                      "id": "spellcasting",
+                      "source": "SRD 5.2.1 Cleric level 2"
+                    }
+                  ],
+                  "level": 2,
+                  "summary": "Prepared level-two edition; fixed HP increase and retained starting choices."
+                }
+              ],
+              "background": "Acolyte",
+              "classes": [
+                {
+                  "id": "cleric",
+                  "level": 2
+                }
+              ],
+              "cleric_order": "protector",
+              "level": 2,
+              "name": "Oren Reed",
+              "origin_feats": [
+                "magic_initiate",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "wisdom",
+                "charisma"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "insight",
+                "religion",
+                "medicine",
+                "persuasion",
+                "perception",
+                "history",
+                "survival",
+                "athletics"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [
+                {
+                  "ability": "wisdom",
+                  "source": "cleric",
+                  "spells": [
+                    "guidance",
+                    "sacred_flame",
+                    "light",
+                    "bless",
+                    "cure_wounds",
+                    "guiding_bolt",
+                    "healing_word",
+                    "shield_of_faith"
+                  ]
+                },
+                {
+                  "ability": "wisdom",
+                  "source": "magic_initiate_cleric",
+                  "spells": [
+                    "spare_the_dying",
+                    "mending",
+                    "command"
+                  ]
+                }
+              ],
+              "tool_proficiencies": [
+                "calligraphers_supplies"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "companion"
+            },
+            "entity_state": {
+              "available_bonus_actions": [],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 8,
+              "inventory": [
+                "chain_shirt",
+                "shield",
+                "mace",
+                "holy_symbol",
+                "priests_pack",
+                "gp",
+                "calligraphers_supplies",
+                "book_prayers",
+                "parchment",
+                "robe",
+                "lodestones"
+              ],
+              "inventory_quantities": {
+                "book_prayers": 1,
+                "calligraphers_supplies": 1,
+                "chain_shirt": 1,
+                "gp": 15,
+                "holy_symbol": 2,
+                "lodestones": 2,
+                "mace": 1,
+                "parchment": 10,
+                "priests_pack": 1,
+                "robe": 1,
+                "shield": 1
+              },
+              "max_hp": 15,
+              "prepared_spells": [
+                "guidance",
+                "sacred_flame",
+                "light",
+                "bless",
+                "cure_wounds",
+                "guiding_bolt",
+                "healing_word",
+                "spare_the_dying",
+                "mending",
+                "command",
+                "shield_of_faith"
+              ],
+              "resource_maxima": {
+                "channel_divinity": 2,
+                "hit_die": 2,
+                "spell_slot_1": 3,
+                "second_wind": 0
+              },
+              "resources": {
+                "channel_divinity": 2,
+                "hit_die": 2,
+                "spell_slot_1": 3,
+                "second_wind": 0
+              },
+              "spell_materials": [
+                {
+                  "components": [
+                    "bless.1"
+                  ],
+                  "id": "holy_symbol",
+                  "inventory_item": "holy_symbol",
+                  "kind": "holy_symbol",
+                  "quantity": 1,
+                  "value_cp": 500
+                },
+                {
+                  "components": [
+                    "mending.1"
+                  ],
+                  "id": "lodestones",
+                  "inventory_item": "lodestones",
+                  "kind": "specific",
+                  "quantity": 1,
+                  "value_cp": 0
+                }
+              ],
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "mace",
+                  "off_hand": "shield"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_shirt",
+                "inventory_item": "chain_shirt",
+                "magic_bonus": 0
+              },
+              "worn_shield": {
+                "armor_type": "shield",
+                "inventory_item": "shield",
+                "magic_bonus": 0
+              },
+              "name": "Oren Reed",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 15,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 1,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 1,
+                "dexterity": 2,
+                "constitution": 1,
+                "intelligence": 0,
+                "wisdom": 5,
+                "charisma": 1
+              },
+              "fighter_level": 0,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": false,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "c3ede65103fd97b323fa802e0796ce7deceb50ef979636cc5910ca9e50307274"
+        }
+      ]
+    },
+    {
+      "id": "rift-awakening",
+      "plan_content_sha256": "3c9173e7eecc2530dfed4cea6937fa53f387964b42fbf4bd71048ca20fcc66f3",
+      "bindings": {
+        "campaign_setting": {
+          "content_sha256": "08dce439eaa7ac771cdf1b9c52748e8f57515bbd6e868809b69a7ccbaf8779c1",
+          "id": "pneuma.severed-lands",
+          "version": "1.0.0-alpha.2.naming.1"
+        },
+        "package_closure_sha256": "786711d3eb720e022458b45e0dd88d1430f0b46bc8313cced708cc66a6bca5f9",
+        "ruleset": {
+          "content_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
+          "id": "sylvia.srd-lite.bg3",
+          "version": "0.3.29"
+        }
+      },
+      "party": [
+        {
+          "role": "player_character",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-bard-1",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Bard · Level 1. Help allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.",
+            "authored_profile": "# Neri Vale\n\nHuman Bard, level 1. Pronouns: they/them.\n\nCurious and playful; collects odd turns of phrase. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Neri\n\nHelp allies and talk your way through trouble. Vicious Mockery is your repeatable attack; save Healing Word for an ally who needs help.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: acrobatics investigation stealth. Class skill choices: persuasion deception performance. Starting equipment uses class option A and background option A, with 27 GP retained. Also carried, at no cost: phosphorescent moss for Light. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
+            "participant": {
+              "abilities": {
+                "charisma": 17,
+                "constitution": 13,
+                "dexterity": 14,
+                "intelligence": 11,
+                "strength": 8,
+                "wisdom": 12
+              },
+              "background": "Acolyte",
+              "classes": [
+                {
+                  "id": "bard",
+                  "level": 1
+                }
+              ],
+              "level": 1,
+              "name": "Neri Vale",
+              "origin_feats": [
+                "magic_initiate",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "dexterity",
+                "charisma"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "insight",
+                "religion",
+                "persuasion",
+                "deception",
+                "performance",
+                "perception",
+                "acrobatics",
+                "investigation",
+                "stealth"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [
+                {
+                  "ability": "charisma",
+                  "source": "bard",
+                  "spells": [
+                    "vicious_mockery",
+                    "mage_hand",
+                    "cure_wounds",
+                    "dissonant_whispers",
+                    "sleep",
+                    "thunderwave"
+                  ]
+                },
+                {
+                  "ability": "charisma",
+                  "source": "magic_initiate_cleric",
+                  "spells": [
+                    "guidance",
+                    "light",
+                    "healing_word"
+                  ]
+                }
+              ],
+              "tool_proficiencies": [
+                "calligraphers_supplies",
+                "musical_instrument_lute",
+                "musical_instrument_flute",
+                "musical_instrument_drum"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons"
+              ],
+              "party_role": "player_character"
+            },
+            "entity_state": {
+              "available_bonus_actions": [],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 8,
+              "inventory": [
+                "leather",
+                "dagger",
+                "lute",
+                "entertainers_pack",
+                "gp",
+                "calligraphers_supplies",
+                "book_prayers",
+                "parchment",
+                "robe",
+                "holy_symbol",
+                "phosphorescent_moss"
+              ],
+              "inventory_quantities": {
+                "book_prayers": 1,
+                "calligraphers_supplies": 1,
+                "dagger": 2,
+                "entertainers_pack": 1,
+                "gp": 27,
+                "holy_symbol": 1,
+                "leather": 1,
+                "lute": 1,
+                "parchment": 10,
+                "phosphorescent_moss": 1,
+                "robe": 1
+              },
+              "max_hp": 9,
+              "prepared_spells": [
+                "vicious_mockery",
+                "mage_hand",
+                "cure_wounds",
+                "dissonant_whispers",
+                "sleep",
+                "thunderwave",
+                "guidance",
+                "light",
+                "healing_word"
+              ],
+              "resource_maxima": {
+                "bardic_inspiration": 3,
+                "hit_die": 1,
+                "spell_slot_1": 2,
+                "second_wind": 0
+              },
+              "resources": {
+                "bardic_inspiration": 3,
+                "hit_die": 1,
+                "spell_slot_1": 2,
+                "second_wind": 0
+              },
+              "spell_materials": [
+                {
+                  "components": [],
+                  "id": "lute",
+                  "inventory_item": "lute",
+                  "kind": "musical_instrument",
+                  "quantity": 1,
+                  "value_cp": 3500
+                },
+                {
+                  "components": [
+                    "light.1"
+                  ],
+                  "id": "phosphorescent_moss",
+                  "inventory_item": "phosphorescent_moss",
+                  "kind": "specific",
+                  "quantity": 1,
+                  "value_cp": 0
+                }
+              ],
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "dagger",
+                  "off_hand": null
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "leather_armor",
+                "inventory_item": "leather",
+                "magic_bonus": 0
+              },
+              "worn_shield": null,
+              "name": "Neri Vale",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 9,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 1,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": -1,
+                "dexterity": 4,
+                "constitution": 1,
+                "intelligence": 0,
+                "wisdom": 1,
+                "charisma": 5
+              },
+              "fighter_level": 0,
+              "armor_class": 13,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": false,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "c5137d76c495da3ccca80643a5a0e6edc98d985faf7056dc3a8645739ee86096"
+        },
+        {
+          "role": "companion",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-fighter-1",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Fighter · Level 1. A direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.",
+            "authored_profile": "# Bram Alder\n\nHuman Fighter, level 1. Pronouns: they/them.\n\nSteady and dry-witted; likes a clear plan and a hot meal. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Bram\n\nA direct greatsword fighter in chain mail. Attack on your turn and use Second Wind when hurt; you begin with two uses.\n\n## Creation choices\n\nStandard array, then the Soldier background increases, is reflected in the final ability scores. Soldier supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies nature. Skilled choices: survival acrobatics stealth. Class skill choices: perception insight. Starting equipment uses class option A and background option A, with 18 GP retained. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 14,
+                "dexterity": 14,
+                "intelligence": 10,
+                "strength": 17,
+                "wisdom": 12
+              },
+              "background": "Soldier",
+              "classes": [
+                {
+                  "id": "fighter",
+                  "level": 1
+                }
+              ],
+              "fighting_styles": [
+                {
+                  "source": "fighter",
+                  "style": "defense"
+                }
+              ],
+              "level": 1,
+              "name": "Bram Alder",
+              "origin_feats": [
+                "savage_attacker",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "strength",
+                "constitution"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "athletics",
+                "intimidation",
+                "perception",
+                "insight",
+                "nature",
+                "survival",
+                "acrobatics",
+                "stealth"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [],
+              "tool_proficiencies": [
+                "gaming_set_dice"
+              ],
+              "weapon_masteries": [
+                "greatsword",
+                "flail",
+                "spear"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "companion"
+            },
+            "entity_state": {
+              "ammunition": {
+                "arrow": 20
+              },
+              "ammunition_expended": {
+                "arrow": 0
+              },
+              "available_bonus_actions": [
+                "second_wind"
+              ],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 10,
+              "inventory": [
+                "chain_mail",
+                "greatsword",
+                "flail",
+                "javelin",
+                "dungeoneers_pack",
+                "gp",
+                "spear",
+                "shortbow",
+                "arrow",
+                "gaming_set_dice",
+                "healers_kit",
+                "quiver",
+                "travelers_clothes"
+              ],
+              "inventory_quantities": {
+                "arrow": 20,
+                "chain_mail": 1,
+                "dungeoneers_pack": 1,
+                "flail": 1,
+                "gaming_set_dice": 1,
+                "gp": 18,
+                "greatsword": 1,
+                "healers_kit": 1,
+                "javelin": 8,
+                "quiver": 1,
+                "shortbow": 1,
+                "spear": 1,
+                "travelers_clothes": 1
+              },
+              "max_hp": 12,
+              "prepared_spells": [],
+              "resource_maxima": {
+                "hit_die": 1,
+                "second_wind": 2
+              },
+              "resources": {
+                "hit_die": 1,
+                "second_wind": 2
+              },
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "greatsword",
+                  "off_hand": "greatsword"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_mail",
+                "inventory_item": "chain_mail",
+                "magic_bonus": 0
+              },
+              "worn_shield": null,
+              "name": "Bram Alder",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 12,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 2,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 5,
+                "dexterity": 2,
+                "constitution": 4,
+                "intelligence": 0,
+                "wisdom": 1,
+                "charisma": -1
+              },
+              "fighter_level": 1,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": true,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "30eea6478cc30917f3a2ccb6a7f57a9adc69bc99909972955cfe1382a5b732b2"
+        },
+        {
+          "role": "companion",
+          "character": {
+            "format_id": "sylvia-gm-character-file",
+            "format_version": 2,
+            "id": "ready-cleric-1",
+            "schema": {
+              "id": "sylvia.srd-lite.bg3.player-character",
+              "content_sha256": "f18aefccc825474cba9d8326636207cc38789fc2526b48bc652c46c5ebf07f91"
+            },
+            "summary": "Cleric · Level 1. Protect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies.",
+            "authored_profile": "# Oren Reed\n\nHuman Cleric, level 1. Pronouns: they/them.\n\nPatient and practical; asks what would help before offering advice. No fixed home, allegiance, or campaign history is assigned.\n\n## Playing Oren\n\nProtect the party with Bless and a shield. Sacred Flame attacks at range; Cure Wounds and Healing Word restore allies. Divine Order: Protector.\n\n## Creation choices\n\nStandard array, then the Acolyte background increases, is reflected in the final ability scores. Acolyte supplies its listed skills, tool, and origin feat. Human Versatile supplies Skilled; Skillful supplies perception. Skilled choices: history survival athletics. Class skill choices: medicine persuasion. Starting equipment uses class option A and background option A, with 15 GP retained. Also carried, at no cost: two lodestones for Mending. Languages: Common, Dwarvish, and Elvish. Human Resourceful grants Heroic Inspiration after a Long Rest.\n\nAll identity, personality, background, ability, equipment, skill, and spell choices can be changed on an independent copy. Keep the declared creation rules when changing mechanical choices.",
+            "participant": {
+              "abilities": {
+                "charisma": 8,
+                "constitution": 13,
+                "dexterity": 14,
+                "intelligence": 11,
+                "strength": 12,
+                "wisdom": 17
+              },
+              "background": "Acolyte",
+              "classes": [
+                {
+                  "id": "cleric",
+                  "level": 1
+                }
+              ],
+              "cleric_order": "protector",
+              "level": 1,
+              "name": "Oren Reed",
+              "origin_feats": [
+                "magic_initiate",
+                "skilled"
+              ],
+              "saving_throw_proficiencies": [
+                "wisdom",
+                "charisma"
+              ],
+              "size_rank": 1,
+              "skill_proficiencies": [
+                "insight",
+                "religion",
+                "medicine",
+                "persuasion",
+                "perception",
+                "history",
+                "survival",
+                "athletics"
+              ],
+              "species": "Human",
+              "speed": 30,
+              "spellcasting_grants": [
+                {
+                  "ability": "wisdom",
+                  "source": "cleric",
+                  "spells": [
+                    "guidance",
+                    "sacred_flame",
+                    "light",
+                    "bless",
+                    "cure_wounds",
+                    "guiding_bolt",
+                    "healing_word"
+                  ]
+                },
+                {
+                  "ability": "wisdom",
+                  "source": "magic_initiate_cleric",
+                  "spells": [
+                    "spare_the_dying",
+                    "mending",
+                    "command"
+                  ]
+                }
+              ],
+              "tool_proficiencies": [
+                "calligraphers_supplies"
+              ],
+              "weapon_proficiencies": [
+                "simple_weapons",
+                "martial_weapons"
+              ],
+              "party_role": "companion"
+            },
+            "entity_state": {
+              "available_bonus_actions": [],
+              "conditions": [],
+              "damage_immunities": [],
+              "damage_resistances": [],
+              "damage_vulnerabilities": [],
+              "hit_die_size": 8,
+              "inventory": [
+                "chain_shirt",
+                "shield",
+                "mace",
+                "holy_symbol",
+                "priests_pack",
+                "gp",
+                "calligraphers_supplies",
+                "book_prayers",
+                "parchment",
+                "robe",
+                "lodestones"
+              ],
+              "inventory_quantities": {
+                "book_prayers": 1,
+                "calligraphers_supplies": 1,
+                "chain_shirt": 1,
+                "gp": 15,
+                "holy_symbol": 2,
+                "lodestones": 2,
+                "mace": 1,
+                "parchment": 10,
+                "priests_pack": 1,
+                "robe": 1,
+                "shield": 1
+              },
+              "max_hp": 9,
+              "prepared_spells": [
+                "guidance",
+                "sacred_flame",
+                "light",
+                "bless",
+                "cure_wounds",
+                "guiding_bolt",
+                "healing_word",
+                "spare_the_dying",
+                "mending",
+                "command"
+              ],
+              "resource_maxima": {
+                "hit_die": 1,
+                "spell_slot_1": 2,
+                "second_wind": 0
+              },
+              "resources": {
+                "hit_die": 1,
+                "spell_slot_1": 2,
+                "second_wind": 0
+              },
+              "spell_materials": [
+                {
+                  "components": [
+                    "bless.1"
+                  ],
+                  "id": "holy_symbol",
+                  "inventory_item": "holy_symbol",
+                  "kind": "holy_symbol",
+                  "quantity": 1,
+                  "value_cp": 500
+                },
+                {
+                  "components": [
+                    "mending.1"
+                  ],
+                  "id": "lodestones",
+                  "inventory_item": "lodestones",
+                  "kind": "specific",
+                  "quantity": 1,
+                  "value_cp": 0
+                }
+              ],
+              "weapon_sets": {
+                "active_set": "melee",
+                "format": 1,
+                "melee": {
+                  "main_hand": "mace",
+                  "off_hand": "shield"
+                },
+                "ranged": {
+                  "main_hand": null,
+                  "off_hand": null
+                }
+              },
+              "worn_armor": {
+                "armor_type": "chain_shirt",
+                "inventory_item": "chain_shirt",
+                "magic_bonus": 0
+              },
+              "worn_shield": {
+                "armor_type": "shield",
+                "inventory_item": "shield",
+                "magic_bonus": 0
+              },
+              "name": "Oren Reed",
+              "size_rank": 1,
+              "creature_kind": "character",
+              "hp": 9,
+              "temp_hp": 0,
+              "bloodied": false,
+              "is_alive": true,
+              "initiative_modifier": 2,
+              "melee_reach": 5,
+              "constitution_modifier": 1,
+              "death_failures": 0,
+              "death_successes": 0,
+              "stable": false,
+              "stable_recovery_hours_remaining": 0,
+              "exhaustion_level": 0,
+              "saving_throw_modifiers": {
+                "strength": 1,
+                "dexterity": 2,
+                "constitution": 1,
+                "intelligence": 0,
+                "wisdom": 5,
+                "charisma": 1
+              },
+              "fighter_level": 0,
+              "armor_class": 17,
+              "armor_speed_penalty": 0,
+              "armor_untrained": false,
+              "armor_stealth_disadvantage": false,
+              "speed": 30,
+              "climb_speed": 0,
+              "swim_speed": 0
+            },
+            "setting_data": {}
+          },
+          "content_sha256": "d081b91298cb5dac106fd15cd287038accdba00d69889dee59cef9d013f90b49"
+        }
+      ]
+    }
+  ]
+}

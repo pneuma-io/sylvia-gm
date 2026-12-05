@@ -20,6 +20,12 @@ fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
 
+/// The content 0.4.1 shipped (`tests/fixtures/shipped-0.4.1`), which Python's vectors were
+/// recorded on; the live tree moves on with each package bump.
+fn shipped_0_4_1() -> PathBuf {
+    repository().join("tests/fixtures/shipped-0.4.1")
+}
+
 fn catalog_vectors() -> Value {
     serde_json::from_str(include_str!("vectors/creation_catalog_vectors.json"))
         .expect("creation catalog vectors")
@@ -87,7 +93,7 @@ fn rows(catalog: Vec<JsonMap>) -> Json {
 fn creation_catalog_matches_python() {
     let vectors = catalog_vectors();
     let bases = bases();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1()));
     let work = fresh_work("creation-catalog-vectors");
     let binary: Vec<&str> =
         vectors["binary"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
@@ -190,7 +196,7 @@ fn tree(root: &Path) -> Json {
 fn launch_migration_matches_python() {
     let vectors = migration_vectors();
     let bases = bases();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1()));
     let work = fresh_work("launch-migration-vectors");
     let mut checked = 0;
     for base in ["open", "returned", "stopped"] {
@@ -242,7 +248,7 @@ fn launch_migration_matches_python() {
 fn a_profile_without_legacy_chats_is_left_alone() {
     let work = fresh_work("launch-migration-fresh");
     std::fs::create_dir_all(&work).unwrap();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&shipped_0_4_1()));
     let store = AuthorityStore::open_for_application_owner(&work.join("authority.sqlite3"), None).unwrap();
     assert_eq!(migrate_legacy_builder_chats(&store, &bundled, &work).unwrap(), Vec::<String>::new());
     drop(store);
