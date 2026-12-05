@@ -80,6 +80,7 @@ mod sdk_models;
 pub mod speed;
 pub mod sse;
 pub mod stream_health;
+pub mod tls;
 pub mod token_estimate;
 pub mod tool_delta;
 pub mod types;

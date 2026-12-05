@@ -4,7 +4,7 @@
 //! | --- | --- |
 //! | HTTP/1.1 (no `h2` installed) | `http1_only` |
 //! | `trust_env=True` proxies | [`crate::proxy::ProxyMap`], reqwest's own proxy lookup off |
-//! | `SSL_CERT_FILE`, else `SSL_CERT_DIR`, else certifi | that file, that folder's certificates, else the bundled webpki roots (both Mozilla's set) |
+//! | `SSL_CERT_FILE`, else `SSL_CERT_DIR`, else certifi | that file, that folder's certificates, else this machine's trust (`crate::tls`: the operating system's verifier on Windows and macOS, the system store on Linux; #673) |
 //! | connect 15 s, read 120 s (each read) | `connect_timeout`, `read_timeout` from [`TimeoutConfig`] |
 //! | keep-alive expiry 5 s, 100 idle connections | `pool_idle_timeout(5 s)`, `pool_max_idle_per_host(100)` |
 //! | `follow_redirects=True`, at most 20 (Sylvia's own discovery clients: none) | `redirect::Policy::limited(20)` (or `none`) |
@@ -24,11 +24,13 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Where trusted certificates come from (`httpx.create_ssl_context(trust_env=True)`).
+/// Where trusted certificates come from: `SSL_CERT_FILE` or `SSL_CERT_DIR` when set (as httpx's
+/// `create_ssl_context(trust_env=True)` reads them), else this machine's trust.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrustSource {
-    /// certifi in Python; the bundled webpki roots here.
-    Bundled,
+    /// This machine's trust (`crate::tls::Roots::System`): the operating system's verifier on
+    /// Windows and macOS, the system store on Linux. Python used certifi's bundle here (#673).
+    System,
     /// `SSL_CERT_FILE`: a PEM bundle, read when the client is built.
     File(PathBuf),
     /// `SSL_CERT_DIR`: every certificate in the folder.
@@ -36,7 +38,7 @@ pub enum TrustSource {
 }
 
 impl TrustSource {
-    /// `SSL_CERT_FILE` if set and non-empty, else `SSL_CERT_DIR`, else the bundled roots.
+    /// `SSL_CERT_FILE` if set and non-empty, else `SSL_CERT_DIR`, else this machine's trust.
     pub fn from_environment() -> Self {
         let get = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
         if let Some(file) = get("SSL_CERT_FILE") {
@@ -44,7 +46,7 @@ impl TrustSource {
         } else if let Some(folder) = get("SSL_CERT_DIR") {
             Self::Folder(folder.into())
         } else {
-            Self::Bundled
+            Self::System
         }
     }
 }
@@ -85,33 +87,31 @@ impl ClientSettings {
     }
 }
 
-fn certificates(trust: &TrustSource) -> Result<Option<Vec<reqwest::Certificate>>, ProxyError> {
-    // Python raises from ssl.load_verify_locations (FileNotFoundError, SSLError): not a
-    // ValueError, so an internal error.
-    let bundle = |bytes: &[u8]| {
-        reqwest::Certificate::from_pem_bundle(bytes)
-            .map_err(|_| ProxyError::Internal("[X509] no certificate or crl found".into()))
-    };
+/// The roots `trust` names. A file must hold a certificate (Python raises from
+/// `ssl.load_verify_locations`: not a `ValueError`, so an internal error). A folder's readable
+/// certificates are all trusted, and a missing or empty folder fails only at the handshake, as
+/// OpenSSL's lookup by hash name does.
+fn roots(trust: &TrustSource) -> Result<crate::tls::Roots, ProxyError> {
     match trust {
-        TrustSource::Bundled => Ok(None),
+        TrustSource::System => Ok(crate::tls::Roots::System),
         TrustSource::File(path) => {
             let bytes = std::fs::read(path).map_err(|error| ProxyError::Internal(error.to_string()))?;
-            Ok(Some(bundle(&bytes)?))
+            let found = crate::tls::pem_certificates(&bytes);
+            if found.is_empty() {
+                return Err(ProxyError::Internal("[X509] no certificate or crl found".into()));
+            }
+            Ok(crate::tls::Roots::Only(found))
         }
         TrustSource::Folder(path) => {
-            // OpenSSL looks certificates up by hash name when it verifies; a missing or empty
-            // folder only fails then. Every readable certificate in the folder is trusted.
             let mut found = Vec::new();
             if let Ok(entries) = std::fs::read_dir(path) {
                 for entry in entries.flatten() {
                     if let Ok(bytes) = std::fs::read(entry.path()) {
-                        if let Ok(certificates) = reqwest::Certificate::from_pem_bundle(&bytes) {
-                            found.extend(certificates);
-                        }
+                        found.extend(crate::tls::pem_certificates(&bytes));
                     }
                 }
             }
-            Ok(Some(found))
+            Ok(crate::tls::Roots::Only(found))
         }
     }
 }
@@ -143,12 +143,8 @@ fn build_client(settings: &ClientSettings) -> Result<reqwest::Client, ProxyError
             reqwest::redirect::Policy::none()
         })
         .cookie_store(true);
-    if let Some(certificates) = certificates(&settings.trust)? {
-        builder = builder.tls_built_in_root_certs(false);
-        for certificate in certificates {
-            builder = builder.add_root_certificate(certificate);
-        }
-    }
+    let tls = crate::tls::client_config(roots(&settings.trust)?).map_err(ProxyError::Internal)?;
+    builder = builder.use_preconfigured_tls(tls);
     builder.build().map_err(|error| ProxyError::Internal(error.to_string()))
 }
 

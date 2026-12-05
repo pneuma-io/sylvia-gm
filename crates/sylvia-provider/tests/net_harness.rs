@@ -135,7 +135,7 @@ fn transport(environment: Vec<(String, String)>) -> Arc<NetworkTransport> {
     let settings = ClientSettings {
         timeouts: TimeoutConfig::default(),
         proxies: ProxySource { environment, windows: false, registry: None },
-        trust: TrustSource::Bundled,
+        trust: TrustSource::System,
         follow_redirects: true,
     };
     Arc::new(NetworkTransport::new(settings).expect("client builds"))
