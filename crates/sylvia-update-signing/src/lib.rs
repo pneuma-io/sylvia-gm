@@ -9,8 +9,9 @@
 //! - **Key id:** derived from the public key, never chosen: `sylvia-update-` and the first 16 hex
 //!   digits of SHA-256 of the 32-byte key, so a trust-list row cannot pair a key with the wrong id.
 //! - **Key file:** an encrypted PKCS#8 PEM (`ENCRYPTED PRIVATE KEY`; PBES2 with scrypt and
-//!   AES-256-CBC), which OpenSSL also reads (`openssl pkey -in FILE`). An unencrypted key file is
-//!   refused.
+//!   AES-256-CBC), which OpenSSL also reads (`openssl pkey -in FILE`). The inner key is the
+//!   version 1 form, the seed alone: OpenSSL 3.0 (Ubuntu 24.04) refuses the version 2 form that
+//!   also carries the public key. An unencrypted key file is refused.
 //! - **Trust list:** `crates/sylvia-owner/trusted-update-keys.json`, the keys a build accepts.
 
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
@@ -118,7 +119,9 @@ impl ReleaseKey {
             return Err(error(format!("The passphrase must have at least {MIN_PASSPHRASE} characters")));
         }
         let failed = |e: &dyn fmt::Display| error(format!("The key file could not be encrypted: {e}"));
-        let der = self.key.to_pkcs8_der().map_err(|e| failed(&e))?;
+        let der = ed25519_dalek::pkcs8::KeypairBytes { secret_key: self.key.to_bytes(), public_key: None }
+            .to_pkcs8_der()
+            .map_err(|e| failed(&e))?;
         let info = PrivateKeyInfo::try_from(der.as_bytes()).map_err(|e| failed(&e))?;
         let salt = random::<16>()?;
         let iv = random::<16>()?;
