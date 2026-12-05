@@ -14,7 +14,8 @@ the whole flow).
 | Windows build | `cargo xtask build-release windows --output <folder> --forbidden-name-file F --dictation-model M` | Windows 11 x64 with the MSVC Build Tools and 7-Zip |
 | Linux build | `cargo xtask build-release linux --output <folder> --forbidden-name-file F` | Ubuntu 22.04 x86_64 |
 | Artifact checks | `cargo xtask check-release windows|linux <folder> [--forbidden-name-file F] [--dictation-model M]` | the build runs them; repeat them on copies |
-| GitHub release folder | `cargo xtask public-release stage|sums|verify ...` | the release commit, checked out clean |
+| GitHub release folder | `cargo xtask public-release stage|sign|sums|verify ...`, `cargo xtask check-release public <folder>` | the release commit, checked out clean; `sign` by the key's owner ([The update signing key](../operations/update-signing-key.md)) |
+| Update signing key | `cargo xtask update-key generate --out FILE` (once), `update-key show --key FILE` | the key's owner, outside the checkout |
 
 `--forbidden-name-file` is the external list of private names (kept outside the repository).
 A build refuses to start without it; the checks skip that one check without it and say so.
@@ -45,7 +46,9 @@ Format 4 is 0.4.1's format 3 without the Python toolchain fields (`mcp`, `pyinst
 0.4.1's were: `Sylvia-GM_<v>_x64-setup.exe`, the portable ZIP, `release-manifest.json`,
 `UNSIGNED.txt`, `sylvia-gm-<v>-notices.zip`, `sylvia-gm-<v>-source-<commit7>.zip`,
 `DICTATION-CODEC-SOURCE.zip` (the pinned FFmpeg source supplement), `INSTALL.md`,
-`QUALIFICATION.md`, `RELEASE-NOTES.md` (by hand), `PUBLIC-RELEASE.json`, `SHA256SUMS.txt`, and the
+`QUALIFICATION.md`, `RELEASE-NOTES.md` (by hand), `PUBLIC-RELEASE.json`, the two signed in-app
+update manifests `sylvia-gm-<v>-windows-x86_64-installed-update.json` and
+`...-portable-update.json` (`public-release sign`), `SHA256SUMS.txt`, and the
 Linux set `sylvia-gm-<v>-linux-x86_64.AppImage`, `sylvia-gm-<v>-linux-release-manifest.json`,
 `sylvia-gm-<v>-linux-UNSIGNED.txt`, `LINUX-BUNDLED-LIBRARIES.txt` and `SHA256SUMS-linux.txt`.
 Publish it as a GitHub **Pre-release** with the plain tag `v<version>` while the release channel

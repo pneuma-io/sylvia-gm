@@ -27,6 +27,9 @@ browser tests and the release source checks. Record its result lines.
   ([release-build.md](../rust-port/release-build.md)); it does not ship.
 - 7-Zip, so the release check can open the installer and compare its payload.
 - The external list of private names (`EXTERNAL_FILE`), kept outside public source.
+- The release commit's trust list (`crates/sylvia-owner/trusted-update-keys.json`) holds the
+  release key; the build refuses an empty one. The key's owner signs at step 5
+  ([The update signing key](update-signing-key.md)).
 
 ## 3. Release build
 
@@ -63,8 +66,22 @@ Windows one, in the clean checkout of the same commit:
 cargo xtask public-release stage --windows ..\release-windows --linux ..\release-linux --dictation-supplement DICTATION-CODEC-SOURCE.zip --output ..\public
 ```
 
-Write `RELEASE-NOTES.md`, fill the `[TO FILL` markers in `QUALIFICATION.md` and
-`PUBLIC-RELEASE.json` from the installed passes, then `cargo xtask public-release sums --output ..\public`.
+Write `RELEASE-NOTES.md` and fill the `[TO FILL` markers in `QUALIFICATION.md` and
+`PUBLIC-RELEASE.json` from the installed passes.
+
+Then the key's owner signs the in-app update manifests, in the same checkout. Build the tool first
+(`cargo build -p xtask`), so the owner's command doesn't wait on a compile, and hand over this
+command with the absolute paths filled in
+([The update signing key](update-signing-key.md#sign-a-release-each-release-by-the-keys-owner)):
+
+```powershell
+cargo xtask public-release sign --output ..\public --key "$env:USERPROFILE\Sylvia Release Key\sylvia-update-key.pem"
+```
+
+It writes `sylvia-gm-<version>-windows-x86_64-installed-update.json` and `...-portable-update.json`.
+Then run `cargo xtask public-release sums --output ..\public`. It refuses a release without both
+signed manifests, and its `verify` checks them with the updater's own code against the release's
+files.
 
 ## 6. Publish
 

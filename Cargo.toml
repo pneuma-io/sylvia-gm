@@ -15,6 +15,9 @@ members = [
     "crates/sylvia-agent",
     "crates/sylvia-owner",
     "crates/sylvia-compare",
+    # Update signing (#615): the release key file and manifest signing, for `cargo xtask` and the
+    # owner's tests. Nothing in it ships.
+    "crates/sylvia-update-signing",
     # Maintainer tooling (`cargo xtask`, .cargo/config.toml): owner staging, release builds and
     # checks, notices and the Linux installed check. Nothing in it ships.
     "xtask",
@@ -123,6 +126,15 @@ bytes = "1"
 # Desktop update (lane 5): verifying the Ed25519 signature on a release manifest, as Python does
 # with `cryptography`. Verification only; no signing or key generation in the product.
 ed25519-dalek = "2"
+# Update signing (#615), maintainer tooling and tests only: `crates/sylvia-update-signing`, which
+# `cargo xtask` uses and the owner's tests use as a dev-dependency. It never ships; check.sh's
+# lint part refuses a shipped owner graph that contains it. The release key's file is an
+# encrypted PKCS#8 PEM (PBES2: scrypt and AES-256-CBC), which OpenSSL also reads; `rpassword`
+# reads its passphrase at the terminal without echo; `zeroize` clears the passphrase after use.
+pkcs8 = { version = "0.10", features = ["encryption", "pem", "std"] }
+rpassword = "7"
+zeroize = "1"
+sylvia-update-signing = { path = "crates/sylvia-update-signing" }
 # The owner's urllib-faithful HTTPS client (lane 5: the desktop updater's `HttpsTransport` and
 # dictation's model download, both `urllib.request` in Python): hyper's low-level HTTP/1 client
 # connection (the `client` feature above) over tokio-rustls, so redirects are followed from the

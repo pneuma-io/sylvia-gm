@@ -9,12 +9,19 @@ license-file = "../LICENSE"
 publish = false
 
 # Maintainer tooling only: nothing here ships, and the notices cover the shipped programs'
-# graphs (sylvia-owner and the desktop host), not this one. Every dependency is already locked
-# through the workspace.
+# graphs (sylvia-owner and the desktop host), not this one. Every dependency is locked through
+# the workspace.
 [dependencies]
 sylvia-base.workspace = true
 sylvia-domain.workspace = true
 sylvia-app.workspace = true
+# Release signing (#615): the key file and manifest signing, and the updater's own manifest
+# parser, so a signed release is checked by the code that will verify it. `rpassword` reads the
+# key's passphrase at the terminal without echo.
+sylvia-update-signing.workspace = true
+sylvia-owner = { path = "../crates/sylvia-owner" }
+rpassword.workspace = true
+zeroize.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
