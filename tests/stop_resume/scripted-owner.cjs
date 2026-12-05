@@ -13,9 +13,10 @@
 
 const HOLD = '[hold]', FAIL = '[fail]', LATE = '[late]';
 const PROVIDER = 'test.transport', MODEL = 'test.transport/model0';
+// A hosted provider's connection failure: the advice about a local model server is only for a
+// connection to one (#261).
 const FAILURE = 'provider_error: Your message was saved. Sylvia could not connect to the provider. ' +
-  'Check the connection address, network, and whether your local model server is running, then ' +
-  'retry. Saved work is kept.';
+  "Check your network and this connection's settings in Settings, then retry. Saved work is kept.";
 
 const reply = text => 'The Game Master answers: ' + text.replace(/\[(hold|fail|late)\]/g, '').trim();
 const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

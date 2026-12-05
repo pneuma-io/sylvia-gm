@@ -6,7 +6,7 @@ use serde_json::Value;
 use sylvia_base::pystr::casefold;
 use sylvia_provider::error::{is_context_rejection, ErrorKind, ProviderError};
 use sylvia_provider::pyfmt::format_g;
-use sylvia_provider::reply::provider_error_reply;
+use sylvia_provider::reply::{provider_error_reply, CONNECTION_MESSAGE, LOCAL_CONNECTION_MESSAGE};
 use sylvia_provider::retry::{build_delay_with, retry_after_seconds_at};
 use sylvia_provider::tool_delta::parse_tool_call_delta;
 use sylvia_provider::types::{CacheUsage, ModelInfo, RetryConfig};
@@ -79,7 +79,17 @@ fn owner_replies_match_python() {
         let reply = provider_error_reply(&error, submitted);
         let expected = &case["reply"]["error"];
         assert_eq!(reply.code, expected["code"], "{case}");
-        assert_eq!(reply.message, expected["message"].as_str().unwrap(), "{case}");
+        let python = expected["message"].as_str().unwrap();
+        if error.is(ErrorKind::Connection) {
+            // Differences row 59 (#261): Python's sentence only for a local model server; a
+            // hosted provider gets the sentence without the local-server advice.
+            assert!(python.contains(LOCAL_CONNECTION_MESSAGE), "{case}");
+            let local = provider_error_reply(&error.clone().at_local_server(), submitted);
+            assert_eq!(local.message, python, "{case}");
+            assert_eq!(reply.message, python.replace(LOCAL_CONNECTION_MESSAGE, CONNECTION_MESSAGE), "{case}");
+        } else {
+            assert_eq!(reply.message, python, "{case}");
+        }
         assert_eq!(expected["diagnostics"], serde_json::json!([]));
     }
 }
