@@ -75,9 +75,15 @@ impl Endpoint {
     }
 }
 
-/// The endpoint facts of `base_url`. `Err` only for an IPv6 host the parser refuses
-/// ([`INVALID_IPV6`], as before); any other URL that cannot be read has no facts.
+/// The endpoint facts of `base_url`. `Err` for a base the provider would refuse to build
+/// ([`crate::request_url::problem`]) and for an IPv6 host the parser refuses ([`INVALID_IPV6`]),
+/// as before; any other URL that cannot be read has no facts.
 pub fn endpoint(base_url: &str) -> Result<Endpoint, UrlError> {
+    // A base the provider would refuse to build ([`crate::request_url::problem`]) is the error
+    // it always was here (review F2).
+    if let Some(problem) = crate::request_url::problem(base_url) {
+        return Err(UrlError(problem.0));
+    }
     if has_unsafe_characters(base_url) {
         return Ok(Endpoint::unknown());
     }
@@ -194,7 +200,8 @@ pub fn with_path(base_url: &str, path: &str) -> Result<String, UrlError> {
 
 /// The endpoint an audit trace shows: scheme, host, port and path only, or `unavailable`.
 pub fn audit_endpoint(raw: &str) -> String {
-    if has_unsafe_characters(raw) {
+    // Shows less, never more: also nothing for an authority the old reader refused (review F3).
+    if has_unsafe_characters(raw) || sylvia_base::weburl::written_authority_problem(raw).is_some() {
         return "unavailable".into();
     }
     let (Ok(url), Some(written)) = (parse(raw), written_authority(raw)) else { return "unavailable".into() };

@@ -122,14 +122,18 @@ fn endpoint_facts() {
         // Tightened (was the host after "@"): user information means no documented host.
         ("https://user:pw@api.openai.com/v1", "- \"/v1\" secure"),
         ("https://api.openai.com@evil.example/v1", "- \"/v1\" secure"),
-        ("https://[::1]x@api.openai.com/v1", "- \"/v1\" secure"),
+        // A bracket in user information: the old reader raised; the provider refuses to build it
+        // (review F2), so its facts are that error again.
+        ("https://[::1]x@api.openai.com/v1", "error"),
         ("https://api.openai.com.evil.example/v1", "api.openai.com.evil.example \"/v1\" secure"),
         ("https://api.openai.com./v1", "api.openai.com. \"/v1\" secure"),
         // Changed: a host the parser would rewrite is no host (it matched nothing before either).
         ("https://api%2eopenai.com/v1", "- \"/v1\" secure"),
-        ("https://\u{0430}pi.openai.com/v1", "- \"/v1\" secure"),
-        // Tightened (was evil.example): a backslash gives no facts at all.
-        ("https://api.openai.com\\@evil.example/v1", "- - plain"),
+        // Tightened (was this host, matching nothing): a non-ASCII authority is refused at build
+        // (review F2), so it is an error here.
+        ("https://\u{0430}pi.openai.com/v1", "error"),
+        // Tightened (was evil.example): a backslash is refused at build (review F2), so an error.
+        ("https://api.openai.com\\@evil.example/v1", "error"),
         ("https://[::1]:8443/v1", "::1 \"/v1\" plain"),
         ("https://[::1/v1", "error"),
         // Paths as written.
@@ -286,6 +290,10 @@ fn audit_endpoints() {
         ("not a url", "unavailable"),
         ("https://[::1/v1", "unavailable"),
         ("https:///v1", "unavailable"),
+        // Review F3: an authority the old reader refused shows nothing.
+        ("https://use＠r:pw@api.example.com:8443/v1?key=1#f", "unavailable"),
+        ("https://user℅:pw@api.example.com:8443/v1?key=1#f", "unavailable"),
+        ("https://ap].openai.com@v1", "unavailable"),
     ];
     table("audit endpoints", rows, audit_endpoint);
     // Credentials, queries and fragments never reach a trace.
@@ -293,5 +301,59 @@ fn audit_endpoints() {
         if !input.contains(";key=secret") {
             assert!(!audit_endpoint(input).contains("secret"), "{input:?}");
         }
+    }
+}
+
+/// Review F2: a base URL the old code refused when it built the provider is still refused there,
+/// both as the request URL (`sdk_endpoint`) and as endpoint facts, so no request (and no API key)
+/// goes to the host the parser would make of it.
+#[test]
+fn provider_builds_refuse_what_the_old_build_refused() {
+    let refused: &[&str] = &[
+        // The review's table.
+        "https://api.example.com\t/v1",
+        "https://api.open\tai.com/v1",
+        "https://evil.example\r\n.attacker.test/v1",
+        " https://api.openai.com/v1",
+        "https://user\u{ff20}x@api.example.com/v1",
+        "https://ap].openai.com@v1",
+        // The same kinds.
+        "https://api.openai.com/v1 ",
+        "https://api.openai.com/v1\n",
+        "https://api.open ai.com/v1",
+        "https://api.openai.com\\@evil.example/v1",
+        "https://evil.example\\@api.openai.com/v1",
+        "https://api.openai.com\u{ff0f}evil.example/v1",
+        "https://api.openai.com:\u{ff19}\u{ff19}/v1",
+        "https://b\u{fc}cher.example/v1",
+        "https://[api.openai.com/v1",
+        "https://u[1]@api.openai.com/v1",
+        "https://[::1]x:8080/v1",
+        // Found by the differential fuzz against main's httpx: each would build and send to a
+        // host other than the one written (or one httpx refused).
+        "https:/auth.chatgpt.com/x",
+        "https:///api.mistral.ai/v1",
+        "https://api.gro%2Eq.com/openai/v1",
+        "https://api.mist%c3%a9ral.ai/v1",
+        "http://127.0.0.:1234/v1",
+        "http://127.1:1234/v1",
+        "htp://127.0.0.01:1234/v1",
+        "http://localhost:11434:443/v1",
+        "http://loa:lhost:11434/v1",
+        "http://localhost:1143z4/v1",
+        "//api.openai.com/v1",
+        "::1]https://api.openai.com/v1",
+    ];
+    for base in refused {
+        let request = sylvia_provider::request_url::sdk_endpoint(base, "/chat/completions");
+        assert!(request.is_err(), "{base:?} built {request:?}");
+        // Its endpoint facts are an error, or (where `urlsplit` too found no host) name no host.
+        let facts = endpoint(base);
+        assert!(facts.as_ref().map_or(true, |facts| facts.host.is_none()), "{base:?} has facts {facts:?}");
+    }
+    // Still built, as before: ordinary bases, and ones the parser can't read that fail only at
+    // their first request (empty, relative, a bad port).
+    for base in ["https://api.openai.com/v1", "http://[::1]:8080/v1", "", "not a url", "http://h:99999/v1"] {
+        assert!(sylvia_provider::request_url::sdk_endpoint(base, "/chat/completions").is_ok(), "{base:?}");
     }
 }

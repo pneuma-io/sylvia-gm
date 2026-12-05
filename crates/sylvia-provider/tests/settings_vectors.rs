@@ -231,24 +231,28 @@ fn open_provider_setup_refuses_like_python() {
     assert_eq!(refuse(Data::Str("custom".into())), "Ask your custom service for its connection instructions");
 }
 
-/// A request to a non-ASCII host name goes to its IDNA form, as httpx sends it
-/// (`http://bücher.example/v1` to `http://xn--bcher-kva.example/v1`), and a name httpx refuses
-/// is refused. The one difference in form: a URL with no path is sent with `/`, as httpx sends
-/// it on the wire. (A base URL a person saves must use an ASCII host: `endpoints::plain_base_url`.)
+/// differences.md row 12: httpx IDNA-encodes a non-ASCII host name (`http://bücher.example` is
+/// sent to `xn--bcher-kva.example`). Sylvia refuses such a host before any request
+/// (`request_url::problem`: an authority that isn't ASCII), and so refuses every name httpx
+/// refuses too. ASCII hosts, punycode ones included, are sent as httpx sends them, apart from `/`
+/// for an empty path, which both send on the wire.
 #[test]
-fn non_ascii_hosts_are_sent_to_their_idna_form() {
+fn non_ascii_hosts_are_refused_where_httpx_would_encode_them() {
     use sylvia_provider::request_url::normalise;
     let vectors = vectors();
     for case in vectors["idna"].as_array().unwrap() {
         let url = case["url"].as_str().unwrap();
         let ours = normalise(url);
         match (case.get("value"), case.get("error")) {
-            (Some(value), _) => {
+            (Some(value), _) if url.is_ascii() => {
                 let value = value.as_str().unwrap();
                 let ours = ours.unwrap();
                 assert!(ours == value || ours == format!("{value}/"), "{url}: {ours} where httpx {value}");
             }
-            (None, Some(_)) => assert!(ours.is_err(), "{url}: {ours:?}"),
+            (Some(_), _) | (None, Some(_)) => {
+                let message = ours.unwrap_err().0;
+                assert!(message.contains("not ASCII"), "{url}: {message}");
+            }
             (None, None) => unreachable!(),
         }
     }

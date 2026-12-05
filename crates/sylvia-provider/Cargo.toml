@@ -8,6 +8,12 @@ authors.workspace = true
 license-file = "../../LICENSE"
 publish.workspace = true
 
+[features]
+# Test builds only: `download::Trust::Only`, a download client that trusts exactly one PEM file
+# (the owner's transport tests use it for their own certificate authority). check.sh's lint
+# refuses a shipped owner that enables it.
+test-trust = []
+
 [dependencies]
 sylvia-base.workspace = true
 serde.workspace = true

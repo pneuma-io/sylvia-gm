@@ -141,6 +141,8 @@ windows-sys = { workspace = true, features = ["Win32_System_Threading", "Win32_S
 rustix.workspace = true
 
 [dev-dependencies]
+# `download::Trust::Only` for the transport tests' own certificate authority.
+sylvia-provider = { workspace = true, features = ["test-trust"] }
 flate2.workspace = true
 rcgen.workspace = true
 # The local CONNECT proxy and TLS server of `transport_vectors`.

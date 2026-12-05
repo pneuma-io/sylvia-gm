@@ -152,7 +152,7 @@ pub enum AssetRefusal {
 /// profiles and cards hold it); this only refuses ones that name no host or carry credentials,
 /// or that a reader could take apart differently (a backslash ends the host for a browser, but not
 /// as written). A reference the parser refuses for its port or an `[v…]` host is still accepted
-/// when its written host is plain ASCII and its brackets hold an IPv6 or IPvFuture address, as
+/// when its written authority is all ASCII and its brackets hold an IPv6 or IPvFuture address, as
 /// saved profiles hold such references.
 pub fn http_asset_reference(uri: &str) -> Result<(), AssetRefusal> {
     if has_unsafe_characters(uri) {
@@ -190,10 +190,58 @@ pub fn http_asset_reference(uri: &str) -> Result<(), AssetRefusal> {
     }
 }
 
-/// Whether the host of `uri`, as written, is one a reader takes the same way: brackets only
-/// around a whole IPv6 or IPvFuture address (then only a `:port` after it), or else ASCII
-/// letters, digits and `-._~!$&'()*+,;=%` up to the first `:`, with no bracket anywhere.
+/// What is wrong with the authority of `raw` as written, in the two ways the old reader
+/// (CPython's `urlsplit`) refused before anything else looked at it:
+/// - a non-ASCII character anywhere in it, refused whole here. The old reader refused one whose
+///   NFKC form held `/ ? # @ :` (`_checknetloc`: `／`, `＠`, `﹫`, `℀` and the like).
+/// - a bracket outside a leading bracketed host (`_check_bracketed_netloc`).
+///
+/// `None` when neither applies, or `raw` has no `scheme://`.
+pub fn written_authority_problem(raw: &str) -> Option<AuthorityProblem> {
+    let (_, rest) = raw.split_once("://")?;
+    let authority = &rest[..rest.find(['/', '?', '#', '\\']).unwrap_or(rest.len())];
+    if !authority.is_ascii() {
+        return Some(AuthorityProblem::NotAscii);
+    }
+    let (userinfo, hostport) = authority.rsplit_once('@').unwrap_or(("", authority));
+    let brackets_ok = !userinfo.contains(['[', ']'])
+        && match hostport.strip_prefix('[') {
+            Some(inner) => inner.split_once(']').is_some_and(|(address, after)| {
+                !address.contains('[')
+                    && !after.contains(['[', ']'])
+                    && (after.is_empty() || after.starts_with(':'))
+            }),
+            None => !hostport.contains(['[', ']']),
+        };
+    (!brackets_ok).then_some(AuthorityProblem::Bracket)
+}
+
+/// What [`written_authority_problem`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthorityProblem {
+    /// A character that is not ASCII.
+    NotAscii,
+    /// A bracket outside a leading bracketed host ([`INVALID_IPV6`], as the old reader said).
+    Bracket,
+}
+
+impl AuthorityProblem {
+    /// The text Sylvia shows for it.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NotAscii => "the authority holds a character that is not ASCII",
+            Self::Bracket => INVALID_IPV6,
+        }
+    }
+}
+
+/// Whether the host of `uri`, as written, is one a reader takes the same way: an all-ASCII
+/// authority with brackets only around a whole IPv6 or IPvFuture address (then only a `:port`
+/// after it), or else ASCII letters, digits and `-._~!$&'()*+,;=%` up to the first `:`.
 fn written_host_reads(uri: &str) -> bool {
+    if written_authority_problem(uri).is_some() {
+        return false;
+    }
     let Some((_, rest)) = uri.split_once("://") else { return false };
     let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
     let hostport = authority.rsplit_once('@').map_or(authority, |(_, hostport)| hostport);

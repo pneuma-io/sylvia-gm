@@ -45,6 +45,22 @@ fn remote_asset_references() {
         ("https://example.com:port/a.png", "ok"),
         ("http://[v1.x]/a.png", "ok"),
         ("http://[v1f.x:y]:8080/a.png", "ok"),
+        // Review F1: NFKC look-alikes of `/ ? # @ :` after the port's `:`, which the old reader
+        // refused (`_checknetloc`); refused here because the written authority is not ASCII.
+        ("https://example.com:\u{ff0f}x/a.png", "unreadable"),
+        ("https://example.com:\u{ff1f}x/a.png", "unreadable"),
+        ("https://example.com:\u{ff03}x/a.png", "unreadable"),
+        ("https://example.com:\u{ff20}x/a.png", "unreadable"),
+        ("https://example.com:\u{ff1a}/a.png", "unreadable"),
+        ("https://example.com:\u{fe6b}/a.png", "unreadable"),
+        ("https://example.com:8\u{ff20}evil.example/a.png", "unreadable"),
+        ("https://example.com:\u{ff0f}\u{ff0f}evil.example/a.png", "unreadable"),
+        ("https://[::1]:\u{ff0f}x/a.png", "unreadable"),
+        ("http://[v1.x]:\u{ff0f}/a.png", "unreadable"),
+        ("http://[v1f.a\u{fe6b}:b]:port/x", "unreadable"),
+        // Tightened (was `ok`): full-width digits in the port. The old reader's NFKC check let
+        // them through; no saved profile realistically holds one.
+        ("https://example.com:\u{ff19}\u{ff19}/a.png", "unreadable"),
         // Tightened (was `ok`): a space.
         ("https://exa mple.com/a.png", "unreadable"),
         ("https://ex%61mple.com/a.png", "ok"),

@@ -17,6 +17,7 @@
 //!   Past either limit, or for a redirect without a location, the redirect status is the answer.
 
 use crate::proxy::SystemProxies;
+#[cfg(any(test, feature = "test-trust"))]
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -77,7 +78,9 @@ pub struct Settings {
 pub enum Trust {
     /// This machine's trust ([`system_verifier`] says which kind).
     System,
-    /// Only the PEM certificates in this file (a test's own certificate authority).
+    /// Only the PEM certificates in this file (a test's own certificate authority). Test builds
+    /// only (the `test-trust` feature), so no shipped caller can pin downloads to a file.
+    #[cfg(any(test, feature = "test-trust"))]
     Only(PathBuf),
 }
 
@@ -132,6 +135,7 @@ fn system_tls() -> Result<(rustls::ClientConfig, SystemVerifier), String> {
 fn tls_config(trust: &Trust) -> Result<rustls::ClientConfig, String> {
     let mut config = match trust {
         Trust::System => system_tls()?.0,
+        #[cfg(any(test, feature = "test-trust"))]
         Trust::Only(path) => {
             use rustls::pki_types::pem::PemObject;
             let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
