@@ -413,7 +413,7 @@ impl PackageMechanic {
         let isolated = inner.runtime.ruleset.iter().any(|(key, value)| {
             matches!(key, Data::Str(key) if key == "model_decision_boundary")
                 && matches!(value, Data::Dict(_))
-                && value.get_str("isolated_participant").is_some_and(sylvia_engine::ruleset::pydata::truthy)
+                && value.get_str("isolated_participant").is_some_and(sylvia_engine::ruleset::pydata::declared)
         });
         if isolated && result.public_context.is_none() {
             return Err(MechanicFailure::package_runtime(

@@ -17,7 +17,7 @@ use sylvia_domain::authority::{
     owned_payload, ActionRecord, ActionStatus, CampaignSnapshot, CampaignState, CanonicalEvent,
     CanonicalEventType, NarrationInterruption, PlayerProjection, PlayerProjectionKind, WriterRole,
 };
-use sylvia_domain::pyops::py_str;
+use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -312,7 +312,7 @@ fn project(
         event
             .safe_payload
             .get("text")
-            .map(py_str)
+            .map(python_text)
             .ok_or_else(|| DomainError::uncaught("KeyError", "'text'").into())
     };
     for event in events {

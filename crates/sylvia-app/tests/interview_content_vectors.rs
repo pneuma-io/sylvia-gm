@@ -4,6 +4,8 @@
 //! Python). The fake owner installs archives as the generator's does (admitted, its candidate
 //! `cand-<install id>`) and serves package reads from what it has installed.
 
+mod intended;
+
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -198,7 +200,7 @@ fn interview_content_matches_python() {
     assert_eq!(sibling.artifact_id, vectors["sibling"]);
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
-    for case in cases {
+    for (index, case) in cases.iter().enumerate() {
         let owner = Owner {
             candidates: RefCell::new(
                 case["owner"]
@@ -225,7 +227,8 @@ fn interview_content_matches_python() {
             ]),
             Err(error) => json!([error.python_class(), error.message(), error.code(), installs]),
         };
-        if actual != case["outcome"] {
+        let expected = intended::expected("interview_content", &index.to_string(), &actual, &case["outcome"]);
+        if actual != expected {
             failures.push(format!(
                 "{} {} {}: python {}, rust {actual}",
                 case["owner"], case["storage"], case["selections"], case["outcome"]
@@ -240,4 +243,5 @@ fn interview_content_matches_python() {
         cases.len(),
         &failures[..failures.len().min(6)]
     );
+    intended::assert_all_met("interview_content", 24);
 }

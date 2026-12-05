@@ -12,8 +12,11 @@ use crate::package_snapshots::ruleset_copy;
 use std::path::{Path, PathBuf};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{CandidateStatus, PackageCandidate};
-use sylvia_domain::pyops::{py_contains, py_eq, py_item, py_iter};
+
+use sylvia_domain::json_read::{list_items, member};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_domain::DomainError;
 
@@ -96,7 +99,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
             }
             let selection = get_or(item, "selection_id", get_or(item, "id", &Json::Null));
             let aliases = get_or(item, "selection_aliases", &Json::Array(Vec::new())).clone();
-            if py_eq(&wanted, selection) || py_contains(&wanted, &aliases)? {
+            if same_value(&wanted, selection) || holds(&wanted, &aliases)? {
                 advertised = true;
                 break;
             }
@@ -108,11 +111,9 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         let references =
             capture_content_references(self.owner, self.bundled, &self.storage_root, &catalog, &choices)?;
         self.validated(&references, "Selected Builder Ruleset has not passed validation")?;
-        if self
-            .references
-            .as_ref()
-            .is_some_and(|current| !py_eq(&Json::Object(current.clone()), &Json::Object(references.clone())))
-        {
+        if self.references.as_ref().is_some_and(|current| {
+            !same_value(&Json::Object(current.clone()), &Json::Object(references.clone()))
+        }) {
             return Err(rejected("This Builder already selected a different source snapshot").into());
         }
         let answer = Self::answer(&references);
@@ -142,10 +143,10 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
             if !item.get("kind").is_some_and(|kind| kind == "ruleset") {
                 continue;
             }
-            let settings = py_iter(get_or(item, "compatible_settings", &Json::Array(Vec::new())))?;
+            let settings = list_items(get_or(item, "compatible_settings", &Json::Array(Vec::new())))?;
             let compatible = settings.iter().any(|setting| {
                 setting.get("id").is_some_and(|id| id == setting_id)
-                    && py_eq(setting.get("candidate_id").unwrap_or(&Json::Null), &candidate)
+                    && same_value(setting.get("candidate_id").unwrap_or(&Json::Null), &candidate)
             });
             if compatible {
                 ruleset = Some(item.clone());
@@ -157,7 +158,7 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         };
         let ruleset_id = match ruleset.get("selection_id") {
             Some(selection) => selection.clone(),
-            None => py_item(&Json::Object(ruleset.clone()), "id")?.clone(),
+            None => member(&Json::Object(ruleset.clone()), "id")?.clone(),
         };
         let choices = ContentChoices {
             ruleset_id,
@@ -170,13 +171,13 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
         self.validated(&references, "Selected Builder Setting has not passed validation")?;
         if let Some(current) = &self.references {
             let packages = |references: &JsonMap| -> Result<Vec<Json>, DomainError> {
-                py_iter(get_or(references, "packages", &Json::Array(Vec::new())))
+                list_items(get_or(references, "packages", &Json::Array(Vec::new())))
             };
             let (previous, incoming) = (packages(current)?, packages(&references)?);
             let had_setting =
                 previous.iter().any(|item| item.get("prefix").is_some_and(|prefix| prefix == "setting"));
             if had_setting {
-                if !py_eq(&Json::Object(current.clone()), &Json::Object(references.clone())) {
+                if !same_value(&Json::Object(current.clone()), &Json::Object(references.clone())) {
                     return Err(rejected("This Builder already selected a different Setting snapshot").into());
                 }
             } else {
@@ -190,12 +191,12 @@ impl<'a, O: SelectionOwner> BuilderSourceSelection<'a, O> {
                 })?;
                 let mut required_ids = Vec::new();
                 for draft in ruleset_copy(self.owner, source.candidate_id())? {
-                    required_ids.push(py_item(&Json::Object(draft.record), "id")?.clone());
+                    required_ids.push(member(&Json::Object(draft.record), "id")?.clone());
                 }
                 for item in &previous {
-                    let id = py_item(item, "id")?;
-                    if required_ids.iter().any(|required| py_eq(required, id))
-                        && !incoming.iter().any(|candidate| py_eq(candidate, item))
+                    let id = member(item, "id")?;
+                    if required_ids.iter().any(|required| same_value(required, id))
+                        && !incoming.iter().any(|candidate| same_value(candidate, item))
                     {
                         return Err(
                             rejected("This Builder already selected a different source snapshot").into()

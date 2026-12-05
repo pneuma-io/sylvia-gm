@@ -12,9 +12,9 @@ use sylvia_base::pyjson::{self, HookFailure, HookPolicy};
 use sylvia_base::Json;
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::error::RulesetDiagnostic;
+use sylvia_domain::json_read::member;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, PackageCandidate};
-use sylvia_domain::pyops::py_item;
 use sylvia_domain::{DomainError, DomainResult};
 
 fn command_rejected(message: &str) -> DomainError {
@@ -27,7 +27,7 @@ fn stop_iteration() -> DomainError {
 
 /// A draft's `record["id"]`, which every caller's draft holds as a string.
 fn draft_id(draft: &NormalizedPackageDraft) -> DomainResult<String> {
-    Ok(sylvia_domain::pyops::py_str(py_item(&Json::Object(draft.record.clone()), "id")?))
+    Ok(sylvia_domain::json_read::python_text(member(&Json::Object(draft.record.clone()), "id")?))
 }
 
 /// `draft.record["content_kind"] == kind`.
@@ -56,10 +56,10 @@ fn reachable(
         };
         reached.push((identity.to_owned(), draft.clone()));
         let record = Json::Object(draft.record.clone());
-        let dependencies = py_item(&record, "dependencies")?;
-        for dependency in sylvia_domain::pyops::py_iter(dependencies)? {
-            let id = py_item(&dependency, "id")?;
-            include(&sylvia_domain::pyops::py_str(id), drafts, exclude, reached)?;
+        let dependencies = member(&record, "dependencies")?;
+        for dependency in sylvia_domain::json_read::list_items(dependencies)? {
+            let id = member(&dependency, "id")?;
+            include(&sylvia_domain::json_read::python_text(id), drafts, exclude, reached)?;
         }
         Ok(())
     }
@@ -342,15 +342,15 @@ pub fn rebind_ruleset_snapshot(
             world.remove(position);
         }
     }
-    let new_version = py_item(&Json::Object(new_primary.record.clone()), "version")?.clone();
+    let new_version = member(&Json::Object(new_primary.record.clone()), "version")?.clone();
     for setting in settings {
         let id = draft_id(setting)?;
         let mut record = setting.record.clone();
-        let dependencies = py_item(&Json::Object(record.clone()), "dependencies")?.clone();
+        let dependencies = member(&Json::Object(record.clone()), "dependencies")?.clone();
         let mut rebound = Vec::new();
-        for dependency in sylvia_domain::pyops::py_iter(&dependencies)? {
-            let kind = py_item(&dependency, "kind")?;
-            let is_ruleset = kind == "ruleset_snapshot" && py_item(&dependency, "id")? == primary_id.as_str();
+        for dependency in sylvia_domain::json_read::list_items(&dependencies)? {
+            let kind = member(&dependency, "kind")?;
+            let is_ruleset = kind == "ruleset_snapshot" && member(&dependency, "id")? == primary_id.as_str();
             rebound.push(match dependency {
                 Json::Object(mut fields) if is_ruleset => {
                     fields.insert("version".into(), new_version.clone());

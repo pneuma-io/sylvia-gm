@@ -9,7 +9,8 @@ use sylvia_domain::authority::{
     CampaignState, ModelDecisionActor, ModelDecisionBoundary, ModelDecisionOwner, Participant,
 };
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_eq, py_str};
+use sylvia_domain::json_read::python_text;
+use sylvia_domain::json_read::same_value;
 
 /// `DecisionScopeProjectionError`: a validated declaration could not be projected from
 /// authoritative state (a `ValueError` subclass).
@@ -29,8 +30,8 @@ fn field<'a>(declared: &'a JsonMap, key: &str) -> &'a Json {
 /// `_state_reference(state, reference)`: a state value by `namespace` and dotted `key`, `None`
 /// (`Json::Null`) when a step is missing.
 fn state_reference(state: &JsonMap, reference: &Json) -> Json {
-    let namespace = py_str(&reference["namespace"]);
-    let key = py_str(&reference["key"]);
+    let namespace = python_text(&reference["namespace"]);
+    let key = python_text(&reference["key"]);
     if let Some(value) = state.get(&format!("{namespace}.{key}")) {
         return value.clone();
     }
@@ -96,7 +97,7 @@ fn project_side_scope(
     declared: &JsonMap,
 ) -> DomainResult<Option<ModelDecisionBoundary>> {
     let owner_value = state_reference(&snapshot.state, field(declared, "decision_owner"));
-    let Some(owner) = owner_of(&py_str(&owner_value)) else {
+    let Some(owner) = owner_of(&python_text(&owner_value)) else {
         return Err(projection_error("Ruleset decision owner is invalid"));
     };
     let active_side = state_reference(&snapshot.state, field(declared, "active_side"));
@@ -155,12 +156,12 @@ fn is_player_value(value: Option<&Json>, control: &JsonMap) -> bool {
     control
         .get("player_values")
         .and_then(Json::as_array)
-        .is_some_and(|values| values.iter().any(|item| py_eq(item, value)))
+        .is_some_and(|values| values.iter().any(|item| same_value(item, value)))
 }
 
 /// `participant.data.get(str(control["field"]))`.
 fn control_value<'p>(participant: &'p Participant, control: &JsonMap) -> Option<&'p Json> {
-    participant.data().get(&py_str(field(control, "field")))
+    participant.data().get(&python_text(field(control, "field")))
 }
 
 /// `_project_legacy_actor_boundary(snapshot, declared)`.
@@ -179,13 +180,13 @@ fn project_legacy_actor_boundary(
     };
     let control = field(declared, "participant_control").as_object().cloned().unwrap_or_default();
     let participant_id = if control.contains_key("actor_participant_field") {
-        actor_state.get(&py_str(&control["actor_participant_field"])).cloned().unwrap_or(Json::Null)
+        actor_state.get(&python_text(&control["actor_participant_field"])).cloned().unwrap_or(Json::Null)
     } else {
         Json::String(actor_id.clone())
     };
     let participant =
         snapshot.participants.iter().find(|item| participant_id.as_str() == Some(item.participant_id()));
-    let default_owner = py_str(field(declared, "default_owner"));
+    let default_owner = python_text(field(declared, "default_owner"));
     let Some(mut owner) = owner_of(&default_owner) else {
         return Err(DomainError::Value(format!("'{default_owner}' is not a valid ModelDecisionOwner")));
     };
@@ -222,7 +223,7 @@ pub fn project_campaign_preparation_scope(
     let actor_reference = field(declared, "actor_entities");
     let Json::Object(entities) = state_reference(&snapshot.state, actor_reference) else { return Ok(None) };
     let namespace = &actor_reference["namespace"];
-    let queue_field = py_str(field(preparation, "queue_field"));
+    let queue_field = python_text(field(preparation, "queue_field"));
     let mut actors = Vec::new();
     let mut events = Vec::new();
     for participant in &snapshot.participants {
@@ -330,7 +331,7 @@ pub fn project_player_control_scope(snapshot: &CampaignState, declared: &JsonMap
                 let name = participant
                     .data()
                     .get("name")
-                    .map_or_else(|| participant.participant_id().to_owned(), py_str);
+                    .map_or_else(|| participant.participant_id().to_owned(), python_text);
                 actor_entry(participant.participant_id(), &name)
             })
             .collect();

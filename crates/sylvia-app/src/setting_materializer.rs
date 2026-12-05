@@ -13,9 +13,9 @@ use crate::package_snapshots::{ruleset_copy, select_snapshot_sources};
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::json_read::member;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_item;
 
 /// The declarations file `_world_draft` writes when the author supplied none.
 const DECLARATIONS_PATH: &str = "content/content-declarations.json";
@@ -89,12 +89,12 @@ fn world_draft(
         "metadata": {"label": title},
         "provenance": {"publisher": "Local Builder", "source_sha256": source_sha},
         "compatibility": {"host_contract": 1, "runtime_format": 1, "requires": []},
-        "minimum_model_capability_tier": py_item(&ruleset_record, "minimum_model_capability_tier")?,
+        "minimum_model_capability_tier": member(&ruleset_record, "minimum_model_capability_tier")?,
         "dependencies": [{
             "namespace": "ruleset_snapshot",
             "kind": "ruleset_snapshot",
-            "id": py_item(&ruleset_record, "id")?,
-            "version": py_item(&ruleset_record, "version")?,
+            "id": member(&ruleset_record, "id")?,
+            "version": member(&ruleset_record, "version")?,
         }],
         "capabilities": [],
         "tools": [],

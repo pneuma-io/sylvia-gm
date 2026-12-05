@@ -4,6 +4,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_rift_vectors.py` (needs the snapshot's Python).
 
+mod intended;
+
 use serde_json::json;
 use std::path::PathBuf;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -130,6 +132,7 @@ fn participant_from(payload: &Json) -> Participant {
 }
 
 fn check(failures: &mut Vec<String>, label: String, actual: Json, expected: &Json) {
+    let expected = &intended::expected("rift", &label, &actual, expected);
     if actual != *expected {
         let shown: String = actual.to_string().chars().take(700).collect();
         let wanted: String = expected.to_string().chars().take(700).collect();
@@ -254,4 +257,5 @@ fn rift_matches_python() {
         failures.len(),
         &failures[..failures.len().min(8)]
     );
+    intended::assert_all_met("rift", 14);
 }

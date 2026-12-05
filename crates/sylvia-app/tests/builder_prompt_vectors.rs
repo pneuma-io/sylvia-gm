@@ -3,6 +3,8 @@
 //! Regenerate with `tests/vectors/generate_builder_prompt_vectors.py` (needs the snapshot's
 //! Python).
 
+mod intended;
+
 use serde_json::json;
 use sylvia_app::builder_prompts::{build_builder_system_prompt, AvailableOptions};
 use sylvia_base::hash::sha256_hex;
@@ -17,7 +19,7 @@ fn builder_prompt_matches_python() {
     assert_eq!(default, vectors["default_prompt"].as_str().unwrap(), "the default prompt differs");
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
-    for case in cases {
+    for (index, case) in cases.iter().enumerate() {
         let given = &case["options"];
         let option = |key: &str| given.get(key).filter(|value| !value.is_null());
         let options = AvailableOptions {
@@ -35,7 +37,8 @@ fn builder_prompt_matches_python() {
             Ok(text) => json!(["ok", sha256_hex(text.as_bytes()), text.chars().count()]),
             Err(error) => Json::from(vec![Json::from(error.python_class()), Json::from(error.message())]),
         };
-        if actual != case["outcome"] {
+        let expected = intended::expected("builder_prompt", &index.to_string(), &actual, &case["outcome"]);
+        if actual != expected {
             failures.push(format!(
                 "{} {} {given}: python {}, rust {actual}",
                 case["override"], case["mode"], case["outcome"]
@@ -49,4 +52,5 @@ fn builder_prompt_matches_python() {
         cases.len(),
         &failures[..failures.len().min(8)]
     );
+    intended::assert_all_met("builder_prompt", 9);
 }

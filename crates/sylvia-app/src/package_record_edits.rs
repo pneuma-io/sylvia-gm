@@ -9,7 +9,8 @@ use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
 use sylvia_base::pystr::casefold;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
-use sylvia_domain::pyops::{py_eq, py_require_hashable};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::scalar;
 
 const RECORD_DIRECTORY: &str = "package-records";
 const RECORD_BYTE_LIMIT: usize = 2 * 1024 * 1024;
@@ -116,7 +117,7 @@ fn editable_record(original: &NormalizedPackageDraft, replacement: JsonMap) -> D
     for key in ["id", "role", "content_kind"] {
         let (now, then) =
             (replacement.get(key).unwrap_or(&Json::Null), original_record.get(key).unwrap_or(&Json::Null));
-        if !py_eq(now, then) {
+        if !same_value(now, then) {
             return Err(rejected(format!("Builder package record cannot change {key}")));
         }
     }
@@ -151,8 +152,8 @@ fn rebind_dependencies(
         let mut by_namespace: Vec<(Json, JsonMap)> = Vec::new();
         for dependency in dependencies(&original.record)? {
             let namespace = get(&dependency, "namespace").clone();
-            py_require_hashable(&namespace)?;
-            match by_namespace.iter_mut().find(|(key, _)| py_eq(key, &namespace)) {
+            scalar(&namespace)?;
+            match by_namespace.iter_mut().find(|(key, _)| same_value(key, &namespace)) {
                 Some((_, slot)) => *slot = dependency,
                 None => by_namespace.push((namespace, dependency)),
             }
@@ -171,13 +172,14 @@ fn rebind_dependencies(
             else {
                 return Err(rejected("Builder package dependency target version is invalid"));
             };
-            py_require_hashable(namespace)?;
-            let original = by_namespace.iter().find(|(key, _)| py_eq(key, namespace)).map(|(_, value)| value);
+            scalar(namespace)?;
+            let original =
+                by_namespace.iter().find(|(key, _)| same_value(key, namespace)).map(|(_, value)| value);
             let unchanged_identity = original.is_some_and(|original| {
-                py_eq(dependency_id, get(original, "id"))
-                    && py_eq(&dependency_version, get(original, "version"))
+                same_value(dependency_id, get(original, "id"))
+                    && same_value(&dependency_version, get(original, "version"))
             });
-            if !py_eq(&dependency_version, &Json::from(target_version.as_str())) {
+            if !same_value(&dependency_version, &Json::from(target_version.as_str())) {
                 if !unchanged_identity {
                     return Err(rejected(
                         "Builder package dependency version does not match its supplied draft",
@@ -202,12 +204,12 @@ fn retained_package_ids(records: &[(String, JsonMap)]) -> DomainResult<Vec<Strin
     let primaries: Vec<&JsonMap> = records
         .iter()
         .map(|(_, record)| record)
-        .filter(|record| py_eq(get(record, "role"), &Json::from("primary")))
+        .filter(|record| get(record, "role").as_str() == Some("primary"))
         .collect();
     let settings: Vec<&JsonMap> = records
         .iter()
         .map(|(_, record)| record)
-        .filter(|record| py_eq(get(record, "content_kind"), &Json::from("campaign_setting")))
+        .filter(|record| get(record, "content_kind").as_str() == Some("campaign_setting"))
         .collect();
     if primaries.len() != 1 || settings.len() > 1 {
         return Err(rejected("Owned package copy has invalid primary or Setting roots"));
@@ -216,7 +218,7 @@ fn retained_package_ids(records: &[(String, JsonMap)]) -> DomainResult<Vec<Strin
     let mut pending: Vec<Json> = Vec::new();
     for root in primaries.iter().chain(settings.iter()) {
         let id = root.get("id").ok_or_else(|| key_error("id"))?;
-        py_require_hashable(id)?;
+        scalar(id)?;
         pending.push(id.clone());
     }
     let mut reached: Vec<String> = Vec::new();

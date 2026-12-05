@@ -9,8 +9,9 @@ use sylvia_base::pystr::INT_RANGE_MESSAGE;
 use sylvia_base::pyyaml::Data;
 use sylvia_base::{pyjson, pystr, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{list_items, member, optional_member, python_text};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::{py_eq, py_get_attr, py_item, py_iter, py_str};
 use sylvia_engine::error::{EngineError, ErrorKind};
 use sylvia_engine::exec::context::{Extras, NestedMode};
 use sylvia_engine::exec::effects::execute_effects;
@@ -178,17 +179,17 @@ pub fn validate_character_rules(program: Option<&Json>) -> DomainResult<Option<J
 /// `campaign_character_state(plan, namespace)`: copy only the selected Ruleset's declared
 /// starting keys for campaign calculations, in canonical (sorted) key order.
 pub fn campaign_character_state(plan: &Json, namespace: &str) -> DomainResult<JsonMap> {
-    let initial_state = py_item(plan, "initial_state")?;
-    let mechanics = match py_get_attr(initial_state, "mechanics")? {
-        Some(mechanics) => py_iter(mechanics)?,
+    let initial_state = member(plan, "initial_state")?;
+    let mechanics = match optional_member(initial_state, "mechanics")? {
+        Some(mechanics) => list_items(mechanics)?,
         None => Vec::new(),
     };
     let wanted = Json::String(namespace.to_owned());
     let mut result = JsonMap::new();
     for item in &mechanics {
-        if py_eq(py_item(item, "namespace")?, &wanted) {
-            let key = py_str(py_item(item, "key")?);
-            result.insert(key, py_item(item, "value")?.clone());
+        if same_value(member(item, "namespace")?, &wanted) {
+            let key = python_text(member(item, "key")?);
+            result.insert(key, member(item, "value")?.clone());
         }
     }
     Ok(read_back(canonical_json_bytes(&Json::Object(result))))

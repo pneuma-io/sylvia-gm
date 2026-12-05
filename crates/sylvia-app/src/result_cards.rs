@@ -54,7 +54,7 @@ fn scalar(value: &Json) -> Card<Json> {
 }
 
 /// `str(value)` of a scalar.
-fn py_str(value: &Json) -> String {
+fn python_text(value: &Json) -> String {
     match value {
         Json::Null => "None".into(),
         Json::Bool(true) => "True".into(),
@@ -108,7 +108,7 @@ fn value(source: &Json, values: &Values<'_>) -> Card<Json> {
         match reference.get("labels") {
             None | Some(Json::Null) => {}
             Some(Json::Object(labels)) if labels.len() <= 64 => {
-                let mut key = py_str(&scalar(&value)?);
+                let mut key = python_text(&scalar(&value)?);
                 if matches!(value, Json::Bool(_)) {
                     key = key.to_lowercase();
                 }

@@ -22,8 +22,8 @@ use sylvia_domain::authority::PackageRole;
 use sylvia_domain::campaign_plan::{parse_starting_party_policy, PackageBinding, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::parse_interview_contribution_bytes;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
 
 const SETTING_ID: &str = "pneuma.severed-lands";
 const RIFT_ID: &str = "the-rift-awakening";
@@ -136,7 +136,7 @@ pub fn bundled_plan_files(root: &Path) -> DomainResult<Vec<PathBuf>> {
         }
         let plan_path = contained_plan_path(root, directory.join("plan.json"))?;
         let plan = read_json(&plan_path)?;
-        let party = parse_starting_party_policy(sylvia_domain::pyops::py_item(&plan, "starting_party")?)?;
+        let party = parse_starting_party_policy(sylvia_domain::json_read::member(&plan, "starting_party")?)?;
         let mut references = party.required_companions.clone();
         references.extend(party.fixed_player_character.clone());
         for reference in references {
@@ -345,7 +345,7 @@ impl BundledPackages {
                 let legacy = read_json(&plans_root.join(plan_id).join("plan.json"))?;
                 let mut public = JsonMap::new();
                 public.insert("id".into(), Json::from(plan_id));
-                public.insert("title".into(), sylvia_domain::pyops::py_item(&legacy, "title")?.clone());
+                public.insert("title".into(), sylvia_domain::json_read::member(&legacy, "title")?.clone());
                 public.insert("pitch".into(), Json::from("The original Rift Awakening campaign."));
                 public
             }
@@ -360,8 +360,8 @@ impl BundledPackages {
                 &read_text(&root.join("plan.md"))?,
             )?,
         };
-        if !py_eq(&plan.payload["id"], &Json::from(plan_id))
-            || !py_eq(&public["title"], &Json::from(plan.title.as_str()))
+        if !same_value(&plan.payload["id"], &Json::from(plan_id))
+            || !same_value(&public["title"], &Json::from(plan.title.as_str()))
         {
             return Err(DomainError::value("Bundled Campaign Plan does not match its catalogue"));
         }
@@ -377,7 +377,7 @@ impl BundledPackages {
         Ok(Some(ReusableCampaignPlan {
             artifact_id: plan_id.to_owned(),
             title: plan.title.clone(),
-            summary: sylvia_domain::pyops::py_str(&public["pitch"]),
+            summary: sylvia_domain::json_read::python_text(&public["pitch"]),
             content_sha256: plan.content_sha256.clone(),
             plan,
             interview_contribution: contribution,
@@ -445,8 +445,8 @@ impl BundledPackages {
         setting_id: &str,
     ) -> DomainResult<Option<Vec<u8>>> {
         for row in self.bundled_plan_catalog()? {
-            if py_eq(&row["ruleset"]["id"], &Json::from(ruleset_id))
-                && py_eq(&row["campaign_setting"]["id"], &Json::from(setting_id))
+            if same_value(&row["ruleset"]["id"], &Json::from(ruleset_id))
+                && same_value(&row["campaign_setting"]["id"], &Json::from(setting_id))
             {
                 if let Some(selected) = self.bundled_plan(row["id"].as_str().expect("an id"))? {
                     return Ok(selected.package_snapshot);
@@ -460,7 +460,7 @@ impl BundledPackages {
     /// without rewriting their pins. Bindings may differ; every other field and the complete GM
     /// Markdown must match.
     pub fn known_builtin_public_summary(&self, plan: &ValidatedCampaignPlan) -> DomainResult<Option<String>> {
-        let id = plan.payload.get("id").map(sylvia_domain::pyops::py_str).unwrap_or_default();
+        let id = plan.payload.get("id").map(sylvia_domain::json_read::python_text).unwrap_or_default();
         let Some(known) = self.bundled_plan(&id)? else { return Ok(None) };
         if known.plan.readable_markdown != plan.readable_markdown {
             return Ok(None);

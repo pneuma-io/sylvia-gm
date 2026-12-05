@@ -9,8 +9,11 @@ use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::authority::StateValue;
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{is_set, member, optional_member, python_text};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::{py_eq, py_get_attr, py_in, py_item, py_str, py_truthy, py_type_name};
+use sylvia_domain::pyops::py_type_name;
 
 type World = BTreeMap<(String, String), Json>;
 
@@ -28,7 +31,7 @@ fn canonical_copy(value: &Json) -> Json {
 fn bind_placement(value: &Json, participant_id: &str, name: &Json) -> Json {
     match value {
         Json::Object(map) if map.len() == 1 && map.contains_key("$participant") => {
-            if py_eq(&map["$participant"], &Json::from("id")) {
+            if map["$participant"].as_str() == Some("id") {
                 Json::from(participant_id)
             } else {
                 name.clone()
@@ -82,7 +85,7 @@ fn place_party(
             return Err(rejected("The selected character's game state must be an object"));
         };
         // `party_names.get(participant_id, participant_id)`: the name is used as it is, text or not.
-        let name = py_get_attr(party_names, participant_id)?
+        let name = optional_member(party_names, participant_id)?
             .cloned()
             .unwrap_or_else(|| Json::from(participant_id.as_str()));
         let bound = bind_placement(slot, participant_id, &name);
@@ -98,10 +101,12 @@ fn place_party(
             let new = &entry["value"];
             let same_id = new.as_object().and_then(|object| object.get("id")).is_some_and(|id| {
                 current.iter().any(|item| {
-                    item.as_object().and_then(|item| item.get("id")).is_some_and(|other| py_eq(other, id))
+                    item.as_object()
+                        .and_then(|item| item.get("id"))
+                        .is_some_and(|other| same_value(other, id))
                 })
             });
-            if same_id || py_in(new, &Json::Array(current.clone())).unwrap_or(false) {
+            if same_id || holds(new, &Json::Array(current.clone())).unwrap_or(false) {
                 return Err(rejected("The Plan's world and party placements have conflicting identities"));
             }
             current.push(new.clone());
@@ -122,22 +127,22 @@ pub fn materialize_starting_world(
         plan.payload["initial_state"].as_object().expect("a validated Plan has an initial state");
     let mut world = World::new();
     for item in initial_state.get("mechanics").and_then(Json::as_array).into_iter().flatten() {
-        let key = (py_str(&item["namespace"]), py_str(&item["key"]));
+        let key = (python_text(&item["namespace"]), python_text(&item["key"]));
         world.insert(key, canonical_copy(&item["value"]));
     }
     // `party_names or {}`.
     let empty = Json::Object(JsonMap::new());
-    let names = party_names.filter(|names| py_truthy(names)).unwrap_or(&empty);
+    let names = party_names.filter(|names| is_set(names)).unwrap_or(&empty);
     let party_entities = place_party(&mut world, initial_state, party_entities, names)?;
-    let placements = initial_state.get("party_placements").is_some_and(py_truthy);
+    let placements = initial_state.get("party_placements").is_some_and(is_set);
     if placements && entity_reference.is_none() {
         return Err(rejected("Party placements require a Ruleset character state location"));
     }
     if let Some(reference) = entity_reference {
-        let key = py_str(py_item(reference, "key")?);
+        let key = python_text(member(reference, "key")?);
         let mut fields = key.split('.');
         let identity =
-            (py_str(py_item(reference, "namespace")?), fields.next().unwrap_or_default().to_owned());
+            (python_text(member(reference, "namespace")?), fields.next().unwrap_or_default().to_owned());
         let not_object = || rejected("The Plan's character state location must be an object");
         let mut current = world.entry(identity).or_insert_with(|| Json::Object(JsonMap::new()));
         for field in fields {

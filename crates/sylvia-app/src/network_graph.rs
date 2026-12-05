@@ -10,10 +10,10 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{list_items, member, optional_member, python_text, scalar};
 use sylvia_domain::package_library::NETWORK_UI_DYNAMIC_SELECTIONS;
-use sylvia_domain::pyops::{
-    py_eq, py_get_attr, py_item, py_iter, py_require_hashable, py_set, py_str, py_type_name,
-};
+use sylvia_domain::pyops::{py_set, py_type_name};
 
 /// `NETWORK_SELECTION_BINDINGS`.
 pub const NETWORK_SELECTION_BINDINGS: &[&str] = NETWORK_UI_DYNAMIC_SELECTIONS;
@@ -189,7 +189,7 @@ fn project_nodes(
 
 /// `value in a_set_of_text`: `TypeError` for an unhashable value.
 fn in_texts(value: &Json, texts: &BTreeSet<String>) -> DomainResult<bool> {
-    py_require_hashable(value)?;
+    scalar(value)?;
     Ok(value.as_str().is_some_and(|text| texts.contains(text)))
 }
 
@@ -208,7 +208,7 @@ fn project_links(value: Option<&Json>, visible_nodes: &BTreeSet<String>) -> Doma
         }
         let record = visible_record(raw, &LINK_FIELDS, "link")?.expect("visible, checked above");
         let direction = record.get("direction").cloned().unwrap_or_else(|| json!("bidirectional"));
-        py_require_hashable(&direction)?;
+        scalar(&direction)?;
         if !matches!(direction.as_str(), Some("directed" | "bidirectional")) {
             return Err(graph_error("Visible network link direction is invalid"));
         }
@@ -239,13 +239,13 @@ fn listed<'a>(projection: &'a JsonMap, name: &str) -> Vec<&'a JsonMap> {
 
 /// `_link_by_id(projection, link_id)`.
 fn link_by_id<'a>(projection: &'a JsonMap, link_id: &str) -> Option<&'a JsonMap> {
-    listed(projection, "links").into_iter().find(|item| py_eq(get(item, "id"), &Json::from(link_id)))
+    listed(projection, "links").into_iter().find(|item| same_value(get(item, "id"), &Json::from(link_id)))
 }
 
 fn node_has_enabled_function(node: &JsonMap, function_id: &Json) -> bool {
     node.get("functions").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_object).any(
         |function| {
-            py_eq(get(function, "id"), function_id) && function.get("enabled") == Some(&Json::Bool(true))
+            same_value(get(function, "id"), function_id) && function.get("enabled") == Some(&Json::Bool(true))
         },
     )
 }
@@ -263,7 +263,7 @@ fn selection_value_valid(
     }
     let nodes = listed(projection, "nodes");
     let node_ids: Vec<&Json> = nodes.iter().map(|item| get(item, "id")).collect();
-    let is_node = |text: &str| node_ids.iter().any(|id| py_eq(id, &Json::from(text)));
+    let is_node = |text: &str| node_ids.iter().any(|id| same_value(id, &Json::from(text)));
     match source {
         "node" => value.as_str().is_some_and(is_node),
         "link" => value.as_str().is_some_and(|text| link_by_id(projection, text).is_some()),
@@ -283,16 +283,16 @@ fn selection_value_valid(
                 return false;
             }
             let (start, end) = (Json::from(start), Json::from(end));
-            let direct = py_eq(&start, get(link, "source")) && py_eq(&end, get(link, "target"));
-            let reverse = py_eq(get(link, "direction"), &json!("bidirectional"))
-                && py_eq(&start, get(link, "target"))
-                && py_eq(&end, get(link, "source"));
+            let direct = same_value(&start, get(link, "source")) && same_value(&end, get(link, "target"));
+            let reverse = same_value(get(link, "direction"), &json!("bidirectional"))
+                && same_value(&start, get(link, "target"))
+                && same_value(&end, get(link, "source"));
             direct || reverse
         }
         "remote_function" => {
             value.is_string() && nodes.iter().any(|node| node_has_enabled_function(node, value))
         }
-        "declared_action" => action_id.is_some_and(|id| py_eq(value, &Json::from(id))),
+        "declared_action" => action_id.is_some_and(|id| same_value(value, &Json::from(id))),
         _ => false,
     }
 }
@@ -356,15 +356,18 @@ pub fn resolve_network_action_parameters(
     projection: &JsonMap,
     controlled_actor_ids: &BTreeSet<String>,
 ) -> DomainResult<JsonMap> {
-    let (bindings, fixed, action_id) =
-        (py_get_attr(action, "bindings")?, py_get_attr(action, "params")?, py_get_attr(action, "id")?);
+    let (bindings, fixed, action_id) = (
+        optional_member(action, "bindings")?,
+        optional_member(action, "params")?,
+        optional_member(action, "id")?,
+    );
     let (Some(Json::Object(bindings)), Some(Json::Object(fixed))) = (bindings, fixed) else {
         return Err(graph_error("Network action declaration is invalid"));
     };
     let (Some(Json::String(action_id)), Json::Object(selection)) = (action_id, selection) else {
         return Err(graph_error("Network selection is invalid"));
     };
-    if !py_eq(get(selection, "graph_revision"), get(projection, "graph_revision")) {
+    if !same_value(get(selection, "graph_revision"), get(projection, "graph_revision")) {
         return Err(graph_error("Network selection is stale"));
     }
     let values: Vec<Json> = bindings.values().cloned().collect();
@@ -377,7 +380,7 @@ pub fn resolve_network_action_parameters(
         |value: &Json| value.as_str().is_some_and(|text| NETWORK_SELECTION_BINDINGS.contains(&text));
     let mut expected: Vec<&Json> = sources.iter().collect();
     let revision = json!("graph_revision");
-    if !expected.iter().any(|value| py_eq(value, &revision)) {
+    if !expected.iter().any(|value| same_value(value, &revision)) {
         expected.push(&revision);
     }
     let keys_match = selection.len() == expected.len()
@@ -389,7 +392,8 @@ pub fn resolve_network_action_parameters(
     if has("node") && has("remote_function") {
         let selected_node = get(selection, "node");
         let selected_function = get(selection, "remote_function");
-        let node = listed(projection, "nodes").into_iter().find(|item| py_eq(get(item, "id"), selected_node));
+        let node =
+            listed(projection, "nodes").into_iter().find(|item| same_value(get(item, "id"), selected_node));
         if !node.is_some_and(|node| node_has_enabled_function(node, selected_function)) {
             return Err(graph_error("Network remote_function selection is invalid"));
         }
@@ -413,10 +417,10 @@ pub fn resolve_network_action_parameters(
 
 /// `surface.get("renderer") in {"tactical_grid", "coordinate_map"}` and `data` is a mapping.
 fn physical_surface(surface: &Json) -> DomainResult<bool> {
-    let renderer = py_get_attr(surface, "renderer")?.cloned().unwrap_or(Json::Null);
-    py_require_hashable(&renderer)?;
+    let renderer = optional_member(surface, "renderer")?.cloned().unwrap_or(Json::Null);
+    scalar(&renderer)?;
     let physical = renderer.as_str().is_some_and(|name| PHYSICAL_RENDERERS.contains(&name));
-    Ok(physical && matches!(py_get_attr(surface, "data")?, Some(Json::Object(_))))
+    Ok(physical && matches!(optional_member(surface, "data")?, Some(Json::Object(_))))
 }
 
 /// `visible_physical_entity_ids(surfaces)`: active entity identities already admitted to
@@ -435,8 +439,8 @@ pub fn visible_physical_entity_ids(surfaces: &[Json]) -> DomainResult<Physical> 
         for entity in entities {
             if let Json::Object(entity) = entity {
                 if entity.get("active") == Some(&Json::Bool(true)) {
-                    let surface_id = py_str(py_get_attr(surface, "id")?.unwrap_or(&Json::Null));
-                    result.insert((surface_id, py_str(get(entity, "id"))));
+                    let surface_id = python_text(optional_member(surface, "id")?.unwrap_or(&Json::Null));
+                    result.insert((surface_id, python_text(get(entity, "id"))));
                 }
             }
         }
@@ -465,9 +469,12 @@ pub fn bind_physical_network_surfaces(surfaces: &[Json]) -> DomainResult<Vec<Jso
         }
         let data = &surface["data"];
         let empty = json!([]);
-        let entities = py_get_attr(data, "entities")?.unwrap_or(&empty);
-        for (entity_at, entity) in py_iter(entities)?.iter().enumerate() {
-            let key = (py_str(&surface["id"]), py_str(py_get_attr(entity, "id")?.unwrap_or(&Json::Null)));
+        let entities = optional_member(data, "entities")?.unwrap_or(&empty);
+        for (entity_at, entity) in list_items(entities)?.iter().enumerate() {
+            let key = (
+                python_text(&surface["id"]),
+                python_text(optional_member(entity, "id")?.unwrap_or(&Json::Null)),
+            );
             if visible.contains(&key) {
                 match tactical.iter_mut().find(|(existing, _)| *existing == key) {
                     Some(entry) => entry.1 = (surface_at, entity_at),
@@ -478,20 +485,20 @@ pub fn bind_physical_network_surfaces(surfaces: &[Json]) -> DomainResult<Vec<Jso
     }
     for surface_at in 0..copied.len() {
         let surface = &copied[surface_at];
-        let renderer = py_get_attr(surface, "renderer")?.cloned().unwrap_or(Json::Null);
-        if !py_eq(&renderer, &json!("network_graph"))
-            || !matches!(py_get_attr(surface, "data")?, Some(Json::Object(_)))
+        let renderer = optional_member(surface, "renderer")?.cloned().unwrap_or(Json::Null);
+        if !same_value(&renderer, &json!("network_graph"))
+            || !matches!(optional_member(surface, "data")?, Some(Json::Object(_)))
         {
             continue;
         }
         let empty = json!([]);
-        let nodes = py_iter(py_get_attr(&surface["data"], "nodes")?.unwrap_or(&empty))?;
+        let nodes = list_items(optional_member(&surface["data"], "nodes")?.unwrap_or(&empty))?;
         for (node_at, node) in nodes.iter().enumerate() {
             // A node that is not a dict raises here, so the indexing below only meets dicts in a list.
-            let Some(Json::Object(binding)) = py_get_attr(node, "physical_binding")?.cloned() else {
+            let Some(Json::Object(binding)) = optional_member(node, "physical_binding")?.cloned() else {
                 continue;
             };
-            let key = (py_str(get(&binding, "surface_id")), py_str(get(&binding, "entity_id")));
+            let key = (python_text(get(&binding, "surface_id")), python_text(get(&binding, "entity_id")));
             let Some(&(_, (target_surface, target_entity))) =
                 tactical.iter().find(|(existing, _)| *existing == key)
             else {
@@ -501,8 +508,8 @@ pub fn bind_physical_network_surfaces(surfaces: &[Json]) -> DomainResult<Vec<Jso
                     .shift_remove("physical_binding");
                 continue;
             };
-            let surface_id = py_str(py_item(&copied[surface_at], "id")?);
-            let node_id = py_str(py_item(node, "id")?);
+            let surface_id = python_text(member(&copied[surface_at], "id")?);
+            let node_id = python_text(member(node, "id")?);
             let entity =
                 copied[target_surface]["data"]["entities"][target_entity].as_object_mut().expect("a dict");
             let references = entity.entry("network_bindings").or_insert_with(|| json!([]));

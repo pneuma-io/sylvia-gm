@@ -3,6 +3,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_bundled_vectors.py` (needs the snapshot's Python).
 
+mod intended;
+
 use serde_json::json;
 use std::path::PathBuf;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -165,7 +167,7 @@ fn materialization_matches_python() {
     let vectors = vectors();
     let base = riichi_base(&vectors);
     let mut failures = Vec::new();
-    for case in vectors["materialize"].as_array().unwrap() {
+    for (index, case) in vectors["materialize"].as_array().unwrap().iter().enumerate() {
         let inputs = apply(&base, case["edits"].as_array().unwrap());
         let version = inputs["version"].as_i64().unwrap();
         let drafts: Vec<NormalizedPackageDraft> = inputs["records"]
@@ -195,7 +197,8 @@ fn materialization_matches_python() {
                 "manifests": m.manifests.iter().map(|item| item.package_id.clone()).collect::<Vec<_>>(),
             })
         });
-        if actual != case["outcome"] {
+        let expected = intended::expected("materialization", &index.to_string(), &actual, &case["outcome"]);
+        if actual != expected {
             failures.push(format!("{}: python {}, rust {actual}", case["edits"], case["outcome"]));
         }
     }
@@ -213,4 +216,5 @@ fn materialization_matches_python() {
     }
     let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(900).collect()).collect();
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), shown);
+    intended::assert_all_met("materialization", 1);
 }

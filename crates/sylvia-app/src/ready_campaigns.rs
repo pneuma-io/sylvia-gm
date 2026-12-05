@@ -29,10 +29,11 @@ use sylvia_domain::authority::{
     CampaignState, LifecycleState, PackageLock, PackageLockEntry, PackageRole, Participant, StateValue,
     WriterRole,
 };
+use sylvia_domain::json_read;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{
     canonical_json_bytes, PackageCandidate, ParticipantArtifactDeclaration,
 };
-use sylvia_domain::pyops::{py_eq, py_item};
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::campaign_confirmation::ReadyStartWork;
@@ -101,7 +102,7 @@ fn entries(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
     }
     let payload = pyjson::loads_bytes(&raw).map_err(crate::reusable_plans::json_error)?;
     let compatible = as_object(&payload).is_some_and(|payload| {
-        payload.get("format_version").is_some_and(|version| py_eq(version, &Json::from(1)))
+        payload.get("format_version").is_some_and(|version| same_value(version, &Json::from(1)))
             && payload.get("provenance").is_some_and(Json::is_object)
     });
     if !compatible {
@@ -162,7 +163,7 @@ fn entry(
         return Err(DomainError::value("The prepared campaign changed; refresh its preview before starting"));
     }
     let bound = bundled.bundled_plan(template_id)?.is_some_and(|plan| {
-        py_eq(&Json::from(plan.content_sha256.as_str()), &row["plan_content_sha256"])
+        same_value(&Json::from(plan.content_sha256.as_str()), &row["plan_content_sha256"])
             && plan.plan.payload.get("bindings").is_some_and(|bindings| {
                 canonical_json_bytes(bindings) == canonical_json_bytes(&row["bindings"])
             })
@@ -190,7 +191,7 @@ pub fn ready_campaign_catalog(bundled: &BundledPackages) -> DomainResult<Vec<Jso
                 None => {
                     // Tavin's preview is deliberately public; the actual file is re-admitted at Start.
                     preview.insert("name".into(), "Tavin Bell".into());
-                    preview.insert("role".into(), py_item(member, "role")?.clone());
+                    preview.insert("role".into(), json_read::member(member, "role")?.clone());
                     preview.insert("level".into(), 1.into());
                     preview.insert("classes".into(), serde_json::json!([{"id": "fighter", "level": 1}]));
                     preview.insert(
@@ -199,16 +200,20 @@ pub fn ready_campaign_catalog(bundled: &BundledPackages) -> DomainResult<Vec<Jso
                     );
                 }
                 Some(character) => {
-                    let participant = py_item(character, "participant")?;
-                    let entity_state = || py_item(character, "entity_state");
-                    preview.insert("name".into(), py_item(participant, "name")?.clone());
-                    preview.insert("role".into(), py_item(member, "role")?.clone());
-                    preview.insert("level".into(), py_item(participant, "level")?.clone());
-                    preview.insert("classes".into(), py_item(participant, "classes")?.clone());
-                    preview.insert("summary".into(), py_item(character, "summary")?.clone());
-                    preview.insert("profile".into(), py_item(character, "authored_profile")?.clone());
-                    preview.insert("hp".into(), py_item(entity_state()?, "max_hp")?.clone());
-                    preview.insert("armor_class".into(), py_item(entity_state()?, "armor_class")?.clone());
+                    let participant = json_read::member(character, "participant")?;
+                    let entity_state = || json_read::member(character, "entity_state");
+                    preview.insert("name".into(), json_read::member(participant, "name")?.clone());
+                    preview.insert("role".into(), json_read::member(member, "role")?.clone());
+                    preview.insert("level".into(), json_read::member(participant, "level")?.clone());
+                    preview.insert("classes".into(), json_read::member(participant, "classes")?.clone());
+                    preview.insert("summary".into(), json_read::member(character, "summary")?.clone());
+                    preview
+                        .insert("profile".into(), json_read::member(character, "authored_profile")?.clone());
+                    preview.insert("hp".into(), json_read::member(entity_state()?, "max_hp")?.clone());
+                    preview.insert(
+                        "armor_class".into(),
+                        json_read::member(entity_state()?, "armor_class")?.clone(),
+                    );
                 }
             }
             party.push(Json::Object(preview));
@@ -302,9 +307,13 @@ fn resolve_party<'a, O: SelectionOwner<Error = DomainError>>(
     let row = entry(bundled, template_id, Some(expected_content_sha256))?;
     let bindings = Json::Object(row["bindings"].as_object().expect("checked").clone());
     let candidate_id =
-        text(py_item(py_item(&bindings, "ruleset")?, "id")?, "The Ruleset identity")?.to_owned();
-    let setting_id =
-        text(py_item(py_item(&bindings, "campaign_setting")?, "id")?, "The Setting identity")?.to_owned();
+        text(json_read::member(json_read::member(&bindings, "ruleset")?, "id")?, "The Ruleset identity")?
+            .to_owned();
+    let setting_id = text(
+        json_read::member(json_read::member(&bindings, "campaign_setting")?, "id")?,
+        "The Setting identity",
+    )?
+    .to_owned();
     let mut selection = resolve_campaign_plan_selection(
         owner,
         bundled,
@@ -328,20 +337,20 @@ fn resolve_party<'a, O: SelectionOwner<Error = DomainError>>(
                 .as_str()
                 .and_then(required)
                 .ok_or_else(|| DomainError::uncaught("KeyError", identity.to_string()))?;
-            if !py_eq(&Json::from(character.role.as_str()), py_item(member, "role")?) {
+            if !same_value(&Json::from(character.role.as_str()), json_read::member(member, "role")?) {
                 return Err(DomainError::value("Prepared character role is incompatible"));
             }
             character
         } else {
-            let file = py_item(member, "character")?;
+            let file = json_read::member(member, "character")?;
             let source = canonical_json_bytes(file);
-            if !py_eq(&Json::from(sha256_hex(&source)), py_item(member, "content_sha256")?) {
+            if !same_value(&Json::from(sha256_hex(&source)), json_read::member(member, "content_sha256")?) {
                 return Err(DomainError::value("Prepared Character File content hash is invalid"));
             }
             parse_setting_character(
                 &String::from_utf8(source).expect("canonical JSON is UTF-8"),
-                text(py_item(file, "id")?, "The character identity")?,
-                text(py_item(member, "role")?, "The character role")?,
+                text(json_read::member(file, "id")?, "The character identity")?,
+                text(json_read::member(member, "role")?, "The character role")?,
                 &primary,
                 &declaration,
                 &selection.sources.setting,

@@ -4,6 +4,8 @@
 //! Regenerate with `tests/vectors/generate_ready_campaign_vectors.py` (needs the snapshot's
 //! Python). The owner commands are proven by the `ready-campaigns` comparison session.
 
+mod intended;
+
 use std::path::PathBuf;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::hash::sha256_hex;
@@ -77,10 +79,12 @@ fn the_catalog_reads_the_inventory_as_python_does() {
             }
             Err(error) => serde_json::json!({"error": error.python_class(), "message": error.message()}),
         };
-        if let Some(difference) = json_difference(&got, &case["outcome"]) {
+        let expected = intended::expected("ready_campaign", name, &got, &case["outcome"]);
+        if let Some(difference) = json_difference(&got, &expected) {
             failures.push(format!("{name}: {difference}"));
         }
     }
     let _ = std::fs::remove_dir_all(&folder);
     assert!(failures.is_empty(), "{} catalog cases differ:\n{}", failures.len(), failures.join("\n"));
+    intended::assert_all_met("ready_campaign", 4);
 }

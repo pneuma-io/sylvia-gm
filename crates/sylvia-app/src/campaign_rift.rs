@@ -18,8 +18,11 @@ use sylvia_base::{pystr, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, Participant, ParticipantFields, StateValue};
 use sylvia_domain::campaign_plan::{parse_starting_party_policy, StartingPartyPolicy, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::ParticipantArtifactDeclaration;
-use sylvia_domain::pyops::{py_contains, py_eq, py_item, py_iter, py_require_hashable, py_str, py_truthy};
+
+use sylvia_domain::json_read::{is_set, list_items, member, python_text, scalar};
 use sylvia_domain::schema_admission::validate_parameters;
 
 pub const RIFT_TEMPLATE_ID: &str = "the-rift-awakening";
@@ -71,7 +74,7 @@ pub fn validate_rift_party_handoff(
             .participants
             .iter()
             .filter(|participant| {
-                participant.data().get("party_role").is_some_and(|value| py_eq(value, &json!(role)))
+                participant.data().get("party_role").is_some_and(|value| same_value(value, &json!(role)))
             })
             .count() as i64
     };
@@ -86,7 +89,7 @@ pub fn validate_rift_party_handoff(
         .iter()
         .filter(|item| {
             item.as_object().is_some_and(|item| {
-                item.get("party_role").is_some_and(|role| py_eq(role, &json!("companion")))
+                item.get("party_role").is_some_and(|role| same_value(role, &json!("companion")))
                     && item.get("required") == Some(&Json::Bool(true))
             })
         })
@@ -110,8 +113,8 @@ pub fn validate_rift_party_handoff(
 fn distinct_count(values: &[&Json]) -> DomainResult<usize> {
     let mut seen: Vec<&Json> = Vec::new();
     for value in values {
-        py_require_hashable(value)?;
-        if !seen.iter().any(|item| py_eq(item, value)) {
+        scalar(value)?;
+        if !seen.iter().any(|item| same_value(item, value)) {
             seen.push(value);
         }
     }
@@ -136,7 +139,7 @@ pub fn validate_rift_template(value: &Json) -> DomainResult<Json> {
     if map.len() != REQUIRED.len() || !REQUIRED.iter().all(|key| map.contains_key(*key)) {
         return Err(DomainError::value("The Rift template has an invalid top-level shape"));
     }
-    if !py_eq(&map["format"], &json!(2)) || !py_eq(&map["template_id"], &json!(RIFT_TEMPLATE_ID)) {
+    if !same_value(&map["format"], &json!(2)) || !same_value(&map["template_id"], &json!(RIFT_TEMPLATE_ID)) {
         return Err(DomainError::value("The Rift template identity is invalid"));
     }
     let (Json::Array(archetypes), Json::Array(companions)) = (&map["player_archetypes"], &map["companions"])
@@ -216,13 +219,16 @@ pub fn rift_public_template(
         row.insert("summary".into(), item["summary"].clone());
         row.insert("reusable".into(), Json::Bool(true));
         row.insert("profile_status".into(), item["profile_status"].clone());
-        row.insert("campaign_ready".into(), Json::Bool(py_eq(&item["profile_status"], &json!("authored"))));
-        if player && item.get("builtin_starter").is_some_and(py_truthy) {
+        row.insert(
+            "campaign_ready".into(),
+            Json::Bool(same_value(&item["profile_status"], &json!("authored"))),
+        );
+        if player && item.get("builtin_starter").is_some_and(is_set) {
             row.insert("builtin_starter".into(), Json::Bool(true));
             row.insert("starter_preview".into(), item["starter_preview"].clone());
             row.insert("content_sha256".into(), item["content_sha256"].clone());
         }
-        if let Some(profile) = item.get("source_profile").filter(|profile| py_truthy(profile)) {
+        if let Some(profile) = item.get("source_profile").filter(|profile| is_set(profile)) {
             row.insert("source_profile".into(), profile.clone());
         }
         row
@@ -230,10 +236,10 @@ pub fn rift_public_template(
     let mut archetypes = Vec::new();
     for item in value["player_archetypes"].as_array().expect("validated") {
         let mut row = JsonMap::new();
-        row.insert("id".into(), py_item(item, "id")?.clone());
-        row.insert("name".into(), py_item(py_item(item, "participant")?, "name")?.clone());
-        row.insert("label".into(), py_item(item, "label")?.clone());
-        row.insert("summary".into(), py_item(item, "summary")?.clone());
+        row.insert("id".into(), member(item, "id")?.clone());
+        row.insert("name".into(), member(member(item, "participant")?, "name")?.clone());
+        row.insert("label".into(), member(item, "label")?.clone());
+        row.insert("summary".into(), member(item, "summary")?.clone());
         row.insert("source_ref".into(), get(item, "source_ref").cloned().unwrap_or(Json::Null));
         archetypes.push(Json::Object(row));
     }
@@ -241,9 +247,9 @@ pub fn rift_public_template(
     let mut companions = Vec::new();
     for item in value["companions"].as_array().expect("validated") {
         let mut row = JsonMap::new();
-        row.insert("id".into(), py_item(item, "id")?.clone());
-        row.insert("name".into(), py_item(item, "name")?.clone());
-        row.insert("summary".into(), py_item(item, "summary")?.clone());
+        row.insert("id".into(), member(item, "id")?.clone());
+        row.insert("name".into(), member(item, "name")?.clone());
+        row.insert("summary".into(), member(item, "summary")?.clone());
         row.insert("source_ref".into(), get(item, "source_ref").cloned().unwrap_or(Json::Null));
         companions.push(Json::Object(row));
     }
@@ -260,7 +266,7 @@ pub fn rift_public_template(
 /// `_selected_record(collection, identity, label)`.
 fn selected_record<'a>(collection: &'a [Json], identity: &str, label: &str) -> DomainResult<&'a Json> {
     for item in collection {
-        if py_eq(py_item(item, "id")?, &json!(identity)) {
+        if same_value(member(item, "id")?, &json!(identity)) {
             return Ok(item);
         }
     }
@@ -279,11 +285,11 @@ fn character_file_record(source: &Json) -> DomainResult<Json> {
         return Err(invalid());
     }
     // `profile_status not in {"authored", "sparse"}` hashes the value.
-    py_require_hashable(profile_status)?;
-    let authored = py_eq(profile_status, &json!("authored"));
-    if !(authored || py_eq(profile_status, &sparse))
+    scalar(profile_status)?;
+    let authored = same_value(profile_status, &json!("authored"));
+    if !(authored || same_value(profile_status, &sparse))
         || (authored && !authored_profile.is_string())
-        || (py_eq(profile_status, &sparse) && !authored_profile.is_null())
+        || (same_value(profile_status, &sparse) && !authored_profile.is_null())
     {
         return Err(invalid());
     }
@@ -299,12 +305,12 @@ fn character_file_record(source: &Json) -> DomainResult<Json> {
 /// a newly constructed campaign.
 fn require_authored_reusable_profile(source: &Json) -> DomainResult<()> {
     if get(source, "reusable") != Some(&Json::Bool(true))
-        || get(source, "profile_status").is_some_and(|status| py_eq(status, &json!("authored")))
+        || get(source, "profile_status").is_some_and(|status| same_value(status, &json!("authored")))
     {
         return Ok(());
     }
-    let name = match get(source, "name").filter(|name| py_truthy(name)) {
-        Some(name) => py_str(name),
+    let name = match get(source, "name").filter(|name| is_set(name)) {
+        Some(name) => python_text(name),
         None => "This character".to_owned(),
     };
     Err(rejected_with(
@@ -328,8 +334,8 @@ fn record_for_plan_reference<'a>(
         .iter()
         .find(|item| {
             get(item, "source_ref").and_then(Json::as_object).is_some_and(|reference| {
-                reference.get("id").is_some_and(|id| py_eq(id, &json!(identity)))
-                    && reference.get("path").is_some_and(|value| py_eq(value, &json!(path)))
+                reference.get("id").is_some_and(|id| same_value(id, &json!(identity)))
+                    && reference.get("path").is_some_and(|value| same_value(value, &json!(path)))
             })
         })
         .ok_or_else(|| rejected(&format!("The Campaign Plan's fixed {label} is unavailable")))
@@ -359,7 +365,7 @@ fn validated_party_selection<'a>(
             .ok_or_else(|| rejected("The Campaign Plan fixed player character is invalid"))?;
         let archetype =
             record_for_plan_reference(archetypes, &fixed.character_id, &fixed.path, "player character")?;
-        if !py_eq(&json!(archetype_id), py_item(archetype, "id")?) {
+        if !same_value(&json!(archetype_id), member(archetype, "id")?) {
             return Err(rejected_with(
                 "The Campaign Plan requires its fixed player character",
                 "campaign_plan_fixed_player_required",
@@ -380,7 +386,7 @@ fn validated_party_selection<'a>(
     }
     let mut required_ids: Vec<String> = Vec::new();
     for record in required_records {
-        let id = py_str(py_item(record, "id")?);
+        let id = python_text(member(record, "id")?);
         if !required_ids.contains(&id) {
             required_ids.push(id);
         }
@@ -427,8 +433,8 @@ fn participant(
     package: &PackageLockEntry,
     declaration: &ParticipantArtifactDeclaration,
 ) -> DomainResult<(Participant, Json)> {
-    let data = py_item(source, "participant")?.clone();
-    let state = py_item(source, "entity_state")?.clone();
+    let data = member(source, "participant")?.clone();
+    let state = member(source, "entity_state")?.clone();
     let (Json::Object(mut data), Json::Object(state)) = (data, state) else {
         return Err(runtime_error("The Rift participant declaration is invalid"));
     };
@@ -474,14 +480,14 @@ fn dict_update(target: &mut JsonMap, other: &Json) -> DomainResult<()> {
         }
         return Ok(());
     }
-    for (index, element) in py_iter(other)?.into_iter().enumerate() {
+    for (index, element) in list_items(other)?.into_iter().enumerate() {
         let pair = match &element {
             Json::Null | Json::Bool(_) | Json::Number(_) => {
                 return Err(DomainError::type_error(format!(
                     "cannot convert dictionary update sequence element #{index} to a sequence"
                 )))
             }
-            other => py_iter(other)?,
+            other => list_items(other)?,
         };
         if pair.len() != 2 {
             return Err(DomainError::value(format!(
@@ -489,7 +495,7 @@ fn dict_update(target: &mut JsonMap, other: &Json) -> DomainResult<()> {
                 pair.len()
             )));
         }
-        py_require_hashable(&pair[0])?;
+        scalar(&pair[0])?;
         let Json::String(key) = &pair[0] else {
             return Err(DomainError::command_rejected_with(
                 "A non-text Rift encounter key is not yet ported",
@@ -577,7 +583,7 @@ pub fn materialize_rift_selection(
     let distinct = |collection: &[Json]| -> DomainResult<bool> {
         let mut ids: Vec<String> = Vec::new();
         for item in collection {
-            let id = py_str(py_item(item, "id")?);
+            let id = python_text(member(item, "id")?);
             if !ids.contains(&id) {
                 ids.push(id);
             }
@@ -622,12 +628,12 @@ pub fn materialize_rift_selection(
         package,
         declaration,
     )?;
-    let player_name = py_str(py_item(&Json::Object(player.data().clone()), "name")?);
+    let player_name = python_text(member(&Json::Object(player.data().clone()), "name")?);
     let mut entities = JsonMap::new();
     entities.insert(player.participant_id().to_owned(), player_state);
     let mut participants = vec![player];
     for companion in &selected_companions {
-        let participant_id = format!("rift-{namespace}-companion-{}", py_str(py_item(companion, "id")?));
+        let participant_id = format!("rift-{namespace}-companion-{}", python_text(member(companion, "id")?));
         let (made, state) =
             participant(participant_id.clone(), "companion", companion, package, declaration)?;
         participants.push(made);
@@ -646,14 +652,14 @@ pub fn materialize_rift_selection(
     // A new start uses the Plan's declared encounter states exactly. Older templates supply only
     // fallback states, including intentionally missing fields.
     for row in plan_artifact.payload["initial_state"]["entities"].as_array().into_iter().flatten() {
-        if py_contains(&row["id"], encounters)? {
-            entities.insert(py_str(&row["id"]), row["state"].clone());
+        if holds(&row["id"], encounters)? {
+            entities.insert(python_text(&row["id"]), row["state"].clone());
         }
     }
     let mut markdown = plan_artifact.readable_markdown.clone();
     let mut roster = vec![player_name.clone()];
     for companion in &selected_companions {
-        roster.push(py_str(py_item(companion, "name")?));
+        roster.push(python_text(member(companion, "name")?));
     }
     markdown.push_str(&format!("\n\n## Selected campaign party\n\n{}\n", roster.join(", ")));
     let customized = choices.lane == "customize" && !notes.is_empty();
@@ -664,18 +670,18 @@ pub fn materialize_rift_selection(
         "participant_id": participants[0].participant_id(),
         "party_role": "player_character",
         "name": player_name,
-        "summary": py_str(py_item(archetype, "summary")?),
+        "summary": python_text(member(archetype, "summary")?),
         "character_file": character_file_record(archetype)?,
     })];
     for (made, companion) in participants[1..].iter().zip(&selected_companions) {
         let mut row = json!({
             "participant_id": made.participant_id(),
             "party_role": "companion",
-            "name": py_str(py_item(companion, "name")?),
-            "summary": py_str(py_item(companion, "summary")?),
+            "name": python_text(member(companion, "name")?),
+            "summary": python_text(member(companion, "summary")?),
             "character_file": character_file_record(companion)?,
         });
-        if required_ids.contains(&py_str(py_item(companion, "id")?)) {
+        if required_ids.contains(&python_text(member(companion, "id")?)) {
             row["required"] = Json::Bool(true);
         }
         selected_party.push(row);

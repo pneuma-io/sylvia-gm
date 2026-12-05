@@ -16,8 +16,9 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::Json;
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{member, optional_member, python_text};
 use sylvia_domain::package_library::{campaign_setting_entries, PackageCandidate};
-use sylvia_domain::pyops::{py_eq, py_get_attr, py_item, py_str};
 
 /// `launch_compatibility.ARCHIVED_RULESET_IDS`.
 pub const ARCHIVED_RULESET_IDS: [&str; 1] = ["wotc.srd.5.2.1"];
@@ -46,9 +47,9 @@ pub fn require_active_ruleset(package_id: &str) -> DomainResult<()> {
 /// a mapping.
 fn answer<'a>(selections: &'a Json, name: &str, key: &str) -> DomainResult<Option<&'a Json>> {
     let empty = Json::Object(Default::default());
-    match py_get_attr(selections, name)? {
-        Some(answer) => py_get_attr(answer, key),
-        None => py_get_attr(&empty, key).map(|_| None),
+    match optional_member(selections, name)? {
+        Some(answer) => optional_member(answer, key),
+        None => optional_member(&empty, key).map(|_| None),
     }
 }
 
@@ -84,10 +85,10 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
     selections: &Json,
 ) -> Result<InterviewContent, O::Error> {
     let ruleset_id = answer(selections, "ruleset", "candidate_id")?.filter(|value| !value.is_null());
-    let setting_answer = py_get_attr(selections, "setting")?;
+    let setting_answer = optional_member(selections, "setting")?;
     let empty = Json::Object(Default::default());
     let setting_answer = setting_answer.unwrap_or(&empty);
-    let setting_id = py_get_attr(setting_answer, "setting_id")?.filter(|value| !value.is_null());
+    let setting_id = optional_member(setting_answer, "setting_id")?.filter(|value| !value.is_null());
     let plan_id = answer(selections, "plan", "plan_id")?.filter(|value| !value.is_null());
     let Some(ruleset_id) = ruleset_id else {
         if setting_id.is_some() || plan_id.is_some() {
@@ -132,36 +133,37 @@ pub fn resolve_interview_content<O: ReferenceOwner>(
             }
         };
         let payload = Json::Object(plan.payload.clone());
-        let bindings = py_item(&payload, "bindings")?;
+        let bindings = member(&payload, "bindings")?;
         let setting_value = setting_id.cloned().unwrap_or(Json::Null);
-        if !py_eq(py_item(py_item(bindings, "ruleset")?, "id")?, &Json::from(logical_ruleset.as_str()))
-            || !py_eq(py_item(py_item(bindings, "campaign_setting")?, "id")?, &setting_value)
+        if !same_value(member(member(bindings, "ruleset")?, "id")?, &Json::from(logical_ruleset.as_str()))
+            || !same_value(member(member(bindings, "campaign_setting")?, "id")?, &setting_value)
         {
             return Err(rejected("The selected Plan belongs to different content").into());
         }
-        let expected = py_item(bindings, "package_closure_sha256")?;
+        let expected = member(bindings, "package_closure_sha256")?;
         let mut candidate = owner
             .package_candidates()?
             .into_iter()
-            .find(|item| py_eq(&Json::from(item.closure_sha256()), expected));
+            .find(|item| same_value(&Json::from(item.closure_sha256()), expected));
         if candidate.is_none() && snapshot.is_none() {
             snapshot = bundled.bundled_rift_archive_for_closure(expected)?;
         }
         if let (None, Some(snapshot)) = (&candidate, &snapshot) {
             candidate = Some(install_snapshot(owner, snapshot)?);
         }
-        let Some(candidate) = candidate.filter(|item| py_eq(&Json::from(item.closure_sha256()), expected))
+        let Some(candidate) =
+            candidate.filter(|item| same_value(&Json::from(item.closure_sha256()), expected))
         else {
             return Err(rejected("Selected Campaign Plan snapshot is unavailable").into());
         };
         return Ok(InterviewContent {
             candidate: Some(candidate),
-            setting_id: Some(py_str(&setting_value)),
+            setting_id: Some(python_text(&setting_value)),
             plan_contribution: contribution.map(Json::Object),
         });
     }
 
-    let mut candidate = match py_get_attr(setting_answer, "candidate_id")? {
+    let mut candidate = match optional_member(setting_answer, "candidate_id")? {
         Some(Json::String(exact)) => Some(owner.package_candidate(exact)?),
         _ => selected,
     };
