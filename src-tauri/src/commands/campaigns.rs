@@ -1,10 +1,12 @@
 //! Host commands: campaigns, from creation and ready campaigns to lifecycle, export and recovery.
 
 use serde_json::{json, Value};
-use tauri::{State, WebviewWindow};
+use tauri::{Emitter, State, WebviewWindow};
 use crate::owner_bridge::{owner_call_async, OwnerBridge};
 use crate::trust::trusted_caller;
-use crate::commands::files::{file_dialog, handoff_export_archive};
+use crate::commands::files::{
+    campaign_export_file_name, export_finished, export_started, file_dialog, handoff_export_archive,
+};
 
 #[tauri::command]
 pub async fn campaign_index(window: WebviewWindow) -> Result<Value, String> {
@@ -526,7 +528,7 @@ pub async fn export_campaign_file(
     include_thinking: Option<bool>,
 ) -> Result<Value, String> {
     trusted_caller(&window)?;
-    let suggested = format!("{campaign_id}.sylvia-gm-campaign");
+    let suggested = campaign_export_file_name(campaign_title(&window, &campaign_id).await.as_deref());
     // Explain the portable archive before opening its destination; never block renderer heartbeats.
     let confirmed = rfd::AsyncMessageDialog::new()
         .set_parent(&window)
@@ -550,20 +552,41 @@ pub async fn export_campaign_file(
         return Ok(json!({"status": "cancelled"}));
     };
     let destination = destination.path().to_path_buf();
-    let payload = owner_call_async(
-        window,
-        "export_campaign_file",
-        json!({
-            "export_id": export_id,
-            "operation_id": operation_id,
-            "campaign_id": campaign_id,
-            "include_thinking": include_thinking.unwrap_or(false),
-        }),
-    )
-    .await?;
-    tauri::async_runtime::spawn_blocking(move || handoff_export_archive(payload, &destination))
-        .await
-        .map_err(|error| format!("Export handoff failed: {error}"))?
+    // A close while this runs waits for it instead of reporting an unresponsive owner.
+    let mut export = export_started(&window, &destination);
+    // The page shows "Exporting…" from here until the command returns (frontend half of #603).
+    let _ = window.emit("campaign-export-writing", json!({"export_id": &export_id}));
+    let exported = async {
+        let payload = owner_call_async(
+            window,
+            "export_campaign_file",
+            json!({
+                "export_id": export_id,
+                "operation_id": operation_id,
+                "campaign_id": campaign_id,
+                "include_thinking": include_thinking.unwrap_or(false),
+            }),
+        )
+        .await?;
+        tauri::async_runtime::spawn_blocking(move || handoff_export_archive(payload, &destination))
+            .await
+            .map_err(|error| format!("Export handoff failed: {error}"))?
+    }
+    .await;
+    export_finished(export.as_mut(), &exported);
+    exported
+}
+
+/// The campaign's title as the campaign list shows it, for the suggested export file name.
+async fn campaign_title(window: &WebviewWindow, campaign_id: &str) -> Option<String> {
+    let campaigns = owner_call_async(window.clone(), "campaign_index", json!({})).await.ok()?;
+    campaigns
+        .as_array()?
+        .iter()
+        .find(|campaign| campaign.get("campaign_id").and_then(Value::as_str) == Some(campaign_id))?
+        .get("display_name")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
 }
 
 #[tauri::command]

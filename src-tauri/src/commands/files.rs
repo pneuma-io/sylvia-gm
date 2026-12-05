@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
+use crate::exports::{ExportGuard, Exports};
 
 // Every file dialog belongs to the window that asked for it. A Linux AppImage runs with its own
 // read-only mount as the working folder, and must keep it because its web view finds helper
@@ -17,6 +18,51 @@ pub(crate) fn file_dialog(window: &WebviewWindow) -> rfd::AsyncFileDialog {
         None => dialog,
     };
     dialog
+}
+
+/// Holds an export to `destination` in [`Exports`] while it runs, so a close can wait for it.
+pub(crate) fn export_started(window: &WebviewWindow, destination: &Path) -> Option<ExportGuard> {
+    let app = window.app_handle();
+    let name = destination
+        .file_name()
+        .map_or_else(|| destination.display().to_string(), |name| name.to_string_lossy().into_owned());
+    app.try_state::<Exports>().map(|exports| exports.begin(app, name))
+}
+
+/// Records whether the export's file was saved; the guard ends the export when dropped.
+pub(crate) fn export_finished(export: Option<&mut ExportGuard>, result: &Result<Value, String>) {
+    if let (Some(export), Ok(_)) = (export, result) {
+        export.saved();
+    }
+}
+
+/// The suggested file name for a campaign export: its title, made safe as a file name on
+/// Windows and Linux, or "Sylvia campaign" when there is no usable title.
+pub(crate) fn campaign_export_file_name(title: Option<&str>) -> String {
+    format!("{}.sylvia-gm-campaign", file_stem_from_title(title.unwrap_or_default(), "Sylvia campaign"))
+}
+
+fn file_stem_from_title(title: &str, fallback: &str) -> String {
+    const LONGEST: usize = 80;
+    let cleaned: String = title
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { ' ' } else { c })
+        .collect();
+    let words = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let stem: String = words.trim_start_matches(['.', ' ']).chars().take(LONGEST).collect();
+    let stem = stem.trim_end_matches(['.', ' ']);
+    // Windows refuses device names as file names, with or without an extension.
+    let device = stem.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+    let reserved = matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (device.len() == 4
+            && (device.starts_with("COM") || device.starts_with("LPT"))
+            && device.as_bytes()[3].is_ascii_digit()
+            && device.as_bytes()[3] != b'0');
+    if stem.is_empty() || reserved {
+        fallback.to_owned()
+    } else {
+        stem.to_owned()
+    }
 }
 
 pub(crate) fn handoff_package_archive(payload: Value, destination: &Path) -> Result<Value, String> {
@@ -128,6 +174,40 @@ pub(crate) fn deliver_checked_archive(
 
 pub(crate) fn handoff_export_archive(payload: Value, destination: &Path) -> Result<Value, String> {
     deliver_owner_archive(payload, destination, "sylvia-gm-campaign", "campaign")
+}
+
+#[cfg(test)]
+mod export_file_name_tests {
+    use super::campaign_export_file_name;
+
+    #[test]
+    fn the_suggested_name_is_the_campaign_title() {
+        assert_eq!(campaign_export_file_name(Some("A Debt in Iron")), "A Debt in Iron.sylvia-gm-campaign");
+        assert_eq!(campaign_export_file_name(Some("Ash & Ember: Part 2")), "Ash & Ember Part 2.sylvia-gm-campaign");
+        assert_eq!(
+            campaign_export_file_name(Some("  Who/what?  <the>  \"end\"\t\n.. ")),
+            "Who what the end.sylvia-gm-campaign"
+        );
+        assert_eq!(campaign_export_file_name(Some("Élodie's Saga")), "Élodie's Saga.sylvia-gm-campaign");
+    }
+
+    #[test]
+    fn unusable_titles_fall_back_to_a_plain_name() {
+        for title in [None, Some(""), Some("   "), Some("..."), Some("???"), Some("CON"), Some("nul.txt"), Some("Com3")] {
+            assert_eq!(campaign_export_file_name(title), "Sylvia campaign.sylvia-gm-campaign", "{title:?}");
+        }
+        assert_eq!(campaign_export_file_name(Some("Console")), "Console.sylvia-gm-campaign");
+        assert_eq!(campaign_export_file_name(Some("COM0")), "COM0.sylvia-gm-campaign");
+    }
+
+    #[test]
+    fn long_titles_are_shortened_without_a_trailing_dot_or_space() {
+        let name = campaign_export_file_name(Some(&format!("{} end", "x".repeat(79))));
+        assert_eq!(name, format!("{}.sylvia-gm-campaign", "x".repeat(79)));
+        let title = "word ".repeat(30);
+        let stem = campaign_export_file_name(Some(&title)).trim_end_matches(".sylvia-gm-campaign").to_owned();
+        assert!(stem.chars().count() <= 80 && !stem.ends_with(' '), "{stem:?}");
+    }
 }
 
 #[cfg(test)]
