@@ -87,9 +87,43 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `linux-bundled-notices` | The AppImage's system-library notices | `scripts/build_linux_bundled_notices.py` |
 | `linux-installed-check` | The Linux installed-app pass on a hidden display | `scripts/qa/linux_installed_check.py` |
 | `standin` | A stand-in model service for that check | `scripts/qa/standin_model_endpoint.py` |
+| `srd-lite record\|tools\|version\|rebind\|check` | SRD Lite's package records, tool schemas, version and the bundled Plans bound to it (below) | `scripts/update_srd_lite_spell_repairs.py`, `_tool_schema` in `scripts/build_srd_5_2_1_mechanics.py`, `scripts/refresh_public_lite_plans.py` |
 
 The release library (`layout.rs`) and its tests replace `release_lib.py` and
 `test_release_tools.py`; `cargo test -p xtask` runs them, and `check.sh` runs that. The outputs
 are the 0.4.1 tooling's byte for byte where they are committed or compared: the notices and
 `COVERED-SOURCE.zip`, the canonical manifests, `SHA256SUMS`, and the deterministic ZIPs (written
 with `sylvia-domain`'s port of CPython's `zipfile` and the same zlib).
+
+## Changing SRD Lite
+
+`rulesets/srd-lite/runtime/ruleset.yaml` is the source now; there is no generator behind it.
+After editing it:
+
+1. `cargo xtask srd-lite tools NAME...` for each public tool whose parameters changed. It
+   rebuilds that tool's `input_schema` in `package-record.json` from its runtime parameters and
+   keeps the authored keys the runtime doesn't own: argument contracts, exposure and
+   constraints. Add a new public tool's entry to the record by hand first: its capability,
+   state predicates, turn statuses and writers.
+2. `cargo xtask srd-lite version X.Y.Z`. This sets the version in `package-identity.json` and
+   the record, then regenerates both SRD records (files, hashes, `content_sha256`) through the
+   package materializer.
+3. `cargo xtask srd-lite rebind`. This rebinds every bundled Lite Plan to the new SRD Lite
+   through the Builder's snapshot path (each Plan's revision goes up by one; its authored
+   content and owned Setting must come out unchanged). It then re-pins the two things that
+   follow the shipped Plans:
+   - the ready campaigns;
+   - the Builder's worked examples and their compiled-in copies.
+
+   It doesn't edit test vectors, fixtures or comparison recordings. Where they quote an old
+   identity, they record saved data or an old outcome. A test whose expected outcome really
+   changes with the package is re-recorded and its diff reviewed; recordings follow
+   [the comparison tool's procedure](../docs/rust-port/comparison-tool.md).
+4. Run the tests.
+5. Re-record the affected sessions, and update the version in the README,
+   `docs/launch-compatibility.md` and the architecture contract.
+
+`cargo xtask srd-lite check` (part of `check-release source`) fails if:
+- the records don't match their sources;
+- a Plan or Builder example is bound to an older SRD Lite;
+- a tool's schema has drifted from its runtime parameters.

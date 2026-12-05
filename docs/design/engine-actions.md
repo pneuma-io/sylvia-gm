@@ -376,21 +376,41 @@ crates) and changes 45 of the 82 comparison recordings on each platform, so it's
 
 ### 11.2 `cargo xtask srd-lite`, built first
 
-The Python scripts that regenerated `package-record.json` left with #622. A new xtask command
-replaces them:
+The Python scripts that regenerated `package-record.json` left with #622. `cargo xtask srd-lite`
+replaces them (PR 2; usage in `xtask/README.md`):
 
-- `cargo xtask srd-lite record` regenerates `package-record.json` (files, sizes, hashes,
-  `content_sha256`, `tools`, argument-contract stamps) from the runtime and content files.
-- `cargo xtask srd-lite pin` re-pins the new identity everywhere it's quoted: Plans, ready
-  campaigns, Builder references (byte copies of `last-cart-through` and `the-map-of-tomorrow`)
-  and test vectors.
-- `cargo xtask srd-lite inventory` writes `engine-actions-inventory.md` from the annotations.
-- `cargo xtask srd-lite check` checks the record against its sources and runs the section 8
-  check. `cargo xtask check-release source` calls it.
+- **`record`** regenerates both SRD records (files, sizes, hashes, `content_sha256`) through the
+  package materializer, as `update_srd_lite_spell_repairs.py` did.
+- **`tools NAME...`** rebuilds a public tool's `input_schema` from its runtime parameters, keeping
+  the authored keys, as `_tool_schema` did.
+- **`version X.Y.Z`** sets the version and runs `record`.
+- **`rebind`** rebinds the bundled Lite Plans to the current SRD Lite through the Builder's
+  snapshot path, as `refresh_public_lite_plans.py` did, then re-pins the ready campaigns and the
+  Builder's worked examples.
+- **`check`** (run by `check-release source`) fails on stale records, stale Plans or examples,
+  tool-schema drift from the runtime, and argument contracts naming unknown inputs.
 
-Acceptance: on unchanged main, `record` reproduces today's `package-record.json` byte for byte,
-and `pin` changes nothing. Building it starts by finding which record fields are derived and
-which were written by hand.
+On unchanged main, `record` reproduces both records byte for byte, and `check` passes and writes
+nothing.
+
+**Two things are out of scope.**
+- The inventory moves to PR 7, since it has nothing to read until part E annotates the inputs.
+- The spell argument-contract analysis (`srd_lite_argument_contracts.py`, an abstract interpreter)
+  isn't ported. Contracts only change if a spell's inputs change; part E either keeps them
+  unchanged or ports the analysis.
+
+**What a rehearsal showed.** A trial 0.3.30 bump (`version`, then `rebind`) in a scratch tree
+rebound 17 Plans. Then about 40 test files in `sylvia-domain`, `sylvia-app`, `sylvia-agent` and
+`sylvia-owner` failed.
+- They replay frozen Python records and read the shipped SRD Lite, Plans and Setting as their
+  input, so a new package changes their expected outcome.
+- Swapping hashes in the vectors is wrong: much of that data stands for saved 0.4.1 campaigns,
+  and some hashes are computed from the data's own content.
+- #630 gave the comparison sessions a reviewed re-record procedure, but not these vectors.
+
+So, before part G, the bump needs **a re-record mode for the behaviour vectors that read shipped
+content**. It is a small switch: the test writes Rust's output in place of the recorded one, and
+the PR shows the vector diff for review, exactly as for sessions. That is PR 2b in section 12.
 
 ### 11.3 Saved campaigns can take the update
 
@@ -437,11 +457,12 @@ PR for that crate to merge (#635, then #628 per crate). xtask is shared.
 | # | PR | Closes | Waits for | Changes recordings |
 |---|---|---|---|---|
 | 1 | **Design and inventory** (docs only, this branch) | none | none | no |
-| 2 | **`cargo xtask srd-lite`**: record, pin, inventory, check; byte-for-byte on main | none | none | no |
+| 2 | **`cargo xtask srd-lite`**: record, tools, version, rebind, check; byte-for-byte on main | none | lane E #635 (the one-word `pub fn srd_source_drafts`) | no |
+| 2b | **Re-record mode for the behaviour vectors that read shipped content** (about 40 test files in domain, app, agent and owner), with the reviewed-diff procedure written into `docs/rust-port/comparison-tool.md` | none | lanes C and E's #628 for those crates | no (the mode is off by default) |
 | 3 | **Host guarantees framework**: `action_guarantees` parsing; build-time check; completion dry run; resolve-before-turn-end hook; field-path mapping; spatial key names; cloneable `MemoryStateBridge`. Tested on a small synthetic runtime | none | lane E #635, #628 (engine, app) | no (SRD Lite declares nothing yet) |
 | 4 | **Host facts**: `x-sylvia-gm-fact` and `x-sylvia-gm-role` admission; fill before execution; `derived_facts`; model description; rules-update classes. Synthetic tests | none | #628 (domain, agent, app) | no |
 | 5 | **Host #607 and #232**: templated panel cast action binding; spell exposure by declared fields | none (the package half comes in 6) | #628 (agent, app) | possibly #232 sessions; explained in the PR |
-| 6 | **SRD Lite 0.3.30**, one bump, built as a stack on an integration branch, reviewed part by part (below) | #276 #281 #325 #326 #559 #194, #284 (if B1 has merged) | 2–5, lanes B, C, E | yes: one re-record |
+| 6 | **SRD Lite 0.3.30**, one bump, built as a stack on an integration branch, reviewed part by part (below) | #276 #281 #325 #326 #559 #194 #284 | 2, 2b, 3–5, lanes B, C, E | yes: one re-record |
 | 7 | **Guarantee test**, regressions, feature-map promise, inventory now generated | **#291** | 6 | no |
 
 PR 6's parts, each a reviewable PR into `engine-actions/srd-lite-0.3.30`:
@@ -453,7 +474,8 @@ PR 6's parts, each a reviewable PR into `engine-actions/srd-lite-0.3.30`:
 - **E:** every input annotated; the measuring tool; pending declarations; resolve-before-turn-end.
 - **F:** #559, #194, the #284 cards, the #607 cast action, the other typed objects.
 - **G:** the bump. That's:
-  - `xtask srd-lite record` and `pin`;
+  - `xtask srd-lite version 0.3.30` and `rebind`;
+  - the behaviour vectors re-recorded with PR 2b's mode, with their diffs explained;
   - the frozen 0.3.29 replay runtime, next to `package_mechanic_runs.rs` as test data;
   - the real-save rules-update test (section 11.3);
   - Builder examples and versioned docs;
@@ -486,8 +508,10 @@ providers (the coordinator arranges accounts and the driving rules), covering:
 
 ## 13. Risks
 
-- **The bump's reach.** 71 pinned files and 45 recordings per platform. `xtask srd-lite pin` and
-  a single re-record keep this to one pass. The recording diffs are the review surface.
+- **The bump's reach.** The Plans, ready campaigns and Builder examples, about 40 vector files,
+  and 45 recordings per platform. `xtask srd-lite rebind`, PR 2b's vector re-record and a single
+  session re-record keep this to one pass. The vector and recording diffs are the review
+  surface.
 - **The measuring tool in preflight mode.** If `resolve_srd_scene_relation_node` reaches a
   handler outside the preflight set (for example, `log`), the measuring tool needs a
   preflight-safe path. PR 6 part E finds out first.

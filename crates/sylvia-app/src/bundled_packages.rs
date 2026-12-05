@@ -210,8 +210,9 @@ impl BundledPackages {
         Ok(root)
     }
 
-    /// `_srd_source_drafts()`: authored SRD inputs, retaining claims for record regeneration.
-    fn srd_source_drafts(&self) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft)> {
+    /// `_srd_source_drafts()`: authored SRD inputs, retaining claims for record regeneration
+    /// (`cargo xtask srd-lite record`).
+    pub fn srd_source_drafts(&self) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft)> {
         let root = self.srd_root()?;
         let reference_record = json_object(read_json(&root.join("reference-package-record.json"))?)?;
         let mut reference_paths = vec!["content/reference-content-declarations.json".to_owned()];
