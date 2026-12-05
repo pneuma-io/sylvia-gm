@@ -275,9 +275,15 @@ fn start_owner(app: tauri::AppHandle, database: PathBuf, data: PathBuf, portable
                 }
             });
         }
-        Err(_) => {
+        Err(error) => {
             let interrupted = startup.is_some() || data.join(".application-updates/current.json").is_file();
-            let failure = startup::classify_start_failure(interrupted, startup::owner_lock_held(&database), portable);
+            let refused = startup::refused_drive(&error);
+            let failure = startup::classify_start_failure(
+                interrupted,
+                startup::owner_lock_held(&database),
+                portable,
+                refused.as_ref().map(|(drive, _)| *drive),
+            );
             splash::close(&app);
             match failure {
                 startup::StartFailure::AlreadyOpen => {
@@ -290,6 +296,13 @@ fn start_owner(app: tauri::AppHandle, database: PathBuf, data: PathBuf, portable
                 }
                 startup::StartFailure::UpdateRepair => {
                     error_box(startup::TITLE_UPDATE_REPAIR, startup::UPDATE_REPAIR_TEXT);
+                }
+                startup::StartFailure::DriveRefused(drive) => {
+                    let filesystem = refused.and_then(|(_, filesystem)| filesystem);
+                    error_box(
+                        startup::TITLE_DATA_UNAVAILABLE,
+                        startup::drive_refused_text(&data, drive, filesystem.as_deref(), portable),
+                    );
                 }
                 startup::StartFailure::DataRefused => {
                     error_box(startup::TITLE_DATA_UNAVAILABLE, startup::data_refused_text(&data, None));

@@ -4,6 +4,7 @@
 //! An owner start can fail for different reasons, and each has its own message:
 //! - the owner program (or its resources) is missing: the installation is incomplete;
 //! - another copy holds the data folder's owner lock: that copy is open;
+//! - the owner refused the data folder's drive (`startup_refused`, #658): which kind of drive;
 //! - anything else: the data folder was refused, named in the message.
 
 use std::fs::{File, TryLockError};
@@ -18,18 +19,55 @@ pub(crate) enum StartFailure {
     AlreadyOpen,
     /// Another copy holds the installed data folder.
     DataInUse,
+    /// The data folder is on a kind of drive Sylvia can't keep saved data on.
+    DriveRefused(RefusedDrive),
     /// The owner could not open the data folder for another reason.
     DataRefused,
 }
 
-/// Which message an owner start failure gets. Only a held owner lock blames another copy.
-pub(crate) fn classify_start_failure(update_interrupted: bool, lock_held: bool, portable: bool) -> StartFailure {
+/// The kinds of drive the owner refuses for a data folder, from its `startup_refused` reply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RefusedDrive {
+    Removable,
+    Network,
+    Memory,
+    Unsupported,
+    Unknown,
+}
+
+/// How an owner start error carries a `startup_refused` reply: `startup_refused:<code>:<filesystem>`.
+pub(crate) const STARTUP_REFUSED: &str = "startup_refused:";
+
+/// The refused kind of drive and its filesystem name, when the owner's start error is a refusal.
+pub(crate) fn refused_drive(error: &str) -> Option<(RefusedDrive, Option<String>)> {
+    let refusal = error.strip_prefix(STARTUP_REFUSED)?;
+    let (code, filesystem) = refusal.split_once(':').unwrap_or((refusal, ""));
+    let drive = match code {
+        "data_folder_removable" => RefusedDrive::Removable,
+        "data_folder_network" => RefusedDrive::Network,
+        "data_folder_memory" => RefusedDrive::Memory,
+        "data_folder_unknown" => RefusedDrive::Unknown,
+        _ => RefusedDrive::Unsupported,
+    };
+    Some((drive, Some(filesystem.to_owned()).filter(|name| !name.is_empty())))
+}
+
+/// Which message an owner start failure gets. Only a held owner lock blames another copy, and it
+/// comes before a refused drive: a copy already open on that drive is the likelier explanation.
+pub(crate) fn classify_start_failure(
+    update_interrupted: bool,
+    lock_held: bool,
+    portable: bool,
+    refused: Option<RefusedDrive>,
+) -> StartFailure {
     if update_interrupted {
         StartFailure::UpdateRepair
     } else if lock_held && portable {
         StartFailure::AlreadyOpen
     } else if lock_held {
         StartFailure::DataInUse
+    } else if let Some(drive) = refused {
+        StartFailure::DriveRefused(drive)
     } else {
         StartFailure::DataRefused
     }
@@ -126,6 +164,34 @@ pub(crate) fn data_refused_text(data: &Path, detail: Option<&str>) -> String {
     )
 }
 
+/// The message for a data folder on a refused kind of drive: which kind, the folder, and what to
+/// do. A portable copy keeps its data beside the program, so it moves as a whole.
+pub(crate) fn drive_refused_text(data: &Path, drive: RefusedDrive, filesystem: Option<&str>, portable: bool) -> String {
+    let kind = match drive {
+        RefusedDrive::Removable => "a removable drive, such as a USB stick or a memory card".to_owned(),
+        RefusedDrive::Network => "a network drive".to_owned(),
+        RefusedDrive::Memory => {
+            "memory-only storage (tmpfs), which is emptied when the computer restarts".to_owned()
+        }
+        RefusedDrive::Unsupported => match filesystem {
+            Some(name) => format!("this kind of drive ({name})"),
+            None => "this kind of drive".to_owned(),
+        },
+        RefusedDrive::Unknown => "a drive Sylvia can't identify".to_owned(),
+    };
+    let what_to_do = if portable {
+        "Move the whole Sylvia GM folder to a drive inside this computer, then start Sylvia again."
+    } else if cfg!(windows) {
+        "Sylvia's data folder has to be on a drive inside this computer."
+    } else {
+        "Set XDG_DATA_HOME to a folder on a drive inside this computer, then start Sylvia again."
+    };
+    format!(
+        "This data folder is on {kind}:\n{}\n\nSylvia can't keep its saved data there. {what_to_do}\n\nNothing in the folder was changed.",
+        data.display()
+    )
+}
+
 pub(crate) const UPDATE_REPAIR_TEXT: &str = "Sylvia could not start the update recovery component. Keep saved data and retained update files intact. Repair with the same or a newer compatible official Sylvia version. For an installed copy, use its ordinary installer. For a portable copy, replace only application files and keep isolated-data in place. Do not open an older app against migrated data; use checkpoint recovery after repairing the application.";
 
 /// The first main window's size, in logical pixels.
@@ -184,12 +250,50 @@ mod tests {
 
     #[test]
     fn only_a_held_lock_blames_another_copy() {
-        assert_eq!(classify_start_failure(false, false, false), StartFailure::DataRefused);
-        assert_eq!(classify_start_failure(false, false, true), StartFailure::DataRefused);
-        assert_eq!(classify_start_failure(false, true, false), StartFailure::DataInUse);
-        assert_eq!(classify_start_failure(false, true, true), StartFailure::AlreadyOpen);
-        assert_eq!(classify_start_failure(true, true, true), StartFailure::UpdateRepair);
-        assert_eq!(classify_start_failure(true, false, false), StartFailure::UpdateRepair);
+        assert_eq!(classify_start_failure(false, false, false, None), StartFailure::DataRefused);
+        assert_eq!(classify_start_failure(false, false, true, None), StartFailure::DataRefused);
+        assert_eq!(classify_start_failure(false, true, false, None), StartFailure::DataInUse);
+        assert_eq!(classify_start_failure(false, true, true, None), StartFailure::AlreadyOpen);
+        assert_eq!(classify_start_failure(true, true, true, None), StartFailure::UpdateRepair);
+        assert_eq!(classify_start_failure(true, false, false, None), StartFailure::UpdateRepair);
+        let usb = Some(RefusedDrive::Removable);
+        assert_eq!(classify_start_failure(false, false, true, usb), StartFailure::DriveRefused(RefusedDrive::Removable));
+        // A copy already open on that drive explains a held lock better than the drive does.
+        assert_eq!(classify_start_failure(false, true, true, usb), StartFailure::AlreadyOpen);
+        assert_eq!(classify_start_failure(true, false, true, usb), StartFailure::UpdateRepair);
+    }
+
+    #[test]
+    fn each_refused_drive_is_named_with_what_to_do() {
+        assert_eq!(refused_drive("Sylvia GM authority reply pipe closed"), None);
+        for (error, drive, filesystem) in [
+            ("startup_refused:data_folder_removable:", RefusedDrive::Removable, None),
+            ("startup_refused:data_folder_network:nfs4", RefusedDrive::Network, Some("nfs4")),
+            ("startup_refused:data_folder_memory:tmpfs", RefusedDrive::Memory, Some("tmpfs")),
+            ("startup_refused:data_folder_unsupported:vfat", RefusedDrive::Unsupported, Some("vfat")),
+            ("startup_refused:data_folder_unknown:", RefusedDrive::Unknown, None),
+            // A code this desktop doesn't know yet still reads as a refused drive.
+            ("startup_refused:data_folder_later", RefusedDrive::Unsupported, None),
+        ] {
+            assert_eq!(refused_drive(error), Some((drive, filesystem.map(str::to_owned))), "{error}");
+        }
+
+        let data = Path::new("E:/Sylvia GM/isolated-data");
+        for (drive, filesystem, kind) in [
+            (RefusedDrive::Removable, None, "a removable drive, such as a USB stick"),
+            (RefusedDrive::Network, None, "a network drive"),
+            (RefusedDrive::Memory, Some("tmpfs"), "memory-only storage (tmpfs)"),
+            (RefusedDrive::Unsupported, Some("vfat"), "this kind of drive (vfat)"),
+            (RefusedDrive::Unknown, None, "a drive Sylvia can't identify"),
+        ] {
+            let portable = drive_refused_text(data, drive, filesystem, true);
+            assert!(portable.starts_with(&format!("This data folder is on {kind}")), "{portable}");
+            assert!(portable.contains(&data.display().to_string()), "{portable}");
+            assert!(portable.contains("Move the whole Sylvia GM folder to a drive inside this computer"), "{portable}");
+            assert!(portable.ends_with("Nothing in the folder was changed."), "{portable}");
+            let installed = drive_refused_text(data, drive, filesystem, false);
+            assert!(!installed.contains("Move the whole Sylvia GM folder"), "{installed}");
+        }
     }
 
     #[test]

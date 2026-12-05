@@ -486,7 +486,7 @@ impl AuthorityStore {
     }
 
     /// `backup_database`: durably publish one coherent online copy in the supported local
-    /// envelope (Windows fixed disks, or Linux ext4, xfs or btrfs). The caller must manage the
+    /// envelope (Windows fixed disks, or Linux ext4, xfs, btrfs or overlay). The caller must manage the
     /// target directory exclusively for the whole call. Fails with `backup_<phase>_<reason>`.
     pub fn backup_database(&self, target: &Path) -> StoreResult<()> {
         crate::backup::Backup::new(&self.database_path).run(target).map_err(StoreError::Backup)
