@@ -673,8 +673,6 @@ mod tests {
             "sylvia-gm-owner.exe",
             "sylvia-portable.json",
             "README-PORTABLE.txt",
-            "SRD-Lite.sylvia-gm-package",
-            "Severed-Lands.sylvia-gm-package",
             "ENTRY-HASHES.json",
             "BUILD-IDENTITY.json",
             "SOURCE-INPUTS.json",
