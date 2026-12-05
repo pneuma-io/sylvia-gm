@@ -13,6 +13,8 @@
 //! an unlisted model, whose construction leaves its figures alone (`unlisted-reported` shows it), so
 //! only the figures read right after construction differ, and those are not compared there.
 
+mod py_literal;
+
 use serde_json::{json, Value};
 use std::ffi::OsString;
 use std::io::{BufRead, Write};
@@ -448,7 +450,10 @@ fn prepare_cases(vectors: &Value) -> Vec<String> {
             None => json!({"system": case["system"], "records": case["records"], "prompt": case["prompt"],
                            "native_tools": case["native_tools"]}),
         };
-        if dumps(&found) != dumps(&expected) {
+        // Differences rows VP3 and VP4 (#628): a value Python wrote with `str()`/`repr()` is JSON.
+        if dumps(&found) != dumps(&expected)
+            && dumps(&found) != dumps(&py_literal::strings_as_sylvia_text(&expected))
+        {
             failures.push(format!("prepare {name}: {} / Python {}", dumps(&found), dumps(&expected)));
         }
     }

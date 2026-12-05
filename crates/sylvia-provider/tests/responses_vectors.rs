@@ -5,6 +5,8 @@
 //! the hooks fired, and the retained output items. The comparisons follow lane 4's
 //! `provider_vectors.rs`.
 
+mod py_literal;
+
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -148,11 +150,14 @@ fn check_requests(run: &Run, scenario: &Value, name: &str) {
     for (ours, theirs) in sent.iter().zip(python) {
         assert_eq!(ours.method, theirs["method"].as_str().unwrap(), "{name}");
         assert_eq!(ours.url, theirs["url"].as_str().unwrap(), "url for {name}");
-        assert_eq!(
-            String::from_utf8(ours.body.clone()).unwrap(),
-            theirs["body"].as_str().unwrap(),
-            "body for {name}"
-        );
+        let body = String::from_utf8(ours.body.clone()).unwrap();
+        let recorded = theirs["body"].as_str().unwrap();
+        if body != recorded {
+            // Differences row VP3 (#628): a value Python sent as its `str()` is sent as JSON.
+            let sent: Value = serde_json::from_str(&body).unwrap();
+            let python = py_literal::strings_as_sylvia_text(&serde_json::from_str(recorded).unwrap());
+            assert_eq!(sent, python, "body for {name}");
+        }
         assert_eq!(ours.headers, expected_headers(&theirs["headers"]), "headers for {name}");
     }
 }
@@ -169,11 +174,15 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.stream, theirs["stream"].as_bool().unwrap(), "{context}");
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
-        assert_eq!(
-            pyjson::dumps(&request, Dump::DEFAULT),
-            pyjson::dumps(&theirs["request_json"], Dump::DEFAULT),
-            "request_json, {context}"
-        );
+        if pyjson::dumps(&request, Dump::DEFAULT) != pyjson::dumps(&theirs["request_json"], Dump::DEFAULT) {
+            // Differences row VP3 (#628).
+            let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
+            assert_eq!(
+                pyjson::dumps(&request, Dump::DEFAULT),
+                pyjson::dumps(&python, Dump::DEFAULT),
+                "request_json, {context}"
+            );
+        }
         match theirs["error_type"].as_str() {
             None => assert!(ours.error.is_none(), "{context}"),
             Some(class) => assert_eq!(
@@ -272,7 +281,13 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 class_of(expected["class"].as_str().unwrap()),
                 "error class for {name}"
             );
-            assert_eq!(error.message, expected["message"].as_str().unwrap(), "error text for {name}");
+            // Differences row VP4 (#628): an error body is shown as JSON.
+            let recorded = expected["message"].as_str().unwrap();
+            assert!(
+                error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
+                "error text for {name}: {}",
+                error.message
+            );
             if let Some(retry_after) = expected.get("retry_after") {
                 assert_eq!(error.retry_after, retry_after.as_f64(), "retry_after for {name}");
             }
@@ -301,14 +316,23 @@ fn format_request_matches_python() {
             &kwargs,
         );
         match (ours, case.get("format_error")) {
-            (Ok(request), None) => assert_eq!(
-                pyjson::dumps(&Json::Object(request), Dump::DEFAULT),
-                pyjson::dumps(&case["format_request"], Dump::DEFAULT),
-                "{name}"
-            ),
+            (Ok(request), None) => {
+                let ours = pyjson::dumps(&Json::Object(request), Dump::DEFAULT);
+                if ours != pyjson::dumps(&case["format_request"], Dump::DEFAULT) {
+                    // Differences row VP3 (#628).
+                    let python = py_literal::strings_as_sylvia_text(&case["format_request"]);
+                    assert_eq!(ours, pyjson::dumps(&python, Dump::DEFAULT), "{name}");
+                }
+            }
             (Err(sylvia_provider::chat::ChatError::Provider(error)), Some(expected)) => {
                 assert_eq!(error.kind.class_name(), expected["class"].as_str().unwrap(), "{name}");
-                assert_eq!(error.message, expected["message"].as_str().unwrap(), "{name}");
+                // Differences row VP4 (#628): an error body is shown as JSON.
+                let recorded = expected["message"].as_str().unwrap();
+                assert!(
+                    error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
+                    "{name}: {}",
+                    error.message
+                );
             }
             (ours, theirs) => panic!("{name}: Rust {ours:?}, Python {theirs:?}"),
         }
@@ -398,7 +422,12 @@ async fn completions_through_the_provider_match_python() {
                     .iter()
                     .map(|c| serde_json::json!([c.id.to_json(), c.name.to_json(), c.arguments.to_json()]))
                     .collect();
-                sylvia_base::testing::assert_same_json(&Value::Array(calls), &expected["tool_calls"], name);
+                // Differences row VP3 (#628): Python's `str(None)` id or name is no text now.
+                let python_calls = &expected["tool_calls"];
+                if Value::Array(calls.clone()) != *python_calls {
+                    let python = py_literal::strings_as_sylvia_text(python_calls);
+                    sylvia_base::testing::assert_same_json(&Value::Array(calls), &python, name);
+                }
                 sylvia_base::testing::assert_same_json(
                     &response.finish_reason.to_json(),
                     &expected["finish_reason"],

@@ -24,9 +24,10 @@ use crate::context_mode::take_ledger_request;
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
+use crate::json_value::text_of;
 use crate::lifecycle::LifecycleTiming;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_str, truthy};
+use crate::pyobj::truthy;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::BTreeSet;
@@ -680,7 +681,7 @@ impl ChatGPTProvider {
         }
         let instructions = instructions.join("\n\n");
         let allowed: BTreeSet<String> =
-            projected.dynamic_tools.iter().filter_map(|tool| tool.get("name").map(py_str)).collect();
+            projected.dynamic_tools.iter().filter_map(|tool| tool.get("name").map(text_of)).collect();
         let dynamic_tools = if projected.dynamic_tools.is_empty() {
             Vec::new()
         } else {
@@ -1066,7 +1067,7 @@ impl ChatGPTProvider {
                     if let (Some("answer"), Some(request_id)) = (request.thread_mode, server_request) {
                         // Leave the turn waiting on this call: the runtime starts nothing until
                         // it is answered, and reports this response's usage then.
-                        let mut pending = PendingCall::new(request_id, &call_id, &py_str(&turn_id));
+                        let mut pending = PendingCall::new(request_id, &call_id, &text_of(&turn_id));
                         pending.usage_owed = response.usage_reported != Some(true);
                         pending.exchange_id = request.exchange_id.clone();
                         pending.model = request.model.clone();
@@ -1215,7 +1216,7 @@ impl ChatGPTProvider {
                     ThreadState {
                         items: request.items.clone(),
                         generation: request.generation,
-                        call_id: py_str(&response.tool_calls[0].id.to_json()),
+                        call_id: text_of(&response.tool_calls[0].id.to_json()),
                         spoken,
                         effort,
                         tier,

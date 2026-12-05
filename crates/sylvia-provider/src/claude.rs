@@ -15,7 +15,8 @@ use crate::claude_kept::{ContinuationError, ContinuationMismatch};
 use crate::claude_native::{NativeRoute, FILLER_TEXT};
 use crate::claude_runtime::RuntimeEvent;
 use crate::error::{ErrorKind, ProviderError};
-use crate::pyobj::{py_str, Incidental};
+use crate::json_value::text_of;
+use crate::pyobj::Incidental;
 use crate::types::{CacheUsage, TokenUsage};
 use std::path::Path;
 use sylvia_base::{Json, JsonMap};
@@ -150,7 +151,7 @@ pub fn prepare_request(
             }
             texts.join("\n\n")
         }
-        Some(other) => py_str(other),
+        Some(other) => text_of(other),
     };
     let empty = Vec::new();
     let request_tools = match request.get("tools") {
@@ -191,7 +192,7 @@ pub fn prepare_request(
             let mut renamed = Vec::with_capacity(blocks.len());
             for mut block in blocks {
                 if is_type(&block, "tool_use")? {
-                    let original = py_str(index(&block, "name")?);
+                    let original = text_of(index(&block, "name")?);
                     block["name"] = Json::String(format!("{PREFIX}{original}"));
                 }
                 renamed.push(block);
@@ -346,7 +347,7 @@ impl Transcript<'_, '_> {
 
     fn add_message(&mut self, message: &Json) -> Result<(), ChatError> {
         let mut native = message.as_object().cloned().unwrap_or_default();
-        let role = py_str(native.get("role").ok_or_else(|| Incidental("'role'".into()))?);
+        let role = text_of(native.get("role").ok_or_else(|| Incidental("'role'".into()))?);
         if role == "assistant" {
             let tool_use = has_tool_use(native.get("content").unwrap_or(&Json::Null))?;
             native.insert("id".into(), Json::String(format!("msg_{}", self.ids.hex())));

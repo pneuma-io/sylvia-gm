@@ -54,6 +54,7 @@ pub(crate) mod generator;
 pub mod hooks;
 pub mod http;
 pub mod httpx_text;
+pub mod json_value;
 pub mod lifecycle;
 pub mod log;
 pub mod model_facts;

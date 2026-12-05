@@ -11,9 +11,8 @@
 //! where Python fails by accident of the data's shape ([`Incidental`]).
 
 use crate::error::{is_context_rejection, ErrorKind, ProviderError};
-use crate::pyobj::{
-    attr, attr_or_none, int_or_zero, models, observed_count, py_iter, py_str, truthy, Incidental,
-};
+use crate::json_value::text_of;
+use crate::pyobj::{attr, attr_or_none, int_or_zero, models, observed_count, py_iter, truthy, Incidental};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -994,7 +993,7 @@ pub fn status_error_message(status: u16, body: &[u8]) -> String {
     let text = String::from_utf8_lossy(body);
     let text = strip(&text);
     match sylvia_base::pyjson::loads(text) {
-        Ok(parsed) => format!("Error code: {status} - {}", py_str(&parsed)),
+        Ok(parsed) => format!("Error code: {status} - {}", text_of(&parsed)),
         Err(_) if !text.is_empty() => text.to_owned(),
         Err(_) => format!("Error code: {status}"),
     }

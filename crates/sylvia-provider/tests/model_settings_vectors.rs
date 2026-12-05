@@ -390,7 +390,26 @@ fn request_metadata_matches_python() {
         vec![("x-opencode-session".to_owned(), "S".to_owned()), ("User-Agent".to_owned(), "U".to_owned())];
     for case in vectors["with_protocol_headers"].as_array().unwrap() {
         let result = with_protocol_headers(case["options"].as_object().unwrap(), &protocol);
-        assert!(same(&J::Object(result), &case["result"]), "{case}");
+        // Differences row VP3 (#628): Python sent a header that isn't text as its `str()`
+        // (`True`, `None`, `[1, 'x']`); now `null` is not sent and the rest are JSON.
+        let mut expected = case["result"].clone();
+        if let (Some(configured), Some(headers)) =
+            (case["options"]["extra_headers"].as_object(), expected["extra_headers"].as_object_mut())
+        {
+            for (name, value) in configured {
+                match value {
+                    J::String(_) => {}
+                    J::Null => {
+                        headers.shift_remove(name);
+                    }
+                    other if headers.contains_key(name) => {
+                        headers.insert(name.clone(), J::String(other.to_string()));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(same(&J::Object(result), &expected), "{case}");
     }
 }
 

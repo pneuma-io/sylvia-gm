@@ -6,6 +6,8 @@
 //! parsing and the per-stream state). The HTTP, hook and retry parts are checked with the
 //! provider itself.
 
+mod py_literal;
+
 use serde_json::Value;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
@@ -313,7 +315,14 @@ fn streams_match_python() {
             (expected, Some(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(error), expected["class"].as_str().unwrap(), "error class for {name}");
                 if !INCIDENTAL_TEXT.contains(&name) {
-                    assert_eq!(error.message, expected["message"].as_str().unwrap(), "error text for {name}");
+                    // Differences row VP4 (#628): an error body is shown as JSON.
+                    let recorded = expected["message"].as_str().unwrap();
+                    let sylvia = py_literal::as_sylvia_text(recorded);
+                    assert!(
+                        error.message == recorded || error.message == sylvia,
+                        "error text for {name}: {}",
+                        error.message
+                    );
                 }
                 assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "retry_after for {name}");
             }
@@ -391,7 +400,10 @@ fn completions_match_python() {
             }
             (expected, Err(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(&error), expected["class"].as_str().unwrap(), "{name}");
-                assert_eq!(error.message, expected["message"].as_str().unwrap(), "{name}");
+                // Differences row VP4 (#628).
+                let recorded = expected["message"].as_str().unwrap();
+                let sylvia = py_literal::as_sylvia_text(recorded);
+                assert!(error.message == recorded || error.message == sylvia, "{name}: {}", error.message);
                 assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "{name}");
             }
             (expected, actual) => panic!("{name}: Python {expected}, Rust {actual:?}"),

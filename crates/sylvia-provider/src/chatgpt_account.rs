@@ -3,9 +3,9 @@
 //! Sylvia's own Codex catalog. Lane 5.
 
 use crate::codex_rpc::{account_changed, CodexConnection, CodexError};
+use crate::json_value::text_of;
 use crate::model_facts::documented_model_defaults;
 use crate::pydatetime::{fromisoformat, utc_now_micros};
-use crate::pyobj::py_str;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::Path;
@@ -280,10 +280,10 @@ impl ChatGPTAccount {
             }
             cursor = reply.get("nextCursor").cloned().unwrap_or(Json::Null);
             if cursor.is_null() {
-                let ids = models.iter().map(|model| py_str(&model["id"])).collect();
+                let ids = models.iter().map(|model| text_of(&model["id"])).collect();
                 let facts = subscription_model_facts(self.connection.home(), &ids, now);
                 for model in &mut models {
-                    if let Some(found) = facts.get(&py_str(&model["id"])) {
+                    if let Some(found) = facts.get(&text_of(&model["id"])) {
                         for (key, value) in found {
                             model.insert(key.clone(), value.clone());
                         }

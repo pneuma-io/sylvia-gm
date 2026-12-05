@@ -14,7 +14,7 @@ use crate::config::env::Environment;
 use crate::context_mode::{context_mode, LEDGER_MODE};
 use crate::error::{ErrorKind, ProviderError};
 use crate::hooks::LateUsageListener;
-use crate::pyobj::py_str;
+use crate::json_value::text_of;
 use crate::types::{CacheUsage, ProviderResponse, TokenUsage};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -188,7 +188,7 @@ pub fn item_text(item: &Json) -> String {
         Some(Json::Array(parts)) => parts
             .iter()
             .filter(|part| part.is_object())
-            .map(|part| py_str(get(part, "text").unwrap_or(&Json::String(String::new()))))
+            .map(|part| text_of(get(part, "text").unwrap_or(&Json::String(String::new()))))
             .collect(),
         _ => String::new(),
     }
@@ -264,7 +264,7 @@ pub fn in_place_answer(
         raw => pyjson::dumps(raw.unwrap_or(&Json::Null), Dump { ensure_ascii: false, ..Dump::DEFAULT }),
     };
     let arguments = get(call, "arguments").cloned();
-    let mut known = vec![result.clone(), py_str(arguments.as_ref().unwrap_or(&Json::String(String::new())))];
+    let mut known = vec![result.clone(), text_of(arguments.as_ref().unwrap_or(&Json::String(String::new())))];
     for source in [Some(Json::String(result.clone())), arguments] {
         if let Some(Json::String(text)) = source {
             if let Ok(parsed) = pyjson::loads(&text) {

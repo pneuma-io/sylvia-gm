@@ -445,7 +445,7 @@ pub fn wait_for_flush(
                     None => {
                         let bookkeeping = rows[prompt + 1..].iter().any(|row| {
                             get(row, "type")
-                                .map_or(String::new(), crate::pyobj::py_str)
+                                .map_or(String::new(), crate::json_value::text_of)
                                 .starts_with("api-request")
                         });
                         if bookkeeping {
