@@ -65,7 +65,7 @@ pub(crate) fn frozen_type_name(value: &Json) -> &'static str {
     match value {
         Json::Array(_) => "FrozenJsonList",
         Json::Object(_) => "FrozenJsonDict",
-        other => sylvia_domain::pyops::py_type_name(other),
+        other => sylvia_domain::json_read::json_type(other),
     }
 }
 
@@ -74,7 +74,7 @@ pub(crate) fn frozen_in(value: &Json, names: &[&str]) -> sylvia_base::CodedResul
     if matches!(value, Json::Array(_) | Json::Object(_)) {
         return Err(type_error(format!("unhashable type: '{}'", frozen_type_name(value))));
     }
-    Ok(names.iter().any(|name| sylvia_domain::pyops::py_eq(value, &Json::from(*name))))
+    Ok(names.iter().any(|name| value == &Json::from(*name)))
 }
 
 /// Whether Python's `type(error).__name__` is an `AuthorityError`: the class whose refusals

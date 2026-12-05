@@ -39,7 +39,6 @@ use crate::provider_session::context::{
 };
 use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{action_sequence_narration_facts, public_action_result};
-use crate::provider_session::py_values::{py_iter, require_hashable, require_hashable_frozen};
 use crate::provider_session::request::{contains_serialized_tool_call, release_provider_idle_soon};
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::texts::{gm_system_contract_version, player_turn_text};
@@ -52,7 +51,7 @@ use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{
     validate_response_blocks, CanonicalEventType, ModelDecisionOwner, ModelToolBehavior, WriterRole,
 };
-use sylvia_domain::pyops::{py_eq, py_str, py_type_name};
+use sylvia_domain::json_read::{json_type, python_text};
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_provider::Provider;
 
@@ -131,32 +130,48 @@ fn narrated_action_ids(facts: &[JsonMap]) -> CodedResult<Vec<Json>> {
     let mut narrated = Vec::new();
     for fact in facts {
         let Some(actions) = fact.get("committed_actions") else { continue };
-        for action in py_iter(actions)? {
+        for action in saved_list(actions)? {
             let Json::Object(action) = action else {
+                // `.get` on a value that is not a mapping: the owner's internal fault, in the class
+                // it has always had.
                 return Err(CodedError::new(
                     "internal_error",
-                    format!("'{}' object has no attribute 'get'", py_type_name(&action)),
+                    format!("JSON {} is not an object", json_type(action)),
                 )
                 .with_error_type("AttributeError"));
             };
             let id = action.get("action_id").cloned().unwrap_or(Json::Null);
-            require_hashable(&id)?;
+            crate::provider_session::messages::scalar_id(&id)?;
             narrated.push(id);
         }
     }
     Ok(narrated)
 }
 
-/// `set(result.get("committed_action_ids", ())) <= narrated`, with Python's equality.
+/// Whether every id in `result.get("committed_action_ids", [])` was narrated (JSON equality).
 fn already_narrated(ids: Option<&Json>, narrated: &[Json]) -> CodedResult<bool> {
     let ids = match ids {
-        None => Vec::new(),
-        Some(ids) => py_iter(ids)?,
+        None => &[][..],
+        Some(ids) => saved_list(ids)?,
     };
-    for id in &ids {
-        require_hashable(id)?;
+    for id in ids {
+        crate::provider_session::messages::scalar_id(id)?;
     }
-    Ok(ids.iter().all(|id| narrated.iter().any(|seen| py_eq(id, seen))))
+    Ok(ids.iter().all(|id| narrated.contains(id)))
+}
+
+/// A list in a saved record; any other value is a damaged record, the owner's internal fault
+/// (`differences.md` VA1).
+fn saved_list(value: &Json) -> CodedResult<&[Json]> {
+    value
+        .as_array()
+        .map(Vec::as_slice)
+        .ok_or_else(|| damaged(format!("JSON {} is not a list", json_type(value))))
+}
+
+/// The owner's internal fault for a damaged saved value.
+fn damaged(message: String) -> CodedError {
+    CodedError::new("internal_error", message).with_error_type("TypeError")
 }
 
 /// `prepare_turn_recovery(...)`: the turn's messages, context and basis.
@@ -215,7 +230,7 @@ pub async fn prepare_turn_recovery(
     state.locals.post_mechanics_recovery.set(post_mechanics);
     let redirected = history.iter().find(|message| basis.as_deref() == Some(message.message_id()));
     if let Some(redirected) = redirected.filter(|message| {
-        message.content().get("redirect_interruption_id").is_some_and(sylvia_domain::pyops::py_truthy)
+        message.content().get("redirect_interruption_id").is_some_and(sylvia_domain::json_read::is_set)
     }) {
         let start = redirected.content().get("canonical_start_sequence").cloned().unwrap_or(json!(0));
         // `isinstance(start_sequence, int)`: a boolean is one too.
@@ -284,10 +299,9 @@ pub async fn prepare_turn_recovery(
     } else {
         history.iter().rev().find(|message| message.kind() == SessionMessageKind::User).cloned()
     };
-    state
-        .locals
-        .current_player_action
-        .set(current.as_ref().map(|message| message.content().get("text").map_or_else(String::new, py_str)));
+    state.locals.current_player_action.set(
+        current.as_ref().map(|message| message.content().get("text").map_or_else(String::new, python_text)),
+    );
     state
         .locals
         .current_user_wire_text
@@ -330,7 +344,7 @@ fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
             if !function.get("name").and_then(Json::as_str).is_some_and(is_campaign_file_tool) {
                 return false;
             }
-            let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), py_str);
+            let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), python_text);
             matches!(sylvia_base::pyjson::loads(&raw), Ok(Json::Object(arguments)) if campaign_file_arguments_establish_changes(&arguments))
         })
     })
@@ -365,8 +379,6 @@ pub fn restore_saved_turn_progress(
         let (Some(action_id), Some(raw_behavior)) = (action_id, raw_behavior) else {
             return Err(invalid("Persisted mechanics action contract is invalid"));
         };
-        // `decision_owner not in {None, *owners}`: hashed only once the id and behavior passed.
-        require_hashable_frozen(&decision_owner)?;
         let owner_known = decision_owner.is_null()
             || decision_owner.as_str().is_some_and(|owner| ModelDecisionOwner::parse(owner).is_some());
         if !owner_known {
@@ -447,7 +459,7 @@ pub fn restore_saved_turn_progress(
         .unwrap_or(messages.len() - 1);
     let starts = |message: &Tagged, prefix: &str| {
         message.message.get("role") == Some(&json!("system"))
-            && message.message.get("content").map_or_else(String::new, py_str).starts_with(prefix)
+            && message.message.get("content").map_or_else(String::new, python_text).starts_with(prefix)
     };
     // `next(...)` with no match raises `StopIteration` inside the `_events` generator, which
     // Python turns into this `RuntimeError` (PEP 479).
@@ -478,7 +490,7 @@ pub fn restore_saved_turn_progress(
         .messages
         .iter()
         .filter(|message| message.kind() == SessionMessageKind::User)
-        .map(|message| message.content().get("text").map_or_else(String::new, py_str))
+        .map(|message| message.content().get("text").map_or_else(String::new, python_text))
         .collect();
     state
         .locals
@@ -491,7 +503,7 @@ pub fn restore_saved_turn_progress(
         previous = prefix.iter().rev().find_map(|message| {
             let content =
                 message.message.get("content").and_then(Json::as_str).filter(|text| !text.is_empty())?;
-            let calls = message.message.get("tool_calls").is_some_and(sylvia_domain::pyops::py_truthy);
+            let calls = message.message.get("tool_calls").is_some_and(sylvia_domain::json_read::is_set);
             (message.message.get("role") == Some(&json!("assistant")) && !calls).then(|| content.to_owned())
         });
     }
@@ -526,7 +538,7 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
                         continue;
                     }
                     // `except (json.JSONDecodeError, ValueError, AttributeError): pass`.
-                    let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), py_str);
+                    let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), python_text);
                     let Ok(arguments) = sylvia_base::pyjson::loads(&raw) else { continue };
                     let Some(arguments) = arguments.as_object() else { continue };
                     match arguments.get(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
@@ -550,20 +562,18 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
                     }
                 }
             }
-            if raw_calls.is_some_and(sylvia_domain::pyops::py_truthy) {
+            if raw_calls.is_some_and(sylvia_domain::json_read::is_set) {
                 state.obligations.pending_failed_tool_call.set(false);
             }
         }
         if message.get("role") != Some(&json!("tool")) {
             continue;
         }
-        let raw = message.get("content").map_or_else(|| "{}".to_owned(), py_str);
+        let raw = message.get("content").map_or_else(|| "{}".to_owned(), python_text);
         let Ok(Json::Object(result)) = sylvia_base::pyjson::loads(&raw) else { continue };
         let status = result.get("status").cloned().unwrap_or(Json::Null);
-        // `status in {...}`: an object or a list cannot be looked up.
-        require_hashable(&status)?;
         let status = status.as_str();
-        let optional = result.get("correction_optional").is_some_and(sylvia_domain::pyops::py_truthy);
+        let optional = result.get("correction_optional").is_some_and(sylvia_domain::json_read::is_set);
         if matches!(status, Some("rejected" | "action_failed")) && !optional {
             state.obligations.pending_failed_tool_call.set(true);
         }
@@ -654,11 +664,9 @@ pub async fn turn_events(
     outcome
 }
 
-/// `{"paused", "failed", "stale"}` membership; an unhashable status raises `TypeError`.
+/// Whether a status is `paused`, `failed` or `stale`; any other value is not.
 fn stopped_status(status: Option<&Json>) -> CodedResult<bool> {
-    let Some(status) = status else { return Ok(false) };
-    require_hashable(status)?;
-    Ok(matches!(status.as_str(), Some("paused" | "failed" | "stale")))
+    Ok(matches!(status.and_then(Json::as_str), Some("paused" | "failed" | "stale")))
 }
 
 /// `_events(provider_input, turn_id=...)`.
@@ -685,7 +693,7 @@ async fn provider_events(
         .iter()
         .filter_map(|participant| {
             let name = participant.data().get("name").filter(|name| !name.is_null())?;
-            Some((participant.participant_id().to_owned(), py_str(name)))
+            Some((participant.participant_id().to_owned(), python_text(name)))
         })
         .collect();
     state.locals.entity_display_names.set(names);
@@ -870,7 +878,7 @@ async fn provider_events(
                 .and_then(|assembly| results.get(&assembly.call_id));
             let code = failed
                 .and_then(|result| result.get("code"))
-                .map_or_else(|| "mechanics_rejected".to_owned(), py_str);
+                .map_or_else(|| "mechanics_rejected".to_owned(), python_text);
             return Err(
                 rejected("The provider tool call remained invalid after bounded correction", &code).into()
             );

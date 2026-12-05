@@ -453,7 +453,8 @@ impl Bridge<'_> {
                     if let Some(Json::Array(names)) =
                         event.meta.as_ref().and_then(|meta| meta.get("tool_calls_made"))
                     {
-                        self.tool_calls_made = names.iter().map(sylvia_domain::pyops::py_str).collect();
+                        self.tool_calls_made =
+                            names.iter().map(sylvia_domain::json_read::python_text).collect();
                     }
                 }
                 StreamEventKind::Error => return Err(rejected("Builder provider streaming failed").into()),
@@ -487,8 +488,11 @@ impl Bridge<'_> {
             // Flush completed tool receipts before committing their continuation note.
             events.emit(ProviderEvent::ProseComplete).await?;
             self.evidence(&snapshot, events).await?;
-            let checkpoint =
-                write.payload.get("checkpoint_id").map(sylvia_domain::pyops::py_str).unwrap_or_default();
+            let checkpoint = write
+                .payload
+                .get("checkpoint_id")
+                .map(sylvia_domain::json_read::python_text)
+                .unwrap_or_default();
             events
                 .emit(ProviderEvent::Evidence {
                     message_id: format!("context-{checkpoint}"),

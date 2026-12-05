@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use sylvia_base::pystr::strip;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
-use sylvia_domain::pyops::{py_eq, py_truthy};
+use sylvia_domain::json_read::is_set;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 
 /// `isinstance(value, str) and value.strip()`.
@@ -25,7 +25,7 @@ fn nonempty_text(value: Option<&Json>) -> Option<&str> {
 /// `builder_question_details(content)`: the same answerable widget in display projections and
 /// submission checks.
 pub fn builder_question_details(content: &JsonMap) -> Option<JsonMap> {
-    let is = |key: &str, text: &str| content.get(key).is_some_and(|value| py_eq(value, &Json::from(text)));
+    let is = |key: &str, text: &str| content.get(key).is_some_and(|value| value == &Json::from(text));
     if !is("kind", "builder_tool_result") || !is("tool_name", "ask_question") {
         return None;
     }
@@ -34,7 +34,7 @@ pub fn builder_question_details(content: &JsonMap) -> Option<JsonMap> {
         return None;
     }
     let Some(Json::Object(widget)) = result.get("widget") else { return None };
-    if !result.get("status").is_some_and(|status| py_eq(status, &Json::from("awaiting_answer"))) {
+    if !result.get("status").is_some_and(|status| status.as_str() == Some("awaiting_answer")) {
         return None;
     }
     let kind = match widget.get("type") {
@@ -51,7 +51,7 @@ pub fn builder_question_details(content: &JsonMap) -> Option<JsonMap> {
     let mut options = Vec::new();
     if kind != "text" {
         let mut raw = data.get("options").cloned().unwrap_or(Json::Null);
-        if kind == "confirm" && !py_truthy(&raw) {
+        if kind == "confirm" && !is_set(&raw) {
             raw = Json::Array(vec![Json::from("Yes"), Json::from("No")]);
         }
         let Json::Array(raw) = raw else { return None };
@@ -192,7 +192,7 @@ pub fn builder_question_answer_content(
             format!(
                 "{}. {}\nAnswer: {}",
                 index + 1,
-                sylvia_domain::pyops::py_str(&row["question"]),
+                sylvia_domain::json_read::python_text(&row["question"]),
                 row["label"].as_str().unwrap_or_default()
             )
         })

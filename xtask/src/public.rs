@@ -673,14 +673,16 @@ mod tests {
             "sylvia-gm-owner.exe",
             "sylvia-portable.json",
             "README-PORTABLE.txt",
-            "SRD-Lite.sylvia-gm-package",
-            "Severed-Lands.sylvia-gm-package",
             "ENTRY-HASHES.json",
             "BUILD-IDENTITY.json",
             "SOURCE-INPUTS.json",
         ];
         portable.extend(LEGAL_FILES);
         portable.extend(licenses.iter().map(String::as_str));
+        // The resources folder every Rust build ships, in both layouts.
+        let resources = sylvia_owner::desktop_update::manifest::SHIPPED_RESOURCES;
+        installed.extend(resources);
+        portable.extend(resources);
         Payloads { installed: files(&installed, owner), portable: files(&portable, owner) }
     }
 
@@ -818,5 +820,18 @@ mod tests {
                 raw.len()
             );
         }
+        // A copy unpacked from this portable ZIP is a valid starting point for an update: the
+        // updater's check of the live copy's own inventory accepts it.
+        let copy = util::TempDir::new("xtask-real-portable-").unwrap();
+        for (name, raw) in &payloads.portable {
+            let path = copy.path().join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, raw).unwrap();
+        }
+        let resolved = std::fs::canonicalize(copy.path()).unwrap();
+        let text = resolved.to_string_lossy().to_string();
+        let live = PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text));
+        let rows = sylvia_owner::desktop_update::replacement::inventory(&live).unwrap();
+        println!("the unpacked portable copy's inventory: {} files", rows.len());
     }
 }

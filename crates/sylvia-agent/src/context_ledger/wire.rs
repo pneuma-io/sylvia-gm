@@ -9,7 +9,7 @@ use serde_json::Value as Json;
 use std::collections::HashMap;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{pystr, JsonMap};
-use sylvia_domain::pyops::{py_str, py_truthy};
+use sylvia_domain::json_read::{is_true, python_text};
 
 /// `_json(value)`: canonical JSON (sorted keys, no spaces, not ASCII-escaped).
 pub(crate) fn canonical_json(value: &Json) -> String {
@@ -23,7 +23,7 @@ pub(crate) fn sha(text: &str) -> String {
 
 /// `str(message.get("content", ""))`.
 pub(crate) fn content_text(message: &JsonMap) -> String {
-    message.get("content").map_or_else(String::new, py_str)
+    message.get("content").map_or_else(String::new, python_text)
 }
 
 fn role(message: &JsonMap) -> Option<&str> {
@@ -45,10 +45,9 @@ pub fn label(content: &str) -> String {
 /// classified by its text.
 pub fn is_host_record(message: &Tagged) -> bool {
     match role(&message.message) {
-        Some("system") => !message.tag_of(STABLE_KEY).is_some_and(py_truthy),
+        Some("system") => !is_true(message.tag_of(STABLE_KEY)),
         Some("user") => {
-            message.message.get("_application_data").is_some_and(py_truthy)
-                || message.tag_of(HOST_RECORD_KEY).is_some_and(py_truthy)
+            is_true(message.message.get("_application_data")) || is_true(message.tag_of(HOST_RECORD_KEY))
         }
         _ => false,
     }
@@ -91,12 +90,13 @@ pub fn wire_message(message: &Tagged) -> JsonMap {
     if role(&wire) == Some("user") {
         let content = wire.get("content").cloned();
         if seal_like(content.as_ref()) {
-            let text = content.as_ref().map(py_str).unwrap_or_default();
+            let text = content.as_ref().map(python_text).unwrap_or_default();
             wire.insert("content".into(), Json::String(format!("{PLAYER_TEXT_MARKER}{text}")));
         } else if let Some(Json::Array(mut blocks)) = content {
             let first_text = match blocks.first() {
                 Some(Json::Object(first)) if first.get("type").and_then(Json::as_str) == Some("text") => {
-                    seal_like(first.get("text")).then(|| first.get("text").map(py_str).unwrap_or_default())
+                    seal_like(first.get("text"))
+                        .then(|| first.get("text").map(python_text).unwrap_or_default())
                 }
                 _ => None,
             };

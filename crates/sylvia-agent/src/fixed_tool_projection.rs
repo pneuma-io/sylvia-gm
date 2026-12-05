@@ -7,8 +7,9 @@
 //! is submitted (`unavailable_values`). `compact_schema` factors repeated simple property
 //! schemas into local references when that saves bytes.
 //!
-//! Python's `==` and `in` throughout (`py_eq`, `py_contains`); a malformed schema raises the
-//! class and text Python would.
+//! Values compare as JSON and schemas are read as the types JSON Schema gives them: an `enum` is
+//! a list, `properties` a mapping. A malformed schema is an internal fault (#628, `differences.md`
+//! VA1).
 
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
@@ -16,7 +17,7 @@ use std::sync::OnceLock;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_contains, py_eq, py_get_attr, py_item, py_str, py_truthy};
+use sylvia_domain::json_read::{is_true, json_type, member, optional_member, owned_text, same_value};
 
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
@@ -35,9 +36,9 @@ fn empty() -> Json {
     Json::Object(JsonMap::new())
 }
 
-/// `mapping.get(key, {})` on a value Python calls `.get` on.
+/// A schema's member `key`, or `{}`; a schema that is not a mapping is an internal fault.
 fn get_or_empty(value: &Json, key: &str) -> DomainResult<Json> {
-    Ok(py_get_attr(value, key)?.cloned().unwrap_or_else(empty))
+    Ok(optional_member(value, key)?.cloned().unwrap_or_else(empty))
 }
 
 /// `set(a) != set(b)` of two mappings' keys.
@@ -51,7 +52,7 @@ fn same_keys(a: &JsonMap, b: &JsonMap) -> bool {
 pub fn schema_choices(current: &JsonMap, fixed: &Json, path: &str) -> DomainResult<JsonMap> {
     let mut choices = JsonMap::new();
     if let Some(choices_now) = current.get("enum") {
-        let unchanged = py_get_attr(fixed, "enum")?.is_some_and(|before| py_eq(before, choices_now));
+        let unchanged = optional_member(fixed, "enum")?.is_some_and(|before| same_value(before, choices_now));
         let participant = current.get("x-sylvia-gm-reference").and_then(Json::as_str) == Some("participant");
         if !unchanged && !participant {
             let mut entry = JsonMap::new();
@@ -98,32 +99,31 @@ pub fn argument_choices_record(fixed: &[Json], offered: Option<&[Json]>) -> Doma
     // repeated name keeps its last parameters.
     let mut by_name: Vec<(Json, Json)> = Vec::new();
     for tool in fixed {
-        let function = py_item(tool, "function")?;
-        let (name, parameters) =
-            (py_item(function, "name")?.clone(), py_item(function, "parameters")?.clone());
-        match by_name.iter_mut().find(|(existing, _)| py_eq(existing, &name)) {
+        let function = member(tool, "function")?;
+        let (name, parameters) = (member(function, "name")?.clone(), member(function, "parameters")?.clone());
+        match by_name.iter_mut().find(|(existing, _)| existing == &name) {
             Some(slot) => slot.1 = parameters,
             None => by_name.push((name, parameters)),
         }
     }
     let mut choices = JsonMap::new();
     for tool in offered.unwrap_or_default() {
-        let function = py_item(tool, "function")?;
-        let name = py_item(function, "name")?;
-        let parameters = match py_item(function, "parameters")? {
+        let function = member(tool, "function")?;
+        let name = member(function, "name")?;
+        let parameters = match member(function, "parameters")? {
             Json::Object(parameters) => parameters,
             other => {
                 return Err(DomainError::uncaught(
-                    "AttributeError",
-                    format!("'{}' object has no attribute 'get'", sylvia_domain::pyops::py_type_name(other)),
+                    "TypeError",
+                    format!("JSON {} is not an object", json_type(other)),
                 ))
             }
         };
         let stable =
-            by_name.iter().find(|(existing, _)| py_eq(existing, name)).map_or_else(empty, |(_, p)| p.clone());
+            by_name.iter().find(|(existing, _)| existing == name).map_or_else(empty, |(_, p)| p.clone());
         let fields = schema_choices(parameters, &stable, "$")?;
         if !fields.is_empty() {
-            choices.insert(py_str(name), Json::Object(fields));
+            choices.insert(owned_text(name)?, Json::Object(fields));
         }
     }
     let preamble = loader_text("choices_preamble").as_str().expect("an exported text");
@@ -139,9 +139,11 @@ pub fn unavailable_values(arguments: &Json, current: &Json, fixed: &Json) -> Dom
 }
 
 fn visit(value: &Json, schema: &Json, stable: &Json, path: &str, issues: &mut Vec<Json>) -> DomainResult<()> {
-    if let Some(choices) = py_get_attr(schema, "enum")? {
-        let unchanged = py_get_attr(stable, "enum")?.is_some_and(|before| py_eq(before, choices));
-        if !unchanged && !py_contains(value, choices)? {
+    if let Some(choices) = optional_member(schema, "enum")? {
+        let unchanged = optional_member(stable, "enum")?.is_some_and(|before| same_value(before, choices));
+        // An `enum` is a list of values; a value is allowed when it is one of them (as JSON).
+        let allowed = choices.as_array().is_some_and(|choices| choices.contains(value));
+        if !unchanged && !allowed {
             let mut issue = JsonMap::new();
             issue.insert("path".into(), Json::String(path.to_owned()));
             issue.insert("kind".into(), Json::String("invalid_enum_value".into()));
@@ -155,11 +157,8 @@ fn visit(value: &Json, schema: &Json, stable: &Json, path: &str, issues: &mut Ve
             let stable_properties = get_or_empty(stable, "properties")?;
             let Json::Object(properties) = properties else {
                 return Err(DomainError::uncaught(
-                    "AttributeError",
-                    format!(
-                        "'{}' object has no attribute 'items'",
-                        sylvia_domain::pyops::py_type_name(&properties)
-                    ),
+                    "TypeError",
+                    format!("JSON {} is not an object", json_type(&properties)),
                 ));
             };
             for (name, child) in &properties {
@@ -171,7 +170,7 @@ fn visit(value: &Json, schema: &Json, stable: &Json, path: &str, issues: &mut Ve
             }
         }
         Json::Array(items) => {
-            if let Some(item_schema @ Json::Object(_)) = py_get_attr(schema, "items")? {
+            if let Some(item_schema @ Json::Object(_)) = optional_member(schema, "items")? {
                 for (index, item) in items.iter().enumerate() {
                     // `stable.get("items", {})` is read for each item, so never for none.
                     let stable_items = get_or_empty(stable, "items")?;
@@ -200,7 +199,7 @@ fn eligible(value: &Json) -> bool {
             if map.get("x-sylvia-gm-reference").and_then(Json::as_str) == Some("participant") {
                 return false;
             }
-            if map.get("x-sylvia-gm-castable-spells").is_some_and(py_truthy) {
+            if is_true(map.get("x-sylvia-gm-castable-spells")) {
                 return false;
             }
             map.values().all(eligible)

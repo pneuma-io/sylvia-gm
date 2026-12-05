@@ -3,6 +3,8 @@
 //! `generate_ledger_tools_vectors.py`): the calls real ledger-mode GM requests make with each
 //! tool list, and hand-made cases. Tool definitions are stored once and referred to by index.
 
+mod intended;
+
 use serde_json::{json, Value as Json};
 use std::collections::{BTreeSet, HashSet};
 use sylvia_agent::context_ledger::tools::{
@@ -211,8 +213,11 @@ fn check(group: &str, minimum: usize) {
             Some(raised) => json!({ "raised": raised }),
             None => json!({ "result": sorted_sets(&case["result"]) }),
         };
-        assert_same_json(&found, &expected, format!("{group} #{index} {function}"));
+        let label = format!("{group} #{index} {function}");
+        let expected = intended::expected(&format!("ledger_tools/{group}"), &label, &found, &expected);
+        assert_same_json(&found, &expected, label);
     }
+    intended::assert_all_met(&format!("ledger_tools/{group}"));
 }
 
 #[test]

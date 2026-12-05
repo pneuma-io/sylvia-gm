@@ -35,7 +35,7 @@ fn tool_name_of(tool: &JsonMap) -> String {
         Some(Json::Object(function)) => function,
         _ => tool,
     };
-    source.get("name").map_or_else(String::new, crate::provider_session::context::py_str)
+    source.get("name").map_or_else(String::new, sylvia_domain::json_read::python_text)
 }
 
 /// `loader_mechanic_names(self, provider_input)`: the session ledger's mechanic names when
@@ -177,9 +177,8 @@ pub fn read_loader_mechanic(
         if let Some(contract) = argument_contract(&schema)? {
             if let Some(selected) = selected_schema(&schema, &contract, &value)? {
                 let compact = compact_arguments(&selected).map_err(|error| domain(&error))?;
-                let earlier = result
-                    .get("definition")
-                    .map_or_else(String::new, crate::provider_session::context::py_str);
+                let earlier =
+                    result.get("definition").map_or_else(String::new, sylvia_domain::json_read::python_text);
                 let canonical = contract.canonical(&value).unwrap_or("None");
                 result.insert(
                     "definition".into(),

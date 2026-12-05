@@ -7,7 +7,7 @@
 //! `tests/tool_projection_vectors.rs` proves the projection against Python.
 
 use crate::argument_contracts::{
-    argument_contract, arguments_tool, envelope_schema, py_str, value_error, CONTRACT_KEY,
+    argument_contract, arguments_tool, envelope_schema, python_text, value_error, CONTRACT_KEY,
 };
 use crate::stateless_mcp::{ModelMechanicsTool, ModelToolBehavior};
 use indexmap::IndexMap;
@@ -89,7 +89,7 @@ pub fn tool_description(tool: &ModelMechanicsTool) -> String {
             _ => {
                 let readable_name = tool.name.replace('_', " ");
                 let required_names = match tool.input_schema.get("required") {
-                    Some(Json::Array(items)) => items.iter().map(py_str).collect::<Vec<_>>().join(", "),
+                    Some(Json::Array(items)) => items.iter().map(python_text).collect::<Vec<_>>().join(", "),
                     _ => String::new(),
                 };
                 let requirement = if required_names.is_empty() {

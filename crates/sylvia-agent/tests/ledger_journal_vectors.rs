@@ -4,6 +4,8 @@
 //! `reopen` session's journals rebuilt after an owner restart among them, and hand-made saved
 //! records.
 
+mod intended;
+
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -155,8 +157,11 @@ fn check(group: &str, minimum: usize) {
             Some(raised) => json!({ "raised": raised }),
             None => json!({ "result": case["result"] }),
         };
-        assert_same_json(&found, &expected, format!("{group} #{index} {function}"));
+        let label = format!("{group} #{index} {function}");
+        let expected = intended::expected(&format!("ledger_journal/{group}"), &label, &found, &expected);
+        assert_same_json(&found, &expected, label);
     }
+    intended::assert_all_met(&format!("ledger_journal/{group}"));
 }
 
 #[test]

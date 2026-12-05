@@ -17,10 +17,13 @@ fn owner_json_matches_python() {
     for (index, case) in cases.iter().enumerate() {
         let got = sylvia_owner::owner_json::json_value(&case["value"]);
         // Results that are a string or a mapping were iterated as a list; only a list is one now
-        // (#628; differences.md VO1), so they are the owner's internal fault.
+        // (#628; differences.md VO1), so they are the owner's internal fault. Likewise a journal's
+        // `entries` or a native record's `records` that is text, `0` or `false` (#16, #18, #19,
+        // #26): Python counted them; sylvia-agent reads a list (differences.md VA1).
         let intended = serde_json::json!({"class": "TypeError"});
-        let error = if [3, 4].contains(&index) { Some(&intended) } else { case.get("error") };
-        let ok_value = if [3, 4].contains(&index) { None } else { case.get("ok") };
+        let changed = [3, 4, 16, 18, 19, 26].contains(&index);
+        let error = if changed { Some(&intended) } else { case.get("error") };
+        let ok_value = if changed { None } else { case.get("ok") };
         let ok = match (&got, ok_value, error) {
             // As text: `serde_json`'s equality ignores key order, which Python's projection fixes.
             (Ok(value), Some(want), None) => {

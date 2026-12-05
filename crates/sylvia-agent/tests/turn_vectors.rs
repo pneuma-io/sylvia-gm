@@ -28,6 +28,9 @@ async fn turn_setup_matches_python() {
     for (index, case) in replay::cases(include_str!("vectors/turn_setup_vectors.json")).iter().enumerate() {
         let phase = case["phase"].as_str().unwrap();
         let name = format!("{index} {phase} ({})", case["variant"].as_str().unwrap_or("recorded"));
+        if replay::not_replayed(&name) {
+            continue;
+        }
         let events = case["events"].as_array().unwrap();
         let owner = Arc::new(Recorded::new(events));
         let ids = uuids(events);

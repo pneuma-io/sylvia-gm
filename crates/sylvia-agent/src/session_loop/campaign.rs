@@ -39,8 +39,8 @@ use sylvia_domain::authority::{
     CanonicalEvent, CanonicalReplay, ManualRetryResult, MechanicsExecutionReceipt, NarrationInterruption,
     ProseChannel, RetryNarrationInput, WriterRole,
 };
+use sylvia_domain::json_read::python_text;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
-use sylvia_domain::pyops::py_str;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
 use sylvia_provider::BoxFuture;
 
@@ -121,12 +121,12 @@ impl ActiveRun {
         let items = std::mem::take(&mut provisional.items);
         let mut completed = Vec::new();
         for projection in items {
-            let text = projection.get("text").map_or_else(String::new, py_str);
+            let text = projection.get("text").map_or_else(String::new, python_text);
             if text.is_empty() {
                 continue;
             }
             provisional.segment_ordinal += 1;
-            let raw_kind = projection.get("kind").map_or_else(|| "None".to_owned(), py_str);
+            let raw_kind = projection.get("kind").map_or_else(|| "None".to_owned(), python_text);
             let kind = SessionMessageKind::parse(&raw_kind).ok_or_else(|| {
                 CodedError::new("internal_error", format!("'{raw_kind}' is not a valid SessionMessageKind"))
                     .with_error_type("ValueError")
@@ -383,7 +383,7 @@ impl ActiveRun {
         let used: usize = provisional
             .items
             .iter()
-            .map(|item| item.get("text").map_or_else(String::new, py_str).chars().count())
+            .map(|item| item.get("text").map_or_else(String::new, python_text).chars().count())
             .sum();
         if used + text.chars().count() > MAX_PROVISIONAL_SESSION_CHARS {
             return Err(rejected("Agent session provisional output is too large"));
@@ -391,7 +391,7 @@ impl ActiveRun {
         let kind_value = kind.as_str();
         if let Some(current) = provisional.items.last_mut() {
             if current.get("kind").and_then(Json::as_str) == Some(kind_value) {
-                let joined = current.get("text").map_or_else(String::new, py_str) + text;
+                let joined = current.get("text").map_or_else(String::new, python_text) + text;
                 current.insert("text".into(), joined.into());
                 return Ok(());
             }
@@ -408,7 +408,10 @@ impl ActiveRun {
 
     /// `provisional_kind()`: the kind of the latest provisional segment.
     fn provisional_kind(&self) -> Option<String> {
-        self.provisional().items.last().map(|item| item.get("kind").map_or_else(|| "None".to_owned(), py_str))
+        self.provisional()
+            .items
+            .last()
+            .map(|item| item.get("kind").map_or_else(|| "None".to_owned(), python_text))
     }
 }
 
@@ -590,7 +593,7 @@ impl CampaignSessionLoop {
             (Some(attempt_id), _) => attempt_id,
             // `str(basis.accepted.content["attempt_id"])`.
             (None, Some(accepted)) => {
-                py_str(accepted.content().get("attempt_id").ok_or_else(|| key_error("attempt_id"))?)
+                python_text(accepted.content().get("attempt_id").ok_or_else(|| key_error("attempt_id"))?)
             }
             (None, None) => return Ok(None),
         };

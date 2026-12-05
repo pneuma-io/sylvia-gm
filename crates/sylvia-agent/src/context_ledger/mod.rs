@@ -26,7 +26,7 @@ use serde_json::Value as Json;
 use std::sync::OnceLock;
 use sylvia_base::pyjson;
 use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
-use sylvia_domain::pyops::py_truthy;
+use sylvia_domain::json_read::is_true;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::model_facts::claude_model_facts;
 
@@ -294,7 +294,7 @@ fn ledger_tag_error(message: &str) -> CodedError {
 }
 
 fn tagged_stable(message: &Tagged) -> bool {
-    message.tag_of(STABLE_KEY).is_some_and(py_truthy)
+    is_true(message.tag_of(STABLE_KEY))
 }
 
 fn is_system(message: &Tagged) -> bool {
@@ -329,20 +329,16 @@ fn get(value: &JsonMap, key: &str) -> Json {
     value.get(key).cloned().unwrap_or(Json::Null)
 }
 
-/// `len(value or ())`: a falsy value counts nothing; a list, mapping or string counts its items,
-/// keys or characters; a non-zero number or `true` has no length, Python's `TypeError`, which
-/// the owner does not catch.
+/// The count of a list or mapping; absent (`null`) counts nothing. Any other value is a damaged
+/// record, the owner's internal fault (`differences.md` VA1).
 fn length_or_empty(value: &Json) -> CodedResult<usize> {
-    if !py_truthy(value) {
-        return Ok(0);
-    }
     match value {
+        Json::Null => Ok(0),
         Json::Array(items) => Ok(items.len()),
         Json::Object(map) => Ok(map.len()),
-        Json::String(text) => Ok(pystr::len(text)),
         other => Err(CodedError::new(
             "internal_error",
-            format!("object of type '{}' has no len()", sylvia_domain::pyops::py_type_name(other)),
+            format!("JSON {} has no length", sylvia_domain::json_read::json_type(other)),
         )
         .with_error_type("TypeError")),
     }

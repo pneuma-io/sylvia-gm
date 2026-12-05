@@ -34,7 +34,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{CampaignDisplaySnapshot, TurnStatus};
-use sylvia_domain::pyops::{py_str, py_truthy};
+use sylvia_domain::json_read::{is_set, python_text};
 use sylvia_provider::factory::PORT_PENDING;
 
 /// `_KNOWLEDGE_SEARCH_TOOL_NAME`.
@@ -140,7 +140,7 @@ pub fn model_input_schema(
     // `{str(name) for name in raw_required if str(name) in properties}` when it is a sequence.
     let mut required: BTreeSet<String> = match projected.get("required") {
         Some(Json::Array(names)) => {
-            names.iter().map(py_str).filter(|name| properties.contains_key(name)).collect()
+            names.iter().map(python_text).filter(|name| properties.contains_key(name)).collect()
         }
         _ => BTreeSet::new(),
     };
@@ -302,14 +302,17 @@ pub fn campaign_file_update_schema(options: &JsonMap) -> CodedResult<JsonMap> {
 /// what can be chosen now travels in the callable record.
 pub fn fixed_campaign_file_schema(options: &JsonMap) -> CodedResult<JsonMap> {
     let mut stable = options.clone();
-    // `[*options.get("operations", ()), ...]`: any iterable; the schema checks the items.
+    // The options list their operations; the schema checks the items.
     let mut operations: Vec<Json> = match options.get("operations") {
         None => Vec::new(),
-        Some(value) => sylvia_domain::pyops::py_iter(value).map_err(|error| {
-            error.rejection().unwrap_or_else(|| {
-                CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
-            })
-        })?,
+        Some(Json::Array(items)) => items.clone(),
+        Some(other) => {
+            return Err(CodedError::new(
+                "internal_error",
+                format!("JSON {} is not a list", sylvia_domain::json_read::json_type(other)),
+            )
+            .with_error_type("TypeError"))
+        }
     };
     operations.extend([Json::from("update_plan_progress"), Json::from("reveal_secret")]);
     stable.insert("operations".into(), Json::Array(operations));
@@ -483,7 +486,7 @@ pub(crate) async fn server_list_tools_fixed(
     projected.push(reference_tool("reference_read", &sources, "context.read"));
     if let Some(session_id) = session_id {
         let options = owner.campaign_narrative_options(session_id).await?;
-        if options.get("operations").is_some_and(py_truthy) {
+        if options.get("operations").is_some_and(is_set) {
             let schema = if fixed {
                 fixed_campaign_file_schema(&options)?
             } else {

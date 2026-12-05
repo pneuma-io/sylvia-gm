@@ -59,6 +59,52 @@ pub fn list(value: &Json) -> DomainResult<&[Json]> {
     }
 }
 
+/// The text Sylvia has always shown or hashed for a value: text as written, anything else in
+/// Python's notation (`None`, `True`, `1.5`, `['a']`). It is kept, not refused, where that text is
+/// itself the contract: what the model reads, and what the context ledger hashes and measures
+/// (`differences.md` VA2). Reading an identity or a key uses [`text`] instead.
+pub fn python_text(value: &Json) -> String {
+    match value {
+        Json::String(text) => text.clone(),
+        other => sylvia_base::pystr::repr_json(other),
+    }
+}
+
+/// Whether two values are the same data: JSON equality, except that numbers compare by value, so
+/// `10` and `10.0` are the same number (Sylvia's own records hold a whole number either way). A
+/// boolean is never a number (`true` is not `1`). Used where Sylvia compares a value with another
+/// copy of it, such as what the model already holds against the current state (VA4).
+pub fn same_value(a: &Json, b: &Json) -> bool {
+    match (a, b) {
+        (Json::Number(x), Json::Number(y)) => match (x.as_i64(), y.as_i64(), x.as_u64(), y.as_u64()) {
+            (Some(x), Some(y), _, _) => x == y,
+            (_, _, Some(x), Some(y)) => x == y,
+            _ => match (x.as_f64(), y.as_f64()) {
+                (Some(p), Some(q)) => number_eq(x, p, y, q),
+                _ => false,
+            },
+        },
+        (Json::Array(x), Json::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same_value(p, q))
+        }
+        (Json::Object(x), Json::Object(y)) => {
+            x.len() == y.len()
+                && x.iter().all(|(key, value)| y.get(key).is_some_and(|other| same_value(value, other)))
+        }
+        _ => a == b,
+    }
+}
+
+/// An integer and a float are the same number only when the float is exactly that integer.
+fn number_eq(x: &serde_json::Number, p: f64, y: &serde_json::Number, q: f64) -> bool {
+    let integer = |n: &serde_json::Number| n.as_i64().map(i128::from).or_else(|| n.as_u64().map(i128::from));
+    match (integer(x), integer(y)) {
+        (Some(i), None) => q.fract() == 0.0 && q.abs() < 2f64.powi(100) && q as i128 == i,
+        (None, Some(i)) => p.fract() == 0.0 && p.abs() < 2f64.powi(100) && p as i128 == i,
+        _ => p == q,
+    }
+}
+
 /// Whether `value` is a JSON object whose members are exactly `names` (in any order).
 pub fn has_exact_keys(value: &Json, names: &[&str]) -> bool {
     matches!(value, Json::Object(map)
@@ -68,6 +114,18 @@ pub fn has_exact_keys(value: &Json, names: &[&str]) -> bool {
 /// Whether a flag is set: only `true` sets it; absent, `null` and `false` do not.
 pub fn is_true(value: Option<&Json>) -> bool {
     value == Some(&Json::Bool(true))
+}
+
+/// Whether a value is set: anything but `null`, `false`, empty text, an empty list or an empty
+/// mapping. Unlike Python's truthiness, a number is always set, `0` included (VA3).
+pub fn is_set(value: &Json) -> bool {
+    match value {
+        Json::Null | Json::Bool(false) => false,
+        Json::String(text) => !text.is_empty(),
+        Json::Array(items) => !items.is_empty(),
+        Json::Object(map) => !map.is_empty(),
+        _ => true,
+    }
 }
 
 /// Whether a list or mapping has members (Python's truthiness, for containers only).
@@ -115,5 +173,16 @@ mod tests {
         assert!(!is_true(Some(&json!(1))) && !is_true(Some(&json!("yes"))) && !is_true(None));
         assert!(has_items(&json!([0])) && has_items(&json!({"a": null})));
         assert!(!has_items(&json!([])) && !has_items(&json!("text")) && !has_items(&json!(1)));
+        assert!(same_value(&json!({"hp": 10, "x": [1.5]}), &json!({"x": [1.5], "hp": 10.0})));
+        assert!(!same_value(&json!(true), &json!(1)) && !same_value(&json!(1), &json!(1.5)));
+        assert!(same_value(&json!(9007199254740992_i64), &json!(9007199254740992.0)));
+        assert!(!same_value(&json!(9007199254740993_i64), &json!(9007199254740992.0)));
+        assert!(is_set(&json!(0)) && is_set(&json!("x")) && is_set(&json!([0])));
+        assert!(
+            !is_set(&json!(null)) && !is_set(&json!(false)) && !is_set(&json!("")) && !is_set(&json!({}))
+        );
+        assert_eq!(python_text(&json!("x")), "x");
+        assert_eq!(python_text(&json!(null)), "None");
+        assert_eq!(python_text(&json!([1, true, 1.5])), "[1, True, 1.5]");
     }
 }

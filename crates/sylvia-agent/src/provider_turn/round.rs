@@ -7,7 +7,7 @@
 
 use super::decisions as d;
 use super::state::{ProviderTurnState, ToolCallAssembly};
-use crate::provider_session::context::{py_str, ProviderSessionAdapter, SessionProviderInput};
+use crate::provider_session::context::{ProviderSessionAdapter, SessionProviderInput};
 use crate::provider_session::control_texts::engine_turn_control_message;
 use crate::provider_session::tagged::Tagged;
 use crate::provider_session::tools::{provider_tools, ToolAliases, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
@@ -15,6 +15,7 @@ use crate::stateless_mcp::{action_sequence_model_tools, ModelMechanicsTool};
 use indexmap::{IndexMap, IndexSet};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{ModelDecisionOwner, ModelToolBehavior, WriterRole};
+use sylvia_domain::json_read::python_text;
 
 fn coded(code: &str, message: &str) -> CodedError {
     CodedError::new(code, message).with_error_type("CommandRejected")
@@ -377,7 +378,7 @@ fn replace_fresh_state(messages: &mut [Tagged], refreshed: Tagged) {
         owned
             && message
                 .get("content")
-                .map_or_else(String::new, py_str)
+                .map_or_else(String::new, python_text)
                 .starts_with("SYLVIA_GM_FRESH_CAMPAIGN_STATE ")
     });
     if let Some(index) = found {
@@ -485,7 +486,7 @@ pub async fn stream_provider_round(
         .await?;
     while let Some(chunk) = stream.next().await? {
         if let Some(reason) = &chunk.finish_reason {
-            let reason = reason.as_text().map_or_else(|| py_str(&reason.to_json()), str::to_owned);
+            let reason = reason.as_text().map_or_else(|| python_text(&reason.to_json()), str::to_owned);
             state.locals.round_finish_reason.set(Some(reason));
         }
         if let Some(metadata) = &chunk.chat_completion_metadata {

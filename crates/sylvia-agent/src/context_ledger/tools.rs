@@ -13,7 +13,7 @@ use std::collections::{BTreeSet, HashMap};
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::DomainResult;
-use sylvia_domain::pyops::{py_eq, py_iter, py_str};
+use sylvia_domain::json_read::same_value;
 
 /// `_prefix_fingerprint(stable)`: the stable prefix's roles and contents.
 pub fn prefix_fingerprint(stable: &[JsonMap]) -> String {
@@ -80,7 +80,9 @@ pub fn merged_tool_list(sent: &[JsonMap], offered: Option<&[JsonMap]>) -> Merged
                 merged.push(tool.clone());
                 added.push(tool.clone());
             }
-            Some(&index) if !py_eq(&Json::Object(merged[index].clone()), &Json::Object(tool.clone())) => {
+            Some(&index)
+                if !same_value(&Json::Object(merged[index].clone()), &Json::Object(tool.clone())) =>
+            {
                 merged[index] = tool.clone();
                 replaced.push(tool.clone());
             }
@@ -128,7 +130,7 @@ pub fn saved_tool_list(records: &[Json], context_owner: Option<&Json>) -> Vec<Js
             continue;
         }
         if let Some(owner) = context_owner {
-            if !py_eq(record.get("context_owner").unwrap_or(&Json::Null), owner) {
+            if !same_value(record.get("context_owner").unwrap_or(&Json::Null), owner) {
                 continue;
             }
         }
@@ -215,8 +217,9 @@ pub fn surfaced(entries: &[JsonMap]) -> DomainResult<BTreeSet<String>> {
         if entry.get("c").and_then(Json::as_str) != Some(TOOL_CHANGE_CLASS) {
             continue;
         }
-        if let Some(listed) = entry.get("n").filter(|value| sylvia_domain::pyops::py_truthy(value)) {
-            names.extend(py_iter(listed)?.iter().map(py_str));
+        // The journal lists tool names as text; anything else names no tool.
+        if let Some(Json::Array(listed)) = entry.get("n") {
+            names.extend(listed.iter().filter_map(Json::as_str).map(str::to_owned));
         }
     }
     Ok(names)

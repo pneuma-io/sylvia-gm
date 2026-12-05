@@ -26,7 +26,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_app::builder_prompts::{build_builder_system_prompt, AvailableOptions};
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{CodedError, Json, JsonMap};
-use sylvia_domain::pyops::{py_eq, py_truthy};
+use sylvia_domain::json_read::is_set;
 use sylvia_provider::error::{ErrorKind, ProviderError};
 use sylvia_provider::provider::{Provider, ProviderRequest};
 use sylvia_provider::tool_delta::parse_tool_call_delta;
@@ -105,7 +105,7 @@ fn plain_in(value: Option<&Json>, names: &[&str]) -> Result<bool, CodedError> {
     match value {
         Some(Json::Array(_)) => Err(type_error("unhashable type: 'list'".into())),
         Some(Json::Object(_)) => Err(type_error("unhashable type: 'dict'".into())),
-        Some(value) => Ok(names.iter().any(|name| py_eq(value, &Json::from(*name)))),
+        Some(value) => Ok(names.iter().any(|name| value == &Json::from(*name))),
         None => Ok(false),
     }
 }
@@ -149,8 +149,7 @@ impl BuilderLoopGuard {
         };
         let (Json::Object(arguments), Json::Object(result)) = (&arguments, result) else { return Ok(()) };
         let action = arguments.get("action");
-        if name == "inspect_builder_references" && action.is_some_and(|a| py_eq(a, &Json::from("read_many")))
-        {
+        if name == "inspect_builder_references" && action.is_some_and(|a| a.as_str() == Some("read_many")) {
             if let (Some(Json::Array(pages)), Some(Json::Array(results))) =
                 (arguments.get("pages"), result.get("pages"))
             {
@@ -373,7 +372,7 @@ fn compact(value: &Json) -> String {
 }
 
 fn or_empty(value: &Json, empty: Json) -> Json {
-    if py_truthy(value) {
+    if is_set(value) {
         value.clone()
     } else {
         empty
@@ -407,7 +406,7 @@ fn basename(path: &str) -> &str {
 fn value_truthy(value: &PyValue) -> bool {
     match value {
         PyValue::Text(text) => !text.is_empty(),
-        PyValue::Other(value) => py_truthy(value),
+        PyValue::Other(value) => is_set(value),
     }
 }
 
@@ -713,10 +712,10 @@ impl AgentRunner {
             let kind = if widget_id.is_array() { "list" } else { "dict" };
             return Err(type_error(format!("unhashable type: '{kind}'")));
         }
-        let position = self.pending_widget.iter().position(|(key, _)| py_eq(key, widget_id));
+        let position = self.pending_widget.iter().position(|(key, _)| key == widget_id);
         let tool_call_id = match position {
             Some(index) => self.pending_widget.remove(index).1,
-            None => Json::from(format!("call_{}", sylvia_domain::pyops::py_str(widget_id))),
+            None => Json::from(format!("call_{}", sylvia_domain::json_read::python_text(widget_id))),
         };
         let mut content = JsonMap::new();
         content.insert("success".into(), Json::Bool(true));
@@ -730,7 +729,7 @@ impl AgentRunner {
         let mut history = self.lock();
         let found = history.iter().rposition(|message| {
             message.get("role") == Some(&Json::from("tool"))
-                && message.get("tool_call_id").is_some_and(|id| py_eq(id, &tool_call_id))
+                && message.get("tool_call_id").is_some_and(|id| id == &tool_call_id)
         });
         match found {
             Some(index) => history[index] = real,
@@ -755,14 +754,14 @@ impl AgentRunner {
             };
             let widget_id = entry.get("id").cloned().unwrap_or(Json::from(""));
             let answer = entry.get("value").cloned().unwrap_or(Json::from(""));
-            if !py_truthy(&widget_id) {
+            if !is_set(&widget_id) {
                 continue;
             }
             self.replace_single_widget(&widget_id, &answer)?;
             summaries.push(format!(
                 "{}='{}'",
-                sylvia_domain::pyops::py_str(&widget_id),
-                sylvia_domain::pyops::py_str(&answer)
+                sylvia_domain::json_read::python_text(&widget_id),
+                sylvia_domain::json_read::python_text(&answer)
             ));
         }
         if summaries.is_empty() {
@@ -1013,7 +1012,7 @@ impl AgentRunner {
                 round_results.push(Json::Object(result.clone()));
                 tool_calls_made.push(name.clone());
                 let content = pyjson::dumps(&Json::Object(result.clone()), Dump::DEFAULT);
-                let widget = result.get("widget").filter(|widget| py_truthy(widget));
+                let widget = result.get("widget").filter(|widget| is_set(widget));
                 if name == "ask_question" {
                     if let Some(widget) = widget {
                         let widget_id = match widget {
@@ -1040,12 +1039,12 @@ impl AgentRunner {
                                 ))
                             }
                         };
-                        if py_truthy(&widget_id) {
+                        if is_set(&widget_id) {
                             if matches!(widget_id, Json::Array(_) | Json::Object(_)) {
                                 let kind = if widget_id.is_array() { "list" } else { "dict" };
                                 return Err(type_error(format!("unhashable type: '{kind}'")).into());
                             }
-                            match self.pending_widget.iter_mut().find(|(key, _)| py_eq(key, &widget_id)) {
+                            match self.pending_widget.iter_mut().find(|(key, _)| key == &widget_id) {
                                 Some(slot) => slot.1 = call_id.clone(),
                                 None => self.pending_widget.push((widget_id, call_id.clone())),
                             }

@@ -159,7 +159,7 @@ impl ProviderSessionAdapter {
         let name = |tool: &JsonMap| -> String {
             tool.get("function")
                 .and_then(|function| function.get("name"))
-                .map_or_else(String::new, super::context::py_str)
+                .map_or_else(String::new, sylvia_domain::json_read::python_text)
         };
         if let Some(core) = core {
             let mechanics: BTreeSet<&String> = aliases

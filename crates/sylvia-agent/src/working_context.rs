@@ -1588,7 +1588,7 @@ pub async fn compact_saved_messages(
                 let id = write.payload.get("checkpoint_id").ok_or_else(|| {
                     CodedError::new("internal_error", "'checkpoint_id'").with_error_type("KeyError")
                 })?;
-                let message_id = format!("context-{}", sylvia_domain::pyops::py_str(id));
+                let message_id = format!("context-{}", sylvia_domain::json_read::python_text(id));
                 events.emit(ProviderEvent::Evidence { message_id, payload: write.payload.clone() }).await?;
                 let _ = write.accepted.send(());
             }
@@ -1601,7 +1601,7 @@ pub async fn compact_saved_messages(
                     let id = write.payload.get("checkpoint_id").ok_or_else(|| {
                         CodedError::new("internal_error", "'checkpoint_id'").with_error_type("KeyError")
                     })?;
-                    let message_id = format!("context-{}", sylvia_domain::pyops::py_str(id));
+                    let message_id = format!("context-{}", sylvia_domain::json_read::python_text(id));
                     events.emit(ProviderEvent::Evidence { message_id, payload: write.payload.clone() }).await?;
                     let _ = write.accepted.send(());
                 }

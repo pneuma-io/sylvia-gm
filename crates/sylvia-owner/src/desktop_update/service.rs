@@ -1,11 +1,12 @@
 //! `application/desktop_update/service.py`: the owner's lazy boundary for the desktop's fixed
 //! updater operations.
 //!
-//! The 0.4.1 build pins no public key and supports only `windows-x86_64`, so every action but
-//! `state` is refused (`trust_not_configured` or `unsupported_target`) and `state` returns the
-//! `unavailable` view. That is the shipped behaviour and the `desktop-update` session checks
-//! it. The paths behind a pinned key are reached only through [`DesktopUpdateService::with_trust`],
-//! which the vector tests use the way Python's tests patch `PUBLIC_KEYS`.
+//! From 0.4.2 a build trusts the release keys of its compiled-in trust list ([`public_keys`],
+//! #615) and supports only `windows-x86_64`. A build whose list is empty refuses every action but
+//! `state` (`trust_not_configured` or `unsupported_target`) and `state` returns the `unavailable`
+//! view, as 0.4.1 did; the `desktop-update` session checks that. Tests reach the keyed paths with
+//! their own keys through [`DesktopUpdateService::with_trust`], the way Python's tests patch
+//! `PUBLIC_KEYS`.
 
 use super::controller::{Setup, UpdateController, SOURCE};
 use super::launch::Installation;
@@ -19,11 +20,50 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
-/// `PUBLIC_KEYS`: the release bootstrap pins approved public keys here. Trust or private keys
-/// are never loaded from IPC, the environment, downloaded metadata or a chosen file. Empty in
-/// this build.
+/// The trust list this build compiles in: `crates/sylvia-owner/trusted-update-keys.json`, which
+/// `cargo xtask update-key` and the release checks also read (docs/operations/update-signing-key.md).
+pub const TRUSTED_KEYS: &str = include_str!("../../trusted-update-keys.json");
+
+/// `PUBLIC_KEYS`: the approved release public keys, from the trust list compiled into this
+/// build ([`TRUSTED_KEYS`]). Trust or private keys are never loaded from IPC, the environment,
+/// downloaded metadata or a chosen file.
 pub fn public_keys() -> BTreeMap<String, [u8; 32]> {
-    BTreeMap::new()
+    trusted_keys(TRUSTED_KEYS).unwrap_or_default()
+}
+
+/// The keys of a trust list: `{"format_version": 1, "keys": [{"key_id", "public_key",
+/// "added_in"}]}`, each key 64 lowercase hex digits under its derived id (`sylvia-update-` and
+/// the first 16 hex digits of the key's SHA-256). Anything else is no trust at all (`None`), so
+/// a damaged list can never widen trust; the release checks refuse to build with one.
+pub fn trusted_keys(text: &str) -> Option<BTreeMap<String, [u8; 32]>> {
+    use sha2::Digest;
+    let Ok(Json::Object(list)) = serde_json::from_str::<Json>(text) else {
+        return None;
+    };
+    if list.len() != 2 || list.get("format_version") != Some(&Json::from(1)) {
+        return None;
+    }
+    let mut keys = BTreeMap::new();
+    for row in list.get("keys")?.as_array()? {
+        let row = row.as_object()?;
+        let (Some(Json::String(id)), Some(Json::String(public)), Some(Json::String(_))) =
+            (row.get("key_id"), row.get("public_key"), row.get("added_in"))
+        else {
+            return None;
+        };
+        if row.len() != 3
+            || public.len() != 64
+            || !public.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return None;
+        }
+        let key: [u8; 32] = hex::decode(public).ok()?.try_into().ok()?;
+        let derived = format!("sylvia-update-{}", &hex::encode(sha2::Sha256::digest(key))[..16]);
+        if *id != derived || keys.insert(id.clone(), key).is_some() {
+            return None;
+        }
+    }
+    Some(keys)
 }
 
 /// Makes the transport a restored controller uses (Python constructs `HttpsTransport()`).

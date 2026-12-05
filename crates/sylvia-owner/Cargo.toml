@@ -141,6 +141,9 @@ windows-sys = { workspace = true, features = ["Win32_System_Threading", "Win32_S
 rustix.workspace = true
 
 [dev-dependencies]
+# Signed test releases for the end-to-end update test (#615), with keys made inside the test.
+# Maintainer tooling: never a normal dependency (check.sh refuses a shipped graph with it).
+sylvia-update-signing.workspace = true
 # `download::Trust::Only` for the transport tests' own certificate authority.
 sylvia-provider = { workspace = true, features = ["test-trust"] }
 flate2.workspace = true
