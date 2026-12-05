@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "52f0fccdc95a0d12572accccc80c08f692ca565d2a8849b8d095119b79d61564",
+  "content_sha256": "859767836ab85747d04a86a6f7baeef4e696f8e24f6192cbb5c96762df010da0",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12050,
+      "bytes": 12109,
       "path": "content/content-declarations.json",
-      "sha256": "2421cf64a84d7d9832008e21cdbb5b00ebdb3a63892f5bcda16d4f3fa8bf8215"
+      "sha256": "d3de2362579e9b90bf62a2289a4d4f8e05888c80ff0f5af85c08d38103d9d5a8"
     },
     {
       "bytes": 122286,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14602383,
+      "bytes": 14617598,
       "path": "runtime/ruleset.yaml",
-      "sha256": "3f43d6eb828d67ba2bda6e8104432221770e985ee030e13d3fc80be1d49140ad"
+      "sha256": "2d39989d76159c238eebc06d5d059b676318fbf8dc77e4e6720674ec5e995688"
     },
     {
       "bytes": 59661,
@@ -52667,6 +52667,82 @@
         {
           "equals": "resume",
           "key": "state.pending_srd_movement.stage",
+          "namespace": "sylvia.srd-lite.bg3"
+        }
+      ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.spells",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "target_state": {
+            "description": "The creature that owes the forced retreat.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [
+          "target_state"
+        ],
+        "type": "object"
+      },
+      "name": "begin_srd_reaction_retreat",
+      "state_predicates": [
+        {
+          "equals": "owed",
+          "key": "state.reaction_retreat.stage",
+          "namespace": "sylvia.srd-lite.bg3"
+        }
+      ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.spells",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "route_ended": {
+            "description": "True when the safest route away ends before the creature's Speed runs out.",
+            "type": "boolean"
+          },
+          "target_state": {
+            "description": "The creature ending its forced retreat.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [
+          "target_state"
+        ],
+        "type": "object"
+      },
+      "name": "finish_srd_reaction_retreat",
+      "state_predicates": [
+        {
+          "equals": "moving",
+          "key": "state.reaction_retreat.stage",
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],

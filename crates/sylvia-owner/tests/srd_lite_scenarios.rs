@@ -145,6 +145,10 @@ fn trace(directory: &Path) -> Vec<String> {
             "SCENE geometry={} zones={}",
             state["spatial_scene"]["geometry"], state["spatial_scene"]["zones"]
         ));
+        lines.push(format!("RETREAT {}", state["reaction_retreat"]));
+        for body in state["spatial_scene"]["entities"].as_array().into_iter().flatten() {
+            lines.push(format!("BODY {} at {}", body["id"], body["position"]));
+        }
     }
     if let Ok(entities) = connection.query_row(
         "SELECT value_json FROM campaign_state WHERE state_key = 'entities'",
@@ -154,8 +158,11 @@ fn trace(directory: &Path) -> Vec<String> {
         let entities: J = serde_json::from_str(&entities).unwrap_or(J::Null);
         for (id, entity) in entities.as_object().into_iter().flatten() {
             lines.push(format!(
-                "ENTITY {id} saves={} type={}",
-                entity["saving_throw_modifiers"], entity["creature_type"]
+                "ENTITY {id} saves={} type={} hp={} reaction={}",
+                entity["saving_throw_modifiers"],
+                entity["creature_type"],
+                entity["hp"],
+                entity["reaction_available"]
             ));
         }
     }
@@ -466,5 +473,282 @@ fn a_wall_without_its_volume_is_refused_before_initiative() {
         }]
     });
     let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The companion bard casts Dissonant Whispers at a wolf `distance` ft away. `rolls` follow the
+/// two initiative rolls; `after` follows the cast's completion.
+fn whispers_cast() -> Vec<J> {
+    vec![
+        tool(
+            "begin_srd_spell_action",
+            json!({
+            "spell": "dissonant_whispers", "caster": "neri", "caster_state": "neri",
+            "slot_resource": "spell_slot_1", "verbal_component_available": true, "target": "wolf-1"}),
+        ),
+        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+    ]
+}
+
+fn whispers_fight(id: &str, wolf: J, distance: f64, rolls: Vec<J>, after: Vec<J>, expect: J) -> JsonMap {
+    whispers_fight_after(id, wolf, distance, vec![], rolls, after, expect)
+}
+
+/// `whispers_fight` with `before` the cast.
+fn whispers_fight_after(
+    id: &str,
+    wolf: J,
+    distance: f64,
+    before: Vec<J>,
+    rolls: Vec<J>,
+    after: Vec<J>,
+    expect: J,
+) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let mut replies = vec![
+        wolf,
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [distance, 0.0, 0.0], "beast")])]}),
+        ),
+    ];
+    replies.extend(before);
+    replies.extend(whispers_cast());
+    replies.extend(after);
+    replies.push(json!({"kind": "narration", "text": "The whispers find the wolf."}));
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id,
+        "description": "The companion bard casts Dissonant Whispers at a wolf, which fails its save.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I whisper the wolf's doom at it.", "replies": replies,
+                   "expect": expect}]
+    }))
+}
+
+/// The wolf's failed Wisdom save (3 + 1) and the 3d6 Psychic damage.
+fn failed_save(damage: [i64; 3]) -> Vec<J> {
+    let mut rolls = vec![json!({"sides": 20, "value": 3})];
+    rolls.extend(damage.iter().map(|value| json!({"sides": 6, "value": value})));
+    rolls
+}
+
+fn retreat(id: &str) -> J {
+    tool(id, json!({"target_state": "wolf-1"}))
+}
+
+fn wolf_moves_to(x: f64) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [x, 0, 0]}))
+}
+
+fn ends_the_fight() -> J {
+    tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"}))
+}
+
+/// `actor` records `toward` as hostile, so it can make Opportunity Attacks against it.
+fn hostile(actor: &str, toward: &str) -> J {
+    tool(
+        "record_srd_creature_relationship",
+        json!({"actor_state": actor, "toward_state": toward, "attitude": "hostile"}),
+    )
+}
+
+const LASTING: &str = "sylvia.srd-lite.bg3.state";
+const ENTITIES: &str = "sylvia.srd-lite.bg3.entities";
+
+/// #326: a failed Dissonant Whispers save spends the target's Reaction, and it moves as far from
+/// the caster as its Speed allows (SRD 5.2.1). Before 0.3.30 the wolf took the damage and stayed
+/// beside the bard. Now the failed save owes a retreat: the GM starts it, moves the wolf with the
+/// ordinary scene movement (so Opportunity Attacks apply), and finishes it; the bard's turn then
+/// resumes (here, to end the fight).
+#[test]
+fn dissonant_whispers_makes_the_target_flee_with_its_reaction() {
+    let result = whispers_fight(
+        "whispers-flee",
+        wolf(),
+        10.0,
+        failed_save([2, 3, 4]),
+        vec![
+            retreat("begin_srd_reaction_retreat"),
+            wolf_moves_to(50.0),
+            retreat("finish_srd_reaction_retreat"),
+            ends_the_fight(),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "tool_results", "path": [6, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 2},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "last_reaction"], "equals": "dissonant_whispers_retreat"},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [50.0, 0.0, 0.0]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #326: the owed retreat comes first. Ending the bard's turn before it is refused, and the
+/// retreat can't stop short while the wolf has Speed left and a route away; each refusal says
+/// what is missing.
+#[test]
+fn the_owed_retreat_comes_before_the_turn_goes_on() {
+    let result = whispers_fight(
+        "whispers-retreat-first",
+        wolf(),
+        10.0,
+        failed_save([2, 3, 4]),
+        vec![
+            tool("end_combat_turn", json!({})),
+            retreat("begin_srd_reaction_retreat"),
+            wolf_moves_to(30.0),
+            retreat("finish_srd_reaction_retreat"),
+            wolf_moves_to(50.0),
+            retreat("finish_srd_reaction_retreat"),
+            ends_the_fight(),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "tool_results", "path": [4, "result", "reason"],
+             "equals": "Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then \
+                        finish_srd_reaction_retreat) before ending the turn."},
+            {"subject": "tool_results", "path": [7, "result", "reason"],
+             "equals": "The retreating creature must move its full Speed away from the caster, and it has \
+                        movement left. If the safest route away ends sooner, pass route_ended true."},
+            {"subject": "tool_results", "path": [9, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null},
+            {"subject": "tool_results", "path": [10, "result", "status"], "equals": "action_committed"}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #326: the retreating wolf leaves the bard's reach and provokes her Opportunity Attack, which
+/// drops it. The retreat then ends where it fell, and the bard's turn resumes. Before 0.3.30 a
+/// character never had the Opportunity Attack Reaction (#695).
+#[test]
+fn an_opportunity_attack_can_drop_the_retreating_target() {
+    let mut rolls = failed_save([2, 3, 4]);
+    rolls.extend([json!({"sides": 20, "value": 18}), json!({"sides": 4, "value": 3})]);
+    let result = whispers_fight_after(
+        "whispers-opportunity",
+        wolf(),
+        5.0,
+        vec![hostile("neri", "wolf-1")],
+        rolls,
+        vec![
+            retreat("begin_srd_reaction_retreat"),
+            wolf_moves_to(45.0),
+            tool(
+                "prepare_srd_coordinate_opportunity",
+                json!({
+                "reactor_state": "neri", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "weapon": "dagger"}),
+            ),
+            tool(
+                "resolve_opportunity_attack",
+                json!({
+                "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                "disadvantage": false}),
+            ),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+            retreat("finish_srd_reaction_retreat"),
+            ends_the_fight(),
+        ],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 0},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #326: ending the fight while a retreat is owed releases it.
+#[test]
+fn ending_the_fight_releases_an_owed_retreat() {
+    let result = whispers_fight(
+        "whispers-fight-ends",
+        wolf(),
+        10.0,
+        failed_save([1, 1, 1]),
+        vec![ends_the_fight()],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 8},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #326: a wolf that already spent its Reaction (on an Opportunity Attack as the bard stepped
+/// back) owes no retreat after failing its save; the damage still applies.
+#[test]
+fn a_target_without_its_reaction_owes_no_retreat() {
+    let mut rolls = vec![json!({"sides": 20, "value": 1})];
+    rolls.extend(failed_save([1, 1, 1]));
+    let result = whispers_fight_after(
+        "whispers-no-reaction",
+        wolf(),
+        5.0,
+        vec![
+            hostile("wolf-1", "neri"),
+            tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-10, 0, 0]})),
+            tool(
+                "prepare_srd_coordinate_opportunity",
+                json!({
+                "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+                "take_reaction": true, "attack_ability": "strength", "attack_modifier": 4,
+                "damage_dice_count": 2, "damage_die_size": "4", "damage_modifier": 2,
+                "damage_type": "piercing"}),
+            ),
+            tool(
+                "resolve_opportunity_attack",
+                json!({
+                "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                "disadvantage": false}),
+            ),
+            tool("complete_srd_coordinate_movement", json!({"continue_movement": true})),
+        ],
+        rolls,
+        vec![ends_the_fight()],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 8},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "last_reaction"], "equals": "opportunity_attack"},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #326: a target with Speed 0 can't move, so no retreat is owed and its Reaction is kept; the
+/// damage still applies.
+#[test]
+fn a_target_that_cannot_move_owes_no_retreat() {
+    let mut wolf = wolf();
+    wolf["arguments"]["speed"] = json!(0);
+    let result = whispers_fight(
+        "whispers-speed-zero",
+        wolf,
+        10.0,
+        failed_save([2, 3, 4]),
+        vec![ends_the_fight()],
+        json!([
+            {"subject": "receipt", "path": ["status"], "equals": "committed"},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 2},
+            {"subject": "state", "path": [ENTITIES, "wolf-1", "reaction_available"], "equals": true},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
+        ]),
+    );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
