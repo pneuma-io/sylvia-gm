@@ -17,7 +17,7 @@
 
 use crate::builder_references::{DomainOwner, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
-use crate::bundled_starter_characters::available_reusable_participants;
+use crate::bundled_starter_characters::{available_reusable_participants, bundled_starter_companions};
 use crate::campaign_plan_sources::{
     campaign_plan_sources, validate_retained_campaign_plan, CampaignPlanToolAuthority,
 };
@@ -622,6 +622,21 @@ pub fn resolve_campaign_library_selection<'a, O: SelectionOwner>(
                 None,
             )?);
         }
+        // A Plan whose party needs companions also offers the built-in starters as companions,
+        // after the player's own (#573).
+        let policy = parse_starting_party_policy(&selection.plan.plan.payload["starting_party"])?;
+        if policy.custom_companion_minimum > 0 {
+            for declaration in &declarations {
+                participants.extend(bundled_starter_companions(
+                    storage_root,
+                    bundled,
+                    &primary,
+                    declaration,
+                    &selection.sources.setting,
+                    selection.sources.setting_character_schema.as_ref(),
+                )?);
+            }
+        }
         let conflict = participants.iter().any(|item| {
             selection.required_participants.iter().any(|required| required.artifact_id == item.artifact_id)
         });
@@ -878,6 +893,14 @@ pub fn materialize_library_party<O: SelectionOwner>(
     };
     let artifact_for =
         |id: &str| artifacts.iter().find(|(artifact, _)| artifact == id).map(|(_, item)| *item);
+    // A built-in starter is offered in both roles, but one party holds it once.
+    let starter_twice = companion_ids.iter().any(|id| {
+        artifact_for(id).and_then(|item| item.starter_player_character_id.as_deref())
+            == Some(player_character_id)
+    });
+    if starter_twice {
+        return Err(rejected("The Player Character can't also join the party as a Companion").into());
+    }
     let mut participants: Vec<Participant> = Vec::new();
     let mut entities = JsonMap::new();
     let mut selected_party: Vec<Json> = Vec::new();

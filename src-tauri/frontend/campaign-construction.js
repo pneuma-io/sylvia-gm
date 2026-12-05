@@ -427,6 +427,9 @@
       } else if (input.dataset.required === 'true') {
         input.checked = true;
         input.disabled = true;
+      } else if (input.dataset.starterTwin === 'true') {
+        input.checked = false;
+        input.disabled = true;
       } else {
         input.disabled = !input.checked && selectedCustom.length >= maximum;
       }
@@ -472,13 +475,19 @@
         referenceMatches(item?.source_ref, reference)
       );
       input.dataset.required = isRequired ? 'true' : 'false';
+      // A built-in starter is offered in both roles: hide the companion form of the chosen
+      // Player Character (#573).
+      const starterTwin = Boolean(input.dataset.starterPlayer) &&
+        input.dataset.starterPlayer === $('rift-archetype').value;
+      input.dataset.starterTwin = starterTwin ? 'true' : 'false';
       const profileRequired = input.dataset.profileRequired === 'true';
-      input.disabled = isRequired || profileRequired;
-      if (profileRequired) input.checked = false;
+      input.disabled = isRequired || profileRequired || starterTwin;
+      if (profileRequired || starterTwin) input.checked = false;
       else if (isRequired) input.checked = true;
       const label = input.closest('label');
       if (label) {
-        label.hidden = !isRequired && maximum === 0 && input.dataset.reusable !== 'true';
+        label.hidden = starterTwin ||
+          (!isRequired && maximum === 0 && input.dataset.reusable !== 'true');
       }
     });
     const custom = selectedCustomCompanionInputs();
@@ -489,8 +498,8 @@
         ? '(none allowed by this Campaign Plan)'
         : `(choose ${minimum}–${maximum})`;
     // With nothing to choose, say where companions come from instead of leaving an empty box (#573).
-    const choosable = inputs.filter((input) =>
-      input.dataset.required !== 'true' && input.dataset.profileRequired !== 'true');
+    const choosable = inputs.filter((input) => input.dataset.required !== 'true' &&
+      input.dataset.profileRequired !== 'true' && input.dataset.starterTwin !== 'true');
     const empty = $('rift-companions-empty');
     if (empty) {
       empty.hidden = maximum === 0 || choosable.length > 0;
@@ -1185,7 +1194,7 @@
       const profileRequired = item.campaign_ready === false;
       const status = profileRequired
         ? ` · ${escapeHtml(item.unavailable_reason || 'Complete Character File first')}` : '';
-      const deleteButton = item.reusable && item.content_sha256
+      const deleteButton = item.reusable && item.content_sha256 && !item.builtin_starter
         ? `<button type="button" class="btn btn-secondary btn-sm" ` +
           `data-delete-reusable-companion="${escapeHtml(item.id)}">Delete Saved Companion</button>`
         : '';
@@ -1193,6 +1202,7 @@
         `<input id="rift-companion-${index}" type="checkbox" value="${escapeHtml(item.id)}" ` +
         `data-profile-required="${profileRequired ? 'true' : 'false'}"` +
         ` data-reusable="${item.reusable ? 'true' : 'false'}"` +
+        ` data-starter-player="${escapeHtml(item.starter_player_character_id || '')}"` +
         `${profileRequired ? ' disabled' : ''}>` +
         `<strong>${escapeHtml(item.name)}</strong>` +
         `<small>${escapeHtml(item.summary)}${status}` +
@@ -1546,7 +1556,8 @@
 
   // ---- Public API ----
   window.SylviaCampaignConstruction = {
-    adaptSelectedCharacterProfile, advanceConstructionInterview, campaignPartySelectionProblem,
+    adaptSelectedCharacterProfile, advanceConstructionInterview, applyStartingPartyPolicy,
+    campaignPartySelectionProblem,
     currentConstructionStepId, deleteReusableLibraryEntry, deleteSelectedReusablePlan,
     exportSelectedCampaignPlan, hideConstructionPanel, initStarterCharacterControls,
     latestCampaignInterviewState, persistSelectedPendingParty, renderCharacterProfiles,
