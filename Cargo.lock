@@ -3176,6 +3176,7 @@ dependencies = [
  "sylvia-domain",
  "sylvia-provider",
  "sylvia-store",
+ "sylvia-update-signing",
  "tokenizers",
  "tokio",
  "tokio-rustls",

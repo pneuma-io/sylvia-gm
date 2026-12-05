@@ -3,8 +3,8 @@
 //! replacement is reconciled by its exact byte identity.
 
 use super::manifest::{
-    bounded_json, payload_path, required_payloads, Manifest, PayloadFile, ARTIFACT_LIMIT, ENTRY_MANIFEST,
-    MANIFEST_LIMIT,
+    bounded_json, payload_path, portable_payload_allowed, required_payloads, Manifest, PayloadFile,
+    ARTIFACT_LIMIT, ENTRY_MANIFEST, MANIFEST_LIMIT,
 };
 use super::storage::{
     checked_file, directory_identity, disk_free, ensure_directory, is_relative_to, os_error, present,
@@ -110,13 +110,11 @@ fn release_artifact_error(message: &str) -> CodedError {
     CodedError::new("command_rejected", message).with_error_type("ReleaseArtifactError")
 }
 
-/// `portable_artifact._validate_payload_path(name, metadata=True)`.
+/// `portable_artifact._validate_payload_path(name, metadata=True)`: a named file, or a path in
+/// one of the portable folders ([`portable_payload_allowed`]); every path also passes the package path rules (no `..`, no
+/// absolute or drive path, no reserved or ambiguous name).
 fn validate_portable_payload(name: &str) -> CodedResult<()> {
-    let mut allowed: Vec<String> = required_payloads();
-    allowed.extend(
-        [ENTRY_MANIFEST, "BUILD-IDENTITY.json", "SOURCE-INPUTS.json"].into_iter().map(str::to_string),
-    );
-    if !allowed.iter().any(|known| known == name) && !name.starts_with("licenses/") {
+    if !portable_payload_allowed(name) {
         return Err(release_artifact_error("Unexpected portable payload; mutable data is never packaged"));
     }
     sylvia_domain::package_library::validate_portable_path(name)
