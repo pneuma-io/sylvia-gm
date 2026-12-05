@@ -52,6 +52,26 @@ const EVENTS: &[&str] = &[
     "provider_warning",
     "renderer_error",
     "renderer_rejection",
+    // One start-up step's duration before `ready` (#668); its `operation` names the step.
+    "startup_step",
+];
+
+/// The start-up steps a `startup_step` record names, in launch order (#668).
+pub const STARTUP_STEPS: &[&str] = &[
+    // Taking the owner lock and the startup migrations, with any pre-migration backups.
+    "startup_open_store",
+    // A new profile's migrations from schema 3 to 12, with its pre-migration backup.
+    "startup_prepare_storage",
+    "startup_preinstall_srd",
+    // Within it, when the SRD was installed: its validation, skipped for the pinned archive
+    // (`preinstall`), or run in full.
+    "startup_srd_validation_pinned",
+    "startup_srd_validation_full",
+    "startup_preinstall_riichi",
+    "startup_builder_chats",
+    "startup_purge_reconcile",
+    // From the launch envelope to `ready`.
+    "startup_total",
 ];
 
 const ERROR_CODES: &[&str] = &[
@@ -111,6 +131,7 @@ const ERROR_TYPES: &[&str] = &[
 /// `OPERATIONS`: the registry commands recorded by diagnostics (`DIAGNOSTIC_OPERATIONS`).
 fn is_operation(name: &str) -> bool {
     REGISTRY.iter().any(|command| command.diagnostics && command.name == name)
+        || STARTUP_STEPS.contains(&name)
 }
 
 /// `_choice`: the value when it is one of `choices`, otherwise the fallback.
@@ -449,6 +470,19 @@ impl LocalDiagnostics {
         inner.generation += 1;
         drop(inner);
         identity
+    }
+
+    /// One start-up step's duration (#668): `step` is one of [`STARTUP_STEPS`].
+    pub fn record_startup_step(&self, step: &str, elapsed: Duration) {
+        debug_assert!(STARTUP_STEPS.contains(&step), "unknown start-up step {step}");
+        self.record(
+            "startup_step",
+            Fields {
+                operation: Some(step),
+                duration_ms: Some(elapsed.as_secs_f64() * 1000.0),
+                ..Fields::default()
+            },
+        );
     }
 
     /// `preview(kind=, reproduction=, feedback=)`: freeze the exact export bytes.

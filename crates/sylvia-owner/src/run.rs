@@ -421,8 +421,10 @@ async fn serve(
 ) -> i32 {
     // Launch: the first message must be a valid launch envelope. Any failure here ends the
     // owner without a reply, as Python does ("Sylvia GM owner startup failed" on stderr).
+    let launching: Instant;
     let launched = match frames.recv().await {
         Some(Frame::Message(envelope)) => {
+            launching = Instant::now();
             let launch_envelope = envelope.clone();
             match blocking(move || launch(&launch_envelope)).await {
                 Some(Ok(launched)) => launched,
@@ -456,8 +458,9 @@ async fn serve(
         _ => return startup_failed(),
     };
     let _ = mode.send(InputMode::Owner);
-    let Launched { context, response_hex, store_thread, installation, startup } = launched;
+    let Launched { context, response_hex, store_thread, installation, startup, opened } = launched;
     let diagnostics = Arc::new(LocalDiagnostics::new(&context.storage_root));
+    diagnostics.record_startup_step("startup_open_store", opened);
     let owner = Arc::new(Owner {
         diagnostics,
         context,
@@ -471,15 +474,40 @@ async fn serve(
     // Python's `application_owner.prepare_new_campaign_storage()`, after diagnostics opened, then
     // `_preinstall_bundled_srd(bus)` and `_preinstall_bundled_riichi(bus)`, then
     // `if application_owner.legacy_builder_contexts(): migrate_legacy_builder_chats(...)`.
+    // Each step's duration goes to the local diagnostics (#668), including a failed step's.
     let bundled = Arc::clone(&owner.context.bundled);
     let storage_root = owner.context.storage_root.clone();
+    let step_diagnostics = Arc::clone(&owner.diagnostics);
     let prepared = owner
         .context
         .store
         .call(move |store| {
-            store.prepare_new_campaign_storage()?;
-            crate::preinstall::preinstall_bundled(store, &bundled)?;
-            crate::creation_catalog::migrate_legacy_builder_chats(store, &bundled, &storage_root)
+            let timed = |step: &str, work: &mut dyn FnMut() -> sylvia_store::StoreResult<()>| {
+                let started = Instant::now();
+                let result = work();
+                step_diagnostics.record_startup_step(step, started.elapsed());
+                result
+            };
+            timed("startup_prepare_storage", &mut || store.prepare_new_campaign_storage())?;
+            let mut installed = None;
+            timed("startup_preinstall_srd", &mut || {
+                installed = crate::preinstall::preinstall_bundled_srd(store, &bundled)?;
+                Ok(())
+            })?;
+            if let Some(install) = installed {
+                let step = match install.validation {
+                    crate::preinstall::SrdValidation::Pinned => "startup_srd_validation_pinned",
+                    crate::preinstall::SrdValidation::Full => "startup_srd_validation_full",
+                };
+                step_diagnostics.record_startup_step(step, install.validating);
+            }
+            timed("startup_preinstall_riichi", &mut || {
+                crate::preinstall::preinstall_bundled_riichi(store, &bundled)
+            })?;
+            timed("startup_builder_chats", &mut || {
+                crate::creation_catalog::migrate_legacy_builder_chats(store, &bundled, &storage_root)
+                    .map(drop)
+            })
         })
         .await;
     if let Err(error) = prepared {
@@ -526,6 +554,7 @@ async fn serve(
     // preinstalls and where the legacy Builder chat migration would run (a profile that needs it
     // is refused there until it is ported). A failure ends the launch as the preparation's does.
     let storage_root = owner.context.storage_root.clone();
+    let reconciling = Instant::now();
     let reconciled = owner
         .context
         .store
@@ -543,6 +572,7 @@ async fn serve(
             )
         })
         .await;
+    owner.diagnostics.record_startup_step("startup_purge_reconcile", reconciling.elapsed());
     if reconciled.is_err() {
         owner.diagnostics.record(
             "owner_failed",
@@ -555,6 +585,7 @@ async fn serve(
     ready.insert("ok".into(), Json::Bool(true));
     ready.insert("type".into(), Json::String("ready".into()));
     ready.insert("response_hex".into(), Json::String(response_hex));
+    owner.diagnostics.record_startup_step("startup_total", launching.elapsed());
     replies.send(Json::Object(ready));
 
     let display_reads = {
@@ -1053,12 +1084,14 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
         *hook_checked.lock().expect("startup context lock") = context;
         Ok(())
     });
+    let opening = Instant::now();
     let acquired = acquire_owner(&database_path, Some(before_migration)).map_err(|error| match error {
         sylvia_store::StoreError::Coded(error) if crate::desktop_update::storage::is_update_error(&error) => {
             update_refused(&error)
         }
         _ => LaunchFailure::Other,
     })?;
+    let opened = opening.elapsed();
     let (store, store_thread, mut handshake) = (acquired.store, acquired.thread, acquired.handshake);
     // `supervisor.complete_handshake(derive_owner_response(internal.secret_hex))`.
     let verified = derive_owner_response(&acquired.credential.secret_hex)
@@ -1101,17 +1134,18 @@ fn launch(envelope: &JsonMap) -> Result<Launched, LaunchFailure> {
         record_provider_warning: Arc::new(|_: &str| {}),
     };
     let (installation, startup) = std::mem::take(&mut *checked.lock().expect("startup context lock"));
-    Ok(Launched { context, response_hex, store_thread, installation, startup })
+    Ok(Launched { context, response_hex, store_thread, installation, startup, opened })
 }
 
 /// A launched owner: its dispatch context, the external handshake reply, the store thread,
-/// and what the launch said about updates.
+/// what the launch said about updates, and how long opening the store took.
 struct Launched {
     context: DispatchContext,
     response_hex: String,
     store_thread: StoreThread,
     installation: Option<Installation>,
     startup: Option<AuthorizedStartup>,
+    opened: Duration,
 }
 
 /// Why a launch failed.
