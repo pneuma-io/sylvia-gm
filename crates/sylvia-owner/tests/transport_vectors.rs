@@ -25,7 +25,7 @@ use sylvia_owner::dictation::download::ModelDownload;
 use sylvia_owner::dictation::{
     prepare_model, Failure as SpeechFailure, Fetch, Model, ModelFactory, ModelSpec, Raised, Runtime, Sound,
 };
-use sylvia_provider::net::TrustSource;
+use sylvia_provider::download::{system_verifier, SystemVerifier, Trust};
 use sylvia_provider::proxy::{
     bypass_environment, bypass_override, parse_proxy, wildcard, ProxySource, SystemProxies,
 };
@@ -112,6 +112,21 @@ fn pki(label: &str) -> Pki {
         resolver.add(host, (*certified).clone()).unwrap();
         by_host.push((host.to_string(), certified));
     }
+    // A self-signed `github.com` certificate, issued by nobody (`"certificate": "self-signed"`).
+    let key = test_key("self-signed");
+    let mut params = CertificateParams::new(vec!["github.com".to_string()]).unwrap();
+    params.distinguished_name.push(DnType::CommonName, "github.com");
+    params.not_before = start;
+    params.not_after = end;
+    let leaf = params.self_signed(&key).unwrap();
+    let signing = rustls::crypto::ring::sign::any_supported_type(&rustls::pki_types::PrivateKeyDer::Pkcs8(
+        key.serialize_der().into(),
+    ))
+    .unwrap();
+    by_host.push((
+        "self-signed".into(),
+        Arc::new(rustls::sign::CertifiedKey::new(vec![leaf.der().clone()], signing)),
+    ));
     Pki { folder, ca: ca_path, resolver: Arc::new(resolver), by_host }
 }
 
@@ -344,7 +359,7 @@ fn every_scenario_ends_and_connects_as_pythons_urllib_did() {
     let pki = pki("scenarios");
     let server_runtime =
         tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
-    let trust = TrustSource::File(pki.ca.clone());
+    let trust = Trust::Only(pki.ca.clone());
     let mut failures = Vec::new();
     for scenario in vectors()["scenarios"].as_array().unwrap() {
         let name = scenario["name"].as_str().unwrap();
@@ -412,19 +427,48 @@ fn every_scenario_ends_and_connects_as_pythons_urllib_did() {
     assert!(failures.is_empty(), "{} scenarios differ:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// Without a proxy, a server certificate from a certificate authority outside the bundled roots
-/// is refused: the downloads trust what the provider connections trust.
+/// The downloads trust this machine: on Windows (and macOS) the operating system's own verifier,
+/// with every root installed on the machine (antivirus HTTPS scanning included); on Linux the
+/// system store, with the bundled roots only when the system has none.
 #[test]
-fn an_unknown_certificate_authority_is_refused() {
-    let pki = pki("unknown-ca");
+fn system_trust_is_this_machines() {
+    let kind = system_verifier();
+    if cfg!(any(windows, target_os = "macos")) {
+        assert_eq!(kind, SystemVerifier::Platform);
+    } else {
+        assert!(matches!(kind, SystemVerifier::SystemStore | SystemVerifier::Bundled), "{kind:?}");
+        // A Linux machine with a CA bundle (every check machine has one) uses it.
+        if std::path::Path::new("/etc/ssl/certs/ca-certificates.crt").exists() {
+            assert_eq!(kind, SystemVerifier::SystemStore);
+        }
+    }
+}
+
+/// Under this machine's trust, a server certificate is refused when it is self-signed, or when it
+/// chains to a root this machine does not hold (the test's own certificate authority). The same
+/// self-signed certificate is refused under the test authority too.
+#[test]
+fn unknown_and_self_signed_certificates_are_refused() {
+    let pki = pki("refused");
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
-    let steps = json!([{"response": ["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]"]}]);
-    let cancel = Cancel::default();
-    let (port, _) = serve(&runtime, &pki, &steps, cancel.clone());
-    let transport = HttpsTransport::with_settings(TrustSource::Bundled, Box::new(move || proxies(port, "")));
-    let url = "https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=30";
-    let error = metadata_bytes(&transport, url, &cancel).unwrap_err();
-    assert_eq!(error.code, "network_unavailable");
+    let url = "https://github.com/pneuma-io/sylvia-gm/releases/download/v0.4.2/manifest.json";
+    for (certificate, trust) in [
+        (None, Trust::System),
+        (Some("self-signed"), Trust::System),
+        (Some("self-signed"), Trust::Only(pki.ca.clone())),
+    ] {
+        let mut step = json!({"response": ["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]"]});
+        if let Some(certificate) = certificate {
+            step["certificate"] = json!(certificate);
+        }
+        let cancel = Cancel::default();
+        let (port, seen) = serve(&runtime, &pki, &json!([step]), cancel.clone());
+        let transport = HttpsTransport::with_settings(trust.clone(), Box::new(move || proxies(port, "")));
+        let error = metadata_bytes(&transport, url, &cancel).unwrap_err();
+        assert_eq!(error.code, "network_unavailable", "{certificate:?} {trust:?}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert_eq!(seen.lock().unwrap()[0]["tls"], json!("failed"), "{certificate:?} {trust:?}");
+    }
     let _ = std::fs::remove_dir_all(&pki.folder);
 }
 
@@ -451,7 +495,7 @@ fn the_registry_proxy_and_its_override_list_route_requests() {
     assert_eq!(through("api.github.com"), Some(format!("http://127.0.0.1:{port}")));
     assert_eq!(through("release-assets.githubusercontent.com"), None);
     assert_eq!(through("localhost"), None);
-    let transport = HttpsTransport::with_settings(TrustSource::File(pki.ca.clone()), Box::new(registry));
+    let transport = HttpsTransport::with_settings(Trust::Only(pki.ca.clone()), Box::new(registry));
     let url = "https://api.github.com/repos/pneuma-io/sylvia-gm/releases?per_page=30";
     assert_eq!(metadata_bytes(&transport, url, &cancel).unwrap(), b"[]");
     std::thread::sleep(std::time::Duration::from_millis(100));

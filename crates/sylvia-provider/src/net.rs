@@ -85,7 +85,7 @@ impl ClientSettings {
     }
 }
 
-pub(crate) fn certificates(trust: &TrustSource) -> Result<Option<Vec<reqwest::Certificate>>, ProxyError> {
+fn certificates(trust: &TrustSource) -> Result<Option<Vec<reqwest::Certificate>>, ProxyError> {
     // Python raises from ssl.load_verify_locations (FileNotFoundError, SSLError): not a
     // ValueError, so an internal error.
     let bundle = |bytes: &[u8]| {

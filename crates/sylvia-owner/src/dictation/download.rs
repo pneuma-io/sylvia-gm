@@ -1,8 +1,8 @@
 //! The model download of `prepare_model`: one `GET` per model file on the downloads' HTTPS client
 //! (`sylvia_provider::download`), with the caller's `User-Agent` and timeout.
 //!
-//! - **Trust:** the bundled webpki roots, or `SSL_CERT_FILE` / `SSL_CERT_DIR` when set, as the
-//!   provider connections trust.
+//! - **Trust:** this machine's (`download::Trust::System`: the operating system's verifier on
+//!   Windows, the system store on Linux).
 //! - **Proxies:** the system's, read at the first download of the process (as Python's
 //!   `urlopen` built its opener once).
 //! - **Redirects:** `http` and `https` locations are followed, at most 10, the same location at
@@ -14,8 +14,8 @@
 use super::{Fetch, FetchError, Response};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
+use sylvia_provider::download::Trust;
 use sylvia_provider::download::{self, Failure, Interrupt, Redirects, Settings};
-use sylvia_provider::net::TrustSource;
 use sylvia_provider::proxy::SystemProxies;
 
 /// The most redirects one download follows, and the most times one location may repeat.
@@ -32,7 +32,7 @@ fn classify(failure: &Failure) -> FetchError {
 /// The process's model download.
 pub struct ModelDownload {
     runtime: Arc<tokio::runtime::Runtime>,
-    trust: TrustSource,
+    trust: Trust,
     /// The proxies, read at the first download.
     proxies: OnceLock<SystemProxies>,
     read_proxies: Box<dyn Fn() -> SystemProxies>,
@@ -40,13 +40,13 @@ pub struct ModelDownload {
 
 impl Default for ModelDownload {
     fn default() -> Self {
-        Self::with_settings(TrustSource::from_environment(), Box::new(SystemProxies::system))
+        Self::with_settings(Trust::System, Box::new(SystemProxies::system))
     }
 }
 
 impl ModelDownload {
     /// A download with this trust and these proxies (tests give their own).
-    pub fn with_settings(trust: TrustSource, proxies: Box<dyn Fn() -> SystemProxies>) -> Self {
+    pub fn with_settings(trust: Trust, proxies: Box<dyn Fn() -> SystemProxies>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .thread_name("sylvia-dictation-download")

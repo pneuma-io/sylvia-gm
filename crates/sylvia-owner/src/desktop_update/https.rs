@@ -3,8 +3,8 @@
 //! Every request is first an [`official_request`]. Redirects are followed one at a time through
 //! [`redirect_target`], so each location is checked in its exact form before anything is sent to
 //! it, at most 5 times and the same location at most twice. The final location is checked again.
-//! The trust is the provider connections' (the bundled webpki roots, or `SSL_CERT_FILE` /
-//! `SSL_CERT_DIR`), and the proxies are the system's, read again for each request. Requests send
+//! The trust is this machine's (`download::Trust::System`: the operating system's verifier on
+//! Windows, the system store on Linux), and the proxies are the system's, read again for each request. Requests send
 //! the updater's three headers with a 20-second limit on connecting and on each read; the
 //! cancellation stops the request's connection while it opens and while the body is read.
 
@@ -14,8 +14,8 @@ use super::transport::{check_cancelled, Cancel, Response, Transport};
 use super::update_error;
 use std::time::Duration;
 use sylvia_base::{CodedError, CodedResult};
+use sylvia_provider::download::Trust;
 use sylvia_provider::download::{self, Failure, Interrupt, Redirects, Settings};
-use sylvia_provider::net::TrustSource;
 use sylvia_provider::proxy::SystemProxies;
 
 /// The limit on connecting and on each read.
@@ -32,7 +32,7 @@ fn network_unavailable() -> CodedError {
 /// The updater's HTTPS transport.
 pub struct HttpsTransport {
     runtime: tokio::runtime::Runtime,
-    trust: TrustSource,
+    trust: Trust,
     /// The proxies, read again for each request.
     proxies: Box<dyn Fn() -> SystemProxies + Send + Sync>,
 }
@@ -40,11 +40,11 @@ pub struct HttpsTransport {
 impl HttpsTransport {
     /// The transport with this machine's trust and proxies.
     pub fn new() -> Self {
-        Self::with_settings(TrustSource::from_environment(), Box::new(SystemProxies::system))
+        Self::with_settings(Trust::System, Box::new(SystemProxies::system))
     }
 
     /// The transport with the given trust and proxies (tests give their own).
-    pub fn with_settings(trust: TrustSource, proxies: Box<dyn Fn() -> SystemProxies + Send + Sync>) -> Self {
+    pub fn with_settings(trust: Trust, proxies: Box<dyn Fn() -> SystemProxies + Send + Sync>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .thread_name("sylvia-update-https")

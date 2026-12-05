@@ -160,6 +160,13 @@ rcgen = { version = "=0.14.10", default-features = false, features = ["ring", "p
 # bundled webpki roots (like certifi), a cookie jar (httpx keeps one per client). Proxies come
 # from Sylvia's own port of httpx's environment rules, not reqwest's.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "cookies"] }
+# Downloads outside the providers (the desktop updater and the dictation model, #627): this
+# machine's trust, as before. Windows and macOS verify with the operating system (its chain building
+# and the user's installed roots, such as antivirus HTTPS scanning); Linux reads the system store,
+# falling back to the bundled webpki roots only when it has none.
+rustls-platform-verifier = "0.7"
+rustls-native-certs = "0.8"
+webpki-roots = "1"
 # Dictation (lane 5, the owner's `dictation` feature, Windows): faster-whisper's engine through
 # the C++ bridge of ct2rs, linked (`system`) against the shipped CTranslate2 4.8.3 wheel's own
 # `ctranslate2.dll` with an import library from `cargo xtask dictation-natives`.

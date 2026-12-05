@@ -1,9 +1,12 @@
 //! One HTTPS `GET`, with redirects followed one hop at a time, for the downloads outside the
 //! model providers: the desktop updater's release metadata and assets, and the dictation model.
 //!
-//! - **TLS:** reqwest on the same rustls configuration as the provider connections
-//!   ([`crate::net`]): the bundled webpki roots (Mozilla's set), or the certificates of
-//!   `SSL_CERT_FILE` / `SSL_CERT_DIR` when one is set ([`TrustSource`]).
+//! - **TLS:** reqwest over rustls, trusting this machine ([`Trust::System`]). On Windows (and
+//!   macOS) the operating system verifies each chain (`rustls-platform-verifier`): its own chain
+//!   building and every root installed on the machine, so antivirus that scans HTTPS with its own
+//!   root keeps working, as it did with Python's `ssl.create_default_context()`. On Linux the
+//!   system store is read (`rustls-native-certs`, which also honours `SSL_CERT_FILE` and
+//!   `SSL_CERT_DIR`), with the bundled webpki roots only when the system has none.
 //! - **Proxies:** the system's, chosen per hop as Python's `urllib` chose them
 //!   ([`SystemProxies`]): the environment's `https_proxy` and `no_proxy`, else (Windows) the
 //!   Internet Settings proxy and its override list. Credentials in the proxy URL go as Basic
@@ -13,8 +16,8 @@
 //!   The same location may repeat `max_repeats` times, and at most `max_redirections` are followed.
 //!   Past either limit, or for a redirect without a location, the redirect status is the answer.
 
-use crate::net::{certificates, TrustSource};
 use crate::proxy::SystemProxies;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -64,9 +67,85 @@ pub struct Settings {
     /// The most times one location may be redirected to.
     pub max_repeats: usize,
     /// Where trusted certificates come from.
-    pub trust: TrustSource,
+    pub trust: Trust,
     /// The proxies.
     pub proxies: SystemProxies,
+}
+
+/// Where the downloads' trusted roots come from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Trust {
+    /// This machine's trust ([`system_verifier`] says which kind).
+    System,
+    /// Only the PEM certificates in this file (a test's own certificate authority).
+    Only(PathBuf),
+}
+
+/// The verifier [`Trust::System`] uses on this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemVerifier {
+    /// The operating system's own verifier (Windows, macOS).
+    Platform,
+    /// The system certificate store (Linux).
+    SystemStore,
+    /// The bundled webpki roots, because the system store has no certificate (Linux).
+    Bundled,
+}
+
+fn crypto() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
+fn tls_builder() -> Result<rustls::ConfigBuilder<rustls::ClientConfig, rustls::WantsVerifier>, String> {
+    rustls::ClientConfig::builder_with_provider(crypto())
+        .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
+        .map_err(|error| error.to_string())
+}
+
+/// Which verifier [`Trust::System`] uses here.
+pub fn system_verifier() -> SystemVerifier {
+    system_tls().map_or(SystemVerifier::Bundled, |(_, kind)| kind)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn system_tls() -> Result<(rustls::ClientConfig, SystemVerifier), String> {
+    let verifier = rustls_platform_verifier::Verifier::new(crypto()).map_err(|error| error.to_string())?;
+    let config =
+        tls_builder()?.dangerous().with_custom_certificate_verifier(Arc::new(verifier)).with_no_client_auth();
+    Ok((config, SystemVerifier::Platform))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn system_tls() -> Result<(rustls::ClientConfig, SystemVerifier), String> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    let kind = if roots.is_empty() {
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        SystemVerifier::Bundled
+    } else {
+        SystemVerifier::SystemStore
+    };
+    Ok((tls_builder()?.with_root_certificates(roots).with_no_client_auth(), kind))
+}
+
+/// The rustls configuration for `trust`: TLS 1.2 and 1.3, ALPN `http/1.1`.
+fn tls_config(trust: &Trust) -> Result<rustls::ClientConfig, String> {
+    let mut config = match trust {
+        Trust::System => system_tls()?.0,
+        Trust::Only(path) => {
+            use rustls::pki_types::pem::PemObject;
+            let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+            let mut roots = rustls::RootCertStore::empty();
+            for certificate in rustls::pki_types::CertificateDer::pem_slice_iter(&bytes) {
+                roots
+                    .add(certificate.map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())?;
+            }
+            tls_builder()?.with_root_certificates(roots).with_no_client_auth()
+        }
+    };
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(config)
 }
 
 /// Stops the request's connection when set, while it opens and while the body is read.
@@ -201,14 +280,7 @@ fn client(settings: &Settings, url: &Url) -> Result<reqwest::Client, Failure> {
         }
         builder = builder.proxy(proxy);
     }
-    if let Some(found) =
-        certificates(&settings.trust).map_err(|error| Failure::Network(format!("{error:?}")))?
-    {
-        builder = builder.tls_built_in_root_certs(false);
-        for certificate in found {
-            builder = builder.add_root_certificate(certificate);
-        }
-    }
+    builder = builder.use_preconfigured_tls(tls_config(&settings.trust).map_err(Failure::Network)?);
     builder.build().map_err(|error| Failure::Network(error.to_string()))
 }
 
