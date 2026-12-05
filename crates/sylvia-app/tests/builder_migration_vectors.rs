@@ -5,6 +5,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_builder_migration_vectors.py` (needs the snapshot's Python).
 
+mod intended;
+
 use flate2::read::GzDecoder;
 use serde_json::json;
 use std::cell::RefCell;
@@ -228,7 +230,8 @@ fn builder_migration_matches_python() {
         let calls = owner.calls.into_inner();
         drop(store);
         let actual = json!({"result": outcome, "calls": calls, "tree": tree(&storage)});
-        let expected = json!({"result": case["result"], "calls": case["calls"], "tree": case["tree"]});
+        let recorded = json!({"result": case["result"], "calls": case["calls"], "tree": case["tree"]});
+        let expected = intended::expected("builder_migration", &index.to_string(), &actual, &recorded);
         if actual != expected {
             let part =
                 ["result", "calls", "tree"].into_iter().find(|key| actual[key] != expected[key]).unwrap();
@@ -242,6 +245,7 @@ fn builder_migration_matches_python() {
     assert!(cases.len() >= 60, "{} cases", cases.len());
     let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} of {} differ: {shown:#?}", failures.len(), cases.len());
+    intended::assert_all_met("builder_migration", 4);
 }
 
 /// The real owner's errors: what `AuthorityStore` itself returns for a refusal and a fault.

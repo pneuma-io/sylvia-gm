@@ -9,8 +9,9 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::schema_admission::{validate_json_schema, validate_parameters};
 
 const GUIDANCE: &str = "Adapt an explicit copy in Builder for the selected Setting.";
@@ -167,7 +168,7 @@ pub fn copy_compatible_character(
                 && !source
                     .participant
                     .get("party_role")
-                    .is_some_and(|role| py_eq(role, &Json::from(source.role.as_str())))
+                    .is_some_and(|role| same_value(role, &Json::from(source.role.as_str())))
             {
                 return Err(DomainError::value("Destination role field would change the participant"));
             }

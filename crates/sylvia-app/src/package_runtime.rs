@@ -16,12 +16,13 @@ use sylvia_base::pyyaml::{self, Constructor, Data, Hooks, Loader, NodeId, NodeKi
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::RulesetDiagnostic;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 use sylvia_engine::ruleset::authoring_shape::runtime_authoring_shape_errors;
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
-use sylvia_engine::ruleset::pydata::{py_eq, str_is_alnum, truthy};
+use sylvia_engine::ruleset::pydata::{declared, str_is_alnum};
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
 use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_data};
 use sylvia_engine::{EngineError, ErrorKind};
@@ -222,9 +223,7 @@ fn non_mapping_effect(item: &Data, handler: &str) -> EngineError {
         Data::Str(text) if text.contains(handler) => {
             EngineError::type_error("string indices must be integers, not 'str'")
         }
-        Data::List(items) | Data::Tuple(items)
-            if items.iter().any(|x| py_eq(x, &Data::Str(handler.into()))) =>
-        {
+        Data::List(items) | Data::Tuple(items) if items.iter().any(|x| *x == Data::Str(handler.into())) => {
             EngineError::type_error(format!("{type_name} indices must be integers or slices, not str"))
         }
         Data::Str(_) | Data::List(_) | Data::Tuple(_) | Data::Bytes(_) | Data::Set(_) => {
@@ -432,7 +431,7 @@ fn validate_static_call_graph(runtime: &RuntimeTables) -> Outcome<()> {
 
 /// `list(value or [])` for `enum_values`.
 fn listed(value: &Data) -> Outcome<Json> {
-    if !truthy(value) {
+    if !declared(value) {
         return Ok(Json::Array(Vec::new()));
     }
     Ok(Json::Array(match value {
@@ -487,7 +486,7 @@ fn runtime_parameter_schema(tool: &ToolDef) -> Outcome<Option<(JsonMap, Vec<Stri
                 items.insert("x-sylvia-gm-reference".into(), Json::String("entity".into()));
             }
         }
-        if truthy(&parameter.description) {
+        if declared(&parameter.description) {
             child.insert("description".into(), json_of(&parameter.description));
         }
         for (field, value) in [
@@ -505,7 +504,7 @@ fn runtime_parameter_schema(tool: &ToolDef) -> Outcome<Option<(JsonMap, Vec<Stri
             return Ok(None);
         };
         properties.insert(name.clone(), Json::Object(child));
-        if truthy(&parameter.required) {
+        if declared(&parameter.required) {
             required.push(name.clone());
         }
     }
@@ -514,8 +513,7 @@ fn runtime_parameter_schema(tool: &ToolDef) -> Outcome<Option<(JsonMap, Vec<Stri
 
 /// `set(values)` compared as Python compares sets of JSON scalars.
 fn same_set(a: &[Json], b: &[Json]) -> bool {
-    let contains =
-        |set: &[Json], item: &Json| set.iter().any(|other| sylvia_domain::pyops::py_eq(other, item));
+    let contains = |set: &[Json], item: &Json| set.iter().any(|other| same_value(other, item));
     a.iter().all(|item| contains(b, item)) && b.iter().all(|item| contains(a, item))
 }
 
@@ -655,7 +653,7 @@ fn load_runtime(package_id: &str, runtime_bytes: &[u8], authoring: bool) -> Outc
     let descriptor = resolved_data.get_str("sylvia_gm_runtime").expect("checked above");
     let format = descriptor.get_str("format").expect("checked above");
     let namespace = descriptor.get_str("state_namespace").expect("checked above");
-    if !py_eq(format, &Data::Int(RUNTIME_FORMAT)) || !is_text(namespace, package_id) {
+    if *format != Data::Int(RUNTIME_FORMAT) || !is_text(namespace, package_id) {
         return reject("Package runtime contract does not match its manifest");
     }
     if resolved_data.get_str("meta").is_some() {
@@ -900,7 +898,7 @@ pub fn ruleset_test_runtime_facts(
                 message: sylvia_base::pystr::repr(name),
             });
         };
-        if sylvia_engine::ruleset::pydata::truthy(&tool.pre_conditions) {
+        if declared(&tool.pre_conditions) {
             required_preconditions.push((*name).to_owned());
         }
     }
@@ -990,7 +988,7 @@ pub fn package_tool_description(
 ) -> Result<String, PackageRuntimeFailure> {
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     let tool = validate_runtime_declaration(&runtime, declaration)?;
-    let text = sylvia_domain::pyops::py_str(&json_of(&tool.description));
+    let text = sylvia_domain::json_read::python_text(&json_of(&tool.description));
     Ok(sylvia_base::pystr::strip(&text).to_owned())
 }
 
@@ -1004,7 +1002,7 @@ pub fn package_tool_model_behavior(
     (sylvia_domain::authority::ModelToolBehavior, Vec<sylvia_domain::package_library::StatePredicate>),
     PackageRuntimeFailure,
 > {
-    use sylvia_domain::pyops::{py_str, py_truthy};
+    use sylvia_domain::json_read::{is_set, python_text};
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     let tool = validate_runtime_declaration(&runtime, declaration)?;
     let metadata = tool_metadata(tool)?;
@@ -1029,10 +1027,10 @@ pub fn package_tool_model_behavior(
             return unsupported();
         };
         predicates.push(sylvia_domain::package_library::StatePredicate {
-            namespace: py_str(namespace),
-            key: py_str(key),
+            namespace: python_text(namespace),
+            key: python_text(key),
             equals: equals.clone(),
-            negated: predicate.get("negated").is_some_and(py_truthy),
+            negated: predicate.get("negated").is_some_and(is_set),
         });
     }
     Ok((behavior, predicates))

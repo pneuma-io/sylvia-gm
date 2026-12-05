@@ -19,12 +19,13 @@ use sylvia_domain::campaign_plan::{
     validate_campaign_plan, CampaignPlanExpectations, PackageBinding, ValidatedCampaignPlan,
 };
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::python_text;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::{AdmittedPackageArchive, ArchiveFile};
 use sylvia_domain::package_library::{
     campaign_setting_entries, closure_sha256, parse_campaign_setting_knowledge_bytes, PackageCandidate,
     ParticipantArtifactDeclaration, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
-use sylvia_domain::pyops::{py_eq, py_str};
 use sylvia_domain::starting_state::parse_state_schemas;
 
 /// `AuthorityOwner.package_text_file`'s default `maximum_bytes`.
@@ -309,16 +310,16 @@ pub fn validate_retained_campaign_plan<O: LibraryOwner>(
             &owned
         }
     };
-    let candidate = available.iter().find(|item| py_eq(&Json::from(item.closure_sha256()), closure));
+    let candidate = available.iter().find(|item| same_value(&Json::from(item.closure_sha256()), closure));
     if let Some(candidate) = candidate {
-        let setting_id = py_str(setting.get("id").unwrap_or(&Json::Null));
+        let setting_id = python_text(setting.get("id").unwrap_or(&Json::Null));
         let Some(sources) = campaign_plan_sources(owner, candidate.package_lock(), Some(&setting_id))? else {
             return Err(DomainError::value("Reusable Campaign Plan Ruleset is unavailable").into());
         };
         return Ok(sources.validate(payload, readable_markdown)?);
     }
     let authority = bundled.bundled_rift_authority()?;
-    if !py_eq(closure, &Json::from(authority.closure_sha256.as_str())) {
+    if !same_value(closure, &Json::from(authority.closure_sha256.as_str())) {
         let Some(snapshot) = bundled.bundled_rift_archive_for_closure(closure)? else {
             return Err(DomainError::value("Reusable Campaign Plan exact packages are unavailable").into());
         };

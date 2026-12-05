@@ -105,6 +105,35 @@ fn number_eq(x: &serde_json::Number, p: f64, y: &serde_json::Number, q: f64) -> 
     }
 }
 
+/// A JSON array's items, owned; any other value is a `TypeError`.
+pub fn list_items(value: &Json) -> DomainResult<Vec<Json>> {
+    list(value).map(<[Json]>::to_vec)
+}
+
+/// A value used as a key or an id must be a scalar: a list or mapping is a `TypeError`, where
+/// Python's hashing failed too (only the text is Sylvia's).
+pub fn scalar(value: &Json) -> DomainResult<()> {
+    match value {
+        Json::Array(_) | Json::Object(_) => Err(wrong_type(value, "a key")),
+        _ => Ok(()),
+    }
+}
+
+/// Whether `container` holds `item`: one of a list's items (compared with [`same_value`]), one of
+/// a mapping's keys (a key is text; a list or mapping as the key is a `TypeError`), or, for text,
+/// a part of it (the item must be text too). Any other container is a `TypeError`.
+pub fn holds(item: &Json, container: &Json) -> DomainResult<bool> {
+    match container {
+        Json::Array(items) => Ok(items.iter().any(|member| same_value(member, item))),
+        Json::Object(map) => {
+            scalar(item)?;
+            Ok(item.as_str().is_some_and(|key| map.contains_key(key)))
+        }
+        Json::String(whole) => Ok(whole.contains(text(item)?)),
+        other => Err(wrong_type(other, "a list, mapping or text")),
+    }
+}
+
 /// Whether `value` is a JSON object whose members are exactly `names` (in any order).
 pub fn has_exact_keys(value: &Json, names: &[&str]) -> bool {
     matches!(value, Json::Object(map)

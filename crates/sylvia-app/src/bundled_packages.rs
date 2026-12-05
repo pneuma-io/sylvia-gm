@@ -284,7 +284,7 @@ impl BundledPackages {
         &self,
     ) -> DomainResult<(NormalizedPackageDraft, NormalizedPackageDraft, NormalizedPackageDraft)> {
         let (ruleset, reference) = self.srd_drafts()?;
-        let version = sylvia_domain::pyops::py_str(&ruleset.record["version"]);
+        let version = sylvia_domain::json_read::python_text(&ruleset.record["version"]);
         let dependencies = json!([{
             "namespace": "ruleset_snapshot",
             "kind": "ruleset_snapshot",

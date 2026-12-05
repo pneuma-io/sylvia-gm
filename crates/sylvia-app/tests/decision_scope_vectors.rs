@@ -2,6 +2,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_decision_scope_vectors.py` (needs the snapshot's Python).
 
+mod intended;
+
 use serde_json::{json, Value as Json};
 use sylvia_app::actor_decisions::{project_actor_decision, public_actor_observation, ActorDecisionRequest};
 use sylvia_app::decision_scope::{
@@ -137,8 +139,10 @@ fn decision_scopes_project_as_python() {
             "decision": optional(project_actor_decision(&snapshot, boundary.as_ref(), declared, "turn-7", tools), decision_json),
         });
         for key in ["scope", "preparation", "control", "viewers", "public", "decision"] {
+            let wanted =
+                intended::expected("decision_scope", &format!("{index} {key}"), &actual[key], &case[key]);
             let (a, w) =
-                (serde_json::to_string(&actual[key]).unwrap(), serde_json::to_string(&case[key]).unwrap());
+                (serde_json::to_string(&actual[key]).unwrap(), serde_json::to_string(&wanted).unwrap());
             if a != w {
                 failures.push(format!("case {index} {key}\n  python {w}\n  rust   {a}"));
             }
@@ -150,4 +154,5 @@ fn decision_scopes_project_as_python() {
         failures.len(),
         &failures[..failures.len().min(5)]
     );
+    intended::assert_all_met("decision_scope", 0);
 }

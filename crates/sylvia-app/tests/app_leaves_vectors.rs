@@ -3,6 +3,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_app_leaves_vectors.py` (needs the snapshot's Python).
 
+mod intended;
+
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_app::{
@@ -193,13 +195,15 @@ fn app_leaves_match_python() {
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 2500);
     let mut failures = Vec::new();
-    for case in cases {
+    for (index, case) in cases.iter().enumerate() {
         let actual = call(&vectors, case);
-        if actual != case["outcome"] {
+        let expected = intended::expected("app_leaves", &index.to_string(), &actual, &case["outcome"]);
+        if actual != expected {
             failures
                 .push(format!("{} {}: python {}, rust {actual}", case["fn"], case["args"], case["outcome"]));
         }
     }
     let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1200).collect()).collect();
     assert!(failures.is_empty(), "{} of {} differ: {:#?}", failures.len(), cases.len(), shown);
+    intended::assert_all_met("app_leaves", 159);
 }

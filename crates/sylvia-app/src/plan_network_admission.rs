@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use sylvia_base::{pystr, Json, JsonMap};
 use sylvia_domain::content::ContentShapeError;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
+use sylvia_domain::json_read::member;
 use sylvia_domain::package_library::SurfaceDeclaration;
-use sylvia_domain::pyops::{py_item, py_unhashable};
+use sylvia_domain::pyops::py_unhashable;
 
 /// `_reject(path, message)`: authoring locations and fixed explanations, never private values.
 fn reject(path: &str, message: &str) -> DomainError {
@@ -121,7 +122,7 @@ fn validate_graph(value: &Json, path: &str, maps: &Maps) -> DomainResult<()> {
         if binding.is_null() {
             continue;
         }
-        let (surface_id, entity_id) = (py_item(binding, "surface_id")?, py_item(binding, "entity_id")?);
+        let (surface_id, entity_id) = (member(binding, "surface_id")?, member(binding, "entity_id")?);
         if !text_member(surface_id, maps.iter().map(|(id, _)| id))? {
             return Err(reject(
                 &format!("{node_path}.physical_binding.surface_id"),

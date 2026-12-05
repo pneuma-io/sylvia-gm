@@ -19,6 +19,7 @@ use sylvia_domain::authority::{
     MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock, PackageLockEntry,
     Participant, PlayerProjection, PlayerProjectionKind, ResolveMechanicsChoiceCommand, TurnStatus,
 };
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -358,15 +359,11 @@ pub(crate) async fn execute_action_in_work(
     {
         if let Some(preparation) = &boundary.preparation {
             let text = |key: &str| preparation.get(key).cloned().unwrap_or(Json::Null);
-            let actor_parameter = sylvia_domain::pyops::py_str(&text("actor_parameter"));
+            let actor_parameter = sylvia_domain::json_read::python_text(&text("actor_parameter"));
             let actor = parameters.get(&actor_parameter).cloned().unwrap_or(Json::Null);
-            let normal_event =
-                sylvia_domain::pyops::py_eq(&Json::from(command.package_id.as_str()), &text("package_id"))
-                    && sylvia_domain::pyops::py_eq(&Json::from(command.tool_name.as_str()), &text("intent"))
-                    && sylvia_domain::pyops::py_eq(
-                        &actor,
-                        &boundary.actor_id.clone().map_or(Json::Null, Json::from),
-                    );
+            let normal_event = same_value(&Json::from(command.package_id.as_str()), &text("package_id"))
+                && same_value(&Json::from(command.tool_name.as_str()), &text("intent"))
+                && same_value(&actor, &boundary.actor_id.clone().map_or(Json::Null, Json::from));
             // A Campaign File review that changes nothing is not play.
             let unchanged_review = options.campaign_file_update && options.campaign_file_commands.is_empty();
             if !normal_event && !unchanged_review {
@@ -895,10 +892,10 @@ fn preparation_origin(
         return Ok(None);
     };
     let Some(preparation) = &boundary.preparation else { return Ok(None) };
-    let matches = sylvia_domain::pyops::py_eq(
+    let matches = same_value(
         &Json::from(pending.package_id.as_str()),
         preparation.get("package_id").unwrap_or(&Json::Null),
-    ) && sylvia_domain::pyops::py_eq(
+    ) && same_value(
         &Json::from(pending.tool_name.as_str()),
         preparation.get("intent").unwrap_or(&Json::Null),
     );

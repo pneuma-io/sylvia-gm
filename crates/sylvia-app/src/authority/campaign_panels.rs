@@ -11,9 +11,10 @@ use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration, CatalogTool};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, ActionStatus, LifecycleState, PackageRole, WriterRole};
+use sylvia_domain::json_read::is_set;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
 use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
-use sylvia_domain::pyops::{py_eq, py_truthy};
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -113,7 +114,7 @@ fn project_surface_data(
                 Some(Json::Array(actions)) => {
                     for action in actions {
                         let id = action.get("id").ok_or_else(|| key_error("id"))?;
-                        action_ids.insert(sylvia_domain::pyops::py_str(id));
+                        action_ids.insert(sylvia_domain::json_read::python_text(id));
                     }
                 }
                 _ => return Err(key_error("actions")),
@@ -193,7 +194,7 @@ fn project_control(
 ) -> Result<JsonMap, ActionError> {
     let intent = action.get("intent").unwrap_or(&Json::Null);
     let tools: Vec<&CatalogTool> =
-        available_tools.iter().filter(|tool| py_eq(&Json::from(tool.name.as_str()), intent)).collect();
+        available_tools.iter().filter(|tool| same_value(&Json::from(tool.name.as_str()), intent)).collect();
     let empty = JsonMap::new();
     let bindings = match action.get("bindings") {
         None => &empty,
@@ -233,7 +234,7 @@ fn project_control(
     );
     projected
         .insert("checks_required".into(), one.is_some_and(|tool| tool.check_player_action.is_some()).into());
-    let preview = py_truthy(action.get("spatial_preview").unwrap_or(&Json::Null))
+    let preview = is_set(action.get("spatial_preview").unwrap_or(&Json::Null))
         || one.is_some_and(|tool| tool.player_controls.map_preview.is_some());
     projected.insert("map_preview_enabled".into(), preview.into());
     Ok(owned_payload(&Json::Object(projected))?)
@@ -365,7 +366,7 @@ fn panels_on(
         let bound = surface.get("renderer").and_then(Json::as_str) == Some("inventory")
             || match &binding {
                 Some(binding) => {
-                    py_eq(&surface_id(surface)?, binding.get("surface_id").unwrap_or(&Json::Null))
+                    same_value(&surface_id(surface)?, binding.get("surface_id").unwrap_or(&Json::Null))
                 }
                 None => false,
             };
@@ -380,7 +381,7 @@ fn panels_on(
         let wanted = binding.get("surface_id").cloned().ok_or_else(|| key_error("surface_id"))?;
         let mut found = false;
         for surface in &linked_surfaces {
-            if py_eq(&surface_id(surface)?, &wanted) {
+            if same_value(&surface_id(surface)?, &wanted) {
                 found = true;
                 break;
             }

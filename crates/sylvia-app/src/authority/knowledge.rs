@@ -23,9 +23,10 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::pystr;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{validate_authority_identity, PackageLockEntry};
+use sylvia_domain::json_read::python_text;
 use sylvia_domain::package_archive::{PACKAGE_MEMBER_BYTE_LIMIT, PACKAGE_MEMBER_COUNT_LIMIT};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::{py_str, py_type_name};
+use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::work::CampaignWork;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -1186,8 +1187,9 @@ fn read_participant(
     if let Some(bookkeeping) = super::turn_reads::character_update_tool(store, campaign_id)? {
         let target =
             bookkeeping.input_schema.get("x-sylvia-gm-character-update").cloned().unwrap_or(Json::Null);
-        let field =
-            |key: &str| target.get(key).map(py_str).ok_or_else(|| uncaught("KeyError", format!("'{key}'")));
+        let field = |key: &str| {
+            target.get(key).map(python_text).ok_or_else(|| uncaught("KeyError", format!("'{key}'")))
+        };
         let state_key = format!("{}.{}", field("namespace")?, field("key")?);
         let current = store.snapshot(campaign_id)?;
         let entity = match current.state.state.get(&state_key) {

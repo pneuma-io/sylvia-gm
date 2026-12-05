@@ -8,7 +8,7 @@
 use crate::error::{EngineError, EngineResult};
 use sylvia_base::pyjson::float_repr;
 use sylvia_base::pystr::repr as str_repr;
-use sylvia_base::pyyaml::{data_key_eq, Data, Date, DateTime};
+use sylvia_base::pyyaml::{Data, Date, DateTime};
 
 /// `c.isalnum()`, on CPython's table (moved to `sylvia_base::pystr` for the domain's use).
 pub use sylvia_base::pystr::is_alnum;
@@ -156,42 +156,6 @@ pub fn declared(value: &Data) -> bool {
         Data::Tuple(items) | Data::List(items) | Data::Set(items) => !items.is_empty(),
         Data::Dict(pairs) => !pairs.is_empty(),
         _ => true,
-    }
-}
-
-/// `bool(value)`. The validator no longer uses it (see [`declared`]); sylvia-app's package
-/// runtime reader does until its own #628 change.
-pub fn truthy(value: &Data) -> bool {
-    match value {
-        Data::None => false,
-        Data::Bool(flag) => *flag,
-        Data::Int(number) => *number != 0,
-        Data::Float(number) => *number != 0.0,
-        Data::Str(text) => !text.is_empty(),
-        Data::Bytes(bytes) => !bytes.is_empty(),
-        Data::Date(_) | Data::DateTime(_) => true,
-        Data::Tuple(items) | Data::List(items) | Data::Set(items) => !items.is_empty(),
-        Data::Dict(pairs) => !pairs.is_empty(),
-    }
-}
-
-/// Python's `==` on YAML values (`1 == 1.0 == True`). The validator compares by type now; only
-/// sylvia-app's package runtime reader uses this, until its own #628 change.
-pub fn py_eq(a: &Data, b: &Data) -> bool {
-    match (a, b) {
-        (Data::List(x), Data::List(y)) | (Data::Tuple(x), Data::Tuple(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| py_eq(p, q))
-        }
-        (Data::Dict(x), Data::Dict(y)) => {
-            x.len() == y.len()
-                && x.iter().all(|(key, value)| y.iter().any(|(k, v)| data_key_eq(key, k) && py_eq(value, v)))
-        }
-        (Data::Set(x), Data::Set(y)) => {
-            x.len() == y.len() && x.iter().all(|item| y.iter().any(|other| data_key_eq(item, other)))
-        }
-        (Data::List(_) | Data::Dict(_) | Data::Set(_), _)
-        | (_, Data::List(_) | Data::Dict(_) | Data::Set(_)) => false,
-        _ => data_key_eq(a, b),
     }
 }
 

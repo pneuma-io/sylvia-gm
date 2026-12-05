@@ -22,6 +22,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, validate_authority_identity, ModelToolBehavior, PackageRole, WriterRole,
 };
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{
     canonical_json_bytes, parse_campaign_setting_knowledge_bytes, StatePredicate,
     CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
@@ -359,7 +360,7 @@ pub(super) fn optional_dm_structured_plan(
 
 /// Python's `set` of hashable JSON identities: membership as Python's `==` and hash give it.
 fn contains(seen: &[Json], value: &Json) -> bool {
-    seen.iter().any(|known| sylvia_domain::pyops::py_eq(known, value))
+    seen.iter().any(|known| same_value(known, value))
 }
 
 /// `_retained_preparation(campaign_id, plan)`: during an accepted sequel, the earlier adventures'
@@ -541,7 +542,7 @@ pub(super) fn campaign_secret_catalog_with(
     // `{str(item["id"]): item ...}`, sorted for the remainder.
     let mut remaining: BTreeMap<String, JsonMap> = BTreeMap::new();
     for fact in setting_facts {
-        let id = sylvia_domain::pyops::py_str(&fact["id"]);
+        let id = sylvia_domain::json_read::python_text(&fact["id"]);
         remaining.insert(id, fact);
     }
     let mut merged = Vec::new();

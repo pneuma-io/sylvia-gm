@@ -10,8 +10,9 @@ use super::content_reads::{
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::campaign_ending::{ending_progress_id, intended_endings};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{PackageLockRecord, ToolDeclaration};
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 fn rejected(message: &str) -> StoreError {
@@ -184,7 +185,7 @@ fn narrative_basis(store: &AuthorityStore, session_id: &str) -> StoreResult<Narr
         .continuity
         .reveals
         .iter()
-        .filter(|(_, audience)| sequence(Some(audience)).iter().any(|item| py_eq(&player, item)))
+        .filter(|(_, audience)| sequence(Some(audience)).iter().any(|item| same_value(&player, item)))
         .map(|(secret_id, _)| secret_id)
         .collect();
     let mut eligible_secret_ids = Vec::new();

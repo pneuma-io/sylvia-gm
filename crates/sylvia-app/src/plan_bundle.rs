@@ -17,6 +17,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::campaign_plan::CAMPAIGN_PLAN_BYTE_LIMIT;
 use sylvia_domain::content::validation::validate_content_shape;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::zip_bounds::{
     preflight_zip_directory, validate_zip_compression, ZIP_DIRECTORY_BYTE_LIMIT,
 };
@@ -120,9 +121,7 @@ pub fn read_bundle(data: &[u8]) -> DomainResult<(String, BTreeMap<String, Vec<u8
     validate_content_shape("portable_plan_bundle_record", &record, Some("record.json"))?;
     let identity = record.get("artifact_id").and_then(Json::as_str).filter(|id| is_reusable_plan_id(id));
     // `record.get("format_version") != 3`: Python's `==`, so `3.0` is the same version.
-    let version_ok = record
-        .get("format_version")
-        .is_some_and(|version| sylvia_domain::pyops::py_eq(version, &Json::from(3)));
+    let version_ok = record.get("format_version").is_some_and(|version| same_value(version, &Json::from(3)));
     let (Some(identity), true) = (identity, version_ok) else {
         return Err(DomainError::value("Campaign Plan archive record is invalid"));
     };
@@ -216,7 +215,7 @@ pub fn import_plan_bundle(
         .payload
         .get("bindings")
         .and_then(|bindings| bindings.get("package_closure_sha256"))
-        .map(sylvia_domain::pyops::py_str)
+        .map(sylvia_domain::json_read::python_text)
         .unwrap_or_default();
     install_snapshot(snapshot, &closure)?;
     if existing.is_none() {

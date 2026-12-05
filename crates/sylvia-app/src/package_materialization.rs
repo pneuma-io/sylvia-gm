@@ -12,6 +12,8 @@ use sylvia_base::pystr;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageLock;
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{is_set, list_items};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_archive::zipfile::ZIP_DEFLATED;
 use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
@@ -19,7 +21,6 @@ use sylvia_domain::package_library::{
     canonical_json_bytes, closure_sha256, content_root_for_record, manifest_from_record,
     resolve_exact_closure, validate_portable_path, PackageManifest,
 };
-use sylvia_domain::pyops::{py_eq, py_iter, py_truthy};
 
 /// A draft's payload files, `(portable path, bytes)` in order.
 pub type Payloads = Vec<(String, Vec<u8>)>;
@@ -145,7 +146,7 @@ pub fn snapshot_record<P: SnapshotIdentity, S: SnapshotIdentity>(
         .map(strip_hash)
         .collect();
     if setting_ids.contains(&identity.as_str()) {
-        dependencies.retain(|dependency| !py_eq(&dependency["id"], &Json::from(primary.package_id())));
+        dependencies.retain(|dependency| !same_value(&dependency["id"], &Json::from(primary.package_id())));
         dependencies.push(json!({
             "namespace": "ruleset_snapshot",
             "kind": "ruleset_snapshot",
@@ -165,7 +166,7 @@ fn participant_schema_hash(raw: &JsonMap, schema: &Json) -> DomainResult<String>
     let validation = raw.get("initial_state_validation").filter(|value| !value.is_null());
     let payload = match entity_state_schema {
         None => {
-            if py_truthy(calculations) || validation.is_some() {
+            if is_set(calculations) || validation.is_some() {
                 return Err(value("Character calculations require a complete entity-state schema"));
             }
             schema.clone()
@@ -174,7 +175,7 @@ fn participant_schema_hash(raw: &JsonMap, schema: &Json) -> DomainResult<String>
             let mut payload = JsonMap::new();
             payload.insert("schema".into(), schema.clone());
             payload.insert("entity_state_schema".into(), entity_state_schema.clone());
-            payload.insert("initial_state_calculations".into(), Json::Array(py_iter(calculations)?));
+            payload.insert("initial_state_calculations".into(), Json::Array(list_items(calculations)?));
             if let Some(validation) = validation {
                 payload.insert("initial_state_validation".into(), validation.clone());
             }
@@ -201,10 +202,9 @@ fn participant_artifact_hashes(record: &mut JsonMap) -> DomainResult<()> {
             return Err(value("Package participant artifact schema is invalid"));
         };
         let expected = participant_schema_hash(&raw, schema)?;
-        if raw
-            .get("schema_sha256")
-            .is_some_and(|supplied| !supplied.is_null() && !py_eq(supplied, &Json::from(expected.as_str())))
-        {
+        if raw.get("schema_sha256").is_some_and(|supplied| {
+            !supplied.is_null() && !same_value(supplied, &Json::from(expected.as_str()))
+        }) {
             return Err(value("Package participant artifact schema hash is invalid"));
         }
         let mut item = raw.clone();
@@ -263,7 +263,7 @@ impl Completing<'_> {
             if self.position(&dependency_id).is_some() {
                 let dependency_record = self.complete(&dependency_id)?;
                 let null = Json::Null;
-                if !py_eq(
+                if !same_value(
                     dependency.get("version").unwrap_or(&null),
                     dependency_record.get("version").unwrap_or(&null),
                 ) {
@@ -272,7 +272,7 @@ impl Completing<'_> {
                 let expected = dependency_record["content_sha256"].clone();
                 if dependency
                     .get("content_sha256")
-                    .is_some_and(|supplied| !supplied.is_null() && !py_eq(supplied, &expected))
+                    .is_some_and(|supplied| !supplied.is_null() && !same_value(supplied, &expected))
                 {
                     return Err(value("Local package dependency hash does not match its draft"));
                 }

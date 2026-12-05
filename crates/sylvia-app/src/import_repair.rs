@@ -30,6 +30,7 @@ use sylvia_domain::authority::PackageRole;
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::interview_contribution::parse_interview_contribution_bytes;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_archive::zip_bounds::{
     preflight_zip_directory, validate_zip_compression, ZIP_DIRECTORY_BYTE_LIMIT,
@@ -39,7 +40,7 @@ use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, validate_portable_path,
 };
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::{DomainError, DomainResult};
 use unicode_normalization::UnicodeNormalization;
 
@@ -685,7 +686,7 @@ fn plan_result(
     let format_ok = record.get("format_id").is_some_and(|id| id == REUSABLE_PLAN_FORMAT_ID)
         && record
             .get("format_version")
-            .is_some_and(|version| py_eq(version, &Json::from(REUSABLE_PLAN_FORMAT_VERSION)));
+            .is_some_and(|version| same_value(version, &Json::from(REUSABLE_PLAN_FORMAT_VERSION)));
     let Some(identity) = identity.filter(|identity| format_ok && is_plan_id(identity)) else {
         return Err(DomainError::value("Campaign Plan record identity or format is invalid"));
     };

@@ -9,8 +9,9 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::session::{BuilderChatRecord, SessionMessageKind};
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::{StoreHandle, StoreResult};
@@ -263,7 +264,11 @@ pub async fn start_import_repair_chat(
     if let Some(existing) = existing {
         let context = store.session_context(&session_id).await?;
         let evidence = Json::Object(evidence);
-        if context.messages.iter().any(|message| py_eq(&Json::Object(message.content().clone()), &evidence)) {
+        if context
+            .messages
+            .iter()
+            .any(|message| same_value(&Json::Object(message.content().clone()), &evidence))
+        {
             return Ok(existing);
         }
         return Err(DomainError::command_rejected_with(
@@ -295,7 +300,7 @@ pub async fn start_import_repair_chat(
         }
     };
     stage_repair_copy(&source_path, &source_sha256, &workspace, kind, None)?;
-    let file_name = sylvia_domain::pyops::py_str(receipt_field(&record, "file_name")?);
+    let file_name = sylvia_domain::json_read::python_text(receipt_field(&record, "file_name")?);
     let display_name: String = format!("Repair {file_name}").chars().take(120).collect();
     let chat = {
         let (session_id, provider_id, model_id) =

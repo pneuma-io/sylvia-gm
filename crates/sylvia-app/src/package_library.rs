@@ -10,12 +10,13 @@ use crate::setting_character_requirements::{
 };
 use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageSurfaceProjection,
     StatePredicate, SurfaceDeclaration, ToolDeclaration,
 };
-use sylvia_domain::pyops::{py_eq, py_utf8_decode};
+use sylvia_domain::pyops::py_utf8_decode;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const REQUIREMENTS_BYTE_LIMIT: i64 = 256 * 1024;
@@ -227,7 +228,7 @@ fn predicate_matches(predicate: &StatePredicate, state: &JsonMap) -> bool {
             value
         }
     };
-    let matches = value.is_some_and(|value| py_eq(value, &predicate.equals));
+    let matches = value.is_some_and(|value| same_value(value, &predicate.equals));
     matches != predicate.negated
 }
 
@@ -349,5 +350,5 @@ pub fn dependency_only_manifest_rebind(original_json: &str, current_json: &str) 
         Ok(value)
     };
     let (original, current) = (read(original_json)?, read(current_json)?);
-    Ok(py_eq(&original, &current))
+    Ok(same_value(&original, &current))
 }

@@ -9,7 +9,9 @@ use crate::bundled_packages::BundledPackages;
 use std::path::Path;
 use sylvia_base::{pystr, Json, JsonMap};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::pyops::{py_eq, py_item, py_iter, py_str, py_type_name};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{list_items, member, python_text};
+use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreError};
 
@@ -125,27 +127,29 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .iter()
             .map(|message| message.content())
             .find(|content| {
-                content.get("kind").is_some_and(|kind| py_eq(kind, &Json::from("creation_subflow_link")))
+                content.get("kind").is_some_and(|kind| kind.as_str() == Some("creation_subflow_link"))
             })
             .ok_or_else(|| DomainError::uncaught("StopIteration", ""))?
             .clone();
         let link_json = Json::Object(link.clone());
-        let parent_session_id = py_str(py_item(&link_json, "parent_session_id")?);
+        let parent_session_id = python_text(member(&link_json, "parent_session_id")?);
         let parent = owner.session_context(&parent_session_id)?;
         let mut transcript_ids: Vec<Json> = Vec::new();
-        for id in py_iter(py_item(&link_json, "transcript_message_ids")?)? {
+        for id in list_items(member(&link_json, "transcript_message_ids")?)? {
             if matches!(id, Json::Array(_) | Json::Object(_)) {
                 let class = frozen_type_name(&id);
                 return Err(DomainError::type_error(format!("unhashable type: '{class}'")).into());
             }
-            if !transcript_ids.iter().any(|seen| py_eq(seen, &id)) {
+            if !transcript_ids.iter().any(|seen| same_value(seen, &id)) {
                 transcript_ids.push(id);
             }
         }
         let transcript: Vec<_> = parent
             .messages
             .iter()
-            .filter(|message| transcript_ids.iter().any(|id| py_eq(id, &Json::from(message.message_id()))))
+            .filter(|message| {
+                transcript_ids.iter().any(|id| same_value(id, &Json::from(message.message_id())))
+            })
             .collect();
         if transcript.len() != transcript_ids.len() || transcript.is_empty() {
             return Err(
@@ -168,7 +172,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .rev()
             .map(|message| message.content())
             .find(|content| {
-                content.get("kind").is_some_and(|kind| py_eq(kind, &Json::from("campaign_interview_state")))
+                content.get("kind").is_some_and(|kind| kind.as_str() == Some("campaign_interview_state"))
             })
             .cloned()
             .unwrap_or_default();
@@ -185,7 +189,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .into());
         };
         for (step, message_id) in &answers {
-            let key = py_str(message_id);
+            let key = python_text(message_id);
             let message =
                 message_of(&key).ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(&key)))?;
             let mut selection = JsonMap::new();
@@ -213,7 +217,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             if !ruleset_id.is_null() {
                 // Earlier bundled interviews sometimes saved only a logical Ruleset name. That
                 // cannot prove which historical version this chat originally used.
-                owner.package_candidate(&py_str(&ruleset_id))?;
+                owner.package_candidate(&python_text(&ruleset_id))?;
             }
             capture_launch_references(owner, bundled, storage_root, &original_context, catalog)
         })();
@@ -228,14 +232,14 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             }
             Err(error) => return Err(error),
         };
-        let trigger_id = py_str(link.get("trigger_message_id").unwrap_or(&Json::Null));
+        let trigger_id = python_text(link.get("trigger_message_id").unwrap_or(&Json::Null));
         let button = match message_of(&trigger_id) {
             Some(trigger) => {
                 trigger.content().get("text").cloned().unwrap_or_else(|| Json::from("New content"))
             }
             None => Json::from("New content"),
         };
-        let purpose = py_str(py_item(&link_json, "purpose")?);
+        let purpose = python_text(member(&link_json, "purpose")?);
         let fields = session.fields();
         let transcript_rows: Vec<Json> = transcript
             .iter()
@@ -275,8 +279,10 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .iter()
             .filter_map(|step| selections.get(*step))
             .map(|selection| &selection["text"])
-            .find(|text| sylvia_domain::pyops::py_truthy(text))
-            .map(py_str)
+            // The chat's name, which players read, keeps the rule it was written with: the first
+            // answer that is set and not the number zero, as Python's `str()` shows it.
+            .find(|text| sylvia_domain::json_read::is_set(text) && text.as_f64() != Some(0.0))
+            .map(python_text)
             .unwrap_or_else(|| "Campaign content".to_owned());
         let label =
             label_of(&purpose).ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(&purpose)))?;

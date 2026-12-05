@@ -7,6 +7,8 @@
 //! left in `character-chats` must be Python's; the files byte for byte. The pure cases compare
 //! `persona_prompt`, `clean_reply`, `substitute` and `validate_model_choice`.
 
+mod intended;
+
 use serde_json::{json, Value as Json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -324,7 +326,8 @@ async fn character_chats_match_python() {
         for (index, case) in script.as_array().unwrap().iter().enumerate() {
             steps += 1;
             let found = run_step(&base, &case["step"], &mut refs, &vectors["cards"], &mut now).await;
-            let python = expected(case);
+            let python =
+                intended::expected("character_chat", &format!("{name}[{index}]"), &found, &expected(case));
             if found != python {
                 let difference = sylvia_base::testing::json_difference(&found, &python);
                 failures.push(format!(
@@ -368,4 +371,5 @@ async fn character_chats_match_python() {
     }
     assert!(steps >= 160, "{steps} steps");
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), &failures[..failures.len().min(10)]);
+    intended::assert_all_met("character_chat", 2);
 }

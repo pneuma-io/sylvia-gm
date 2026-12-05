@@ -23,9 +23,11 @@ use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::authority::{validate_authority_identity, validate_authority_identity_value};
+use sylvia_domain::json_read::is_set;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::player_actions::{player_control_origin, PLAYER_ACTION_ORIGIN};
-use sylvia_domain::pyops::{py_eq, py_truthy, py_type_name};
+use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
@@ -80,7 +82,7 @@ pub(crate) fn bound_queues(
             continue;
         }
         let sequence_id = item(content, "sequence_id")?.clone();
-        match latest.iter_mut().find(|(known, _)| sylvia_domain::pyops::py_eq(known, &sequence_id)) {
+        match latest.iter_mut().find(|(known, _)| same_value(known, &sequence_id)) {
             Some(entry) => entry.1 = content.clone(),
             None => latest.push((sequence_id, content.clone())),
         }
@@ -103,9 +105,9 @@ fn marker_request(queue: &JsonMap) -> StoreResult<(String, Vec<String>)> {
     let steps = queue_steps(queue)?;
     let operation_ids: Vec<String> = steps
         .iter()
-        .map(|step| Ok(sylvia_domain::pyops::py_str(item(step, "operation_id")?)))
+        .map(|step| Ok(sylvia_domain::json_read::python_text(item(step, "operation_id")?)))
         .collect::<StoreResult<_>>()?;
-    let campaign_id = sylvia_domain::pyops::py_str(item(queue, "campaign_id")?);
+    let campaign_id = sylvia_domain::json_read::python_text(item(queue, "campaign_id")?);
     Ok((campaign_id, operation_ids))
 }
 
@@ -128,7 +130,7 @@ fn committed_from_markers(queue: &JsonMap, markers: &[JsonMap]) -> StoreResult<V
     let origins: Vec<(String, Json)> = markers
         .iter()
         .filter(|marker| marker.get("status") == Some(&Json::from(STEP_COMMITTED)))
-        .map(|marker| (sylvia_domain::pyops::py_str(&marker["action_id"]), marker["origin"].clone()))
+        .map(|marker| (sylvia_domain::json_read::python_text(&marker["action_id"]), marker["origin"].clone()))
         .collect();
     let mut identities = Vec::new();
     for (step, operation_id) in steps.iter().zip(&operation_ids) {
@@ -669,8 +671,8 @@ async fn save<O: SequenceOwner>(owner: &O, queue: &mut JsonMap) -> SequenceResul
     let session_id = text(field(queue, "session_id")?)?.to_owned();
     let message_id = format!(
         "sequence-{}-{}",
-        sylvia_domain::pyops::py_str(field(queue, "sequence_id")?),
-        sylvia_domain::pyops::py_str(&version)
+        sylvia_domain::json_read::python_text(field(queue, "sequence_id")?),
+        sylvia_domain::json_read::python_text(&version)
     );
     owner.append_session_message(&session_id, &message_id, SessionMessageKind::Evidence, queue).await?;
     project(queue)
@@ -745,8 +747,7 @@ fn envelope_origin(envelope: &JsonMap, session_id: &Json) -> SequenceResult<Json
 async fn needs_recovery<O: SequenceOwner>(owner: &O, queue: &JsonMap) -> SequenceResult<bool> {
     for index in 0..steps_of(queue)?.len() {
         let step = step_at(queue, index)?;
-        if is(field(step, "status")?, STEP_COMMITTED)
-            || !py_truthy(step.get("execution").unwrap_or(&Json::Null))
+        if is(field(step, "status")?, STEP_COMMITTED) || !is_set(step.get("execution").unwrap_or(&Json::Null))
         {
             continue;
         }
@@ -822,8 +823,7 @@ async fn recover<O: SequenceOwner>(
         owner.session_context(session_id).await?.session.fields().status == SessionStatus::Active;
     for index in 0..steps_of(queue)?.len() {
         let step = step_at(queue, index)?;
-        if is(field(step, "status")?, STEP_COMMITTED)
-            || !py_truthy(step.get("execution").unwrap_or(&Json::Null))
+        if is(field(step, "status")?, STEP_COMMITTED) || !is_set(step.get("execution").unwrap_or(&Json::Null))
         {
             continue;
         }
@@ -928,7 +928,8 @@ async fn compose_held<O: SequenceOwner>(
         .into());
     }
     let snapshot = owner.snapshot(campaign_id).await?;
-    if !py_eq(&Json::from(snapshot.state.revision), &request.expected_revision) {
+    // A revision is an integer: `true` or `1.0` is not revision 1 (`differences.md` VP1).
+    if request.expected_revision.as_i64() != Some(snapshot.state.revision) {
         return Err(stale("Action sequence expected an obsolete campaign revision"));
     }
     let old = load(owner, &request.session_id, Some(&request.sequence_id)).await?;
@@ -945,7 +946,8 @@ async fn compose_held<O: SequenceOwner>(
         Some(old) => field(old, "version")?.clone(),
         None => Json::from(0),
     };
-    if !py_eq(&old_version, &request.expected_version) {
+    // A version is an integer too.
+    if old_version.as_i64().is_none() || request.expected_version.as_i64() != old_version.as_i64() {
         return Err(stale("Action sequence version changed"));
     }
     let pending_action = owner.has_pending_mechanics_action(campaign_id).await?;
@@ -970,7 +972,7 @@ async fn compose_held<O: SequenceOwner>(
         for step in steps_of(old)? {
             let step = object(step)?;
             let step_id = field(step, "step_id")?.clone();
-            match old_steps.iter_mut().find(|(known, _)| py_eq(known, &step_id)) {
+            match old_steps.iter_mut().find(|(known, _)| same_value(known, &step_id)) {
                 Some(entry) => entry.1 = step.clone(),
                 None => old_steps.push((step_id, step.clone())),
             }
@@ -994,7 +996,7 @@ async fn compose_held<O: SequenceOwner>(
             }
         }
     }
-    if !py_eq(&Json::Array(prefix), &Json::Array(committed)) {
+    if !same_value(&Json::Array(prefix), &Json::Array(committed)) {
         return Err(reject("Committed steps cannot be removed or reordered"));
     }
     let control_scope = owner.player_control_scope(&snapshot).await?;
@@ -1004,7 +1006,7 @@ async fn compose_held<O: SequenceOwner>(
             let actor = object(actor)?;
             let id = field(actor, "id")?.clone();
             let name = actor.get("name").cloned().unwrap_or_else(|| id.clone());
-            match actor_names.iter_mut().find(|(known, _)| py_eq(known, &id)) {
+            match actor_names.iter_mut().find(|(known, _)| same_value(known, &id)) {
                 Some(entry) => entry.1 = name,
                 None => actor_names.push((id, name)),
             }
@@ -1022,18 +1024,18 @@ async fn compose_held<O: SequenceOwner>(
         let source = raw.get("source").cloned().unwrap_or(Json::Null);
         let selection = raw.get("selection").cloned().unwrap_or(Json::Null);
         validate_authority_identity_value(&step_id, "Action sequence step identity", false)?;
-        if ids.iter().any(|known| py_eq(known, &step_id)) {
+        if ids.iter().any(|known| same_value(known, &step_id)) {
             return Err(reject("Action sequence step identities must be unique"));
         }
         ids.push(step_id.clone());
-        let previous = old_steps.iter().find(|(known, _)| py_eq(known, &step_id)).map(|(_, step)| step);
+        let previous = old_steps.iter().find(|(known, _)| same_value(known, &step_id)).map(|(_, step)| step);
         let previous = match previous {
             Some(previous) if is(field(previous, "status")?, STEP_COMMITTED) => Some(previous),
             _ => None,
         };
         if let Some(previous) = previous {
-            if !py_eq(field(previous, "source")?, &source)
-                || !py_eq(field(previous, "selection")?, &selection)
+            if !same_value(field(previous, "source")?, &source)
+                || !same_value(field(previous, "selection")?, &selection)
             {
                 return Err(reject("Committed steps cannot be edited"));
             }
@@ -1075,7 +1077,7 @@ async fn compose_held<O: SequenceOwner>(
         );
         let actor_name = actor_names
             .iter()
-            .find(|(known, _)| py_eq(known, &actor_id))
+            .find(|(known, _)| same_value(known, &actor_id))
             .map_or_else(|| actor_id.clone(), |(_, name)| name.clone());
         let preview =
             presentation.and_then(|presentation| presentation.get("preview").cloned()).unwrap_or(Json::Null);
@@ -1200,7 +1202,7 @@ async fn rebind_map<O: SequenceOwner>(
             let surface_id = field(object(field(step, "source")?)?, "surface_id")?;
             let mut surface = None;
             for item in field(&panels, "surfaces")?.as_array().into_iter().flatten() {
-                if py_eq(field(object(item)?, "id")?, surface_id) {
+                if same_value(field(object(item)?, "id")?, surface_id) {
                     surface = Some(object(item)?);
                     break;
                 }
@@ -1268,7 +1270,7 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
         }
     }
     let Some(mut queue) = queue else { return Err(reject("Action sequence does not exist")) };
-    if !py_eq(field(&queue, "campaign_id")?, &Json::from(campaign_id)) {
+    if !same_value(field(&queue, "campaign_id")?, &Json::from(campaign_id)) {
         return Err(reject("Action sequence belongs to another campaign"));
     }
     let status = field(&queue, "status")?.clone();
@@ -1277,9 +1279,9 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
         return project(&queue);
     }
     let running = is(&status, RUNNING);
-    let resubmission =
-        running && py_eq(queue.get("submission_version").unwrap_or(&Json::Null), &request.expected_version);
-    if !py_eq(field(&queue, "version")?, &request.expected_version) && !resubmission {
+    let resubmission = running
+        && same_value(queue.get("submission_version").unwrap_or(&Json::Null), &request.expected_version);
+    if !same_value(field(&queue, "version")?, &request.expected_version) && !resubmission {
         return Err(stale("Action sequence version changed"));
     }
     let expected = if running {
@@ -1344,15 +1346,15 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
                 receipt
             }
             _ => {
-                if !py_eq(&Json::from(snapshot.state.revision), field(&queue, "expected_revision")?)
-                    || !py_eq(&Json::from(watermark(&snapshot)), field(&queue, "event_watermark")?)
+                if !same_value(&Json::from(snapshot.state.revision), field(&queue, "expected_revision")?)
+                    || !same_value(&Json::from(watermark(&snapshot)), field(&queue, "event_watermark")?)
                 {
                     set(&mut queue, "status", STALE);
                     set(&mut queue, "error", "Campaign changed outside this sequence");
                     return save(owner, &mut queue).await;
                 }
-                let changed = !py_eq(&scope(owner, &snapshot).await?, field(&queue, "scope")?)
-                    || !py_eq(
+                let changed = !same_value(&scope(owner, &snapshot).await?, field(&queue, "scope")?)
+                    || !same_value(
                         &owner.current_open_turn(campaign_id).await?.map_or(Json::Null, Json::from),
                         field(&queue, "turn_id")?,
                     );
@@ -1410,8 +1412,8 @@ async fn execute_in_lane<O: SequenceOwner>(owner: &O, request: &ExecuteRequest) 
         let after = owner.snapshot(campaign_id).await?;
         set(&mut queue, "expected_revision", after.state.revision);
         set(&mut queue, "event_watermark", watermark(&after));
-        let boundary = !py_eq(&scope(owner, &after).await?, field(&queue, "scope")?)
-            || !py_eq(
+        let boundary = !same_value(&scope(owner, &after).await?, field(&queue, "scope")?)
+            || !same_value(
                 &owner.current_open_turn(campaign_id).await?.map_or(Json::Null, Json::from),
                 field(&queue, "turn_id")?,
             );
@@ -1468,8 +1470,8 @@ async fn run_step<O: SequenceOwner>(
             let step = step_at(queue, index)?.clone();
             let selection = rebind_map(owner, snapshot, &step).await?;
             let control = resolve(owner, snapshot, field(&step, "source")?, &selection).await?;
-            if !py_eq(&Json::from(control.tool.package_sha256.as_str()), field(&step, "package_sha256")?)
-                || !py_eq(&Json::from(control.tool.name.as_str()), field(&step, "tool")?)
+            if !same_value(&Json::from(control.tool.package_sha256.as_str()), field(&step, "package_sha256")?)
+                || !same_value(&Json::from(control.tool.name.as_str()), field(&step, "tool")?)
             {
                 return Err(reject("Queued package or declared mechanic changed"));
             }

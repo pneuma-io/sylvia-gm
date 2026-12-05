@@ -8,7 +8,10 @@
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_contains, py_eq, py_get_attr, py_item, py_iter, py_truthy, py_type_name};
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{is_set, list_items, member, optional_member};
+use sylvia_domain::pyops::py_type_name;
 
 /// `PACKAGE_ID`.
 pub const PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
@@ -29,8 +32,8 @@ fn values_of(value: &mut Json) -> DomainResult<Vec<&mut Json>> {
 /// `[item + ":1" for item in sources if item in weapons]`.
 fn light_attack_items(sources: &Json, weapons: &Json) -> DomainResult<Json> {
     let mut items = Vec::new();
-    for item in py_iter(sources)? {
-        if !py_contains(&item, weapons)? {
+    for item in list_items(sources)? {
+        if !holds(&item, weapons)? {
             continue;
         }
         match &item {
@@ -49,15 +52,14 @@ fn light_attack_items(sources: &Json, weapons: &Json) -> DomainResult<Json> {
 /// Migrate one character actor in place, as the loop body does.
 fn migrate_actor(actor: &mut JsonMap, weapons: &Json) -> DomainResult<()> {
     if let Some(sets) = actor.get("weapon_sets").filter(|sets| !sets.is_null()) {
-        if !py_get_attr(sets, "format")?.is_some_and(|format| py_eq(format, &json!(1))) {
+        if !optional_member(sets, "format")?.is_some_and(|format| same_value(format, &json!(1))) {
             return Err(DomainError::value("Unsupported saved equipment format."));
         }
         return Ok(());
     }
     // `(actor.get("worn_shield") or {}).get("inventory_item")`.
-    let worn =
-        actor.get("worn_shield").filter(|shield| py_truthy(shield)).cloned().unwrap_or_else(|| json!({}));
-    let shield = py_get_attr(&worn, "inventory_item")?.cloned().unwrap_or(Json::Null);
+    let worn = actor.get("worn_shield").filter(|shield| is_set(shield)).cloned().unwrap_or_else(|| json!({}));
+    let shield = optional_member(&worn, "inventory_item")?.cloned().unwrap_or(Json::Null);
     let mut pairs = json!({
         "format": 1,
         "active_set": null,
@@ -67,16 +69,16 @@ fn migrate_actor(actor: &mut JsonMap, weapons: &Json) -> DomainResult<()> {
     let inventory = actor.get("inventory").cloned().unwrap_or_else(|| json!([]));
     let held = actor.get("held_items").cloned().unwrap_or_else(|| json!([]));
     let mut actual = Vec::new();
-    for item in py_iter(&held)? {
-        if py_contains(&item, &inventory)? && py_contains(&item, weapons)? {
+    for item in list_items(&held)? {
+        if holds(&item, &inventory)? && holds(&item, weapons)? {
             actual.push(item);
         }
     }
     if let [item] = actual.as_slice() {
-        let info = py_item(weapons, item.as_str().expect("a dict key is text"))?;
-        let two = py_contains(&json!("two_handed"), py_item(info, "properties")?)?;
-        let name = if py_eq(py_item(info, "kind")?, &json!("ranged")) { "ranged" } else { "melee" };
-        if name == "ranged" || !(two && py_truthy(&shield)) {
+        let info = member(weapons, item.as_str().expect("a dict key is text"))?;
+        let two = holds(&json!("two_handed"), member(info, "properties")?)?;
+        let name = if same_value(member(info, "kind")?, &json!("ranged")) { "ranged" } else { "melee" };
+        if name == "ranged" || !(two && is_set(&shield)) {
             let off_hand = if two {
                 item.clone()
             } else if name == "melee" {
@@ -101,13 +103,13 @@ fn migrate_actor(actor: &mut JsonMap, weapons: &Json) -> DomainResult<()> {
 pub fn migrate_state(state: &JsonMap, weapons: &Json) -> DomainResult<JsonMap> {
     let mut copied = state.clone();
     let story = copied.get(&format!("{PACKAGE_ID}.state")).cloned().unwrap_or_else(|| json!({}));
-    if py_get_attr(&story, "pending_srd_action_stack")?.is_some_and(py_truthy) {
+    if optional_member(&story, "pending_srd_action_stack")?.is_some_and(is_set) {
         return Err(DomainError::value("Complete the saved pending mechanic before upgrading equipment."));
     }
     if let Some(entities) = copied.get_mut(&format!("{PACKAGE_ID}.entities")) {
         for actor in values_of(entities)? {
             let Json::Object(actor) = actor else { continue };
-            if !actor.get("creature_kind").is_some_and(|kind| py_eq(kind, &json!("character"))) {
+            if !actor.get("creature_kind").is_some_and(|kind| same_value(kind, &json!("character"))) {
                 continue;
             }
             migrate_actor(actor, weapons)?;

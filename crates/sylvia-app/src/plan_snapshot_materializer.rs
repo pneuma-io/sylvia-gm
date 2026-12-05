@@ -24,9 +24,10 @@ use sylvia_domain::campaign_plan::{
     fields_error, parse_starting_party_policy, PackageBinding, ValidatedCampaignPlan,
     CAMPAIGN_PLAN_BYTE_LIMIT,
 };
+use sylvia_domain::json_read::member;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{campaign_setting_entries, closure_sha256, validate_portable_path};
-use sylvia_domain::pyops::{py_eq, py_item};
 use sylvia_domain::{DomainError, DomainResult};
 
 const DRAFT_DIRECTORY: &str = "campaign-plan-draft";
@@ -144,9 +145,9 @@ fn require_original_bindings<O: crate::library_sources::LibraryOwner>(
             Some("$.bindings"),
         ));
     };
-    if !py_eq(&bindings["ruleset"], &Json::Object(expected.ruleset.as_payload()))
-        || !py_eq(&bindings["campaign_setting"], &Json::Object(expected.setting.as_payload()))
-        || !py_eq(&bindings["package_closure_sha256"], &Json::from(expected.closure_sha256.as_str()))
+    if !same_value(&bindings["ruleset"], &Json::Object(expected.ruleset.as_payload()))
+        || !same_value(&bindings["campaign_setting"], &Json::Object(expected.setting.as_payload()))
+        || !same_value(&bindings["package_closure_sha256"], &Json::from(expected.closure_sha256.as_str()))
     {
         return Err(rejected("Campaign Plan bindings no longer match its launch sources"));
     }
@@ -218,7 +219,7 @@ fn apply_plan_file_edits(
     let mut result = Vec::new();
     for draft in drafts {
         let record = Json::Object(draft.record.clone());
-        let kind = py_item(&record, "content_kind")?;
+        let kind = member(&record, "content_kind")?;
         let (changed, prefix) = match kind.as_str() {
             Some("campaign_setting") => (setting_changes, "setting/"),
             Some("ruleset") => (ruleset_changes, "ruleset/"),
@@ -373,7 +374,7 @@ pub fn check_plan_draft<O: SelectionOwner, A: crate::library_sources::LibraryOwn
     let mut character_errors: Vec<Json> = Vec::new();
     let mut character_message = "Required Character Files pass the exact snapshot requirements.".to_owned();
     let plan_payload = Json::Object(materialized.plan.payload.clone());
-    let policy = parse_starting_party_policy(py_item(&plan_payload, "starting_party")?)?;
+    let policy = parse_starting_party_policy(member(&plan_payload, "starting_party")?)?;
     if let Err(error) =
         read_required_plan_characters(&sources, &policy, primary, &manifest.participant_artifacts, true)
     {
