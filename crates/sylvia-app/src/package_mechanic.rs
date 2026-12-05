@@ -33,6 +33,7 @@ use sylvia_engine::exec::{
 };
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
+use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
 
 /// Why one mechanic execution produced no outcome.
@@ -50,7 +51,7 @@ pub enum MechanicFailure {
 }
 
 impl MechanicFailure {
-    fn package_runtime(message: &str, cause: Option<String>) -> Self {
+    pub(crate) fn package_runtime(message: &str, cause: Option<String>) -> Self {
         Self::Failed { class: "PackageRuntimeError", message: message.into(), cause }
     }
 }
@@ -259,6 +260,8 @@ struct Inner {
     tool_name: String,
     runtime: Arc<RuntimeTables>,
     host: OnceLock<Arc<PackageHost>>,
+    /// The runtime's `action_guarantees`, read on first use.
+    guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
 }
 
 /// The mechanic `materialize_package_mechanic` returns: one exact package declaration compiled
@@ -307,16 +310,60 @@ pub fn materialize_package_mechanic(
         tool_name: declaration.name.clone(),
         runtime,
         host: OnceLock::new(),
+        guarantees: OnceLock::new(),
     })))
 }
 
 impl PackageMechanic {
-    /// The mechanic closure: run the tool once against `context`.
+    /// The mechanic closure: run the tool once against `context`, with the host's action
+    /// guarantees when its runtime declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
+        crate::action_guarantees::execute(self, context)
+    }
+
+    /// The declared tool's name.
+    pub(crate) fn tool_name(&self) -> &str {
+        &self.0.tool_name
+    }
+
+    /// The package's state namespace.
+    pub(crate) fn namespace(&self) -> &str {
+        &self.0.package_id
+    }
+
+    /// The runtime's `action_guarantees`, if it declares any. Package admission validated the
+    /// section, so a section that doesn't parse is treated as absent.
+    pub(crate) fn guarantees(&self) -> Option<Arc<ActionGuarantees>> {
+        let inner = &*self.0;
+        inner
+            .guarantees
+            .get_or_init(|| {
+                let ruleset = Data::Dict(inner.runtime.ruleset.clone());
+                let section =
+                    ruleset.get_str("action_guarantees").filter(|section| !matches!(section, Data::None))?;
+                let tools = match ruleset.get_str("tools") {
+                    Some(Data::Dict(pairs)) => pairs.clone(),
+                    _ => Vec::new(),
+                };
+                ActionGuarantees::parse(section, &tools).ok().map(Arc::new)
+            })
+            .clone()
+    }
+
+    /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
+    /// ordinary call; the host's guarantees run others (a completion's dry run, a boundary's
+    /// resolution), each with `salt` added to the seed's basis so its dice are its own.
+    pub(crate) fn run(
+        &self,
+        name: &str,
+        context: &MechanicContext,
+        salt: Option<&str>,
+    ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
-        let name = inner.tool_name.as_str();
-        let tool = host.tool(name).expect("a validated declaration names a runtime tool");
+        let tool = host.tool(name).ok_or_else(|| {
+            MechanicFailure::package_runtime("Package tool is not in its runtime", Some(name.into()))
+        })?;
         let state = dict_of(&context.state);
         let participants = dict_of(&context.participants);
         let mut bridge = MemoryStateBridge::new(&inner.package_id, &state, Some(&participants))?;
@@ -342,9 +389,12 @@ impl PackageMechanic {
             ("package_id", &inner.package_id),
             ("package_version", &inner.package_version),
             ("package_sha256", &inner.package_sha256),
-            ("tool_name", &inner.tool_name),
         ] {
             basis.insert(key.into(), Json::String(item.clone()));
+        }
+        basis.insert("tool_name".into(), Json::String(name.to_owned()));
+        if let Some(salt) = salt {
+            basis.insert("guarantee_run".into(), Json::String(salt.to_owned()));
         }
         basis.insert("parameters".into(), parameters_json.clone());
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
