@@ -11,9 +11,11 @@
 
 use super::compose::{Node, NodeGraph, NodeId, NodeKind, STR_TAG};
 use super::error::{Mark, MarkedError, MarkedKind, YamlError};
-use super::value::{fresh_float, key_eq, Loaded, Object, ObjectId, Value, SHARED_NAN};
+use super::value::{fresh_float, key_eq, Date, DateTime, Loaded, Object, ObjectId, Value, SHARED_NAN};
 use crate::pystr::{self, repr, IntParseError};
+use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 type ConstructResult<T> = Result<T, YamlError>;
 
@@ -37,12 +39,21 @@ pub struct Hooks {
     /// with later duplicate keys replacing earlier values). Call
     /// [`Constructor::base_construct_mapping`] for `super()`.
     pub construct_mapping: Option<MappingHook>,
+    /// Build timestamps, binary data, sets, omaps and pairs, which no Sylvia value can hold,
+    /// instead of refusing them (#625). Only Sylvia's own configuration and the provider
+    /// settings file set it (`safe_load`, `safe_load_stream`): a hand-edited value there is
+    /// refused by the entry that holds it, so the rest of the file still reads. Package
+    /// runtimes and Ruleset sources, read with `load`, refuse them while loading.
+    pub read_unread_types: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
 enum Fill {
     Seq(NodeId, ObjectId),
     Map(NodeId, ObjectId),
+    Set(NodeId, ObjectId),
+    Omap(NodeId, ObjectId),
+    Pairs(NodeId, ObjectId),
 }
 
 /// One document's construction (`SafeConstructor` state).
@@ -155,6 +166,19 @@ impl<'g> Constructor<'g> {
             "tag:yaml.org,2002:int" => self.construct_yaml_int(node)?,
             "tag:yaml.org,2002:float" => self.construct_yaml_float(node)?,
             "tag:yaml.org,2002:str" => Value::Str(self.construct_scalar(node)?),
+            "tag:yaml.org,2002:binary" if self.hooks.read_unread_types => self.construct_yaml_binary(node)?,
+            "tag:yaml.org,2002:timestamp" if self.hooks.read_unread_types => {
+                self.construct_yaml_timestamp(node)?
+            }
+            "tag:yaml.org,2002:omap" if self.hooks.read_unread_types => {
+                self.start_fill(node, Object::List(Vec::new()), Fill::Omap)?
+            }
+            "tag:yaml.org,2002:pairs" if self.hooks.read_unread_types => {
+                self.start_fill(node, Object::List(Vec::new()), Fill::Pairs)?
+            }
+            "tag:yaml.org,2002:set" if self.hooks.read_unread_types => {
+                self.start_fill(node, Object::Set(Vec::new()), Fill::Set)?
+            }
             // No Sylvia value holds these YAML 1.1 types: refused, never guessed at.
             "tag:yaml.org,2002:timestamp"
             | "tag:yaml.org,2002:binary"
@@ -229,6 +253,52 @@ impl<'g> Constructor<'g> {
             Fill::Map(node, id) => {
                 let pairs = self.construct_mapping(node, false)?;
                 self.objects[id.0] = Object::Dict(pairs);
+            }
+            Fill::Set(node, id) => {
+                let pairs = self.construct_mapping(node, false)?;
+                self.objects[id.0] = Object::Set(pairs.into_iter().map(|(key, _)| key).collect());
+            }
+            Fill::Omap(node, id) | Fill::Pairs(node, id) => {
+                let context = if matches!(fill, Fill::Omap(..)) {
+                    "while constructing an ordered map"
+                } else {
+                    "while constructing pairs"
+                };
+                let start = self.node(node).start_mark.clone();
+                let NodeKind::Sequence(items) = self.node(node).kind.clone() else {
+                    return Err(constructor_error(
+                        Some(context),
+                        Some(start.clone()),
+                        format!("expected a sequence, but found {}", self.node(node).id()),
+                        start,
+                    ));
+                };
+                let mut entries = Vec::new();
+                for item in items {
+                    let item_node = self.node(item);
+                    let NodeKind::Mapping(pairs) = item_node.kind.clone() else {
+                        return Err(constructor_error(
+                            Some(context),
+                            Some(start),
+                            format!("expected a mapping of length 1, but found {}", item_node.id()),
+                            item_node.start_mark.clone(),
+                        ));
+                    };
+                    if pairs.len() != 1 {
+                        return Err(constructor_error(
+                            Some(context),
+                            Some(start),
+                            format!("expected a single mapping item, but found {} items", pairs.len()),
+                            item_node.start_mark.clone(),
+                        ));
+                    }
+                    let key = self.construct_object(pairs[0].0, false)?;
+                    let value = self.construct_object(pairs[0].1, false)?;
+                    entries.push(Value::Tuple(vec![key, value]));
+                    // Python appends as it goes; keep the partial list visible to aliases.
+                    self.objects[id.0] = Object::List(entries.clone());
+                }
+                self.objects[id.0] = Object::List(entries);
             }
         }
         Ok(())
@@ -520,6 +590,151 @@ impl<'g> Constructor<'g> {
         }
         Ok(Value::Float(fresh_float(sign * float(&value)?)))
     }
+
+    fn construct_yaml_binary(&mut self, node: NodeId) -> ConstructResult<Value> {
+        let text = self.construct_scalar(node)?;
+        let mark = self.node(node).start_mark.clone();
+        let chars: Vec<char> = text.chars().collect();
+        if let Some(start) = chars.iter().position(|c| !c.is_ascii()) {
+            // UnicodeEncodeError covers the whole run of characters the codec cannot encode.
+            let end = chars[start..].iter().position(char::is_ascii).map_or(chars.len(), |n| start + n);
+            let what = if end - start == 1 {
+                let code = u32::from(chars[start]);
+                let escaped = match code {
+                    0..=0xFF => format!("\\x{code:02x}"),
+                    0x100..=0xFFFF => format!("\\u{code:04x}"),
+                    _ => format!("\\U{code:08x}"),
+                };
+                format!("character '{escaped}' in position {start}")
+            } else {
+                format!("characters in position {start}-{}", end - 1)
+            };
+            return Err(constructor_error(
+                None,
+                None,
+                format!("failed to convert base64 data into ascii: 'ascii' codec can't encode {what}: ordinal not in range(128)"),
+                mark,
+            ));
+        }
+        crate::pybase64::a2b_base64(text.as_bytes(), false).map(Value::Bytes).map_err(|reason| {
+            constructor_error(None, None, format!("failed to decode base64 data: {reason}"), mark)
+        })
+    }
+
+    fn construct_yaml_timestamp(&mut self, node: NodeId) -> ConstructResult<Value> {
+        self.construct_scalar(node)?;
+        // Python matches node.value, which for a mapping node is the list of pairs: re.match then
+        // raises TypeError. A scalar that does not match makes groupdict fail on None.
+        let NodeKind::Scalar(text) = self.node(node).kind.clone() else {
+            return Err(YamlError::python("TypeError", "expected string or bytes-like object, got 'list'"));
+        };
+        let Some(captures) = timestamp_regexp().captures(&text) else {
+            return Err(YamlError::python(
+                "AttributeError",
+                "'NoneType' object has no attribute 'groupdict'",
+            ));
+        };
+        let number = |name: &str| captures.name(name).map(|m| m.as_str().parse::<i64>().unwrap_or(0));
+        let year = number("year").unwrap_or(0);
+        let month = number("month").unwrap_or(0);
+        let day = number("day").unwrap_or(0);
+        let Some(hour) = captures.name("hour").filter(|m| !m.as_str().is_empty()) else {
+            return Ok(Value::Date(check_date(year, month, day)?));
+        };
+        let hour: i64 = hour.as_str().parse().unwrap_or(0);
+        let minute = number("minute").unwrap_or(0);
+        let second = number("second").unwrap_or(0);
+        let mut microsecond = 0;
+        if let Some(fraction) = captures.name("fraction").map(|m| m.as_str()).filter(|f| !f.is_empty()) {
+            let mut digits: String = fraction.chars().take(6).collect();
+            while digits.chars().count() < 6 {
+                digits.push('0');
+            }
+            microsecond = digits.parse::<u32>().unwrap_or(0);
+        }
+        let mut offset_seconds = None;
+        if let Some(sign) = captures.name("tz_sign") {
+            let tz_hour = number("tz_hour").unwrap_or(0);
+            let tz_minute = number("tz_minute").unwrap_or(0);
+            let mut delta = tz_hour * 3600 + tz_minute * 60;
+            if sign.as_str() == "-" {
+                delta = -delta;
+            }
+            if delta.abs() >= 86_400 {
+                return Err(YamlError::python(
+                    "ValueError",
+                    format!(
+                        "offset must be a timedelta strictly between -timedelta(hours=24) and timedelta(hours=24), not {}.",
+                        timedelta_repr(delta)
+                    ),
+                ));
+            }
+            offset_seconds = Some(delta as i32);
+        } else if captures.name("tz").is_some() {
+            offset_seconds = Some(0);
+        }
+        // datetime() checks the date, then the time; the timezone was built before it.
+        let date = check_date(year, month, day)?;
+        if !(0..=23).contains(&hour) {
+            return Err(YamlError::python("ValueError", "hour must be in 0..23"));
+        }
+        if !(0..=59).contains(&minute) {
+            return Err(YamlError::python("ValueError", "minute must be in 0..59"));
+        }
+        if !(0..=59).contains(&second) {
+            return Err(YamlError::python("ValueError", "second must be in 0..59"));
+        }
+        Ok(Value::DateTime(DateTime {
+            date,
+            hour: hour as u32,
+            minute: minute as u32,
+            second: second as u32,
+            microsecond,
+            offset_seconds,
+        }))
+    }
+}
+
+/// `repr(datetime.timedelta(seconds=delta))`.
+fn timedelta_repr(seconds: i64) -> String {
+    let days = seconds.div_euclid(86_400);
+    let rest = seconds.rem_euclid(86_400);
+    match (days, rest) {
+        (0, 0) => "datetime.timedelta(0)".into(),
+        (0, rest) => format!("datetime.timedelta(seconds={rest})"),
+        (days, 0) => format!("datetime.timedelta(days={days})"),
+        (days, rest) => format!("datetime.timedelta(days={days}, seconds={rest})"),
+    }
+}
+
+fn check_date(year: i64, month: i64, day: i64) -> ConstructResult<Date> {
+    if !(1..=9999).contains(&year) {
+        return Err(YamlError::python("ValueError", format!("year {year} is out of range")));
+    }
+    if !(1..=12).contains(&month) {
+        return Err(YamlError::python("ValueError", "month must be in 1..12"));
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        _ if leap => 29,
+        _ => 28,
+    };
+    if !(1..=days).contains(&day) {
+        return Err(YamlError::python("ValueError", "day is out of range for month"));
+    }
+    Ok(Date { year: year as i32, month: month as u32, day: day as u32 })
+}
+
+fn timestamp_regexp() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        Regex::new(
+            r"^(?P<year>[0-9][0-9][0-9][0-9])-(?P<month>[0-9][0-9]?)-(?P<day>[0-9][0-9]?)(?:(?:[Tt]|[ \t]+)(?P<hour>[0-9][0-9]?):(?P<minute>[0-9][0-9]):(?P<second>[0-9][0-9])(?:\.(?P<fraction>[0-9]*))?(?:[ \t]*(?P<tz>Z|(?P<tz_sign>[-+])(?P<tz_hour>[0-9][0-9]?)(?::(?P<tz_minute>[0-9][0-9]))?))?)?\n?\z",
+        )
+        .expect("static pattern")
+    })
 }
 
 fn int_refusal() -> YamlError {

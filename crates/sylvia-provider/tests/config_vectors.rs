@@ -115,28 +115,8 @@ fn load_config_matches_python() {
     let folder = temporary_folder();
     let user_path = folder.join("config.yaml");
     let mut failures = Vec::new();
-    let mut refused_types = Vec::new();
     for case in vectors["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        // differences.md row Y2 (#625): a settings file holding a date, binary data or a set no
-        // longer loads, so the whole file is "could not be read" (and left as it is), where 0.4.1
-        // read it and handled the odd value with its provider.
-        let refused_type = case["user"].as_str().is_some_and(|text| {
-            sylvia_base::pyyaml::safe_load(text)
-                .is_err_and(|error| error.to_string().contains("quote the value to keep it as text"))
-        });
-        let mut case = case.clone();
-        if refused_type {
-            refused_types.push(name.to_owned());
-            let record = case.as_object_mut().unwrap();
-            record.remove("config");
-            record.remove("credentials");
-            record.insert(
-                "error".into(),
-                json!({"class": "ConfigError", "message": "The local provider settings file could not be read"}),
-            );
-        }
-        let case = &case;
         let _ = std::fs::remove_file(&user_path);
         if let Some(text) = case["user"].as_str() {
             std::fs::write(&user_path, untoken(text)).unwrap();
@@ -179,11 +159,6 @@ fn load_config_matches_python() {
         }
     }
     std::fs::remove_dir_all(&folder).unwrap();
-    assert_eq!(
-        refused_types,
-        ["sealed-not-json", "name-binary", "models"],
-        "settings holding a refused YAML type"
-    );
     assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.join("\n"));
 }
 

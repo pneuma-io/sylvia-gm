@@ -328,9 +328,10 @@ fn safe_dump_writes_what_0_4_1_wrote() {
     assert!(failures.is_empty(), "{} of {} dumps differ:\n{shown}", failures.len(), dumps.len());
 }
 
-/// Every text 0.4.1's writer produced loads back to its value; one holding a date, binary data
-/// or a set is refused with a `ConstructorError` instead (differences.md, "YAML"). Then the
-/// loaded value written again loads to the same value (the settings round trip).
+/// Every text 0.4.1's writer produced reads back to its value with `safe_load`, the settings
+/// reader; then the value written again reads back the same (the settings round trip). A text
+/// holding a date, binary data or a set reads there too, and `load`, which package runtimes and
+/// Ruleset sources use, refuses it with a `ConstructorError` (differences.md row Y2).
 ///
 /// A few texts never read back to the value written, in 0.4.1 either (a line break such as NEL
 /// inside a quoted scalar folds to a space): they are listed in `reads_differently`, and the
@@ -348,11 +349,10 @@ fn files_0_4_1_wrote_load_back_and_round_trip() {
             continue;
         }
         if holds_refused_type(&dump["value"]) {
-            let error = pyyaml::safe_load(text).expect_err(text);
+            let error = pyyaml::load(text, Loader::Pure, Hooks::default()).expect_err(text);
             assert_eq!(error.class_name(), "ConstructorError", "{text:?}");
             assert!(error.to_string().contains("quote the value to keep it as text"), "{error}");
             refused += 1;
-            continue;
         }
         let first = pyyaml::safe_load(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
         if value_record_root(&first) != dump["value"] {
@@ -362,7 +362,7 @@ fn files_0_4_1_wrote_load_back_and_round_trip() {
         assert_eq!(value_record_root(&first), value_record_root(&again), "{text:?}");
         loaded_count += 1;
     }
-    assert!(loaded_count > 500 && refused > 0, "{loaded_count} loaded, {refused} refused");
+    assert!(loaded_count > 600 && refused == 42, "{loaded_count} read, {refused} refused by load");
     assert_eq!(differently, listed, "the texts that read back differently from the value written");
 }
 

@@ -6,9 +6,11 @@
 //! from the repository itself.
 //!
 //! Two YAML changes of #625 (`docs/rust-port/differences.md`, "YAML") are stated here, not hidden:
-//! a document holding binary data, a date, a set, an omap or pairs no longer loads (Sylvia refuses
-//! the type with "quote the value to keep it as text"), so the validator never sees it; and
-//! `validate_ruleset`'s "YAML syntax error: ..." carries libyaml's wording for a broken document.
+//! a document holding binary data, a date, a set, an omap or pairs no longer loads with `load`,
+//! as Ruleset sources and package runtimes are read (Sylvia refuses the type with "quote the value
+//! to keep it as text"), so the validator never sees it; and `validate_ruleset`'s "YAML syntax
+//! error: ..." carries libyaml's wording for a broken document. (`validate_ruleset` itself reads
+//! with `safe_load`, which builds those types, as before; only tests call it.)
 
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
@@ -190,7 +192,7 @@ fn yaml_text_validates_as_python() {
         }
         assert_same_json(&actual, &case["validate_text"], format!("{text:?}"));
     }
-    assert_eq!(reworded, 19, "texts that differ only in YAML wording");
+    assert_eq!(reworded, 15, "texts that differ only in YAML wording");
     let checked =
         vectors["cases"].as_array().unwrap().iter().filter(|case| case.get("validate_text").is_some());
     assert!(checked.count() > 2000, "the small mutated documents also go through the text entry point");

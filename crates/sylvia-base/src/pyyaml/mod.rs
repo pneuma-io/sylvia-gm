@@ -14,9 +14,13 @@
 //!   unless the caller refuses repeats;
 //! - one document per text.
 //!
-//! The timestamp, binary, set, omap and pairs types are refused with a `ConstructorError` naming
-//! the tag (an unquoted date such as `2026-01-01` resolves to a timestamp), since no Sylvia value
-//! can hold them; quoting the value keeps it as text. Integers beyond the signed 64-bit range and
+//! The timestamp, binary, set, omap and pairs types are refused by [`load`] with a
+//! `ConstructorError` naming the tag (an unquoted date such as `2026-01-01` resolves to a
+//! timestamp), since no Sylvia value can hold them; quoting the value keeps it as text. Package
+//! runtimes and Ruleset sources load that way. [`safe_load`] and [`safe_load_stream`], which read
+//! Sylvia's configuration and the hand-edited provider settings file, build them instead
+//! ([`Hooks::read_unread_types`]), so one such value is refused by the entry holding it and the
+//! rest of the file still reads. Integers beyond the signed 64-bit range and
 //! strings holding a lone surrogate are refused (`docs/rust-port/differences.md` rows 5 and 3).
 //!
 //! [`Loader`] remains for its callers: both values read the same way. `Loader::Pure` keeps
@@ -79,15 +83,16 @@ pub fn load_named(text: &str, stream_name: &str, loader: Loader, hooks: Hooks) -
     construct(&mut composed, hooks)
 }
 
-/// The value of `text`.
+/// The value of a configuration or settings text: the unread types are built, for the caller to
+/// refuse where they stand (module documentation).
 pub fn safe_load(text: &str) -> Result<Loaded, YamlError> {
-    load(text, Loader::Pure, Hooks::default())
+    load(text, Loader::Pure, Hooks { read_unread_types: true, ..Hooks::default() })
 }
 
-/// The value of a file's text (see [`read_text`]); marks name the file.
+/// [`safe_load`] of a file's text (see [`read_text`]); marks name the file.
 pub fn safe_load_stream(text: &str, stream_name: &str) -> Result<Loaded, YamlError> {
     let mut composed = compose_named(text, Some(stream_name), Loader::Pure)?;
-    construct(&mut composed, Hooks::default())
+    construct(&mut composed, Hooks { read_unread_types: true, ..Hooks::default() })
 }
 
 /// A file's text: UTF-8, with `\r\n` and `\r` read as `\n`. Invalid UTF-8 gives the
