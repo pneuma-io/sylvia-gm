@@ -4,11 +4,19 @@
 //! `reasoning_state` for three next-reply models, `speed_state` for four saved speeds and the
 //! same three models, and `validate_model_preferences` in both modes. A payload is compared as
 //! text, so key order counts; a refusal by its message.
+//!
+//! #605 removed next-reply choices: a model switch now checks only the chat's saved effort, and
+//! clears a next-reply effort a 0.4.1 profile left when the new model can't use it. Python's
+//! verdicts still decide both: `validate_model_preferences` follows Python's `once=False`
+//! verdict for the same session without a next-reply effort (with the refusal's new wording), and
+//! `leftover_effort_applies` follows Python's `once=True` verdict on the next-reply effort.
 
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::SessionRecordFields;
-use sylvia_owner::session_reasoning::{reasoning_state, speed_state, validate_model_preferences};
+use sylvia_owner::session_reasoning::{
+    leftover_effort_applies, reasoning_state, speed_state, validate_model_preferences,
+};
 
 fn text(value: &Json) -> Option<String> {
     value.as_str().map(str::to_owned)
@@ -51,6 +59,12 @@ fn session_reasoning_matches_python() {
     let speeds: Vec<Option<String>> = vectors["speeds"].as_array().unwrap().iter().map(text).collect();
     let cases = vectors["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 210);
+    // Python's `once=False` verdict for each session without a next-reply effort.
+    let saved_verdicts: std::collections::HashMap<String, &Json> = cases
+        .iter()
+        .filter(|case| case["session"]["reasoning_effort_once"].is_null())
+        .map(|case| (saved_key(&case["session"]), &case["validate"][0]))
+        .collect();
     let mut failures = Vec::new();
     for (index, case) in cases.iter().enumerate() {
         let spec = &case["session"];
@@ -87,13 +101,28 @@ fn session_reasoning_matches_python() {
                 );
             }
         }
-        for (slot, flag) in [false, true].into_iter().enumerate() {
-            check(
-                format!("validate once={flag}"),
-                outcome(validate_model_preferences(&session, choices, flag).map(|()| Json::Null)),
-                &case["validate"][slot],
-            );
-        }
+        let saved_verdict =
+            saved_verdicts.get(&saved_key(spec)).expect("a session without a next-reply effort");
+        let want = match &session.reasoning_effort {
+            Some(effort) if saved_verdict.get("error").is_some() => serde_json::json!({"error": format!(
+                "The destination model does not support reasoning effort '{effort}'. Select Mode default for this chat before switching models."
+            )}),
+            _ => serde_json::json!({"ok": null}),
+        };
+        check(
+            "validate".into(),
+            outcome(validate_model_preferences(&session, choices).map(|()| Json::Null)),
+            &want,
+        );
+        let applies = match session.reasoning_effort_once.as_deref() {
+            None | Some("") => true,
+            Some(_) => case["validate"][1].get("ok").is_some(),
+        };
+        check(
+            "leftover applies".into(),
+            outcome(leftover_effort_applies(&session, choices)),
+            &serde_json::json!({ "ok": applies }),
+        );
     }
     assert!(
         failures.is_empty(),
@@ -101,4 +130,10 @@ fn session_reasoning_matches_python() {
         failures.len(),
         failures.iter().take(10).cloned().collect::<Vec<_>>().join("\n")
     );
+}
+
+/// A session's role, model and saved effort, without its next-reply effort.
+fn saved_key(spec: &Json) -> String {
+    serde_json::json!([spec["role"], spec["provider_id"], spec["model_id"], spec["reasoning_effort"]])
+        .to_string()
 }

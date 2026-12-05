@@ -44,7 +44,7 @@ use sylvia_app::campaign_plan_sources::{
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pystr, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{pystr, CodedError, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_library::{
@@ -66,9 +66,6 @@ pub struct BuilderSubmitInput<'a> {
     pub builder_start: bool,
     /// `builder_question_answers`, already checked by `builder_question_answer_content`.
     pub question_answers: Option<Vec<JsonMap>>,
-    /// `consume_pending_once()`, called in the `finally` around `run_builder`; its failure
-    /// replaces the run's result.
-    pub consume_pending_once: &'a (dyn Fn() -> CodedResult<()> + Sync),
 }
 
 /// The handler's reply, `{"session_id", "tool_calls_made", "messages", "interruption": None}`.
@@ -650,36 +647,30 @@ pub async fn submit_builder_input(
             })
         })
     };
-    // `try: ... finally: consume_pending_once()`.
-    let outcome = async {
-        let appended = session_loop.run_builder(request, session_provider, persist).await?;
-        let prepared = result.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        let Some(prepared) = prepared else {
-            return Err(coded(
-                CodedError::new("internal_error", "Builder provider completed without a result")
-                    .with_error_type("RuntimeError"),
-            ));
+    let appended = session_loop.run_builder(request, session_provider, persist).await?;
+    let prepared = result.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let Some(prepared) = prepared else {
+        return Err(coded(
+            CodedError::new("internal_error", "Builder provider completed without a result")
+                .with_error_type("RuntimeError"),
+        ));
+    };
+    if let Some(suggested) = &prepared.suggested_title {
+        // Publication-derived names and explicit user renames take precedence.
+        let chats = {
+            let _operation = store.operation().map_err(store_failure)?;
+            store.call(|store| store.builder_chat_index()).await.map_err(store_failure)?
         };
-        if let Some(suggested) = &prepared.suggested_title {
-            // Publication-derived names and explicit user renames take precedence.
-            let chats = {
-                let _operation = store.operation().map_err(store_failure)?;
-                store.call(|store| store.builder_chat_index()).await.map_err(store_failure)?
-            };
-            let current = chats.iter().find(|chat| chat.session().session_id() == session_id);
-            if current.is_some_and(|chat| Some(chat.display_name()) == fallback_title.as_deref()) {
-                store.rename_builder_chat(&session_id, suggested, true).await.map_err(store_failure)?;
-            }
+        let current = chats.iter().find(|chat| chat.session().session_id() == session_id);
+        if current.is_some_and(|chat| Some(chat.display_name()) == fallback_title.as_deref()) {
+            store.rename_builder_chat(&session_id, suggested, true).await.map_err(store_failure)?;
         }
-        Ok(BuilderSubmitted {
-            session_id: session_id.clone(),
-            tool_calls_made: prepared.tool_calls_made,
-            messages: appended,
-        })
     }
-    .await;
-    (input.consume_pending_once)().map_err(coded)?;
-    outcome
+    Ok(BuilderSubmitted {
+        session_id: session_id.clone(),
+        tool_calls_made: prepared.tool_calls_made,
+        messages: appended,
+    })
 }
 
 /// The Builder branch's work from `campaign_plan_authority` to `stream_builder_turn`'s

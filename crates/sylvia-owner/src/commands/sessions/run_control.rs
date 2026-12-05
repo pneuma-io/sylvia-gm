@@ -1,7 +1,7 @@
 //! Running a session: submitting input, starting the DM, steering, stopping and retrying a turn,
 //! and the narration stream commands. Python: `interfaces/commands/sessions.py`.
 
-use super::common::{campaign_loop, config_json, pending_once_model, protocol, MAX_USER_TEXT_CHARS};
+use super::common::{campaign_loop, config_json, protocol, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
 use super::model_settings::{selection_from_reference, switch_session_model};
 use crate::commands::params::optional_nonnegative_int;
 use crate::dispatch_types::DispatchContext;
@@ -301,36 +301,12 @@ pub async fn handle_submit_session_input(
     }
     let path = crate::commands::provider_config::config_path(ctx);
     let session_key = Data::Str(session_id.clone());
-    let pending_once = pending_once_model(ctx, &session_id)?;
-    let consume_pending_once = || -> CodedResult<()> {
-        let Some((provider_id, model_id)) = &pending_once else { return Ok(()) };
-        let (provider_id, model_id) = (Data::Str(provider_id.clone()), Data::Str(model_id.clone()));
-        crate::commands::provider_config::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::clear_session_model_once_settings(
-                sources,
-                &path,
-                &session_key,
-                &provider_id,
-                &model_id,
-            )
-        })?;
-        Ok(())
-    };
-    let mut effective_fields = context.session.fields().clone();
-    if let Some((provider_id, model_id)) = &pending_once {
-        effective_fields.provider_id = provider_id.clone();
-        effective_fields.model_id = model_id.clone();
-    }
+    let next_reply = take_next_reply_leftover(ctx, context.session.fields(), true).await?;
+    let effective_fields = next_reply.fields;
     let effective_session = sylvia_domain::session::SessionRecord::new(effective_fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
     let resolver = crate::commands::provider_config::providers(ctx)?;
-    let mut provider = match resolver.resolve(&effective_session).await {
-        Ok(provider) => provider,
-        Err(error) => {
-            consume_pending_once()?;
-            return Err(error.into());
-        }
-    };
+    let mut provider = resolver.resolve(&effective_session).await?;
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     let full_audit = {
         let _operation = crate::commands::operation(ctx)?;
@@ -347,7 +323,7 @@ pub async fn handle_submit_session_input(
             effective_fields.role.as_str(),
             effective_fields.provider_id.clone(),
             effective_fields.model_id.clone(),
-            if pending_once.is_some() { "once" } else { "session" },
+            if next_reply.model_applied { "once" } else { "session" },
         ));
     }
     let saved_speed = config_json(&crate::commands::provider_config::with_sources(|sources| {
@@ -414,8 +390,8 @@ pub async fn handle_submit_session_input(
             })
         };
         let compact = sylvia_agent::working_context::compact_provider(Arc::clone(&provider), messages);
-        // `run_compaction(session_id, attempt_id, compact_provider)`, then `consume_pending_once`.
-        let outcome = match crate::commands::params::required(params, "attempt_id") {
+        // `run_compaction(session_id, attempt_id, compact_provider)`.
+        return match crate::commands::params::required(params, "attempt_id") {
             Err(error) => Err(Failure::from(error)),
             Ok(attempt_id) => match campaign_loop(ctx) {
                 Err(error) => Err(Failure::from(error)),
@@ -434,12 +410,9 @@ pub async fn handle_submit_session_input(
                 }
             },
         };
-        consume_pending_once()?;
-        return outcome;
     }
     if role == WriterRole::Builder {
-        // Lane 1's B3b: the rest of the Builder branch, which consumes the next-reply model where
-        // Python's `finally` around `run_builder` does.
+        // Lane 1's B3b: the rest of the Builder branch.
         let owner: Arc<dyn sylvia_agent::builder::turn::BuilderOwner> =
             Arc::new(crate::builder_owner::DispatchBuilderOwner::new(ctx));
         let answers = question_answers.map(|answers| {
@@ -454,7 +427,6 @@ pub async fn handle_submit_session_input(
             user_text: user_text.clone(),
             builder_start,
             question_answers: answers,
-            consume_pending_once: &consume_pending_once,
         };
         let submitted = sylvia_agent::builder::submit::submit_builder_input(
             owner,
@@ -507,33 +479,28 @@ pub async fn handle_submit_session_input(
             Arc::new(crate::preflight::rank_references),
         ),
     );
-    let outcome = async {
-        let attempt_id = crate::commands::params::required(params, "attempt_id")?;
-        let message_id = crate::commands::params::required(params, "message_id")?;
-        let mut request = sylvia_agent::session_loop::SessionRunRequest::new(
-            session_id.clone(),
-            turn_id.clone(),
-            attempt_id,
-            message_id,
-            user_text.clone(),
-        );
-        request.ooc_text = ooc_text.clone();
-        request.campaign_ending_choice = ending.clone();
-        request.input_kind = if player_action_id.is_some() {
-            sylvia_agent::session_loop::SessionInputKind::PlayerActionResponse
-        } else {
-            sylvia_agent::session_loop::SessionInputKind::User
-        };
-        request.player_action_id = player_action_id.clone();
-        request.automatic_response = automatic_response;
-        request.redirect_interruption_id =
-            crate::commands::params::optional_text(params, "redirect_interruption_id")?;
-        let result = campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await;
-        session_run_reply(result)
-    }
-    .await;
-    consume_pending_once()?;
-    outcome
+    let attempt_id = crate::commands::params::required(params, "attempt_id")?;
+    let message_id = crate::commands::params::required(params, "message_id")?;
+    let mut request = sylvia_agent::session_loop::SessionRunRequest::new(
+        session_id.clone(),
+        turn_id.clone(),
+        attempt_id,
+        message_id,
+        user_text.clone(),
+    );
+    request.ooc_text = ooc_text.clone();
+    request.campaign_ending_choice = ending.clone();
+    request.input_kind = if player_action_id.is_some() {
+        sylvia_agent::session_loop::SessionInputKind::PlayerActionResponse
+    } else {
+        sylvia_agent::session_loop::SessionInputKind::User
+    };
+    request.player_action_id = player_action_id.clone();
+    request.automatic_response = automatic_response;
+    request.redirect_interruption_id =
+        crate::commands::params::optional_text(params, "redirect_interruption_id")?;
+    let result = campaign_loop(ctx)?.run(request, adapter.for_turn(&turn_id)).await;
+    session_run_reply(result)
 }
 
 /// A loop failure as the owner replies (see [`session_run_reply`]).
@@ -693,7 +660,11 @@ pub async fn handle_start_dm_session(
         reply.insert("session_id".into(), session_id.into());
         return Ok(Json::Object(reply));
     }
-    let provider = session_provider(ctx, &context.session, "session", true).await?;
+    // A campaign start answers with the chat's model; a 0.4.1 profile's next-reply effort applies.
+    let next_reply = take_next_reply_leftover(ctx, context.session.fields(), false).await?;
+    let session = sylvia_domain::session::SessionRecord::new(next_reply.fields)
+        .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
+    let provider = session_provider(ctx, &session, "session", true).await?;
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, &campaign_id, &session_id).await?;
     let adapter = dm_adapter(ctx, provider, plan_text, plan)?;
     let suffix = &sylvia_base::hash::sha256_hex(campaign_id.as_bytes())[..24];
@@ -768,9 +739,8 @@ fn manual_retry_value(result: &sylvia_domain::authority::ManualRetryResult) -> C
     Ok(Json::Object(reply))
 }
 
-/// `handle_manual_retry_session`: one explicit retry of an interrupted narration, with the
-/// chat's next-reply model if one is pending (cleared afterwards, as after a submit), through
-/// lane 4's loop (`rust_port_pending` until T5).
+/// `handle_manual_retry_session`: one explicit retry of an interrupted narration, through lane
+/// 4's loop. Like a submit, it takes a next-reply choice a 0.4.1 profile left.
 pub async fn handle_manual_retry_session(
     ctx: &DispatchContext,
     params: &JsonMap,
@@ -779,39 +749,14 @@ pub async fn handle_manual_retry_session(
     let session_id = crate::commands::params::required(params, "session_id")?;
     let context =
         ctx.store.session_context(&session_id).await.map_err(crate::commands::params::store_error)?;
-    let pending_once = pending_once_model(ctx, &session_id)?;
-    let path = crate::commands::provider_config::config_path(ctx);
-    let session_key = Data::Str(session_id.clone());
-    let clear_pending = || -> CodedResult<()> {
-        let Some((provider_id, model_id)) = &pending_once else { return Ok(()) };
-        let (provider_id, model_id) = (Data::Str(provider_id.clone()), Data::Str(model_id.clone()));
-        crate::commands::provider_config::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::clear_session_model_once_settings(
-                sources,
-                &path,
-                &session_key,
-                &provider_id,
-                &model_id,
-            )
-        })?;
-        Ok(())
-    };
-    let mut fields = context.session.fields().clone();
-    if let Some((provider_id, model_id)) = &pending_once {
-        fields.provider_id = provider_id.clone();
-        fields.model_id = model_id.clone();
-    }
+    let next_reply = take_next_reply_leftover(ctx, context.session.fields(), true).await?;
+    let fields = next_reply.fields;
     let effective = sylvia_domain::session::SessionRecord::new(fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
-    let selection_mode = if pending_once.is_some() { "once" } else { "session" };
-    let resolver = crate::commands::provider_config::providers(ctx)?;
-    let resolved = resolver.resolve(&effective).await;
-    if let Err(error) = resolved {
-        clear_pending()?;
-        return Err(error.into());
-    }
+    let selection_mode = if next_reply.model_applied { "once" } else { "session" };
+    let resolved = crate::commands::provider_config::providers(ctx)?.resolve(&effective).await?;
     let provider =
-        session_provider_from(ctx, &effective, resolved?, selection_mode, fields.role == WriterRole::Dm)?;
+        session_provider_from(ctx, &effective, resolved, selection_mode, fields.role == WriterRole::Dm)?;
     let control = Arc::new(sylvia_agent::session_loop::ProviderControl::new());
     let (mut plan_text, mut plan, mut knowledge) = (None, None, None);
     if fields.role == WriterRole::Dm {
@@ -858,29 +803,24 @@ pub async fn handle_manual_retry_session(
         catalog,
         Arc::clone(&control),
     );
-    let outcome = async {
-        let interruption_id = crate::commands::params::required(params, "interruption_id")?;
-        let retry_id = crate::commands::params::required(params, "retry_id")?;
-        let factory_adapter = Arc::clone(&adapter);
-        let cancel_control = Arc::clone(&control);
-        let request = sylvia_agent::session_loop::campaign::RetryRequest {
-            retry_id,
-            interruption_id: Some(interruption_id),
-            narrator: adapter.for_retry(&fields.model_id, input, Arc::clone(&control)),
-            provider_factory: Some(Arc::new(move |turn_id: &str| factory_adapter.for_turn(turn_id))),
-            cancel: Arc::new(move || {
-                let _ = cancel_control.cancel();
-            }),
-            control: Some(Arc::clone(&control)),
-        };
-        match campaign_loop(ctx)?.retry(&session_id, request).await {
-            Ok(result) => Ok(manual_retry_value(&result)?),
-            Err(failure) => session_run_reply(Err(failure)),
-        }
+    let interruption_id = crate::commands::params::required(params, "interruption_id")?;
+    let retry_id = crate::commands::params::required(params, "retry_id")?;
+    let factory_adapter = Arc::clone(&adapter);
+    let cancel_control = Arc::clone(&control);
+    let request = sylvia_agent::session_loop::campaign::RetryRequest {
+        retry_id,
+        interruption_id: Some(interruption_id),
+        narrator: adapter.for_retry(&fields.model_id, input, Arc::clone(&control)),
+        provider_factory: Some(Arc::new(move |turn_id: &str| factory_adapter.for_turn(turn_id))),
+        cancel: Arc::new(move || {
+            let _ = cancel_control.cancel();
+        }),
+        control: Some(Arc::clone(&control)),
+    };
+    match campaign_loop(ctx)?.retry(&session_id, request).await {
+        Ok(result) => Ok(manual_retry_value(&result)?),
+        Err(failure) => session_run_reply(Err(failure)),
     }
-    .await;
-    clear_pending()?;
-    outcome
 }
 
 /// Whether a request asks to redirect an interruption: its `redirect_interruption_id` holds

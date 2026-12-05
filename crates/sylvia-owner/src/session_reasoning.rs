@@ -31,30 +31,31 @@ pub fn selected_model_info(
     catalog_model_info(&session.provider_id, &session.model_id, choices)
 }
 
-/// `validate_model_preferences(session, choices, once=...)`: the chat's explicit efforts must
-/// be valid for a destination model before it is accepted.
-pub fn validate_model_preferences(
-    session: &SessionRecordFields,
-    choices: &[Json],
-    once: bool,
-) -> CodedResult<()> {
+/// `validate_model_preferences(session, choices)`: the chat's saved effort must be valid for a
+/// destination model before it is accepted. A next-reply effort a 0.4.1 profile left is not
+/// checked: the switch clears it if the new model can't use it ([`leftover_effort_applies`]).
+pub fn validate_model_preferences(session: &SessionRecordFields, choices: &[Json]) -> CodedResult<()> {
     let model = selected_model_info(session, choices)?;
-    let values: Vec<&Option<String>> = if once {
-        vec![or(&session.reasoning_effort_once, &session.reasoning_effort)]
-    } else {
-        vec![&session.reasoning_effort, &session.reasoning_effort_once]
-    };
-    for value in values {
-        let Some(text) = value else { continue };
-        if select_reasoning(model.as_ref(), session.role.as_str(), requested(value), "mode_default").is_err()
-        {
-            return Err(CodedError::rejected(format!(
-                "The destination model does not support reasoning effort '{text}'. Clear the \
-                 next-reply override or select Mode default for this chat before switching models."
-            )));
-        }
+    let value = &session.reasoning_effort;
+    let Some(text) = value else { return Ok(()) };
+    if select_reasoning(model.as_ref(), session.role.as_str(), requested(value), "mode_default").is_err() {
+        return Err(CodedError::rejected(format!(
+            "The destination model does not support reasoning effort '{text}'. Select Mode default \
+             for this chat before switching models."
+        )));
     }
     Ok(())
+}
+
+/// Whether the session's model can use the next-reply effort a 0.4.1 profile left (#605); true
+/// when there is none.
+pub fn leftover_effort_applies(session: &SessionRecordFields, choices: &[Json]) -> CodedResult<bool> {
+    let value = &session.reasoning_effort_once;
+    if value.is_none() {
+        return Ok(true);
+    }
+    let model = selected_model_info(session, choices)?;
+    Ok(select_reasoning(model.as_ref(), session.role.as_str(), requested(value), "once").is_ok())
 }
 
 /// `replace(session, provider_id=..., model_id=...)` for a next-reply model.

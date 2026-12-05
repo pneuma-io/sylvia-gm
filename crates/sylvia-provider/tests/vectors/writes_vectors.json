@@ -1964,51 +1964,6 @@
 },
 {
 "op": {
-"op": "once",
-"params": {
-"session_id": "s3",
-"provider_id": "openai",
-"model_id": "openai/old"
-}
-},
-"value": {
-"provider_id": "openai",
-"model_id": "openai/old"
-},
-"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s1:\n    provider_id: openai\n    model_id: openai/gpt-6-sol\n  s2:\n    provider_id: x\n    model_id: y\n  s3:\n    provider_id: openai\n    model_id: openai/old\n"
-},
-{
-"op": {
-"op": "once",
-"params": {
-"session_id": "s3",
-"provider_id": "openai",
-"model_id": "openai/zzz"
-}
-},
-"error": {
-"class": "ConfigError",
-"message": "The selected model is not configured"
-},
-"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s1:\n    provider_id: openai\n    model_id: openai/gpt-6-sol\n  s2:\n    provider_id: x\n    model_id: y\n  s3:\n    provider_id: openai\n    model_id: openai/old\n"
-},
-{
-"op": {
-"op": "once",
-"params": {
-"session_id": "",
-"provider_id": "openai",
-"model_id": "openai/old"
-}
-},
-"error": {
-"class": "ConfigError",
-"message": "Session identity is invalid"
-},
-"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s1:\n    provider_id: openai\n    model_id: openai/gpt-6-sol\n  s2:\n    provider_id: x\n    model_id: y\n  s3:\n    provider_id: openai\n    model_id: openai/old\n"
-},
-{
-"op": {
 "op": "clear_once",
 "params": {
 "session_id": "s1",
@@ -2017,7 +1972,7 @@
 }
 },
 "value": false,
-"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s1:\n    provider_id: openai\n    model_id: openai/gpt-6-sol\n  s2:\n    provider_id: x\n    model_id: y\n  s3:\n    provider_id: openai\n    model_id: openai/old\n"
+"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s1:\n    provider_id: openai\n    model_id: openai/gpt-6-sol\n  s2:\n    provider_id: x\n    model_id: y\n"
 },
 {
 "op": {
@@ -2029,7 +1984,7 @@
 }
 },
 "value": true,
-"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s2:\n    provider_id: x\n    model_id: y\n  s3:\n    provider_id: openai\n    model_id: openai/old\n"
+"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s2:\n    provider_id: x\n    model_id: y\n"
 },
 {
 "op": {
@@ -2041,7 +1996,7 @@
 }
 },
 "value": false,
-"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s2:\n    provider_id: x\n    model_id: y\n  s3:\n    provider_id: openai\n    model_id: openai/old\n"
+"file": "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    protected_credentials:\n      version: 1\n      protection: <PROTECTION>\n      data: RkFLRX19IjEiIDoiZGxPLVgieyA6InNyZWRhZWgiICwiZGxvLWtzIiA6Inlla19pcGEiew==\n    models:\n    - id: gpt-6-sol\n      name: Sol\n      builder_output_tokens: 1000\n      configured_context_window: 200000\n      configured_context_observed_at: '2026-01-01'\n    - id: old\n      context_window: 9000\n    - not-a-row\ndefault_model:\n  provider_id: openai\n  model_id: openai/old\nsession_model_once:\n  s2:\n    provider_id: x\n    model_id: y\n"
 },
 {
 "op": {
@@ -2147,21 +2102,6 @@
 }
 },
 "value": null,
-"file": "providers:\n- 1\nsession_model_once: 5\n"
-},
-{
-"op": {
-"op": "once",
-"params": {
-"session_id": "s",
-"provider_id": "x",
-"model_id": "x/y"
-}
-},
-"error": {
-"class": "ConfigError",
-"message": "The selected model is not configured"
-},
 "file": "providers:\n- 1\nsession_model_once: 5\n"
 },
 {
