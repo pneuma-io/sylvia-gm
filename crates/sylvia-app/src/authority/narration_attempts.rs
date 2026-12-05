@@ -360,7 +360,7 @@ async fn complete_attempt(
     let narration = store.narration();
     let key = key(campaign_id, attempt_id);
     let _region = narration.region().await;
-    let (retry_basis, talk, last_action_id) = live_attempt(narration, &key, |attempt| {
+    let (retry_basis, talk, last_action_id, at_choice) = live_attempt(narration, &key, |attempt| {
         if attempt.disconnect_deadline.is_some() {
             return Err(rejected("Disconnected narration cannot complete"));
         }
@@ -375,11 +375,34 @@ async fn complete_attempt(
                 response_blocks: attempt.response_blocks.clone(),
             }
         });
-        Ok((attempt.retry_basis_id.clone(), talk, attempt.last_action_id.clone()))
+        let at_choice = NarrationSegment {
+            campaign_id: attempt.campaign_id.clone(),
+            turn_id: attempt.turn_id.clone(),
+            attempt_id: attempt.attempt_id.clone(),
+            ordinal: attempt.ordinal,
+            channel: ProseChannel::Talk,
+            text: String::new(),
+            response_blocks: None,
+        };
+        Ok((attempt.retry_basis_id.clone(), talk, attempt.last_action_id.clone(), at_choice))
     })?;
     match retry_basis {
         None => flush_buffer(store, &key).await?,
         Some(interruption_id) => {
+            // A Retry or redirected turn that stopped at a player choice (no TALK left: the loop
+            // flushed its prose before the tool call) presents the choice's prompt as its TALK,
+            // as the Retry's own narrator does, and resolves by it (#696). Python refused this
+            // completion unless the stopped turn's action could resolve it.
+            let talk = match talk {
+                Some(segment) => Some(segment),
+                None => {
+                    let campaign = campaign_id.to_owned();
+                    let pending = store.call(move |store| store.pending_mechanics_action(&campaign)).await?;
+                    pending
+                        .filter(|pending| pending.turn_id == at_choice.turn_id)
+                        .map(|pending| NarrationSegment { text: pending.choice.prompt, ..at_choice })
+                }
+            };
             if let Some(segment) = talk {
                 store.call(move |store| store.append_retry_resolution(&interruption_id, &segment)).await?;
                 attempt(narration, &key, |attempt| {
