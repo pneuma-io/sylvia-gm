@@ -128,7 +128,7 @@ impl BuilderEvents<'_> {
                 }
                 // `native_requirements.get(str(response_id))`.
                 let response_id =
-                    payload.get("provider_response_id").map_or_else(|| "None".to_owned(), py_str);
+                    payload.get("provider_response_id").map_or_else(|| "None".to_owned(), python_text);
                 let requirement = self.native_requirements.get(&response_id).cloned();
                 let mut content = payload;
                 if let Some(requirement) = requirement {

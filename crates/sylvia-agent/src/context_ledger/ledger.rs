@@ -6,7 +6,7 @@
 //! record is saved. The one tool list read from saved records is cached on the ledger the first
 //! time a request needs it, as Python's `_sent_so_far` does.
 
-use super::journal::{chain, load_journal, native_gap, py_int, saved_tip, JournalState};
+use super::journal::{chain, journal_int, load_journal, native_gap, saved_tip, JournalState};
 use super::state::{
     apply_state_update, comparable_facts, narration_facts_given, parse_state, request_values,
     slim_narration_facts, slim_transition_result, split_narration_facts, state_update, update_record_content,
@@ -37,7 +37,8 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 use sylvia_base::{pyjson, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_eq, py_str, py_truthy};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{is_true, python_text};
 
 /// A `uuid4().hex` source, for the journal records a frame writes.
 pub type Ids = Arc<dyn Fn() -> String + Send + Sync>;
@@ -105,12 +106,12 @@ fn ledger_tag_error(error: sylvia_base::CodedError) -> DomainError {
 }
 
 fn content_of(message: &JsonMap) -> String {
-    message.get("content").map_or_else(String::new, py_str)
+    message.get("content").map_or_else(String::new, python_text)
 }
 
 fn is_stable(message: &Tagged) -> bool {
     message.message.get("role").and_then(Json::as_str) == Some("system")
-        && message.tag_of(STABLE_KEY).is_some_and(py_truthy)
+        && is_true(message.tag_of(STABLE_KEY))
 }
 
 fn entry_text<'a>(entry: &'a JsonMap, key: &str) -> Option<&'a str> {
@@ -218,7 +219,7 @@ impl ContextLedger {
         for entry in entries {
             if entry_text(entry, "c") == Some(TOOL_CHANGE_CLASS) {
                 let defined = match entry.get("f") {
-                    Some(value) if py_truthy(value) => sylvia_domain::pyops::py_iter(value)?,
+                    Some(Json::Array(items)) => items.clone(),
                     _ => Vec::new(),
                 };
                 if defined.iter().any(|item| item.as_str() == Some(name)) {
@@ -353,7 +354,7 @@ impl ContextLedger {
             // only while the newest saved record is on this chain.
             let records = history_records();
             if let Some(tip) = saved_tip(&records, &epoch)? {
-                let on_chain = py_eq(&Json::from(tip.generation), &held.generation)
+                let on_chain = tip.generation == held.generation
                     && usize::try_from(tip.count)
                         .ok()
                         .and_then(|count| held.heads.get(&count))
@@ -395,7 +396,7 @@ impl ContextLedger {
             object(vec![("role", json!("system")), ("content", json!(ledger_contract(&self.seal)))]);
         if !stable
             .iter()
-            .any(|message| message.get("content").is_some_and(|content| py_eq(content, &contract["content"])))
+            .any(|message| message.get("content").is_some_and(|content| content == &contract["content"]))
         {
             stable.insert(lead, contract);
         }
@@ -427,20 +428,20 @@ impl ContextLedger {
             })
         });
         if missing {
-            state = JournalState::fresh(&epoch, Json::from(py_int(&state.generation)? + 1));
+            state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some("identity_missing".into());
         }
         if native_reset {
             // Claude Code's own context records for an earlier request are unknown.
-            state = JournalState::fresh(&epoch, Json::from(py_int(&state.generation)? + 1));
+            state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some("native_records_unknown".into());
         } else if let Some((reason, _)) =
             self.pending_reset.as_ref().filter(|(_, pending)| *pending == epoch && !state.entries.is_empty())
         {
             let reason = reason.clone();
-            state = JournalState::fresh(&epoch, Json::from(py_int(&state.generation)? + 1));
+            state = JournalState::fresh(&epoch, Json::from(journal_int(&state.generation)? + 1));
             journaled.clear();
             reset = Some(reason);
         }
@@ -491,7 +492,7 @@ impl ContextLedger {
             .iter()
             .filter(|message| {
                 !state_messages.iter().any(|state| {
-                    py_eq(&Json::Object(state.message.clone()), &Json::Object(message.message.clone()))
+                    same_value(&Json::Object(state.message.clone()), &Json::Object(message.message.clone()))
                 })
             })
             .copied()
@@ -518,7 +519,7 @@ impl ContextLedger {
         }
         for (message, key) in conversation.iter().zip(&keys) {
             let key_json = Json::String(key.clone());
-            if journaled.iter().any(|seen| py_eq(seen, &key_json)) {
+            if journaled.iter().any(|seen| seen == &key_json) {
                 continue;
             }
             journaled.push(key_json.clone());
@@ -742,9 +743,9 @@ impl ContextLedger {
                 state.thinking_floor = journal_length;
                 thinking_strip = Some("new_generation");
             } else if let (true, Some(last_prefix)) = (thinking_enforced, state.last_prefix.clone()) {
-                let prefix_changed = !py_eq(&last_prefix, &json!(prefix));
+                let prefix_changed = last_prefix != json!(prefix);
                 let toolset_changed =
-                    !state.last_toolset.as_ref().is_some_and(|last| py_eq(last, &json!(toolset)));
+                    !state.last_toolset.as_ref().is_some_and(|last| last == &json!(toolset));
                 if prefix_changed || toolset_changed {
                     state.thinking_floor = journal_length;
                     thinking_strip = Some(if prefix_changed { "prefix_changed" } else { "tools_changed" });
@@ -756,7 +757,7 @@ impl ContextLedger {
         let floor_moved = state.thinking_floor != floor_before;
         // A changed tool set is saved even when nothing is appended.
         let toolset_changed = transport == Some("anthropic_messages")
-            && toolset_before.as_ref().is_some_and(|before| !py_eq(before, &json!(toolset)));
+            && toolset_before.as_ref().is_some_and(|before| before != &json!(toolset));
         let prefix_changed = self.prefix_sha256.as_ref().is_some_and(|known| *known != prefix);
         let record = (!appended.is_empty()
             || reset.is_some()
@@ -959,7 +960,7 @@ impl Planner<'_> {
     }
 
     fn last_hash(&self, wanted: &str) -> Option<String> {
-        self.last_of_label(wanted).and_then(|entry| entry.get("h")).map(py_str)
+        self.last_of_label(wanted).and_then(|entry| entry.get("h")).and_then(Json::as_str).map(str::to_owned)
     }
 
     fn push_latest(&mut self, message: JsonMap, record_label: &str, content: &str) {
@@ -1008,7 +1009,7 @@ impl Planner<'_> {
             if let Some(record) = parsed.filter(|record| !record.added) {
                 let prefix_len = given.len().min(record.facts.len());
                 let extends = !given.is_empty()
-                    && py_eq(
+                    && same_value(
                         &Json::Array(comparable_facts(&record.facts[..prefix_len])),
                         &Json::Array(comparable_facts(&given)),
                     );

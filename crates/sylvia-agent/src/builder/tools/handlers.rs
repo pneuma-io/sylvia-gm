@@ -20,7 +20,7 @@ use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files;
 use sylvia_base::pystr::{repr, splitlines, splitlines_keepends};
 use sylvia_base::{CodedResult, Json, JsonMap};
-use sylvia_domain::pyops::py_truthy;
+use sylvia_domain::json_read::is_set;
 
 /// The paths the wrapper gives a handler: `params["_resolved_path"]` and `params["_project_root"]`.
 #[derive(Debug, Clone)]
@@ -222,7 +222,7 @@ pub fn tool_read_file(params: &JsonMap, paths: &HandlerPaths) -> Result<Json, St
 fn expected_version(params: &JsonMap) -> Option<String> {
     match params.get("expected_version") {
         Some(Json::String(version)) => Some(version.clone()),
-        Some(value) if py_truthy(value) => Some("\u{0}not a version".to_owned()),
+        Some(value) if is_set(value) => Some("\u{0}not a version".to_owned()),
         _ => None,
     }
 }
@@ -359,8 +359,9 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
     if files {
         let pattern = match pattern {
             Json::String(pattern) => pattern.as_str(),
-            // `_parse_path` reads any falsy pattern as no parts.
-            other if !py_truthy(other) => "",
+            // `_parse_path` reads an unset or zero pattern as no parts; the model reads the
+            // result, so it stays as it was.
+            other if !is_set(other) || other.as_f64() == Some(0.0) => "",
             other if cfg!(windows) => {
                 return error(format!("'{}' object has no attribute 'replace'", type_name(other)))
             }
@@ -471,10 +472,10 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
         let options = get(params, "options", &empty_list).clone();
         let label = get(params, "action_label", &Json::from("Choose")).clone();
         let style = get(params, "action_style", &Json::from("primary")).clone();
-        if !py_truthy(&question) {
+        if !is_set(&question) {
             return Ok(failure("question is required for cascade widget type".into()));
         }
-        let options = if py_truthy(&options) { options } else { Json::Array(Vec::new()) };
+        let options = if is_set(&options) { options } else { Json::Array(Vec::new()) };
         let data = map(vec![
             ("question", question),
             ("id", id),
@@ -497,13 +498,13 @@ pub fn tool_ask_question(params: &JsonMap, _paths: &HandlerPaths) -> Result<Json
         }
     }
     let question = get(params, "question", &empty).clone();
-    if !py_truthy(&question) {
+    if !is_set(&question) {
         return Ok(failure("question is required for select/text/confirm widget types".into()));
     }
     let mut data = vec![("question", question), ("id", id)];
     if kind == "select" || kind == "confirm" {
         let options = get(params, "options", &empty_list).clone();
-        if !py_truthy(&options) {
+        if !is_set(&options) {
             let name = kind.as_str().unwrap_or_default();
             return Ok(failure(format!("options list is required for '{name}' widget type")));
         }
@@ -525,7 +526,7 @@ const FILE_TOOLS: [&str; 5] = ["read_file", "write_file", "edit_file", "search_f
 fn wrap(workspace: Arc<Workspace>, name: &'static str, inner: Inner) -> ToolHandler {
     Arc::new(move |params: &JsonMap| {
         let raw =
-            if FILE_TOOLS.contains(&name) { params.get("path").filter(|path| py_truthy(path)) } else { None };
+            if FILE_TOOLS.contains(&name) { params.get("path").filter(|path| is_set(path)) } else { None };
         let root = workspace.root();
         let mut resolved = None;
         if let Some(raw) = raw {

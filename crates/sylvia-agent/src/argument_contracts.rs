@@ -56,7 +56,7 @@ pub(crate) fn type_error(message: impl Into<String>) -> CodedError {
 }
 
 /// `str(value)` for a JSON value.
-pub(crate) fn py_str(value: &Json) -> String {
+pub(crate) fn python_text(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
         other => repr_json(other),
@@ -128,7 +128,7 @@ pub fn argument_contract(schema: &JsonMap) -> CodedResult<Option<ArgumentContrac
     let aliases = match &properties[selector] {
         Json::Object(selector_schema) => match selector_schema.get("x-sylvia-gm-value-aliases") {
             Some(Json::Object(raw_aliases)) => {
-                raw_aliases.iter().map(|(key, value)| (key.clone(), py_str(value))).collect()
+                raw_aliases.iter().map(|(key, value)| (key.clone(), python_text(value))).collect()
             }
             _ => BTreeMap::new(),
         },

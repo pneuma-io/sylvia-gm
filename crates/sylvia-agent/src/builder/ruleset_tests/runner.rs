@@ -30,7 +30,6 @@ use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapsho
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, Participant, ParticipantFields, StateValue, WriterRole};
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
@@ -241,7 +240,12 @@ pub fn assertions(expected: &[Json], observations: &JsonMap) -> Result<Vec<Json>
             }
         }
         let equals = field("equals");
-        if missing || python_type(actual) != python_type(&equals) || !py_eq(actual, &equals) {
+        // A Ruleset test compares the Ruleset's values as the Ruleset language does (`1 == 1.0`,
+        // nested too), like the engine's expressions; this is the language, not value parsing.
+        if missing
+            || python_type(actual) != python_type(&equals)
+            || !sylvia_domain::pyops::py_eq(actual, &equals)
+        {
             let mut failure = JsonMap::new();
             failure.insert("subject".into(), subject);
             failure.insert("path".into(), path);

@@ -6,11 +6,10 @@ use super::skills::load_builder_skill;
 use super::texts;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{CodedResult, Json, JsonMap};
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 
 fn is(content: &JsonMap, key: &str, text: &str) -> bool {
-    content.get(key).is_some_and(|value| py_eq(value, &Json::from(text)))
+    content.get(key).is_some_and(|value| value == &Json::from(text))
 }
 
 /// `_creation_subflow_purpose(context)`: the owner-recorded creation purpose from a saved launch

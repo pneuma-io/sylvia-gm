@@ -32,7 +32,7 @@ use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
 use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
 use sylvia_domain::error::{DomainError, MechanicsDetails, MechanicsValidationIssue};
-use sylvia_domain::pyops::{py_eq, py_str};
+use sylvia_domain::json_read::python_text;
 
 /// `_CAMPAIGN_FILE_STATE_CHANGE`.
 const STATE_CHANGE: &str = "state_change";
@@ -93,7 +93,7 @@ pub fn schema_issue(
     let expected_type =
         schema.and_then(|schema| schema.get("type")).and_then(Json::as_str).map(str::to_owned);
     let allowed_values = match schema.and_then(|schema| schema.get("enum")) {
-        Some(Json::Array(choices)) => choices.iter().map(py_str).collect(),
+        Some(Json::Array(choices)) => choices.iter().map(python_text).collect(),
         _ => Vec::new(),
     };
     let (minimum, maximum) = match schema {
@@ -156,7 +156,7 @@ pub fn narrative_shape_issues(
     let Some(Json::Object(properties)) = schema.get("properties") else { return Err(invalid()) };
     // `isinstance(required, Sequence)`: a list, or text (its characters).
     let required: Vec<String> = match schema.get("required") {
-        Some(Json::Array(names)) => names.iter().map(py_str).collect(),
+        Some(Json::Array(names)) => names.iter().map(python_text).collect(),
         Some(Json::String(text)) => text.chars().map(String::from).collect(),
         _ => return Err(invalid()),
     };
@@ -252,7 +252,7 @@ pub fn narrative_shape_issues(
         }
         // `value not in enum`: Python's equality.
         if let Some(Json::Array(choices)) = property.get("enum") {
-            if !choices.iter().any(|choice| py_eq(value, choice)) {
+            if !choices.iter().any(|choice| value == choice) {
                 issues.push(schema_issue(&path, "invalid_enum_value", Some(property), Some(value), None));
             }
         }
@@ -381,8 +381,8 @@ pub fn campaign_file_updates(
         ));
     }
     let state_change = &arguments[STATE_CHANGE];
-    let inconsistent = (py_eq(state_change, &json!("changed")) && updates.is_empty())
-        || (py_eq(state_change, &json!("unchanged")) && !updates.is_empty());
+    let inconsistent = (state_change == &json!("changed") && updates.is_empty())
+        || (state_change == &json!("unchanged") && !updates.is_empty());
     if inconsistent {
         let issue = MechanicsValidationIssue {
             path: STATE_CHANGE.into(),
@@ -558,7 +558,8 @@ pub async fn commit_campaign_file(
         ("is_error", json!(is_error)),
     ]))?;
     if is_error {
-        let code = payload.get("code").map_or_else(|| "mcp_campaign_file_update_rejected".to_owned(), py_str);
+        let code =
+            payload.get("code").map_or_else(|| "mcp_campaign_file_update_rejected".to_owned(), python_text);
         let validation = payload.get("validation").and_then(Json::as_object);
         let field_paths: Vec<String> = match validation.and_then(|validation| validation.get("field_paths")) {
             Some(Json::Array(paths)) => paths.iter().filter_map(Json::as_str).map(str::to_owned).collect(),

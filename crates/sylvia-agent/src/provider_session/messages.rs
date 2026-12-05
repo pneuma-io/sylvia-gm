@@ -8,10 +8,9 @@
 //! measures and later strips them.
 
 use super::context::{
-    canonical_player_narration as canonical_player_narration_of, py_str, rejected,
-    saved_action_sequence_results, ProviderSessionAdapter, SessionProviderInput,
+    canonical_player_narration as canonical_player_narration_of, rejected, saved_action_sequence_results,
+    ProviderSessionAdapter, SessionProviderInput,
 };
-use super::py_values::{push_unique, py_iter};
 use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
     campaign_opening_task_message, context_contract_update_message, dm_system_prompt,
@@ -25,6 +24,7 @@ use std::collections::{HashMap, HashSet};
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
+use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 
 fn coded(code: &str, message: &str) -> CodedError {
@@ -77,7 +77,7 @@ fn representable_calls(raw_calls: &[Json]) -> Option<HashSet<String>> {
         if ids.contains(call_id) {
             return None;
         }
-        let arguments = function.get("arguments").map_or_else(String::new, py_str);
+        let arguments = function.get("arguments").map_or_else(String::new, python_text);
         match pyjson::loads(&arguments) {
             Ok(Json::Object(_)) => {}
             _ => return None,
@@ -137,7 +137,7 @@ impl ProviderSessionAdapter {
                     && message
                         .content()
                         .get("kind")
-                        .map_or_else(String::new, py_str)
+                        .map_or_else(String::new, python_text)
                         .starts_with("provider_")
                     && message.content().get("context_owner") != Some(&owner))
             });
@@ -246,14 +246,20 @@ impl ProviderSessionAdapter {
         }
         let saved_sequences = saved_action_sequence_results(input, reads).await?;
         if let (false, Some(campaign_id)) = (saved_sequences.is_empty(), campaign_id) {
-            // `dict.fromkeys(...)`: Python's equality, its iteration of a saved value, and its
-            // refusal of an unhashable key.
+            // `dict.fromkeys(...)`: ids in first-seen order, compared as JSON; saved ids are a list.
             let mut action_ids: Vec<Json> = Vec::new();
             let mut committed = Vec::new();
             for result in &saved_sequences {
                 let Some(ids) = result.get("committed_action_ids") else { continue };
-                for id in py_iter(ids)? {
-                    push_unique(&mut committed, id)?;
+                let Some(ids) = ids.as_array() else {
+                    return Err(CodedError::new(
+                        "internal_error",
+                        format!("JSON {} is not a list", sylvia_domain::json_read::json_type(ids)),
+                    )
+                    .with_error_type("TypeError"));
+                };
+                for id in ids {
+                    push_unique(&mut committed, id.clone())?;
                 }
             }
             if response_message.is_some() {
@@ -580,7 +586,7 @@ impl ProviderSessionAdapter {
             if let Some(Json::Array(calls)) = segment[0].get("tool_calls") {
                 for call in calls {
                     let Some(function) = call.get("function").and_then(Json::as_object) else { continue };
-                    let arguments = function.get("arguments").map_or_else(String::new, py_str);
+                    let arguments = function.get("arguments").map_or_else(String::new, python_text);
                     let Ok(Json::Object(arguments)) = pyjson::loads(&arguments) else { continue };
                     if let Some(Json::String(revised)) =
                         arguments.get(super::tools::CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT)
@@ -592,7 +598,7 @@ impl ProviderSessionAdapter {
                 }
             }
             for tool_message in &segment[1..] {
-                let text = tool_message.get("content").map_or_else(|| "{}".to_owned(), py_str);
+                let text = tool_message.get("content").map_or_else(|| "{}".to_owned(), python_text);
                 let Ok(Json::Object(result)) = pyjson::loads(&text) else { continue };
                 if !matches!(
                     result.get("status").and_then(Json::as_str),
@@ -724,11 +730,11 @@ impl ProviderSessionAdapter {
                 opening_task =
                     Some(campaign_opening_task_message(&self.opening_footing_payload(input).await?));
                 ready_user = Some(identity(
-                    json_message("user", &py_str(&ready.content()["text"])),
+                    json_message("user", &python_text(&ready.content()["text"])),
                     format!("ready:{source_message_id}"),
                 ));
             } else if message.kind() == SessionMessageKind::Steering {
-                let text = content.get("text").map_or_else(String::new, py_str);
+                let text = content.get("text").map_or_else(String::new, python_text);
                 steering_messages.push(identity(json_message("user", &text), format!("steering:{id}")));
             }
         }
@@ -809,4 +815,26 @@ fn json_message(role: &str, content: &str) -> JsonMap {
     message.insert("role".into(), role.into());
     message.insert("content".into(), content.into());
     message
+}
+
+/// `keys` with the id `value` added unless an equal one (as JSON) is already there. An id is a
+/// scalar; a list or mapping is a damaged record, the owner's internal fault (VA1).
+fn push_unique(keys: &mut Vec<Json>, value: Json) -> CodedResult<()> {
+    scalar_id(&value)?;
+    if !keys.contains(&value) {
+        keys.push(value);
+    }
+    Ok(())
+}
+
+/// An id must be a scalar: a list or mapping is the owner's internal fault.
+pub(crate) fn scalar_id(value: &Json) -> CodedResult<()> {
+    match value {
+        Json::Array(_) | Json::Object(_) => Err(CodedError::new(
+            "internal_error",
+            format!("JSON {} is not an id", sylvia_domain::json_read::json_type(value)),
+        )
+        .with_error_type("TypeError")),
+        _ => Ok(()),
+    }
 }

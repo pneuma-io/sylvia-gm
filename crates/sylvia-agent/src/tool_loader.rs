@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{pystr, CodedResult, JsonMap};
 use sylvia_domain::error::DomainResult;
-use sylvia_domain::pyops::{py_iter, py_require_hashable, py_str, py_truthy};
+use sylvia_domain::json_read::{has_items, is_true, python_text};
 
 /// `MECHANIC_TOOL_NAME`.
 pub const MECHANIC_TOOL_NAME: &str = "call_mechanic";
@@ -81,9 +81,14 @@ pub fn function_of(tool: &JsonMap) -> &JsonMap {
     }
 }
 
-/// `tool_name(tool)`: `str(_function(tool).get("name", ""))`.
+/// `tool_name(tool)`: the function's name; a name that is not text is none.
 pub fn tool_name(tool: &JsonMap) -> String {
-    function_of(tool).get("name").map_or_else(String::new, py_str)
+    name_text(function_of(tool).get("name"))
+}
+
+/// A name or description that is text; anything else reads as empty (#628, VA1).
+fn name_text(value: Option<&Json>) -> String {
+    value.and_then(Json::as_str).unwrap_or_default().to_owned()
 }
 
 /// `_literal(value)`: `json.dumps(value, ensure_ascii=False)`.
@@ -91,12 +96,9 @@ fn literal(value: &Json) -> String {
     pyjson::dumps(value, Dump::DEFAULT.ascii(false))
 }
 
-/// `_words(text)`: `" ".join(str(text or "").split())`.
+/// `_words(text)`: the text with its whitespace runs collapsed; a value that is not text is none.
 fn words(text: Option<&Json>) -> String {
-    let text = match text {
-        Some(value) if py_truthy(value) => py_str(value),
-        _ => String::new(),
-    };
+    let text = name_text(text);
     text.split(pystr::is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
@@ -204,7 +206,9 @@ fn note(schema: &JsonMap) -> String {
         .iter()
         .filter_map(|(key, label)| {
             let value = schema.get(*key)?;
-            let shown = if ["pattern", "default"].contains(key) { literal(value) } else { py_str(value) };
+            // The text the model reads for a bound: Python's notation, as always (VA2).
+            let shown =
+                if ["pattern", "default"].contains(key) { literal(value) } else { python_text(value) };
             Some(format!("{label} {shown}"))
         })
         .collect();
@@ -214,7 +218,7 @@ fn note(schema: &JsonMap) -> String {
     if let Some(Json::String(reference)) = schema.get("x-sylvia-gm-reference") {
         parts.push(format!("a {reference} id"));
     }
-    if schema.get("x-sylvia-gm-castable-spells").is_some_and(py_truthy) {
+    if is_true(schema.get("x-sylvia-gm-castable-spells")) {
         parts.push("a castable spell".into());
     }
     if let Some(Json::Object(aliases)) = schema.get("x-sylvia-gm-value-aliases") {
@@ -222,7 +226,7 @@ fn note(schema: &JsonMap) -> String {
             let mut sorted: Vec<(&String, &Json)> = aliases.iter().collect();
             sorted.sort_by(|a, b| a.0.cmp(b.0));
             let shown: Vec<String> =
-                sorted.iter().map(|(key, value)| format!("{key}={}", py_str(value))).collect();
+                sorted.iter().map(|(key, value)| format!("{key}={}", python_text(value))).collect();
             parts.push(format!("aliases {}", shown.join(", ")));
         }
     }
@@ -325,14 +329,11 @@ impl<'a> Renderer<'a> {
                 })
             }
         };
-        // `set(schema.get("required") or ())`.
+        // `required` is a list of property names; anything else requires none.
         let required: Vec<Json> = match schema.get("required") {
-            Some(value) if py_truthy(value) => py_iter(value)?,
+            Some(Json::Array(names)) => names.clone(),
             _ => Vec::new(),
         };
-        for name in &required {
-            py_require_hashable(name)?;
-        }
         let pad = " ".repeat(depth + 1);
         let mut lines = vec!["{".to_owned()];
         for (name, raw) in properties {
@@ -375,7 +376,7 @@ pub fn compact_definition(tool: &JsonMap, name: Option<&str>) -> DomainResult<St
     let description = words(function.get("description"));
     let shown = match name {
         Some(name) if !name.is_empty() => name.to_owned(),
-        _ => function.get("name").map_or_else(String::new, py_str),
+        _ => name_text(function.get("name")),
     };
     let mut text = format!("## {shown}\n");
     if !description.is_empty() {
@@ -513,7 +514,7 @@ pub fn callable_record(
 /// A tool as `{"type": "function", "function": {**function, "name": short}}`.
 fn renamed(tool: &JsonMap, names: &MechanicNames) -> Json {
     let mut function = function_of(tool).clone();
-    let name = function.get("name").map_or_else(String::new, py_str);
+    let name = name_text(function.get("name"));
     function.insert("name".into(), Json::String(names.short(&name)));
     let mut wrapped = JsonMap::new();
     wrapped.insert("type".into(), "function".into());
@@ -631,7 +632,9 @@ pub fn project_conversation(
             match function.get("name") {
                 Some(Json::String(name)) if !declared.contains(name) => {
                     let arguments = match function.get("arguments") {
-                        Some(value) if py_truthy(value) => py_str(value),
+                        Some(Json::String(text)) if !text.is_empty() => text.clone(),
+                        // Arguments a provider gave as a structure keep the text they always had.
+                        Some(value) if has_items(value) => python_text(value),
                         _ => "{}".to_owned(),
                     };
                     let mut inner = function.clone();

@@ -1,9 +1,9 @@
 //! What the model has been given (L2a): narration facts and transition results as the journal
 //! keeps them, and the campaign state as a keyframe followed by small updates.
 //!
-//! Every comparison is Python's `==` (`py_eq`: `1 == 1.0 == True`, mappings without regard to
-//! order), and removing a key keeps the order of the others, as a `dict` does. A malformed value
-//! that Python would raise on raises the same class here (`DomainError::uncaught`), with its text.
+//! Every comparison is JSON equality (mappings without regard to order), and removing a key keeps
+//! the order of the others, as a `dict` does. Values are read as the types Sylvia journals them
+//! (`sylvia_domain::json_read`); a damaged one is an internal fault (#628, `differences.md` VA1).
 
 use super::wire::{canonical_json, content_text, sha};
 use super::{
@@ -15,7 +15,8 @@ use std::collections::HashSet;
 use sylvia_base::pyjson::{self, HookFailure};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_eq, py_get_attr, py_item, py_iter, py_str, py_truthy};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{has_items, list, member, optional_member, owned_text};
 
 /// The facts' JSON is read as Python's decoder reads it; a value Rust cannot hold (a non-finite
 /// number) is refused by the declared JSON limits rather than read differently.
@@ -37,8 +38,8 @@ fn byte_offset(text: &str, index: usize) -> usize {
 /// campaign state carries.
 pub fn request_values(state: Option<&JsonMap>) -> DomainResult<(JsonMap, JsonMap)> {
     let empty = Json::Object(JsonMap::new());
-    let campaign = state.and_then(|state| state.get("campaign_state")).filter(|value| py_truthy(value));
-    let owned = py_get_attr(campaign.unwrap_or(&empty), "ruleset_owned_values")?;
+    let campaign = state.and_then(|state| state.get("campaign_state")).filter(|value| has_items(value));
+    let owned = optional_member(campaign.unwrap_or(&empty), "ruleset_owned_values")?;
     let mut entities = JsonMap::new();
     let mut namespaces = JsonMap::new();
     if let Some(Json::Object(owned)) = owned {
@@ -63,7 +64,7 @@ fn without_covered_entities(snapshot: &Json, entities: &JsonMap) -> Json {
     Json::Object(
         snapshot
             .iter()
-            .filter(|(key, value)| !entities.get(key.as_str()).is_some_and(|held| py_eq(held, value)))
+            .filter(|(key, value)| !entities.get(key.as_str()).is_some_and(|held| same_value(held, value)))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect(),
     )
@@ -76,7 +77,7 @@ fn slim_entities(fact: &mut JsonMap, entities: &JsonMap) {
         return;
     };
     let remaining = without_covered_entities(snapshot, entities);
-    if py_truthy(&remaining) {
+    if has_items(&remaining) {
         fact.insert("current_entities".into(), remaining);
     } else {
         fact.shift_remove("current_entities");
@@ -136,7 +137,7 @@ pub fn slim_transition_result(payload: &JsonMap, entities: &JsonMap, namespaces:
     for (key, ident) in [("actor", "_actor_id"), ("completed_actor", "_completed_actor_id")] {
         let covered = match (context.get(ident), context.get(key)) {
             (Some(Json::String(entity_id)), Some(copy)) => {
-                entities.get(entity_id.as_str()).is_some_and(|held| py_eq(held, copy))
+                entities.get(entity_id.as_str()).is_some_and(|held| same_value(held, copy))
             }
             _ => false,
         };
@@ -148,9 +149,9 @@ pub fn slim_transition_result(payload: &JsonMap, entities: &JsonMap, namespaces:
         // The suffix only finds the candidate namespace; the copy is removed because the state
         // record holds exactly the same value, never because the names match.
         let covered = match (context.get(ident), context.get(key)) {
-            (Some(Json::String(name)), Some(copy)) => namespaces
-                .iter()
-                .any(|(namespace, value)| namespace.ends_with(&format!(".{name}")) && py_eq(value, copy)),
+            (Some(Json::String(name)), Some(copy)) => namespaces.iter().any(|(namespace, value)| {
+                namespace.ends_with(&format!(".{name}")) && same_value(value, copy)
+            }),
             _ => false,
         };
         if covered {
@@ -378,7 +379,10 @@ pub fn state_target(view: Option<&JsonMap>, canonical: &JsonMap, active: Option<
                 (Json::Array(items), Some(Json::Array(existing))) => {
                     let mut combined = existing.clone();
                     combined.extend(
-                        items.iter().filter(|item| !existing.iter().any(|old| py_eq(old, item))).cloned(),
+                        items
+                            .iter()
+                            .filter(|item| !existing.iter().any(|old| same_value(old, item)))
+                            .cloned(),
                     );
                     merged.insert(key.clone(), Json::Array(combined));
                 }
@@ -395,7 +399,7 @@ pub fn state_target(view: Option<&JsonMap>, canonical: &JsonMap, active: Option<
 /// `_diff(old, new, path, sets, removes)`: a mapping is descended while its path is shallower
 /// than its replacement depth; any other changed value is set whole.
 fn diff(old: &Json, new: &Json, path: &mut Vec<String>, sets: &mut Vec<Json>, removes: &mut Vec<Json>) {
-    if py_eq(old, new) {
+    if same_value(old, new) {
         return;
     }
     let descend = matches!((old, new), (Json::Object(_), Json::Object(_)))
@@ -448,7 +452,7 @@ pub fn state_update(view: &JsonMap, canonical: &JsonMap, active: Option<&JsonMap
         }
         let upserts: Vec<Json> = wanted
             .iter()
-            .filter(|item| !py_eq(known.get(&fact_key(item)).copied().unwrap_or(&Json::Null), item))
+            .filter(|item| !same_value(known.get(&fact_key(item)).copied().unwrap_or(&Json::Null), item))
             .cloned()
             .collect();
         let kept: HashSet<String> = wanted.iter().map(fact_key).collect();
@@ -501,14 +505,14 @@ pub fn state_update(view: &JsonMap, canonical: &JsonMap, active: Option<&JsonMap
     Some(update)
 }
 
-/// `[str(key) for key in value]`.
+/// A state path: a list of text keys, as Sylvia journals it.
 fn path_steps(value: &Json) -> DomainResult<Vec<String>> {
-    Ok(py_iter(value)?.iter().map(py_str).collect())
+    list(value)?.iter().map(owned_text).collect()
 }
 
-/// `mapping.get(key, ())` iterated.
+/// An update's list under `key`, or none.
 fn entries_of(update: &JsonMap, key: &str) -> DomainResult<Vec<Json>> {
-    update.get(key).map_or(Ok(Vec::new()), py_iter)
+    update.get(key).map_or(Ok(Vec::new()), |value| list(value).map(<[Json]>::to_vec))
 }
 
 /// `apply_state_update(view, update)`: `view` with an update's sets, removes and fact upserts
@@ -516,8 +520,8 @@ fn entries_of(update: &JsonMap, key: &str) -> DomainResult<Vec<Json>> {
 pub fn apply_state_update(view: &JsonMap, update: &JsonMap) -> DomainResult<JsonMap> {
     let mut result = view.clone();
     for entry in entries_of(update, "set")? {
-        let path = path_steps(py_item(&entry, "path")?)?;
-        let value = py_item(&entry, "value")?;
+        let path = path_steps(member(&entry, "path")?)?;
+        let value = member(&entry, "value")?;
         if !path.is_empty() {
             let steps: Vec<&str> = path.iter().map(String::as_str).collect();
             set_path(&mut result, &steps, value.clone());
@@ -526,32 +530,30 @@ pub fn apply_state_update(view: &JsonMap, update: &JsonMap) -> DomainResult<Json
         }
     }
     for path in entries_of(update, "remove")? {
-        if py_truthy(&path) {
+        if has_items(&path) {
             let steps = path_steps(&path)?;
             let steps: Vec<&str> = steps.iter().map(String::as_str).collect();
             remove_path(&mut result, &steps);
         }
     }
     for entry in entries_of(update, "facts")? {
-        let path = path_steps(py_item(&entry, "path")?)?;
+        let path = path_steps(member(&entry, "path")?)?;
         let steps: Vec<&str> = path.iter().map(String::as_str).collect();
         let mut merged: Vec<Json> = match get_path(&result, &steps) {
             Some(Json::Array(held)) => held.clone(),
             _ => Vec::new(),
         };
-        let removed: Vec<Json> = match py_get_attr(&entry, "remove")? {
-            Some(value) => py_iter(value)?,
+        // Fact keys are text; any other value removes nothing.
+        let removed: Vec<Json> = match optional_member(&entry, "remove")? {
+            Some(value) => list(value)?.to_vec(),
             None => Vec::new(),
         };
-        for key in &removed {
-            sylvia_domain::pyops::py_require_hashable(key)?;
-        }
         merged.retain(|item| {
             let key = Json::String(fact_key(item));
-            !removed.iter().any(|removed| py_eq(removed, &key))
+            !removed.iter().any(|removed| removed == &key)
         });
-        let upserts = match py_get_attr(&entry, "upsert")? {
-            Some(value) => py_iter(value)?,
+        let upserts = match optional_member(&entry, "upsert")? {
+            Some(value) => list(value)?.to_vec(),
             None => Vec::new(),
         };
         upsert(&mut merged, &upserts);
@@ -568,7 +570,7 @@ pub fn apply_state_update(view: &JsonMap, update: &JsonMap) -> DomainResult<Json
 /// additive-facts rule.
 pub fn state_covers(view: Option<&JsonMap>, canonical: &JsonMap, active: Option<&JsonMap>) -> bool {
     view.is_some_and(|view| {
-        py_eq(&Json::Object(state_target(Some(view), canonical, active)), &Json::Object(view.clone()))
+        same_value(&Json::Object(state_target(Some(view), canonical, active)), &Json::Object(view.clone()))
     })
 }
 
@@ -587,10 +589,9 @@ pub fn reconstruct_state(entries: &[JsonMap], seal: &str) -> DomainResult<Option
             continue;
         }
         let message = entry.get("m").ok_or_else(|| DomainError::uncaught("KeyError", "'m'"))?;
-        let content = match py_get_attr(message, "content")? {
-            None => String::new(),
-            Some(value) => py_str(value),
-        };
+        // A state record's content is text; any other content is not one.
+        let content =
+            optional_member(message, "content")?.and_then(Json::as_str).unwrap_or_default().to_owned();
         let content = content.strip_prefix(&prefix).unwrap_or(&content);
         if content.starts_with(&format!("{STATE_LABEL} ")) {
             view = parse_state(content);

@@ -67,7 +67,7 @@ pub async fn execute_required_transition(
     }
     let transition = &transitions[0];
     let schema = &transition.input_schema;
-    let required = schema.get("required").is_some_and(sylvia_domain::pyops::py_truthy);
+    let required = schema.get("required").is_some_and(sylvia_domain::json_read::is_set);
     let properties_mapping = schema.get("properties").is_none_or(Json::is_object);
     if !properties_mapping || required {
         return Err(rejected_with(
@@ -110,7 +110,7 @@ pub async fn execute_required_transition(
     if let Some(rejection) = feedback.rejection() {
         let code = rejection
             .get("code")
-            .map_or_else(|| "engine_transition_rejected".to_owned(), sylvia_domain::pyops::py_str);
+            .map_or_else(|| "engine_transition_rejected".to_owned(), sylvia_domain::json_read::python_text);
         return Err(rejected_with("Automatic engine transition was rejected", &code).into());
     }
     let after = owner.snapshot(&campaign_id).await?;

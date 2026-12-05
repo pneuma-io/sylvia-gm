@@ -11,8 +11,8 @@ use indexmap::IndexMap;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::pystr::repr_json;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
+use sylvia_domain::json_read::python_text;
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue};
 use sylvia_provider::{
     BoxFuture, ChunkStream, ErrorKind, Provider, ProviderError, ProviderRequest, ProviderResult,
@@ -49,14 +49,6 @@ pub struct RulesetTestProvider {
     replies: Vec<JsonMap>,
     decision_owner: DecisionOwner,
     state: Mutex<State>,
-}
-
-/// `str(value)` for a JSON value: text as itself, anything else as its `repr`.
-fn py_str(value: &Json) -> String {
-    match value {
-        Json::String(text) => text.clone(),
-        other => repr_json(other),
-    }
 }
 
 /// The plain exception a scripted reply raises out of the stream (`ScenarioScriptError`, or
@@ -144,8 +136,9 @@ impl RulesetTestProvider {
         let aliases = self.state().aliases.clone();
         let mut exposed: IndexMap<String, Option<String>> = IndexMap::new();
         for tool in request.tools.iter().flatten() {
-            let name =
-                py_str(tool.get("function").and_then(|function| function.get("name")).unwrap_or(&Json::Null));
+            let name = python_text(
+                tool.get("function").and_then(|function| function.get("name")).unwrap_or(&Json::Null),
+            );
             let alias = aliases.get(&name).cloned();
             exposed.insert(name, alias);
         }
@@ -155,7 +148,7 @@ impl RulesetTestProvider {
             .messages
             .iter()
             .rev()
-            .map(|message| message.get("content").map(py_str).unwrap_or_default())
+            .map(|message| message.get("content").map(python_text).unwrap_or_default())
             .find(|content| content.contains(CALLABLE_LABEL))
             .unwrap_or_default();
         if record.contains("no tool can be called") {
@@ -208,7 +201,7 @@ impl RulesetTestProvider {
                 .map(|(alias, _)| alias.clone())
                 .collect()
         };
-        let text = |key: &str| reply.get(key).map(py_str).unwrap_or_default();
+        let text = |key: &str| reply.get(key).map(python_text).unwrap_or_default();
         let (name, arguments) = if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
             let matches = aliases_of(tool);
@@ -358,13 +351,4 @@ impl SessionEvents for Observing<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn py_str_is_text_or_repr() {
-        assert_eq!(py_str(&Json::String("a".into())), "a");
-        assert_eq!(py_str(&Json::Null), "None");
-        assert_eq!(py_str(&serde_json::json!([1, "b"])), "[1, 'b']");
-    }
-}
+mod tests {}
