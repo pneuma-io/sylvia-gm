@@ -1,5 +1,9 @@
 # Engine actions: input inventory
 
+> **First pass, classifier-generated.** A name-based classifier wrote these rows. They are
+> spot-checked, not reviewed one by one, until PR 7 makes the file generated from checked
+> annotations.
+
 Every input the Game Master can give each SRD Lite 0.3.29 Ruleset tool, and where its value will come from once [Engine actions](engine-actions.md) is done.
 
 This is a first pass. A name-based classifier proposed each row from the tool schemas in

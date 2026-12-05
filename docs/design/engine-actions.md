@@ -113,7 +113,19 @@ action_guarantees:
     supports: [distance, clear_path, sight, hearing, touch, reach, cover, same_plane,
                space_free, light, in_area, within_5_feet, witnesses, willing, ally,
                creature_type, attack_profile, components, hands]
-  pending: [...]                     # section 6
+  pending:                           # section 6; one entry per kind
+    - kind: spell_cast
+      collection: lasting_state.pending_srd_actions
+      opened_by: [begin_srd_spell_action, begin_srd_after_hit_smite]
+      complete: complete_srd_pending_action
+      abandon: release_srd_unresolved_spell_cast
+      lifetime: turn_bound
+    - kind: extended_casting
+      lifetime: spans_turns
+      expires: [concentration_broken, other_action, turn_without_continue]
+      at_fight_end: carries_on
+      out_of_combat: continues
+      # ...
 ```
 
 `measure_srd_action_facts` is a thin package tool over `resolve_srd_scene_relation_node` and the
@@ -195,33 +207,42 @@ existing per-call budget, so a heavy spell can't run away.
 
 ## 6. Every pending state has an exit
 
-`action_guarantees.pending` lists each kind with its exits and what each exit accounts for. The
-build-time check (section 8) requires every kind to have all three.
+`action_guarantees.pending` lists each kind with its exits and what each exit accounts for.
+Every kind is marked with one of two **lifetimes**, and the build-time check (section 8)
+requires the mark:
 
-| Pending kind (saved where) | Opened by | Complete | Abandon (GM) | Expires |
-|---|---|---|---|---|
-| spell cast window (`pending_srd_actions`, `spell_cast`) | `begin_srd_spell_action`, `begin_srd_after_hit_smite` | `complete_srd_pending_action` | `release_srd_unresolved_spell_cast`: Action used, no slot spent | turn end or fight end: resolves first |
-| spell attack window (`spell_attack`: Produce Flame, Chromatic Orb, Scorching Ray, Vampiric Touch) | the cast's completion | `complete_srd_pending_action` | release: Action used, no slot | resolves first |
-| character or creature attack window (`character_attack`, `creature_attack`, `unarmed_strike`) | `begin_srd_character_attack`, `begin_srd_creature_attack` | `complete_srd_pending_action` | new `release_srd_pending_action`: attack spent, no hit | resolves first |
-| extended cast (`extended_casting`) | `begin_srd_extended_spell_action`, `begin_srd_spell_cast` | `continue_*` / `complete_srd_pending_action` | release: casting lost, slot rules as for an interrupted cast | resolves first |
-| scene fall (`scene_fall`) | `begin_srd_scene_fall` | `complete_srd_pending_action` | none: a fall always lands | resolves first |
-| mount balance, Teleport journey, received-damage reaction, Freezing Sphere held globe | their spells | their continuation tools | release, with each kind's accounting | resolves first |
-| saved movement (`pending_srd_movement`) | `move_srd_scene_creature` | `complete_srd_coordinate_movement(continue_movement: true)` | `continue_movement: false`: movement so far stands | turn end: stops where it is |
-| Opportunity Attack trigger (`pending_reaction`) | `trigger_opportunity_attack`, movement | `resolve_opportunity_attack`, `resolve_unarmed_opportunity_attack` | `take_reaction: false` | turn advance or fight end: cleared, as today |
-| rest | `begin_srd_rest` | `complete_srd_rest` | interrupted rest (existing rules) | none: no turns outside combat |
-| controlled steed phase | `begin_srd_controlled_steed_phase` | `pause_srd_controlled_steed_phase` | the same | turn end |
-| mechanics choice for a player | any tool that asks | the player's answer | `cancel` where the choice allows it | none |
+- **turn-bound: resolves first.** The action belongs to the current turn and is waiting only on
+  its reaction window. **Decided by Daniel (5 Dec 2026):** when the GM ends the turn or the
+  fight while one is unresolved, the engine resolves it first, as if completed, innermost first.
+  The turn-end or fight-end result carries each resolved action's card. A cast or attack the GM
+  started is never silently lost, and ending a turn is never blocked by a window the GM forgot.
+  The section 5 dry run means that resolution can't be refused for a checkable reason.
+- **spans turns: <its expiry>.** The state is meant to last across turns. Turn end never
+  completes it. It ends by its own rule, and the row says what happens at fight end and out of
+  combat.
 
-**Decided by Daniel (5 Dec 2026):** when the GM ends a turn or the fight while an action is
-still unresolved, the engine resolves that action first, as if completed, innermost first, and
-then ends the turn. The turn-end or fight-end result carries each resolved action's card. A cast
-or attack the GM started is never silently lost, and ending a turn is never blocked by a window
-the GM forgot. The section 5 dry run means that resolution can't be refused for a checkable
-reason. Abandoning is still the GM's explicit choice, through the release tools.
+Abandoning is still the GM's explicit choice, through the release tools.
+
+| Pending kind (saved where) | Opened by | Complete | Abandon (GM) | Lifetime | At fight end | Out of combat |
+|---|---|---|---|---|---|---|
+| spell cast window (`pending_srd_actions`, `spell_cast`) | `begin_srd_spell_action`, `begin_srd_after_hit_smite` | `complete_srd_pending_action` | `release_srd_unresolved_spell_cast`: Action used, no slot spent | turn-bound: resolves first | resolves first | not opened: casts resolve directly (`cast_spell_outside_combat`) |
+| spell attack window (`spell_attack`: Produce Flame, Chromatic Orb and its leap, Scorching Ray, Vampiric Touch) | the cast's completion | `complete_srd_pending_action`, `choose_srd_chromatic_orb_leap` | release: Action used, no slot spent | turn-bound: resolves first | resolves first | not opened |
+| character, creature or unarmed attack window (`character_attack`, `creature_attack`, `unarmed_strike`), including after-hit riders | `begin_srd_character_attack`, `begin_srd_creature_attack` | `complete_srd_pending_action` | new `release_srd_pending_action`: the attack is spent and doesn't hit | turn-bound: resolves first | resolves first | not opened |
+| received-damage reaction window (`received_damage`) | damage that offers a Reaction | `complete_srd_pending_action` | release: no Reaction spent | turn-bound: resolves first | resolves first | not opened |
+| scene fall (`scene_fall`) | `begin_srd_scene_fall` | `complete_srd_pending_action` | none: a fall always lands | turn-bound: resolves first | resolves first | resolves at once |
+| mounted balance (`otherworldly_mount_balance`) | a mounted creature knocked or moved | `resolve_srd_otherworldly_mount_balance`, then complete | none: the save decides | turn-bound: resolves first | resolves first | resolves at once |
+| extended casting (`extended_casting`: a cast longer than one action) | `begin_srd_extended_spell_action`, `begin_srd_spell_cast` | `continue_srd_extended_spell_action`, `continue_srd_spell_cast` each turn, until the casting time has passed | release: the spell fails, no slot spent | spans turns: the caster takes the Magic action on each turn. The cast fails, with no slot spent, if Concentration breaks, the caster takes a different action, or a turn passes without continuing (the existing `interrupt_srd_extended_casting` paths) | carries on: the remaining time passes in rounds out of combat | continues with `elapsed_rounds` |
+| Freezing Sphere held globe (a timed source, not a window) | completing Freezing Sphere and keeping the globe | thrown or slung: a normal resolution at the point of impact | set down: it stays where it was put, still timed | spans turns: if it hasn't shattered after 1 minute, it explodes where it is (`explode_srd_freezing_sphere_globe`) | carries on; still timed | the timer runs with `advance_srd_lasting_time` |
+| Teleport journey (`teleport_resolution`, held inside the cast) | a paid Teleport cast | each step resolves through the cast's continuation (destination facts, then the mishap table) until arrival | none: the slot is paid and the travellers are in transit | spans steps, not turns: in the rules it's instantaneous. Each step needs the GM's destination facts, so turn end leaves it open and blocks nothing else | left open; the travellers are gone from the fight | continues the same way |
+| saved movement (`pending_srd_movement`) | `move_srd_scene_creature` | `complete_srd_coordinate_movement(continue_movement: true)` | `continue_movement: false`: movement so far stands | turn-bound: at turn end it stops where it is | stops where it is | the exploration round's budget applies |
+| Opportunity Attack trigger (`pending_reaction`) | `trigger_opportunity_attack`, movement | `resolve_opportunity_attack`, `resolve_unarmed_opportunity_attack` | `take_reaction: false` | turn-bound: cleared at turn advance, as today | cleared | not opened |
+| controlled steed phase | `begin_srd_controlled_steed_phase` | `pause_srd_controlled_steed_phase` | the same | turn-bound: paused at turn end, as today | paused | not opened |
+| rest | `begin_srd_rest` | `complete_srd_rest` | interrupted rest (existing rules) | spans turns: no combat turns pass during a rest; starting a fight interrupts it | not reachable: a rest can't run during a fight | completes or is interrupted |
+| mechanics choice for a player | any tool that asks | the player's answer | `cancel` where the choice allows it | turn-bound: the answer comes before the turn can end; turn end asks it first | asked first | asked first |
 
 Today `advance_srd_lasting_time` and the turn-advance paths refuse with "Complete the pending
-reaction window before advancing its turn or time". Those guards change to "resolve first, then
-advance".
+reaction window before advancing its turn or time". For turn-bound kinds, those guards change to
+"resolve first, then advance". For kinds that span turns, the guard no longer waits on them.
 
 This table is the first pass. The declaration step (PR 6, part E) checks each row against the
 runtime, and the build-time check then keeps it complete.
@@ -264,8 +285,10 @@ It fails the Ruleset when:
 3. a public tool whose call closure writes a declared pending collection is not a declared
    opener of that kind. This is a static walk of `set` fields through nested `call`s, the same
    walk this design's inventory used.
-4. a pending kind lacks a completion, an abandon exit or an expiry rule, or names an exit tool
-   that isn't public.
+4. a pending kind lacks a completion, an abandon exit (or a stated reason it has none), or its
+   lifetime mark: `turn_bound` (resolved first at turn and fight end), or `spans_turns` with a
+   declared expiry and declared fight-end and out-of-combat behaviour. It also fails when a kind
+   names an exit tool that isn't public.
 5. a model-visible input is a bare `{"type": "object"}` or an array of them.
 
 Whether the completion itself succeeds is checked at runtime, by the section 5 dry run on every
@@ -294,9 +317,11 @@ calls against the real owner and SQLite, and compares them with a small model of
   1. a refusal leaves the campaign revision unchanged, has a refusal code and a reason, names a
      field path when an input caused it, and is never `tool_execution_failed`;
   2. an accepted call that opened a pending state can be completed;
-  3. the abandon and expiry exits always work from any pending state;
-  4. after any sequence, ending the turn and ending the fight succeed and leave nothing
-     pending;
+  3. the abandon and expiry exits always work from any pending state. A spans-turns state
+     expires by its declared rule (Concentration broken, another action, its duration);
+  4. after any sequence, ending the turn and ending the fight succeed. They resolve every
+     turn-bound state first, and leave each state that spans turns as its row in section 6
+     says;
   5. a refused call saved nothing (the existing "Refusal does not secretly apply the rejected
      mechanical effect" promise).
 - **Deterministic.** A fixed seed gives a run of a few minutes in the normal check run, and
@@ -382,6 +407,14 @@ execution. New tools (Bardic Inspiration, the general release tool) are addition
 already allowed. The rules-update preview lists the new class. Saved pending actions keep their
 parameters; their state schema is unchanged.
 
+**A real-save test proves it** (part G, which owns the bump):
+- It starts from a 0.4.1-shaped saved campaign on SRD Lite 0.3.29, stopped mid-fight with a spell
+  cast window open, made with 0.4.1's own data shapes.
+- The campaign takes the 0.3.30 rules update through the normal preview and adopt commands.
+- The open window then completes correctly, and in a second copy is released correctly, with
+  the accounting in section 6.
+- Ending that turn resolves the window first.
+
 ### 11.4 Frozen replays and re-recordings
 
 - `package_mechanic_runs.rs` replays Python's 0.3.29 records against the shipped runtime, which
@@ -419,15 +452,26 @@ PR 6's parts, each a reviewable PR into `engine-actions/srd-lite-0.3.30`:
 - **D:** #281 and the Second Wind row.
 - **E:** every input annotated; the measuring tool; pending declarations; resolve-before-turn-end.
 - **F:** #559, #194, the #284 cards, the #607 cast action, the other typed objects.
-- **G:** the bump. That's `xtask srd-lite record` and `pin`, the frozen 0.3.29 replay runtime,
-  Builder examples, versioned docs, re-recordings with the diff summary, and the release-notes
-  line.
+- **G:** the bump. That's:
+  - `xtask srd-lite record` and `pin`;
+  - the frozen 0.3.29 replay runtime, next to `package_mechanic_runs.rs` as test data;
+  - the real-save rules-update test (section 11.3);
+  - Builder examples and versioned docs;
+  - re-recordings with the diff summary;
+  - the release-notes line.
 
-The integration branch merges into main as one PR, which carries the "Closes" lines.
+The integration branch stays rebased on main and merges into main as one PR soon after part G.
+That PR carries the "Closes" lines, since they only work on the default branch.
 
-Each PR, before it's reported, runs `docs/rust-port/check.sh` on Windows and the complete Linux
-run on boat.dev (up to 4 plain sandboxes, `scripts/setup_linux_dev.sh`). Every sandbox is
-deleted afterwards, and no cloud CI is used.
+#607's frontend half (one cast button per spell the actor can cast) is part of this item. It goes
+in PR 5, or in part F if it needs the package half, after batch B1's first PR merges.
+
+Before each PR is reported:
+- **PRs 2–5, 7, part G and the final PR into main:** `docs/rust-port/check.sh` on Windows, plus
+  the complete Linux run on boat.dev (up to 4 plain sandboxes, `scripts/setup_linux_dev.sh`).
+- **Parts A–F:** Windows `check.sh`, plus the Linux parts they affect.
+
+Every sandbox is deleted afterwards, and no cloud CI is used.
 
 **Live check before the final merge.** These are real-model fights in Rift Awakening on both
 providers (the coordinator arranges accounts and the driving rules), covering:
