@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use sha2::Sha256;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -71,6 +71,20 @@ impl OwnerBridge {
     #[cfg(debug_assertions)]
     pub fn spawn_rust(database: &Path) -> Result<Self, String> {
         Self::spawn_packaged(&crate::development_rust_owner()?, database)
+    }
+
+    /// The bundled owner a launch will start, for the installation check made before anything
+    /// else: the program folder, the owner program and whether its staged resources must be
+    /// there too (release builds). `None` for launches that start some other owner: one named by
+    /// `SYLVIA_GM_OWNER_EXECUTABLE`, or a development build's workspace owner.
+    pub(crate) fn bundled_owner_program(portable: bool) -> Option<(PathBuf, PathBuf, bool)> {
+        if std::env::var_os("SYLVIA_GM_OWNER_EXECUTABLE").is_some() || (cfg!(debug_assertions) && !portable) {
+            return None;
+        }
+        let folder = std::env::current_exe().ok()?.parent()?.to_path_buf();
+        let owner = folder.join(OWNER_EXECUTABLE);
+        let resources = cfg!(not(debug_assertions)) && std::env::var_os("SYLVIA_GM_RESOURCE_ROOT").is_none();
+        Some((folder, owner, resources))
     }
 
     pub(crate) fn spawn_default(database: &Path, portable: bool, startup: Option<Value>) -> Result<Self, String> {

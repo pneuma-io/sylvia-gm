@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 const DATA_FOLDER: &str = ".local/share/com.pneuma-io.sylvia-gm";
 const KEY_FILE: &str = ".local/state/sylvia-gm/credential-key";
 const WINDOW_TITLE: &str = "Sylvia GM";
-const DATA_UNAVAILABLE_TITLE: &str = "Sylvia GM - selected data unavailable";
+// A held owner lock is the one start failure that blames another copy (#602).
+const DATA_UNAVAILABLE_TITLE: &str = "Sylvia GM - data folder in use";
 const OWNER_CLOSE_FAILED_TITLE: &str = "Sylvia GM - owner close failed";
 const NARRATION_MARK: &str = "The stand-in narrator answers.";
 const TURN_REPLY_MARK: &str = "The stand-in narrator resolves your action.";
