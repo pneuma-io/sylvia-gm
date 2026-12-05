@@ -161,8 +161,24 @@ async function showReplies(page, count) {
   }, count);
 }
 
+// Wait until Story has settled: its box, content height and scroll position unchanged over
+// consecutive frames (#623). A fixed number of frames is not enough: a layout change can reach
+// Story through a resize the browser reports a frame later (the composer rewrapping, say), and
+// a measurement taken between that layout and Story's re-pin saw the newest reply out of view.
 async function settled(page) {
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.evaluate(() => new Promise((done) => {
+    const story = document.getElementById('chronology');
+    let previous = null;
+    let steady = 0;
+    const frame = () => {
+      const now = [story.clientWidth, story.clientHeight, story.scrollHeight, story.scrollTop].join(',');
+      steady = now === previous ? steady + 1 : 0;
+      previous = now;
+      if (steady >= 3) done();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }));
 }
 
 const storyScroll = (page) => page.evaluate(() => {
@@ -173,11 +189,13 @@ const storyScroll = (page) => page.evaluate(() => {
     latestInView: last.bottom <= view.bottom + 1 && last.top >= view.top - 1 };
 });
 
-test('Story keeps following the newest reply through layout changes; a player reading back stays put (#283)', { timeout: 60000 }, async () => {
+test('Story keeps following the newest reply through layout changes; a player reading back stays put (#283)', { timeout: 120000 }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
     channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
   try {
     const { page, errors } = await open(browser, { width: 1600, height: 1000 });
+    // Every wait below is on page state; a machine under load only makes each one slower (#623).
+    page.setDefaultTimeout(20000);
     await page.locator('[data-view-mode="story"]').click();
     await showReplies(page, 30);
     await settled(page);
