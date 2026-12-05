@@ -54,8 +54,11 @@ pub const ANCESTOR_MISSING: &str = "ancestor_missing";
 /// `ANCESTOR_ATTRIBUTES_UNSUPPORTED`.
 pub const ANCESTOR_ATTRIBUTES_UNSUPPORTED: &str = "attributes_unsupported";
 
-/// `LOCAL_FILESYSTEMS`.
-pub const LOCAL_FILESYSTEMS: [&str; 3] = ["btrfs", "ext4", "xfs"];
+/// `LOCAL_FILESYSTEMS`, plus `overlay` (`docs/rust-port/differences.md` row 57): a live session's
+/// home and a container's root are overlayfs, which writes, syncs and renames files on its upper
+/// layer, a local filesystem, so the data folder and the files published into it are as durable as
+/// that layer (#612).
+pub const LOCAL_FILESYSTEMS: [&str; 4] = ["btrfs", "ext4", "overlay", "xfs"];
 /// `_REMOTE_FILESYSTEMS`.
 pub const REMOTE_FILESYSTEMS: [&str; 16] = [
     "9p",
@@ -331,6 +334,25 @@ mod tests {
         assert_eq!(py_splitlines("a\n\nb"), ["a", "", "b"]);
         assert_eq!(py_splitlines("a\u{2028}b\u{85}c"), ["a", "b", "c"]);
         assert!(py_splitlines("").is_empty());
+    }
+
+    #[test]
+    fn an_overlay_mount_is_a_local_filesystem() {
+        // A live session's home and a container's root (#612), with tmpfs and squashfs beside it.
+        let mountinfo = [
+            "25 1 0:22 / / rw,relatime - overlay overlay rw,lowerdir=/ro,upperdir=/rw/upper,workdir=/rw/work",
+            "26 25 0:23 / /dev/shm rw - tmpfs tmpfs rw",
+            "27 25 7:0 / /cdrom ro - squashfs /dev/loop0 ro",
+        ]
+        .join("\n");
+        let mountinfo = mountinfo.as_str();
+        let home = mount_filesystem_type(mountinfo, "/home/ubuntu/.local/share/com.pneuma-io.sylvia-gm");
+        assert_eq!(home.as_deref(), Some("overlay"));
+        assert_eq!(classify_filesystem(home.as_deref()), None);
+        let shm = mount_filesystem_type(mountinfo, "/dev/shm/x");
+        assert_eq!(classify_filesystem(shm.as_deref()), Some(VOLUME_UNSUPPORTED));
+        let cdrom = mount_filesystem_type(mountinfo, "/cdrom/x");
+        assert_eq!(classify_filesystem(cdrom.as_deref()), Some(VOLUME_UNSUPPORTED));
     }
 
     #[test]
