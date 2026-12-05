@@ -4,13 +4,15 @@
 //! Python). The shipped Riichi Mahjong source is read from the repository.
 
 use serde_json::json;
-use std::path::PathBuf;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{pyyaml, Json};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::canonical_json_bytes;
+
+mod shipped;
+use shipped::recorded;
 
 const VECTORS: &str = include_str!("vectors/ruleset_source_vectors.json");
 
@@ -73,8 +75,7 @@ fn error_outcome(error: &DomainError) -> Json {
 #[test]
 fn ruleset_source_matches_python() {
     let vectors = pyjson::loads(VECTORS).unwrap();
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-    let riichi_bytes = std::fs::read(root.join(vectors["riichi"].as_str().unwrap())).unwrap();
+    let riichi_bytes = std::fs::read(recorded(vectors["riichi"].as_str().unwrap())).unwrap();
     let riichi = pyyaml::safe_load(std::str::from_utf8(&riichi_bytes).unwrap()).unwrap().to_json().unwrap();
     let small = &vectors["small"];
     let mut failures = Vec::new();

@@ -5,6 +5,10 @@
 //! (`vectors/yaml_corpus.json`) holds the SHA-256 of the canonical JSON of the loaded value in a
 //! typed form (`typed`), as main's two loaders read it before the YAML loader was replaced (#625).
 //!
+//! The snapshot is matched by content, so a text keeps its check wherever it lives: after a
+//! package bump, 0.4.1's shipped texts are read from `tests/fixtures/shipped-0.4.1`. A text main
+//! never read must load the same under both loaders.
+//!
 //! `SYLVIA_YAML_CORPUS_WRITE=1` rewrites the snapshot from the loader in this checkout; only do
 //! that on the commit that defines it, never to make a later change pass.
 
@@ -166,16 +170,35 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
     }
     let snapshot: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let snapshot = snapshot.as_object().unwrap();
+    // A text is matched by its content, not its path: a package bump replaces a shipped file's
+    // content, and the old content lives on in `tests/fixtures/shipped-0.4.1`. Every recorded
+    // content must still be in the corpus and read as main read it. A content main never read
+    // (a later package version) has no recorded value; it must load, and both loaders must agree,
+    // as they do for every recorded content.
+    let by_content = |entries: &serde_json::Map<String, Json>| -> BTreeMap<String, (String, Json)> {
+        entries
+            .iter()
+            .map(|(source, entry)| {
+                (entry["content_sha256"].as_str().unwrap().to_owned(), (source.clone(), entry.clone()))
+            })
+            .collect()
+    };
+    let (recorded, now) = (by_content(snapshot), by_content(&current));
     let mut differences = Vec::new();
-    for (source, entry) in &current {
-        match snapshot.get(source) {
-            Some(expected) if expected == entry => {}
-            Some(expected) => differences.push(format!("{source}: main {expected}, now {entry}")),
-            None => differences.push(format!("{source}: not in the snapshot ({entry})")),
+    for (content, (source, entry)) in &now {
+        match recorded.get(content) {
+            Some((_, expected)) if expected == entry => {}
+            Some((_, expected)) => differences.push(format!("{source}: main {expected}, now {entry}")),
+            None if entry["pure"] == entry["c"] => {}
+            None => {
+                differences.push(format!("{source}: a new text the two loaders read differently ({entry})"))
+            }
         }
     }
-    for source in snapshot.keys().filter(|source| !current.contains_key(*source)) {
-        differences.push(format!("{source}: in the snapshot, not in the corpus"));
+    for (content, (source, _)) in &recorded {
+        if !now.contains_key(content) {
+            differences.push(format!("{source} ({content}): in the snapshot, not in the corpus"));
+        }
     }
     assert!(differences.is_empty(), "{} inputs differ:\n{}", differences.len(), differences.join("\n"));
 }

@@ -17,6 +17,9 @@ use sylvia_app::authority::guided;
 use sylvia_base::Json;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 /// A fresh, empty folder under Cargo's per-test temporary root.
 fn work_folder(name: &str) -> std::path::PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join(name);
@@ -37,7 +40,7 @@ fn work_folder(name: &str) -> std::path::PathBuf {
 fn bundled() -> std::sync::Arc<sylvia_app::bundled_packages::BundledPackages> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     std::sync::Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-        sylvia_app::bundled_packages::BundledSources::from_repository_root(&root),
+        sylvia_app::bundled_packages::BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)),
     ))
 }
 

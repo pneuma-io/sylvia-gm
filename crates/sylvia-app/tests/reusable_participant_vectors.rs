@@ -20,17 +20,16 @@ use sylvia_domain::package_library::{
 };
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::recorded;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/reusable_participant_vectors.json"))
         .expect("vector file is valid JSON")
 }
 
-fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
-}
-
 fn repository_json(path: &str) -> Json {
-    pyjson::loads(&std::fs::read_to_string(repository().join(path)).unwrap().replace("\r\n", "\n")).unwrap()
+    pyjson::loads(&std::fs::read_to_string(recorded(path)).unwrap().replace("\r\n", "\n")).unwrap()
 }
 
 type Context = (PackageLockEntry, ParticipantArtifactDeclaration, PackageBinding);
@@ -57,8 +56,7 @@ fn contexts(vectors: &Json) -> (Context, Context) {
         declaration.clone(),
         binding(&vectors["setting"]),
     );
-    let archive_bytes =
-        std::fs::read(repository().join(vectors["legacy_archive"].as_str().unwrap())).unwrap();
+    let archive_bytes = std::fs::read(recorded(vectors["legacy_archive"].as_str().unwrap())).unwrap();
     let archive = ZipArchive::open(&archive_bytes).unwrap();
     let info = archive.infos().iter().find(|info| info.filename == "manifest.json").unwrap().clone();
     let mut manifest_bytes = Vec::new();

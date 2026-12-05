@@ -21,6 +21,9 @@ use sylvia_base::Json;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn gunzip(path: &Path) -> Vec<u8> {
     let mut bytes = Vec::new();
     GzDecoder::new(std::fs::File::open(path).unwrap()).read_to_end(&mut bytes).unwrap();
@@ -216,7 +219,7 @@ async fn character_bookkeeping_commits_with_its_notes_as_pythons_owner() {
     let database = folder.join("authority.sqlite3");
     installed_base::seed_copy(&database);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let (handle, thread) = open(&database);
     installed_base::install(
         &handle,

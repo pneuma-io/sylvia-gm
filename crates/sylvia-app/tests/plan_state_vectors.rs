@@ -9,13 +9,19 @@ use sylvia_domain::package_library::manifest_from_record;
 use sylvia_domain::starting_state::{StateReference, StateSchema};
 use sylvia_domain::DomainError;
 
+mod shipped;
+use shipped::recorded;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/plan_state_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_json(path: &str) -> Json {
-    let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-    pyjson::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"))).unwrap()
+    let full = recorded(path);
+    pyjson::loads(
+        &std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{}: {error}", full.display())),
+    )
+    .unwrap()
 }
 
 /// The generator's `apply(document, edits)`, with `{"$repeat": [value, count]}` expanded.

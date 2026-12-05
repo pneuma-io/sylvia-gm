@@ -8,7 +8,6 @@ mod intended;
 
 use serde_json::json;
 use std::cell::RefCell;
-use std::path::PathBuf;
 use sylvia_app::initial_character_state::{
     initial_character_input_schema, validate_initial_character_contract,
 };
@@ -23,16 +22,16 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
+
 use sylvia_domain::package_library::{
     canonical_json_bytes, closure_sha256, CandidateStatus, PackageCandidate, StatePredicate,
     SurfaceDeclaration, ToolDeclaration,
 };
 
-const VECTORS: &str = include_str!("vectors/package_library_vectors.json");
+mod shipped;
+use shipped::recorded;
 
-fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
-}
+const VECTORS: &str = include_str!("vectors/package_library_vectors.json");
 
 fn step<'a>(value: &'a mut Json, part: &Json) -> &'a mut Json {
     match part {
@@ -217,8 +216,7 @@ fn strings(value: &Json) -> Vec<String> {
 fn package_library_matches_python() {
     let vectors = pyjson::loads(VECTORS).unwrap();
     let record =
-        pyjson::loads(&std::fs::read_to_string(repository().join(vectors["srd"].as_str().unwrap())).unwrap())
-            .unwrap();
+        pyjson::loads(&std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap()).unwrap();
     let base = &record["participant_artifacts"][0];
     let mut failures = Vec::new();
     let mut check = |label: String, actual: Json, expected: &Json| {
@@ -254,7 +252,7 @@ fn package_library_matches_python() {
 
     for case in vectors["installs"].as_array().unwrap() {
         if let Some(path) = case.get("repository").and_then(Json::as_str) {
-            let archive = std::fs::read(repository().join(path)).unwrap();
+            let archive = std::fs::read(recorded(path)).unwrap();
             check(format!("install {path}"), install_outcome(&archive), &case["outcome"]);
             continue;
         }
@@ -430,7 +428,7 @@ fn large_package_archives_match_python() {
     let mut failures = Vec::new();
     for case in cases {
         let path = case["repository"].as_str().unwrap();
-        let archive = std::fs::read(repository().join(path)).unwrap();
+        let archive = std::fs::read(recorded(path)).unwrap();
         let actual = install_outcome(&archive);
         if actual != case["outcome"] {
             failures.push(format!("install {path}: python {}, rust {actual}", case["outcome"]));

@@ -26,6 +26,9 @@ use sylvia_domain::authority::{
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn text(value: &Json, key: &str) -> String {
     value[key].as_str().unwrap().to_owned()
 }
@@ -175,7 +178,7 @@ async fn participant_mutations_commit_as_pythons_owner_commits_them() {
     let database = folder.join("authority.sqlite3");
     installed_base::seed_copy(&database);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let open = |path: std::path::PathBuf| {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap()
     };

@@ -36,6 +36,9 @@ use sylvia_domain::DomainError;
 use sylvia_store::store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult, StoreThread};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn gunzip(path: &Path) -> Vec<u8> {
     let mut bytes = Vec::new();
     GzDecoder::new(std::fs::File::open(path).unwrap()).read_to_end(&mut bytes).unwrap();
@@ -205,7 +208,8 @@ async fn hotfix_rules_updates_answer_as_pythons_owner() {
         serde_json::from_str(&std::fs::read_to_string(vectors.join("audit_rules_update_runs.json")).unwrap())
             .unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
+    let bundled =
+        Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1))));
     let scenarios = record["scenarios"].as_array().unwrap();
     // Six hotfix scenarios, then the eight published Lite closures (gap U).
     assert_eq!(scenarios.len(), 14);
@@ -377,7 +381,8 @@ async fn rules_updates_survive_play_backup_export_and_recovery() {
     )
     .unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
+    let bundled =
+        Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1))));
     let scenarios = record["scenarios"].as_array().unwrap();
     assert_eq!(scenarios.len(), 2);
     let mut failures = Vec::new();

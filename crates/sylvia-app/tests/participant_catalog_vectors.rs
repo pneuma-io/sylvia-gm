@@ -4,7 +4,6 @@
 //! Regenerate with `tests/vectors/generate_participant_catalog_vectors.py` (needs the snapshot's Python).
 
 use serde_json::json;
-use std::path::PathBuf;
 use sylvia_app::campaign_library_selection::{
     character_state_reference, participant_catalog_payload, participant_choice,
 };
@@ -15,13 +14,12 @@ use sylvia_domain::package_archive::zipfile::ZipArchive;
 use sylvia_domain::package_library::PackageCandidate;
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::recorded;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/participant_catalog_vectors.json"))
         .expect("vector file is valid JSON")
-}
-
-fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
 
 /// The generator's `Owner`: one runtime, or none.
@@ -95,10 +93,9 @@ fn outcome(result: DomainResult<Json>) -> Json {
 #[test]
 fn participant_catalog_payload_matches_python() {
     let vectors = vectors();
-    let srd = std::fs::read_to_string(repository().join(vectors["srd"].as_str().unwrap()))
-        .unwrap()
-        .replace("\r\n", "\n");
-    let archive_bytes = std::fs::read(repository().join(vectors["riichi"][0].as_str().unwrap())).unwrap();
+    let srd =
+        std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap().replace("\r\n", "\n");
+    let archive_bytes = std::fs::read(recorded(vectors["riichi"][0].as_str().unwrap())).unwrap();
     let archive = ZipArchive::open(&archive_bytes).unwrap();
     let info = archive.infos().iter().find(|info| info.filename == vectors["riichi"][1]).unwrap().clone();
     let mut riichi = Vec::new();
