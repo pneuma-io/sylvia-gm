@@ -83,6 +83,10 @@ getrandom = "0.2"
 # MT19937 for Sylvia's dice stream (`sylvia_engine::pyrandom`): seeded with the same key, it draws
 # the same numbers as 0.4.1, so pending choices and the dice vectors stay valid. No `rand_core`.
 rand_mt = { version = "6.1.0", default-features = false }
+# libyaml's scanner and parser in safe Rust (YAML 1.1, as package runtimes were always read):
+# its events feed `sylvia_base::pyyaml`'s composer, so the bounded loaders check the node graph
+# before any alias expands. MIT.
+libyaml-safer = "=0.3.0"
 # AES-256-GCM for the Linux saved-credential key file (`config/_credential_protection.py`,
 # Python's `cryptography` AESGCM). RustCrypto, pure Rust.
 aes-gcm = "0.10"

@@ -39,6 +39,12 @@ pub struct Hooks {
     /// with later duplicate keys replacing earlier values). Call
     /// [`Constructor::base_construct_mapping`] for `super()`.
     pub construct_mapping: Option<MappingHook>,
+    /// Build timestamps, binary data, sets, omaps and pairs, which no Sylvia value can hold,
+    /// instead of refusing them (#625). Only Sylvia's own configuration and the provider
+    /// settings file set it (`safe_load`, `safe_load_stream`): a hand-edited value there is
+    /// refused by the entry that holds it, so the rest of the file still reads. Package
+    /// runtimes and Ruleset sources, read with `load`, refuse them while loading.
+    pub read_unread_types: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -159,12 +165,40 @@ impl<'g> Constructor<'g> {
             "tag:yaml.org,2002:bool" => self.construct_yaml_bool(node)?,
             "tag:yaml.org,2002:int" => self.construct_yaml_int(node)?,
             "tag:yaml.org,2002:float" => self.construct_yaml_float(node)?,
-            "tag:yaml.org,2002:binary" => self.construct_yaml_binary(node)?,
-            "tag:yaml.org,2002:timestamp" => self.construct_yaml_timestamp(node)?,
             "tag:yaml.org,2002:str" => Value::Str(self.construct_scalar(node)?),
-            "tag:yaml.org,2002:omap" => self.start_fill(node, Object::List(Vec::new()), Fill::Omap)?,
-            "tag:yaml.org,2002:pairs" => self.start_fill(node, Object::List(Vec::new()), Fill::Pairs)?,
-            "tag:yaml.org,2002:set" => self.start_fill(node, Object::Set(Vec::new()), Fill::Set)?,
+            "tag:yaml.org,2002:binary" if self.hooks.read_unread_types => self.construct_yaml_binary(node)?,
+            "tag:yaml.org,2002:timestamp" if self.hooks.read_unread_types => {
+                self.construct_yaml_timestamp(node)?
+            }
+            "tag:yaml.org,2002:omap" if self.hooks.read_unread_types => {
+                self.start_fill(node, Object::List(Vec::new()), Fill::Omap)?
+            }
+            "tag:yaml.org,2002:pairs" if self.hooks.read_unread_types => {
+                self.start_fill(node, Object::List(Vec::new()), Fill::Pairs)?
+            }
+            "tag:yaml.org,2002:set" if self.hooks.read_unread_types => {
+                self.start_fill(node, Object::Set(Vec::new()), Fill::Set)?
+            }
+            // No Sylvia value holds these YAML 1.1 types: refused, never guessed at.
+            "tag:yaml.org,2002:timestamp"
+            | "tag:yaml.org,2002:binary"
+            | "tag:yaml.org,2002:set"
+            | "tag:yaml.org,2002:omap"
+            | "tag:yaml.org,2002:pairs" => {
+                let kind = match tag.rsplit(':').next() {
+                    Some("timestamp") => "a date or time (timestamp)",
+                    Some("binary") => "binary data",
+                    Some("set") => "a set",
+                    Some("omap") => "an ordered map (omap)",
+                    _ => "a list of pairs",
+                };
+                return Err(constructor_error(
+                    None,
+                    None,
+                    format!("Sylvia does not read {kind} from YAML; quote the value to keep it as text"),
+                    self.node(node).start_mark.clone(),
+                ));
+            }
             "tag:yaml.org,2002:seq" => self.start_fill(node, Object::List(Vec::new()), Fill::Seq)?,
             "tag:yaml.org,2002:map" => self.start_fill(node, Object::Dict(Vec::new()), Fill::Map)?,
             other => {

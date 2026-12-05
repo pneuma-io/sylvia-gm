@@ -15,10 +15,15 @@ sha2.workspace = true
 hex.workspace = true
 regex.workspace = true
 unicode-normalization.workspace = true
+libyaml-safer.workspace = true
 
 # `winreg`'s registry calls (rule 9).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_System_Registry"] }
+
+[dev-dependencies]
+# The YAML corpus test reads the YAML members of the repository's package archives.
+flate2.workspace = true
 
 [lints]
 workspace = true

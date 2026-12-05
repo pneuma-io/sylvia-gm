@@ -1,62 +1,21 @@
-//! PyYAML's marks and errors (`yaml/error.py`, `yaml/reader.py`), with their exact text.
+//! YAML marks and errors, as `str(error)` words them (`MarkedYAMLError`'s layout).
 
-use crate::pystr::repr;
 use std::sync::Arc;
 
-/// A position in the input (`yaml.error.Mark`). `line` and `column` count from 0; `index` counts
-/// characters from the start of the stream.
+/// A position in the input. `line` and `column` count from 0; `index` counts bytes from the
+/// start of the text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mark {
-    /// `"<unicode string>"` for text, or the file name for a file stream.
+    /// `"<unicode string>"` for text, or the file name for a file.
     pub name: Arc<str>,
     pub index: usize,
     pub line: usize,
     pub column: usize,
-    /// The input, for the source snippet a pure-Python mark shows. `None` for file streams and
-    /// for the C loader's marks, which show no snippet.
-    pub(crate) buffer: Option<Arc<[char]>>,
-}
-
-impl Mark {
-    /// `Mark.get_snippet()`: the line around the mark with a caret under it.
-    fn snippet(&self, indent: usize, max_length: usize) -> Option<String> {
-        let buffer = self.buffer.as_ref()?;
-        let breaks = ['\0', '\r', '\n', '\u{85}', '\u{2028}', '\u{2029}'];
-        let pointer = self.index;
-        let half = max_length as f64 / 2.0 - 1.0;
-        let mut head = "";
-        let mut start = pointer;
-        while start > 0 && !breaks.contains(&buffer[start - 1]) {
-            start -= 1;
-            if (pointer - start) as f64 > half {
-                head = " ... ";
-                start += 5;
-                break;
-            }
-        }
-        let mut tail = "";
-        let mut end = pointer;
-        while end < buffer.len() && !breaks.contains(&buffer[end]) {
-            end += 1;
-            if (end - pointer) as f64 > half {
-                tail = " ... ";
-                end -= 5;
-                break;
-            }
-        }
-        let snippet: String = buffer[start..end].iter().collect();
-        let caret = " ".repeat(indent + pointer - start + head.chars().count());
-        Some(format!("{}{head}{snippet}{tail}\n{caret}^", " ".repeat(indent)))
-    }
 }
 
 impl std::fmt::Display for Mark {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "  in \"{}\", line {}, column {}", self.name, self.line + 1, self.column + 1)?;
-        if let Some(snippet) = self.snippet(4, 75) {
-            write!(f, ":\n{snippet}")?;
-        }
-        Ok(())
+        write!(f, "  in \"{}\", line {}, column {}", self.name, self.line + 1, self.column + 1)
     }
 }
 
@@ -195,8 +154,3 @@ impl std::fmt::Display for YamlError {
 }
 
 impl std::error::Error for YamlError {}
-
-/// `%r` of one character, as the scanner's messages show it.
-pub(crate) fn char_repr(character: char) -> String {
-    repr(&character.to_string())
-}

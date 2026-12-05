@@ -278,7 +278,9 @@ pub fn render_notices(root: &Path, crates: &[Crate]) -> Result<String> {
             refs.push(format!("T{number}"));
         }
         let platforms: Vec<&str> = krate.platforms.iter().map(String::as_str).collect();
-        let licence = if krate.licence.is_empty() { "no licence field" } else { &krate.licence };
+        // A crate that names only a licence file (`license-file`, as libyaml-safer does): its
+        // text is still among the numbered texts it points to.
+        let licence = if krate.licence.is_empty() { "licence file only" } else { &krate.licence };
         table.push(format!("{} | {licence} | {} | {}", krate.key(), platforms.join(", "), refs.join(" ")));
     }
     let mut out = String::new();

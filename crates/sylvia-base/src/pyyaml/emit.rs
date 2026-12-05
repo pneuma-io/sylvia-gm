@@ -6,7 +6,7 @@
 
 use super::compose::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
 use super::error::YamlError;
-use super::parser::EventKind;
+use super::events::EventKind;
 use super::value::{Loaded, Object, ObjectId, Value};
 use crate::pyjson::float_repr;
 use std::collections::HashMap;

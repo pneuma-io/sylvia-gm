@@ -99,6 +99,16 @@ fn shipped_runtimes_validate_as_python() {
     }
 }
 
+/// Whether the runtime holds a YAML type Sylvia refuses at load (#625, differences.md row Y2:
+/// a date, binary data, a set, an omap or pairs). 0.4.1 refused such a runtime as "contains a
+/// non-JSON value"; the loader now refuses it first, as invalid YAML.
+fn holds_refused_yaml_type(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else { return false };
+    let hooks = sylvia_base::pyyaml::Hooks::default();
+    sylvia_base::pyyaml::load(text, sylvia_base::pyyaml::Loader::C, hooks)
+        .is_err_and(|error| error.to_string().contains("quote the value to keep it as text"))
+}
+
 #[test]
 fn every_case_validates_as_python() {
     let vectors = vectors();
@@ -108,11 +118,15 @@ fn every_case_validates_as_python() {
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 1900, "expected the full corpus");
     let mut failures = Vec::new();
+    let mut refused_types = 0;
     for (index, case) in cases.iter().enumerate() {
         let set = &sets[case["declarations"].as_u64().unwrap() as usize];
         let actual = outcome(package_id, set, &runtime_bytes(case));
-        // `differences.md` row 5: the YAML loader refuses an integer outside i64.
-        let wanted = if case.get("wide_int") == Some(&json!(true)) {
+        let refused_type = holds_refused_yaml_type(&runtime_bytes(case));
+        refused_types += usize::from(refused_type);
+        // `differences.md` row 5: the YAML loader refuses an integer outside i64; row Y2: and the
+        // YAML types Sylvia does not read.
+        let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type {
             json!({"raise": "PackageRuntimeError", "message": "Package runtime YAML is invalid", "diagnostics": []})
         } else {
             case["result"].clone()
@@ -122,12 +136,19 @@ fn every_case_validates_as_python() {
         }
         if let Some(python) = case.get("execution") {
             let actual = execution(package_id, &sets[0][0], &runtime_bytes(case));
-            let wanted = if case.get("wide_int") == Some(&json!(true)) { wanted } else { python.clone() };
+            let wanted = if case.get("wide_int") == Some(&json!(true)) || refused_type {
+                wanted
+            } else {
+                python.clone()
+            };
             if json_difference(&actual, &wanted).is_some() {
                 failures.push(format!("case {index} execution: python {wanted}\n  rust {actual}"));
             }
         }
     }
+    // A date (case 64), binary data (65) and a set (66), which 0.4.1 refused as non-JSON, and an
+    // impossible `!!timestamp` (70), which it already refused as invalid YAML.
+    assert_eq!(refused_types, 4, "runtimes holding a YAML type Sylvia refuses");
     assert!(
         failures.is_empty(),
         "{} of {} differ, first: {:#?}",
