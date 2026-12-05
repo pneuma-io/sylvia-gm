@@ -174,7 +174,7 @@ fn check_requests(run: &Run, scenario: &Value, name: &str) {
         let body = String::from_utf8(ours.body.clone()).unwrap();
         let recorded = theirs["body"].as_str().unwrap();
         if body != recorded {
-            // Differences row VP3 (#628): a value Python sent as its `str()` is sent as JSON.
+            // Differences row VPR3 (#628): a value Python sent as its `str()` is sent as JSON.
             let sent: Value = serde_json::from_str(&body).unwrap();
             let python = py_literal::strings_as_sylvia_text(&serde_json::from_str(recorded).unwrap());
             assert_eq!(sent, python, "body for {name}");
@@ -248,7 +248,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if dumps(&request) != dumps(&theirs["request_json"]) {
-            // Differences row VP3 (#628).
+            // Differences row VPR3 (#628).
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(dumps(&request), dumps(&python), "request_json, {context}");
         }
@@ -292,7 +292,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
         (expected, Some(error)) if !expected.is_null() => {
             let class = expected["class"].as_str().unwrap();
             assert_eq!(error.kind.class_name(), class_of(class), "error class for {name}");
-            // Differences row VP4 (#628): an error body is shown as JSON.
+            // Differences row VPR4 (#628): an error body is shown as JSON.
             let recorded = expected["message"].as_str().unwrap();
             assert!(
                 error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
@@ -347,7 +347,7 @@ async fn requests_match_python() {
             (Ok(request), None) => {
                 let ours = dumps(&Json::Object(request));
                 if ours != dumps(&case["representation"]) {
-                    // Differences row VP3 (#628): a value Python sent as its `str()` is JSON.
+                    // Differences row VPR3 (#628): a value Python sent as its `str()` is JSON.
                     let python = py_literal::strings_as_sylvia_text(&case["representation"]);
                     assert_eq!(ours, dumps(&python), "representation of {name}");
                 }

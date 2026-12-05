@@ -153,7 +153,7 @@ fn check_requests(run: &Run, scenario: &Value, name: &str) {
         let body = String::from_utf8(ours.body.clone()).unwrap();
         let recorded = theirs["body"].as_str().unwrap();
         if body != recorded {
-            // Differences row VP3 (#628): a value Python sent as its `str()` is sent as JSON.
+            // Differences row VPR3 (#628): a value Python sent as its `str()` is sent as JSON.
             let sent: Value = serde_json::from_str(&body).unwrap();
             let python = py_literal::strings_as_sylvia_text(&serde_json::from_str(recorded).unwrap());
             assert_eq!(sent, python, "body for {name}");
@@ -175,7 +175,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if pyjson::dumps(&request, Dump::DEFAULT) != pyjson::dumps(&theirs["request_json"], Dump::DEFAULT) {
-            // Differences row VP3 (#628).
+            // Differences row VPR3 (#628).
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(
                 pyjson::dumps(&request, Dump::DEFAULT),
@@ -281,7 +281,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 class_of(expected["class"].as_str().unwrap()),
                 "error class for {name}"
             );
-            // Differences row VP4 (#628): an error body is shown as JSON.
+            // Differences row VPR4 (#628): an error body is shown as JSON.
             let recorded = expected["message"].as_str().unwrap();
             assert!(
                 error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
@@ -319,14 +319,14 @@ fn format_request_matches_python() {
             (Ok(request), None) => {
                 let ours = pyjson::dumps(&Json::Object(request), Dump::DEFAULT);
                 if ours != pyjson::dumps(&case["format_request"], Dump::DEFAULT) {
-                    // Differences row VP3 (#628).
+                    // Differences row VPR3 (#628).
                     let python = py_literal::strings_as_sylvia_text(&case["format_request"]);
                     assert_eq!(ours, pyjson::dumps(&python, Dump::DEFAULT), "{name}");
                 }
             }
             (Err(sylvia_provider::chat::ChatError::Provider(error)), Some(expected)) => {
                 assert_eq!(error.kind.class_name(), expected["class"].as_str().unwrap(), "{name}");
-                // Differences row VP4 (#628): an error body is shown as JSON.
+                // Differences row VPR4 (#628): an error body is shown as JSON.
                 let recorded = expected["message"].as_str().unwrap();
                 assert!(
                     error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
@@ -422,7 +422,7 @@ async fn completions_through_the_provider_match_python() {
                     .iter()
                     .map(|c| serde_json::json!([c.id.to_json(), c.name.to_json(), c.arguments.to_json()]))
                     .collect();
-                // Differences row VP3 (#628): Python's `str(None)` id or name is no text now.
+                // Differences row VPR3 (#628): Python's `str(None)` id or name is no text now.
                 let python_calls = &expected["tool_calls"];
                 if Value::Array(calls.clone()) != *python_calls {
                     let python = py_literal::strings_as_sylvia_text(python_calls);

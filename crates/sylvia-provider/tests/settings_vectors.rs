@@ -110,7 +110,7 @@ fn provider_settings_and_session_readers_match_python() {
             && actual["value"]["configured"].as_array().is_some_and(|providers| {
                 providers.iter().any(|provider| provider.get("unreadable_models").is_some())
             });
-        // Differences row VP5 (#628): a saved model whose id is the number 0 has the canonical
+        // Differences row VPR5 (#628): a saved model whose id is the number 0 has the canonical
         // id `<provider>/0`, as any other whole-number id; Python's `if id` skipped it.
         let mut expected = case["provider_settings"].clone();
         if let Some(providers) = expected.pointer_mut("/value/configured").and_then(J::as_array_mut) {

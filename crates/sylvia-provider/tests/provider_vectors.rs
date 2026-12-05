@@ -192,7 +192,7 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
         if pyjson::dumps(&request, Dump::DEFAULT) != pyjson::dumps(&theirs["request_json"], Dump::DEFAULT) {
-            // Differences row VP3 (#628).
+            // Differences row VPR3 (#628).
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(
                 pyjson::dumps(&request, Dump::DEFAULT),
@@ -279,7 +279,7 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 "error class for {name}"
             );
             if name != "malformed-json" {
-                // Differences row VP4 (#628): an error body is shown as JSON.
+                // Differences row VPR4 (#628): an error body is shown as JSON.
                 let recorded = expected["message"].as_str().unwrap();
                 assert!(
                     error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),

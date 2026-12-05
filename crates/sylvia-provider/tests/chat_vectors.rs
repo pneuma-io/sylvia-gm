@@ -200,7 +200,7 @@ fn metadata_matches_python() {
                     "{case}"
                 );
             }
-            // Differences row VP1 (#628): a field repeated with `true` for `1`, or `1.0` for `1`,
+            // Differences row VPR1 (#628): a field repeated with `true` for `1`, or `1.0` for `1`,
             // was equal for Python; it is a changed value now.
             (Value::Null, Err(error))
                 if error_json(&error).1 == "Provider reasoning detail identity changed"
@@ -315,7 +315,7 @@ fn streams_match_python() {
             (expected, Some(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(error), expected["class"].as_str().unwrap(), "error class for {name}");
                 if !INCIDENTAL_TEXT.contains(&name) {
-                    // Differences row VP4 (#628): an error body is shown as JSON.
+                    // Differences row VPR4 (#628): an error body is shown as JSON.
                     let recorded = expected["message"].as_str().unwrap();
                     let sylvia = py_literal::as_sylvia_text(recorded);
                     assert!(
@@ -400,7 +400,7 @@ fn completions_match_python() {
             }
             (expected, Err(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(&error), expected["class"].as_str().unwrap(), "{name}");
-                // Differences row VP4 (#628).
+                // Differences row VPR4 (#628).
                 let recorded = expected["message"].as_str().unwrap();
                 let sylvia = py_literal::as_sylvia_text(recorded);
                 assert!(error.message == recorded || error.message == sylvia, "{name}: {}", error.message);

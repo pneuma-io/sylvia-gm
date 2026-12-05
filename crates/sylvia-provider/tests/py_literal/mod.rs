@@ -1,4 +1,4 @@
-//! Python literals in the recorded vectors, read as JSON (#628, differences rows VP3 and VP4).
+//! Python literals in the recorded vectors, read as JSON (#628, differences rows VPR3 and VPR4).
 //!
 //! The Python reference wrote some values with `str()`/`repr()` (`{'total': 7}`, `None`,
 //! `True`); Sylvia now writes the value's JSON (`{"total":7}`, nothing, `true`). These helpers

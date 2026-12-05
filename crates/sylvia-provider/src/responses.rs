@@ -770,7 +770,7 @@ mod tests {
 
     #[test]
     fn a_declared_field_the_json_lacks_reads_as_no_text() {
-        // Differences row VP3 (#628): Python's `str(None)` made these "None".
+        // Differences row VPR3 (#628): Python's `str(None)` made these "None".
         let response = json!({"status": "completed", "output": [{"type": "function_call"}]});
         let parsed = parse_response(&response, "m").unwrap();
         assert_eq!(parsed.tool_calls, vec![ToolCall::new("", "", "{}")]);

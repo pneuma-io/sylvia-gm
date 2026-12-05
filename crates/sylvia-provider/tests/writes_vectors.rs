@@ -186,7 +186,7 @@ fn settings_writes_match_python() {
                 actual["file"] = std::fs::read_to_string(&path).map_or(J::Null, J::String);
             }
             let actual = token(actual);
-            // Differences row VP5 (#628): a model name of `0`, `false` or a list is given, so the
+            // Differences row VPR5 (#628): a model name of `0`, `false` or a list is given, so the
             // name check refuses it; Python's `if model_name` used the model id instead. Python's
             // file is put back so the case's later steps start where Python's did.
             let name = &step["op"]["params"]["model_name"];

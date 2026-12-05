@@ -450,7 +450,7 @@ fn prepare_cases(vectors: &Value) -> Vec<String> {
             None => json!({"system": case["system"], "records": case["records"], "prompt": case["prompt"],
                            "native_tools": case["native_tools"]}),
         };
-        // Differences rows VP3 and VP4 (#628): a value Python wrote with `str()`/`repr()` is JSON.
+        // Differences rows VPR3 and VPR4 (#628): a value Python wrote with `str()`/`repr()` is JSON.
         if dumps(&found) != dumps(&expected)
             && dumps(&found) != dumps(&py_literal::strings_as_sylvia_text(&expected))
         {
