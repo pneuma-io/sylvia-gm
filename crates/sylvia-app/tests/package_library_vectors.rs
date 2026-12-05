@@ -4,6 +4,8 @@
 //! Python). Repository archives and the SRD record are read from the repository; built archives
 //! are rebuilt with this crate's Ruleset compiler and materializer.
 
+mod intended;
+
 use serde_json::json;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -220,6 +222,7 @@ fn package_library_matches_python() {
     let base = &record["participant_artifacts"][0];
     let mut failures = Vec::new();
     let mut check = |label: String, actual: Json, expected: &Json| {
+        let expected = &intended::expected("package_library", &label, &actual, expected);
         if &actual != expected {
             failures.push(format!("{label}: python {expected}, rust {actual}"));
         }
@@ -411,6 +414,7 @@ fn package_library_matches_python() {
     }
 
     assert!(failures.is_empty(), "{} differ: {:#?}", failures.len(), &failures[..failures.len().min(8)]);
+    intended::assert_all_met("package_library", 0);
 }
 
 /// The 24 large repository archives the normal test leaves out. Each carries an SRD Lite runtime

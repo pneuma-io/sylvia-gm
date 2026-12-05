@@ -11,6 +11,8 @@
 
 mod selection_owner;
 
+mod intended;
+
 use selection_owner::{error_of, fresh_work, key, Owner};
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -83,6 +85,7 @@ fn context(messages: &Json) -> SessionContext {
 }
 
 fn check(failures: &mut Vec<String>, group: &str, name: &Json, python: &Json, rust: Json) {
+    let python = &intended::expected("reference_reader", &format!("{group} {name}"), &rust, python);
     if &rust != python {
         let (python, rust) = (python.to_string(), rust.to_string());
         failures.push(format!(
@@ -262,4 +265,5 @@ fn reference_reader_matches_python() {
         .map(|group| vectors[*group].as_array().unwrap().len())
         .sum();
     assert!(failures.is_empty(), "{} of {total} cases differ:\n{}", failures.len(), failures.join("\n"));
+    intended::assert_all_met("reference_reader", 4);
 }

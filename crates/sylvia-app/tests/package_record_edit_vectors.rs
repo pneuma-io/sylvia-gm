@@ -4,6 +4,8 @@
 //! Python). One file serves Windows and Linux: links are junctions on Windows and symbolic
 //! links elsewhere.
 
+mod intended;
+
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use sylvia_app::package_materialization::NormalizedPackageDraft;
@@ -158,7 +160,8 @@ fn package_record_edits_match_python() {
         std::fs::create_dir_all(&base).unwrap();
         let actual = run(&base, script, &vectors);
         let _ = std::fs::remove_dir_all(&base);
-        if actual != script["outcome"] {
+        let expected = intended::expected("package_record_edits", name, &actual, &script["outcome"]);
+        if actual != expected {
             failures.push(format!("{name}: python {}, rust {actual}", script["outcome"]));
         }
     }
@@ -169,4 +172,5 @@ fn package_record_edits_match_python() {
         scripts.len(),
         &failures[..failures.len().min(6)]
     );
+    intended::assert_all_met("package_record_edits", 0);
 }

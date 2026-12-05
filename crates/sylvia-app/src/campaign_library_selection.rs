@@ -40,10 +40,11 @@ use sylvia_domain::authority::{PackageLockEntry, PackageRole, Participant, Parti
 use sylvia_domain::campaign_plan::{
     parse_starting_party_policy, CampaignPlanCharacterReference, StartingPartyPolicy, ValidatedCampaignPlan,
 };
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{member, python_text};
 use sylvia_domain::package_library::{
     canonical_json_bytes, PackageCandidate, ParticipantArtifactDeclaration,
 };
-use sylvia_domain::pyops::{py_eq, py_item, py_str};
 use sylvia_store::{AuthorityStore, StoreError};
 
 use crate::library_sources::LibraryOwner;
@@ -409,10 +410,10 @@ pub fn require_completed_plan_characters<O: SelectionOwner>(
 ) -> Result<(), O::Error> {
     let candidate = owner.package_candidate(candidate_id)?;
     let bindings = &plan.payload["bindings"];
-    let setting_id = py_str(&bindings["campaign_setting"]["id"]);
+    let setting_id = python_text(&bindings["campaign_setting"]["id"]);
     let sources = campaign_plan_sources(owner, candidate.package_lock(), Some(&setting_id))?;
     let Some(sources) = sources.filter(|sources| {
-        py_eq(&Json::from(sources.closure_sha256.as_str()), &bindings["package_closure_sha256"])
+        same_value(&Json::from(sources.closure_sha256.as_str()), &bindings["package_closure_sha256"])
     }) else {
         return Err(rejected("Required Character Files need the Plan's exact package snapshot").into());
     };
@@ -510,9 +511,9 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
         }
     };
     require_active_ruleset(&selected_ruleset_id)?;
-    require_active_ruleset(&py_str(&bindings["ruleset"]["id"]))?;
-    if !py_eq(&Json::from(selected_ruleset_id.as_str()), &bindings["ruleset"]["id"])
-        || !py_eq(&Json::from(setting_id), &bindings["campaign_setting"]["id"])
+    require_active_ruleset(&python_text(&bindings["ruleset"]["id"]))?;
+    if !same_value(&Json::from(selected_ruleset_id.as_str()), &bindings["ruleset"]["id"])
+        || !same_value(&Json::from(setting_id), &bindings["campaign_setting"]["id"])
     {
         return Err(rejected("The selected Ruleset or Setting does not match this saved Plan").into());
     }
@@ -521,7 +522,7 @@ pub fn resolve_campaign_plan_selection<'a, O: SelectionOwner>(
     let existing = owner
         .package_candidates()?
         .into_iter()
-        .find(|item| py_eq(&Json::from(item.closure_sha256()), closure));
+        .find(|item| same_value(&Json::from(item.closure_sha256()), closure));
     let candidate = match existing {
         Some(candidate) => candidate,
         None => {
@@ -683,7 +684,7 @@ pub fn plan_with_interview_intent<O: LibraryOwner>(
         pairs.sort_by(|left, right| left.0.cmp(right.0));
         let rendered = pairs
             .iter()
-            .map(|(key, value)| format!("{key}={}", py_str(value)))
+            .map(|(key, value)| format!("{key}={}", python_text(value)))
             .collect::<Vec<_>>()
             .join(", ");
         if !rendered.is_empty() {
@@ -925,7 +926,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
     }
     let names: JsonMap = selected_party
         .iter()
-        .map(|item| (py_str(&item["participant_id"]), Json::from(py_str(&item["name"]))))
+        .map(|item| (python_text(&item["participant_id"]), Json::from(python_text(&item["name"]))))
         .collect();
     let reference = selection.entity_reference.as_ref().map(|reference| Json::Object(reference.clone()));
     let mut state = materialize_starting_world(
@@ -937,16 +938,16 @@ pub fn materialize_library_party<O: SelectionOwner>(
     // Placements preserve injuries but must retain the exact Ruleset's character contract.
     if let Some(reference) = &selection.entity_reference {
         let reference_json = Json::Object(reference.clone());
-        let key = py_str(py_item(&reference_json, "key")?);
+        let key = python_text(member(&reference_json, "key")?);
         let parts: Vec<&str> = key.split('.').collect();
         let mut mutable_state: Vec<((String, String), Json)> = state
             .iter()
             .map(|value| ((value.namespace().to_owned(), value.key().to_owned()), canonical(value.value())))
             .collect();
-        let namespace = py_item(&reference_json, "namespace")?.clone();
+        let namespace = member(&reference_json, "namespace")?.clone();
         let at = mutable_state
             .iter()
-            .position(|((ns, key), _)| py_eq(&Json::from(ns.as_str()), &namespace) && key == parts[0])
+            .position(|((ns, key), _)| same_value(&Json::from(ns.as_str()), &namespace) && key == parts[0])
             .ok_or_else(|| {
                 DomainError::uncaught(
                     "KeyError",
@@ -978,7 +979,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
         let campaign_state = |package_id: &str| campaign_character_state(&plan_payload, package_id);
         for (participant, selected) in participants.iter().zip(&selected_party) {
             let artifact =
-                artifact_for(&py_str(&selected["character_file"]["source_id"])).expect("selected above");
+                artifact_for(&python_text(&selected["character_file"]["source_id"])).expect("selected above");
             let declaration = declaration_for(participant.schema_id().expect("validated"))?;
             let data = Json::Object(participant.data().clone());
             let setting_data = Json::Object(artifact.setting_data.clone());

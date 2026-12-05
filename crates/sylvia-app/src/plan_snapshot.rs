@@ -16,12 +16,12 @@ use sylvia_domain::campaign_plan::{
     validate_campaign_plan, CampaignPlanExpectations, PackageBinding, ValidatedCampaignPlan,
 };
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{
     campaign_setting_entries, closure_sha256, parse_campaign_setting_knowledge_bytes, PackageCandidate,
     PackageManifest, CAMPAIGN_SETTING_KNOWLEDGE_PATH,
 };
-use sylvia_domain::pyops::py_eq;
 
 /// `PLAN_SNAPSHOT_FILENAME`.
 pub const PLAN_SNAPSHOT_FILENAME: &str = "setting.sylvia-gm-package";
@@ -128,7 +128,7 @@ pub fn validate_plan_snapshot(
     let matching: Vec<_> = facts
         .settings
         .iter()
-        .filter(|item| py_eq(&Json::from(item.binding.package_id.as_str()), wanted))
+        .filter(|item| same_value(&Json::from(item.binding.package_id.as_str()), wanted))
         .collect();
     let [setting] = matching.as_slice() else {
         return Err(DomainError::value("Campaign Plan snapshot must contain its exact Setting"));
@@ -192,7 +192,8 @@ pub fn retained_plan_snapshot<O: PlanSnapshotOwner>(
     let expected = member(member(Some(payload), "bindings"), "package_closure_sha256");
     let expected_value = expected.unwrap_or(&Json::Null);
     let candidates = owner.package_candidates()?;
-    let candidate = candidates.iter().find(|item| py_eq(&Json::from(item.closure_sha256()), expected_value));
+    let candidate =
+        candidates.iter().find(|item| same_value(&Json::from(item.closure_sha256()), expected_value));
     match candidate {
         Some(candidate) => owner.export_package_candidate(candidate.candidate_id()),
         None => match bundled.bundled_rift_archive_for_closure(expected_value)? {

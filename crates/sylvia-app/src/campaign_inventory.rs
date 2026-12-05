@@ -10,7 +10,8 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, CampaignSnapshot, CampaignState};
 use sylvia_domain::inventory::{transfer_holding, validate_holdings, HoldingTransfer};
 use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
-use sylvia_domain::pyops::{py_eq, py_str};
+use sylvia_domain::json_read::python_text;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::{DomainError, DomainResult};
 
 fn rejected(message: &str) -> DomainError {
@@ -35,8 +36,8 @@ fn holding_records(value: Option<&Json>) -> DomainResult<Vec<JsonMap>> {
 /// `_ledger_holdings(entities)`: the reserved ledger only; narrative inventory prose is never read.
 fn ledger_holdings(entities: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
     let ledger = entities.iter().find(|item| {
-        py_eq(item.get("record_id").unwrap_or(&Json::Null), &Json::from(INVENTORY_RECORD_ID))
-            && py_eq(item.get("entity_kind").unwrap_or(&Json::Null), &Json::from(INVENTORY_ENTITY_KIND))
+        same_value(item.get("record_id").unwrap_or(&Json::Null), &Json::from(INVENTORY_RECORD_ID))
+            && same_value(item.get("entity_kind").unwrap_or(&Json::Null), &Json::from(INVENTORY_ENTITY_KIND))
     });
     let Some(ledger) = ledger else { return Ok(Vec::new()) };
     let Some(Json::Object(attributes)) = ledger.get("attributes") else {
@@ -68,12 +69,12 @@ pub fn generic_inventory_surface(
     state_target: Option<&JsonMap>,
 ) -> DomainResult<JsonMap> {
     let text = |item: &JsonMap, key: &str| -> DomainResult<String> {
-        Ok(py_str(item.get(key).ok_or_else(|| key_error(key))?))
+        Ok(python_text(item.get(key).ok_or_else(|| key_error(key))?))
     };
     let mut visible: Vec<(String, String)> = Vec::new();
     for item in entities {
         if item.get("visibility") == Some(&Json::from("player_known"))
-            && !py_eq(item.get("record_id").unwrap_or(&Json::Null), &Json::from(INVENTORY_RECORD_ID))
+            && !same_value(item.get("record_id").unwrap_or(&Json::Null), &Json::from(INVENTORY_RECORD_ID))
         {
             assign(&mut visible, text(item, "record_id")?, text(item, "name")?);
         }
@@ -82,14 +83,14 @@ pub fn generic_inventory_surface(
     for participant in &snapshot.participants {
         let fields = participant.fields();
         if fields.kind == "player_character" {
-            let name = fields.data.get("name").map_or_else(|| fields.participant_id.clone(), py_str);
+            let name = fields.data.get("name").map_or_else(|| fields.participant_id.clone(), python_text);
             assign(&mut characters, fields.participant_id.clone(), name);
         }
     }
     if binding.is_none() {
         for item in entities {
             let kind = item.get("entity_kind").and_then(Json::as_str);
-            let record = py_str(item.get("record_id").unwrap_or(&Json::Null));
+            let record = python_text(item.get("record_id").unwrap_or(&Json::Null));
             if matches!(kind, Some("person" | "character" | "player_character" | "companion" | "npc")) {
                 if let Some((_, name)) = visible.iter().find(|(known, _)| *known == record) {
                     let name = name.clone();
@@ -206,7 +207,8 @@ pub fn prepare_inventory_payload(
     if let Some(previous) =
         snapshot.continuity.records.iter().find(|record| record.operation_id.as_deref() == Some(operation_id))
     {
-        if !py_eq(previous.payload.get("request_hash").unwrap_or(&Json::Null), &Json::from(request_hash)) {
+        if !same_value(previous.payload.get("request_hash").unwrap_or(&Json::Null), &Json::from(request_hash))
+        {
             return Err(DomainError::authority(
                 "IdempotencyConflict",
                 "Inventory update identity was reused with different content",
@@ -223,13 +225,13 @@ pub fn prepare_inventory_payload(
     for item in &snapshot.continuity.facts {
         if item.contains_key("entity_kind") {
             let record_id = item.get("record_id").ok_or_else(|| key_error("record_id"))?;
-            if !py_eq(record_id, &Json::from(INVENTORY_RECORD_ID)) {
-                entity_ids.insert(py_str(record_id));
+            if !same_value(record_id, &Json::from(INVENTORY_RECORD_ID)) {
+                entity_ids.insert(python_text(record_id));
             }
         }
     }
     for item in pending_entities {
-        entity_ids.insert(py_str(item.get("entity_id").unwrap_or(&Json::Null)));
+        entity_ids.insert(python_text(item.get("entity_id").unwrap_or(&Json::Null)));
     }
     let current = prepare(update, snapshot, &entity_ids).map_err(|error| {
         // `except (ValueError, TypeError, KeyError) as error`.
@@ -263,7 +265,7 @@ fn prepare(
     // `{str(item["holding_id"]): item ...}`: insertion order, a later holding replacing in place.
     let mut holdings: Vec<(String, JsonMap)> = Vec::new();
     for item in inventory_holdings(snapshot)? {
-        let identity = py_str(item.get("holding_id").ok_or_else(|| key_error("holding_id"))?);
+        let identity = python_text(item.get("holding_id").ok_or_else(|| key_error("holding_id"))?);
         match holdings.iter_mut().find(|(known, _)| *known == identity) {
             Some(entry) => entry.1 = item,
             None => holdings.push((identity, item)),
@@ -290,7 +292,7 @@ fn prepare(
         if let Some((_, old)) = holdings.iter().find(|(known, _)| *known == identity) {
             for field in ["item_id", "kind", "stackable"] {
                 let before = old.get(field).ok_or_else(|| key_error(field))?;
-                if !py_eq(before, replacement.get(field).unwrap_or(&Json::Null)) {
+                if !same_value(before, replacement.get(field).unwrap_or(&Json::Null)) {
                     return Err(value("An existing holding cannot become a different item or currency"));
                 }
             }

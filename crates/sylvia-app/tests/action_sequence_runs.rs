@@ -7,6 +7,8 @@
 //! exit around the body); the run's result or exception must be Python's, and the whole trace must
 //! be consumed.
 
+mod intended;
+
 use serde_json::{json, Value as Json};
 use std::collections::VecDeque;
 use std::future::Future;
@@ -724,6 +726,15 @@ fn action_sequence_runs_replay_as_python() {
         let owner = Scripted { events: Mutex::new(events), failure: Mutex::new(None), base: base.clone() };
         let actual = runtime.block_on(replay(run, &owner));
         let label = run["label"].as_str().unwrap();
+        // A run whose outcome changed on purpose (#628) leaves Python's trace where Rust's
+        // behaviour starts to differ, so only its outcome is compared, with the listed one.
+        if intended::listed("action_sequence_runs", label).is_some() {
+            let expected = intended::expected("action_sequence_runs", label, &actual, &run["outcome"]);
+            if let Some(difference) = json_difference(&actual, &expected) {
+                failures.push(format!("{label}: {difference}"));
+            }
+            continue;
+        }
         if let Some(failure) = owner.failure.lock().unwrap().take() {
             failures.push(format!("{label}: {failure}"));
             continue;
@@ -736,11 +747,13 @@ fn action_sequence_runs_replay_as_python() {
             ));
             continue;
         }
-        if let Some(difference) = json_difference(&actual, &run["outcome"]) {
+        let expected = intended::expected("action_sequence_runs", label, &actual, &run["outcome"]);
+        if let Some(difference) = json_difference(&actual, &expected) {
             failures.push(format!("{label}: {}", difference.chars().take(1500).collect::<String>()));
         }
     }
     let shown: Vec<String> =
         failures.iter().take(15).map(|failure| failure.chars().take(1500).collect()).collect();
     assert!(failures.is_empty(), "{} of {} runs differ:\n{}", failures.len(), runs.len(), shown.join("\n"));
+    intended::assert_all_met("action_sequence_runs", 0);
 }

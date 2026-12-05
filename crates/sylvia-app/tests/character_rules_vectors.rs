@@ -4,6 +4,8 @@
 //! Regenerate with `tests/vectors/generate_character_rules_vectors.py` (needs the snapshot's
 //! Python). The shipped program and Plans are read from the repository.
 
+mod intended;
+
 use serde_json::json;
 use std::path::PathBuf;
 use sylvia_app::character_rules::{campaign_character_state, validate_character_rules};
@@ -110,7 +112,7 @@ fn character_rules_match_python() {
     let mut failures = Vec::new();
 
     let validate = vectors["validate"].as_array().unwrap();
-    for case in validate {
+    for (index, case) in validate.iter().enumerate() {
         let spec = &case["program"];
         let program = if spec.is_null() {
             None
@@ -141,14 +143,16 @@ fn character_rules_match_python() {
             }
             Err(error) => error_outcome(&error, true),
         };
-        if actual != case["outcome"] {
+        let expected =
+            intended::expected("character_rules", &format!("validate {index}"), &actual, &case["outcome"]);
+        if actual != expected {
             failures.push(format!("validate {spec}: python {}, rust {actual}", case["outcome"]));
         }
     }
 
     let campaign = vectors["campaign"].as_array().unwrap();
     let mut plans = std::collections::HashMap::new();
-    for case in campaign {
+    for (index, case) in campaign.iter().enumerate() {
         let path = case["plan"].as_str().unwrap();
         let plan = plans.entry(path.to_owned()).or_insert_with(|| read_json(path));
         let document = apply(plan, &case["edits"]);
@@ -159,7 +163,9 @@ fn character_rules_match_python() {
             }
             Err(error) => error_outcome(&error, false),
         };
-        if actual != case["outcome"] {
+        let expected =
+            intended::expected("character_rules", &format!("campaign {index}"), &actual, &case["outcome"]);
+        if actual != expected {
             failures.push(format!(
                 "campaign {path} {}: python {}, rust {actual}",
                 case["edits"], case["outcome"]
@@ -174,4 +180,5 @@ fn character_rules_match_python() {
         validate.len() + campaign.len(),
         &failures[..failures.len().min(8)]
     );
+    intended::assert_all_met("character_rules", 20);
 }

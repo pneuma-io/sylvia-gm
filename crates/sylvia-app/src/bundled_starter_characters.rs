@@ -16,8 +16,9 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::error::DomainResult;
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{member, python_text};
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
-use sylvia_domain::pyops::{py_eq, py_item, py_str};
 
 const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
 const SEVERED_LANDS_PACKAGE_ID: &str = "pneuma.severed-lands";
@@ -37,7 +38,7 @@ pub struct StarterCaches {
 }
 
 fn binding_of(rules: &Json, setting: &Json) -> DomainResult<Binding> {
-    let field = |value: &Json, key: &str| -> DomainResult<String> { Ok(py_str(py_item(value, key)?)) };
+    let field = |value: &Json, key: &str| -> DomainResult<String> { Ok(python_text(member(value, key)?)) };
     Ok([
         field(rules, "id")?,
         field(rules, "version")?,
@@ -70,7 +71,7 @@ impl BundledPackages {
         }
         let mut bindings: Vec<Binding> = Vec::new();
         for (rules, setting) in &pairs {
-            if !py_eq(py_item(rules, "id")?, &Json::from(SRD_PACKAGE_ID)) {
+            if !same_value(member(rules, "id")?, &Json::from(SRD_PACKAGE_ID)) {
                 continue;
             }
             let binding = binding_of(rules, setting)?;
@@ -136,16 +137,16 @@ pub fn bundled_starter_participants(
     let rows = crate::reusable_plans::loads(&source)?;
     let cache = storage_root.join("bundled-srd-starters");
     let mut roster = Vec::new();
-    for row in sylvia_domain::pyops::py_iter(&rows)? {
-        let operation_id = format!("bundled-srd-starter-{}", py_str(py_item(&row, "id")?));
+    for row in sylvia_domain::json_read::list_items(&rows)? {
+        let operation_id = format!("bundled-srd-starter-{}", python_text(member(&row, "id")?));
         let mut saved = save_reusable_participant(
             &cache,
             &operation_id,
             "player_character",
-            &py_str(py_item(&row, "summary")?),
-            py_item(&row, "authored_profile")?,
-            py_item(&row, "participant")?,
-            py_item(&row, "entity_state")?,
+            &python_text(member(&row, "summary")?),
+            member(&row, "authored_profile")?,
+            member(&row, "participant")?,
+            member(&row, "entity_state")?,
             package,
             declaration,
             campaign_setting,

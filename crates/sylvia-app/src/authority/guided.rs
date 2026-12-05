@@ -44,9 +44,10 @@ use sylvia_domain::interview_contribution::{
     parse_interview_contribution_bytes, validate_interview_contribution_answers, InterviewContribution,
     INTERVIEW_CONTRIBUTION_BYTE_LIMIT, INTERVIEW_CONTRIBUTION_PATH,
 };
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::model_capability::model_guidance_payload_sha256;
 use sylvia_domain::package_library::{campaign_setting_entries, canonical_json_bytes, PackageLockRecord};
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::session::{
     builder_dm_handoff_payload_sha256, campaign_plan_payload_sha256, BuilderDMHandoff,
     BuilderDMHandoffRequest, BuilderEvidence, CampaignPlan, CampaignPlanRequest, EvidenceSourceKind,
@@ -775,7 +776,7 @@ pub async fn finalize_campaign_construction(
                 == Some(&Json::String("sylvia-gm-campaign-plan".into()))
                 && captured
                     .get("format_version")
-                    .is_some_and(|version| py_eq(version, &Json::from(CAMPAIGN_PLAN_FORMAT_VERSION)));
+                    .is_some_and(|version| same_value(version, &Json::from(CAMPAIGN_PLAN_FORMAT_VERSION)));
             let Some(Json::Object(bindings)) = captured.get("bindings").filter(|_| format_ok) else {
                 return Err(rejected("Structured Campaign Plan format is invalid", "command_rejected"));
             };
@@ -785,9 +786,9 @@ pub async fn finalize_campaign_construction(
             let expected_ruleset = primary.map_or(Json::Null, binding);
             let expected_setting = if settings.len() == 1 { binding(settings[0]) } else { Json::Null };
             let bound = |key: &str| bindings.get(key).cloned().unwrap_or(Json::Null);
-            if !py_eq(&bound("ruleset"), &expected_ruleset)
-                || !py_eq(&bound("campaign_setting"), &expected_setting)
-                || !py_eq(&bound("package_closure_sha256"), &Json::from(lock.closure_sha256.as_str()))
+            if !same_value(&bound("ruleset"), &expected_ruleset)
+                || !same_value(&bound("campaign_setting"), &expected_setting)
+                || !same_value(&bound("package_closure_sha256"), &Json::from(lock.closure_sha256.as_str()))
             {
                 return Err(rejected(
                     "Structured Campaign Plan package bindings are stale",
@@ -1078,9 +1079,10 @@ pub async fn start_interview_builder_chat(
         let retained_plan = launch.references.and_then(|references| references.get("plan"));
         let matches = match (retained_plan, &selected_plan) {
             (Some(Json::Object(retained)), Some(selected)) if !selected.is_empty() => {
-                let plan_id = selected.get("plan_id").filter(|id| sylvia_domain::pyops::py_truthy(id));
-                plan_id
-                    .is_some_and(|plan_id| retained.get("selection_id").is_some_and(|id| py_eq(id, plan_id)))
+                let plan_id = selected.get("plan_id").filter(|id| sylvia_domain::json_read::is_set(id));
+                plan_id.is_some_and(|plan_id| {
+                    retained.get("selection_id").is_some_and(|id| same_value(id, plan_id))
+                })
             }
             _ => false,
         };
@@ -1230,14 +1232,14 @@ pub async fn start_guided_creation_subflow(
                     && message
                         .content()
                         .get("interview_step")
-                        .map(sylvia_domain::pyops::py_str)
+                        .map(sylvia_domain::json_read::python_text)
                         .unwrap_or_default()
                         .ends_with("_contribution")
             });
             let Some(trigger) = trigger else {
                 return Err(value("Adaptive interpretation requires the exact raw answer"));
             };
-            let trigger_step = sylvia_domain::pyops::py_str(&trigger.content()["interview_step"]);
+            let trigger_step = sylvia_domain::json_read::python_text(&trigger.content()["interview_step"]);
             let contribution =
                 guided_contribution_object(store, bundled, start.parent_session_id, &trigger_step, None)
                     .await?;
@@ -1257,8 +1259,8 @@ pub async fn start_guided_creation_subflow(
                 let id = question
                     .get("id")
                     .ok_or_else(|| -> StoreError { DomainError::uncaught("KeyError", "'id'").into() })?;
-                if sylvia_domain::pyops::py_truthy(flag)
-                    && accepted.contains_key(&sylvia_domain::pyops::py_str(id))
+                if sylvia_domain::json_read::is_set(flag)
+                    && accepted.contains_key(&sylvia_domain::json_read::python_text(id))
                 {
                     adaptive = true;
                     break;
@@ -1267,7 +1269,8 @@ pub async fn start_guided_creation_subflow(
             if !adaptive {
                 return Err(value("Interview Contribution does not require interpretation"));
             }
-            expected_step = current_step.as_ref().map(sylvia_domain::pyops::py_str).unwrap_or_default();
+            expected_step =
+                current_step.as_ref().map(sylvia_domain::json_read::python_text).unwrap_or_default();
         }
         if start.purpose == "campaign_customization" {
             let current_step = interview_current_step(&context.messages);

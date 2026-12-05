@@ -19,8 +19,9 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::campaign_ending::{check_ending_progress, ending_progress_id, intended_endings};
 use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -372,7 +373,7 @@ fn prepare(
             if !keys_are(item, &["operation", "participant_id", "expected_revision", "fields"], &[]) {
                 return Err(rejected("Character update fields are invalid").into());
             }
-            if !py_eq(&item["expected_revision"], &Json::from(expected_revision)) {
+            if !same_value(&item["expected_revision"], &Json::from(expected_revision)) {
                 return Err(rejected("Character updates must share one revision").into());
             }
             let participant_id = match &item["participant_id"] {
@@ -547,7 +548,7 @@ fn prepare(
                 )
                 .into());
             };
-            if proposed.iter().all(|item| current.iter().any(|known| py_eq(known, item))) {
+            if proposed.iter().all(|item| current.iter().any(|known| same_value(known, item))) {
                 continue;
             }
         } else if !replaying {

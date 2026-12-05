@@ -19,8 +19,9 @@ use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::weburl::{http_asset_reference, AssetRefusal};
 use sylvia_base::{pybase64, pystr, Json, JsonMap};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::{DomainError, DomainResult};
 
 /// `MAX_CARD_BYTES`.
@@ -664,7 +665,7 @@ pub fn load_import_original(storage_root: &Path, digest: &str) -> DomainResult<V
     let record =
         parse_profile_json(&std::fs::read(&record_path).map_err(|error| os_error(&error, &record_path))?)?;
     let source = read_capped(&target.join("source.bin"))?;
-    if !py_eq(&record, &source_record(digest, source.len()))
+    if !same_value(&record, &source_record(digest, source.len()))
         || source.len() > MAX_CARD_BYTES
         || sha256_hex(&source) != digest
     {

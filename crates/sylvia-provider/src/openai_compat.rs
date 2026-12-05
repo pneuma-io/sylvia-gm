@@ -146,6 +146,16 @@ impl OpenAICompatProvider {
         &self.base_url
     }
 
+    /// A connection failure of a model server on this machine or its local network carries that
+    /// fact, so the player is told to check that the server is running (#261).
+    fn located(&self, error: ProviderError) -> ProviderError {
+        if error.is(ErrorKind::Connection) && crate::endpoints::local_server(&self.base_url) {
+            error.at_local_server()
+        } else {
+            error
+        }
+    }
+
     /// The URL requests go to.
     pub fn endpoint(&self) -> &str {
         &self.endpoint
@@ -864,13 +874,13 @@ impl Provider for OpenAICompatProvider {
     }
 
     fn generate(&self, request: ProviderRequest) -> BoxFuture<'_, ProviderResult<ProviderResponse>> {
-        Box::pin(self.generate_inner(request))
+        Box::pin(async move { self.generate_inner(request).await.map_err(|error| self.located(error)) })
     }
 
     fn generate_stream(&self, request: ProviderRequest) -> ChunkStream<'_> {
         let run = StreamRun::new(self, request);
         Box::pin(futures_util::stream::unfold(run, |mut run| async move {
-            let item = run.next().await?;
+            let item = run.next().await?.map_err(|error| run.provider.located(error));
             Some((item, run))
         }))
     }

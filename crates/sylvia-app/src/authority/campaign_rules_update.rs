@@ -28,6 +28,7 @@ use sylvia_domain::authority::{
     owned_payload, LifecycleState, MechanicOutcome, PackageLock, PackageRole, ParticipantMutation,
     TurnStatus, WriterRole,
 };
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, ActivationCommand, ActivationResult, PackageManifest,
     SurfaceDeclaration, ToolDeclaration,
@@ -37,7 +38,6 @@ use sylvia_domain::package_library::{
     CAMPAIGN_SETTING_KNOWLEDGE_BYTE_LIMIT, CAMPAIGN_SETTING_KNOWLEDGE_PATH, CONTENT_DECLARATION_BYTE_LIMIT,
     GAMEPLAY_SUPPORT_PATH,
 };
-use sylvia_domain::pyops::py_eq;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreHandle};
@@ -108,7 +108,7 @@ fn label(manifests: &[(String, PackageManifest)]) -> String {
         })
         .map(|manifest| {
             let name = match manifest.metadata.get("label") {
-                Some(label) => sylvia_domain::pyops::py_str(label),
+                Some(label) => sylvia_domain::json_read::python_text(label),
                 None => manifest.package_id.clone(),
             };
             format!("{name} {}", manifest.version)
@@ -149,7 +149,7 @@ fn archive_records(raw: &[u8]) -> Outcome<Vec<JsonMap>> {
 }
 
 fn record_identity(record: &JsonMap) -> (String, String, String) {
-    let text = |key: &str| record.get(key).map(sylvia_domain::pyops::py_str).unwrap_or_default();
+    let text = |key: &str| record.get(key).map(sylvia_domain::json_read::python_text).unwrap_or_default();
     (text("id"), text("version"), text("content_sha256"))
 }
 
@@ -673,7 +673,7 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
         let (left_enum, right_enum) = (left.get("enum").cloned(), right.get("enum").cloned());
         let enums_equal = match (&left_enum, &right_enum) {
             (None, None) => true,
-            (Some(a), Some(b)) => py_eq(a, b),
+            (Some(a), Some(b)) => same_value(a, b),
             _ => false,
         };
         if !enums_equal {
@@ -721,7 +721,7 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
             }
         }
     }
-    if !py_eq(&Json::Object(before), &Json::Object(after)) {
+    if !same_value(&Json::Object(before), &Json::Object(after)) {
         return None;
     }
     Some(if choices_changed { "changed_input_choices" } else { "changed_model_guidance" })
@@ -736,12 +736,12 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
             map.iter().filter(|(key, _)| *key != "fields").map(|(k, v)| (k.clone(), v.clone())).collect(),
         )
     };
-    if !py_eq(&without(before), &without(after)) {
+    if !same_value(&without(before), &without(after)) {
         return false;
     }
     match (before.get("fields"), after.get("fields")) {
         (Some(Json::Object(old)), Some(Json::Object(new))) => {
-            old.iter().all(|(name, value)| new.get(name).is_some_and(|other| py_eq(other, value)))
+            old.iter().all(|(name, value)| new.get(name).is_some_and(|other| same_value(other, value)))
         }
         _ => false,
     }
@@ -750,7 +750,7 @@ fn panel_source_adds_fields(prior: &Option<JsonMap>, incoming: &Option<JsonMap>)
 fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
     (&a.name, &a.capability, &a.state_predicates, &a.turn_statuses, &a.writers)
         == (&b.name, &b.capability, &b.state_predicates, &b.turn_statuses, &b.writers)
-        && py_eq(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
+        && same_value(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
 }
 
 fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) -> bool {
@@ -758,13 +758,13 @@ fn surface_presentation_equal(a: &SurfaceDeclaration, b: &SurfaceDeclaration) ->
         Json::Array(surface.actions.iter().cloned().map(Json::Object).collect())
     };
     (&a.title, &a.renderer, &a.capability) == (&b.title, &b.renderer, &b.capability)
-        && py_eq(&actions(a), &actions(b))
+        && same_value(&actions(a), &actions(b))
 }
 
 fn source_equal(a: &Option<JsonMap>, b: &Option<JsonMap>) -> bool {
     match (a, b) {
         (None, None) => true,
-        (Some(a), Some(b)) => py_eq(&Json::Object(a.clone()), &Json::Object(b.clone())),
+        (Some(a), Some(b)) => same_value(&Json::Object(a.clone()), &Json::Object(b.clone())),
         _ => false,
     }
 }
@@ -1069,7 +1069,7 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
             let selected = campaign_setting_entries(candidate.package_lock())
                 .into_iter()
                 .find(|entry| {
-                    setting_id.as_ref().is_some_and(|id| py_eq(id, &Json::from(entry.package_id())))
+                    setting_id.as_ref().is_some_and(|id| same_value(id, &Json::from(entry.package_id())))
                 })
                 .cloned();
             let checked = (|| -> Outcome<()> {

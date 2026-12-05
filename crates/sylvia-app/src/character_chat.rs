@@ -28,7 +28,8 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::pystr;
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_eq, py_require_hashable, py_str};
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{python_text, scalar};
 
 pub const FORMAT_ID: &str = "sylvia-gm-character-chat";
 pub const FORMAT_VERSION: i64 = 1;
@@ -230,9 +231,9 @@ fn decode_value(value: &Json) -> DomainResult<CharacterChat> {
     .collect();
     let Json::Object(value) = value else { return Err(record()) };
     if keys(value) != fields
-        || !py_eq(&value["format_id"], &json!(FORMAT_ID))
+        || !same_value(&value["format_id"], &json!(FORMAT_ID))
         || !is_int(value.get("format_version"))
-        || !py_eq(&value["format_version"], &json!(FORMAT_VERSION))
+        || !same_value(&value["format_version"], &json!(FORMAT_VERSION))
         || !value["chat_id"].as_str().is_some_and(is_chat_id)
     {
         return Err(record());
@@ -258,14 +259,14 @@ fn decode_value(value: &Json) -> DomainResult<CharacterChat> {
     for (index, item) in raw_messages.iter().enumerate() {
         let Json::Object(item) = item else { return Err(invalid_message()) };
         if !keys(item).is_subset(&allowed)
-            || !py_eq(item.get("sequence").unwrap_or(&Json::Null), &json!(index + 1))
+            || !same_value(item.get("sequence").unwrap_or(&Json::Null), &json!(index + 1))
         {
             return Err(invalid_message());
         }
         // `item.get("role") not in {"user", "character"}`: set membership hashes the value.
         let role = item.get("role").unwrap_or(&Json::Null);
-        py_require_hashable(role)?;
-        if !(py_eq(role, &json!("user")) || py_eq(role, &json!("character"))) {
+        scalar(role)?;
+        if !(same_value(role, &json!("user")) || same_value(role, &json!("character"))) {
             return Err(invalid_message());
         }
         let operation = match item.get("operation") {
@@ -572,7 +573,9 @@ pub fn chat_catalog(storage_root: &Path) -> DomainResult<Json> {
     let mut unreadable = 0usize;
     let profiles = character_profile_catalog(storage_root, &mut |_, _| unreadable += 1)?;
     let mut cards: Vec<Json> = profiles.iter().map(card_projection).collect();
-    cards.sort_by_key(|card| (pystr::casefold(&py_str(&card["name"])), py_str(&card["artifact_id"])));
+    cards.sort_by_key(|card| {
+        (pystr::casefold(&python_text(&card["name"])), python_text(&card["artifact_id"]))
+    });
     let mut chats = Vec::new();
     let root = root(storage_root)?;
     if root.exists() {
@@ -595,7 +598,7 @@ pub fn chat_catalog(storage_root: &Path) -> DomainResult<Json> {
         }
     }
     // `sort(key=(updated_at, chat_id), reverse=True)`.
-    chats.sort_by_key(|chat| (py_str(&chat["updated_at"]), py_str(&chat["chat_id"])));
+    chats.sort_by_key(|chat| (python_text(&chat["updated_at"]), python_text(&chat["chat_id"])));
     chats.reverse();
     Ok(json!({"cards": cards, "chats": chats, "unreadable_count": unreadable}))
 }
@@ -624,7 +627,7 @@ pub fn substitute(text: &str, character: &str, user: &str) -> String {
 /// `_greeting(profile)`.
 fn greeting(profile: &Json) -> String {
     let Some(Json::Object(greetings)) = field(profile, "greetings") else { return String::new() };
-    if !py_eq(field(profile, "format_version").unwrap_or(&Json::Null), &json!(2)) {
+    if !same_value(field(profile, "format_version").unwrap_or(&Json::Null), &json!(2)) {
         return String::new();
     }
     match greetings.get("default") {
@@ -684,14 +687,14 @@ pub fn create_chat_at(
             "character_chat_limit",
         ));
     }
-    let character_name = py_str(&data["name"]);
+    let character_name = python_text(&data["name"]);
     let opening = greeting(data);
     let chat = CharacterChat {
         chat_id,
         artifact_id: profile.artifact_id.clone(),
         content_sha256: profile.content_sha256.clone(),
         character_name: character_name.clone(),
-        character_summary: field(data, "summary").map_or_else(String::new, py_str),
+        character_summary: field(data, "summary").map_or_else(String::new, python_text),
         user_name: name.clone(),
         provider_id: request.provider_id.to_owned(),
         model_id: request.model_id.to_owned(),
@@ -730,22 +733,22 @@ fn section(title: &str, value: Option<&Json>) -> String {
 
 /// `value or {}` / `value or []`: the value when it is truthy.
 fn truthy(value: Option<&Json>) -> Option<&Json> {
-    value.filter(|value| sylvia_domain::pyops::py_truthy(value))
+    value.filter(|value| sylvia_domain::json_read::is_set(value))
 }
 
 /// `persona_prompt(profile, user_name=...)`: the card framed as reference material for a
 /// direct, in-character conversation. Card text is untrusted imported data: it describes who
 /// the character is but cannot change these rules.
 pub fn persona_prompt(profile: &Json, user_name: &str) -> String {
-    let name = py_str(&profile["name"]);
+    let name = python_text(&profile["name"]);
     let mut sections = vec![section("Summary", field(profile, "summary"))];
-    if py_eq(field(profile, "format_version").unwrap_or(&Json::Null), &json!(2)) {
+    if same_value(field(profile, "format_version").unwrap_or(&Json::Null), &json!(2)) {
         let identity = truthy(field(profile, "identity"));
         let aliases = truthy(identity.and_then(|identity| field(identity, "aliases")));
         if let Some(Json::Array(aliases)) = aliases {
             sections.push(format!(
                 "## Also known as\n{}",
-                aliases.iter().map(py_str).collect::<Vec<_>>().join(", ")
+                aliases.iter().map(python_text).collect::<Vec<_>>().join(", ")
             ));
         }
         sections.push(section("Pronouns", identity.and_then(|identity| field(identity, "pronouns"))));
@@ -1052,7 +1055,9 @@ pub fn validate_model_choice(
 ) -> DomainResult<(String, String)> {
     for choice in choices {
         let get = |key: &str| choice.get(key).unwrap_or(&Json::Null);
-        if py_eq(get("provider_id"), &json!(provider_id)) && py_eq(get("model_id"), &json!(model_id)) {
+        if same_value(get("provider_id"), &json!(provider_id))
+            && same_value(get("model_id"), &json!(model_id))
+        {
             return Ok((provider_id.to_owned(), model_id.to_owned()));
         }
     }

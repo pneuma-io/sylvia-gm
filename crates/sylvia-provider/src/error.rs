@@ -226,6 +226,10 @@ pub struct ProviderError {
     pub accepted_message_id: Option<String>,
     /// Only for `ProviderContinuationRequiredError`.
     pub continuation: Option<Continuation>,
+    /// Set by a provider whose base URL is a model server on this machine or its local network
+    /// ([`crate::endpoints::local_server`]), so a connection failure can suggest checking that
+    /// the server is running (#261). Not in Python, which gave everyone that advice.
+    pub local_server: bool,
 }
 
 impl ProviderError {
@@ -237,7 +241,13 @@ impl ProviderError {
             retry_after: None,
             accepted_message_id: None,
             continuation: None,
+            local_server: false,
         }
+    }
+
+    /// The same error, marked as raised by a provider on a local model server.
+    pub fn at_local_server(self) -> Self {
+        Self { local_server: true, ..self }
     }
 
     /// `isinstance(error, kind)`.

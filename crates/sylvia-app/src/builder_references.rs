@@ -17,8 +17,11 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::error::{DomainError, DomainResult};
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{campaign_setting_entries, canonical_json_bytes, PackageCandidate};
-use sylvia_domain::pyops::{py_contains, py_eq, py_get_attr, py_item, py_iter, py_str, py_truthy};
+
+use sylvia_domain::json_read::{is_set, list_items, member, optional_member, python_text};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreError};
 
@@ -133,7 +136,7 @@ pub fn capture_launch_references<O: ReferenceOwner>(
                 && message
                     .content()
                     .get("kind")
-                    .is_some_and(|kind| py_eq(kind, &Json::from("campaign_interview_state")))
+                    .is_some_and(|kind| kind.as_str() == Some("campaign_interview_state"))
         })
         .map(|message| message.content())
         .collect();
@@ -141,7 +144,7 @@ pub fn capture_launch_references<O: ReferenceOwner>(
         states.last().and_then(|state| state.get("answers")).cloned().unwrap_or(Json::Object(JsonMap::new()));
     let selection = |step: &str, key: &str| -> Json {
         let Json::Object(answers) = &answers else { return Json::Null };
-        let wanted = py_str(answers.get(step).unwrap_or(&Json::Null));
+        let wanted = python_text(answers.get(step).unwrap_or(&Json::Null));
         let message = context.messages.iter().rev().find(|message| message.message_id() == wanted);
         let value = message.and_then(|message| message.content().get("interview_value"));
         match value {
@@ -164,7 +167,7 @@ fn rejected<E: From<DomainError>>(message: &str) -> E {
 
 /// `item.get(key)` of a catalog row or binding, as Python's `Mapping.get`.
 fn get<'a>(value: &'a Json, key: &str) -> DomainResult<Option<&'a Json>> {
-    py_get_attr(value, key)
+    optional_member(value, key)
 }
 
 fn primary_of(candidate: &PackageCandidate) -> Option<&PackageLockEntry> {
@@ -173,9 +176,9 @@ fn primary_of(candidate: &PackageCandidate) -> Option<&PackageLockEntry> {
 
 /// `(entry.package_id, entry.version, entry.sha256) == identity`, with Python's `==` per item.
 fn same_identity(entry: &PackageLockEntry, identity: &[&Json; 3]) -> bool {
-    py_eq(&Json::from(entry.package_id()), identity[0])
-        && py_eq(&Json::from(entry.version()), identity[1])
-        && py_eq(&Json::from(entry.sha256()), identity[2])
+    same_value(&Json::from(entry.package_id()), identity[0])
+        && same_value(&Json::from(entry.version()), identity[1])
+        && same_value(&Json::from(entry.sha256()), identity[2])
 }
 
 fn install_bundled<O: ReferenceOwner>(owner: &O, archive: &[u8]) -> Result<PackageCandidate, O::Error> {
@@ -197,7 +200,7 @@ pub fn capture_content_references<O: ReferenceOwner>(
     let mut selected: Option<Json> = None;
     for item in catalog {
         let item_json = Json::Object(item.clone());
-        if !item.get("kind").is_some_and(|kind| py_eq(kind, &Json::from("ruleset"))) {
+        if !item.get("kind").is_some_and(|kind| kind.as_str() == Some("ruleset")) {
             continue;
         }
         let selection_id = match item.get("selection_id") {
@@ -206,7 +209,7 @@ pub fn capture_content_references<O: ReferenceOwner>(
         };
         let empty = Json::Array(Vec::new());
         let aliases = item.get("selection_aliases").unwrap_or(&empty);
-        if py_eq(&selection_id, ruleset_id) || py_contains(ruleset_id, aliases)? {
+        if same_value(&selection_id, ruleset_id) || holds(ruleset_id, aliases)? {
             selected = Some(item_json);
             break;
         }
@@ -216,11 +219,11 @@ pub fn capture_content_references<O: ReferenceOwner>(
     if !setting_candidate_id.is_string() {
         let empty = Json::Object(JsonMap::new());
         let settings = match get(selected.as_ref().unwrap_or(&empty), "compatible_settings")? {
-            Some(settings) => py_iter(settings)?,
+            Some(settings) => list_items(settings)?,
             None => Vec::new(),
         };
         for item in settings {
-            if get(&item, "id")?.is_some_and(|id| py_eq(id, setting_id)) {
+            if get(&item, "id")?.is_some_and(|id| same_value(id, setting_id)) {
                 selected_setting = Some(item);
                 break;
             }
@@ -230,8 +233,8 @@ pub fn capture_content_references<O: ReferenceOwner>(
         Some(owner.package_candidate(id)?)
     } else if let Some(setting) = &selected_setting {
         match get(setting, "candidate_id")? {
-            Some(id) if py_truthy(id) => {
-                Some(owner.package_candidate(&py_str(py_item(setting, "candidate_id")?))?)
+            Some(id) if is_set(id) => {
+                Some(owner.package_candidate(&python_text(member(setting, "candidate_id")?))?)
             }
             _ => None,
         }
@@ -261,11 +264,10 @@ pub fn capture_content_references<O: ReferenceOwner>(
         }
     }
     if let (Some(candidate), Some(selected)) = (&candidate, &selected) {
-        let id = py_item(selected, "id")?;
-        let owns =
-            candidate.package_lock().entries().iter().any(|entry| {
-                entry.role() == PackageRole::Primary && py_eq(&Json::from(entry.package_id()), id)
-            });
+        let id = member(selected, "id")?;
+        let owns = candidate.package_lock().entries().iter().any(|entry| {
+            entry.role() == PackageRole::Primary && same_value(&Json::from(entry.package_id()), id)
+        });
         if !owns {
             return Err(rejected("Selected Builder Setting belongs to another Ruleset"));
         }
@@ -273,16 +275,16 @@ pub fn capture_content_references<O: ReferenceOwner>(
     if let Some(selected) = &selected {
         let null = Json::Null;
         let identity = [
-            py_item(selected, "id")?,
-            py_item(selected, "version")?,
+            member(selected, "id")?,
+            member(selected, "version")?,
             get(selected, "content_sha256")?.unwrap_or(&null),
         ];
         if candidate.is_none() {
             let setting_identity = match &selected_setting {
                 Some(setting) => Some([
-                    py_item(setting, "id")?,
-                    py_item(setting, "version")?,
-                    py_item(setting, "content_sha256")?,
+                    member(setting, "id")?,
+                    member(setting, "version")?,
+                    member(setting, "content_sha256")?,
                 ]),
                 None => None,
             };
@@ -303,7 +305,7 @@ pub fn capture_content_references<O: ReferenceOwner>(
                 &Json::from(ruleset.version.as_str()),
                 &Json::from(ruleset.content_sha256.as_str()),
             ];
-            if (0..3).all(|index| py_eq(identity[index], bundled_identity[index])) {
+            if (0..3).all(|index| same_value(identity[index], bundled_identity[index])) {
                 candidate = Some(install_bundled(owner, &bundled.bundled_rift_archive()?)?);
             } else {
                 return Err(rejected("Selected Builder Ruleset references are unavailable"));
@@ -317,11 +319,11 @@ pub fn capture_content_references<O: ReferenceOwner>(
     let mut selected_plan: Option<JsonMap> = catalog
         .iter()
         .find(|item| {
-            item.get("kind").is_some_and(|kind| py_eq(kind, &Json::from("campaign_plan")))
-                && item.get("id").is_some_and(|id| py_eq(id, plan_id))
+            item.get("kind").is_some_and(|kind| kind.as_str() == Some("campaign_plan"))
+                && item.get("id").is_some_and(|id| same_value(id, plan_id))
         })
         .cloned();
-    if selected_plan.is_none() && py_eq(plan_id, &Json::from("the-rift-awakening")) {
+    if selected_plan.is_none() && plan_id.as_str() == Some("the-rift-awakening") {
         // Older Interviews may retain this hidden selection. Resolve its owned snapshot without
         // adding it to the current discovery catalogue.
         if let Some(retained) = bundled.bundled_plan("the-rift-awakening")? {
@@ -331,8 +333,8 @@ pub fn capture_content_references<O: ReferenceOwner>(
         }
     }
     if let Some(selected_plan) = &selected_plan {
-        let plan_key = py_str(plan_id);
-        let flagged = |key: &str| selected_plan.get(key).is_some_and(py_truthy);
+        let plan_key = python_text(plan_id);
+        let flagged = |key: &str| selected_plan.get(key).is_some_and(is_set);
         let (reusable, validated): (_, ValidatedCampaignPlan) = if flagged("reusable") || flagged("bundled") {
             let domain_owner = DomainOwner(owner);
             let validate = |payload: &Json, markdown: &str| {
@@ -341,7 +343,7 @@ pub fn capture_content_references<O: ReferenceOwner>(
             let reusable = bundled.selected_campaign_plan(storage_root, &plan_key, Some(&validate))?;
             if !selected_plan
                 .get("content_sha256")
-                .is_some_and(|value| py_eq(value, &Json::from(reusable.content_sha256.as_str())))
+                .is_some_and(|value| same_value(value, &Json::from(reusable.content_sha256.as_str())))
             {
                 return Err(rejected("Selected Builder Campaign Plan reference changed"));
             }
@@ -350,32 +352,35 @@ pub fn capture_content_references<O: ReferenceOwner>(
         } else {
             let reusable = bundled.selected_campaign_plan(storage_root, &plan_key, None)?;
             let validated = reusable.plan.clone();
-            if !py_eq(&validated.payload["id"], plan_id) {
+            if !same_value(&validated.payload["id"], plan_id) {
                 return Err(rejected("Selected Builder Campaign Plan reference is unavailable"));
             }
             (reusable, validated)
         };
         let bindings = Json::Object(
-            py_item(&Json::Object(validated.payload.clone()), "bindings")?
+            member(&Json::Object(validated.payload.clone()), "bindings")?
                 .as_object()
                 .cloned()
                 .unwrap_or_default(),
         );
         // A retained Plan owns its exact Setting snapshot, including plan-specific characters and
         // secrets. The explicit Setting ID still must match below.
-        selected_setting = Some(py_item(&bindings, "campaign_setting")?.clone());
+        selected_setting = Some(member(&bindings, "campaign_setting")?.clone());
         let ruleset_matches = match &selected {
-            Some(selected) => py_eq(py_item(py_item(&bindings, "ruleset")?, "id")?, py_item(selected, "id")?),
+            Some(selected) => {
+                same_value(member(member(&bindings, "ruleset")?, "id")?, member(selected, "id")?)
+            }
             None => false,
         };
-        if !ruleset_matches || !py_eq(py_item(py_item(&bindings, "campaign_setting")?, "id")?, setting_id) {
+        if !ruleset_matches || !same_value(member(member(&bindings, "campaign_setting")?, "id")?, setting_id)
+        {
             return Err(rejected("Selected Builder Campaign Plan does not belong to these sources"));
         }
-        let closure = py_item(&bindings, "package_closure_sha256")?;
+        let closure = member(&bindings, "package_closure_sha256")?;
         candidate = owner
             .package_candidates()?
             .into_iter()
-            .find(|item| py_eq(&Json::from(item.closure_sha256()), closure));
+            .find(|item| same_value(&Json::from(item.closure_sha256()), closure));
         if candidate.is_none() {
             let archive = match reusable.package_snapshot.clone() {
                 Some(archive) => archive,
@@ -403,14 +408,14 @@ pub fn capture_content_references<O: ReferenceOwner>(
             Some(candidate) => {
                 let mut found = false;
                 for entry in campaign_setting_entries(candidate.package_lock()) {
-                    if !py_eq(&Json::from(entry.package_id()), setting_id) {
+                    if !same_value(&Json::from(entry.package_id()), setting_id) {
                         continue;
                     }
                     let exact = match &selected_setting {
                         None => true,
                         Some(setting) => {
-                            py_eq(&Json::from(entry.version()), py_item(setting, "version")?)
-                                && py_eq(&Json::from(entry.sha256()), py_item(setting, "content_sha256")?)
+                            same_value(&Json::from(entry.version()), member(setting, "version")?)
+                                && same_value(&Json::from(entry.sha256()), member(setting, "content_sha256")?)
                         }
                     };
                     if exact {
@@ -430,7 +435,7 @@ pub fn capture_content_references<O: ReferenceOwner>(
         for entry in candidate.package_lock().entries() {
             let prefix = if entry.role() == PackageRole::Primary {
                 "ruleset".to_owned()
-            } else if py_eq(&Json::from(entry.package_id()), setting_id) {
+            } else if same_value(&Json::from(entry.package_id()), setting_id) {
                 "setting".to_owned()
             } else {
                 format!("dependencies/{}", entry.package_id())
@@ -460,7 +465,7 @@ pub fn capture_content_references<O: ReferenceOwner>(
 /// one is its `TypeError`.
 pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMap>> {
     let kind_is = |content: &JsonMap, kind: &str| {
-        content.get("kind").is_some_and(|value| py_eq(value, &Json::from(kind)))
+        content.get("kind").is_some_and(|value| same_value(value, &Json::from(kind)))
     };
     for message in &context.messages {
         if message.kind() == SessionMessageKind::Evidence
@@ -485,7 +490,7 @@ pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMa
         if let Some(kind) = frozen {
             return Err(DomainError::type_error(format!("unhashable type: '{kind}'")));
         }
-        if !py_contains(tool_name, &tools)? {
+        if !holds(tool_name, &tools)? {
             continue;
         }
         if let Some(Json::Object(result)) = content.get("result") {
@@ -503,7 +508,7 @@ pub fn launch_references(context: &SessionContext) -> DomainResult<Option<JsonMa
 fn reference_packages(references: &JsonMap) -> DomainResult<Vec<Json>> {
     match references.get("packages") {
         None => Ok(Vec::new()),
-        Some(packages) => py_iter(packages),
+        Some(packages) => list_items(packages),
     }
 }
 
@@ -518,18 +523,18 @@ pub fn candidate_for_references<O: LibraryOwner>(
     if candidate_id.is_null() {
         return Ok(None);
     }
-    let candidate = owner.package_candidate(&py_str(candidate_id))?;
+    let candidate = owner.package_candidate(&python_text(candidate_id))?;
     let mut retained: Vec<[Json; 3]> = Vec::new();
     for item in reference_packages(references)? {
         let identity = [
-            py_item(&item, "id")?.clone(),
-            py_item(&item, "version")?.clone(),
-            py_item(&item, "content_sha256")?.clone(),
+            member(&item, "id")?.clone(),
+            member(&item, "version")?.clone(),
+            member(&item, "content_sha256")?.clone(),
         ];
         for value in &identity {
-            sylvia_domain::pyops::py_require_hashable(value)?;
+            sylvia_domain::json_read::scalar(value)?;
         }
-        if !retained.iter().any(|seen| seen.iter().zip(&identity).all(|(a, b)| py_eq(a, b))) {
+        if !retained.iter().any(|seen| seen.iter().zip(&identity).all(|(a, b)| same_value(a, b))) {
             retained.push(identity);
         }
     }
@@ -544,7 +549,7 @@ pub fn candidate_for_references<O: LibraryOwner>(
     let same = retained.len() == actual.len()
         && retained
             .iter()
-            .all(|left| actual.iter().any(|right| left.iter().zip(right).all(|(a, b)| py_eq(a, b))));
+            .all(|left| actual.iter().any(|right| left.iter().zip(right).all(|(a, b)| same_value(a, b))));
     if !same {
         return Err(DomainError::command_rejected(
             "Saved Builder package references do not match the retained closure",
@@ -576,7 +581,7 @@ pub fn with_character_examples<O: LibraryOwner>(
     let candidate = candidate_for_references(owner, Some(references))?;
     let mut setting = None;
     for item in reference_packages(references)? {
-        if py_eq(py_item(&item, "prefix")?, &Json::from("setting")) {
+        if member(&item, "prefix")?.as_str() == Some("setting") {
             setting = Some(item);
             break;
         }
@@ -584,7 +589,7 @@ pub fn with_character_examples<O: LibraryOwner>(
     let (Some(candidate), Some(setting)) = (candidate, setting) else {
         return Ok(references.clone());
     };
-    let setting_id = py_str(py_item(&setting, "id")?);
+    let setting_id = python_text(member(&setting, "id")?);
     let Some(sources) = campaign_plan_sources(owner, candidate.package_lock(), Some(&setting_id))? else {
         return Ok(references.clone());
     };
@@ -736,9 +741,9 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
     let mut keys: Vec<String> = Vec::new();
     for package in reference_packages(references)? {
         let (id, version, sha256) = (
-            py_str(py_item(&package, "id")?),
-            py_str(py_item(&package, "version")?),
-            py_str(py_item(&package, "content_sha256")?),
+            python_text(member(&package, "id")?),
+            python_text(member(&package, "version")?),
+            python_text(member(&package, "content_sha256")?),
         );
         for path in owner.package_file_paths(
             &id,
@@ -746,7 +751,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
             &sha256,
             sylvia_domain::package_archive::PACKAGE_MEMBER_COUNT_LIMIT as i64,
         )? {
-            let key = format!("{}/{path}", py_str(py_item(&package, "prefix")?));
+            let key = format!("{}/{path}", python_text(member(&package, "prefix")?));
             let file = ReferenceFile {
                 package_id: id.clone(),
                 version: version.clone(),
@@ -766,9 +771,9 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
         }
     };
     if let Some(examples) = references.get("character_examples") {
-        for example in py_iter(examples)? {
-            let text = indented(&thawed(py_item(&example, "draft")?)) + "\n";
-            put(&mut generated, py_str(py_item(&example, "path")?), text);
+        for example in list_items(examples)? {
+            let text = indented(&thawed(member(&example, "draft")?)) + "\n";
+            put(&mut generated, python_text(member(&example, "path")?), text);
         }
     }
     if let Some(snapshot) = references.get("character_profile").filter(|value| !value.is_null()) {
@@ -779,7 +784,7 @@ pub fn reader_for_references<'a, O: LibraryOwner>(
         let payload = indented(&thawed(
             plan.get("payload").ok_or_else(|| DomainError::uncaught("KeyError", "'payload'"))?,
         ));
-        let markdown = py_str(
+        let markdown = python_text(
             plan.get("readable_markdown")
                 .ok_or_else(|| DomainError::uncaught("KeyError", "'readable_markdown'"))?,
         );

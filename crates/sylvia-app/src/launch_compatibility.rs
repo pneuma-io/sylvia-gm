@@ -5,7 +5,7 @@
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{PackageLock, PackageRole};
 use sylvia_domain::error::DomainResult;
-use sylvia_domain::pyops::{py_get_attr, py_item, py_iter};
+use sylvia_domain::json_read::{list_items, member, optional_member};
 
 /// The Ruleset whose player encounter-ending control is withdrawn.
 const SRD_LITE_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
@@ -30,8 +30,9 @@ pub fn player_ui_surfaces(surfaces: &[JsonMap], package_lock: &PackageLock) -> D
         .map(|surface| {
             let as_value = Json::Object(surface.clone());
             let mut kept = Vec::new();
-            for action in py_iter(py_item(&as_value, "actions")?)? {
-                if py_get_attr(&action, "intent")?.and_then(Json::as_str) != Some("end_combat_encounter") {
+            for action in list_items(member(&as_value, "actions")?)? {
+                if optional_member(&action, "intent")?.and_then(Json::as_str) != Some("end_combat_encounter")
+                {
                     kept.push(action);
                 }
             }

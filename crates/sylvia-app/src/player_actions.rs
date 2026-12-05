@@ -3,6 +3,7 @@
 
 use sylvia_base::pystr::strip;
 use sylvia_base::{Json, JsonMap};
+use sylvia_domain::json_read::same_value;
 
 /// `PlayerControls`: the Ruleset policy for confirming one direct action and requesting its GM
 /// response. `available` is false when the declaration is malformed.
@@ -316,9 +317,7 @@ pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapsh
 /// matches only a `None` request.
 pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap) -> bool {
     stored.is_some_and(|stored| {
-        request
-            .iter()
-            .all(|(key, value)| sylvia_domain::pyops::py_eq(stored.get(key).unwrap_or(&Json::Null), value))
+        request.iter().all(|(key, value)| same_value(stored.get(key).unwrap_or(&Json::Null), value))
     })
 }
 

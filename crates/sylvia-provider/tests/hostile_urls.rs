@@ -2,7 +2,8 @@
 //! row is an input and what the check must give for it.
 
 use sylvia_provider::endpoints::{
-    audit_endpoint, chatgpt_sign_in_link, endpoint, loopback_preset, plain_base_url, BaseUrlRefusal,
+    audit_endpoint, chatgpt_sign_in_link, endpoint, local_server, loopback_preset, plain_base_url,
+    BaseUrlRefusal,
 };
 use sylvia_provider::routes::inference_base_url;
 
@@ -175,6 +176,44 @@ fn loopback_presets() {
         ("http://[::1:1234/v1", Err(())),
     ];
     table("loopback presets", rows, local);
+}
+
+/// Which connections are told to check their local model server when they cannot connect
+/// (#261): a host on this machine or its local network, as written.
+#[test]
+fn local_model_servers() {
+    let rows: &[(&str, bool)] = &[
+        ("http://127.0.0.1:1234/v1", true),
+        ("http://127.0.0.2:8080/v1", true),
+        ("http://localhost:11434/v1", true),
+        ("http://LOCALHOST:11434/v1", true),
+        ("http://ollama.localhost:11434/v1", true),
+        ("http://[::1]:8080/v1", true),
+        ("http://192.168.1.10:1234/v1", true),
+        ("http://10.0.0.5:8000/v1", true),
+        ("http://172.16.4.2:8000/v1", true),
+        ("http://169.254.10.1:8000/v1", true),
+        ("http://gpu-box.local:1234/v1", true),
+        ("http://gpu-box.lan:1234/v1", true),
+        ("http://[fd12:3456::1]:8000/v1", true),
+        ("http://[fe80::1]:8000/v1", true),
+        ("https://api.openai.com/v1", false),
+        ("https://openrouter.ai/api/v1", false),
+        ("https://172.32.0.1/v1", false),
+        ("https://8.8.8.8/v1", false),
+        ("https://[2001:db8::1]/v1", false),
+        ("http://localhost.evil.example/v1", false),
+        ("http://127.0.0.1.nip.io/v1", false),
+        ("http://evil.example/127.0.0.1", false),
+        ("http://127.1:1234/v1", false),
+        ("not a url", false),
+    ];
+    let wrong: Vec<String> = rows
+        .iter()
+        .filter(|(url, expected)| local_server(url) != *expected)
+        .map(|(url, expected)| format!("{url}: expected {expected}"))
+        .collect();
+    report("local model servers", wrong);
 }
 
 fn plain(candidate: &str) -> &'static str {

@@ -7,7 +7,9 @@
 
 use sylvia_base::Json;
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::{py_contains, py_get_attr, py_iter, py_str, py_truthy, py_type_name};
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::{is_set, list_items, optional_member, python_text};
+use sylvia_domain::pyops::py_type_name;
 
 // Generated; kept exactly as the generator writes it.
 #[rustfmt::skip]
@@ -24,13 +26,20 @@ pub struct AvailableOptions<'a> {
     pub companions: Option<&'a Json>,
 }
 
+/// Whether an option value is shown in the prompt: set, and not the number zero. The model reads
+/// this text, so it keeps the rule the prompt was written with (a `0` count or description, or `0`
+/// in place of a list, shows nothing).
+fn shown(value: &Json) -> bool {
+    is_set(value) && value.as_f64() != Some(0.0)
+}
+
 fn present(value: Option<&Json>) -> Option<&Json> {
-    value.filter(|value| py_truthy(value))
+    value.filter(|value| shown(value))
 }
 
 /// `item.get(key, default)` as text, through `str()` as an f-string formats it.
 fn field(item: &Json, key: &str, default: &Json) -> DomainResult<String> {
-    Ok(py_str(py_get_attr(item, key)?.unwrap_or(default)))
+    Ok(python_text(optional_member(item, key)?.unwrap_or(default)))
 }
 
 /// `mapping.items()`, with Python's `AttributeError` for a value that is not a `dict`.
@@ -56,8 +65,8 @@ fn option_line(id: &str, name: &str, description: Option<&str>) -> String {
 /// a name that is not text.
 fn plan_name(name: &Json) -> DomainResult<String> {
     const SUFFIX: &str = " — Campaign Plan";
-    if !py_contains(&Json::from(SUFFIX), name)? {
-        return Ok(py_str(name));
+    if !holds(&Json::from(SUFFIX), name)? {
+        return Ok(python_text(name));
     }
     match name {
         Json::String(text) => Ok(text.replace(SUFFIX, "")),
@@ -76,10 +85,10 @@ fn grouped(
     line: impl Fn(&Json) -> DomainResult<String>,
 ) -> DomainResult<()> {
     for (group, members) in items(groups)? {
-        if !py_truthy(members) {
+        if !shown(members) {
             continue;
         }
-        let lines = py_iter(members)?.iter().map(&line).collect::<DomainResult<Vec<_>>>()?;
+        let lines = list_items(members)?.iter().map(&line).collect::<DomainResult<Vec<_>>>()?;
         block.push_str(&format!("{heading}'{group}':\n"));
         block.push_str(&lines.join("\n"));
         block.push_str("\n\n");
@@ -90,30 +99,30 @@ fn grouped(
 fn options_block(options: &AvailableOptions) -> DomainResult<String> {
     let Some(rulesets) = present(options.rulesets) else { return Ok(String::new()) };
     let mut lines = Vec::new();
-    for ruleset in py_iter(rulesets)? {
-        let id = py_get_attr(&ruleset, "id")?.cloned().unwrap_or(Json::from(""));
+    for ruleset in list_items(rulesets)? {
+        let id = optional_member(&ruleset, "id")?.cloned().unwrap_or(Json::from(""));
         let name = field(&ruleset, "name", &id)?;
-        let description = py_get_attr(&ruleset, "description")?.cloned().unwrap_or(Json::from(""));
-        let description = py_truthy(&description).then(|| py_str(&description));
-        lines.push(option_line(&py_str(&id), &name, description.as_deref()));
+        let description = optional_member(&ruleset, "description")?.cloned().unwrap_or(Json::from(""));
+        let description = shown(&description).then(|| python_text(&description));
+        lines.push(option_line(&python_text(&id), &name, description.as_deref()));
     }
     let mut block = format!("{}{}{}", text::OPTIONS_HEADER, lines.join("\n"), text::OPTIONS_HEADER_END);
     if let Some(settings) = present(options.settings) {
         grouped(&mut block, settings, "Campaign Settings for ruleset ", |setting| {
-            let slug = py_get_attr(setting, "slug")?.cloned().unwrap_or(Json::from(""));
+            let slug = optional_member(setting, "slug")?.cloned().unwrap_or(Json::from(""));
             let name = field(setting, "name", &slug)?;
-            let description = py_get_attr(setting, "description")?.cloned().unwrap_or(Json::from(""));
-            let description = py_truthy(&description).then(|| py_str(&description));
-            Ok(option_line(&py_str(&slug), &name, description.as_deref()))
+            let description = optional_member(setting, "description")?.cloned().unwrap_or(Json::from(""));
+            let description = shown(&description).then(|| python_text(&description));
+            Ok(option_line(&python_text(&slug), &name, description.as_deref()))
         })?;
     }
     if let Some(plans) = present(options.plans) {
         grouped(&mut block, plans, "Campaign Plans for setting ", |plan| {
-            let slug = py_get_attr(plan, "slug")?.cloned().unwrap_or(Json::from(""));
-            let name = plan_name(py_get_attr(plan, "name")?.unwrap_or(&slug))?;
-            let act_count = py_get_attr(plan, "act_count")?.cloned().unwrap_or(Json::from(0));
-            let description = py_truthy(&act_count).then(|| format!("{} acts", py_str(&act_count)));
-            Ok(option_line(&py_str(&slug), &name, description.as_deref()))
+            let slug = optional_member(plan, "slug")?.cloned().unwrap_or(Json::from(""));
+            let name = plan_name(optional_member(plan, "name")?.unwrap_or(&slug))?;
+            let act_count = optional_member(plan, "act_count")?.cloned().unwrap_or(Json::from(0));
+            let description = shown(&act_count).then(|| format!("{} acts", python_text(&act_count)));
+            Ok(option_line(&python_text(&slug), &name, description.as_deref()))
         })?;
     }
     for (groups, heading) in [
@@ -122,9 +131,9 @@ fn options_block(options: &AvailableOptions) -> DomainResult<String> {
     ] {
         if let Some(groups) = present(groups) {
             grouped(&mut block, groups, heading, |member| {
-                let slug = py_get_attr(member, "slug")?.cloned().unwrap_or(Json::from(""));
+                let slug = optional_member(member, "slug")?.cloned().unwrap_or(Json::from(""));
                 let name = field(member, "name", &slug)?;
-                Ok(option_line(&py_str(&slug), &name, None))
+                Ok(option_line(&python_text(&slug), &name, None))
             })?;
         }
     }

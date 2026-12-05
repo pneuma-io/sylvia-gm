@@ -3,6 +3,8 @@
 //! their key order, or the exception's class and text, for SRD Lite as the primary package, as a
 //! dependency, another primary, an empty lock, and surfaces whose actions Python cannot filter.
 
+mod intended;
+
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{PackageLock, PackageLockEntry, PackageRole};
 
@@ -46,10 +48,17 @@ fn player_ui_surfaces_match_python() {
                 assert_eq!(result.to_string(), want.to_string(), "{name}");
             }
             (Err(error), None, Some(want)) => {
-                assert_eq!(error.python_class(), want["class"].as_str().unwrap(), "{name}");
-                assert_eq!(error.message(), want["message"].as_str().unwrap(), "{name}");
+                let found = serde_json::json!([error.python_class(), error.message()]);
+                let want = intended::expected(
+                    "launch_compatibility",
+                    name,
+                    &found,
+                    &serde_json::json!([want["class"], want["message"]]),
+                );
+                assert_eq!(found, want, "{name}");
             }
             _ => panic!("{name}: got {got:?}, want {case}"),
         }
     }
+    intended::assert_all_met("launch_compatibility", 4);
 }

@@ -17,6 +17,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot, WriterRole,
 };
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::DomainError;
 use sylvia_store::mechanics_choices::awaiting_receipt;
@@ -286,17 +287,14 @@ fn prepare(
         let actor = control.actor_parameter.as_deref().and_then(|parameter| {
             let wanted = control.parameters.get(parameter)?;
             let actors = control_scope.as_ref()?.get("actors")?.as_array()?;
-            actors
-                .iter()
-                .find(|item| sylvia_domain::pyops::py_eq(item.get("id").unwrap_or(&Json::Null), wanted))
-                .cloned()
+            actors.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), wanted)).cloned()
         });
         let mut answer = JsonMap::new();
         answer.insert("campaign_id".into(), campaign_id.into());
         answer.insert("revision".into(), request.expected_revision.into());
         answer.insert("label".into(), control.label.as_str().into());
         // `selection or {}`.
-        let selection = if sylvia_domain::pyops::py_truthy(&request.selection) {
+        let selection = if sylvia_domain::json_read::is_set(&request.selection) {
             request.selection.clone()
         } else {
             Json::Object(JsonMap::new())
@@ -335,7 +333,7 @@ pub(super) fn resolve_card_control(
     source: &Json,
     selection: &Json,
 ) -> Result<ResolvedControl, Failure> {
-    if sylvia_domain::pyops::py_truthy(selection) {
+    if sylvia_domain::json_read::is_set(selection) {
         return Err(rejected("Result-card actions do not accept replacement parameters").into());
     }
     let unavailable = || rejected("The saved card action is unavailable");
@@ -343,7 +341,7 @@ pub(super) fn resolve_card_control(
     let original = snapshot
         .actions
         .iter()
-        .find(|action| sylvia_domain::pyops::py_eq(&Json::from(action.action_id.as_str()), &source_action));
+        .find(|action| same_value(&Json::from(action.action_id.as_str()), &source_action));
     let card = original.and_then(|action| action.result.get("result_card"));
     // `source["button_index"]`: a mechanics-choice source reaches here without one, and Python's
     // `KeyError` escapes uncaught, before the card's checks.
@@ -366,17 +364,15 @@ pub(super) fn resolve_card_control(
         super::content_reads::catalog_on(store, &snapshot.state.campaign_id, false, false)?
             .into_iter()
             .filter(|tool| {
-                sylvia_domain::pyops::py_eq(
-                    &Json::from(tool.name.as_str()),
-                    action.get("tool").unwrap_or(&Json::Null),
-                ) && tool.package_id == original.package_id
+                same_value(&Json::from(tool.name.as_str()), action.get("tool").unwrap_or(&Json::Null))
+                    && tool.package_id == original.package_id
             })
             .collect();
     let [tool] = <[_; 1]>::try_from(tools)
         .map_err(|_| rejected("The saved card mechanic is currently unavailable"))?;
     let label = match action.get("label") {
         None => "Action".to_owned(),
-        Some(label) => sylvia_domain::pyops::py_str(label),
+        Some(label) => sylvia_domain::json_read::python_text(label),
     };
     let actor_parameter = tool.player_controls.actor_parameter.clone();
     Ok(ResolvedControl {
@@ -467,7 +463,7 @@ fn find_by_id<'a>(items: Option<&'a Json>, wanted: &Json) -> Option<&'a JsonMap>
     items
         .iter()
         .filter_map(Json::as_object)
-        .find(|item| sylvia_domain::pyops::py_eq(item.get("id").unwrap_or(&Json::Null), wanted))
+        .find(|item| same_value(item.get("id").unwrap_or(&Json::Null), wanted))
 }
 
 fn key_error(key: &str) -> DomainError {
@@ -521,9 +517,8 @@ pub(super) fn resolve_panel_control(
     let invalid = || rejected_with("Panel action is invalid", "panel_action_invalid");
     let selection_invalid = || rejected_with("Panel action selection is invalid", "panel_action_invalid");
     let surfaces = player_surfaces(store, campaign_id)?;
-    let Some(surface) = surfaces
-        .iter()
-        .find(|item| sylvia_domain::pyops::py_eq(item.get("id").unwrap_or(&Json::Null), &surface_id))
+    let Some(surface) =
+        surfaces.iter().find(|item| same_value(item.get("id").unwrap_or(&Json::Null), &surface_id))
     else {
         return Err(unavailable().into());
     };
@@ -548,7 +543,7 @@ pub(super) fn resolve_panel_control(
     let bindings = action.get("bindings").filter(|bindings| !bindings.is_null());
     let parameters = match (bindings, renderer) {
         (None, _) => {
-            if sylvia_domain::pyops::py_truthy(selection) {
+            if sylvia_domain::json_read::is_set(selection) {
                 return Err(invalid().into());
             }
             owned_payload(&Json::Object(fixed.clone()))?
@@ -564,8 +559,9 @@ pub(super) fn resolve_panel_control(
             let mut action_ids = BTreeSet::new();
             if let Some(Json::Array(actions)) = surface.get("actions") {
                 for item in actions {
-                    action_ids
-                        .insert(sylvia_domain::pyops::py_str(item.get("id").ok_or_else(|| key_error("id"))?));
+                    action_ids.insert(sylvia_domain::json_read::python_text(
+                        item.get("id").ok_or_else(|| key_error("id"))?,
+                    ));
                 }
             }
             crate::piece_table::project_piece_table(&data, &viewers, &action_ids)
@@ -635,7 +631,9 @@ pub(super) fn resolve_panel_control(
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .map(|actor| actor.get("id").map(sylvia_domain::pyops::py_str).unwrap_or_default())
+                    .map(|actor| {
+                        actor.get("id").map(sylvia_domain::json_read::python_text).unwrap_or_default()
+                    })
                     .collect(),
                 _ => BTreeSet::new(),
             };
@@ -655,7 +653,7 @@ pub(super) fn resolve_panel_control(
         }
         _ => None,
     };
-    let label = sylvia_domain::pyops::py_str(action.get("label").unwrap_or(&panel_action_id));
+    let label = sylvia_domain::json_read::python_text(action.get("label").unwrap_or(&panel_action_id));
     let actor_parameter = tool.player_controls.actor_parameter.clone().or(binding_actor);
     Ok(ResolvedControl { tool, parameters, label, actor_parameter })
 }
@@ -673,16 +671,15 @@ pub(super) fn player_action_preview(
 ) -> Result<Option<JsonMap>, Failure> {
     let panel = source.get("kind").and_then(Json::as_str) == Some("panel");
     let mut segment: Option<JsonMap> = None;
-    if panel && sylvia_domain::pyops::py_truthy(selection) {
+    if panel && sylvia_domain::json_read::is_set(selection) {
         let surfaces = player_surfaces(store, &snapshot.state.campaign_id)?;
         let surface_id = source.get("surface_id").cloned().unwrap_or(Json::Null);
-        let surface = surfaces
-            .iter()
-            .find(|row| sylvia_domain::pyops::py_eq(row.get("id").unwrap_or(&Json::Null), &surface_id));
+        let surface =
+            surfaces.iter().find(|row| same_value(row.get("id").unwrap_or(&Json::Null), &surface_id));
         let action_id = source.get("action_id").unwrap_or(&Json::Null);
         let action = surface.and_then(|surface| find_by_id(surface.get("actions"), action_id));
         if let (Some(surface), Some(action)) = (surface, action) {
-            if action.get("spatial_preview").is_some_and(sylvia_domain::pyops::py_truthy) {
+            if action.get("spatial_preview").is_some_and(sylvia_domain::json_read::is_set) {
                 let data = crate::tactical_grid::resolve_surface_source(
                     surface.get("source").unwrap_or(&Json::Null),
                     &snapshot.state.state,
@@ -745,7 +742,7 @@ pub(super) fn player_action_preview(
             // `{**segment, **presentation, "map_preview": presentation.get(...) or segment.get(...)}`.
             let map_preview = presentation
                 .get("map_preview")
-                .filter(|value| sylvia_domain::pyops::py_truthy(value))
+                .filter(|value| sylvia_domain::json_read::is_set(value))
                 .cloned()
                 .or_else(|| segment.get("map_preview").cloned())
                 .unwrap_or(Json::Null);
@@ -916,7 +913,7 @@ fn check_one(
 ) -> Result<JsonMap, Failure> {
     let (source, selection) = (&request["source"], &request["selection"]);
     sylvia_domain::player_actions::player_control_origin(source, expected_revision, selection, None)?;
-    let kind = sylvia_domain::pyops::py_item(source, "kind")?;
+    let kind = sylvia_domain::json_read::member(source, "kind")?;
     let control = if kind == &Json::from("panel") {
         resolve_panel_control(store, snapshot, source, selection, true)?
     } else {

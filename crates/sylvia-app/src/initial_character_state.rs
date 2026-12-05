@@ -11,9 +11,10 @@ use crate::character_rules::{
 };
 use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::ParticipantArtifactDeclaration;
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_domain::schema_admission::{validate_json_schema, validate_parameters};
 use sylvia_engine::expr::parser::{parse_expression, Node};
 use sylvia_engine::expr::{
@@ -90,7 +91,7 @@ fn is_field_path(text: &str) -> bool {
 fn schema_declares_path(schema: &JsonMap, path: &str) -> bool {
     let mut current = schema;
     for part in path.split('.') {
-        if !py_eq(current.get("type").unwrap_or(&Json::Null), &Json::from("object")) {
+        if current.get("type").unwrap_or(&Json::Null).as_str() != Some("object") {
             return false;
         }
         let Some(next) = current
@@ -107,7 +108,7 @@ fn schema_declares_path(schema: &JsonMap, path: &str) -> bool {
         // The schema is already admitted. A calculation may replace a nullable field, but the
         // traversal above does not invent children inside an empty object.
         Some(Json::Array(kinds)) => {
-            kinds.len() == 2 && kinds.iter().any(|kind| py_eq(kind, &Json::from("null")))
+            kinds.len() == 2 && kinds.iter().any(|kind| kind.as_str() == Some("null"))
         }
         Some(Json::String(kind)) => DECLARABLE_TYPES.contains(&kind.as_str()),
         _ => false,
@@ -166,7 +167,7 @@ fn calculation_contract(
         }
         return Err(error);
     }
-    if !py_eq(schema.get("type").unwrap_or(&Json::Null), &Json::from("object")) {
+    if schema.get("type").unwrap_or(&Json::Null).as_str() != Some("object") {
         return Err(rejection(
             "character_initial_state_schema_invalid",
             "The initial entity state schema must describe an object.",
@@ -264,7 +265,7 @@ fn authored_schema(schema: &JsonMap, calculated: &[String]) -> JsonMap {
         for (index, part) in parts.iter().enumerate() {
             let Some(object) = current.take() else { break };
             if let Some(Json::Array(required)) = object.get_mut("required") {
-                if let Some(at) = required.iter().position(|item| py_eq(item, &Json::from(*part))) {
+                if let Some(at) = required.iter().position(|item| same_value(item, &Json::from(*part))) {
                     required.remove(at);
                 }
             }
@@ -588,7 +589,7 @@ pub fn verify_initial_character_state(
     for (field, _, _) in &calculations {
         let matches = match (read_path(&original, field), read_path(&expected, field)) {
             (None, None) => true,
-            (Some(saved), Some(recomputed)) => py_eq(saved, recomputed),
+            (Some(saved), Some(recomputed)) => same_value(saved, recomputed),
             _ => false,
         };
         if !matches {

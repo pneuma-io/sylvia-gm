@@ -215,14 +215,14 @@ fn idf_of(idf: &BTreeMap<String, f64>, term: &str) -> f64 {
 fn label_of(result: &JsonMap) -> DomainResult<String> {
     result
         .get("label")
-        .map(sylvia_domain::pyops::py_str)
+        .map(sylvia_domain::json_read::python_text)
         .ok_or_else(|| DomainError::uncaught("KeyError", "'label'"))
 }
 
 fn field_text(result: &JsonMap, key: &'static str) -> DomainResult<String> {
     result
         .get(key)
-        .map(sylvia_domain::pyops::py_str)
+        .map(sylvia_domain::json_read::python_text)
         .ok_or_else(|| DomainError::uncaught("KeyError", format!("'{key}'")))
 }
 
@@ -347,8 +347,9 @@ pub fn rank_references(query: &str, candidates: &[KnowledgeReference]) -> Domain
         } else {
             2
         };
-        let order = source_order(&sylvia_domain::pyops::py_str(source))
-            .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_domain::pyops::py_str(source)))?;
+        let order = source_order(&sylvia_domain::json_read::python_text(source)).ok_or_else(|| {
+            DomainError::uncaught("KeyError", sylvia_domain::json_read::python_text(source))
+        })?;
         ranked.push((precedence, -score, order, path, result));
     }
     // `ranked.sort(key=lambda item: item[:4])`: stable, by precedence, score, source and path.
@@ -361,7 +362,7 @@ pub fn rank_references(query: &str, candidates: &[KnowledgeReference]) -> Domain
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let (mut distinct, mut additional) = (Vec::new(), Vec::new());
     for (_, _, _, path, result) in ranked {
-        let source = result.get("source").map(sylvia_domain::pyops::py_str).unwrap_or_default();
+        let source = result.get("source").map(sylvia_domain::json_read::python_text).unwrap_or_default();
         let document = (source, path.split('#').next().unwrap_or_default().to_owned());
         if seen.contains(&document) {
             additional.push(result.clone());

@@ -2,6 +2,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_reusable_plan_vectors.py` (needs the snapshot's Python).
 
+mod intended;
+
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
@@ -426,7 +428,8 @@ fn reusable_plans_match_python() {
             assert_eq!(actual[0], step["outcome"][0], "step {index}: the catalog still reads");
             continue;
         }
-        if actual != step["outcome"] {
+        let expected = intended::expected("reusable_plans", &index.to_string(), &actual, &step["outcome"]);
+        if actual != expected {
             let mut label = step.clone();
             label.as_object_mut().unwrap().shift_remove("outcome");
             failures.push(format!("step {index} {label}: python {}, rust {actual}", step["outcome"]));
@@ -438,4 +441,5 @@ fn reusable_plans_match_python() {
     let _ = std::fs::write(&report, failures.join("\n"));
     let shown: Vec<String> = failures.iter().take(6).map(|text| text.chars().take(1200).collect()).collect();
     assert!(failures.is_empty(), "{} of {} differ: {shown:#?}", failures.len(), steps.len());
+    intended::assert_all_met("reusable_plans", 0);
 }

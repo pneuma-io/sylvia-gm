@@ -20,8 +20,9 @@ use sylvia_base::{pyjson, pyre, pystr, CodedError, Json, JsonMap};
 use sylvia_domain::campaign_plan::{validate_campaign_plan, CampaignPlanExpectations, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::parse_interview_contribution_bytes;
+use sylvia_domain::json_read::python_text;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::{py_eq, py_str};
 
 pub const REUSABLE_PLAN_FORMAT_ID: &str = "sylvia-gm-reusable-campaign-plan";
 pub const REUSABLE_PLAN_FORMAT_VERSION: i64 = 3;
@@ -278,7 +279,7 @@ pub fn validate_rift_plan(
         .and_then(Json::as_object)
         .and_then(|bindings| bindings.get("package_closure_sha256"))
         .unwrap_or(&Json::Null);
-    if !py_eq(closure, &Json::from(authority.closure_sha256.as_str())) {
+    if !same_value(closure, &Json::from(authority.closure_sha256.as_str())) {
         if let Some(snapshot) = bundled.bundled_rift_archive_for_closure(closure)? {
             return validate_plan_snapshot(&snapshot, payload, readable_markdown);
         }
@@ -358,7 +359,7 @@ fn save_validated(
     record.insert("content_sha256".into(), Json::from(content_sha256.as_str()));
     record.insert("plan_content_sha256".into(), Json::from(validated.content_sha256.as_str()));
     record.insert("title".into(), Json::from(validated.title.as_str()));
-    record.insert("summary".into(), Json::from(py_str(&validated.payload["premise"])));
+    record.insert("summary".into(), Json::from(python_text(&validated.payload["premise"])));
     record.insert(
         "source_plan_content_sha256".into(),
         Json::from(sha256_hex(canonical_json_bytes(source_payload))),
@@ -529,7 +530,7 @@ pub fn load_reusable_campaign_plan(
         return Err(invalid("Reusable Campaign Plan record is invalid"));
     };
     let format_version = record.get("format_version").cloned().unwrap_or(Json::Null);
-    let version = |value: i64| py_eq(&format_version, &Json::from(value));
+    let version = |value: i64| same_value(&format_version, &Json::from(value));
     let setup_id = if version(1) {
         if !has_fields(&record, &[]) {
             return Err(invalid("Reusable Campaign Plan record is invalid"));
@@ -545,7 +546,7 @@ pub fn load_reusable_campaign_plan(
             return Err(invalid("Reusable Campaign Plan record is invalid"));
         }
         let setup_id = record_setup_id(&record)?;
-        if !py_eq(&record["package_snapshot"], &Json::from(PLAN_SNAPSHOT_FILENAME)) {
+        if !same_value(&record["package_snapshot"], &Json::from(PLAN_SNAPSHOT_FILENAME)) {
             return Err(invalid("Reusable Campaign Plan snapshot file is invalid"));
         }
         if !record["package_snapshot_sha256"].as_str().is_some_and(|text| lower_hex(text, 64)) {
@@ -555,8 +556,8 @@ pub fn load_reusable_campaign_plan(
     } else {
         return Err(invalid("Reusable Campaign Plan record is unsupported"));
     };
-    if !py_eq(&record["format_id"], &Json::from(REUSABLE_PLAN_FORMAT_ID))
-        || !py_eq(&record["artifact_id"], &Json::from(artifact_id))
+    if !same_value(&record["format_id"], &Json::from(REUSABLE_PLAN_FORMAT_ID))
+        || !same_value(&record["artifact_id"], &Json::from(artifact_id))
     {
         return Err(invalid("Reusable Campaign Plan record is unsupported"));
     }
@@ -593,7 +594,7 @@ pub fn load_reusable_campaign_plan(
         if snapshot.len() > PLAN_SNAPSHOT_BYTE_LIMIT {
             return Err(invalid("Reusable Campaign Plan snapshot is too large"));
         }
-        if !py_eq(&Json::from(sha256_hex(&snapshot)), &record["package_snapshot_sha256"]) {
+        if !same_value(&Json::from(sha256_hex(&snapshot)), &record["package_snapshot_sha256"]) {
             return Err(invalid("Reusable Campaign Plan snapshot hash is invalid"));
         }
         let contained = validate_plan_snapshot(&snapshot, &loads_bytes(&plan_bytes)?, &markdown)?;
@@ -610,11 +611,11 @@ pub fn load_reusable_campaign_plan(
             Some(validate_plan) => validate_plan(&payload, &markdown)?,
         }
     };
-    if !py_eq(&Json::from(validated.content_sha256.as_str()), &record["plan_content_sha256"]) {
+    if !same_value(&Json::from(validated.content_sha256.as_str()), &record["plan_content_sha256"]) {
         return Err(invalid("Reusable Campaign Plan structured hash is invalid"));
     }
-    if !py_eq(&record["title"], &Json::from(validated.title.as_str()))
-        || !py_eq(&record["summary"], &validated.payload["premise"])
+    if !same_value(&record["title"], &Json::from(validated.title.as_str()))
+        || !same_value(&record["summary"], &validated.payload["premise"])
     {
         return Err(invalid("Reusable Campaign Plan catalog metadata does not match its content"));
     }
@@ -623,8 +624,8 @@ pub fn load_reusable_campaign_plan(
             return Err(invalid("Reusable Campaign Plan setup is unsupported"));
         }
         let bindings = &validated.payload["bindings"];
-        if !py_eq(&bindings["ruleset"]["id"], &Json::from("sylvia.srd-lite.bg3"))
-            || !py_eq(&bindings["campaign_setting"]["id"], &Json::from("pneuma.severed-lands"))
+        if bindings["ruleset"]["id"].as_str() != Some("sylvia.srd-lite.bg3")
+            || bindings["campaign_setting"]["id"].as_str() != Some("pneuma.severed-lands")
         {
             return Err(invalid("The Rift setup requires its own Ruleset and Setting"));
         }
@@ -639,13 +640,13 @@ pub fn load_reusable_campaign_plan(
         .map(|payload| canonical_json_bytes(&Json::Object(payload.clone())))
         .unwrap_or_default();
     let content_sha256 = content_hash(&validated, &contribution_canonical, package_snapshot.as_deref());
-    if !py_eq(&Json::from(content_sha256.as_str()), &record["content_sha256"]) {
+    if !same_value(&Json::from(content_sha256.as_str()), &record["content_sha256"]) {
         return Err(invalid("Reusable Campaign Plan content hash is invalid"));
     }
     Ok(ReusableCampaignPlan {
         artifact_id: artifact_id.to_owned(),
-        title: py_str(&record["title"]),
-        summary: py_str(&record["summary"]),
+        title: python_text(&record["title"]),
+        summary: python_text(&record["summary"]),
         content_sha256,
         plan: validated,
         interview_contribution: contribution,
@@ -745,10 +746,13 @@ pub fn delete_reusable_campaign_plan(
     let Json::Object(record) = record else {
         return Err(invalid("Reusable Campaign Plan record is invalid"));
     };
-    if !record.get("artifact_id").is_some_and(|value| py_eq(value, &Json::from(artifact_id))) {
+    if !record.get("artifact_id").is_some_and(|value| same_value(value, &Json::from(artifact_id))) {
         return Err(invalid("Reusable Campaign Plan record is invalid"));
     }
-    if !record.get("content_sha256").is_some_and(|value| py_eq(value, &Json::from(expected_content_sha256))) {
+    if !record
+        .get("content_sha256")
+        .is_some_and(|value| same_value(value, &Json::from(expected_content_sha256)))
+    {
         return Err(invalid("Reusable Campaign Plan changed; refresh the library and try again"));
     }
     delete_exact_library_entry(storage_root, LIBRARY_NAME, artifact_id, &OWNED_NAMES)

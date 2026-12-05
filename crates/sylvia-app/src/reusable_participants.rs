@@ -26,8 +26,9 @@ use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::content::validate_content_shape;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
+use sylvia_domain::json_read::python_text;
+use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
-use sylvia_domain::pyops::{py_eq, py_str};
 use sylvia_domain::schema_admission::{validate_json_schema, validate_parameters};
 
 pub const REUSABLE_PARTICIPANT_FORMAT_ID: &str = "sylvia-gm-reusable-participant";
@@ -338,7 +339,7 @@ pub fn parse_setting_character(
     ];
     let format_version =
         envelope.as_object().and_then(|map| map.get("format_version")).cloned().unwrap_or(Json::Null);
-    let is_current = py_eq(&format_version, &Json::from(SETTING_CHARACTER_FORMAT_VERSION));
+    let is_current = same_value(&format_version, &Json::from(SETTING_CHARACTER_FORMAT_VERSION));
     if is_current {
         validate_content_shape("character_file", &envelope, None)?;
         fields.push("setting_data");
@@ -346,10 +347,10 @@ pub fn parse_setting_character(
     let envelope_ok = envelope.as_object().is_some_and(|map| {
         map.len() == fields.len()
             && fields.iter().all(|field| map.contains_key(*field))
-            && py_eq(&map["format_id"], &Json::from(SETTING_CHARACTER_FORMAT_ID))
+            && same_value(&map["format_id"], &Json::from(SETTING_CHARACTER_FORMAT_ID))
             && is_int(&format_version)
-            && (py_eq(&format_version, &Json::from(1)) || is_current)
-            && py_eq(&map["id"], &Json::from(character_id))
+            && (same_value(&format_version, &Json::from(1)) || is_current)
+            && same_value(&map["id"], &Json::from(character_id))
     });
     if !envelope_ok {
         return Err(invalid("Setting Character File envelope is invalid"));
@@ -364,8 +365,8 @@ pub fn parse_setting_character(
         _ => return Err(invalid("Setting Character File schema is incompatible")),
     };
     let mut legacy_declaration = None;
-    if !py_eq(&schema["id"], &Json::from(declaration.schema_id.as_str()))
-        || !py_eq(&schema["content_sha256"], &Json::from(declaration.schema_sha256.as_str()))
+    if !same_value(&schema["id"], &Json::from(declaration.schema_id.as_str()))
+        || !same_value(&schema["content_sha256"], &Json::from(declaration.schema_sha256.as_str()))
     {
         legacy_declaration = retained_equipment_character_contract(package, declaration, &schema)?;
         if legacy_declaration.is_none() {
@@ -397,7 +398,7 @@ pub fn parse_setting_character(
             return Err(DomainError::uncaught("AttributeError", "'NoneType' object has no attribute 'get'"));
         };
         let definitions = validation.get("definitions").cloned().unwrap_or_else(|| empty.clone());
-        let weapons = sylvia_domain::pyops::py_item(&definitions, "saved_weapons")?;
+        let weapons = sylvia_domain::json_read::member(&definitions, "saved_weapons")?;
         let namespace = format!("{PACKAGE_ID}.entities");
         let mut characters = JsonMap::new();
         characters.insert(character_id.to_owned(), Json::Object(validated_old));
@@ -569,7 +570,7 @@ pub fn save_reusable_participant(
         setting_data,
         setting_character_schema,
     )?;
-    let name = py_str(&participant_value["name"]);
+    let name = python_text(&participant_value["name"]);
     let source_profile = validate_source_profile(source_profile.unwrap_or(&Json::Null))?;
     let source_profile_json = source_profile.clone().map_or(Json::Null, Json::Object);
     let payload = payload_of(&participant_value, &state_value, Some(&setting_value));
@@ -659,10 +660,13 @@ pub fn delete_reusable_participant(
     let Json::Object(record) = loads(&read_text(&target.join("record.json"))?)? else {
         return Err(invalid("Reusable participant record is invalid"));
     };
-    if !record.get("artifact_id").is_some_and(|value| py_eq(value, &Json::from(artifact_id))) {
+    if !record.get("artifact_id").is_some_and(|value| same_value(value, &Json::from(artifact_id))) {
         return Err(invalid("Reusable participant record is invalid"));
     }
-    if !record.get("content_sha256").is_some_and(|value| py_eq(value, &Json::from(expected_content_sha256))) {
+    if !record
+        .get("content_sha256")
+        .is_some_and(|value| same_value(value, &Json::from(expected_content_sha256)))
+    {
         return Err(invalid("Reusable participant changed; refresh the library and try again"));
     }
     delete_exact_library_entry(storage_root, LIBRARY_NAME, artifact_id, &OWNED_NAMES)
@@ -690,7 +694,7 @@ fn exact_keys(map: &JsonMap, fields: &[&str]) -> bool {
 }
 
 fn text_eq(value: &Json, text: &str) -> bool {
-    py_eq(value, &Json::from(text))
+    same_value(value, &Json::from(text))
 }
 
 /// `load_reusable_participant(storage_root, artifact_id, package=..., declaration=...,
@@ -769,7 +773,7 @@ pub fn load_reusable_participant(
         payload.get("setting_data").unwrap_or(&empty),
         setting_character_schema,
     )?;
-    let role = py_str(&record["role"]);
+    let role = python_text(&record["role"]);
     let (participant, entity_state) = validated_payload(
         &role,
         &payload["participant"],
@@ -807,7 +811,7 @@ pub fn load_reusable_participant(
         insert_bindings(&mut identity, package, declaration, Some(campaign_setting));
     }
     let content_sha256 = sha256_hex(canonical_json_bytes(&Json::Object(identity)));
-    let summary_text = py_str(&record["summary"]);
+    let summary_text = python_text(&record["summary"]);
     let name = participant.get("name").and_then(Json::as_str).map(str::to_owned);
     let consistent = text_eq(&record["content_sha256"], &content_sha256)
         && name.as_deref().is_some_and(|name| text_eq(&record["name"], name))

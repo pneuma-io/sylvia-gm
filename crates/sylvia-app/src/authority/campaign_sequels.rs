@@ -17,8 +17,11 @@ use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, validate_authority_identity, LifecycleState};
 use sylvia_domain::campaign_sequel::{digest, json_object, prepare_story, review_payload, MAX_ADVENTURES};
+use sylvia_domain::json_read::holds;
+use sylvia_domain::json_read::same_value;
+use sylvia_domain::json_read::{list_items, member, optional_member, python_text};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::{py_contains, py_eq, py_get_attr, py_item, py_iter, py_str, py_type_name};
+use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{
     campaign_plan_payload_sha256, CampaignPlan, CampaignPlanFields, CampaignPlanRequest,
     PlanAcceptanceStatus, PlanValidationOutcome, SessionMessageKind,
@@ -87,8 +90,8 @@ fn as_rejection(error: DomainError) -> StoreError {
 /// `_receipt(plan)`.
 fn receipt(plan: &CampaignPlan) -> StoreResult<JsonMap> {
     let content = object(plan.content());
-    let sequel = object(json_object(py_item(&content, "sequel")?)?);
-    let number = py_item(py_item(&sequel, "preview")?, "number")?.clone();
+    let sequel = object(json_object(member(&content, "sequel")?)?);
+    let number = member(member(&sequel, "preview")?, "number")?.clone();
     let mut receipt = JsonMap::new();
     receipt.insert("plan_id".into(), Json::from(plan.fields().plan_id.as_str()));
     receipt.insert("campaign_id".into(), Json::from(plan.fields().campaign_id.as_str()));
@@ -122,7 +125,7 @@ fn preview(
         return Err(rejected("Complete the current authored adventure before adding the next one"));
     };
     let ending = object(&ending);
-    if py_item(&ending, "open_world")? != &Json::Bool(true) {
+    if member(&ending, "open_world")? != &Json::Bool(true) {
         return Err(rejected("This ending does not support later adventures with this party"));
     }
     if store.pending_mechanics_action(campaign_id)?.is_some() {
@@ -152,9 +155,9 @@ fn preview(
         Err(error) => return Err(error.into()),
     };
     let previous_content = object(previous.content());
-    let original = object(json_object(py_item(&previous_content, "campaign_plan")?)?);
+    let original = object(json_object(member(&previous_content, "campaign_plan")?)?);
     let source_plan = object(&source.plan.payload);
-    if !py_eq(py_item(&source_plan, "bindings")?, py_item(&original, "bindings")?)
+    if !same_value(member(&source_plan, "bindings")?, member(&original, "bindings")?)
         || previous.fields().package_lock_id != store.current_package_lock(campaign_id)?.lock_id
     {
         return Err(rejected(
@@ -166,25 +169,25 @@ fn preview(
     for row in &rows {
         let content = object(row.content());
         let empty = empty_map();
-        let sequel = object(json_object(py_get_attr(&content, "sequel")?.unwrap_or(&empty))?);
-        let preview = py_get_attr(&sequel, "preview")?.unwrap_or(&empty);
-        if py_get_attr(preview, "source_sha256")?.is_some_and(|value| py_eq(value, &source_sha256)) {
+        let sequel = object(json_object(optional_member(&content, "sequel")?.unwrap_or(&empty))?);
+        let preview = optional_member(&sequel, "preview")?.unwrap_or(&empty);
+        if optional_member(preview, "source_sha256")?.is_some_and(|value| same_value(value, &source_sha256)) {
             return Err(rejected("This exact authored adventure has already been appended"));
         }
     }
-    let party = py_item(&source_plan, "starting_party")?;
+    let party = member(&source_plan, "starting_party")?;
     let (empty, none) = (empty_map(), Json::Null);
-    let old_party = py_get_attr(&original, "starting_party")?.unwrap_or(&empty);
-    let player = py_item(party, "player_character")?;
-    if py_eq(py_item(player, "mode")?, &Json::from("fixed"))
-        && !py_eq(player, py_get_attr(old_party, "player_character")?.unwrap_or(&none))
+    let old_party = optional_member(&original, "starting_party")?.unwrap_or(&empty);
+    let player = member(party, "player_character")?;
+    if member(player, "mode")?.as_str() == Some("fixed")
+        && !same_value(player, optional_member(old_party, "player_character")?.unwrap_or(&none))
     {
         return Err(rejected("This adventure requires a different fixed Player Character"));
     }
     let nothing = empty_list();
-    let old_required = py_get_attr(old_party, "required_companions")?.unwrap_or(&nothing);
-    for item in py_iter(py_item(party, "required_companions")?)? {
-        if !py_contains(&item, old_required)? {
+    let old_required = optional_member(old_party, "required_companions")?.unwrap_or(&nothing);
+    for item in list_items(member(party, "required_companions")?)? {
+        if !holds(&item, old_required)? {
             return Err(rejected("This adventure requires companions not admitted by the current Plan"));
         }
     }
@@ -200,38 +203,38 @@ fn preview(
     let (mut used, mut private_facts) = (HashSet::new(), HashSet::new());
     for row in &rows {
         let content = object(row.content());
-        let old = object(json_object(py_item(&content, "campaign_plan")?)?);
-        for item in py_iter(py_get_attr(&old, "secrets")?.unwrap_or(&nothing))? {
+        let old = object(json_object(member(&content, "campaign_plan")?)?);
+        for item in list_items(optional_member(&old, "secrets")?.unwrap_or(&nothing))? {
             match &item {
                 Json::String(text) => {
                     private_facts.insert(text.clone());
                 }
                 Json::Object(map) if map.contains_key("fact") => {
-                    private_facts.insert(py_str(&map["fact"]));
+                    private_facts.insert(python_text(&map["fact"]));
                 }
                 _ => {}
             }
         }
         for field in ["structure", "objectives", "secrets"] {
-            for item in py_iter(py_get_attr(&old, field)?.unwrap_or(&nothing))? {
+            for item in list_items(optional_member(&old, field)?.unwrap_or(&nothing))? {
                 if item.is_object() {
-                    used.insert(py_str(py_item(&item, "id")?));
+                    used.insert(python_text(member(&item, "id")?));
                 }
             }
         }
-        let old_ending = py_get_attr(&old, "ending")?.unwrap_or(&empty);
-        for item in py_iter(py_get_attr(old_ending, "outcomes")?.unwrap_or(&nothing))? {
-            used.insert(py_str(py_item(&item, "id")?));
+        let old_ending = optional_member(&old, "ending")?.unwrap_or(&empty);
+        for item in list_items(optional_member(old_ending, "outcomes")?.unwrap_or(&nothing))? {
+            used.insert(python_text(member(&item, "id")?));
         }
     }
     if mapping.values().any(|value| value.as_str().is_some_and(|identity| used.contains(identity))) {
         return Err(rejected("Prepared identities still collide; author distinct IDs in Builder"));
     }
     let blank = Json::from("");
-    for item in py_iter(py_get_attr(&source_plan, "secrets")?.unwrap_or(&nothing))? {
+    for item in list_items(optional_member(&source_plan, "secrets")?.unwrap_or(&nothing))? {
         let fact = match &item {
             Json::String(text) => text.clone(),
-            other => py_str(py_get_attr(other, "fact")?.unwrap_or(&blank)),
+            other => python_text(optional_member(other, "fact")?.unwrap_or(&blank)),
         };
         if private_facts.contains(&fact) {
             return Err(rejected(
@@ -260,18 +263,18 @@ fn preview(
     basis.insert("number".into(), Json::from(number));
     let basis = Json::Object(basis);
     let mut acts = Vec::new();
-    let structure = py_iter(py_item(&prepared, "structure")?)?;
+    let structure = list_items(member(&prepared, "structure")?)?;
     for (index, item) in structure.iter().enumerate() {
         let mut earlier = 0usize;
         for row in &rows {
             let content = object(row.content());
             earlier +=
-                py_len(py_item(&object(json_object(py_item(&content, "campaign_plan")?)?), "structure")?)?;
+                py_len(member(&object(json_object(member(&content, "campaign_plan")?)?), "structure")?)?;
         }
         let mut act = JsonMap::new();
-        act.insert("id".into(), py_item(item, "id")?.clone());
+        act.insert("id".into(), member(item, "id")?.clone());
         act.insert("number".into(), Json::from(earlier + index + 1));
-        act.insert("title".into(), py_item(item, "title")?.clone());
+        act.insert("title".into(), member(item, "title")?.clone());
         acts.push(Json::Object(act));
     }
     let participants = snapshot
@@ -308,12 +311,12 @@ fn preview(
     review.insert("ending".into(), ending);
     review.insert(
         "boundaries".into(),
-        Json::Array(py_iter(py_get_attr(&original, "boundaries")?.unwrap_or(&nothing))?),
+        Json::Array(list_items(optional_member(&original, "boundaries")?.unwrap_or(&nothing))?),
     );
     review.insert("source_plan".into(), source_plan.clone());
     review.insert("source_markdown".into(), Json::from(source.plan.readable_markdown.as_str()));
-    review.insert("source_initial_state".into(), py_item(&source_plan, "initial_state")?.clone());
-    review.insert("source_bindings".into(), py_item(&source_plan, "bindings")?.clone());
+    review.insert("source_initial_state".into(), member(&source_plan, "initial_state")?.clone());
+    review.insert("source_bindings".into(), member(&source_plan, "bindings")?.clone());
     review.insert(
         "warning".into(),
         Json::from(
@@ -433,13 +436,13 @@ pub async fn campaign_sequel_context(
             for row in store.campaign_adventures(&campaign_id)? {
                 let content = object(row.content());
                 let empty = empty_map();
-                let sequel = py_get_attr(&content, "sequel")?.unwrap_or(&empty);
+                let sequel = optional_member(&content, "sequel")?.unwrap_or(&empty);
                 let mut reference = JsonMap::new();
                 reference.insert("plan_id".into(), Json::from(row.fields().plan_id.as_str()));
                 reference.insert("content_sha256".into(), Json::from(row.fields().content_sha256.as_str()));
                 reference.insert(
                     "source_id".into(),
-                    py_get_attr(sequel, "source_id")?.cloned().unwrap_or(Json::Null),
+                    optional_member(sequel, "source_id")?.cloned().unwrap_or(Json::Null),
                 );
                 references.push(Json::Object(reference));
             }
@@ -499,8 +502,8 @@ pub async fn append_campaign_sequel(
     let hit_id = plan_id.clone();
     if let Some(hit) = store.call(move |store| store.campaign_plan_hit(&hit_id)).await? {
         let content = object(hit.content());
-        let stored = py_item(&object(json_object(py_item(&content, "sequel")?)?), "request")?.clone();
-        if hit.fields().campaign_id != command.campaign_id || !py_eq(&stored, &request) {
+        let stored = member(&object(json_object(member(&content, "sequel")?)?), "request")?.clone();
+        if hit.fields().campaign_id != command.campaign_id || !same_value(&stored, &request) {
             return Err(coded(
                 "IdempotencyConflict",
                 "Adventure append request was reused with different content",
@@ -529,12 +532,15 @@ pub async fn append_campaign_sequel(
                 &command.session_id,
                 &command.source_id,
             )?);
-            let basis = py_item(&current, "basis")?.clone();
-            let basis_revision = py_item(&basis, "expected_revision")?;
+            let basis = member(&current, "basis")?.clone();
+            let basis_revision = member(&basis, "expected_revision")?;
             let stale =
-                expected_revision.is_none_or(|revision| !py_eq(&Json::from(revision), basis_revision));
+                expected_revision.is_none_or(|revision| !same_value(&Json::from(revision), basis_revision));
             if stale
-                || !py_eq(&Json::from(command.preview_sha256.as_str()), py_item(&current, "preview_sha256")?)
+                || !same_value(
+                    &Json::from(command.preview_sha256.as_str()),
+                    member(&current, "preview_sha256")?,
+                )
             {
                 return Err(coded(
                     "StaleRevision",
@@ -545,7 +551,7 @@ pub async fn append_campaign_sequel(
             let Some(previous) = store.accepted_campaign_plan(&command.campaign_id)? else {
                 return Err(StoreError::Other("AssertionError".into()));
             };
-            let number = match py_item(&basis, "number")? {
+            let number = match member(&basis, "number")? {
                 Json::Number(number) if number.is_i64() => number.as_i64().unwrap_or_default(),
                 other => {
                     return Err(StoreError::Other(format!(
@@ -554,14 +560,16 @@ pub async fn append_campaign_sequel(
                     )))
                 }
             };
-            let source_plan = py_item(&current, "source_plan")?.clone();
+            let source_plan = member(&current, "source_plan")?.clone();
             let (prepared, mapping) = prepare_story(json_object(&source_plan)?, number)?;
             let previous_content = object(previous.content());
-            let previous_story = object(json_object(py_item(&previous_content, "campaign_plan")?)?);
+            let previous_story = object(json_object(member(&previous_content, "campaign_plan")?)?);
             let prepared_view = object(&prepared);
             let nothing = empty_list();
-            let mut boundaries = py_iter(py_get_attr(&previous_story, "boundaries")?.unwrap_or(&nothing))?;
-            boundaries.extend(py_iter(py_get_attr(&prepared_view, "boundaries")?.unwrap_or(&nothing))?);
+            let mut boundaries =
+                list_items(optional_member(&previous_story, "boundaries")?.unwrap_or(&nothing))?;
+            boundaries
+                .extend(list_items(optional_member(&prepared_view, "boundaries")?.unwrap_or(&nothing))?);
             let mut payload = prepared;
             payload.insert("boundaries".into(), Json::Array(sylvia_store::sequel::unique(boundaries)?));
             let mut sequel = JsonMap::new();
@@ -573,7 +581,7 @@ pub async fn append_campaign_sequel(
             sequel.insert("request".into(), request);
             let mut content = JsonMap::new();
             content.insert("campaign_plan".into(), Json::Object(payload));
-            content.insert("campaign_plan_markdown".into(), py_item(&current, "source_markdown")?.clone());
+            content.insert("campaign_plan_markdown".into(), member(&current, "source_markdown")?.clone());
             content.insert("sequel".into(), Json::Object(sequel));
             let content = Json::Object(owned_payload(&Json::Object(content))?);
             let content_sha256 = digest(&content);

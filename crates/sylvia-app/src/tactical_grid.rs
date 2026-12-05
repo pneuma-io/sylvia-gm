@@ -10,6 +10,7 @@
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, Participant};
 use sylvia_domain::error::DomainResult;
+use sylvia_domain::json_read::same_value;
 /// The player-known scene lives with the spatial engine, which the bridge's shot presentation needs.
 pub use sylvia_engine::spatial::player_known::{player_known_spatial_scene, player_known_spatial_value};
 
@@ -235,7 +236,7 @@ fn state_value(state: &JsonMap, namespace: &str, key: &str) -> Json {
 use std::collections::HashSet;
 use sylvia_base::pystr::strip;
 use sylvia_domain::package_library::TACTICAL_UI_DYNAMIC_SELECTIONS;
-use sylvia_domain::pyops::py_eq;
+
 use sylvia_engine::spatial::player_known::{caught, public_display, visible_anchor_ids};
 use sylvia_engine::spatial::{admit_spatial_scene, SpatialEngine, SpatialError};
 
@@ -383,7 +384,7 @@ fn project_preview(value: Option<&Json>, map_revision: &Json) -> JsonMap {
     result.insert("exposure".into(), Json::Null);
     result.insert("crossed_zones".into(), Json::Array(Vec::new()));
     let Some(Json::Object(value)) = value else { return result };
-    if !py_eq(value.get("map_revision").unwrap_or(&Json::Null), map_revision) {
+    if !same_value(value.get("map_revision").unwrap_or(&Json::Null), map_revision) {
         return result;
     }
     if let Some(cost @ Json::Number(number)) = value.get("path_cost") {
@@ -764,7 +765,7 @@ pub fn resolve_tactical_action_parameters(
     let (Some(Json::String(action_id)), Json::Object(selection)) = (action.get("id"), selection) else {
         return Err(TacticalGridError::invalid("Tactical selection is invalid"));
     };
-    if !py_eq(
+    if !same_value(
         selection.get("map_revision").unwrap_or(&Json::Null),
         projection.get("map_revision").unwrap_or(&Json::Null),
     ) {

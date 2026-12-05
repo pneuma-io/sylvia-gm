@@ -135,6 +135,31 @@ pub fn loopback_preset(base_url: &str) -> Result<bool, UrlError> {
     Ok(matches!(endpoint(base_url)?.host.as_deref(), Some("127.0.0.1" | "localhost" | "::1")))
 }
 
+/// Whether a base URL names a model server on this machine or its local network, by its host
+/// as written (#261): `localhost` or a name ending `.localhost`, `.local` (mDNS) or `.lan`; a
+/// loopback, private or link-local IPv4 address; or the IPv6 loopback, a unique-local
+/// (`fc00::/7`) or a link-local (`fe80::/10`) address. A connection failure there suggests
+/// checking that the server is running. Any other host, and a URL that cannot be read, is not
+/// local.
+pub fn local_server(base_url: &str) -> bool {
+    let Some(host) = endpoint(base_url).ok().and_then(|endpoint| endpoint.host) else {
+        return false;
+    };
+    if host == "localhost" || [".localhost", ".local", ".lan"].iter().any(|suffix| host.ends_with(suffix)) {
+        return true;
+    }
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(address)) => {
+            address.is_loopback() || address.is_private() || address.is_link_local()
+        }
+        Ok(std::net::IpAddr::V6(address)) => {
+            let first = address.segments()[0];
+            address.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
+        }
+        Err(_) => false,
+    }
+}
+
 /// Why a base URL cannot be saved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BaseUrlRefusal {
