@@ -36,6 +36,25 @@ fn key_error(key: &str) -> StoreError {
     StoreError::Other(format!("KeyError: '{key}'"))
 }
 
+/// One stored state predicate: a mapping with text `namespace` and `key`, an `equals` value, and
+/// an optional boolean `negated` (absent or `null` is false).
+fn state_predicate(item: &Json) -> StoreResult<StatePredicate> {
+    let item = item
+        .as_object()
+        .ok_or_else(|| StoreError::Other("TypeError: a predicate is not a mapping".into()))?;
+    let field = |key: &str| item.get(key).ok_or_else(|| key_error(key));
+    Ok(StatePredicate {
+        namespace: json_string(field("namespace")?)?,
+        key: json_string(field("key")?)?,
+        equals: field("equals")?.clone(),
+        negated: match item.get("negated") {
+            None | Some(Json::Null) => false,
+            Some(Json::Bool(negated)) => *negated,
+            Some(_) => return Err(StoreError::Other("A stored predicate's negated is not a boolean".into())),
+        },
+    })
+}
+
 /// `sqlite_packages.declared_tool(connection, identity)`.
 pub(crate) fn declared_tool(
     connection: &Connection,
@@ -53,27 +72,7 @@ pub(crate) fn declared_tool(
     let Json::Array(predicates) = predicates else {
         return Err(StoreError::Other("TypeError: state predicates are not a list".into()));
     };
-    let state_predicates = predicates
-        .iter()
-        .map(|item| {
-            let item = item
-                .as_object()
-                .ok_or_else(|| StoreError::Other("TypeError: a predicate is not a mapping".into()))?;
-            let field = |key: &str| item.get(key).ok_or_else(|| key_error(key));
-            Ok(StatePredicate {
-                namespace: json_string(field("namespace")?)?,
-                key: json_string(field("key")?)?,
-                equals: field("equals")?.clone(),
-                negated: match item.get("negated") {
-                    None | Some(Json::Null) => false,
-                    Some(Json::Bool(negated)) => *negated,
-                    Some(_) => {
-                        return Err(StoreError::Other("A stored predicate's negated is not a boolean".into()))
-                    }
-                },
-            })
-        })
-        .collect::<StoreResult<_>>()?;
+    let state_predicates = predicates.iter().map(state_predicate).collect::<StoreResult<_>>()?;
     let strings = |column: &str| -> StoreResult<Vec<String>> {
         match parse_canonical(&row.text(column)?)? {
             Json::Array(items) => items.iter().map(json_string).collect(),
@@ -240,4 +239,29 @@ fn catalog_basis_on(connection: &Connection, campaign_id: &str) -> StoreResult<C
         state,
         declarations,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_predicates_negated_must_be_a_boolean() {
+        let predicate =
+            |negated: Json| json!({"namespace": "srd", "key": "hp", "equals": 0, "negated": negated});
+        assert!(!state_predicate(&json!({"namespace": "srd", "key": "hp", "equals": 0})).unwrap().negated);
+        assert!(!state_predicate(&predicate(Json::Null)).unwrap().negated);
+        assert!(state_predicate(&predicate(json!(true))).unwrap().negated);
+        assert!(!state_predicate(&predicate(json!(false))).unwrap().negated);
+        // Python's `bool()` took any truthy value (VS6); another type is a damaged record.
+        for value in [json!(1), json!("yes"), json!([true]), json!({"x": 1})] {
+            assert!(
+                matches!(state_predicate(&predicate(value.clone())), Err(StoreError::Other(_))),
+                "{value}"
+            );
+        }
+        // Namespaces and keys are text (VS4).
+        assert!(state_predicate(&json!({"namespace": 5, "key": "hp", "equals": 0})).is_err());
+    }
 }

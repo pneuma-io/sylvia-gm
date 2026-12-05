@@ -300,7 +300,7 @@ pub async fn handle_chatgpt_connection(ctx: &DispatchContext, params: &JsonMap) 
         }
         Err(ChatGPTSettingsError::Config(failure)) => return Err(config_error(failure)),
     };
-    let refreshed = result.get("saved_models_refreshed").is_some_and(sylvia_provider::pyobj::truthy);
+    let refreshed = crate::commands::params::flag(result.get("saved_models_refreshed"));
     if adding || refreshed {
         if let Some(resolver) = resolver {
             resolver.reload().await?;

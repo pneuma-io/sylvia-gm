@@ -12,7 +12,6 @@ use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::PlatformSeal;
 use sylvia_provider::config::provider_settings::ConfigSources;
 use sylvia_provider::config::{data_from_json, default_config_path, ConfigFailure};
-use sylvia_provider::pyobj::py_str;
 use sylvia_provider::reasoning::{reasoning_values, select_reasoning, suggested_from_data, Advertised};
 use sylvia_provider::speed::{select_speed, speed_options, AdvertisedTiers};
 use sylvia_provider::types::{transport, ModelInfo};
@@ -119,24 +118,33 @@ pub fn catalog_model_info(
         Some(Json::String(name)) if TRANSPORTS.contains(&name.as_str()) => name.clone(),
         Some(_) => return Err(value_error("Configured model transport is unsupported")),
     };
-    let text_or = |key: &str, fallback: &str| choice.get(key).map_or_else(|| fallback.to_owned(), py_str);
+    // A listed text field: absent or null is the fallback. A number (a hand-edited
+    // `config.yaml` can say `model_name: 7`) is its digits; a boolean, list or mapping is refused.
+    let text_or = |key: &str, fallback: &str| -> CodedResult<String> {
+        match choice.get(key) {
+            None | Some(Json::Null) => Ok(fallback.to_owned()),
+            Some(Json::String(text)) => Ok(text.clone()),
+            Some(Json::Number(number)) => Ok(number.to_string()),
+            Some(_) => Err(value_error(format!("Configured model {key} must be text"))),
+        }
+    };
     let mut model = ModelInfo::new(
         model_id,
-        text_or("model_name", model_id),
-        text_or("provider_name", ""),
+        text_or("model_name", model_id)?,
+        text_or("provider_name", "")?,
         provider_id,
         "unknown",
     );
     model.supported_reasoning_efforts = supported;
     model.default_reasoning_effort = suggested;
     model.reasoning_control = choice.get("reasoning_control").and_then(Json::as_str).map(str::to_owned);
-    model.reasoning_source = text_or("reasoning_source", "unknown");
+    model.reasoning_source = text_or("reasoning_source", "unknown")?;
     let speeds = field("speed_options")?;
     model.speed_options = speed_options(&AdvertisedTiers::from_data(speeds.as_ref()))
         .map_err(value_error)?
         .filter(|tiers| !tiers.is_empty());
     model.speed_control = choice.get("speed_control").and_then(Json::as_str).map(str::to_owned);
-    model.speed_source = text_or("speed_source", "unknown");
+    model.speed_source = text_or("speed_source", "unknown")?;
     model.transport = wire;
     Ok(Some(model.post_init()))
 }

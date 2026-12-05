@@ -14,7 +14,6 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::closure_sha256;
-use sylvia_domain::pyops::py_truthy;
 use sylvia_domain::ruleset_tests::{parse_ruleset_tests, RULESET_TESTS_PATH};
 
 /// `args.archive.stat().st_size > 128 * 1024 * 1024`.
@@ -153,7 +152,7 @@ pub async fn run_archive(archive: &[u8], root: &Path) -> Result<JsonMap, Raised>
     let required_rejections: BTreeSet<String> = primary
         .tools
         .iter()
-        .filter(|tool| tool.input_schema.get("properties").is_some_and(py_truthy))
+        .filter(|tool| matches!(tool.input_schema.get("properties"), Some(Json::Object(properties)) if !properties.is_empty()))
         .map(|tool| tool.name.clone())
         .collect();
     let Some(runtime_file) = admitted.files.iter().find(|item| {
@@ -187,7 +186,7 @@ pub async fn run_archive(archive: &[u8], root: &Path) -> Result<JsonMap, Raised>
     );
     let all_passed = results.iter().all(|item| item.get("status").and_then(Json::as_str) == Some("passed"));
     let mut status = if all_passed { "passed" } else { "failed" };
-    if status == "passed" && COVERAGE_GAPS.iter().any(|key| coverage.get(*key).is_some_and(py_truthy)) {
+    if status == "passed" && COVERAGE_GAPS.iter().any(|key| coverage_gap(coverage.get(*key))) {
         status = "incomplete_coverage";
     }
     let mut reply = JsonMap::new();
@@ -199,6 +198,15 @@ pub async fn run_archive(archive: &[u8], root: &Path) -> Result<JsonMap, Raised>
 }
 
 /// `argparse`'s refusal: the usage and the message on stderr, exit 2.
+/// Whether a coverage report lists a gap under one key: `true`, or a non-empty list.
+fn coverage_gap(value: Option<&Json>) -> bool {
+    match value {
+        Some(Json::Bool(gap)) => *gap,
+        Some(Json::Array(items)) => !items.is_empty(),
+        _ => false,
+    }
+}
+
 fn usage_error(message: &str) -> i32 {
     eprintln!(
         "usage: sylvia-gm-owner [-h] --archive ARCHIVE --result RESULT\nsylvia-gm-owner: error: {message}"
@@ -274,4 +282,21 @@ pub fn main(arguments: &[OsString]) -> i32 {
         return 1;
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_coverage_gap_is_true_or_a_non_empty_list() {
+        assert!(coverage_gap(Some(&json!(true))));
+        assert!(coverage_gap(Some(&json!(["move"]))));
+        // Python's `bool()` also counted `1`, `"x"` and `{"a": 1}` (#628, VO4).
+        for value in [json!(false), json!([]), json!(null), json!(1), json!("x"), json!({"a": 1})] {
+            assert!(!coverage_gap(Some(&value)), "{value}");
+        }
+        assert!(!coverage_gap(None));
+    }
 }

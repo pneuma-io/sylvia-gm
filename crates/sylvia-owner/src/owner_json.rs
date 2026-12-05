@@ -25,10 +25,23 @@ fn get(value: &JsonMap, key: &str) -> Json {
     value.get(key).cloned().unwrap_or(Json::Null)
 }
 
-/// `iter(value)` as Python iterates a JSON value: a list's items, a string's characters, a
-/// mapping's keys; anything else is a `TypeError`.
+/// The items of a stored list; anything else is a damaged record (the owner's internal fault).
 fn iterate(value: &Json) -> CodedResult<Vec<Json>> {
-    sylvia_domain::pyops::py_iter(value).map_err(|error| internal("TypeError", error.message().to_owned()))
+    match value {
+        Json::Array(items) => Ok(items.clone()),
+        other => Err(internal("TypeError", format!("a stored {} is not a list", json_kind(other)))),
+    }
+}
+
+fn json_kind(value: &Json) -> &'static str {
+    match value {
+        Json::Null => "null",
+        Json::Bool(_) => "boolean",
+        Json::Number(_) => "number",
+        Json::String(_) => "string",
+        Json::Array(_) => "array",
+        Json::Object(_) => "object",
+    }
 }
 
 /// `{**mapping, key: value}`: an existing key keeps its place; a new one is appended.

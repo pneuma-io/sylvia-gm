@@ -99,3 +99,24 @@ pub(crate) fn optional_nonnegative_int(params: &JsonMap, key: &str) -> CodedResu
         Some(_) => crate::commands::params::required_nonnegative_int(params, key).map(Some),
     }
 }
+
+/// A flag in a reply or a stored record: only `true` is set. Python's `bool()` also counted any
+/// other truthy value (`1`, `"yes"`, a non-empty list); those are no longer a flag (#628, VO4).
+pub(crate) fn flag(value: Option<&Json>) -> bool {
+    value == Some(&Json::Bool(true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn only_true_is_a_flag() {
+        assert!(flag(Some(&json!(true))));
+        for value in [json!(false), json!(null), json!(1), json!("yes"), json!([true]), json!({"x": 1})] {
+            assert!(!flag(Some(&value)), "{value}");
+        }
+        assert!(!flag(None));
+    }
+}
