@@ -20,6 +20,7 @@ use super::character_tools::{
     reuse_character_copy_tool, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
 };
 use super::content_definition::content_definition_tool;
+use super::context::definition;
 use super::evidence::{builder_tool_evidence, tool_call_details};
 use super::history::{builder_native_request, provider_history};
 use super::mode::AgentMode;
@@ -45,35 +46,14 @@ use crate::working_context::{history_tool, CheckpointBridge, WorkingContextOptio
 use indexmap::IndexMap;
 use std::future::Future;
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::task::Poll;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{pyjson, CodedError, CodedResult, Json, JsonMap};
+use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus, BUILDER_SKILLS};
 use sylvia_provider::Provider;
-
-/// `builder_tool_specs.json`'s `constant` definitions, read once.
-fn specs() -> &'static JsonMap {
-    static SPECS: OnceLock<JsonMap> = OnceLock::new();
-    SPECS.get_or_init(|| match pyjson::loads(include_str!("builder_tool_specs.json")) {
-        Ok(Json::Object(mut specs)) => match specs.shift_remove("constant") {
-            Some(Json::Object(constant)) => constant,
-            _ => panic!("builder_tool_specs.json has no constant definitions"),
-        },
-        _ => panic!("builder_tool_specs.json is exported JSON"),
-    })
-}
-
-fn definition(name: &str) -> &'static Json {
-    specs().get(name).unwrap_or_else(|| panic!("no exported definition for {name}"))
-}
-
-/// A Builder tool's exported definition (`builder_tool_specs.json`), for the modules that port
-/// its handler.
-pub(crate) fn exported_definition(name: &str) -> &'static Json {
-    definition(name)
-}
 
 /// A tool whose handler a later PR ports: its exact definition, and `rust_port_pending`.
 fn pending_tool(definition: &Json) -> CodedResult<ToolSpec> {
@@ -804,6 +784,11 @@ pub async fn persist_builder_turn(
     Ok(appended)
 }
 
+/// What the provider recomputes from the loop's history at its start
+/// (`reference_reader(owner, provider_input.history)`).
+pub type HistoryReferences =
+    Arc<dyn Fn(&SessionContext, &mut BuilderTurn) -> Result<(), DomainError> + Send + Sync>;
+
 /// The Builder as a session provider: `builder_provider(provider_input)` in the submit handler,
 /// one `stream_builder_turn` over the loop's history and control, its result kept for persist.
 pub struct BuilderSessionProvider {
@@ -814,7 +799,7 @@ pub struct BuilderSessionProvider {
     pub result: Arc<std::sync::Mutex<Option<BuilderTurnResult>>>,
     /// The turn's arguments read from the loop's history when the provider starts
     /// (`reference_reader(owner, provider_input.history)`), if any.
-    pub prepare: Option<super::submit::HistoryReferences>,
+    pub prepare: Option<HistoryReferences>,
 }
 
 impl crate::session_loop::provider::SessionProvider for BuilderSessionProvider {
@@ -826,7 +811,7 @@ impl crate::session_loop::provider::SessionProvider for BuilderSessionProvider {
         Box::pin(async move {
             let mut turn = self.turn.clone();
             if let Some(prepare) = &self.prepare {
-                prepare(&input.history, &mut turn).map_err(super::submit::domain_coded)?;
+                prepare(&input.history, &mut turn).map_err(super::context::domain_coded)?;
             }
             let result = stream_builder_turn(
                 Arc::clone(&self.provider),

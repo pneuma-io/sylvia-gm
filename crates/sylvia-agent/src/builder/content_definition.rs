@@ -187,7 +187,7 @@ pub fn content_definition_tool(
         ])))
     });
     ToolSpec::from_openai_schema(
-        super::turn::exported_definition("get_content_definition"),
+        super::context::exported_definition("get_content_definition"),
         handler,
         &[ToolsetName::BUILDER_TOOLS],
     )

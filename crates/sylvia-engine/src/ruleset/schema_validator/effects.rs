@@ -1,0 +1,269 @@
+//! Effects and conditions: each effect of a tool or procedure, a request for a choice, and the
+//! procedures.
+
+use crate::pyerror::PyResult;
+use crate::ruleset::pydata::{contains, has_keys, keys_equal, keys_except, repr, sorted, to_str, truthy};
+use sylvia_base::pyyaml::Data;
+
+use super::common::*;
+use super::spatial::{validate_spatial_mutation_effect, validate_spatial_query_effect};
+
+/// `_validate_effects(tool_name, effects)`: each effect, recursively.
+pub fn validate_effects(tool_name: &str, effects: &[Data]) -> PyResult<Errors> {
+    let mut errors = Errors::new();
+    for (i, effect) in effects.iter().enumerate() {
+        let Data::Dict(_) = effect else {
+            errors.push(format!("Tool '{tool_name}': effect {i} must be a mapping"));
+            continue;
+        };
+        errors.extend(validate_single_effect(tool_name, effect, &format!("effect {i}"))?);
+    }
+    Ok(errors)
+}
+
+/// `_validate_single_effect(tool_name, effect, path)`.
+fn validate_single_effect(tool_name: &str, effect: &Data, path: &str) -> PyResult<Errors> {
+    let mut errors = Errors::new();
+    let Data::Dict(effect_pairs) = effect else { unreachable!("callers pass dicts") };
+    let condition = effect.get_str("condition");
+    let condition_text = text(condition);
+    let mut handler_keys: Vec<String> = effect_pairs
+        .iter()
+        .filter(|(key, _)| is_effect_key(key))
+        .filter_map(|(key, _)| text(Some(key)).map(str::to_owned))
+        .collect();
+    let flat_conditional = condition_text.is_some()
+        && (contains(effect_pairs, "on_true") || contains(effect_pairs, "on_false"))
+        && handler_keys.iter().all(|key| key == "condition");
+    let body: Option<Data> = if flat_conditional {
+        handler_keys = vec!["condition".into()];
+        Some(Data::Dict(vec![
+            (Data::Str("condition".into()), condition.cloned().expect("text condition")),
+            (
+                Data::Str("on_true".into()),
+                effect.get_str("on_true").cloned().unwrap_or(Data::List(Vec::new())),
+            ),
+            (
+                Data::Str("on_false".into()),
+                effect.get_str("on_false").cloned().unwrap_or(Data::List(Vec::new())),
+            ),
+        ]))
+    } else {
+        if condition_text.is_some() {
+            handler_keys.retain(|key| key != "condition");
+        }
+        (handler_keys.len() == 1).then(|| effect.get_str(&handler_keys[0]).cloned().expect("handler present"))
+    };
+    if handler_keys.len() != 1 {
+        let mut found = handler_keys.clone();
+        found.sort_unstable();
+        let listed = repr(&Data::List(found.into_iter().map(Data::Str).collect()));
+        errors.push(format!(
+            "Tool '{tool_name}': {path} must contain exactly one effect handler; found {listed}"
+        ));
+        return Ok(errors);
+    }
+    let handler = handler_keys[0].as_str();
+    if let Some(expression) = condition_text {
+        if let Some(error) = expression_error(expression) {
+            errors.push(format!("Tool '{tool_name}': {path} condition invalid expression: {error}"));
+        }
+    }
+    if handler == "call" {
+        if let Some(exports) = effect.get_str("export_context").filter(|v| !matches!(v, Data::None)) {
+            if !matches!(exports, Data::Str(star) if star == "*") {
+                match exports {
+                    Data::Dict(export_pairs) => {
+                        let private = |value: &Data| text(Some(value)).is_some_and(|t| t.starts_with('_'));
+                        if export_pairs
+                            .iter()
+                            .any(|(destination, source)| !private(destination) || !private(source))
+                        {
+                            errors.push(format!(
+                                "Tool '{tool_name}': {path} context exports require private variable names"
+                            ));
+                        }
+                    }
+                    _ => errors
+                        .push(format!("Tool '{tool_name}': {path} context exports must be an object or '*'")),
+                }
+            }
+        }
+    }
+    for branch in BRANCHES {
+        if let Some(Data::List(nested)) = effect.get_str(branch).or(Some(&Data::List(Vec::new()))) {
+            errors.extend(validate_effects(tool_name, nested)?);
+        }
+    }
+    let body = body.expect("one handler");
+    if handler == "shot_effect" && !matches!(body, Data::Dict(_)) {
+        errors.push(format!("Tool '{tool_name}': {path} shot_effect must be an object"));
+    }
+    if let Data::Dict(body_pairs) = &body {
+        match handler {
+            "request_choice" => {
+                errors.extend(validate_request_choice_effect(tool_name, effect, &body, path)?)
+            }
+            "spatial_query" => errors.extend(validate_spatial_query_effect(tool_name, effect, &body, path)?),
+            "spatial_mutation" => {
+                errors.extend(validate_spatial_mutation_effect(tool_name, effect, &body, path)?)
+            }
+            "shot_effect" => {
+                let required = [
+                    "scene",
+                    "snapshot",
+                    "source_id",
+                    "target_id",
+                    "origin",
+                    "destination",
+                    "delay_ms",
+                    "miss",
+                    "contacts",
+                ];
+                let mut allowed = required.to_vec();
+                allowed.extend(["style", "target_kind"]);
+                if !keys_except(effect_pairs, &["shot_effect", "condition"]).is_empty()
+                    || !has_keys(body_pairs, &required)
+                    || !keys_except(body_pairs, &allowed).is_empty()
+                    || !text(body.get_str("scene")).is_some_and(|scene| scene.starts_with("state."))
+                {
+                    errors.push(format!("Tool '{tool_name}': {path} invalid shot_effect declaration"));
+                }
+            }
+            _ => {}
+        }
+        for branch in BRANCHES {
+            // `nested is not effect.get(branch)`: the flat form's body holds the effect's own
+            // `on_true`/`on_false` lists, which Python skips here by identity. `Data` has no
+            // identity, so a YAML alias between a handler body and its effect is not skipped
+            // (`differences.md` row 24).
+            if flat_conditional && matches!(branch, "on_true" | "on_false") && contains(effect_pairs, branch)
+            {
+                continue;
+            }
+            if let Some(Data::List(nested)) = body.get_str(branch).or(Some(&Data::List(Vec::new()))) {
+                errors.extend(validate_effects(tool_name, nested)?);
+            }
+        }
+    }
+    Ok(errors)
+}
+
+/// `_validate_request_choice_effect(...)`.
+fn validate_request_choice_effect(
+    tool_name: &str,
+    effect: &Data,
+    body: &Data,
+    path: &str,
+) -> PyResult<Errors> {
+    let mut errors = Errors::new();
+    let Data::Dict(body_pairs) = body else { unreachable!() };
+    let unknown = keys_except(body_pairs, &["choice_id", "prompt", "options"]);
+    if !unknown.is_empty() {
+        errors.push(format!(
+            "Tool '{tool_name}': {path} request_choice contains unknown field '{}'",
+            to_str(&sorted(&unknown)?[0])
+        ));
+    }
+    if !text(body.get_str("choice_id")).is_some_and(is_choice_identity) {
+        errors.push(format!("Tool '{tool_name}': {path} choice_id is invalid"));
+    }
+    if !text(body.get_str("prompt")).is_some_and(|prompt| !prompt.is_empty() && prompt.len() <= 4096) {
+        errors.push(format!("Tool '{tool_name}': {path} choice prompt is invalid"));
+    }
+    if !text(effect.get_str("store_as")).is_some_and(|store| store.starts_with('_')) {
+        errors.push(format!("Tool '{tool_name}': {path} request_choice requires private store_as"));
+    }
+    let options = body.get_str("options");
+    if text(options).is_some_and(is_private_identifier) {
+        return Ok(errors);
+    }
+    let Some(Data::List(options)) =
+        options.filter(|o| matches!(o, Data::List(items) if (2..=16).contains(&items.len())))
+    else {
+        errors.push(format!("Tool '{tool_name}': {path} choice options must contain 2 to 16 items"));
+        return Ok(errors);
+    };
+    let mut option_ids: Vec<String> = Vec::new();
+    for (index, option) in options.iter().enumerate() {
+        let shape_ok = matches!(option, Data::Dict(pairs) if keys_equal(pairs, &["id", "label"]));
+        if !shape_ok {
+            errors.push(format!("Tool '{tool_name}': {path} option {index} is invalid"));
+            continue;
+        }
+        match text(option.get_str("id")) {
+            Some(id) if is_choice_identity(id) && !option_ids.iter().any(|known| known == id) => {
+                option_ids.push(id.to_owned())
+            }
+            _ => errors.push(format!("Tool '{tool_name}': {path} option {index} identity is invalid")),
+        }
+        if !text(option.get_str("label")).is_some_and(|label| !label.is_empty() && label.len() <= 1024) {
+            errors.push(format!("Tool '{tool_name}': {path} option {index} label is invalid"));
+        }
+    }
+    Ok(errors)
+}
+
+// ── Procedures ─────────────────────────────────────────────────────────────────
+
+/// `_validate_procedures(procedures, all_tool_names)`.
+pub(super) fn validate_procedures(procedures: &[(Data, Data)], all_tool_names: &[Data]) -> PyResult<Errors> {
+    let mut errors = Errors::new();
+    let triggers: Vec<Data> = VALID_TRIGGERS.iter().map(|name| Data::Str((*name).to_owned())).collect();
+    for (proc_name, proc_def) in procedures {
+        let name = to_str(proc_name);
+        let Data::Dict(_) = proc_def else {
+            errors.push(format!("Procedure '{name}': must be a mapping"));
+            continue;
+        };
+        let trigger = proc_def.get_str("trigger").cloned().unwrap_or(Data::None);
+        if !truthy(&trigger) {
+            errors.push(format!("Procedure '{name}': missing 'trigger'"));
+        } else if !text(Some(&trigger)).is_some_and(is_trigger_name) {
+            let target = Data::Str(to_str(&trigger));
+            let hint =
+                suggest(&target, &triggers)?.map_or(String::new(), |near| format!(" Did you mean '{near}'?"));
+            errors.push(format!(
+                "Procedure '{name}': unknown trigger '{}'.{hint} Triggers must use neutral on_* snake_case identity.",
+                to_str(&trigger)
+            ));
+        }
+        if let Some(Data::Str(condition)) = proc_def.get_str("condition") {
+            if let Some(error) = expression_error(condition) {
+                errors
+                    .push(format!("Procedure '{name}': invalid condition expression '{condition}': {error}"));
+            }
+        }
+        if let Some(Data::List(steps)) = proc_def.get_str("steps").or(Some(&Data::List(Vec::new()))) {
+            for (index, step) in steps.iter().enumerate() {
+                if !matches!(step, Data::Dict(_)) {
+                    continue;
+                }
+                let mut found = Vec::new();
+                iter_effects(&Data::List(vec![step.clone()]), &mut found);
+                let spatial = found.iter().any(|effect| {
+                    ["spatial_query", "spatial_mutation", "shot_effect"]
+                        .iter()
+                        .any(|key| effect.get_str(key).is_some())
+                });
+                if spatial {
+                    errors.extend(validate_single_effect(
+                        &format!("procedure {name}"),
+                        step,
+                        &format!("step {index}"),
+                    )?);
+                }
+                if let Some(call @ Data::Str(call_name)) = step.get_str("call") {
+                    if truthy(call)
+                        && !all_tool_names.iter().any(|known| sylvia_base::pyyaml::data_key_eq(known, call))
+                    {
+                        let hint = suggest(call, all_tool_names)?
+                            .map_or(String::new(), |near| format!(" Did you mean '{near}'?"));
+                        errors.push(format!("Procedure '{name}': calls undefined tool '{call_name}'.{hint}"));
+                    }
+                }
+            }
+        }
+    }
+    Ok(errors)
+}

@@ -3,7 +3,7 @@
 //! mechanic's receipt (`_mechanics_narration_facts`) and the public result of a participant's
 //! isolated action (`_public_action_result`).
 
-use super::reads::TurnOwner;
+use crate::owner_port::TurnOwner;
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use sylvia_base::{CodedError, CodedResult, JsonMap};

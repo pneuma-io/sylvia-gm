@@ -7,7 +7,7 @@
 //! The store halves are `sylvia_store::plan_handoff`, with `StoreHandle::record_builder_evidence`.
 
 use super::campaign_creation::complete_campaign_construction;
-use super::guided::{model_guidance_for_lock, rejected, validate_required_plan_state, FinalizeConstruction};
+use super::common::{model_guidance_for_lock, rejected, validate_required_plan_state, FinalizeConstruction};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -124,7 +124,7 @@ pub async fn admit_campaign_plan(store: &StoreHandle, admit: &AdmitPlan<'_>) -> 
     let plan_id = admit.plan_id.to_owned();
     if let Some(existing) = store.call(move |store| store.campaign_plan_hit(&plan_id)).await? {
         if existing.fields().payload_sha256 != payload_sha256 {
-            return Err(super::guided::coded(
+            return Err(super::common::coded(
                 "IdempotencyConflict",
                 "Campaign Plan identity payload does not match",
             ));
@@ -227,7 +227,7 @@ pub async fn handoff_builder_to_dm(
     let payload_sha256 = builder_dm_handoff_payload_sha256(&request);
     if let Some(existing) = existing {
         if existing.fields().payload_sha256 != payload_sha256 {
-            return Err(super::guided::coded(
+            return Err(super::common::coded(
                 "IdempotencyConflict",
                 "Builder-to-DM handoff identity payload does not match",
             ));

@@ -13,6 +13,7 @@ use super::state::ProviderTurnState;
 use crate::argument_contracts::{
     argument_contract, read_tool_arguments, selected_schema, unwrap_arguments, ContractTool, CONTRACT_KEY,
 };
+use crate::owner_port::AuthorityRefusal;
 use crate::provider_session::campaign_file::{
     campaign_file_arguments_establish_changes, campaign_file_empty_collection_paths,
     unsupported_response_speaker_ids, validated_raw_response_blocks,
@@ -20,7 +21,6 @@ use crate::provider_session::campaign_file::{
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::tools::{model_tool_schema, CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT};
 use crate::session_loop::SessionProviderInput;
-use crate::stateless_mcp::AuthorityRefusal;
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_app::ruleless_play::{has_no_ruleset, mechanics_in_response, ruleless_mechanics_rejection};

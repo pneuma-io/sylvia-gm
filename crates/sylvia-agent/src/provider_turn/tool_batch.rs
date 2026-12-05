@@ -22,6 +22,7 @@ use super::tool_checks::{
 use super::{TurnEvents, TurnResult};
 use crate::argument_contracts::ARGUMENTS_TOOL_NAME;
 use crate::native_continuation::attach_chat_metadata;
+use crate::owner_port::AuthorityFailure;
 use crate::provider_session::arguments::{
     derive_mechanics_parameters, missing_required_arguments, normalize_state_references, DerivationError,
 };
@@ -42,7 +43,7 @@ use crate::provider_turn::decisions::{
 };
 use crate::provider_turn::round::current_combat_state;
 use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProviderInput};
-use crate::stateless_mcp::{call_action_sequence_tool, safe_error, AuthorityFailure};
+use crate::stateless_mcp::{call_action_sequence_tool, safe_error};
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};

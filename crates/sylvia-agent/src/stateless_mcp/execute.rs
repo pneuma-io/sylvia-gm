@@ -22,8 +22,9 @@
 //! exception groups, an internal fault ([`super::listing::listing_refusal`]'s shape).
 
 use super::listing::{self, castable_spell_ids, listing_refusal, wire_input_schema};
-use super::{safe_error, AuthorityFailure, AuthorityRefusal, ModelMechanicsTool};
-use crate::provider_session::reads::TurnOwner;
+use super::{safe_error, ModelMechanicsTool};
+use crate::owner_port::TurnOwner;
+use crate::owner_port::{AuthorityFailure, AuthorityRefusal};
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
 use sylvia_app::authority::actions::ActionExecution;

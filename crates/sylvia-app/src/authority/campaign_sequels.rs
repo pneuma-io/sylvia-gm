@@ -27,7 +27,7 @@ use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 fn rejected(message: &str) -> StoreError {
-    super::guided::rejected(message, "command_rejected")
+    super::common::rejected(message, "command_rejected")
 }
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
@@ -126,7 +126,7 @@ fn preview(
         return Err(rejected("This ending does not support later adventures with this party"));
     }
     if store.pending_mechanics_action(campaign_id)?.is_some() {
-        return Err(super::guided::rejected(
+        return Err(super::common::rejected(
             "Campaign is awaiting a mechanics choice",
             "mechanics_choice_pending",
         ));

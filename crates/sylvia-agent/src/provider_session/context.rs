@@ -3,9 +3,9 @@
 //! `_campaign_context_messages`, `_opening_footing_payload`, `_participant_prompt_payloads`, and
 //! the module helpers they use).
 
-use super::reads::{OpeningReads, TurnOwner};
 use super::tagged::{Tagged, ACTIVE_RECORDS_KEY};
 use crate::campaign_memory::{self, RankReferences};
+use crate::owner_port::{OpeningReads, TurnOwner};
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use std::sync::Arc;

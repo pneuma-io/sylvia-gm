@@ -10,10 +10,11 @@ use super::context::ProviderSessionAdapter;
 use super::request::{contains_serialized_tool_call, release_provider_idle_soon};
 use super::tagged::Tagged;
 use super::texts::player_turn_text;
+use crate::owner_port::NarrationStream;
 use crate::provider_turn::turn::turn_events;
 use crate::provider_turn::{TurnEvents, TurnFailure, TurnResult};
 use crate::session_loop::campaign::resolve_retry_basis_message;
-use crate::session_loop::campaign::{NarrationStream, RetryNarrator};
+use crate::session_loop::campaign::RetryNarrator;
 use crate::session_loop::{
     ProviderControl, ProviderEvent, SessionEvents, SessionFailure, SessionProvider, SessionProviderError,
     SessionProviderInput,

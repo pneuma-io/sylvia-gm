@@ -12,7 +12,7 @@
 //! their own fields.
 
 use super::actions::ActionError;
-use super::guided::rejected;
+use super::common::rejected;
 use crate::bundled_packages::BundledPackages;
 use crate::interview_content::ARCHIVED_RULESET_IDS;
 use crate::package_runtime::{

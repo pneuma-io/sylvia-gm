@@ -24,7 +24,8 @@
 //! `generate_listing_texts.py`; only the request-dependent parts are filled here.
 
 use super::ModelMechanicsTool;
-use crate::provider_session::reads::TurnOwner;
+pub use crate::owner_port::CatalogEntry;
+use crate::owner_port::TurnOwner;
 use crate::tool_exposure::{
     exposure_spell_ids, scoped_spell_choices, ExposureContext, EXPOSURE_KEY, SPELL_SCOPE_KEY,
 };
@@ -32,7 +33,7 @@ use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use sylvia_base::{CodedError, CodedResult, JsonMap};
-use sylvia_domain::authority::{CampaignDisplaySnapshot, ModelToolBehavior, TurnStatus};
+use sylvia_domain::authority::{CampaignDisplaySnapshot, TurnStatus};
 use sylvia_domain::pyops::{py_str, py_truthy};
 use sylvia_provider::factory::PORT_PENDING;
 
@@ -44,19 +45,6 @@ pub const REFERENCE_TOOL_NAME: &str = "read_campaign_reference";
 pub const CAMPAIGN_FILE_UPDATE_TOOL_NAME: &str = "update_campaign_file";
 /// `_REFERENCE_PACKAGE_ID`: the application's own tools' package.
 pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
-
-/// One tool of `AuthorityOwner.catalog(campaign_id)`: the `CatalogTool` fields the listing reads.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CatalogEntry {
-    pub package_id: String,
-    pub package_version: String,
-    pub package_sha256: String,
-    pub name: String,
-    pub capability: String,
-    pub input_schema: JsonMap,
-    pub description: String,
-    pub model_behavior: ModelToolBehavior,
-}
 
 /// `listing_texts.json`.
 fn texts() -> &'static Json {

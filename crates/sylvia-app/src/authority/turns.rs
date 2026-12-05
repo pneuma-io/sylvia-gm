@@ -25,10 +25,10 @@ pub async fn open_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) ->
     let _operation = store.operation()?;
     validate_authority_identity(campaign_id, "Campaign identity", false)?;
     validate_authority_identity(turn_id, "TURN identity", false)?;
-    let _work = super::guided::campaign_work(store, campaign_id).await?;
+    let _work = super::common::campaign_work(store, campaign_id).await?;
     let owned = campaign_id.to_owned();
     if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
-        return Err(super::guided::rejected(
+        return Err(super::common::rejected(
             "Campaign is awaiting a mechanics choice",
             "mechanics_choice_pending",
         ));
@@ -54,7 +54,7 @@ pub async fn create_agent_session(
     selected_skill: Option<&str>,
 ) -> StoreResult<SessionRecord> {
     let _operation = store.operation()?;
-    let _work = super::guided::campaign_work(store, campaign_id).await?;
+    let _work = super::common::campaign_work(store, campaign_id).await?;
     // `session_id or f"session-{uuid.uuid4().hex}"`: an empty identity is generated too.
     let session_id = match session_id.filter(|identity| !identity.is_empty()) {
         Some(identity) => identity.to_owned(),
@@ -79,7 +79,7 @@ pub async fn create_agent_session(
 /// `complete_turn`.
 pub async fn complete_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
     let _operation = store.operation()?;
-    let _work = super::guided::campaign_work(store, campaign_id).await?;
+    let _work = super::common::campaign_work(store, campaign_id).await?;
     let (campaign_id, turn_id) = (campaign_id.to_owned(), turn_id.to_owned());
     store.call(move |store| store.complete_turn(&campaign_id, &turn_id)).await
 }

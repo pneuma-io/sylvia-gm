@@ -11,7 +11,7 @@
 //! catching the `TypeError` or `ValueError` a malformed one raises. Here they arrive as checked
 //! domain values, so only the identity and session checks can fail at that point.
 
-use super::guided::{
+use super::common::{
     campaign_work, coded, operation_payload, package_lock_payload, rejected, validate_campaign_inputs,
 };
 use sylvia_base::Json;

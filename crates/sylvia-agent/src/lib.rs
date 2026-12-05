@@ -27,6 +27,7 @@ pub mod context_ledger;
 pub mod fixed_tool_projection;
 pub mod inference_identity;
 pub mod native_continuation;
+pub mod owner_port;
 pub mod provider_resolver;
 pub mod provider_session;
 pub mod provider_turn;

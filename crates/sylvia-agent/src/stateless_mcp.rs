@@ -10,7 +10,8 @@ pub mod campaign_file;
 pub mod execute;
 pub mod listing;
 
-use crate::provider_session::reads::TurnOwner;
+use crate::owner_port::TurnOwner;
+pub use crate::owner_port::{is_authority_error, AuthorityFailure, AuthorityRefusal};
 use regex::Regex;
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
@@ -20,7 +21,7 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{CodedError, JsonMap};
 pub use sylvia_domain::authority::ModelToolBehavior;
 use sylvia_domain::authority::WriterRole;
-use sylvia_domain::error::{DomainError, MechanicsDetails};
+use sylvia_domain::error::MechanicsDetails;
 use sylvia_domain::player_actions::player_control_origin;
 use sylvia_domain::schema_admission::validate_parameters;
 
@@ -116,46 +117,6 @@ pub fn action_sequence_model_tools() -> Vec<ModelMechanicsTool> {
                 .collect()
         })
         .clone()
-}
-
-/// The parts of an `AuthorityError` that [`safe_error`] reads.
-#[derive(Debug, Clone, Copy)]
-pub struct AuthorityRefusal<'a> {
-    /// `type(error).__name__`.
-    pub error_type: &'a str,
-    /// `error.code`.
-    pub code: &'a str,
-    /// `str(error)`: for a `RulesetPreconditionRejected`, its `safe_reason`.
-    pub message: &'a str,
-    /// The fields of a `MechanicsRejected` (or `RulesetPreconditionRejected`).
-    pub mechanics: Option<&'a MechanicsDetails>,
-}
-
-impl<'a> AuthorityRefusal<'a> {
-    /// An `AuthorityError` the domain raised; `None` for any other exception.
-    pub fn of_domain(error: &'a DomainError) -> Option<Self> {
-        match error {
-            DomainError::Rejected { error_type, code, message, mechanics, .. } => {
-                Some(Self { error_type, code, message, mechanics: mechanics.as_deref() })
-            }
-            _ => None,
-        }
-    }
-
-    /// An `AuthorityError` reported as a coded error (its class kept in `error_type`).
-    pub fn of_coded(error: &'a CodedError) -> Self {
-        Self {
-            error_type: error.error_type.unwrap_or("CommandRejected"),
-            code: &error.code,
-            message: &error.message,
-            mechanics: None,
-        }
-    }
-
-    /// `isinstance(error, MechanicsRejected)`.
-    fn is_mechanics(&self) -> bool {
-        matches!(self.error_type, "MechanicsRejected" | "RulesetPreconditionRejected")
-    }
 }
 
 fn texts() -> &'static Json {
@@ -265,13 +226,6 @@ pub fn sequence_selection_contract(surface: &JsonMap, action: &JsonMap) -> JsonM
 
 fn key_error(key: &str) -> CodedError {
     CodedError::new("internal_error", sylvia_base::pystr::repr(key)).with_error_type("KeyError")
-}
-
-/// A domain exception as the caller sees it: a refusal in its class, anything else unexpected.
-fn domain_error(error: DomainError) -> CodedError {
-    error.rejection().unwrap_or_else(|| {
-        CodedError::new("internal_error", error.message()).with_error_type(error.python_class())
-    })
 }
 
 /// `call_action_sequence_tool(owner, campaign_id=..., session_id=..., name=..., parameters=...)`:
@@ -389,72 +343,4 @@ fn schema_string(value: Json) -> Result<String, AuthorityFailure> {
         Json::String(text) => Ok(text),
         _ => Err(CodedError::new("internal_error", "").with_error_type("AssertionError").into()),
     }
-}
-
-/// An exception an owner operation raised, in its Python class. A domain error keeps a
-/// `MechanicsRejected`'s fields, which a coded error cannot carry.
-#[derive(Debug, Clone)]
-pub enum AuthorityFailure {
-    Domain(DomainError),
-    Coded(CodedError),
-}
-
-impl AuthorityFailure {
-    /// The parts `_safe_error` reads, when the exception is an `AuthorityError`.
-    pub fn refusal(&self) -> Option<AuthorityRefusal<'_>> {
-        match self {
-            Self::Domain(error) => AuthorityRefusal::of_domain(error),
-            Self::Coded(error) => is_authority_error(error).then(|| AuthorityRefusal::of_coded(error)),
-        }
-    }
-
-    /// Whether Python's `except CommandRejected` catches it (a subclass included).
-    pub fn is_command_rejected(&self) -> bool {
-        self.refusal().is_some_and(|refusal| {
-            matches!(
-                refusal.error_type,
-                "CommandRejected" | "MechanicsRejected" | "RulesetPreconditionRejected"
-            )
-        })
-    }
-
-    /// The error as a caller that does not catch it sees it.
-    pub fn into_coded(self) -> CodedError {
-        match self {
-            Self::Domain(error) => domain_error(error),
-            Self::Coded(error) => error,
-        }
-    }
-}
-
-impl From<CodedError> for AuthorityFailure {
-    fn from(error: CodedError) -> Self {
-        Self::Coded(error)
-    }
-}
-
-impl From<DomainError> for AuthorityFailure {
-    fn from(error: DomainError) -> Self {
-        Self::Domain(error)
-    }
-}
-
-/// Whether a coded error is a Python `AuthorityError` (a `RuntimeError` the turn catches).
-pub fn is_authority_error(error: &CodedError) -> bool {
-    matches!(
-        error.error_type,
-        None | Some(
-            "AuthorityError"
-                | "CommandRejected"
-                | "MechanicsRejected"
-                | "RulesetPreconditionRejected"
-                | "StaleRevision"
-                | "WrongOwner"
-                | "WrongWriter"
-                | "IdempotencyConflict"
-                | "OwnerConflict"
-                | "SchemaIdentityError"
-                | "PortableRecoveryFailure"
-        )
-    )
 }
