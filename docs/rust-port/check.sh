@@ -42,12 +42,12 @@ command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env"
 # Each part with a rough weight in minutes (a 4-vCPU Linux machine, warm cache), which --share
 # uses to balance machines.
 CRATES=(sylvia-base sylvia-domain sylvia-engine sylvia-store sylvia-app sylvia-provider
-  sylvia-agent sylvia-owner sylvia-compare xtask)
+  sylvia-agent sylvia-owner sylvia-compare sylvia-update-signing xtask)
 declare -A WEIGHT=(
   [lint]=8 [release-inputs]=3 [update-vectors]=6 [desktop]=12 [sessions]=25 [browser]=10 [frontend]=8
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
   [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
-  [tests-sylvia-compare]=3 [tests-xtask]=2
+  [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
 )
 PARTS=(lint release-inputs)
 for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
@@ -133,6 +133,18 @@ part_lint() {
   # (`fixed-ids`) and the update's running version pinned to the reference's
   # (`reference-version`). The shipped owner must enable none of them. `-i sylvia-owner` makes
   # cargo tree print the root crate's own features, which a plain `-p` tree leaves out.
+  # Update signing (#615) is maintainer tooling: the shipped owner verifies signatures but never
+  # contains the signing crate, nor ed25519-dalek's key-file (pkcs8) support.
+  local owner_graph
+  owner_graph="$(cargo tree -p sylvia-owner -e normal,build --prefix none)" || return 1
+  if grep -q '^sylvia-update-signing ' <<<"$owner_graph"; then
+    echo "the shipped sylvia-owner depends on sylvia-update-signing"
+    return 1
+  fi
+  if cargo tree -p sylvia-owner -e features,no-dev -i ed25519-dalek | grep -q 'feature "pkcs8"'; then
+    echo "the shipped sylvia-owner enables ed25519-dalek's pkcs8 feature"
+    return 1
+  fi
   local owner_features
   owner_features="$(cargo tree -p sylvia-owner -i sylvia-owner -e features,no-dev)" || return 1
   for feature in browser-hooks fault-plan fixed-ids reference-version; do

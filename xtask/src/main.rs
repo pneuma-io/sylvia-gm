@@ -15,6 +15,7 @@ mod notices;
 mod public;
 mod skills;
 mod stage;
+mod update_key;
 mod util;
 
 const HELP: &str = "Sylvia GM maintainer tooling (see xtask/README.md for the release flow)
@@ -31,11 +32,14 @@ Releases
   build-release windows|linux --output DIR --forbidden-name-file F [--dictation-model M]
                               build the installer and portable ZIP, or the AppImage, write the
                               release folder and run its checks
-  check-release source|windows|linux [DIR] [--forbidden-name-file F] [--dictation-model M]
+  check-release source|windows|linux|public [DIR] [--forbidden-name-file F] [--dictation-model M]
                               check the release inputs in the source, or a release folder
-  public-release stage|sums|verify --output DIR [--windows DIR --linux DIR
-                              --dictation-supplement ZIP]
-                              stage, finish and verify one GitHub release's files
+  public-release stage|sign|sums|verify --output DIR [--windows DIR --linux DIR
+                              --dictation-supplement ZIP] [--key FILE [--passphrase-file FILE]
+                              [--minimum-app-version X.Y.Z]]
+                              stage, sign, finish and verify one GitHub release's files
+  update-key generate --out FILE | show --key FILE [--passphrase-file FILE]
+                              make the in-app update signing key (its owner only), or open one
   notices write|check         write or check dependency-notices.txt and the covered source
   release-identity --forbidden-name-file F [--source DIR]
                               scan the source for private names
@@ -71,6 +75,7 @@ fn main() {
         "public-release" => public::main(&root, rest),
         "notices" => notices::main(&root, rest),
         "release-identity" => identity::main(&root, rest),
+        "update-key" => update_key::main(&root, rest),
         "linux-bundled-notices" => bundled::main(rest),
         "linux-installed-check" => installed::main(rest),
         "standin" => installed::standin::main(rest),

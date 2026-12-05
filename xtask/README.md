@@ -52,9 +52,19 @@ is in [The Rust release build](../docs/rust-port/release-build.md).
    ```
 
    Write `RELEASE-NOTES.md`, fill the `[TO FILL` markers in `QUALIFICATION.md` and
-   `PUBLIC-RELEASE.json`, then `cargo xtask public-release sums --output ../public` (it ends with
-   `verify`). `cargo xtask public-release verify --output ../public` checks the folder again at
-   any time.
+   `PUBLIC-RELEASE.json`. Then the key's owner signs the two in-app update manifests
+   ([The update signing key](../docs/operations/update-signing-key.md)):
+
+   ```sh
+   cargo xtask public-release sign --output ../public --key KEY_FILE
+   ```
+
+   It builds both manifests from the installer's and the portable ZIP's files and
+   `RELEASE-NOTES.md`, prints what it will sign, asks for the passphrase at the terminal, signs,
+   and checks each manifest with the updater's own parser before writing it. Then
+   `cargo xtask public-release sums --output ../public` (it ends with `verify`, which refuses a
+   release without both signed manifests). `cargo xtask public-release verify --output ../public`,
+   or `cargo xtask check-release public ../public`, checks the folder again at any time.
 
 Each build runs the source checks first, keeps its work folder (`.<output>-work`) only when it
 fails (or with `--keep-work`), and ends with the release checks over the folder it wrote; any
@@ -69,8 +79,9 @@ on a copy (`--dictation-model` on Windows adds the two dictation checks). Withou
 | `stage-owner` | Build the release owner and stage `src-tauri/owner-resources` and `src-tauri/binaries` | `src-tauri/scripts/build_owner_sidecar.py` |
 | `dictation-natives DIR [--downloads DIR]` | Stage the eight speech files and the ct2rs import libraries (Windows) | `docs/rust-port/tools/stage_dictation_natives.sh`, `ct2_import_lib.sh`, `src-tauri/scripts/provision_ffmpeg_lgpl.py` |
 | `build-release windows\|linux` | Build, assemble and check one release folder | `scripts/release/build_release.py` |
-| `check-release source\|windows\|linux` | The release checks | `scripts/release/check_release.py` |
-| `public-release stage\|sums\|verify` | The GitHub release's files | `scripts/release/public_release.py` |
+| `check-release source\|windows\|linux\|public` | The release checks | `scripts/release/check_release.py` |
+| `public-release stage\|sign\|sums\|verify` | The GitHub release's files, and signing its in-app update manifests | `scripts/release/public_release.py` |
+| `update-key generate\|show` | Make the update signing key (its owner only), or open a copy | (new, #615) |
 | `notices write\|check` | `dependency-notices.txt` and the covered-source supplement | `scripts/release/build_notices.py` |
 | `release-identity --forbidden-name-file F` | Scan the source for private names | `scripts/check_release_identity.py` |
 | `linux-bundled-notices` | The AppImage's system-library notices | `scripts/build_linux_bundled_notices.py` |

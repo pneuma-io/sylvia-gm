@@ -1,0 +1,24 @@
+[package]
+name = "sylvia-update-signing"
+description = "Maintainer tooling for in-app updates: the release signing key file, the trust list and signed update manifests. Never shipped."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish.workspace = true
+
+# `cargo xtask` (key generation and release signing) and the owner's tests use this crate. The
+# shipped owner must never contain it: check.sh's lint part refuses a shipped graph that does.
+[dependencies]
+sylvia-base.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+getrandom.workspace = true
+zeroize.workspace = true
+pkcs8.workspace = true
+ed25519-dalek = { workspace = true, features = ["pkcs8", "pem", "zeroize"] }
+
+[lints]
+workspace = true

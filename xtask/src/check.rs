@@ -3,6 +3,7 @@
 //!     cargo xtask check-release source [--forbidden-name-file F]
 //!     cargo xtask check-release windows <release folder> [--forbidden-name-file F] [--dictation-model M]
 //!     cargo xtask check-release linux <release folder> [--forbidden-name-file F]
+//!     cargo xtask check-release public <staged GitHub release folder>
 //!
 //! `source` needs only the checkout, cargo and the crate sources; check.sh runs it. `windows`
 //! and `linux` check a release folder the build wrote (`build-release` runs them before it
@@ -10,8 +11,11 @@
 //! payload beside the owner, notices, and no private names or build-machine paths in what ships.
 //! `--dictation-model` (a folder with the pinned speech model, which does not ship) also
 //! transcribes a synthesised clip with the shipped owner in the portable and installed layouts.
-//! Each check prints one line; the command exits 1 if any fails. docs/rust-port/release-build.md
-//! maps each check to the test it replaces.
+//! A Windows release must also trust an update key, carried by its owner (#615). `public` checks
+//! a staged GitHub release (`public-release verify`): its files and sums, and its two signed
+//! update manifests, which must be present, verify under the trust list and match the release's
+//! files. Each check prints one line; the command exits 1 if any fails.
+//! docs/rust-port/release-build.md maps each check to the test it replaces.
 
 use crate::fail;
 use crate::layout::{
@@ -19,7 +23,7 @@ use crate::layout::{
 };
 use crate::natives::SPEECH_NATIVES;
 use crate::util::{self, error, parse_json, read, read_json, read_text, sha256, Context, Result, TempDir};
-use crate::{identity, notices, skills};
+use crate::{identity, notices, public, skills, update_key};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -259,8 +263,48 @@ fn check_builder_skills(root: &Path) -> Result<String> {
     Ok(format!("{count} files match app-data/skills"))
 }
 
+/// The update trust list parses: format, derived key ids, no key twice (#615). An empty list
+/// passes here; a release build refuses it (`check_trusts_update_key`).
+fn check_trust_list(root: &Path) -> Result<String> {
+    let keys = update_key::trust_list(root)?;
+    Ok(match keys.len() {
+        0 => format!(
+            "no trusted key yet in {}; release builds refuse until one is added",
+            update_key::TRUST_LIST
+        ),
+        n => {
+            format!("{n} trusted: {}", keys.iter().map(|k| k.key_id.as_str()).collect::<Vec<_>>().join(", "))
+        }
+    })
+}
+
+/// A release's owner trusts at least one update key, and its program carries each key of the
+/// trust list (the owner compiles the list in), so an update signed for this release verifies.
+fn check_trusts_update_key(root: &Path, owner: &[u8]) -> Result<String> {
+    let keys = update_key::trust_list(root)?;
+    if keys.is_empty() {
+        fail!(
+            "{} is empty: this build could never verify an in-app update. Add the release key first \
+             (docs/operations/update-signing-key.md)",
+            update_key::TRUST_LIST
+        );
+    }
+    for key in &keys {
+        if !contains(owner, hex::encode(key.public_key).as_bytes()) {
+            fail!("the owner program does not carry the trusted key {}", key.key_id);
+        }
+    }
+    Ok(format!("{} trusted key(s), carried by the owner", keys.len()))
+}
+
+/// Whether `needle` occurs in `haystack`.
+pub fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && haystack.windows(needle.len()).any(|window| window == needle)
+}
+
 pub fn source_checks(root: &Path, name_file: Option<&Path>) -> Results {
     let mut results = Results::new();
+    run(&mut results, "update trust list is well formed", || check_trust_list(root));
     run(&mut results, "version sources agree", || check_versions(root));
     run(&mut results, "notices and covered source are current", || check_notices(root));
     run(&mut results, "Rust standard library notice matches the toolchain", || check_stdlib_notice(root));
@@ -571,6 +615,20 @@ fn dictation_check(files: &BTreeMap<String, Vec<u8>>, model: Option<&Path>) -> R
 }
 
 /// 7-Zip, on PATH or in its usual folder.
+/// The files an NSIS installer installs, as 7-Zip opens it: paths relative to the install folder,
+/// without NSIS's own `$PLUGINSDIR` and other `$` folders. The uninstaller is written at install
+/// time, so it is not among them.
+pub fn installer_payload(installer: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+    let Some(seven) = seven_zip() else {
+        fail!("7-Zip is needed to open the installer's payload");
+    };
+    let work = TempDir::new("xtask-installer-")?;
+    let mut command = Command::new(seven);
+    command.arg("x").arg("-y").arg(format!("-o{}", work.path().display())).arg(installer);
+    util::capture(&mut command)?;
+    read_tree(work.path(), |relative| relative.starts_with('$'))
+}
+
 fn seven_zip() -> Option<PathBuf> {
     util::which("7z").or_else(|| {
         let folder =
@@ -660,6 +718,9 @@ pub fn check_windows(
         run(&mut results, "portable payload matches the source", || {
             check_payload(root, &portable, "windows")
         });
+        run(&mut results, "the build trusts an update key", || {
+            check_trusts_update_key(root, &portable[PORTABLE_OWNER])
+        });
         run(&mut results, "no build-machine paths in the programs", || {
             let programs: BTreeMap<String, Vec<u8>> = [PORTABLE_DESKTOP, PORTABLE_OWNER]
                 .iter()
@@ -670,14 +731,10 @@ pub fn check_windows(
     }
     let mut installed: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     run(&mut results, "installer payload", || {
-        let Some(seven) = seven_zip() else {
+        if seven_zip().is_none() {
             return Ok("skipped: 7-Zip is not installed, so the installer's payload was not opened".into());
-        };
-        let work = TempDir::new("xtask-installer-")?;
-        let mut command = Command::new(seven);
-        command.arg("x").arg("-y").arg(format!("-o{}", work.path().display())).arg(&names["nsis-installer"]);
-        util::capture(&mut command)?;
-        installed = read_tree(work.path(), |relative| relative.starts_with('$'))?;
+        }
+        installed = installer_payload(&names["nsis-installer"])?;
         let mut excluded: BTreeSet<&str> =
             [PORTABLE_MARKER, "README-PORTABLE.txt", "ENTRY-HASHES.json", PORTABLE_DESKTOP]
                 .into_iter()
@@ -804,7 +861,7 @@ pub fn check_linux(root: &Path, folder: &Path, name_file: Option<&Path>) -> Resu
 }
 
 pub fn main(root: &Path, arguments: &[String]) -> i32 {
-    let usage = "usage: cargo xtask check-release source|windows|linux [FOLDER] [--forbidden-name-file F] [--dictation-model M]";
+    let usage = "usage: cargo xtask check-release source|windows|linux|public [FOLDER] [--forbidden-name-file F] [--dictation-model M]";
     let mut what = None;
     let mut folder = None;
     let mut name_file = None;
@@ -828,6 +885,13 @@ pub fn main(root: &Path, arguments: &[String]) -> i32 {
             check_windows(root, &util::absolute(&folder), name_file.as_deref(), model.as_deref())
         }
         (Some("linux"), Some(folder)) => check_linux(root, &util::absolute(&folder), name_file.as_deref()),
+        (Some("public"), Some(folder)) => {
+            let mut results = Results::new();
+            run(&mut results, "the GitHub release's files, sums and signed update manifests", || {
+                public::verify(root, &util::absolute(&folder)).map(|()| String::new())
+            });
+            Ok(results)
+        }
         _ => {
             eprintln!("{usage}");
             return 2;
