@@ -108,3 +108,24 @@ async fn a_self_signed_server_is_refused_unless_ssl_cert_file_names_it() {
     let _ = std::fs::remove_dir_all(&folder);
     assert_eq!(accepted.expect("SSL_CERT_FILE trusts the named certificate").status, 200);
 }
+
+/// The real model API hosts answer through this machine's trust. No API key is sent, so each
+/// answers with an HTTP error (401, 403 or 404); any HTTP answer means the TLS handshake passed
+/// this machine's verifier. Opt in:
+/// `cargo test -p sylvia-provider --test provider_tls -- --ignored`.
+#[tokio::test]
+#[ignore = "reaches the OpenAI, Anthropic and Gemini API hosts"]
+async fn real_model_apis_answer_through_this_machines_trust() {
+    let client = transport(TrustSource::System);
+    for url in [
+        "https://api.openai.com/v1/models",
+        "https://api.anthropic.com/v1/models",
+        "https://generativelanguage.googleapis.com/v1beta/models",
+    ] {
+        let request =
+            HttpRequest { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Vec::new() };
+        let response = client.send(request).await.unwrap_or_else(|error| panic!("{url}: {error:?}"));
+        assert!((100..600).contains(&response.status), "{url}: status {}", response.status);
+        println!("{url}: HTTP {}", response.status);
+    }
+}
