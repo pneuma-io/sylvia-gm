@@ -15,12 +15,17 @@ fn mount_types_and_classification_match_python() {
         );
         assert_eq!(got.as_deref(), case["type"].as_str(), "{case}");
     }
+    // Python refused overlayfs; the port admits it as local (differences.md row 57, #612).
     for (name, expected) in vectors["classify_filesystem"].as_object().unwrap() {
-        assert_eq!(safe_file::classify_filesystem(Some(name)), expected.as_str(), "{name}");
+        let expected = if name == "overlay" { None } else { expected.as_str() };
+        assert_eq!(safe_file::classify_filesystem(Some(name)), expected, "{name}");
     }
     assert_eq!(safe_file::classify_filesystem(None), vectors["classify_none"].as_str());
     let listed = |key: &str| -> Vec<String> { serde_json::from_value(vectors[key].clone()).unwrap() };
-    assert_eq!(listed("local_filesystems"), safe_file::LOCAL_FILESYSTEMS);
+    let mut local = listed("local_filesystems");
+    local.push("overlay".into());
+    local.sort();
+    assert_eq!(local, safe_file::LOCAL_FILESYSTEMS);
     assert_eq!(listed("remote_filesystems"), safe_file::REMOTE_FILESYSTEMS);
 }
 
