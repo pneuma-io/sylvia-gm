@@ -214,6 +214,13 @@ pub fn volume_admission(path: &Path) -> Option<&'static str> {
     sys::volume_admission(path)
 }
 
+/// The filesystem type (`tmpfs`, `vfat`, ...) of the mount holding `path`'s folder, on Linux;
+/// `None` elsewhere or when it can't be read. For telling a player which kind of drive was
+/// refused, alongside [`volume_admission`].
+pub fn volume_filesystem_type(path: &Path) -> Option<String> {
+    sys::volume_filesystem_type(path)
+}
+
 /// `entry_attributes`: the entry's own attributes (not a link's target), `None` when absent.
 pub fn entry_attributes(path: &Path) -> std::io::Result<Option<u32>> {
     sys::entry_attributes(path)

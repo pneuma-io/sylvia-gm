@@ -23,6 +23,9 @@ pub(super) fn lexical_export_target_supported(_path: &Path) -> bool {
 pub(super) fn volume_admission(_path: &Path) -> Option<&'static str> {
     Some(VOLUME_UNSUPPORTED)
 }
+pub(super) fn volume_filesystem_type(_path: &Path) -> Option<String> {
+    None
+}
 pub(super) fn entry_attributes(_path: &Path) -> std::io::Result<Option<u32>> {
     Err(unsupported())
 }

@@ -116,20 +116,28 @@ fn realpath(path: &Path) -> std::io::Result<PathBuf> {
 }
 
 pub(super) fn volume_admission(path: &Path) -> Option<&'static str> {
-    let Ok(bytes) = std::fs::read(MOUNTINFO) else {
-        return Some(VOLUME_UNKNOWN);
-    };
+    match folder_filesystem_type(path) {
+        Some(filesystem_type) => classify_filesystem(filesystem_type.as_deref()),
+        None => Some(VOLUME_UNKNOWN),
+    }
+}
+
+pub(super) fn volume_filesystem_type(path: &Path) -> Option<String> {
+    folder_filesystem_type(path).flatten()
+}
+
+/// The type of the filesystem holding `path`'s folder: `None` when mountinfo or the folder can't
+/// be read, `Some(None)` when no mount holds it.
+fn folder_filesystem_type(path: &Path) -> Option<Option<String>> {
+    let bytes = std::fs::read(MOUNTINFO).ok()?;
     // Python reads it as UTF-8 with surrogateescape; mountinfo octal-escapes the bytes that
     // matter (space, tab, newline, backslash), so a lossy decode only differs for mount
     // points that are not valid UTF-8, which never match a valid UTF-8 path either way.
     let mountinfo = String::from_utf8_lossy(&bytes);
     let absolute = abspath(path);
     let parent = absolute.parent().map_or_else(|| absolute.clone(), Path::to_path_buf);
-    let Ok(resolved) = realpath(&parent) else {
-        return Some(VOLUME_UNKNOWN);
-    };
-    let resolved = resolved.to_string_lossy();
-    classify_filesystem(mount_filesystem_type(&mountinfo, &resolved).as_deref())
+    let resolved = realpath(&parent).ok()?;
+    Some(mount_filesystem_type(&mountinfo, &resolved.to_string_lossy()))
 }
 
 pub(super) fn entry_attributes(path: &Path) -> std::io::Result<Option<u32>> {

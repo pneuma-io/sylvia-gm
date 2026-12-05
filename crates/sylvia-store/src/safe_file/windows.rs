@@ -102,6 +102,11 @@ pub(super) fn volume_admission(path: &Path) -> Option<&'static str> {
     }
 }
 
+/// Windows refuses by drive type, which `volume_admission` already says; there is no filesystem name.
+pub(super) fn volume_filesystem_type(_path: &Path) -> Option<String> {
+    None
+}
+
 /// The text Python's ctypes passes for a `c_wchar_p`: everything before the first U+0000.
 fn before_nul(path: &Path) -> PathBuf {
     let units: Vec<u16> = path.as_os_str().encode_wide().take_while(|unit| *unit != 0).collect();

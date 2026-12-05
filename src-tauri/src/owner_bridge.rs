@@ -199,6 +199,13 @@ impl OwnerBridge {
             .get("response_hex")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        if ready.get("type").and_then(Value::as_str) == Some("startup_refused") {
+            // The owner refused the data folder's drive and closes by itself (#658).
+            let _ = child.wait();
+            let code = ready.pointer("/error/code").and_then(Value::as_str).unwrap_or_default();
+            let filesystem = ready.pointer("/error/filesystem").and_then(Value::as_str).unwrap_or_default();
+            return Err(format!("{}{code}:{filesystem}", crate::startup::STARTUP_REFUSED));
+        }
         if ready.get("type").and_then(Value::as_str) == Some("update_recovery_required") {
             // The owner rejects before opening data and closes normally. No forced shutdown.
             let _ = child.wait();

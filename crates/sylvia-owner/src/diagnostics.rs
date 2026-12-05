@@ -63,6 +63,12 @@ const ERROR_CODES: &[&str] = &[
     "stale_character",
     "display_load_cancelled",
     "other_rejection",
+    // A data folder on a drive the store refuses (#658; `startup_refusal`).
+    "data_folder_removable",
+    "data_folder_network",
+    "data_folder_memory",
+    "data_folder_unsupported",
+    "data_folder_unknown",
     "none",
 ];
 

@@ -435,7 +435,22 @@ async fn serve(
                     replies.send(update_recovery_refusal());
                     return EXIT_STARTUP_FAILED;
                 }
-                _ => return startup_failed(),
+                _ => {
+                    // An existing profile on a drive the store refuses fails its pre-migration
+                    // backup here; say which kind of drive (#658).
+                    let database = envelope
+                        .get("database_path")
+                        .and_then(Json::as_str)
+                        .and_then(|text| resolve_database_path(Path::new(text)));
+                    if let Some((code, filesystem)) =
+                        database.and_then(|database| crate::startup_refusal::for_database(&database))
+                    {
+                        replies.send(crate::startup_refusal::reply(code, filesystem.as_deref()));
+                        eprintln!("Sylvia GM owner startup refused: {code}");
+                        return EXIT_STARTUP_FAILED;
+                    }
+                    return startup_failed();
+                }
             }
         }
         _ => return startup_failed(),
@@ -469,15 +484,33 @@ async fn serve(
         .await;
     if let Err(error) = prepared {
         let not_ported = matches!(error, StoreError::NotPorted(_));
-        let code = if not_ported { "not_ported" } else { "internal_error" };
+        // A new profile on a drive the store refuses fails its first pre-migration backup here:
+        // recorded and reported as that kind of drive, not as an internal error (#658).
+        let refusal = if not_ported {
+            None
+        } else {
+            crate::startup_refusal::for_database(&owner.context.storage_root.join("authority.sqlite3"))
+        };
+        let code = match &refusal {
+            _ if not_ported => "not_ported",
+            Some((code, _)) => code,
+            None => "internal_error",
+        };
         owner.diagnostics.record(
             "owner_failed",
             Fields { outcome: Some("error"), error_code: Some(code), ..Fields::default() },
         );
+        if let Some((code, filesystem)) = &refusal {
+            replies.send(crate::startup_refusal::reply(code, filesystem.as_deref()));
+        }
         close_owner(owner, store_thread).await;
         if not_ported {
             // A development message: the profile needs behaviour the port has not reached.
             eprintln!("Sylvia GM owner startup failed: {error}");
+            return EXIT_STARTUP_FAILED;
+        }
+        if let Some((code, _)) = refusal {
+            eprintln!("Sylvia GM owner startup refused: {code}");
             return EXIT_STARTUP_FAILED;
         }
         return startup_failed();
