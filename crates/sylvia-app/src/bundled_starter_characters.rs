@@ -27,8 +27,8 @@ const ROSTER_CACHE_LIMIT: usize = 32;
 
 /// One exact `(ruleset id, version, sha256, setting id, version, sha256)` closure.
 type Binding = [String; 6];
-/// The `_ROSTERS` key.
-type RosterKey = [String; 11];
+/// The `_ROSTERS` key, plus the party role.
+type RosterKey = [String; 12];
 
 /// The starter caches on [`BundledPackages`].
 #[derive(Debug, Default)]
@@ -95,6 +95,65 @@ pub fn bundled_starter_participants(
     campaign_setting: &PackageBinding,
     setting_character_schema: Option<&JsonMap>,
 ) -> DomainResult<Vec<ReusableParticipant>> {
+    starter_roster(
+        storage_root,
+        bundled,
+        package,
+        declaration,
+        campaign_setting,
+        setting_character_schema,
+        "player_character",
+    )
+}
+
+/// The same twelve starters as Companions, for a Plan whose party needs companions (#573): each
+/// saved with the companion role beside its Player Character form, which it names so one party
+/// can't hold the same character twice. Empty wherever the Player Character starters are.
+pub fn bundled_starter_companions(
+    storage_root: &Path,
+    bundled: &BundledPackages,
+    package: &PackageLockEntry,
+    declaration: &ParticipantArtifactDeclaration,
+    campaign_setting: &PackageBinding,
+    setting_character_schema: Option<&JsonMap>,
+) -> DomainResult<Vec<ReusableParticipant>> {
+    let players = bundled_starter_participants(
+        storage_root,
+        bundled,
+        package,
+        declaration,
+        campaign_setting,
+        setting_character_schema,
+    )?;
+    if players.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut companions = starter_roster(
+        storage_root,
+        bundled,
+        package,
+        declaration,
+        campaign_setting,
+        setting_character_schema,
+        "companion",
+    )?;
+    // Both rosters are built from the same source rows, in order.
+    for (companion, player) in companions.iter_mut().zip(&players) {
+        companion.starter_player_character_id = Some(player.artifact_id.clone());
+    }
+    Ok(companions)
+}
+
+/// The starter roster in one party role, built once per exact closure and cached.
+fn starter_roster(
+    storage_root: &Path,
+    bundled: &BundledPackages,
+    package: &PackageLockEntry,
+    declaration: &ParticipantArtifactDeclaration,
+    campaign_setting: &PackageBinding,
+    setting_character_schema: Option<&JsonMap>,
+    role: &str,
+) -> DomainResult<Vec<ReusableParticipant>> {
     if declaration.kind != "player_character"
         || package.package_id() != SRD_PACKAGE_ID
         || campaign_setting.package_id != SEVERED_LANDS_PACKAGE_ID
@@ -126,6 +185,7 @@ pub fn bundled_starter_participants(
         campaign_setting.content_sha256.clone(),
         sha256_hex(source.as_bytes()),
         sha256_hex(canonical_json_bytes(&Json::Object(schema))),
+        role.to_owned(),
     ];
     // These first-party sources cannot be edited in the library. Avoid recalculating every build
     // on each Interview refresh, and never expose the cached objects to a caller.
@@ -136,13 +196,18 @@ pub fn bundled_starter_participants(
     }
     let rows = crate::reusable_plans::loads(&source)?;
     let cache = storage_root.join("bundled-srd-starters");
+    // The Player Character forms keep their original operation identities, and so their ids.
+    let operation_prefix = match role {
+        "player_character" => "bundled-srd-starter",
+        _ => "bundled-srd-starter-companion",
+    };
     let mut roster = Vec::new();
     for row in sylvia_domain::json_read::list_items(&rows)? {
-        let operation_id = format!("bundled-srd-starter-{}", python_text(member(&row, "id")?));
+        let operation_id = format!("{operation_prefix}-{}", python_text(member(&row, "id")?));
         let mut saved = save_reusable_participant(
             &cache,
             &operation_id,
-            "player_character",
+            role,
             &python_text(member(&row, "summary")?),
             member(&row, "authored_profile")?,
             member(&row, "participant")?,
