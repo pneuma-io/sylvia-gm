@@ -2,7 +2,7 @@
 //! procedures.
 
 use crate::error::EngineResult;
-use crate::ruleset::pydata::{contains, has_keys, keys_equal, keys_except, repr, sorted, to_str, truthy};
+use crate::ruleset::pydata::{contains, has_keys, keys_equal, keys_except, repr, sorted, to_str, declared};
 use sylvia_base::pyyaml::Data;
 
 use super::common::*;
@@ -162,7 +162,7 @@ fn validate_request_choice_effect(
     if !unknown.is_empty() {
         errors.push(format!(
             "Tool '{tool_name}': {path} request_choice contains unknown field '{}'",
-            to_str(&sorted(&unknown)?[0])
+            to_str(&sorted(&unknown)[0])
         ));
     }
     if !text(body.get_str("choice_id")).is_some_and(is_choice_identity) {
@@ -220,7 +220,7 @@ pub(super) fn validate_procedures(
             continue;
         };
         let trigger = proc_def.get_str("trigger").cloned().unwrap_or(Data::None);
-        if !truthy(&trigger) {
+        if !declared(&trigger) {
             errors.push(format!("Procedure '{name}': missing 'trigger'"));
         } else if !text(Some(&trigger)).is_some_and(is_trigger_name) {
             let target = Data::Str(to_str(&trigger));
@@ -257,7 +257,7 @@ pub(super) fn validate_procedures(
                     )?);
                 }
                 if let Some(call @ Data::Str(call_name)) = step.get_str("call") {
-                    if truthy(call)
+                    if declared(call)
                         && !all_tool_names.iter().any(|known| sylvia_base::pyyaml::data_key_eq(known, call))
                     {
                         let hint = suggest(call, all_tool_names)?

@@ -150,7 +150,7 @@ fn body_fields(handler: &str) -> Option<&'static [&'static str]> {
 
 /// `sorted(set(mapping) - allowed)`.
 fn undeclared(pairs: &[(Data, Data)], allowed: &[&str]) -> EngineResult<Vec<Data>> {
-    sorted(&pydata::keys_except(pairs, allowed))
+    Ok(sorted(&pydata::keys_except(pairs, allowed)))
 }
 
 struct Collector {

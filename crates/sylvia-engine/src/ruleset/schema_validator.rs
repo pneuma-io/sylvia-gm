@@ -207,6 +207,8 @@ mod tests {
         let triggers: Vec<Data> = VALID_TRIGGERS.iter().map(|t| Data::Str((*t).into())).collect();
         let near = suggest(&Data::Str("on_turn_strat".into()), &triggers).unwrap();
         assert_eq!(near.as_deref(), Some("on_turn_start"));
-        assert!(suggest(&Data::Str("x".into()), &[Data::Int(1)]).is_err());
+        // Only names are suggested: a non-text option or target has no suggestion (VE1).
+        assert_eq!(suggest(&Data::Str("x".into()), &[Data::Int(1)]).unwrap(), None);
+        assert_eq!(suggest(&Data::Int(1), &triggers).unwrap(), None);
     }
 }

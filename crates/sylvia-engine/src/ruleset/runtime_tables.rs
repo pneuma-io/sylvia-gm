@@ -5,7 +5,7 @@
 //! fields here are the loaded [`Data`] as is. Execution comes later in the port.
 
 use super::parameter_declarations::resolve_parameter_declarations;
-use super::pydata::{self, truthy};
+use super::pydata::{self, declared};
 use super::schema_validator::validate_parameter_declarations;
 use crate::error::{EngineError, EngineResult};
 use sylvia_base::pyyaml::Data;
@@ -77,7 +77,7 @@ impl RuntimeTables {
 /// `value.get(key, default) or default_when_falsy`.
 fn get_or(map: &Data, key: &str, default: Data) -> Data {
     match map.get_str(key) {
-        Some(value) if truthy(value) => value.clone(),
+        Some(value) if declared(value) => value.clone(),
         _ => default,
     }
 }
@@ -186,7 +186,7 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables>
 /// `tool.effects and isinstance(tool.effects[0].get("require"), dict) and (condition is False
 /// or condition == "false")`.
 fn refused_from_the_start(effects: &Data) -> EngineResult<bool> {
-    if !truthy(effects) {
+    if !declared(effects) {
         return Ok(false);
     }
     let first = match effects {
@@ -216,7 +216,7 @@ fn refused_from_the_start(effects: &Data) -> EngineResult<bool> {
     };
     Ok(match require.get_str("condition") {
         Some(Data::Bool(false)) => true,
-        Some(condition) => pydata::py_eq(condition, &Data::Str("false".into())),
+        Some(condition) => condition == &Data::Str("false".into()),
         None => false,
     })
 }

@@ -843,10 +843,10 @@ pub fn manifest_from_record(
     let compatibility = object(&record["compatibility"], "Package compatibility")?;
     exact_keys(compatibility, &["host_contract", "runtime_format", "requires"], "Package compatibility")?;
     if compatibility["host_contract"] != PACKAGE_HOST_CONTRACT {
-        return Err(value("Package host contract is unsupported"));
+        return Err(value("Package host contract is unsupported: host_contract must be 1"));
     }
     if compatibility["runtime_format"] != PACKAGE_RUNTIME_FORMAT {
-        return Err(value("Package runtime format is unsupported"));
+        return Err(value("Package runtime format is unsupported: runtime_format must be 1"));
     }
     let required_features = array(&compatibility["requires"], "Package engine requirements")?;
     let feature_texts: Vec<&str> = required_features.iter().filter_map(Json::as_str).collect();

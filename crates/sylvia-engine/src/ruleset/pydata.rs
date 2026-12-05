@@ -145,7 +145,22 @@ pub fn to_str(value: &Data) -> String {
     }
 }
 
-/// `bool(value)`.
+/// Whether an authored value is declared: anything but absent, `null`, `false` or empty text, an
+/// empty list or an empty mapping (`differences.md`, "Value parsing", VE2). Numbers, `0` included,
+/// are declared.
+pub fn declared(value: &Data) -> bool {
+    match value {
+        Data::None | Data::Bool(false) => false,
+        Data::Str(text) => !text.is_empty(),
+        Data::Bytes(bytes) => !bytes.is_empty(),
+        Data::Tuple(items) | Data::List(items) | Data::Set(items) => !items.is_empty(),
+        Data::Dict(pairs) => !pairs.is_empty(),
+        _ => true,
+    }
+}
+
+/// `bool(value)`. The validator no longer uses it (see [`declared`]); sylvia-app's package
+/// runtime reader does until its own #628 change.
 pub fn truthy(value: &Data) -> bool {
     match value {
         Data::None => false,
@@ -160,8 +175,8 @@ pub fn truthy(value: &Data) -> bool {
     }
 }
 
-/// Python's `==`. Scalars compare as dict keys do (`1 == 1.0 == True`); containers compare
-/// item by item, a list never equals a tuple, and dicts and sets ignore order.
+/// Python's `==` on YAML values (`1 == 1.0 == True`). The validator compares by type now; only
+/// sylvia-app's package runtime reader uses this, until its own #628 change.
 pub fn py_eq(a: &Data, b: &Data) -> bool {
     match (a, b) {
         (Data::List(x), Data::List(y)) | (Data::Tuple(x), Data::Tuple(y)) => {
@@ -180,46 +195,19 @@ pub fn py_eq(a: &Data, b: &Data) -> bool {
     }
 }
 
-/// `value in sequence` for a list: the same object or an equal one (Python's `in`).
+/// Whether `value` is one of `items`, compared as YAML values (`1`, `1.0` and `true` differ).
 pub fn in_list(value: &Data, items: &[Data]) -> bool {
-    items.iter().any(|item| py_eq(item, value))
+    items.contains(value)
 }
 
-/// The `TypeError` Python raises when the value must be hashed (`x in a_set`, a dict key).
-pub fn unhashable(value: &Data) -> Option<EngineError> {
-    match value {
-        Data::List(_) | Data::Dict(_) | Data::Set(_) => {
-            Some(EngineError::type_error(format!("unhashable type: '{}'", type_name(value))))
-        }
-        Data::Tuple(items) => items.iter().find_map(unhashable),
-        _ => None,
-    }
+/// Whether `value` is one of the texts `members`; any other value is not.
+pub fn in_str_set(value: &Data, members: &[&str]) -> bool {
+    matches!(value, Data::Str(text) if members.contains(&text.as_str()))
 }
 
-/// The `TypeError` from `value in some_set` (a `set` or `frozenset`). CPython's
-/// `set.__contains__` retries an unhashable `set` key as a `frozenset`, so only lists,
-/// mappings and tuples holding them raise.
-pub fn set_membership_error(value: &Data) -> Option<EngineError> {
-    match value {
-        Data::Set(_) => None,
-        other => unhashable(other),
-    }
-}
-
-/// `value in {"a", "b", ...}` for a set of strings (see [`set_membership_error`]).
-pub fn in_str_set(value: &Data, members: &[&str]) -> EngineResult<bool> {
-    if let Some(error) = set_membership_error(value) {
-        return Err(error);
-    }
-    Ok(matches!(value, Data::Str(text) if members.contains(&text.as_str())))
-}
-
-/// `value in mapping` for a mapping with string keys: `TypeError` for any unhashable value.
-pub fn in_str_keys(value: &Data, keys: &[&str]) -> EngineResult<bool> {
-    if let Some(error) = unhashable(value) {
-        return Err(error);
-    }
-    Ok(matches!(value, Data::Str(text) if keys.contains(&text.as_str())))
+/// Whether `value` is one of the text keys `keys`; any other value is not.
+pub fn in_str_keys(value: &Data, keys: &[&str]) -> bool {
+    matches!(value, Data::Str(text) if keys.contains(&text.as_str()))
 }
 
 /// `isinstance(value, int)`, which includes `bool`.
@@ -292,88 +280,58 @@ pub fn anchored_match(text: &str, full: impl Fn(&str) -> bool) -> bool {
     full(text) || text.strip_suffix('\n').is_some_and(full)
 }
 
-/// `a < b` for `sorted()`: numbers, strings, bytes, dates and tuples or lists compare; any
-/// other pair is CPython's `TypeError`.
-fn py_lt(a: &Data, b: &Data) -> EngineResult<bool> {
-    let refuse = || {
-        EngineError::type_error(format!(
-            "'<' not supported between instances of '{}' and '{}'",
-            type_name(a),
-            type_name(b)
-        ))
-    };
-    match (a, b) {
-        _ if is_number(a) && is_number(b) => Ok(number_lt(a, b)),
-        (Data::Str(x), Data::Str(y)) => Ok(x < y),
-        (Data::Bytes(x), Data::Bytes(y)) => Ok(x < y),
-        (Data::Date(x), Data::Date(y)) => Ok((x.year, x.month, x.day) < (y.year, y.month, y.day)),
-        (Data::List(x), Data::List(y)) | (Data::Tuple(x), Data::Tuple(y)) => {
-            for (p, q) in x.iter().zip(y) {
-                if !py_eq(p, q) {
-                    return py_lt(p, q);
-                }
-            }
-            Ok(x.len() < y.len())
-        }
-        _ => Err(refuse()),
+/// Where a kind of value sorts among the others, so that any two values order.
+fn kind_rank(value: &Data) -> u8 {
+    match value {
+        Data::None => 0,
+        Data::Bool(_) | Data::Int(_) | Data::Float(_) => 1,
+        Data::Str(_) => 2,
+        Data::Bytes(_) => 3,
+        Data::Date(_) | Data::DateTime(_) => 4,
+        Data::Tuple(_) => 5,
+        Data::List(_) => 6,
+        Data::Dict(_) => 7,
+        Data::Set(_) => 8,
     }
 }
 
-/// `sorted(values)`: CPython's `count_run` and `binarysort` below 64 items (so the first
-/// failing comparison, which the `TypeError` names, is Python's); a stable merge sort above.
-pub fn sorted(values: &[Data]) -> EngineResult<Vec<Data>> {
-    let mut items = values.to_vec();
-    if items.len() < 2 {
-        return Ok(items);
-    }
-    if items.len() >= 64 {
-        let mut failure = None;
-        items.sort_by(|a, b| {
-            if failure.is_some() {
-                return std::cmp::Ordering::Equal;
-            }
-            match (py_lt(a, b), py_lt(b, a)) {
-                (Ok(true), _) => std::cmp::Ordering::Less,
-                (Ok(false), Ok(true)) => std::cmp::Ordering::Greater,
-                (Ok(false), Ok(false)) => std::cmp::Ordering::Equal,
-                (Err(error), _) | (_, Err(error)) => {
-                    failure = Some(error);
-                    std::cmp::Ordering::Equal
-                }
-            }
-        });
-        return failure.map_or(Ok(items), Err);
-    }
-    let mut run = 2;
-    let descending = py_lt(&items[1], &items[0])?;
-    while run < items.len() {
-        if py_lt(&items[run], &items[run - 1])? != descending {
-            break;
-        }
-        run += 1;
-    }
-    if descending {
-        items[..run].reverse();
-    }
-    for start in run..items.len() {
-        let pivot = items[start].clone();
-        let (mut low, mut high) = (0, start);
-        while low < high {
-            let middle = low + ((high - low) >> 1);
-            if py_lt(&pivot, &items[middle])? {
-                high = middle;
+/// The order [`sorted`] uses: numbers by value (an `int` against a `float` exactly), text by code
+/// point, bytes and dates by value, lists and tuples item by item; values of different kinds by
+/// kind. Wherever Python's `<` compares two values, this orders them the same way.
+fn order(a: &Data, b: &Data) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a, b) {
+        _ if is_number(a) && is_number(b) => {
+            if number_lt(a, b) {
+                Ordering::Less
+            } else if number_lt(b, a) {
+                Ordering::Greater
             } else {
-                low = middle + 1;
+                Ordering::Equal
             }
         }
-        items[low..=start].rotate_right(1);
+        (Data::Str(x), Data::Str(y)) => x.cmp(y),
+        (Data::Bytes(x), Data::Bytes(y)) => x.cmp(y),
+        (Data::Date(x), Data::Date(y)) => (x.year, x.month, x.day).cmp(&(y.year, y.month, y.day)),
+        (Data::List(x), Data::List(y)) | (Data::Tuple(x), Data::Tuple(y)) => {
+            x.iter().zip(y).map(|(p, q)| order(p, q)).find(|o| o.is_ne()).unwrap_or_else(|| x.len().cmp(&y.len()))
+        }
+        _ => kind_rank(a).cmp(&kind_rank(b)),
     }
-    Ok(items)
+}
+
+/// `sorted(values)` for the keys and names a validator message lists. A stable sort, so values
+/// Python could order come out exactly as Python's `sorted` gives them; a mix Python refused
+/// (`'<' not supported between ...`) is ordered by kind (VE1).
+pub fn sorted(values: &[Data]) -> Vec<Data> {
+    let mut items = values.to_vec();
+    items.sort_by(order);
+    items
 }
 
 /// `repr(sorted(values))` for a list of keys.
-pub fn sorted_repr(values: &[Data]) -> EngineResult<String> {
-    Ok(repr(&Data::List(sorted(values)?)))
+pub fn sorted_repr(values: &[Data]) -> String {
+    repr(&Data::List(sorted(values)))
 }
 
 /// A dict's keys, in order (`set(mapping)` before set operations).
@@ -440,8 +398,21 @@ mod tests {
     }
 
     #[test]
-    fn sorting_mixed_keys_names_the_first_failing_pair() {
-        let error = sorted(&[Data::Str("a".into()), Data::Int(1)]).unwrap_err();
-        assert_eq!(error.message, "'<' not supported between instances of 'int' and 'str'");
+    fn sorting_orders_like_python_and_mixed_kinds_by_kind() {
+        let keys = [Data::Str("b".into()), Data::Str("a".into()), Data::Str("B".into())];
+        assert_eq!(sorted(&keys), [Data::Str("B".into()), Data::Str("a".into()), Data::Str("b".into())]);
+        let numbers = [Data::Float(2.5), Data::Int(1), Data::Bool(true), Data::Int(3)];
+        assert_eq!(sorted(&numbers), [Data::Int(1), Data::Bool(true), Data::Float(2.5), Data::Int(3)]);
+        let mixed = [Data::Str("a".into()), Data::Int(1), Data::None];
+        assert_eq!(sorted(&mixed), [Data::None, Data::Int(1), Data::Str("a".into())]);
+    }
+
+    #[test]
+    fn declared_and_membership_are_typed() {
+        assert!(declared(&Data::Int(0)) && declared(&Data::Str("x".into())));
+        assert!(!declared(&Data::None) && !declared(&Data::Bool(false)) && !declared(&Data::List(Vec::new())));
+        assert!(in_str_set(&Data::Str("a".into()), &["a"]));
+        assert!(!in_str_set(&Data::List(vec![Data::Str("a".into())]), &["a"]));
+        assert!(!in_list(&Data::Float(1.0), &[Data::Int(1)]));
     }
 }
