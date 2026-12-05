@@ -1,7 +1,7 @@
 //! The `definitions` section: definition tables, their schemas and rows, and the lookups
 //! into them.
 
-use crate::pyerror::PyResult;
+use crate::error::EngineResult;
 use crate::ruleset::pydata::{
     self, contains, in_list, in_str_set, keys_except, number_lt, repr, sorted, sorted_repr, to_str, truthy,
     unhashable,
@@ -65,7 +65,7 @@ fn is_plain_number(value: Option<&Data>) -> bool {
 }
 
 /// `_validate_definition_schema(schema, label=label)`.
-pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -> PyResult<Errors> {
+pub(super) fn validate_definition_schema(schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let as_data = Data::Dict(schema.to_vec());
     let unknown = keys_except(schema, DEFINITION_SCHEMA_FIELDS);
@@ -183,7 +183,7 @@ fn plain_eq(a: &Data, b: &Data) -> bool {
 }
 
 /// `_validate_definition_value(value, schema, label=label)`.
-fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> PyResult<Errors> {
+fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> EngineResult<Errors> {
     let expected = schema.get_str("type");
     if !schema_value_matches(value, expected) {
         return Ok(vec![format!("{label} has invalid type")]);
@@ -292,7 +292,7 @@ fn is_discriminated(schema: &[(Data, Data)]) -> bool {
 }
 
 /// `_validate_definition_row_schema(schema, label=label)`.
-fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> PyResult<Errors> {
+fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let as_data = Data::Dict(schema.to_vec());
     if !is_discriminated(schema) {
         let mut errors = validate_definition_schema(schema, label)?;
@@ -338,7 +338,7 @@ fn validate_definition_row_schema(schema: &[(Data, Data)], label: &str) -> PyRes
 }
 
 /// `_validate_definition_row(row, schema, label=label)`.
-fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> PyResult<Errors> {
+fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> EngineResult<Errors> {
     let schema_data = Data::Dict(schema.to_vec());
     if !is_discriminated(schema) {
         return validate_definition_value(row, &schema_data, label);
@@ -376,7 +376,7 @@ fn validate_definition_row(row: &Data, schema: &[(Data, Data)], label: &str) -> 
 pub(super) fn validate_definition_row_schemas(
     definitions: &[(Data, Data)],
     schemas: &[(Data, Data)],
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     for (table_path, schema) in schemas {
         let label = format!("Definition table '{}' schema", to_str(table_path));
@@ -414,7 +414,7 @@ pub(super) fn validate_definition_lookups(
     owners: &[(String, Data, Data)],
     definitions: &[(Data, Data)],
     row_schemas: &[(Data, Data)],
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let mut errors = Errors::new();
     let allowed = ["table", "key", "default", "required", "exact_selector"];
     for (owner_label, tool_def, effects) in owners {

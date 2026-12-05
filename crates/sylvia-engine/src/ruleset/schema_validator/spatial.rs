@@ -1,6 +1,6 @@
 //! The spatial effects: map mutations and spatial queries.
 
-use crate::pyerror::PyResult;
+use crate::error::EngineResult;
 use crate::ruleset::pydata::{contains, in_str_keys, in_str_set, keys_equal, keys_except};
 use sylvia_base::pyyaml::Data;
 
@@ -12,7 +12,7 @@ pub(super) fn validate_spatial_mutation_effect(
     effect: &Data,
     body: &Data,
     path: &str,
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let label = format!("Tool '{tool_name}': {path} spatial_mutation");
     let mut errors = Errors::new();
     let (Data::Dict(body_pairs), Data::Dict(effect_pairs)) = (body, effect) else { unreachable!() };
@@ -173,7 +173,7 @@ pub(super) fn validate_spatial_query_effect(
     effect: &Data,
     body: &Data,
     path: &str,
-) -> PyResult<Errors> {
+) -> EngineResult<Errors> {
     let label = format!("Tool '{tool_name}': {path} spatial_query");
     let mut errors = Errors::new();
     let (Data::Dict(body_pairs), Data::Dict(effect_pairs)) = (body, effect) else { unreachable!() };

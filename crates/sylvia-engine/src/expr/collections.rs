@@ -4,19 +4,19 @@
 use super::compare::sorted;
 use super::eval::ExecutionBudget;
 use super::value::{py_eq, Value};
-use crate::pyerror::{int_range_error, PyError};
+use crate::error::{int_range_error, EngineError};
 use crate::pynum::{py_sum_numbers, PyNumber};
 use indexmap::IndexMap;
 
 /// `LIMIT`.
 pub const LIMIT: usize = 1024;
 
-fn value_error(message: &str) -> PyError {
-    PyError::value(message)
+fn value_error(message: &str) -> EngineError {
+    EngineError::value(message)
 }
 
 /// `collection(value)`: a list or tuple of at most 1,024 items, copied.
-pub fn collection(value: &Value) -> Result<Vec<Value>, PyError> {
+pub fn collection(value: &Value) -> Result<Vec<Value>, EngineError> {
     match value.sequence() {
         Some(items) if items.len() <= LIMIT => Ok(items.to_vec()),
         _ => Err(value_error("A bounded sequence is required")),
@@ -24,7 +24,7 @@ pub fn collection(value: &Value) -> Result<Vec<Value>, PyError> {
 }
 
 /// `indices(stop)`.
-pub fn indices(stop: &Value) -> Result<Value, PyError> {
+pub fn indices(stop: &Value) -> Result<Value, EngineError> {
     match stop {
         Value::Int(count) if (0..=1024).contains(count) => {
             Ok(Value::list((0..*count).map(Value::Int).collect()))
@@ -45,7 +45,7 @@ fn slice_bounds(len: usize, start: i64, stop: i64) -> (usize, usize) {
 }
 
 /// `portion(value, start, stop)`.
-pub fn portion(value: &Value, start: &Value, stop: &Value) -> Result<Value, PyError> {
+pub fn portion(value: &Value, start: &Value, stop: &Value) -> Result<Value, EngineError> {
     let (Value::Int(start), Value::Int(stop)) = (start, stop) else {
         return Err(value_error("Sequence offsets must be integers"));
     };
@@ -55,7 +55,7 @@ pub fn portion(value: &Value, start: &Value, stop: &Value) -> Result<Value, PyEr
 }
 
 /// `joined(first, second)`.
-pub fn joined(first: &Value, second: &Value) -> Result<Value, PyError> {
+pub fn joined(first: &Value, second: &Value) -> Result<Value, EngineError> {
     let mut items = collection(first)?;
     items.extend(collection(second)?);
     if items.len() > LIMIT {
@@ -65,7 +65,7 @@ pub fn joined(first: &Value, second: &Value) -> Result<Value, PyError> {
 }
 
 /// `replaced(value, index, item)`.
-pub fn replaced(value: &Value, index: &Value, item: &Value) -> Result<Value, PyError> {
+pub fn replaced(value: &Value, index: &Value, item: &Value) -> Result<Value, EngineError> {
     let mut items = collection(value)?;
     let slot = match index {
         Value::Int(index) => usize::try_from(*index).ok().filter(|slot| *slot < items.len()),
@@ -79,7 +79,7 @@ pub fn replaced(value: &Value, index: &Value, item: &Value) -> Result<Value, PyE
 }
 
 /// `without(value, removed)`: remove each item once, the first equal one.
-pub fn without(value: &Value, removed: &Value) -> Result<Value, PyError> {
+pub fn without(value: &Value, removed: &Value) -> Result<Value, EngineError> {
     let mut items = collection(value)?;
     for item in collection(removed)? {
         let Some(position) = items.iter().position(|candidate| py_eq(candidate, &item)) else {
@@ -91,13 +91,13 @@ pub fn without(value: &Value, removed: &Value) -> Result<Value, PyError> {
 }
 
 /// `occurrences(value, item)`.
-pub fn occurrences(value: &Value, item: &Value) -> Result<Value, PyError> {
+pub fn occurrences(value: &Value, item: &Value) -> Result<Value, EngineError> {
     let count = collection(value)?.iter().filter(|candidate| py_eq(candidate, item)).count();
     Ok(Value::Int(i64::try_from(count).expect("bounded count")))
 }
 
 /// `text(value)`.
-pub fn text(value: &Value) -> Result<Value, PyError> {
+pub fn text(value: &Value) -> Result<Value, EngineError> {
     match value {
         Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_) => {
             let text = value.to_str();
@@ -111,7 +111,7 @@ pub fn text(value: &Value) -> Result<Value, PyError> {
 }
 
 /// `total(value)`: Python's `sum()` of ints and floats (not bools).
-pub fn total(value: &Value) -> Result<Value, PyError> {
+pub fn total(value: &Value) -> Result<Value, EngineError> {
     let items = collection(value)?;
     let mut numbers = Vec::with_capacity(items.len());
     for item in &items {
@@ -133,7 +133,7 @@ pub fn one(value: &Value) -> Value {
 }
 
 /// `ordered(value)`.
-pub fn ordered(value: &Value) -> Result<Value, PyError> {
+pub fn ordered(value: &Value) -> Result<Value, EngineError> {
     Ok(Value::list(sorted(&collection(value)?)?))
 }
 
@@ -182,7 +182,7 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    fn visit(&mut self, remaining: &Counter, pending: &[i64], chosen: &[i64]) -> Result<(), PyError> {
+    fn visit(&mut self, remaining: &Counter, pending: &[i64], chosen: &[i64]) -> Result<(), EngineError> {
         self.work += 1;
         if let Some(budget) = self.budget {
             budget.consume_operation()?;
@@ -233,7 +233,7 @@ pub fn partitions(
     patterns: &Value,
     sizes: &Value,
     budget: Option<&ExecutionBudget>,
-) -> Result<Value, PyError> {
+) -> Result<Value, EngineError> {
     let values = collection(items)?;
     let rows = collection(patterns)?;
     let required = collection(sizes)?;
@@ -279,7 +279,7 @@ pub fn completions(
     sizes: &Value,
     universe: &Value,
     budget: Option<&ExecutionBudget>,
-) -> Result<Value, PyError> {
+) -> Result<Value, EngineError> {
     let values = collection(items)?;
     let candidates = collection(universe)?;
     if candidates.len() > 128 {

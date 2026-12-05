@@ -2,9 +2,9 @@
 //! patterns, the value readers and the expression check, the numeric and template value
 //! checks, and the "Did you mean" suggestion.
 
+use crate::error::{EngineError, EngineResult};
 use crate::expr::parse_expression;
 use crate::expr::text_cache::TextCache;
-use crate::pyerror::{PyError, PyResult};
 use crate::ruleset::pydata::{self, anchored_match, is_int, keys, keys_equal, to_str};
 use sylvia_base::pystr::strip;
 use sylvia_base::pyyaml::Data;
@@ -178,14 +178,17 @@ pub(super) fn nonblank(value: Option<&Data>) -> bool {
 }
 
 /// `for item in value`, as Python iterates it.
-pub(super) fn iterate(value: &Data) -> PyResult<Vec<Data>> {
+pub(super) fn iterate(value: &Data) -> EngineResult<Vec<Data>> {
     Ok(match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => items.clone(),
         Data::Dict(pairs) => keys(pairs),
         Data::Str(text) => text.chars().map(|c| Data::Str(c.to_string())).collect(),
         Data::Bytes(bytes) => bytes.iter().map(|b| Data::Int(i64::from(*b))).collect(),
         other => {
-            return Err(PyError::type_error(format!("'{}' object is not iterable", pydata::type_name(other))))
+            return Err(EngineError::type_error(format!(
+                "'{}' object is not iterable",
+                pydata::type_name(other)
+            )))
         }
     })
 }
@@ -290,7 +293,7 @@ pub(super) fn iter_effects(effects: &Data, out: &mut Vec<Data>) {
 /// Python takes the first minimum in set order, which hash randomisation varies between runs;
 /// ties here go to the first in sorted order of `str()` (`differences.md`). An option without a
 /// length raises CPython's `TypeError`, as `_levenshtein` does.
-pub fn suggest(target: &Data, options: &[Data]) -> PyResult<Option<String>> {
+pub fn suggest(target: &Data, options: &[Data]) -> EngineResult<Option<String>> {
     let target_items = pydata::sized_items(target)?;
     let mut scored = Vec::with_capacity(options.len());
     for option in options {

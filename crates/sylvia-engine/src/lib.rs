@@ -7,6 +7,7 @@
 
 pub mod dice;
 pub mod dice_expr;
+pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod pyerror;
@@ -17,5 +18,7 @@ pub mod ruleset;
 pub mod spatial;
 
 pub use dice::Dice;
+pub use error::{EngineError, EngineResult, ErrorKind};
+// The old names, for the dice and random tests until #636 sweeps them.
 pub use pyerror::{PyError, PyErrorKind, PyResult};
 pub use pyrandom::PyRandom;

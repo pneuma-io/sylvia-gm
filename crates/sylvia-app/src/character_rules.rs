@@ -11,11 +11,11 @@ use sylvia_base::{pyjson, pystr, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::pyops::{py_eq, py_get_attr, py_item, py_iter, py_str};
+use sylvia_engine::error::{EngineError, ErrorKind};
 use sylvia_engine::exec::context::{Extras, NestedMode};
 use sylvia_engine::exec::effects::execute_effects;
 use sylvia_engine::exec::{Combat, ExecError, ExecTool, ExecutionContext, ToolHost};
 use sylvia_engine::expr::{Dict, ExecutionBudget, Value};
-use sylvia_engine::pyerror::{PyError, PyErrorKind};
 use sylvia_engine::ruleset::validate_effects;
 use sylvia_engine::Dice;
 
@@ -69,10 +69,10 @@ fn to_data(value: &Json) -> DomainResult<Data> {
 }
 
 /// A built-in exception the runtime validator lets through, as the class Python raises.
-fn engine_error(error: PyError) -> DomainError {
+fn engine_error(error: EngineError) -> DomainError {
     match error.kind {
-        PyErrorKind::ValueError => DomainError::value(error.message),
-        PyErrorKind::TypeError => DomainError::type_error(error.message),
+        ErrorKind::ValueError => DomainError::value(error.message),
+        ErrorKind::TypeError => DomainError::type_error(error.message),
         kind => DomainError::uncaught(kind.name(), error.message),
     }
 }

@@ -1,7 +1,7 @@
 //! Python's `<` and `>` between values (`max`, `min`, `sorted`), and `list.sort`'s order.
 
 use super::value::{numeric, numeric_cmp, py_eq, Value};
-use crate::pyerror::PyError;
+use crate::error::EngineError;
 use std::cmp::Ordering;
 
 /// `<` or `>`.
@@ -32,7 +32,7 @@ impl Order {
 /// `left < right` or `left > right` as Python evaluates it: numbers exactly across `int` and
 /// `float` (a NaN compares false), strings by code point, lists and tuples lexicographically,
 /// and anything else the `TypeError` CPython raises.
-pub fn py_order(order: Order, left: &Value, right: &Value) -> Result<bool, PyError> {
+pub fn py_order(order: Order, left: &Value, right: &Value) -> Result<bool, EngineError> {
     if let (Some(a), Some(b)) = (numeric(left), numeric(right)) {
         return Ok(numeric_cmp(a, b).is_some_and(|ordering| order.holds(ordering)));
     }
@@ -46,7 +46,7 @@ pub fn py_order(order: Order, left: &Value, right: &Value) -> Result<bool, PyErr
             }
             Ok(order.holds(a.len().cmp(&b.len())))
         }
-        _ => Err(PyError::type_error(format!(
+        _ => Err(EngineError::type_error(format!(
             "'{}' not supported between instances of '{}' and '{}'",
             order.symbol(),
             left.type_name(),
@@ -62,7 +62,7 @@ pub fn py_order(order: Order, left: &Value, right: &Value) -> Result<bool, PyErr
 /// is Python's. From 64 items a stable merge sort gives the same result for every consistent
 /// order; when items cannot be ordered against each other, or a NaN breaks the order, the
 /// result or the types named in the error may differ (`differences.md`).
-pub fn sorted(values: &[Value]) -> Result<Vec<Value>, PyError> {
+pub fn sorted(values: &[Value]) -> Result<Vec<Value>, EngineError> {
     let mut items = values.to_vec();
     let lt = |a: &Value, b: &Value| py_order(Order::Lt, a, b);
     if items.len() < 2 {

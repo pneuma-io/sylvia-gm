@@ -14,7 +14,7 @@
 //! value.
 
 use crate::dice::Dice;
-use crate::pyerror::{int_range_error, PyError, PyResult};
+use crate::error::{int_range_error, EngineError, EngineResult};
 use sylvia_base::pystr::{strip, IntParseError};
 use sylvia_base::Json;
 
@@ -32,10 +32,10 @@ fn int_value(text: &str) -> Result<i64, IntParseError> {
 }
 
 /// `int(text)` for a value only compared with limits: beyond `i64` is the bound on its side.
-fn int_bound(text: &str) -> PyResult<i64> {
+fn int_bound(text: &str) -> EngineResult<i64> {
     match sylvia_base::pystr::parse_int(text) {
         Ok(value) => Ok(value),
-        Err(error) => error.bound_for_comparison().map_err(|e| PyError::value(e.message)),
+        Err(error) => error.bound_for_comparison().map_err(|e| EngineError::value(e.message)),
     }
 }
 
@@ -72,12 +72,12 @@ pub struct DiceParts {
 impl DiceParts {
     /// The modifier, refused with the fixed message when it was written beyond `i64`
     /// (Python keeps the exact integer).
-    pub fn modifier_delta(&self) -> PyResult<i64> {
+    pub fn modifier_delta(&self) -> EngineResult<i64> {
         self.modifier_delta.ok_or_else(int_range_error)
     }
 
     /// The dict `_parse_dice_expr` returns, in its key order.
-    pub fn to_dict(&self) -> PyResult<Json> {
+    pub fn to_dict(&self) -> EngineResult<Json> {
         let mut map = sylvia_base::JsonMap::new();
         map.insert("count".into(), self.count.into());
         map.insert("sides".into(), self.sides.into());
@@ -128,7 +128,7 @@ pub fn parse_dice_expr(expr: &str) -> DiceParts {
 /// `_roll_initiative_expr(expr, ctx)`: the initiative total and the roll's `to_dict()`, or no
 /// roll for a fixed value. `int()` and `roll()` errors propagate as in Python; a modifier or
 /// total beyond `i64` is refused with the fixed message.
-pub fn roll_initiative_expr(dice: &mut Dice, expr: &str) -> PyResult<(i64, Option<Json>)> {
+pub fn roll_initiative_expr(dice: &mut Dice, expr: &str) -> EngineResult<(i64, Option<Json>)> {
     let mut expr = strip(expr);
     let mut modifier = 0;
     if let Some((left, right)) = expr.rsplit_once('+') {

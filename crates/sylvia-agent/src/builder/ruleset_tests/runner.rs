@@ -33,7 +33,7 @@ use sylvia_domain::authority::{owned_payload, Participant, ParticipantFields, St
 use sylvia_domain::pyops::py_eq;
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
-use sylvia_engine::pyerror::{PyError, PyResult};
+use sylvia_engine::error::{EngineError, EngineResult};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -172,11 +172,11 @@ fn integer(value: &Json) -> Option<i128> {
 impl RollSource for ScenarioDice {
     /// `randint(a, b)`: translate saved one-based faces for both ordinary dice and zero-based
     /// table draws.
-    fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
+    fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128> {
         let mut state = self.state();
         let fail = |state: &mut DiceState, message: &str| {
             state.failure = Some(message.to_owned());
-            Err(PyError::value(message))
+            Err(EngineError::value(message))
         };
         let Some(roll) = state.rolls.get(state.position).cloned() else {
             return fail(&mut state, "The game requested more rolls than the scenario supplies.");

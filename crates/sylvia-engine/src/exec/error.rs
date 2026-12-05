@@ -2,8 +2,8 @@
 //! Python exception a handler lets through, kept as its class and `str(error)` because the
 //! effect wrapper reports `Effect '{type}' failed: {str(error)}`.
 
+use crate::error::EngineError;
 use crate::expr::EvalError;
-use crate::pyerror::PyError;
 use sylvia_domain::authority::MechanicsChoiceRequest;
 
 /// One exception in flight.
@@ -108,8 +108,8 @@ impl From<EvalError> for ExecError {
     }
 }
 
-impl From<PyError> for ExecError {
-    fn from(error: PyError) -> Self {
+impl From<EngineError> for ExecError {
+    fn from(error: EngineError) -> Self {
         Self::Python { class: error.kind.name(), message: error.message }
     }
 }

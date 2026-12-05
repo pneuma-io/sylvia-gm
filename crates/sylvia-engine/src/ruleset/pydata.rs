@@ -5,7 +5,7 @@
 //! that data (a list is unhashable, `int` and `str` cannot be ordered, `re.match` refuses a non
 //! string), and those `TypeError`s are behaviour, since callers catch some and not others.
 
-use crate::pyerror::{PyError, PyResult};
+use crate::error::{EngineError, EngineResult};
 use sylvia_base::pyjson::float_repr;
 use sylvia_base::pystr::repr as str_repr;
 use sylvia_base::pyyaml::{data_key_eq, Data, Date, DateTime};
@@ -186,10 +186,10 @@ pub fn in_list(value: &Data, items: &[Data]) -> bool {
 }
 
 /// The `TypeError` Python raises when the value must be hashed (`x in a_set`, a dict key).
-pub fn unhashable(value: &Data) -> Option<PyError> {
+pub fn unhashable(value: &Data) -> Option<EngineError> {
     match value {
         Data::List(_) | Data::Dict(_) | Data::Set(_) => {
-            Some(PyError::type_error(format!("unhashable type: '{}'", type_name(value))))
+            Some(EngineError::type_error(format!("unhashable type: '{}'", type_name(value))))
         }
         Data::Tuple(items) => items.iter().find_map(unhashable),
         _ => None,
@@ -199,7 +199,7 @@ pub fn unhashable(value: &Data) -> Option<PyError> {
 /// The `TypeError` from `value in some_set` (a `set` or `frozenset`). CPython's
 /// `set.__contains__` retries an unhashable `set` key as a `frozenset`, so only lists,
 /// mappings and tuples holding them raise.
-pub fn set_membership_error(value: &Data) -> Option<PyError> {
+pub fn set_membership_error(value: &Data) -> Option<EngineError> {
     match value {
         Data::Set(_) => None,
         other => unhashable(other),
@@ -207,7 +207,7 @@ pub fn set_membership_error(value: &Data) -> Option<PyError> {
 }
 
 /// `value in {"a", "b", ...}` for a set of strings (see [`set_membership_error`]).
-pub fn in_str_set(value: &Data, members: &[&str]) -> PyResult<bool> {
+pub fn in_str_set(value: &Data, members: &[&str]) -> EngineResult<bool> {
     if let Some(error) = set_membership_error(value) {
         return Err(error);
     }
@@ -215,7 +215,7 @@ pub fn in_str_set(value: &Data, members: &[&str]) -> PyResult<bool> {
 }
 
 /// `value in mapping` for a mapping with string keys: `TypeError` for any unhashable value.
-pub fn in_str_keys(value: &Data, keys: &[&str]) -> PyResult<bool> {
+pub fn in_str_keys(value: &Data, keys: &[&str]) -> EngineResult<bool> {
     if let Some(error) = unhashable(value) {
         return Err(error);
     }
@@ -265,24 +265,25 @@ pub fn str_is_alnum(text: &str) -> bool {
 }
 
 /// The `TypeError` `re.match` with a text pattern raises for a value that is not text.
-pub fn not_text(value: &Data) -> PyError {
+pub fn not_text(value: &Data) -> EngineError {
     match value {
-        Data::Bytes(_) => PyError::type_error("cannot use a string pattern on a bytes-like object"),
-        other => {
-            PyError::type_error(format!("expected string or bytes-like object, got '{}'", type_name(other)))
-        }
+        Data::Bytes(_) => EngineError::type_error("cannot use a string pattern on a bytes-like object"),
+        other => EngineError::type_error(format!(
+            "expected string or bytes-like object, got '{}'",
+            type_name(other)
+        )),
     }
 }
 
 /// The items `len()` and iteration see in a value, or CPython's `TypeError` for one without a
 /// length (`object of type 'int' has no len()`).
-pub fn sized_items(value: &Data) -> PyResult<Vec<Data>> {
+pub fn sized_items(value: &Data) -> EngineResult<Vec<Data>> {
     match value {
         Data::Str(text) => Ok(text.chars().map(|c| Data::Str(c.to_string())).collect()),
         Data::Bytes(bytes) => Ok(bytes.iter().map(|b| Data::Int(i64::from(*b))).collect()),
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => Ok(items.clone()),
         Data::Dict(pairs) => Ok(keys(pairs)),
-        other => Err(PyError::type_error(format!("object of type '{}' has no len()", type_name(other)))),
+        other => Err(EngineError::type_error(format!("object of type '{}' has no len()", type_name(other)))),
     }
 }
 
@@ -293,9 +294,9 @@ pub fn anchored_match(text: &str, full: impl Fn(&str) -> bool) -> bool {
 
 /// `a < b` for `sorted()`: numbers, strings, bytes, dates and tuples or lists compare; any
 /// other pair is CPython's `TypeError`.
-fn py_lt(a: &Data, b: &Data) -> PyResult<bool> {
+fn py_lt(a: &Data, b: &Data) -> EngineResult<bool> {
     let refuse = || {
-        PyError::type_error(format!(
+        EngineError::type_error(format!(
             "'<' not supported between instances of '{}' and '{}'",
             type_name(a),
             type_name(b)
@@ -320,7 +321,7 @@ fn py_lt(a: &Data, b: &Data) -> PyResult<bool> {
 
 /// `sorted(values)`: CPython's `count_run` and `binarysort` below 64 items (so the first
 /// failing comparison, which the `TypeError` names, is Python's); a stable merge sort above.
-pub fn sorted(values: &[Data]) -> PyResult<Vec<Data>> {
+pub fn sorted(values: &[Data]) -> EngineResult<Vec<Data>> {
     let mut items = values.to_vec();
     if items.len() < 2 {
         return Ok(items);
@@ -371,7 +372,7 @@ pub fn sorted(values: &[Data]) -> PyResult<Vec<Data>> {
 }
 
 /// `repr(sorted(values))` for a list of keys.
-pub fn sorted_repr(values: &[Data]) -> PyResult<String> {
+pub fn sorted_repr(values: &[Data]) -> EngineResult<String> {
     Ok(repr(&Data::List(sorted(values)?)))
 }
 
