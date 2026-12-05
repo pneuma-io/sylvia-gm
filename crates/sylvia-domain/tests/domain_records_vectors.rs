@@ -4,6 +4,8 @@
 //! Regenerate with `tests/vectors/generate_domain_records_vectors.py` (needs the snapshot's
 //! Python). Campaign Plans are read from their repository paths.
 
+mod common;
+
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
@@ -201,17 +203,14 @@ fn domain_records_match_python() {
     let vectors = vectors();
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 1900);
-    let mut failures = Vec::new();
+    let mut tally = common::Tally::default();
     for case in cases {
         let actual = call(&vectors, case);
         let expected = match case.get("difference").and_then(Json::as_str) {
             Some("row 4") => unambiguous(),
             _ => case["outcome"].clone(),
         };
-        if actual != expected {
-            failures.push(format!("{} {}: expected {expected}, rust {actual}", case["fn"], case["args"]));
-        }
+        tally.add("domain_records", &format!("{} {}", case["fn"], case["args"]), &expected, &actual);
     }
-    let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1200).collect()).collect();
-    assert!(failures.is_empty(), "{} of {} differ: {:#?}", failures.len(), cases.len(), shown);
+    tally.assert("domain_records", 229);
 }

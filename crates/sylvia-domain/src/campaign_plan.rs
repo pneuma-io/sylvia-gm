@@ -7,7 +7,6 @@ use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult, RulesetDiagnostic};
 use crate::no_ruleset_plan::{is_no_ruleset_plan, validate_no_ruleset_world};
 use crate::package_library::{canonical_json_bytes, validate_portable_path};
-use crate::pyops::py_eq;
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
@@ -517,7 +516,7 @@ fn unique(values: &[String]) -> bool {
 }
 
 fn ongoing_ending(plan: &JsonMap) -> bool {
-    matches!(plan.get("ending"), Some(Json::Object(ending)) if ending.get("mode").is_some_and(|mode| py_eq(mode, &Json::from("ongoing"))))
+    matches!(plan.get("ending"), Some(Json::Object(ending)) if ending.get("mode").is_some_and(|mode| mode.as_str() == Some("ongoing")))
 }
 
 /// `validate_campaign_plan(payload, readable_markdown=..., ...)`: validate one closed plan and
@@ -530,8 +529,7 @@ pub fn validate_campaign_plan(
 ) -> DomainResult<ValidatedCampaignPlan> {
     let plan = as_object(payload, "Campaign Plan")?;
     exact(plan, &PLAN_FIELDS, "Campaign Plan", &["opening_direction", "ending"], Some("$"))?;
-    if !py_eq(&plan["format_id"], &Json::from(CAMPAIGN_PLAN_FORMAT_ID))
-        || !py_eq(&plan["format_version"], &Json::from(CAMPAIGN_PLAN_FORMAT_VERSION))
+    if plan["format_id"] != CAMPAIGN_PLAN_FORMAT_ID || plan["format_version"] != CAMPAIGN_PLAN_FORMAT_VERSION
     {
         return Err(value_error("Campaign Plan format is unsupported"));
     }

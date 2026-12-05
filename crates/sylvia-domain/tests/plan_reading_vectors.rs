@@ -3,6 +3,8 @@
 //! Regenerate with `tests/vectors/generate_plan_reading_vectors.py` (needs the snapshot's
 //! Python). Campaign Plans are read from their repository paths.
 
+mod common;
+
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::pyjson::{self, Dump};
@@ -140,14 +142,10 @@ fn plan_reading_matches_python() {
     assert_eq!(vectors["plans"].as_array().unwrap().len(), 18);
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 8000);
-    let mut failures = Vec::new();
+    let mut tally = common::Tally::default();
     for case in cases {
         let actual = call(&vectors, case);
-        if actual != case["outcome"] {
-            failures
-                .push(format!("{} {}: python {}, rust {actual}", case["fn"], case["args"], case["outcome"]));
-        }
+        tally.add("plan_reading", &format!("{} {}", case["fn"], case["args"]), &case["outcome"], &actual);
     }
-    let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1200).collect()).collect();
-    assert!(failures.is_empty(), "{} of {} differ: {:#?}", failures.len(), cases.len(), shown);
+    tally.assert("plan_reading", 463);
 }

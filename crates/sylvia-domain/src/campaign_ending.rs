@@ -1,20 +1,17 @@
 //! `domain/campaign_ending.py`: authored campaign conclusions and their saved, player-selected
 //! continuation.
 //!
-//! Plans reach these checks as untyped JSON, so the port follows Python's duck typing: a
-//! `str` is a sequence of characters, `str(value)` is the value's `repr` for anything but
-//! text, and the exceptions Python would raise on a malformed value are raised with its text.
+//! Plans reach these checks as JSON the closed Plan definition has already shaped. Each value is
+//! read as its type ([`crate::json_read`]): a structure is a list, identities are text. A value of
+//! another type is a damaged Plan (`differences.md`, "Value parsing", VD1).
 
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::{
-    py_eq, py_get_attr, py_is_sequence, py_item, py_iter, py_last, py_require_hashable, py_set, py_str,
-    py_truthy, py_unhashable,
-};
+use crate::json_read::{list, member, optional_member, text};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
 
 fn text_is(value: Option<&Json>, expected: &str) -> bool {
-    value.is_some_and(|value| py_eq(value, &Json::from(expected)))
+    value.is_some_and(|value| value == &Json::from(expected))
 }
 
 /// `intended_endings(plan)`: finite ending preparation; older and explicitly ongoing Plans
@@ -31,24 +28,28 @@ pub fn intended_endings(plan: &JsonMap) -> Vec<&JsonMap> {
     }
 }
 
+/// A progress update's `plan_item_id`: text, or absent.
+fn plan_item_id(update: &Json) -> DomainResult<Option<&str>> {
+    optional_member(update, "plan_item_id")?.map(text).transpose()
+}
+
 /// `ending_progress_id(ending)`: ending progress cannot resolve an act or objective.
 pub fn ending_progress_id(ending: &JsonMap) -> DomainResult<String> {
     let id = ending.get("id").ok_or_else(|| DomainError::uncaught("KeyError", "'id'"))?;
-    Ok(format!("ending:{}", py_str(id)))
+    Ok(format!("ending:{}", text(id)?))
 }
 
 /// `required_story_items(plan)`: finite acts and their linked objectives.
 pub fn required_story_items(plan: &JsonMap) -> DomainResult<BTreeSet<String>> {
     let mut items = BTreeSet::new();
-    let Some(structure) = plan.get("structure") else { return Ok(items) };
-    if !py_is_sequence(structure) {
-        return Ok(items);
-    }
-    for act in py_iter(structure)? {
-        if let Json::Object(map) = &act {
-            items.insert(py_str(py_item(&act, "id")?));
+    let Some(Json::Array(structure)) = plan.get("structure") else { return Ok(items) };
+    for act in structure {
+        if let Json::Object(map) = act {
+            items.insert(text(member(act, "id")?)?.to_owned());
             if let Some(objectives) = map.get("objectives") {
-                items.extend(py_iter(objectives)?.iter().map(py_str));
+                for objective in list(objectives)? {
+                    items.insert(text(objective)?.to_owned());
+                }
             }
         }
     }
@@ -59,8 +60,8 @@ pub fn required_story_items(plan: &JsonMap) -> DomainResult<BTreeSet<String>> {
 pub fn resolved_progress<'a>(progress: impl IntoIterator<Item = &'a Json>) -> DomainResult<BTreeSet<String>> {
     let mut latest: Vec<(String, Option<Json>)> = Vec::new();
     for item in progress {
-        let key = py_str(py_item(item, "plan_item_id")?);
-        let status = py_get_attr(item, "status")?.cloned();
+        let key = text(member(item, "plan_item_id")?)?.to_owned();
+        let status = optional_member(item, "status")?.cloned();
         match latest.iter_mut().find(|(existing, _)| *existing == key) {
             Some(entry) => entry.1 = status,
             None => latest.push((key, status)),
@@ -100,22 +101,19 @@ pub fn check_ending_progress(plan: &JsonMap, progress: &[Json], updates: &[Json]
     let endings = ending_map(plan)?;
     let declared = |identity: &str| endings.iter().any(|(key, _)| key == identity);
     for update in updates {
-        let identity = match py_get_attr(update, "plan_item_id")? {
-            Some(value) => py_str(value),
-            None => String::new(),
-        };
-        if identity.starts_with("ending:") && !declared(&identity) {
+        let identity = plan_item_id(update)?.unwrap_or_default();
+        if identity.starts_with("ending:") && !declared(identity) {
             return Err(DomainError::value("Ending is not declared by this Campaign Plan"));
         }
     }
     let ending = plan.get("ending");
     let structure = plan.get("structure");
-    if let (Some(Json::Object(ending)), Some(structure)) = (ending, structure) {
-        if text_is(ending.get("mode"), "ongoing") && py_is_sequence(structure) && py_truthy(structure) {
+    if let (Some(Json::Object(ending)), Some(Json::Array(structure))) = (ending, structure) {
+        if let (true, Some(final_act)) = (text_is(ending.get("mode"), "ongoing"), structure.last()) {
             for item in updates {
-                let identity = py_get_attr(item, "plan_item_id")?.cloned().unwrap_or(Json::Null);
-                let final_id = py_item(&py_last(structure)?, "id")?.clone();
-                if py_eq(&identity, &final_id) && text_is(py_get_attr(item, "status")?, "resolved") {
+                let identity = plan_item_id(item)?;
+                let final_id = text(member(final_act, "id")?)?;
+                if identity == Some(final_id) && text_is(optional_member(item, "status")?, "resolved") {
                     return Err(DomainError::value(
                         "The final act is explicitly ongoing and has no completion",
                     ));
@@ -125,9 +123,8 @@ pub fn check_ending_progress(plan: &JsonMap, progress: &[Json], updates: &[Json]
     }
     let mut resolving = false;
     for item in updates {
-        let identity = py_get_attr(item, "plan_item_id")?.cloned().unwrap_or(Json::Null);
-        py_require_hashable(&identity)?;
-        if identity.as_str().is_some_and(declared) && text_is(py_get_attr(item, "status")?, "resolved") {
+        let identity = plan_item_id(item)?;
+        if identity.is_some_and(declared) && text_is(optional_member(item, "status")?, "resolved") {
             resolving = true;
             break;
         }
@@ -163,25 +160,27 @@ pub fn validate_ending(plan: &JsonMap) -> DomainResult<()> {
         return Err(DomainError::value("Campaign ending must be an object"));
     };
     let structure = plan.get("structure").ok_or_else(|| DomainError::uncaught("KeyError", "'structure'"))?;
-    if !py_is_sequence(structure) || !py_truthy(structure) {
+    let Some(final_act) = structure.as_array().and_then(|acts| acts.last()) else {
         return Err(DomainError::value("Campaign ending requires a final act"));
-    }
-    let Json::Object(final_act) = py_last(structure)? else {
+    };
+    let Json::Object(final_act) = final_act else {
         return Err(DomainError::value("Campaign final act must be an object"));
     };
     if text_is(ending.get("mode"), "ongoing") {
-        if final_act.get("objectives").is_some_and(py_truthy) {
+        if final_act.get("objectives").is_some_and(|objectives| {
+            !matches!(objectives, Json::Null) && objectives.as_array().is_none_or(|items| !items.is_empty())
+        }) {
             return Err(DomainError::value("An ongoing final act has no required completion objectives"));
         }
         return Ok(());
     }
     let outcomes = intended_endings(plan);
-    let identities: Vec<Json> =
-        outcomes.iter().map(|item| item.get("id").cloned().unwrap_or(Json::Null)).collect();
-    if let Some(unhashable) = identities.iter().find(|id| matches!(id, Json::Array(_) | Json::Object(_))) {
-        return Err(py_unhashable(unhashable));
+    let mut identities = Vec::with_capacity(outcomes.len());
+    for item in &outcomes {
+        let id = item.get("id").ok_or_else(|| DomainError::uncaught("KeyError", "'id'"))?;
+        identities.push(text(id)?);
     }
-    let unique = py_set(&Json::Array(identities.clone())).expect("every identity is hashable");
+    let unique: BTreeSet<&str> = identities.iter().copied().collect();
     if unique.len() != identities.len() {
         return Err(DomainError::value("Campaign ending identities must be unique"));
     }

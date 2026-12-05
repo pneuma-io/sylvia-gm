@@ -5,7 +5,6 @@ use crate::error::{DomainError, DomainResult};
 use crate::package_library::{
     parse_canonical_json_bytes, JsonShapeLimits, SurfaceDeclaration, DEFAULT_LABEL,
 };
-use crate::pyops::py_eq;
 use serde_json::json;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
@@ -63,19 +62,19 @@ impl Layout<'_> {
             return Err(value("Panel layout tree is invalid or too deep"));
         };
         let kind = map.get("kind").cloned().unwrap_or(Json::Null);
-        if py_eq(&kind, &Json::from("tabs")) {
+        if kind.as_str() == Some("tabs") {
             let node_id = identity(&map["id"], &mut self.node_ids)?;
             let mut members = Vec::new();
             for item in map["panels"].as_array().into_iter().flatten() {
                 members.push(self.panel(item, Some(placement))?);
             }
             let active = &map["active"];
-            if !members.iter().any(|member| py_eq(&Json::from(member.as_str()), active)) {
+            if !members.iter().any(|member| &Json::from(member.as_str()) == active) {
                 return Err(value("Panel tab group must select one of its own panels"));
             }
             return Ok(Some(json!({"kind": kind, "id": node_id, "panels": members, "active": active})));
         }
-        if py_eq(&kind, &Json::from("split")) {
+        if kind.as_str() == Some("split") {
             let node_id = identity(&map["id"], &mut self.node_ids)?;
             let ratio = map["ratio"].clone();
             let first = self.tree(&map["first"], placement, depth + 1)?;

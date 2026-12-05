@@ -2,6 +2,8 @@
 //!
 //! Regenerate with `tests/vectors/generate_player_action_vectors.py` (needs the snapshot's Python).
 
+mod common;
+
 use serde_json::json;
 use sylvia_base::pyjson;
 use sylvia_base::testing::assert_same_json;
@@ -28,6 +30,7 @@ fn control_origins_match_python() {
     let vectors = vectors();
     let cases = vectors["origins"].as_array().unwrap();
     assert!(cases.len() > 400);
+    let mut tally = common::Tally::default();
     for case in cases {
         let selection = &case["selection"];
         let session_id = case["session_id"].as_str();
@@ -36,8 +39,11 @@ fn control_origins_match_python() {
             Ok(origin) => json!({"ok": origin, "keys": origin.keys().collect::<Vec<_>>()}),
             Err(error) => json!({"raise": error.python_class(), "message": error.message()}),
         };
-        assert_same_json(&actual, &case["result"], format!("source {}", case["source"]));
+        let key =
+            format!("{} {} {} {}", case["source"], selection, case["expected_revision"], case["session_id"]);
+        tally.add("control_origins", &key, &case["result"], &actual);
     }
+    tally.assert("control_origins", 0);
 }
 
 #[test]

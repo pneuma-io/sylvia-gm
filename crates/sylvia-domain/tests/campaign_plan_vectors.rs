@@ -3,6 +3,8 @@
 //! Regenerate with `tests/vectors/generate_campaign_plan_vectors.py` (needs the snapshot's
 //! Python). Campaign Plans and their readable renderings are read from their repository paths.
 
+mod common;
+
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
@@ -160,16 +162,11 @@ fn campaign_plans_validate_like_python() {
     assert_eq!(vectors["plans"].as_array().unwrap().len(), 18);
     let cases = vectors["cases"].as_array().unwrap();
     assert!(cases.len() > 2000);
-    let mut failures = Vec::new();
+    let mut tally = common::Tally::default();
     for case in cases {
         let actual = call(&vectors, case);
-        if actual != case["outcome"] {
-            failures.push(format!(
-                "{} {} {}: python {}, rust {actual}",
-                case["fn"], case["plan"], case["edits"], case["outcome"]
-            ));
-        }
+        let key = format!("{} {} {}", case["fn"], case["plan"], case["edits"]);
+        tally.add("campaign_plan", &key, &case["outcome"], &actual);
     }
-    let shown: Vec<String> = failures.iter().take(6).map(|f| f.chars().take(1500).collect()).collect();
-    assert!(failures.is_empty(), "{} of {} differ: {:#?}", failures.len(), cases.len(), shown);
+    tally.assert("campaign_plan", 0);
 }

@@ -6,7 +6,7 @@ use crate::authority::{
     MechanicsChoiceOption, MechanicsChoiceRequest,
 };
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::{py_eq, py_require_hashable, py_set_equals};
+use crate::json_read::has_exact_keys;
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
 
@@ -24,9 +24,9 @@ pub fn choice_payload(choice: &MechanicsChoiceRequest) -> JsonMap {
     object(json!({"choice_id": choice.choice_id, "prompt": choice.prompt, "options": options}))
 }
 
-/// `set(value) != {names}` for a `dict` (its keys are always strings).
+/// Whether `value` is not an object with exactly the members `names`.
 fn keys_differ(value: &Json, names: &[&str]) -> bool {
-    !py_set_equals(value, names).unwrap_or(false)
+    !has_exact_keys(value, names)
 }
 
 /// `choice_from_payload(value)`: reject malformed saved requests before replaying any answer.
@@ -94,10 +94,9 @@ pub fn answers_from_payload(value: &Json) -> DomainResult<Vec<MechanicsChoiceAns
         }
         identities.push(resolution_id.to_owned());
         let request = choice_from_payload(&item["request"])?;
-        // `item["option_id"] not in {o.option_id for o in request.options}`.
-        let option_id = &item["option_id"];
-        py_require_hashable(option_id)?;
-        if !request.options.iter().any(|o| py_eq(option_id, &Json::from(o.option_id.as_str()))) {
+        // The saved answer names one of the request's options by its text identity.
+        let option_id = item["option_id"].as_str();
+        if !request.options.iter().any(|o| option_id == Some(o.option_id.as_str())) {
             return Err(DomainError::value("Saved mechanics choice option is invalid"));
         }
         let session_id = match &item["session_id"] {
@@ -109,7 +108,7 @@ pub fn answers_from_payload(value: &Json) -> DomainResult<Vec<MechanicsChoiceAns
         answers.push(MechanicsChoiceAnswer {
             resolution_id: resolution_id.to_owned(),
             request,
-            option_id: option_id.as_str().expect("equal to an option's text").to_owned(),
+            option_id: option_id.expect("equal to an option's text").to_owned(),
             session_id,
         });
     }

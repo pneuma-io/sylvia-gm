@@ -9,7 +9,6 @@
 
 use crate::authority::{owned_payload, validate_authority_identity, validate_authority_identity_value};
 use crate::error::{DomainError, DomainResult};
-use crate::pyops::py_eq;
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
 
@@ -42,17 +41,20 @@ pub fn player_control_origin(
     let Json::Object(source) = source else {
         return Err(DomainError::command_rejected("Player control source is invalid"));
     };
-    // `selection or {}`: Python's `None` is `Json::Null`; any falsy selection becomes `{}`, and a
-    // truthy one (a list or text included) is kept as it is.
-    let selection =
-        if crate::pyops::py_truthy(selection) { selection.clone() } else { Json::Object(JsonMap::new()) };
-    let mut origin = JsonMap::new();
-    origin.insert("expected_revision".into(), json!(expected_revision));
-    origin.insert("selection".into(), selection);
-    origin.insert("session_id".into(), session_id.map_or(Json::Null, |id| json!(id)));
     let kind = source.get("kind");
     let is_kind = |name: &str| matches!(kind, Some(Json::String(text)) if text == name);
-    let mut extend = |pairs: Vec<(&str, Json)>| -> DomainResult<JsonMap> {
+    // Once the source is valid: the page's selection is a mapping, or nothing
+    // (`differences.md` VD6).
+    let extend = |pairs: Vec<(&str, Json)>| -> DomainResult<JsonMap> {
+        let selection = match selection {
+            Json::Null => Json::Object(JsonMap::new()),
+            Json::Object(_) => selection.clone(),
+            _ => return Err(DomainError::command_rejected("Player control selection is invalid")),
+        };
+        let mut origin = JsonMap::new();
+        origin.insert("expected_revision".into(), json!(expected_revision));
+        origin.insert("selection".into(), selection);
+        origin.insert("session_id".into(), session_id.map_or(Json::Null, |id| json!(id)));
         for (key, value) in pairs {
             origin.insert(key.into(), value);
         }
@@ -160,5 +162,5 @@ pub fn valid_player_action_consequence(payload: &JsonMap, expected_revision: i64
         return false;
     };
     expected.insert("policy".into(), Json::Object(policy.clone()));
-    py_eq(&Json::Object(origin.clone()), &Json::Object(expected))
+    Json::Object(origin.clone()) == Json::Object(expected)
 }

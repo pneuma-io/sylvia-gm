@@ -9,15 +9,13 @@ use crate::authority::{owned_payload, validate_authority_identity_value, Package
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
 use crate::inventory::inventory_holding_schema;
+use crate::json_read::{has_exact_keys, has_items};
 use crate::model_capability::validate_capability_tier_id;
-use crate::pyops::{
-    py_eq, py_get, py_hashable, py_in, py_index, py_set, py_set_equals, py_subscript, py_truthy,
-    py_type_name, py_unhashable, PyFault,
-};
 use crate::starting_state::{
     parse_state_schemas, StateSchema, PRIVATE_STATE_FEATURE, REQUIRED_STARTING_STATE_FEATURE,
     STARTING_STATE_FEATURE,
 };
+use serde_json::json;
 use sylvia_base::pystr::{casefold, repr};
 use sylvia_base::{Json, JsonMap};
 
@@ -133,11 +131,6 @@ fn python_int(value: &Json) -> Option<i128> {
 /// A `ValueError` from a fixed message.
 fn value(message: &str) -> DomainError {
     DomainError::value(message)
-}
-
-/// The `IndexError` of `list[index]` beyond the list, which Python does not catch here.
-fn index_error() -> DomainError {
-    DomainError::uncaught("IndexError", "list index out of range")
 }
 
 fn text_in(value: &Json, options: &[&str]) -> bool {
@@ -292,7 +285,7 @@ fn validate_mechanical_inventory(inventory: &JsonMap, package_id: &str) -> Domai
     if target.len() != 2
         || !target.contains_key("namespace")
         || !target.contains_key("key")
-        || !py_eq(&target["namespace"], &Json::from(package_id))
+        || target["namespace"] != package_id
     {
         return Err(value("Mechanical inventory must address the declaring package's state"));
     }
@@ -322,16 +315,6 @@ enum Bookkeeping {
     Caught,
 }
 
-impl From<PyFault> for Bookkeeping {
-    fn from(error: PyFault) -> Self {
-        match error {
-            // `IndexError` is not in the `except (KeyError, TypeError, AttributeError)` tuple.
-            PyFault::Index => Bookkeeping::Raise(index_error()),
-            _ => Bookkeeping::Caught,
-        }
-    }
-}
-
 impl From<DomainError> for Bookkeeping {
     fn from(error: DomainError) -> Self {
         Bookkeeping::Raise(error)
@@ -343,7 +326,7 @@ fn validate_character_update_declaration(schema: &JsonMap, package_id: &str) -> 
     const MARKER: &str = "x-sylvia-gm-character-update";
     let annotation = schema.get("x-sylvia-gm-inventory");
     if let Some(Json::Object(inventory)) = annotation {
-        if inventory.get("format").is_some_and(|format| py_eq(format, &Json::from("mechanics"))) {
+        if inventory.get("format").is_some_and(|format| format.as_str() == Some("mechanics")) {
             if schema.contains_key(MARKER) {
                 return Err(value("Mechanical inventory cannot also declare character bookkeeping"));
             }
@@ -363,61 +346,78 @@ fn validate_character_update_declaration(schema: &JsonMap, package_id: &str) -> 
     }
 }
 
-/// The `try` body of `_validate_character_update_declaration`.
+/// A member of a bookkeeping schema object. A missing member, or a value that is not an object,
+/// is a malformed declaration.
+fn schema_member<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Bookkeeping> {
+    value.as_object().and_then(|map| map.get(key)).ok_or(Bookkeeping::Caught)
+}
+
+/// `value.get(key)` of a bookkeeping schema object, which must be an object.
+fn schema_get<'a>(value: &'a Json, key: &str) -> Result<Option<&'a Json>, Bookkeeping> {
+    value.as_object().map(|map| map.get(key)).ok_or(Bookkeeping::Caught)
+}
+
+/// A bookkeeping schema object's `type`, when it is text.
+fn type_of(value: &Json) -> Result<Option<&str>, Bookkeeping> {
+    Ok(schema_get(value, "type")?.and_then(Json::as_str))
+}
+
+/// Whether `value` is a list of exactly the texts `names`, in any order (repeats allowed).
+fn names_list(value: &Json, names: &[&str]) -> bool {
+    value.as_array().is_some_and(|items| {
+        items.iter().all(|item| item.as_str().is_some_and(|name| names.contains(&name)))
+            && names.iter().all(|name| items.iter().any(|item| item.as_str() == Some(*name)))
+    })
+}
+
+/// The `try` body of `_validate_character_update_declaration`. Every value is read as the JSON
+/// type the declaration must have; one of another type is a malformed declaration, as Python's
+/// `except (KeyError, TypeError, AttributeError)` made it (`differences.md` VD3).
 fn character_update_body(schema: &JsonMap, package_id: &str) -> Result<(), Bookkeeping> {
     let schema_json = Json::Object(schema.clone());
     let target = &schema["x-sylvia-gm-character-update"];
-    if !py_set_equals(target, &["namespace", "key"])?
-        || !py_eq(py_index(target, "namespace")?, &Json::from(package_id))
+    if !has_exact_keys(target, &["namespace", "key"])
+        || schema_member(target, "namespace")?.as_str() != Some(package_id)
     {
         return Err(value("Bookkeeping must address the declaring package's state").into());
     }
-    validate_authority_identity_value(py_index(target, "key")?, "Character state key", false)?;
-    let properties = py_index(&schema_json, "properties")?;
-    let updates = py_index(properties, "updates")?;
-    let item = py_index(updates, "items")?;
-    let fields = py_index(py_index(item, "properties")?, "fields")?;
-    let get = |value: &Json, key: &str| -> Result<Json, PyFault> {
-        Ok(py_get(value, key)?.cloned().unwrap_or(Json::Null))
-    };
-    let no_required = Json::Array(Vec::new());
+    validate_authority_identity_value(schema_member(target, "key")?, "Character state key", false)?;
+    let properties = schema_member(&schema_json, "properties")?;
+    let updates = schema_member(properties, "updates")?;
+    let item = schema_member(updates, "items")?;
+    let item_properties = schema_member(item, "properties")?;
+    let fields = schema_member(item_properties, "fields")?;
     // Python evaluates this `or` chain left to right and stops at the first true test, so a
     // later operand that would raise is only reached when every earlier one is false.
-    let malformed_shape = !py_eq(&get(&schema_json, "type")?, &Json::from("object"))
+    let malformed_shape = type_of(&schema_json)? != Some("object")
         || schema.get("additionalProperties") != Some(&Json::Bool(false))
-        || !py_set_equals(properties, &["updates"])?
-        || !py_eq(&get(&schema_json, "required")?, &Json::Array(vec![Json::from("updates")]))
-        || !py_eq(&get(updates, "type")?, &Json::from("array"))
-        || !py_eq(&get(item, "type")?, &Json::from("object"))
-        || !py_set_equals(py_index(item, "properties")?, &["participant_id", "fields"])?
-        || !py_set_equals(py_get(item, "required")?.unwrap_or(&no_required), &["participant_id", "fields"])?
-        || py_get(item, "additionalProperties")? != Some(&Json::Bool(false))
-        || !py_eq(
-            &get(py_index(py_index(item, "properties")?, "participant_id")?, "type")?,
-            &Json::from("string"),
-        )
-        || !py_eq(&get(fields, "type")?, &Json::from("object"))
-        || !py_truthy(&get(fields, "properties")?)
-        || py_get(fields, "additionalProperties")? != Some(&Json::Bool(false));
+        || !has_exact_keys(properties, &["updates"])
+        || schema.get("required") != Some(&json!(["updates"]))
+        || type_of(updates)? != Some("array")
+        || type_of(item)? != Some("object")
+        || !has_exact_keys(item_properties, &["participant_id", "fields"])
+        || !names_list(schema_get(item, "required")?.unwrap_or(&json!([])), &["participant_id", "fields"])
+        || schema_get(item, "additionalProperties")? != Some(&Json::Bool(false))
+        || type_of(schema_member(item_properties, "participant_id")?)? != Some("string")
+        || type_of(fields)? != Some("object")
+        || !schema_get(fields, "properties")?.is_some_and(has_items)
+        || schema_get(fields, "additionalProperties")? != Some(&Json::Bool(false));
     if malformed_shape {
         return Err(value("Character bookkeeping schema must declare bounded editable fields").into());
     }
     let Some(inventory) = schema.get("x-sylvia-gm-inventory").filter(|v| !v.is_null()) else { return Ok(()) };
-    let field_properties = py_index(fields, "properties")?;
+    let Some(field_properties) = schema_member(fields, "properties")?.as_object() else {
+        return Err(Bookkeeping::Caught);
+    };
     let bad_inventory = match inventory {
         Json::Object(map) => {
-            let keys_ok = py_set_equals(inventory, &["field", "format"])?
-                || py_set_equals(inventory, &["field", "format", "surface_id"])?;
-            let format = map.get("format").cloned().unwrap_or(Json::Null);
-            let field = map.get("field").cloned().unwrap_or(Json::Null);
+            let keys_ok = has_exact_keys(inventory, &["field", "format"])
+                || has_exact_keys(inventory, &["field", "format", "surface_id"]);
+            let format = map.get("format").unwrap_or(&Json::Null);
+            let field = map.get("field").unwrap_or(&Json::Null);
             !keys_ok
-                || {
-                    if !py_hashable(&format) {
-                        return Err(Bookkeeping::Caught);
-                    }
-                    !text_in(&format, &["string_list", "holdings"])
-                }
-                || !py_in(&field, field_properties)?
+                || !text_in(format, &["string_list", "holdings"])
+                || !field.as_str().is_some_and(|field| field_properties.contains_key(field))
         }
         _ => true,
     };
@@ -428,19 +428,16 @@ fn character_update_body(schema: &JsonMap, package_id: &str) -> Result<(), Bookk
     if map.contains_key("surface_id") {
         validate_authority_identity_value(&map["surface_id"], "Inventory surface", false)?;
     }
-    let inventory_field = py_subscript(field_properties, &map["field"])?;
-    let items = match py_get(inventory_field, "items")? {
-        Some(items) => items.clone(),
-        None => Json::Object(JsonMap::new()),
-    };
-    let expected_type = if py_eq(&map["format"], &Json::from("string_list")) { "string" } else { "object" };
-    if !py_eq(&get(inventory_field, "type")?, &Json::from("array"))
-        || !py_eq(&get(&items, "type")?, &Json::from(expected_type))
-    {
+    // Checked above: the field is text naming one of these properties.
+    let inventory_field = &field_properties[map["field"].as_str().expect("checked above")];
+    let no_items = json!({});
+    let items = schema_get(inventory_field, "items")?.unwrap_or(&no_items);
+    let expected_type = if map["format"].as_str() == Some("string_list") { "string" } else { "object" };
+    if type_of(inventory_field)? != Some("array") || type_of(items)? != Some(expected_type) {
         return Err(value("Inventory projection format must match the editable field schema").into());
     }
-    if py_eq(&map["format"], &Json::from("holdings"))
-        && !py_eq(py_index(inventory_field, "items")?, inventory_holding_schema())
+    if map["format"].as_str() == Some("holdings")
+        && schema_member(inventory_field, "items")? != inventory_holding_schema()
     {
         return Err(value("Structured inventory must use the shared inventory holding schema").into());
     }
@@ -459,7 +456,7 @@ fn validate_inventory_targets(
     }
     let Some(declaration) = declarations.first() else { return Ok(()) };
     let inventory = object(&declaration.input_schema["x-sylvia-gm-inventory"], "Ruleset inventory")?;
-    if !inventory.get("format").is_some_and(|format| py_eq(format, &Json::from("mechanics"))) {
+    if !inventory.get("format").is_some_and(|format| format.as_str() == Some("mechanics")) {
         return Ok(());
     }
     let raw_names = inventory.get("tools").ok_or_else(|| DomainError::uncaught("KeyError", "'tools'"))?;
@@ -482,7 +479,7 @@ fn validate_inventory_targets(
         return Err(value("Mechanical inventory must include its declaring tool"));
     }
     let surface_id = inventory.get("surface_id").cloned().unwrap_or(Json::Null);
-    if !surfaces.iter().any(|surface| py_eq(&Json::from(surface.identity.as_str()), &surface_id)) {
+    if !surfaces.iter().any(|surface| surface.identity.as_str() == surface_id) {
         return Err(value("Mechanical inventory must reference a declared presentation surface"));
     }
     Ok(())
@@ -495,7 +492,7 @@ fn surface_source(value: &Json, depth: usize) -> DomainResult<JsonMap> {
     }
     let source = object(value, "UI surface source")?;
     let kind = source.get("kind").cloned().unwrap_or(Json::Null);
-    let is = |name: &str| py_eq(&kind, &Json::from(name));
+    let is = |name: &str| kind == name;
     if is("literal") {
         exact_keys(source, &["kind", "value"], "UI literal source")?;
         owned_payload(&source["value"])?;
@@ -555,20 +552,15 @@ fn surface_source(value: &Json, depth: usize) -> DomainResult<JsonMap> {
     Ok(source.clone())
 }
 
-/// Python `value in a_frozenset` of strings: `TypeError` for an unhashable value.
-fn in_names(value: &Json, names: &[&str]) -> DomainResult<bool> {
-    if !py_hashable(value) {
-        return Err(py_unhashable(value));
+/// The distinct values among `values`, compared as JSON.
+fn distinct<'a>(values: &[&'a Json]) -> Vec<&'a Json> {
+    let mut unique: Vec<&Json> = Vec::with_capacity(values.len());
+    for value in values {
+        if !unique.contains(value) {
+            unique.push(value);
+        }
     }
-    Ok(text_in(value, names))
-}
-
-/// `set(values)` of hashable values, `TypeError` otherwise; de-duplicated with `==`.
-fn hashable_set(values: &[&Json]) -> DomainResult<Vec<Json>> {
-    if let Some(unhashable) = values.iter().find(|value| !py_hashable(value)) {
-        return Err(py_unhashable(unhashable));
-    }
-    Ok(py_set(&Json::Array(values.iter().map(|v| (*v).clone()).collect())).expect("every member is hashable"))
+    unique
 }
 
 /// `_ui_surface(value, capabilities, tools)`.
@@ -602,7 +594,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     let title = safe_small_label(&item["title"], "UI surface title")?;
     let icon = safe_small_label(&item["icon"], "UI surface icon")?;
     let renderer_value = &item["renderer"];
-    if !in_names(renderer_value, UI_RENDERERS)? {
+    if !text_in(renderer_value, UI_RENDERERS) {
         return Err(self::value("UI surface renderer is unsupported"));
     }
     let renderer = renderer_value.as_str().expect("a listed renderer is text");
@@ -626,18 +618,18 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     let placements = array(&item["allowed_placements"], "UI allowed placements")?;
     let placement_refs: Vec<&Json> = placements.iter().collect();
     let invalid_placements = placements.is_empty()
-        || hashable_set(&placement_refs)?.len() != placements.len()
+        || distinct(&placement_refs).len() != placements.len()
         || {
             let mut any_bad = false;
             for placement in placements {
-                if !in_names(placement, UI_PLACEMENTS)? {
+                if !text_in(placement, UI_PLACEMENTS) {
                     any_bad = true;
                     break;
                 }
             }
             any_bad
         }
-        || !placements.iter().any(|placement| py_eq(placement, default_placement));
+        || !placements.iter().any(|placement| placement == default_placement);
     if invalid_placements {
         return Err(self::value("UI surface placement declaration is invalid"));
     }
@@ -650,7 +642,7 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
             _ => None,
         };
         let bound = |name: &str| {
-            binding_values.as_ref().is_some_and(|values| values.iter().any(|v| py_eq(v, &Json::from(name))))
+            binding_values.as_ref().is_some_and(|values| values.iter().any(|v| v.as_str() == Some(name)))
         };
         if action.contains_key("bindings") {
             action_fields.push("bindings");
@@ -663,10 +655,8 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
         }
         if action.contains_key("target_reference") {
             action_fields.push("target_reference");
-            let same_reference = py_eq(
-                action.get("target_reference").unwrap_or(&Json::Null),
-                action.get("actor_reference").unwrap_or(&Json::Null),
-            );
+            let same_reference = action.get("target_reference").unwrap_or(&Json::Null)
+                == action.get("actor_reference").unwrap_or(&Json::Null);
             if renderer != "coordinate_map" || binding_values.is_none() || !bound("target") || !same_reference
             {
                 return Err(self::value("Target references require the coordinate map actor reference"));
@@ -677,15 +667,15 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
             // `set(action.get('bindings', {}).values())`.
             let sources = match action.get("bindings") {
                 None => Vec::new(),
-                Some(Json::Object(bindings)) => hashable_set(&bindings.values().collect::<Vec<_>>())?,
+                Some(Json::Object(bindings)) => distinct(&bindings.values().collect::<Vec<_>>()),
                 Some(other) => {
                     return Err(DomainError::uncaught(
-                        "AttributeError",
-                        format!("'{}' object has no attribute 'values'", py_type_name(other)),
+                        "TypeError",
+                        format!("JSON {} is not an object", crate::json_read::json_type(other)),
                     ))
                 }
             };
-            let has = |name: &str| sources.iter().any(|source| py_eq(source, &Json::from(name)));
+            let has = |name: &str| sources.iter().any(|source| source.as_str() == Some(name));
             if !["coordinate_map", "tactical_grid"].contains(&renderer)
                 || !has("actor")
                 || !(has("target") || has("aim_point"))
@@ -712,18 +702,18 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
                 || bindings.keys().any(|key| params.contains_key(key));
             if !invalid {
                 for source in &values {
-                    if !source.is_string() || !in_names(source, selections)? {
+                    if !text_in(source, selections) {
                         invalid = true;
                         break;
                     }
                 }
             }
-            if !invalid && hashable_set(&values)?.len() != bindings.len() {
+            if !invalid && distinct(&values).len() != bindings.len() {
                 let actor_exception = renderer == "coordinate_map"
-                    && action.get("actor_reference").is_some_and(py_truthy)
+                    && action.get("actor_reference").and_then(Json::as_str).is_some_and(|r| !r.is_empty())
                     && values.iter().all(|source| {
-                        py_eq(source, &Json::from("actor"))
-                            || values.iter().filter(|other| py_eq(other, source)).count() == 1
+                        source.as_str() == Some("actor")
+                            || values.iter().filter(|other| *other == source).count() == 1
                     });
                 invalid = !actor_exception;
             }
@@ -746,15 +736,12 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     let mut actor_references: Vec<Json> = Vec::new();
     for action in &actions {
         let binds_actor = match action.get("bindings") {
-            Some(Json::Object(bindings)) => bindings.values().any(|v| py_eq(v, &Json::from("actor"))),
+            Some(Json::Object(bindings)) => bindings.values().any(|v| v.as_str() == Some("actor")),
             _ => false,
         };
         if binds_actor {
             let reference = action.get("actor_reference").cloned().unwrap_or(Json::Null);
-            if !py_hashable(&reference) {
-                return Err(py_unhashable(&reference));
-            }
-            if !actor_references.iter().any(|existing| py_eq(existing, &reference)) {
+            if !actor_references.contains(&reference) {
                 actor_references.push(reference);
             }
         }
@@ -839,7 +826,7 @@ pub fn manifest_from_record(
         .ok_or_else(|| DomainError::value(format!("{} is not a valid PackageRole", repr(role_text))))?;
     if format_version == 4 {
         let content_kind = &record["content_kind"];
-        let is_ruleset = py_eq(content_kind, &Json::from("ruleset"));
+        let is_ruleset = content_kind.as_str() == Some("ruleset");
         if !text_in(content_kind, &["ruleset", "campaign_setting", "support"])
             || (role == PackageRole::Primary) != is_ruleset
         {
@@ -855,10 +842,10 @@ pub fn manifest_from_record(
     validate_authority_identity_value(&provenance["source_sha256"], "Package source SHA-256", true)?;
     let compatibility = object(&record["compatibility"], "Package compatibility")?;
     exact_keys(compatibility, &["host_contract", "runtime_format", "requires"], "Package compatibility")?;
-    if !py_eq(&compatibility["host_contract"], &Json::from(PACKAGE_HOST_CONTRACT)) {
+    if compatibility["host_contract"] != PACKAGE_HOST_CONTRACT {
         return Err(value("Package host contract is unsupported"));
     }
-    if !py_eq(&compatibility["runtime_format"], &Json::from(PACKAGE_RUNTIME_FORMAT)) {
+    if compatibility["runtime_format"] != PACKAGE_RUNTIME_FORMAT {
         return Err(value("Package runtime format is unsupported"));
     }
     let required_features = array(&compatibility["requires"], "Package engine requirements")?;
@@ -1033,7 +1020,7 @@ pub fn manifest_from_record(
             "Participant artifact schema identity",
             false,
         )?;
-        if !py_eq(schema.get("$id").unwrap_or(&Json::Null), &Json::from(schema_id)) {
+        if schema.get("$id").unwrap_or(&Json::Null) != &Json::from(schema_id) {
             return Err(value("Participant artifact schema identity does not match its schema"));
         }
         let schema_sha256 = validate_authority_identity_value(
