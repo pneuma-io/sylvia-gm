@@ -46575,6 +46575,9 @@ tools:
       error: Complete or cancel the saved movement before another player action.
     effects:
     - set:
+        field: lasting_state.reaction_retreat
+        value: null
+    - set:
         field: _lite_ending_group_order
         value: combat.order
     - condition: end_reason == 'one_side_defeated'
@@ -47874,7 +47877,8 @@ tools:
     pre_conditions:
     - condition: actor.validation_status == 'validated'
       error: A quarantined Player Character cannot take a Reaction.
-    - condition: reaction in actor_state.available_reactions
+    - condition: (reaction == 'opportunity_attack' and actor_state.creature_kind == 'character') or (actor_state.available_reactions
+        != null and reaction in actor_state.available_reactions)
       error: The creature's canonical artifact does not grant that Reaction.
     - condition: reaction != 'opportunity_attack' or actor_state.opportunity_attacks_blocked != true
       error: The creature cannot make Opportunity Attacks until its next turn.
@@ -48118,7 +48122,8 @@ tools:
       error: Both creatures must be alive when the trigger occurs.
     - condition: _reactor_state_id != _provoking_state_id
       error: A creature cannot make an Opportunity Attack against itself.
-    - condition: reactor_state.reaction_available == true and 'opportunity_attack' in reactor_state.available_reactions
+    - condition: reactor_state.reaction_available == true and (reactor_state.creature_kind == 'character' or (reactor_state.available_reactions
+        != null and 'opportunity_attack' in reactor_state.available_reactions))
       error: The reacting creature has no available Opportunity Attack Reaction.
     - condition: reactor_state.opportunity_attacks_blocked != true
       error: The creature cannot make Opportunity Attacks until its next turn.
@@ -48330,7 +48335,8 @@ tools:
       error: The provoking creature must be alive.
     - condition: actor_state.reaction_available == true
       error: The creature has already spent its Reaction before the start of its next turn.
-    - condition: '''opportunity_attack'' in actor_state.available_reactions'
+    - condition: actor_state.creature_kind == 'character' or (actor_state.available_reactions != null and 'opportunity_attack'
+        in actor_state.available_reactions)
       error: The creature does not have the Opportunity Attack Reaction available.
     - condition: target_is_leaving_reach == true
       error: The target is not leaving the attacker's reach.
@@ -50559,8 +50565,8 @@ tools:
     - condition: combat.opportunity_attack_pending == true and combat.pending_reaction.kind == 'opportunity_attack'
         and combat.pending_reaction.unarmed == true
       error: No matching Unarmed Opportunity Attack is pending.
-    - condition: actor_state.is_alive == true and actor_state.reaction_available == true and 'opportunity_attack'
-        in actor_state.available_reactions
+    - condition: actor_state.is_alive == true and actor_state.reaction_available == true and (actor_state.creature_kind
+        == 'character' or (actor_state.available_reactions != null and 'opportunity_attack' in actor_state.available_reactions))
       error: The creature has no available Opportunity Attack Reaction.
     - condition: actor_state.opportunity_attacks_blocked != true and actor_can_see_target == true and
         combat.disengaged_actor != _target_state_id
@@ -57593,6 +57599,9 @@ tools:
       error: Finish the Simulacrum subphase before ending the creator's turn.
     - condition: lasting_state.pending_srd_movement == null
       error: Complete or cancel the saved movement before another player action.
+    - condition: lasting_state.reaction_retreat == null
+      error: Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then finish_srd_reaction_retreat)
+        before ending the turn.
     effects:
     - require:
         condition: combat.otherworldly_steed_phase_steed == null
@@ -82061,6 +82070,23 @@ tools:
           - set:
               field: _save_damage_note
               value: _befuddlement_note
+        - condition: spell == 'dissonant_whispers' and _spell_save_outcome == 'failure'
+          on_true:
+          - call: owe_srd_dissonant_whispers_retreat
+            params:
+              target_state: '{_target_id}'
+              caster_state: '{_caster_state_id}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _dw_retreat_note: _dw_retreat_note
+          - set:
+              field: _save_damage_note
+              value: _save_damage_note + ' ' + _dw_retreat_note
+            condition: _save_damage_note != null and _save_damage_note != '' and _dw_retreat_note != ''
+          - set:
+              field: _save_damage_note
+              value: _dw_retreat_note
+            condition: _save_damage_note == null or _save_damage_note == ''
       - set:
           field: _card_hp_lost
           value: max(0, _card_hp_before - target.hp)
@@ -115868,6 +115894,372 @@ tools:
     - param_flee_distance_89625c29da69fbfc
     - param_visible_fear_casters_eb3e99b052b8cd7b
     - param_known_spell_effect_c456f907323fe8b9
+  owe_srd_dissonant_whispers_retreat:
+    description: A failed Dissonant Whispers save. The target immediately uses its Reaction, if available,
+      to move as far from the caster as it can by the safest route. On a map in combat the move is owed
+      to begin_srd_reaction_retreat; otherwise the result says so for the GM to narrate.
+    effects:
+    - set:
+        field: _dw_retreat_note
+        value: ''''''
+    - set:
+        field: _dw_incapacitated
+        value: '''incapacitated'' in target_state.conditions or ''paralyzed'' in target_state.conditions
+          or ''petrified'' in target_state.conditions or ''stunned'' in target_state.conditions or ''unconscious''
+          in target_state.conditions'
+    - set:
+        field: _dw_can_react
+        value: target_state.is_alive == true and target_state.hp > 0 and _dw_incapacitated != true and target_state.control_confusion_active
+          != true and target_state.spell_slow != true
+    - set:
+        field: _dw_can_react
+        value: false
+      condition: target_state.magic_jar_role != null and target_state.magic_jar_role != 'possessed'
+    - set:
+        field: _dw_can_react
+        value: false
+      condition: combat.encounter_active == true and target_state.reaction_available != true
+    - set:
+        field: _dw_cannot_move
+        value: 'target_state.speed == 0 or ''grappled'' in target_state.conditions or ''restrained'' in target_state.conditions
+          or target_state.timed_control_speed_zero == true'
+    - set:
+        field: _dw_retreat_note
+        value: '''It cannot move, so it stays where it is.'''
+      condition: _dw_can_react == true and _dw_cannot_move == true
+    - set:
+        field: _dw_retreat_note
+        value: '''It has no Reaction to use, so it does not move away.'''
+      condition: _dw_can_react != true and target_state.is_alive == true and target_state.hp > 0
+    - set:
+        field: _dw_retreat_note
+        value: '''It must use its Reaction to move as far from the caster as it can by the safest route.'''
+      condition: _dw_can_react == true and _dw_cannot_move != true and combat.encounter_active != true
+    - condition: _dw_can_react == true and _dw_cannot_move != true and combat.encounter_active == true
+      on_true:
+      - call: consume_srd_reaction
+        params:
+          actor_state: '{_target_state_id}'
+          reaction: dissonant_whispers_retreat
+          lasting_state: '{_lasting_state_id}'
+      - set:
+          field: _dw_retreat_note
+          value: '''It must use its Reaction to move as far from the caster as it can by the safest route.'''
+      - condition: lasting_state.spatial_scene != null and combat.turn_active == true
+        on_true:
+        - set:
+            field: _dw_target_body
+            value: null
+        - set:
+            field: _dw_scene_rows
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _dw_scene_rows
+            as: _dw_scene_row
+            do:
+            - set:
+                field: _dw_target_body
+                value: _dw_scene_row
+              condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _target_state_id
+        - set:
+            field: _dw_caster_body
+            value: null
+        - set:
+            field: _dw_scene_rows
+            value: lasting_state.spatial_scene.entities
+        - for_each:
+            collection: _dw_scene_rows
+            as: _dw_scene_row
+            do:
+            - set:
+                field: _dw_caster_body
+                value: _dw_scene_row
+              condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _caster_state_id
+        - condition: _dw_target_body != null and _dw_caster_body != null
+          on_true:
+          - call: resolve_srd_scene_geometry_relation
+            params:
+              actor_state: '{_target_state_id}'
+              target_state: '{_caster_state_id}'
+            export_context:
+              _scene_distance: _scene_distance
+          - set:
+              field: lasting_state.reaction_retreat
+              value:
+                spell: '''dissonant_whispers'''
+                target: _target_state_id
+                caster: _caster_state_id
+                start_distance: _scene_distance
+                stage: '''owed'''
+          - set:
+              field: _dw_retreat_note
+              value: '''It uses its Reaction to flee from the caster.'''
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature that failed its save.
+    - name: caster_state
+      resolve: entity
+      description: The caster of Dissonant Whispers.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  begin_srd_reaction_retreat:
+    description: After a failed Dissonant Whispers save on the map, start the target's forced Reaction
+      move. The target becomes the moving creature with its own Speed and no action. Move it with move_srd_scene_creature
+      as far from the caster as it can by the safest route (Opportunity Attacks apply as usual), then
+      call finish_srd_reaction_retreat. The interrupted turn resumes afterwards.
+    effects:
+    - require:
+        condition: lasting_state.reaction_retreat != null and lasting_state.reaction_retreat.stage == 'owed'
+          and lasting_state.reaction_retreat.target == _target_state_id
+        error: This creature owes no forced retreat.
+    - require:
+        condition: combat.encounter_active == true and combat.turn_active == true and combat.active_actor
+          != null
+        error: A forced retreat interrupts an active combat turn.
+    - require:
+        condition: lasting_state.pending_srd_movement == null
+        error: Finish the saved coordinate movement first.
+    - set:
+        field: _retreat_owner
+        value: combat.active_actor
+    - call: save_srd_otherworldly_turn_budget
+      params:
+        actor_state: '{_retreat_owner}'
+    - set:
+        field: combat.active_actor
+        value: _target_state_id
+    - set:
+        field: combat.phase
+        value: '''reaction_retreat'''
+    - set:
+        field: combat.active_actor_kind
+        value: target_state.creature_kind
+    - set:
+        field: combat.active_actor_at_zero_hp
+        value: false
+    - set:
+        field: combat.active_actor_stable
+        value: false
+    - set:
+        field: combat.active_actor_can_act
+        value: true
+    - set:
+        field: combat.active_actor_prepared_spells
+        value: []
+    - set:
+        field: combat.active_actor_available_bonus_actions
+        value: []
+    - set:
+        field: combat.movement_mode
+        value: '''walk'''
+    - set:
+        field: combat.dashes_taken
+        value: 0
+    - set:
+        field: combat.movement_spent
+        value: 0
+    - set:
+        field: combat.movement_remaining
+        value: target_state.speed
+    - set:
+        field: combat.action_available
+        value: false
+    - set:
+        field: combat.normal_action_spent
+        value: true
+    - set:
+        field: combat.action_taken
+        value: true
+    - set:
+        field: combat.action_used_this_turn
+        value: true
+    - set:
+        field: combat.bonus_action_used_this_turn
+        value: true
+    - set:
+        field: combat.action_surge_available
+        value: false
+    - set:
+        field: combat.attacks_remaining
+        value: 0
+    - set:
+        field: combat.attack_available
+        value: false
+    - set:
+        field: combat.multiattack_remaining
+        value: []
+    - set:
+        field: combat.haste_action_available
+        value: false
+    - set:
+        field: combat.disengaged_actor
+        value: null
+    - set:
+        field: combat.light_attack_followup_available
+        value: false
+    - set:
+        field: combat.monk_bonus_strike_available
+        value: false
+    - set:
+        field: combat.monk_focus_action_available
+        value: false
+    - set:
+        field: combat.step_wind_companion
+        value: null
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_target_state_id}'
+    - set:
+        field: lasting_state.reaction_retreat.stage
+        value: '''moving'''
+    - set:
+        field: lasting_state.reaction_retreat.owner
+        value: _retreat_owner
+    - set:
+        field: lasting_state.reaction_retreat.speed
+        value: combat.movement_remaining
+    - set:
+        field: _retreat_speed
+        value: combat.movement_remaining
+    metadata:
+      category: combat
+      result_card:
+        version: 1
+        footprint: compact
+        title: Forced retreat
+        summary:
+        - label: Creature
+          value:
+            path: context.target_state.name
+        - label: Movement (ft)
+          value:
+            path: context._retreat_speed
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature that owes the forced retreat.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  finish_srd_reaction_retreat:
+    description: End the forced Dissonant Whispers retreat started by begin_srd_reaction_retreat and resume
+      the interrupted turn. The creature must have used its whole Speed, unless the safest route ended
+      (route_ended true), and must end farther from the caster unless no route led away.
+    effects:
+    - require:
+        condition: lasting_state.reaction_retreat != null and lasting_state.reaction_retreat.stage == 'moving'
+          and lasting_state.reaction_retreat.target == _target_state_id and combat.active_actor == _target_state_id
+        error: Start this creature's forced retreat with begin_srd_reaction_retreat first.
+    - require:
+        condition: lasting_state.pending_srd_movement == null
+        error: Finish the saved coordinate movement and its Opportunity Attacks first.
+    - set:
+        field: _retreat
+        value: lasting_state.reaction_retreat
+    - set:
+        field: _retreat_moved
+        value: combat.movement_spent
+    - set:
+        field: _retreat_down
+        value: target_state.is_alive != true or target_state.hp == 0
+    - set:
+        field: _retreat_distance
+        value: null
+    - condition: _retreat_down != true
+      on_true:
+      - set:
+          field: _dw_target_body
+          value: null
+      - set:
+          field: _dw_scene_rows
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _dw_scene_rows
+          as: _dw_scene_row
+          do:
+          - set:
+              field: _dw_target_body
+              value: _dw_scene_row
+            condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _target_state_id
+      - set:
+          field: _dw_caster_body
+          value: null
+      - set:
+          field: _dw_scene_rows
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _dw_scene_rows
+          as: _dw_scene_row
+          do:
+          - set:
+              field: _dw_caster_body
+              value: _dw_scene_row
+            condition: _dw_scene_row.active == true and _dw_scene_row.metadata.participant_ref == _retreat.caster
+      - condition: _dw_target_body != null and _dw_caster_body != null
+        on_true:
+        - call: resolve_srd_scene_geometry_relation
+          params:
+            actor_state: '{_target_state_id}'
+            target_state: '{_retreat.caster}'
+          export_context:
+            _scene_distance: _scene_distance
+        - set:
+            field: _retreat_distance
+            value: _scene_distance
+      - require:
+          condition: combat.movement_remaining == 0 or route_ended == true
+          error: The retreating creature must move its full Speed away from the caster, and it has movement
+            left. If the safest route away ends sooner, pass route_ended true.
+      - require:
+          condition: _retreat_distance == null or _retreat_distance > _retreat.start_distance or (_retreat_moved
+            == 0 and route_ended == true)
+          error: The retreating creature must end farther from the caster than it started. If no route leads
+            away, leave it in place and pass route_ended true.
+    - call: restore_srd_otherworldly_turn_budget
+      params:
+        actor_state: '{_retreat.owner}'
+    - set:
+        field: lasting_state.reaction_retreat
+        value: null
+    metadata:
+      category: combat
+      result_card:
+        version: 1
+        footprint: compact
+        title: Forced retreat ended
+        summary:
+        - label: Creature
+          value:
+            path: context.target_state.name
+        - label: Moved (ft)
+          value:
+            path: context._retreat_moved
+        - label: Distance from caster (ft)
+          value:
+            path: context._retreat_distance
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature ending its forced retreat.
+    - name: route_ended
+      type: boolean
+      required: false
+      default: false
+      description: True when the safest route away ends before the creature's Speed runs out.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
   read_srd_actor_foresight:
     effects:
     - set:
@@ -116448,6 +116840,10 @@ tools:
           == 'resuming' or lasting_state.pending_srd_movement.stage == 'preparing' or lasting_state.pending_srd_movement.stage
           == 'resolving'
         error: Resolve the saved coordinate movement Reaction and completion first.
+    - require:
+        condition: lasting_state.reaction_retreat == null or lasting_state.reaction_retreat.stage == 'moving'
+        error: A creature owes its forced Dissonant Whispers retreat. Start it with begin_srd_reaction_retreat
+          first.
     metadata:
       category: internal
       visible_to_player: false
@@ -363730,8 +364126,9 @@ tools:
         value: null
     - set:
         field: _coordinate_reactor_ready
-        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and reactor_state.available_reactions
-          != null and 'opportunity_attack' in reactor_state.available_reactions and reactor_state.opportunity_attacks_blocked
+        value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
+          == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
+          and reactor_state.opportunity_attacks_blocked
           != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
           != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
     - set:

@@ -236,6 +236,7 @@ Abandoning is still the GM's explicit choice, through the release tools.
 | Teleport journey (`teleport_resolution`, held inside the cast) | a paid Teleport cast | each step resolves through the cast's continuation (destination facts, then the mishap table) until arrival | none: the slot is paid and the travellers are in transit | spans steps, not turns: in the rules it's instantaneous. Each step needs the GM's destination facts, so turn end leaves it open and blocks nothing else | left open; the travellers are gone from the fight | continues the same way |
 | saved movement (`pending_srd_movement`) | `move_srd_scene_creature` | `complete_srd_coordinate_movement(continue_movement: true)` | `continue_movement: false`: movement so far stands | turn-bound: at turn end it stops where it is | stops where it is | the exploration round's budget applies |
 | Opportunity Attack trigger (`pending_reaction`) | `trigger_opportunity_attack`, movement | `resolve_opportunity_attack`, `resolve_unarmed_opportunity_attack` | `take_reaction: false` | turn-bound: cleared at turn advance, as today | cleared | not opened |
+| forced Reaction retreat (`reaction_retreat`, #326) | a failed Dissonant Whispers save on the map in combat | `begin_srd_reaction_retreat`, the move, then `finish_srd_reaction_retreat` | none: the spell compels it; with no route away, `route_ended: true` | turn-bound: resolves first, the move ending where it is | released | not opened: the card tells the GM to narrate it |
 | controlled steed phase | `begin_srd_controlled_steed_phase` | `pause_srd_controlled_steed_phase` | the same | turn-bound: paused at turn end, as today | paused | not opened |
 | rest | `begin_srd_rest` | `complete_srd_rest` | interrupted rest (existing rules) | spans turns: no combat turns pass during a rest; starting a fight interrupts it | not reachable: a rest can't run during a fight | completes or is interrupted |
 | mechanics choice for a player | any tool that asks | the player's answer | `cancel` where the choice allows it | turn-bound: the answer comes before the turn can end; turn end asks it first | asked first | asked first |
@@ -357,10 +358,25 @@ calls against the real owner and SQLite, and compares them with a small model of
   also skips bodies outside the area before checking type, and its refusal names the real
   shape.
 - **#326 (Dissonant Whispers):** on a failed save, the target spends its Reaction, if it has
-  one, and moves as far from the caster as its Speed allows by the safest route. This reuses
-  the flee movement Fear already has (`resolve_srd_fear_turn`), including Opportunity Attack
-  triggers. In theatre of the mind the card says the target must use its Reaction to move away,
-  and the GM narrates it.
+  one, and moves as far from the caster as its Speed allows by the safest route.
+  - **Owed:** on a map in combat the failed save records `state.reaction_retreat` (stage
+    `owed`). A target with no Reaction, an Incapacitated one, or one with Speed 0 owes none; the
+    card says why, and the damage still applies.
+  - **Run by the GM:** `begin_srd_reaction_retreat` lends the interrupted turn to the target,
+    saving its budget the way the Otherworldly Steed phase does. The target gets its own Speed,
+    no action, and `combat.phase` `reaction_retreat` (so the automatic monster-turn finish and
+    the action tools don't apply). The GM moves it with the ordinary `move_srd_scene_creature`,
+    so Opportunity Attacks follow the usual coordinate movement windows.
+    `finish_srd_reaction_retreat` checks that the target used its whole Speed (or the safest
+    route ended, `route_ended`) and ended farther from the caster, unless it dropped, then
+    restores the interrupted turn.
+  - **Comes first:** while a retreat is owed, ordinary actions are refused through the
+    pending-window guard, and `end_combat_turn` is refused. `end_combat_encounter` releases it.
+    Section 6 declares it turn-bound; its resolve-first fallback ends the move where it is.
+  - **Without a map**, or outside combat, the card says the target must use its Reaction to move
+    away, and the GM narrates it.
+  - **Found on the way, #695:** no character ever had the Opportunity Attack Reaction (only
+    `prepare_srd_creature` granted it). A character now counts as having it.
 - **#281 (Bardic Inspiration):** a new public tool, `use_srd_bardic_inspiration`. The bard spends
   a Bonus Action and a use, and picks an ally within 60 ft who can see or hear them (facts
   derived as in section 4). The ally gets the die (d6, rising with level) for one hour. When the
