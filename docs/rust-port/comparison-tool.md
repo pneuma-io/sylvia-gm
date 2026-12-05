@@ -254,6 +254,41 @@ Never re-record to make a session pass, never re-record a session the pull reque
 mean to change, and never add a rule instead of re-recording: rules cover only what differs
 between two runs of the same owner (above), plus the agreed rows named in them.
 
+## Re-recording a behaviour vector
+
+The vectors under `crates/*/tests/vectors` hold the frozen Python 0.4.1's answers. Many were
+recorded on the content Sylvia ships (SRD Lite, the Campaign Plans, the Severed Lands Setting),
+so a change to that content changes what some of them expect. They fall into two kinds, and the
+test file says which.
+
+**Parity on 0.4.1's inputs: never re-recorded.** A test whose subject is the Rust port
+(archives, materializers, Plan and package validation, saved data, rules updates) reads the
+content 0.4.1 shipped from `tests/fixtures/shipped-0.4.1/`, a byte copy of that tree, rather than
+the live one. Its Python records stay the 0.4.1 reference. A content change can't move them,
+and nothing may rewrite them. If such a test fails after a content change, it is still reading
+the live tree: point it at the copy instead.
+
+**What ships now: re-recorded with the change.** A test whose subject is the current shipped
+content reads the live tree: what the model is shown of a tool, the content catalogue, the ready
+campaigns, the bundled archives. When a pull request changes that content on purpose, its
+expected values are re-recorded, only like this:
+
+1. **Re-record from the pull request's commit**:
+   `SYLVIA_RERECORD_VECTORS=1 cargo test -p <crate> --test <test file>`. The test writes Rust's
+   result in place of the recorded one, in the same file and format. `docs/rust-port/check.sh`
+   and `cargo xtask check-release` refuse to run while the variable is set, and an ordinary run
+   never writes anything.
+2. **Diff it**: `git diff -- <vector file>`.
+3. **Put the diff summary in the pull request description**, per vector file: every value that
+   changed, with the old and new value (shortened where long), and why the pull request changes
+   it. Name the commit whose vector it replaces (`git log -1 --format=%H -- <vector file>`), so
+   the 0.4.1 record stays findable in history.
+4. **The reviewer confirms every difference is one the pull request intends.**
+5. Run the test again without the variable. It must pass on the committed vector.
+
+Never re-record to make a test pass, never re-record a vector the pull request doesn't mean to
+change, and never re-record a parity test.
+
 ## WebUI host sessions
 
 A session with `"webui": true` tests the WebUI host instead of the owner. `--owner` names the host

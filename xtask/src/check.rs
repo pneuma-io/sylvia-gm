@@ -865,6 +865,11 @@ pub fn check_linux(root: &Path, folder: &Path, name_file: Option<&Path>) -> Resu
 
 pub fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage = "usage: cargo xtask check-release source|windows|linux|public [FOLDER] [--forbidden-name-file F] [--dictation-model M]";
+    // Re-recording rewrites the vectors the tests compare against; a release check never does it.
+    if std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| !value.is_empty()) {
+        eprintln!("SYLVIA_RERECORD_VECTORS is set: unset it. A release check never re-records its own expectations.");
+        return 2;
+    }
     let mut what = None;
     let mut folder = None;
     let mut name_file = None;
