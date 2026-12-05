@@ -226,7 +226,7 @@ impl OpenAICompatProvider {
         let include = options.get("include").cloned().unwrap_or_else(|| Json::Array(Vec::new()));
         if let Json::Array(mut include) = include {
             let wanted = Json::String("reasoning.encrypted_content".into());
-            if !include.iter().any(|item| crate::pyobj::py_eq(item, &wanted)) {
+            if !include.iter().any(|item| item == &wanted) {
                 include.push(wanted);
                 options.insert("include".into(), Json::Array(include));
             }

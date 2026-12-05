@@ -12,7 +12,7 @@
 
 use crate::error::{is_context_rejection, ErrorKind, ProviderError};
 use crate::pyobj::{
-    attr, attr_or_none, int_or_zero, models, observed_count, py_eq, py_iter, py_str, truthy, Incidental,
+    attr, attr_or_none, int_or_zero, models, observed_count, py_iter, py_str, truthy, Incidental,
 };
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::collections::BTreeSet;
@@ -499,7 +499,7 @@ impl ChatCompletionMetadata {
                     existing.insert(field.clone(), Json::String(joined));
                 } else if existing.get(field).is_none_or(Json::is_null) {
                     existing.insert(field.clone(), value.clone());
-                } else if !py_eq(&existing[field], value) {
+                } else if &existing[field] != value {
                     return Err(invalid("Provider reasoning detail identity changed"));
                 }
             }
@@ -546,7 +546,7 @@ impl ChatCompletionMetadata {
                     return Err(invalid("Provider tool signature metadata is invalid"));
                 };
                 if let Some(previous) = &self.calls[slot].2 {
-                    if !py_eq(&Json::Object(previous.clone()), &Json::Object(extra.clone())) {
+                    if Json::Object(previous.clone()) != Json::Object(extra.clone()) {
                         return Err(invalid("Provider tool signature metadata changed"));
                     }
                 }

@@ -14,7 +14,7 @@ use crate::config::env::Environment;
 use crate::context_mode::{context_mode, LEDGER_MODE};
 use crate::error::{ErrorKind, ProviderError};
 use crate::hooks::LateUsageListener;
-use crate::pyobj::{py_eq, py_str};
+use crate::pyobj::py_str;
 use crate::types::{CacheUsage, ProviderResponse, TokenUsage};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -421,9 +421,9 @@ impl KeptThread {
         self.home == home
             && self.model == model
             && self.instructions == instructions
-            && py_eq(&Json::Array(self.dynamic_tools.clone()), &Json::Array(dynamic_tools.to_vec()))
+            && (Json::Array(self.dynamic_tools.clone()) == Json::Array(dynamic_tools.to_vec()))
             && items.len() > held.len()
-            && py_eq(&Json::Array(items[..held.len()].to_vec()), &Json::Array(held.clone()))
+            && (Json::Array(items[..held.len()].to_vec()) == Json::Array(held.clone()))
     }
 
     pub(crate) fn stop_timer(&self) {
@@ -616,7 +616,7 @@ impl KeptThreads {
                 let held = Json::Array(
                     kept.state.lock().expect("thread state").items.iter().take(1).cloned().collect(),
                 );
-                if kept.model == model && py_eq(&held, &first) {
+                if kept.model == model && (held == first) {
                     close.push(Arc::clone(kept));
                 }
             }

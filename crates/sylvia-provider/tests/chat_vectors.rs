@@ -158,6 +158,17 @@ fn inline_filter_matches_python() {
     }
 }
 
+/// Whether `value` holds a boolean or a float anywhere, where Python's `==` matched `1`.
+fn holds_bool_or_float(value: &Value) -> bool {
+    match value {
+        Value::Bool(_) => true,
+        Value::Number(number) => number.is_f64(),
+        Value::Array(items) => items.iter().any(holds_bool_or_float),
+        Value::Object(map) => map.values().any(holds_bool_or_float),
+        _ => false,
+    }
+}
+
 fn error_json(error: &ChatError) -> (String, String) {
     match error {
         ChatError::Provider(error) => (kind_name(error).to_owned(), error.message.clone()),
@@ -187,6 +198,11 @@ fn metadata_matches_python() {
                     "{case}"
                 );
             }
+            // Differences row VP1 (#628): a field repeated with `true` for `1`, or `1.0` for `1`,
+            // was equal for Python; it is a changed value now.
+            (Value::Null, Err(error))
+                if error_json(&error).1 == "Provider reasoning detail identity changed"
+                    && holds_bool_or_float(&case["deltas"]) => {}
             (Value::Null, Err(error)) => panic!("Rust failed where Python did not: {error:?} for {case}"),
             (expected, Ok(payload)) => panic!("Python raised {expected} but Rust gave {payload:?}"),
             (expected, Err(error)) => {

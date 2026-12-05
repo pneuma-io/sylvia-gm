@@ -409,9 +409,9 @@ fn is_final(row: &Json, final_message_id: Option<&str>) -> bool {
 /// A user row whose message content is `prompt_content`.
 fn is_prompt(row: &Json, prompt_content: &Json) -> bool {
     is_row(row, "user")
-        && get(row, "message").filter(|message| message.is_object()).is_some_and(|message| {
-            get(message, "content").is_some_and(|content| crate::pyobj::py_eq(content, prompt_content))
-        })
+        && get(row, "message")
+            .filter(|message| message.is_object())
+            .is_some_and(|message| get(message, "content").is_some_and(|content| content == prompt_content))
 }
 
 fn jsonl_file(config: &Path, session_id: &str) -> Option<PathBuf> {

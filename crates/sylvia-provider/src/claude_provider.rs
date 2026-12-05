@@ -33,7 +33,7 @@ use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_eq, py_str, truthy};
+use crate::pyobj::{py_str, truthy};
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -211,7 +211,7 @@ struct NativeContent {
 }
 
 fn find<'a, T>(entries: &'a mut [(Json, T)], key: &Json) -> Option<&'a mut T> {
-    entries.iter_mut().find(|(existing, _)| py_eq(existing, key)).map(|(_, value)| value)
+    entries.iter_mut().find(|(existing, _)| existing == key).map(|(_, value)| value)
 }
 
 impl NativeContent {
@@ -270,7 +270,7 @@ impl NativeContent {
                         continue;
                     }
                     let parsed = pyjson::loads(fragments).ok();
-                    let block = self.blocks.iter_mut().find(|(existing, _)| py_eq(existing, key));
+                    let block = self.blocks.iter_mut().find(|(existing, _)| existing == key);
                     match (parsed, block) {
                         (Some(input), Some((_, block))) => {
                             block.insert("input".into(), input);
@@ -1163,7 +1163,7 @@ impl ClaudeProvider {
                         let mut candidate = None;
                         for call in &step.pending {
                             if is_text(get(call, "name")?, &wanted)
-                                && py_eq(get(call, "input")?.unwrap_or(&Json::Null), &arguments)
+                                && (get(call, "input")?.unwrap_or(&Json::Null) == &arguments)
                             {
                                 candidate = Some(call.clone());
                                 break;
@@ -1357,7 +1357,7 @@ impl ClaudeProvider {
                             if let Some(resolved) =
                                 resolved_model.as_ref().filter(|resolved| truthy(resolved))
                             {
-                                if !py_eq(&actual, resolved) {
+                                if &actual != resolved {
                                     return Err(ProviderError::new(
                                         ErrorKind::ModelNotFound,
                                         "Claude changed models during this response.",
@@ -1425,11 +1425,10 @@ impl ClaudeProvider {
                         }
                         Some("content_block_stop") => {
                             let key = hashable(item(&native, "index")?)?;
-                            let mut block =
-                                match blocks.iter().position(|(existing, _)| py_eq(existing, &key)) {
-                                    Some(position) => blocks.remove(position).1,
-                                    None => JsonMap::new(),
-                                };
+                            let mut block = match blocks.iter().position(|(existing, _)| existing == &key) {
+                                Some(position) => blocks.remove(position).1,
+                                None => JsonMap::new(),
+                            };
                             if is_text(block.get("type"), "tool_use") {
                                 if let Some(fragments) = block.shift_remove("partial_json") {
                                     // An operation without arguments streams an empty string;
@@ -1518,7 +1517,7 @@ impl ClaudeProvider {
                             let id = block.get("id").cloned().unwrap_or(Json::Null);
                             let mut known = false;
                             for pending in &step.pending {
-                                known |= py_eq(get(pending, "id")?.unwrap_or(&Json::Null), &id);
+                                known |= get(pending, "id")?.unwrap_or(&Json::Null) == &id;
                             }
                             if !known {
                                 step.pending.push(block);

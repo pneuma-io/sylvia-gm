@@ -573,11 +573,7 @@ impl Inner {
         };
         self.check_stopped()?;
         let response = match response {
-            Some(response)
-                if response.get("id").is_some_and(|id| crate::pyobj::py_eq(id, &Json::from(request_id))) =>
-            {
-                response
-            }
+            Some(response) if response.get("id").is_some_and(|id| id == &Json::from(request_id)) => response,
             _ => {
                 self.close_locked();
                 return Err(connection_error("The ChatGPT connection ended before replying."));

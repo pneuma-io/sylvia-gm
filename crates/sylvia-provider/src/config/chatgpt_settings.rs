@@ -12,7 +12,7 @@ use super::pyvalue::{from_json, reply_json};
 use super::{ConfigFailure, Data};
 use crate::chatgpt_account::ChatGPTAccount;
 use crate::codex_rpc::{python_resolve, CodexConnection, CodexError};
-use crate::pyobj::{py_eq, py_str, truthy};
+use crate::pyobj::{py_str, truthy};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -165,7 +165,7 @@ pub fn chatgpt_settings_action(
     let (Json::Object(model), true) = (model, shaped) else {
         return Err(refused("Choose a model and supply its capacity settings."));
     };
-    let Some(selected) = models.iter().find(|item| py_eq(field(item, "id"), &model["id"])) else {
+    let Some(selected) = models.iter().find(|item| field(item, "id") == &model["id"]) else {
         return Err(refused("This model is not advertised for this ChatGPT connection."));
     };
     let unavailable = field(selected, "unavailable_reason");
@@ -180,7 +180,7 @@ pub fn chatgpt_settings_action(
                 continue;
             }
             for saved in provider.get("models").and_then(Json::as_array).into_iter().flatten() {
-                if saved.get("id").is_some_and(|id| py_eq(id, field(selected, "id"))) {
+                if saved.get("id").is_some_and(|id| id == field(selected, "id")) {
                     prior = saved.as_object().cloned().unwrap_or_default();
                     break 'found;
                 }

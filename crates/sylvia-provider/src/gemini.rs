@@ -21,7 +21,7 @@ use crate::hooks::{HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_eq, py_repr_str, py_str, truthy, type_name, Incidental};
+use crate::pyobj::{py_repr_str, py_str, truthy, type_name, Incidental};
 use crate::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use futures_util::StreamExt;
 use std::collections::VecDeque;
@@ -132,7 +132,7 @@ pub fn request_representation(
         let parts: Vec<Json> = if role_text == Some("tool") {
             let identity = dict_get(message, "tool_call_id")?.cloned().unwrap_or(Json::Null);
             hashable(&identity)?;
-            let Some((_, name, native_id)) = calls.iter().find(|(key, _, _)| py_eq(key, &identity)) else {
+            let Some((_, name, native_id)) = calls.iter().find(|(key, _, _)| key == &identity) else {
                 return Err(ChatError::Provider(ProviderError::new(
                     ErrorKind::InvalidRequest,
                     "Gemini tool result has no matching function call.",
@@ -197,7 +197,7 @@ pub fn request_representation(
                 let native_id = dict_get(native, "id")?.cloned().unwrap_or(Json::Null);
                 let key = subscript(call, "id")?.clone();
                 hashable(&key)?;
-                match calls.iter_mut().find(|(existing, _, _)| py_eq(existing, &key)) {
+                match calls.iter_mut().find(|(existing, _, _)| existing == &key) {
                     Some(slot) => *slot = (slot.0.clone(), name, native_id),
                     None => calls.push((key, name, native_id)),
                 }

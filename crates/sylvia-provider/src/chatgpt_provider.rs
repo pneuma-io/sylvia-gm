@@ -26,7 +26,7 @@ use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
 use crate::lifecycle::LifecycleTiming;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_eq, py_str, truthy};
+use crate::pyobj::{py_str, truthy};
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::BTreeSet;
@@ -130,7 +130,7 @@ fn index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Fault> {
 
 /// `params.get(key) in {None, value}`.
 fn none_or(params: &JsonMap, key: &str, value: &Json) -> bool {
-    params.get(key).is_none_or(|found| found.is_null() || py_eq(found, value))
+    params.get(key).is_none_or(|found| found.is_null() || (found == value))
 }
 
 /// `_Request`: one generation request, as the runtime will see it, and how it ended.
@@ -304,8 +304,8 @@ impl ChatGPTProvider {
         else {
             return;
         };
-        if !params.get("threadId").is_some_and(|id| py_eq(id, thread_id))
-            || !params.get("turnId").is_some_and(|id| py_eq(id, turn_id))
+        if !params.get("threadId").is_some_and(|id| id == thread_id)
+            || !params.get("turnId").is_some_and(|id| id == turn_id)
         {
             return;
         }
@@ -331,7 +331,7 @@ impl ChatGPTProvider {
         let repeated = attempt
             .usage_reports
             .last()
-            .is_some_and(|last| py_eq(&Json::Object(last.clone()), &Json::Object(own.clone())));
+            .is_some_and(|last| Json::Object(last.clone()) == Json::Object(own.clone()));
         if !repeated {
             attempt.usage_reports.push(own);
         }
@@ -554,7 +554,7 @@ impl ChatGPTProvider {
                     && item.get("role").and_then(Json::as_str) == Some("assistant")
             });
         let option = |key: &str| request.options.get(key).cloned().unwrap_or(Json::Null);
-        if !py_eq(&option("reasoning_effort"), &effort) || !py_eq(&option("service_tier"), &tier) {
+        if (option("reasoning_effort") != effort) || (option("service_tier") != tier) {
             // The open turn keeps the effort and tier it was started with.
             return Err(KeptThreadMismatch {
                 reason: "effort_or_tier_changed",

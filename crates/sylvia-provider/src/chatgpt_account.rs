@@ -5,7 +5,7 @@
 use crate::codex_rpc::{account_changed, CodexConnection, CodexError};
 use crate::model_facts::documented_model_defaults;
 use crate::pydatetime::{fromisoformat, utc_now_micros};
-use crate::pyobj::{py_eq, py_str};
+use crate::pyobj::py_str;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::Path;
@@ -337,7 +337,7 @@ fn advertised(item: &JsonMap, model_id: &str) -> JsonMap {
     }
     let supports_text = match item.get("inputModalities") {
         None => true,
-        Some(Json::Array(modalities)) => modalities.iter().any(|modality| py_eq(modality, &text("text"))),
+        Some(Json::Array(modalities)) => modalities.iter().any(|modality| modality == &text("text")),
         Some(_) => false,
     };
     let mut model = JsonMap::new();
@@ -348,8 +348,7 @@ fn advertised(item: &JsonMap, model_id: &str) -> JsonMap {
         "unavailable_reason".into(),
         if supports_text { Json::Null } else { text("This model does not advertise text input.") },
     );
-    let default =
-        if supported.iter().any(|effort| py_eq(effort, &suggested)) { suggested } else { Json::Null };
+    let default = if supported.iter().any(|effort| effort == &suggested) { suggested } else { Json::Null };
     model.insert("supported_reasoning_efforts".into(), Json::Array(supported));
     model.insert("default_reasoning_effort".into(), default);
     model.insert("service_tiers".into(), Json::Array(service_tiers));
