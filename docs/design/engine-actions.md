@@ -1,0 +1,497 @@
+# Engine actions: the engine works out what it can, and never accepts then fails
+
+Design for [#291](https://github.com/pneuma-io/sylvia-gm/issues/291), with its four known
+instances, [#276](https://github.com/pneuma-io/sylvia-gm/issues/276),
+[#281](https://github.com/pneuma-io/sylvia-gm/issues/281),
+[#325](https://github.com/pneuma-io/sylvia-gm/issues/325) and
+[#326](https://github.com/pneuma-io/sylvia-gm/issues/326). The SRD Lite fixes
+[#559](https://github.com/pneuma-io/sylvia-gm/issues/559),
+[#194](https://github.com/pneuma-io/sylvia-gm/issues/194) and the package half of
+[#284](https://github.com/pneuma-io/sylvia-gm/issues/284) ride on the same package version.
+[#607](https://github.com/pneuma-io/sylvia-gm/issues/607) and
+[#232](https://github.com/pneuma-io/sylvia-gm/issues/232) are part of this design. Daniel chose
+on 3 Dec 2026 to ship the whole of #291 in 0.4.2.
+
+The input-by-input inventory is in [engine-actions-inventory.md](engine-actions-inventory.md).
+
+## 1. The promise
+
+> No GM action is accepted and then fails later for a reason the engine could have checked at
+> the start, and every pending state has an exit.
+
+It goes under `play.take-action` in `docs/testing/feature-map.json`. Its checks are the
+generated guarantee test (section 9, `owner-contract`) and the Ruleset build-time check
+(section 8). The existing promise "Refusal does not secretly apply the rejected mechanical
+effect" is linked there too.
+
+Two rules follow from it:
+
+1. **A call is a few game-level choices plus targets.** In a mapped scene, the engine works out
+   distance, line of effect, sight, cover, area membership and recorded willingness from the
+   saved state. The GM states a fact only when nothing saved can answer it.
+2. **Accepting a call means it will resolve.** Every check the engine could make, it makes before
+   anything is saved. A refusal names the input (`field_paths`) and the reason. Every pending
+   state can be completed, abandoned or expired, with what was spent accounted for.
+
+## 2. What is wrong today
+
+These were measured on SRD Lite 0.3.29. The inventory has the full detail.
+
+- **The GM supplies facts the engine already has.** The 184 public tools have 234 inputs that
+  are scene facts, and many are required. `begin_srd_creature_attack` requires 16 inputs. Among
+  them are the distance, whether each side can see the other, whether a fear source is in sight,
+  the attack modifier, damage dice and ranges. The saved map and the prepared creature's stat
+  block already hold all of these. The SRD Lite panels send fixed placeholders
+  (`attack_distance: 0`, `actor_can_see_target: false`) because they have nothing better to
+  send.
+- **Some measurement exists, but only in places.** The package already has one scene-relation
+  primitive, `resolve_srd_scene_relation_node`. It measures distance, plane, line of sight,
+  sight (light, blindness, invisibility, blindsight, environments, illusions), hearing and
+  cover. In 0.3.29 it reaches casts (`project_srd_lite_combat_recipient`), attacks and ten
+  other paths. It does not reach every tool.
+- **Accept-then-fail.** In combat, `begin_srd_spell_action` reserves the Action and opens a
+  casting window, but the spell's own checks run only in `complete_srd_pending_action`. 0.3.29
+  found 26 classes by hand and fixed most of them. The table in #291 lists what still fails only
+  at completion. The other begin → complete pairs (attacks, extended casts, scene falls,
+  after-hit Smites) were never swept.
+- **Generic failure.** When the Ruleset hits an error that isn't a declared precondition,
+  `authority/actions.rs::run_mechanic` commits `tool_execution_failed`, which names no input.
+  #276 is the known case: walls without `occupies_cells` and `metadata` fail deep inside a
+  `spatial_query`, and the GM gets "Check its declared inputs".
+- **Untyped inputs.** `combat_scenes[]`, `guards_wards_corridors[]`, `guards_wards_stairs[]`,
+  `plant_growth_exclusions[]` and `true_polymorph_body[].footprint` are bare
+  `{"type": "object"}`, so the GM is never told their shape.
+
+## 3. Words used here
+
+- **Mapped scene:** the campaign has a saved spatial scene (SRD Lite:
+  `lasting_state.spatial_scene`), in or out of combat.
+- **Theatre of the mind:** no saved scene, or a fact about a body that has no position in it.
+- **Input roles:** each model-visible input has exactly one:
+  - **scene fact:** measured from the map in a mapped scene. The GM gives it only in theatre of
+    the mind.
+  - **recorded fact:** read from saved state (the character, a prepared creature, a recorded
+    relationship). The GM gives it only when nothing is saved.
+  - **choice:** who, what, where or which option. Always the caller's.
+  - **GM ruling:** a fact about the fiction that Sylvia doesn't model, such as whether an object
+    is flammable or what a Divination answer is. Always the GM's.
+- **Pending state:** anything saved that waits for a later call. It might be a casting or attack
+  window open for reactions, a saved movement, an Opportunity Attack trigger, a rest, an extended
+  cast, or a mechanics choice waiting for a player.
+
+## 4. Facts the engine works out
+
+### 4.1 Declaring them
+
+Two additions, both Ruleset-neutral. The host knows nothing about D&D.
+
+**On an input**, a new schema key says which fact it is:
+
+```json
+"target_distance": {
+  "type": "number", "minimum": 0,
+  "x-sylvia-gm-fact": {"fact": "distance", "from": "caster_state", "to": "target"}
+}
+"targets_max_distance": {
+  "type": "number",
+  "x-sylvia-gm-fact": {"fact": "distance", "from": "caster_state", "to": "targets", "aggregate": "max"}
+}
+```
+
+`aggregate` is `max`, `min`, `all` or `any`, and applies when `to` names a list. `from` and `to`
+name other inputs of the same call. The host strips the key from what the model sees, as it
+already does for `x-sylvia-gm-derived`.
+
+**In the runtime**, a new top-level section names the package's measuring tool and the facts it
+answers:
+
+```yaml
+action_guarantees:
+  format: 1
+  facts:
+    tool: measure_srd_action_facts   # private; runs in preflight mode
+    supports: [distance, clear_path, sight, hearing, touch, reach, cover, same_plane,
+               space_free, light, in_area, within_5_feet, witnesses, willing, ally,
+               creature_type, attack_profile, components, hands]
+  pending:                           # section 6; one entry per kind
+    - kind: spell_cast
+      collection: lasting_state.pending_srd_actions
+      opened_by: [begin_srd_spell_action, begin_srd_after_hit_smite]
+      complete: complete_srd_pending_action
+      abandon: release_srd_unresolved_spell_cast
+      lifetime: turn_bound
+    - kind: extended_casting
+      lifetime: spans_turns
+      expires: [concentration_broken, other_action, turn_without_continue]
+      at_fight_end: carries_on
+      out_of_combat: continues
+      # ...
+```
+
+`measure_srd_action_facts` is a thin package tool over `resolve_srd_scene_relation_node` and the
+saved character and creature records. It runs under the existing deterministic preflight budget
+(`preflight_only`: `set`, `require`, `call`, `condition`, `for_each`, `spatial_query`, ...), so
+it can't write state or roll dice. For each request it answers with a value, or `null` when it
+can't tell, together with a reason.
+
+### 4.2 What the host does with a call
+
+Before execution, in `authority/actions.rs`, after `validate_parameters` and before
+`run_mechanic`:
+
+1. It collects the call's fact inputs and asks the measuring tool once for all of them.
+2. **The measured value wins.** If the GM also gave a value, Sylvia uses the measurement. The
+   result's `derived_facts` lists every fact the engine supplied, and any GM value it overrode,
+   so the narration can match the map (for example "measured 35 ft; you gave 30").
+3. If a fact can't be worked out (no map, a body without a position, nothing recorded) and the
+   tool needs it, the call is refused before execution. The refusal is
+   `ruleset_precondition_failed`, with `field_paths: ["target_distance"]` and a reason saying
+   why it's needed ("This scene has no map; give target_distance").
+4. Fact inputs leave the model's `required` list. Their description gains one fixed sentence:
+   "Sylvia measures this in a mapped scene; give it only in theatre of the mind." The tool list
+   stays the same in every scene (no per-scene hiding, for the reasons in #117).
+
+### 4.3 The rules for each kind of scene
+
+| Fact | Mapped scene (combat or exploration) | Theatre of the mind |
+|---|---|---|
+| distance (and max over targets) | `resolve_srd_scene_relation_node`'s distance between the two saved bodies or points | GM gives it |
+| line of effect, clear path | saved geometry: a blocking object or wall between them | GM gives it |
+| sight | line of sight, then light at the target, blinded, invisible, blindsight, truesight, ethereal or blink plane, obscuring environments and illusions, all saved | GM gives it |
+| hearing | same plane and no saved silence or deafness | GM gives it |
+| touch, reach, within 5 ft | distance against the actor's reach (5 ft, or the weapon's or stat block's reach) | GM gives it |
+| cover | the saved exposure (half at ≤ 0.5, three-quarters at ≤ 0.25, total with no line of effect) | GM gives it |
+| in area | the area's shape at the chosen origin, queried against the saved bodies | GM gives it |
+| same plane, space free, light at a point, support, fall height | the saved scene | GM gives it |
+| witnesses | the scene bodies that can see the event, by the sight rule above | GM gives it |
+| willing, ally | recorded: the party and its companions are willing allies of each other, and a creature prepared as hostile is unwilling. A recorded attitude (`record_srd_creature_relationship`) decides the rest. Unrecorded: GM gives it | same |
+| creature type | recorded: a prepared creature's type; a character is their species' type (every SRD 5.2.1 species is Humanoid) | same |
+| attack profile | recorded: the prepared creature's saved attack of that name gives its modifier, damage, type and ranges. A GM-adapted attack with no saved entry: GM gives it | same |
+| components, hands, equipment | recorded on the character or creature | same |
+
+A scene with some bodies placed and some not is handled one fact at a time. A fact that
+involves an unplaced body is a theatre-of-the-mind fact.
+
+## 5. No accept-then-fail
+
+### 5.1 The completion dry run
+
+Each pending kind declares the tool that completes it (section 6). When a call opens a pending
+state, before anything is saved, the host dry-runs that completion and accepts the call only if
+the dry run succeeds:
+
+1. The opener runs as today, in memory, on a `MemoryStateBridge`.
+2. If its outcome opened a declared pending kind, the host clones the bridge and the dice
+   stream, then runs the completion tool (for example
+   `complete_srd_pending_action(pending_action_id)`) against the clone. The clone and the cloned
+   rolls are thrown away, so the real roll stream and recordings don't move.
+3. If the completion refuses, the opener is refused with the completion's reason and
+   `field_paths`, and nothing is saved.
+4. If the completion succeeds, or stops to ask a player a mechanics choice, the opener commits.
+
+This is the "begin-time dry run of the completion validator" that #291 proposes. Because the
+host runs the completion itself, it covers every pending kind, including any added later, with
+nothing copied by hand. It also covers the two walls that 0.3.29 couldn't check early, because
+their validators write state: those writes now land on the thrown-away clone. The begin-time
+checks 0.3.29 added by hand stay; they just become redundant.
+
+Some outcomes after acceptance are legitimate rather than failures. A Counterspell, a Shield, a
+failed save or a target that moves during the window all happen through the rules, and the
+dry run assumes no reaction is taken. The guarantee test checks this distinction.
+
+### 5.2 What it costs
+
+An opener now runs its completion twice: once dry, once for real. That happens only for
+openers: casts and attacks in combat, extended casts, falls and Smites. Both runs share the
+existing per-call budget, so a heavy spell can't run away.
+
+## 6. Every pending state has an exit
+
+`action_guarantees.pending` lists each kind with its exits and what each exit accounts for.
+Every kind is marked with one of two **lifetimes**, and the build-time check (section 8)
+requires the mark:
+
+- **turn-bound: resolves first.** The action belongs to the current turn and is waiting only on
+  its reaction window. **Decided by Daniel (5 Dec 2026):** when the GM ends the turn or the
+  fight while one is unresolved, the engine resolves it first, as if completed, innermost first.
+  The turn-end or fight-end result carries each resolved action's card. A cast or attack the GM
+  started is never silently lost, and ending a turn is never blocked by a window the GM forgot.
+  The section 5 dry run means that resolution can't be refused for a checkable reason.
+- **spans turns: <its expiry>.** The state is meant to last across turns. Turn end never
+  completes it. It ends by its own rule, and the row says what happens at fight end and out of
+  combat.
+
+Abandoning is still the GM's explicit choice, through the release tools.
+
+| Pending kind (saved where) | Opened by | Complete | Abandon (GM) | Lifetime | At fight end | Out of combat |
+|---|---|---|---|---|---|---|
+| spell cast window (`pending_srd_actions`, `spell_cast`) | `begin_srd_spell_action`, `begin_srd_after_hit_smite` | `complete_srd_pending_action` | `release_srd_unresolved_spell_cast`: Action used, no slot spent | turn-bound: resolves first | resolves first | not opened: casts resolve directly (`cast_spell_outside_combat`) |
+| spell attack window (`spell_attack`: Produce Flame, Chromatic Orb and its leap, Scorching Ray, Vampiric Touch) | the cast's completion | `complete_srd_pending_action`, `choose_srd_chromatic_orb_leap` | release: Action used, no slot spent | turn-bound: resolves first | resolves first | not opened |
+| character, creature or unarmed attack window (`character_attack`, `creature_attack`, `unarmed_strike`), including after-hit riders | `begin_srd_character_attack`, `begin_srd_creature_attack` | `complete_srd_pending_action` | new `release_srd_pending_action`: the attack is spent and doesn't hit | turn-bound: resolves first | resolves first | not opened |
+| received-damage reaction window (`received_damage`) | damage that offers a Reaction | `complete_srd_pending_action` | release: no Reaction spent | turn-bound: resolves first | resolves first | not opened |
+| scene fall (`scene_fall`) | `begin_srd_scene_fall` | `complete_srd_pending_action` | none: a fall always lands | turn-bound: resolves first | resolves first | resolves at once |
+| mounted balance (`otherworldly_mount_balance`) | a mounted creature knocked or moved | `resolve_srd_otherworldly_mount_balance`, then complete | none: the save decides | turn-bound: resolves first | resolves first | resolves at once |
+| extended casting (`extended_casting`: a cast longer than one action) | `begin_srd_extended_spell_action`, `begin_srd_spell_cast` | `continue_srd_extended_spell_action`, `continue_srd_spell_cast` each turn, until the casting time has passed | release: the spell fails, no slot spent | spans turns: the caster takes the Magic action on each turn. The cast fails, with no slot spent, if Concentration breaks, the caster takes a different action, or a turn passes without continuing (the existing `interrupt_srd_extended_casting` paths) | carries on: the remaining time passes in rounds out of combat | continues with `elapsed_rounds` |
+| Freezing Sphere held globe (a timed source, not a window) | completing Freezing Sphere and keeping the globe | thrown or slung: a normal resolution at the point of impact | set down: it stays where it was put, still timed | spans turns: if it hasn't shattered after 1 minute, it explodes where it is (`explode_srd_freezing_sphere_globe`) | carries on; still timed | the timer runs with `advance_srd_lasting_time` |
+| Teleport journey (`teleport_resolution`, held inside the cast) | a paid Teleport cast | each step resolves through the cast's continuation (destination facts, then the mishap table) until arrival | none: the slot is paid and the travellers are in transit | spans steps, not turns: in the rules it's instantaneous. Each step needs the GM's destination facts, so turn end leaves it open and blocks nothing else | left open; the travellers are gone from the fight | continues the same way |
+| saved movement (`pending_srd_movement`) | `move_srd_scene_creature` | `complete_srd_coordinate_movement(continue_movement: true)` | `continue_movement: false`: movement so far stands | turn-bound: at turn end it stops where it is | stops where it is | the exploration round's budget applies |
+| Opportunity Attack trigger (`pending_reaction`) | `trigger_opportunity_attack`, movement | `resolve_opportunity_attack`, `resolve_unarmed_opportunity_attack` | `take_reaction: false` | turn-bound: cleared at turn advance, as today | cleared | not opened |
+| controlled steed phase | `begin_srd_controlled_steed_phase` | `pause_srd_controlled_steed_phase` | the same | turn-bound: paused at turn end, as today | paused | not opened |
+| rest | `begin_srd_rest` | `complete_srd_rest` | interrupted rest (existing rules) | spans turns: no combat turns pass during a rest; starting a fight interrupts it | not reachable: a rest can't run during a fight | completes or is interrupted |
+| mechanics choice for a player | any tool that asks | the player's answer | `cancel` where the choice allows it | turn-bound: the answer comes before the turn can end; turn end asks it first | asked first | asked first |
+
+Today `advance_srd_lasting_time` and the turn-advance paths refuse with "Complete the pending
+reaction window before advancing its turn or time". For turn-bound kinds, those guards change to
+"resolve first, then advance". For kinds that span turns, the guard no longer waits on them.
+
+This table is the first pass. The declaration step (PR 6, part E) checks each row against the
+runtime, and the build-time check then keeps it complete.
+
+## 7. Precise refusals
+
+- **Typed schemas.** Every input that is a bare object today gets a full schema:
+  - `combat_scenes[]` describes the scene: `map`, `geometry`, `entities`, `zones` and `terrain`,
+    with each shape's required keys (`crates/sylvia-engine/src/spatial/scene.rs`'s closed sets).
+    The two keys GMs leave out, `occupies_cells` (default `false`) and `metadata` (default
+    `{}`), become optional, and the package fills them before the scene reaches `spatial_query`.
+  - The Guards and Wards, Plant Growth and True Polymorph shapes get the same treatment.
+  - `validate_parameters` then refuses a malformed scene before initiative, with the path and
+    the missing or extra keys.
+- **The spatial closed-schema message names the keys:** "Spatial object at
+  `$.geometry[0]` is missing `occupies_cells`, `metadata`" instead of "uses a closed schema".
+- **Field paths for engine-side input errors.** When a spatial or other effect fails on a value
+  that came straight from an input, the host maps it to that input's `field_paths`.
+- **`tool_execution_failed` remains only for genuine Ruleset defects.** These are recorded in
+  the admin audit as now. The guarantee test fails on any `tool_execution_failed` it reaches
+  from schema-valid input, so each one becomes a package fix with a precondition.
+- **Refusal text names the real shape.** #325's "Cone creature proxy" also reaches spheres; the
+  area collectors name their own shape.
+
+## 8. The build-time check
+
+A new module, `crates/sylvia-engine/src/ruleset/action_guarantees.rs`. The runtime validator's
+top-level shape (`ruleset/schema_validator.rs`, after lane E's #635 split) calls it with one
+line. It runs whenever a Ruleset runtime is loaded: package install, Builder publish, and
+`cargo xtask srd-lite check`. It applies to any Ruleset that declares `action_guarantees`, and
+requires SRD Lite to declare one.
+
+It fails the Ruleset when:
+
+1. a model-visible input of a public tool has no role (`x-sylvia-gm-fact`, or the
+   `x-sylvia-gm-role` key, `choice` or `ruling`). The inventory is generated from these
+   annotations.
+2. a fact input names a fact the measuring tool doesn't list in `supports`, or a `from`/`to`
+   that isn't an input of the same tool.
+3. a public tool whose call closure writes a declared pending collection is not a declared
+   opener of that kind. This is a static walk of `set` fields through nested `call`s, the same
+   walk this design's inventory used.
+4. a pending kind lacks a completion, an abandon exit (or a stated reason it has none), or its
+   lifetime mark: `turn_bound` (resolved first at turn and fight end), or `spans_turns` with a
+   declared expiry and declared fight-end and out-of-combat behaviour. It also fails when a kind
+   names an exit tool that isn't public.
+5. a model-visible input is a bare `{"type": "object"}` or an array of them.
+
+Whether the completion itself succeeds is checked at runtime, by the section 5 dry run on every
+call, not proved statically. The build-time check makes sure every opener has a completion to
+dry-run.
+
+## 9. The guarantee test over every action tool
+
+`crates/sylvia-app/tests/action_guarantee.rs`, check kind `owner-contract`. It runs generated
+calls against the real owner and SQLite, and compares them with a small model of the promise.
+
+- **Fixtures.** The bundled Rift Awakening ready campaign, in a mapped combat scene, in a mapped
+  exploration scene, and in theatre of the mind.
+- **Generated calls, for every action, flow and exit tool in the inventory**, built from its
+  schema:
+  - choices only, with every fact omitted;
+  - with facts that contradict the map;
+  - with the target out of range;
+  - with random schema-valid values;
+  - in theatre of the mind, with each needed fact missing.
+
+  All 117 implemented spells run through all five shapes. That extends 0.3.29's four-shape
+  spell sweep to every action tool.
+- **The model** is a few dozen lines that know only the promise, not the Ruleset. It checks
+  that:
+  1. a refusal leaves the campaign revision unchanged, has a refusal code and a reason, names a
+     field path when an input caused it, and is never `tool_execution_failed`;
+  2. an accepted call that opened a pending state can be completed;
+  3. the abandon and expiry exits always work from any pending state. A spans-turns state
+     expires by its declared rule (Concentration broken, another action, its duration);
+  4. after any sequence, ending the turn and ending the fight succeed. They resolve every
+     turn-bound state first, and leave each state that spans turns as its row in section 6
+     says;
+  5. a refused call saved nothing (the existing "Refusal does not secretly apply the rejected
+     mechanical effect" promise).
+- **Deterministic.** A fixed seed gives a run of a few minutes in the normal check run, and
+  `SYLVIA_ACTION_GUARANTEE_CASES` allows long runs on boat.dev.
+- **Minimized regressions.** A failing sequence shrinks: first steps, then optional inputs, then
+  values. The smallest case is saved to `crates/sylvia-app/tests/vectors/action_guarantee_regressions.json`,
+  and a separate test replays every saved case on every run.
+- It's Rust, so it needs no Python. It replaces the 0.3.29 Python sweep (removed with #622),
+  which no longer runs.
+
+## 10. The related issues
+
+- **#276 (walls):** section 7. The schema, the defaults and the named keys.
+- **#325 (Sleep):** a character's creature type is their species' type (section 4.3), so the
+  area collectors stop refusing whenever a ready-party character is on the map. The collector
+  also skips bodies outside the area before checking type, and its refusal names the real
+  shape.
+- **#326 (Dissonant Whispers):** on a failed save, the target spends its Reaction, if it has
+  one, and moves as far from the caster as its Speed allows by the safest route. This reuses
+  the flee movement Fear already has (`resolve_srd_fear_turn`), including Opportunity Attack
+  triggers. In theatre of the mind the card says the target must use its Reaction to move away,
+  and the GM narrates it.
+- **#281 (Bardic Inspiration):** a new public tool, `use_srd_bardic_inspiration`. The bard spends
+  a Bonus Action and a use, and picks an ally within 60 ft who can see or hear them (facts
+  derived as in section 4). The ally gets the die (d6, rising with level) for one hour. When the
+  holder fails a D20 Test, a player is asked through the existing mechanics choice whether to
+  add the die, and for an NPC the GM passes `use_bardic_inspiration`. The Character panel stops
+  showing **Second Wind** to characters without it.
+- **#607 (the party's own spells):** the SRD Lite combat surface replaces its three fixed cast
+  actions with one templated cast action. The owner (`authority/direct_actions.rs`) binds `spell`
+  and `slot_resource` from the selection. It accepts only spells the acting character can cast
+  with a slot they have, from the same castable-spell list the GM's tool list uses, and the panel
+  source carries that list per actor. The frontend half (one button per castable spell) goes to
+  whoever then owns the panel code (lane A has finished; batch B1, or this item).
+- **#232 (exposure by state string):** a spell id counts only where state records a spell. That
+  means a `spell`, `spell_id` or `source_spell` field, or an entry under a declared active-effects
+  path, not any free-text string. Before narrowing, the change checks every SRD Lite lasting
+  effect for the field it stores its spell under, so no follow-up tool disappears.
+- **#559, #284 (package cards), #194:**
+  - the Scene movement card's distances say feet;
+  - Creature Prepared shows the creature's name, not its state id;
+  - Time Passed shows minutes or hours, not rounds;
+  - Slow and Secret Chest compute their saved values instead of storing expression text.
+
+## 11. What the model sees, and the package version
+
+### 11.1 One SRD Lite version: 0.3.30
+
+All package changes ship as one version, 0.3.30, merged after lanes B, C and E. A bump
+re-pins the content hash in 71 files (18 Plans, `app-data`, about 50 test-vector files in five
+crates) and changes 45 of the 82 comparison recordings on each platform, so it's done once.
+
+### 11.2 `cargo xtask srd-lite`, built first
+
+The Python scripts that regenerated `package-record.json` left with #622. A new xtask command
+replaces them:
+
+- `cargo xtask srd-lite record` regenerates `package-record.json` (files, sizes, hashes,
+  `content_sha256`, `tools`, argument-contract stamps) from the runtime and content files.
+- `cargo xtask srd-lite pin` re-pins the new identity everywhere it's quoted: Plans, ready
+  campaigns, Builder references (byte copies of `last-cart-through` and `the-map-of-tomorrow`)
+  and test vectors.
+- `cargo xtask srd-lite inventory` writes `engine-actions-inventory.md` from the annotations.
+- `cargo xtask srd-lite check` checks the record against its sources and runs the section 8
+  check. `cargo xtask check-release source` calls it.
+
+Acceptance: on unchanged main, `record` reproduces today's `package-record.json` byte for byte,
+and `pin` changes nothing. Building it starts by finding which record fields are derived and
+which were written by hand.
+
+### 11.3 Saved campaigns can take the update
+
+`authority/campaign_rules_update.rs::tool_input_change` treats almost any schema change as
+"explicit adaptation required". That would leave every saved 0.4.1 campaign on 0.3.29 with all
+these bugs. The reviewed-compatible classes grow to cover what this design changes:
+
+- the new annotation keys (`x-sylvia-gm-fact`, `x-sylvia-gm-role`);
+- a fact input leaving `required`;
+- a bare object input gaining a schema.
+
+Typing an object is a narrowing, but every value it now refuses was already failing at
+execution. New tools (Bardic Inspiration, the general release tool) are additions, which are
+already allowed. The rules-update preview lists the new class. Saved pending actions keep their
+parameters; their state schema is unchanged.
+
+**A real-save test proves it** (part G, which owns the bump):
+- It starts from a 0.4.1-shaped saved campaign on SRD Lite 0.3.29, stopped mid-fight with a spell
+  cast window open, made with 0.4.1's own data shapes.
+- The campaign takes the 0.3.30 rules update through the normal preview and adopt commands.
+- The open window then completes correctly, and in a second copy is released correctly, with
+  the accounting in section 6.
+- Ending that turn resolves the window first.
+
+### 11.4 Frozen replays and re-recordings
+
+- `package_mechanic_runs.rs` replays Python's 0.3.29 records against the shipped runtime, which
+  it finds by hash. It gets a frozen, gzipped 0.3.29 runtime (about 1.8 MB) so those replays
+  keep checking the engine port, not the new package.
+- Tool schemas, refusal texts and results change what the model sees. Each affected session is
+  re-recorded under the #630 procedure (`docs/rust-port/comparison-tool.md`, "Re-recording a
+  session"): record from the Rust owner, `diff` against the old recording, and explain every
+  changed line in the PR.
+- The package bump checklist applies too: Builder examples, README and
+  `docs/launch-compatibility.md` versions, the architecture contract's SRD Lite section,
+  `npm ci` where browser tests need it, and one "What's changed" line for the release notes,
+  sent to the coordinator.
+
+## 12. Pull requests
+
+Ownership follows `review.md` section 8. Engine, domain, agent and app code waits for lane E's
+PR for that crate to merge (#635, then #628 per crate). xtask is shared.
+
+| # | PR | Closes | Waits for | Changes recordings |
+|---|---|---|---|---|
+| 1 | **Design and inventory** (docs only, this branch) | none | none | no |
+| 2 | **`cargo xtask srd-lite`**: record, pin, inventory, check; byte-for-byte on main | none | none | no |
+| 3 | **Host guarantees framework**: `action_guarantees` parsing; build-time check; completion dry run; resolve-before-turn-end hook; field-path mapping; spatial key names; cloneable `MemoryStateBridge`. Tested on a small synthetic runtime | none | lane E #635, #628 (engine, app) | no (SRD Lite declares nothing yet) |
+| 4 | **Host facts**: `x-sylvia-gm-fact` and `x-sylvia-gm-role` admission; fill before execution; `derived_facts`; model description; rules-update classes. Synthetic tests | none | #628 (domain, agent, app) | no |
+| 5 | **Host #607 and #232**: templated panel cast action binding; spell exposure by declared fields | none (the package half comes in 6) | #628 (agent, app) | possibly #232 sessions; explained in the PR |
+| 6 | **SRD Lite 0.3.30**, one bump, built as a stack on an integration branch, reviewed part by part (below) | #276 #281 #325 #326 #559 #194, #284 (if B1 has merged) | 2–5, lanes B, C, E | yes: one re-record |
+| 7 | **Guarantee test**, regressions, feature-map promise, inventory now generated | **#291** | 6 | no |
+
+PR 6's parts, each a reviewable PR into `engine-actions/srd-lite-0.3.30`:
+
+- **A:** #276 typed scenes and defaults.
+- **B:** #325.
+- **C:** #326.
+- **D:** #281 and the Second Wind row.
+- **E:** every input annotated; the measuring tool; pending declarations; resolve-before-turn-end.
+- **F:** #559, #194, the #284 cards, the #607 cast action, the other typed objects.
+- **G:** the bump. That's:
+  - `xtask srd-lite record` and `pin`;
+  - the frozen 0.3.29 replay runtime, next to `package_mechanic_runs.rs` as test data;
+  - the real-save rules-update test (section 11.3);
+  - Builder examples and versioned docs;
+  - re-recordings with the diff summary;
+  - the release-notes line.
+
+The integration branch stays rebased on main and merges into main as one PR soon after part G.
+That PR carries the "Closes" lines, since they only work on the default branch.
+
+#607's frontend half (one cast button per spell the actor can cast) is part of this item. It goes
+in PR 5, or in part F if it needs the package half, after batch B1's first PR merges.
+
+Before each PR is reported:
+- **PRs 2–5, 7, part G and the final PR into main:** `docs/rust-port/check.sh` on Windows, plus
+  the complete Linux run on boat.dev (up to 4 plain sandboxes, `scripts/setup_linux_dev.sh`).
+- **Parts A–F:** Windows `check.sh`, plus the Linux parts they affect.
+
+Every sandbox is deleted afterwards, and no cloud CI is used.
+
+**Live check before the final merge.** These are real-model fights in Rift Awakening on both
+providers (the coordinator arranges accounts and the driving rules), covering:
+
+- a fight started in a walled yard;
+- Sleep with the party on the map;
+- Dissonant Whispers moving its target;
+- Bardic Inspiration granted and used;
+- creature and character attacks and an Opportunity Attack with no facts given;
+- a cast left open at turn end, which resolves;
+- the GM's refusal count per fight, against the 0.4.1 re-run traces.
+
+## 13. Risks
+
+- **The bump's reach.** 71 pinned files and 45 recordings per platform. `xtask srd-lite pin` and
+  a single re-record keep this to one pass. The recording diffs are the review surface.
+- **The measuring tool in preflight mode.** If `resolve_srd_scene_relation_node` reaches a
+  handler outside the preflight set (for example, `log`), the measuring tool needs a
+  preflight-safe path. PR 6 part E finds out first.
+- **Measured-wins changes outcomes the GM narrated around.** `derived_facts` in the result is
+  how the GM sees what the map said.
+- **Cost.** One extra completion run per opener. The live check records turn timings against
+  0.4.1.
