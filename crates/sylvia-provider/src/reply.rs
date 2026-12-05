@@ -13,6 +13,18 @@ pub const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, 
      failure. Previously saved work is kept. Try the action again; \
      if it repeats, report this error with the action you were taking.";
 
+/// The sentence for a connection failure of a hosted provider: a subscription (ChatGPT, Claude)
+/// or an API on the internet, where there is no model server of the player's own to check
+/// (#261; Python gave everyone [`LOCAL_CONNECTION_MESSAGE`]).
+pub const CONNECTION_MESSAGE: &str = "Sylvia could not connect to the provider. Check your network \
+     and this connection's settings in Settings, then retry. Saved work is kept.";
+
+/// The sentence for a connection failure of a model server on this machine or its local network
+/// ([`crate::endpoints::local_server`]): Python's sentence, which suggests checking the server.
+pub const LOCAL_CONNECTION_MESSAGE: &str = "Sylvia could not connect to the provider. Check the \
+     connection address, network, and whether your local model server is running, then retry. \
+     Saved work is kept.";
+
 /// The `code` and `message` of the owner's error reply for a provider error. For
 /// `internal_error` the owner's reply has no `diagnostics` member.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,11 +95,11 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         "The selected model was not found or is unavailable to this connection. \
          Check the model selection in Settings. Saved work is kept."
             .into()
+    } else if is(ErrorKind::Connection) && error.local_server {
+        // Only a connection to a model server on this machine or its network (#261).
+        LOCAL_CONNECTION_MESSAGE.into()
     } else if is(ErrorKind::Connection) {
-        "Sylvia could not connect to the provider. Check the connection address, \
-         network, and whether your local model server is running, then retry. \
-         Saved work is kept."
-            .into()
+        CONNECTION_MESSAGE.into()
     } else if is(ErrorKind::InvalidRequest) {
         "The provider rejected the request. Check this connection's model and \
          API settings. Previously saved work is kept. If it repeats, report \
