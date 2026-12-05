@@ -269,29 +269,42 @@ runtime, and the build-time check then keeps it complete.
 
 ## 8. The build-time check
 
-A new module, `crates/sylvia-engine/src/ruleset/action_guarantees.rs`. The runtime validator's
-top-level shape (`ruleset/schema_validator.rs`, after lane E's #635 split) calls it with one
-line. It runs whenever a Ruleset runtime is loaded: package install, Builder publish, and
-`cargo xtask srd-lite check`. It applies to any Ruleset that declares `action_guarantees`, and
-requires SRD Lite to declare one.
+The check has two halves, one per place the rules live.
 
-It fails the Ruleset when:
+**The runtime half** is `crates/sylvia-engine/src/ruleset/action_guarantees.rs` (PR 3).
+`ruleset/schema_validator.rs` calls it with one line whenever a Ruleset runtime is validated:
+package install, Builder publish, and `cargo xtask srd-lite check`. It fails the Ruleset when
+`action_guarantees`:
+- is malformed, or names a tool the runtime doesn't have;
+- names a completion or abandon exit whose `id_parameter` isn't a parameter of that tool;
+- declares a kind more than once;
+- has a kind that lacks a completion, an abandon exit (or `abandon: null` with a
+  `no_abandon_reason`), or its lifetime mark. The mark is `turn_bound` (resolved first at turn
+  and fight end), or `spans_turns` with its `expires` rules, `at_fight_end` (`carries_on`,
+  `resolves_first`, `expires` or `left_open`) and `out_of_combat` (`continues`,
+  `resolves_at_once` or `not_opened`).
 
-1. a model-visible input of a public tool has no role (`x-sylvia-gm-fact`, or the
-   `x-sylvia-gm-role` key, `choice` or `ruling`). The inventory is generated from these
-   annotations.
-2. a fact input names a fact the measuring tool doesn't list in `supports`, or a `from`/`to`
-   that isn't an input of the same tool.
-3. a public tool whose call closure writes a declared pending collection is not a declared
-   opener of that kind. This is a static walk of `set` fields through nested `call`s, the same
-   walk this design's inventory used.
-4. a pending kind lacks a completion, an abandon exit (or a stated reason it has none), or its
-   lifetime mark: `turn_bound` (resolved first at turn and fight end), or `spans_turns` with a
-   declared expiry and declared fight-end and out-of-combat behaviour. It also fails when a kind
-   names an exit tool that isn't public.
-5. a model-visible input is a bare `{"type": "object"}` or an array of them.
+The section is optional. A Ruleset that declares it opts in to the host's guarantees.
 
-Whether the completion itself succeeds is checked at runtime, by the section 5 dry run on every
+**The package half** belongs with package admission (PR 4), because tool input schemas live in
+the package record, which the engine never sees. It fails a package whose Ruleset declares
+`action_guarantees` when:
+1. a model-visible input of a public tool has no role (`x-sylvia-gm-fact`, or `x-sylvia-gm-role`
+   `choice` or `ruling`). The inventory is generated from these annotations.
+2. a fact input names a fact the measuring tool doesn't list in `supports`, or a `from`/`to` that
+   isn't an input of the same tool.
+3. an exit tool of a pending kind isn't a public tool.
+4. a model-visible input is a bare `{"type": "object"}` or an array of them.
+
+**Undeclared openers are caught at runtime, not statically.** The first plan was a static walk:
+a public tool whose call closure writes a declared pending collection must be a declared opener.
+In SRD Lite about 99 public tools write `pending_srd_actions`, mostly to update or clear entries,
+so a static walk can't tell opening from updating. Instead, the host compares the collection
+before and after each call to find a new entry for the section 5 dry run. A new entry whose kind
+isn't declared, or which a tool opens without being declared as its opener, is a Ruleset defect
+there. The guarantee test (section 9) calls every action tool, so it finds every one.
+
+Whether a completion itself succeeds is checked at runtime, by the section 5 dry run on every
 call, not proved statically. The build-time check makes sure every opener has a completion to
 dry-run.
 
@@ -459,7 +472,8 @@ PR for that crate to merge (#635, then #628 per crate). xtask is shared.
 | 1 | **Design and inventory** (docs only, this branch) | none | none | no |
 | 2 | **`cargo xtask srd-lite`**: record, tools, version, rebind, check; byte-for-byte on main | none | lane E #635 (the one-word `pub fn srd_source_drafts`) | no |
 | 2b | **Re-record mode for the behaviour vectors that read shipped content** (about 40 test files in domain, app, agent and owner), with the reviewed-diff procedure written into `docs/rust-port/comparison-tool.md` | none | lanes C and E's #628 for those crates | no (the mode is off by default) |
-| 3 | **Host guarantees framework**: `action_guarantees` parsing; build-time check; completion dry run; resolve-before-turn-end hook; field-path mapping; spatial key names; cloneable `MemoryStateBridge`. Tested on a small synthetic runtime | none | lane E #635, #628 (engine, app) | no (SRD Lite declares nothing yet) |
+| 3a | **The runtime half of the build-time check** (section 8): the `action_guarantees` runtime section, typed for the host and checked at Ruleset load | none | lane E #635, #628 (engine) | no (SRD Lite declares nothing yet) |
+| 3b | **Host guarantees framework**: the completion dry run (a bridge built from the opener's result, its own dice stream), the runtime check for undeclared openers, the resolve-before-turn-end hook, field-path mapping, spatial key names. Tested on a small synthetic runtime | none | #628 (app) | no (SRD Lite declares nothing yet) |
 | 4 | **Host facts**: `x-sylvia-gm-fact` and `x-sylvia-gm-role` admission; fill before execution; `derived_facts`; model description; rules-update classes. Synthetic tests | none | #628 (domain, agent, app) | no |
 | 5 | **Host #607 and #232**: templated panel cast action binding; spell exposure by declared fields | none (the package half comes in 6) | #628 (agent, app) | possibly #232 sessions; explained in the PR |
 | 6 | **SRD Lite 0.3.30**, one bump, built as a stack on an integration branch, reviewed part by part (below) | #276 #281 #325 #326 #559 #194 #284 | 2, 2b, 3–5, lanes B, C, E | yes: one re-record |

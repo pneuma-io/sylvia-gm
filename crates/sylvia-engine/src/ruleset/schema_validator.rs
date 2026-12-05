@@ -165,6 +165,10 @@ pub fn validate_ruleset_data(data: &Data) -> EngineResult<Errors> {
         _ => errors.push("'definition_row_schemas' section must be a mapping".into()),
     }
 
+    if let (Some(section), Data::Dict(tool_pairs)) = (get(&data, "action_guarantees"), tools) {
+        errors.extend(super::action_guarantees::validate(section, tool_pairs));
+    }
+
     if let Some(narrative) = get(&data, "narrative") {
         if !matches!(narrative, Data::None | Data::Dict(_)) {
             errors.push("'narrative' section must be a mapping or null".into());

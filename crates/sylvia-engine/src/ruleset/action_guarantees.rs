@@ -1,0 +1,523 @@
+//! A runtime's `action_guarantees` section: the pending states its tools open, how each one is
+//! completed, abandoned and ends, and the tool that measures the facts a call may leave out
+//! (docs/design/engine-actions.md, sections 4 to 6 and 8).
+//!
+//! The section is optional; a Ruleset that declares it opts in to the host's guarantees: a call
+//! that opens a declared pending state is accepted only if a dry run of that state's completion
+//! succeeds, and each kind is resolved, kept or ended at a turn and a fight boundary as its
+//! lifetime says. [`ActionGuarantees::parse`] reads the section for the host; [`validate`] is the
+//! build-time check, run with the rest of the Ruleset validation whenever a runtime is loaded.
+//!
+//! ```yaml
+//! action_guarantees:
+//!   format: 1
+//!   facts:
+//!     tool: measure_srd_action_facts
+//!     supports: [distance, sight, cover]
+//!   pending:
+//!     - kind: spell_cast
+//!       collection: lasting_state.pending_srd_actions
+//!       kind_field: kind
+//!       opened_by: [begin_srd_spell_action]
+//!       complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+//!       abandon: {tool: release_srd_unresolved_spell_cast, id_parameter: pending_action_id}
+//!       lifetime: turn_bound
+//!     - kind: extended_casting
+//!       collection: lasting_state.pending_srd_actions
+//!       kind_field: owner_kind
+//!       opened_by: [begin_srd_spell_cast]
+//!       complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+//!       abandon: {tool: release_srd_unresolved_spell_cast, id_parameter: pending_action_id}
+//!       lifetime: spans_turns
+//!       expires: [concentration broken, another action, a turn without continuing]
+//!       at_fight_end: carries_on
+//!       out_of_combat: continues
+//! ```
+//!
+//! A kind with no abandon exit says why instead (`abandon: null`, `no_abandon_reason: ...`).
+
+use super::pydata::{get, keys, text, to_str};
+use sylvia_base::pyyaml::Data;
+
+/// The only format this host reads.
+const FORMAT: i64 = 1;
+
+/// One tool call that ends a pending state: the tool, and the parameter that names the entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exit {
+    pub tool: String,
+    pub id_parameter: String,
+}
+
+/// What happens to a pending state at a turn and a fight boundary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lifetime {
+    /// The action belongs to the current turn and waits only on its reaction window: the turn
+    /// or fight ends only after it is resolved, as if completed (Daniel, 5 Dec 2026).
+    TurnBound,
+    /// The state lasts across turns and ends by its own rule.
+    SpansTurns { expires: Vec<String>, at_fight_end: FightEnd, out_of_combat: OutOfCombat },
+}
+
+/// A spans-turns state when its fight ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FightEnd {
+    /// It carries on outside combat (an extended cast, a held globe).
+    CarriesOn,
+    /// It is resolved before the fight ends.
+    ResolvesFirst,
+    /// It ends without resolving, by its abandon exit's accounting.
+    Expires,
+    /// It is left open; nothing at the boundary depends on it (a journey in transit).
+    LeftOpen,
+}
+
+/// A spans-turns state outside combat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutOfCombat {
+    /// It continues by elapsed time or rounds.
+    Continues,
+    /// It resolves at once.
+    ResolvesAtOnce,
+    /// It is never opened outside combat.
+    NotOpened,
+}
+
+/// One kind of pending state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingKind {
+    pub kind: String,
+    /// The state path whose entries, one per open state, are keyed by their id.
+    pub collection: String,
+    /// The entry field that holds `kind`.
+    pub kind_field: String,
+    pub opened_by: Vec<String>,
+    pub complete: Exit,
+    /// `None` only with a reason: some states have no exit but completion (a fall always lands).
+    pub abandon: Option<Exit>,
+    pub no_abandon_reason: Option<String>,
+    pub lifetime: Lifetime,
+}
+
+/// The tool that measures facts a call may leave out, and the facts it answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FactSource {
+    pub tool: String,
+    pub supports: Vec<String>,
+}
+
+/// A runtime's `action_guarantees`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ActionGuarantees {
+    pub facts: Option<FactSource>,
+    pub pending: Vec<PendingKind>,
+}
+
+impl ActionGuarantees {
+    /// The kinds a tool opens.
+    pub fn opened_by<'a>(&'a self, tool: &'a str) -> impl Iterator<Item = &'a PendingKind> + 'a {
+        self.pending.iter().filter(move |kind| kind.opened_by.iter().any(|name| name == tool))
+    }
+
+    /// The section of a resolved runtime (`None` when it declares none), or the first problem
+    /// [`validate`] would report. `tools` are the runtime's resolved tools.
+    pub fn parse(section: &Data, tools: &[(Data, Data)]) -> Result<Self, String> {
+        let mut problems = Vec::new();
+        let parsed = parse(section, tools, &mut problems);
+        match problems.into_iter().next() {
+            Some(problem) => Err(problem),
+            None => Ok(parsed),
+        }
+    }
+}
+
+/// The build-time check: every problem with a runtime's `action_guarantees`, as Ruleset
+/// validation errors. `tools` are the runtime's resolved tools.
+pub fn validate(section: &Data, tools: &[(Data, Data)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    parse(section, tools, &mut problems);
+    problems
+}
+
+fn identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    chars.next().is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+fn state_path(value: &str) -> bool {
+    !value.is_empty() && value.split('.').all(identifier)
+}
+
+/// The names of a resolved tool's parameters.
+fn parameter_names(tool: &Data) -> Vec<String> {
+    match get(tool, "parameters") {
+        Some(Data::List(parameters)) => parameters
+            .iter()
+            .filter_map(|parameter| text(get(parameter, "name")).map(str::to_owned))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn find_tool<'a>(tools: &'a [(Data, Data)], name: &str) -> Option<&'a Data> {
+    tools.iter().find(|(key, _)| matches!(key, Data::Str(key) if key == name)).map(|(_, tool)| tool)
+}
+
+fn texts(value: Option<&Data>) -> Option<Vec<String>> {
+    match value {
+        Some(Data::List(items)) => items.iter().map(|item| text(Some(item)).map(str::to_owned)).collect(),
+        _ => None,
+    }
+}
+
+fn parse_exit(value: &Data, path: &str, tools: &[(Data, Data)], problems: &mut Vec<String>) -> Option<Exit> {
+    let tool = text(get(value, "tool"));
+    let id_parameter = text(get(value, "id_parameter"));
+    let (Some(tool), Some(id_parameter)) = (tool, id_parameter) else {
+        problems.push(format!("{path} needs a tool and an id_parameter"));
+        return None;
+    };
+    match find_tool(tools, tool) {
+        None => problems.push(format!("{path}.tool '{tool}' is not a tool of this runtime")),
+        Some(definition) if !parameter_names(definition).iter().any(|name| name == id_parameter) => {
+            problems.push(format!("{path}.id_parameter '{id_parameter}' is not a parameter of '{tool}'"));
+        }
+        Some(_) => {}
+    }
+    Some(Exit { tool: tool.to_owned(), id_parameter: id_parameter.to_owned() })
+}
+
+fn parse_lifetime(value: &Data, path: &str, problems: &mut Vec<String>) -> Option<Lifetime> {
+    match text(get(value, "lifetime")) {
+        Some("turn_bound") => {
+            for key in ["expires", "at_fight_end", "out_of_combat"] {
+                if get(value, key).is_some() {
+                    problems.push(format!("{path}.{key} applies only to a spans_turns kind"));
+                }
+            }
+            Some(Lifetime::TurnBound)
+        }
+        Some("spans_turns") => {
+            let expires = texts(get(value, "expires")).filter(|rules| !rules.is_empty());
+            if expires.is_none() {
+                problems.push(format!("{path}.expires must list the rules that end it"));
+            }
+            let at_fight_end = match text(get(value, "at_fight_end")) {
+                Some("carries_on") => Some(FightEnd::CarriesOn),
+                Some("resolves_first") => Some(FightEnd::ResolvesFirst),
+                Some("expires") => Some(FightEnd::Expires),
+                Some("left_open") => Some(FightEnd::LeftOpen),
+                _ => {
+                    problems.push(format!(
+                        "{path}.at_fight_end must be carries_on, resolves_first, expires or left_open"
+                    ));
+                    None
+                }
+            };
+            let out_of_combat = match text(get(value, "out_of_combat")) {
+                Some("continues") => Some(OutOfCombat::Continues),
+                Some("resolves_at_once") => Some(OutOfCombat::ResolvesAtOnce),
+                Some("not_opened") => Some(OutOfCombat::NotOpened),
+                _ => {
+                    problems.push(format!(
+                        "{path}.out_of_combat must be continues, resolves_at_once or not_opened"
+                    ));
+                    None
+                }
+            };
+            Some(Lifetime::SpansTurns {
+                expires: expires?,
+                at_fight_end: at_fight_end?,
+                out_of_combat: out_of_combat?,
+            })
+        }
+        _ => {
+            problems.push(format!("{path}.lifetime must be turn_bound or spans_turns"));
+            None
+        }
+    }
+}
+
+fn parse_kind(
+    value: &Data,
+    path: &str,
+    tools: &[(Data, Data)],
+    problems: &mut Vec<String>,
+) -> Option<PendingKind> {
+    if !matches!(value, Data::Dict(_)) {
+        problems.push(format!("{path} must be a mapping"));
+        return None;
+    }
+    let kind = text(get(value, "kind")).filter(|kind| identifier(kind));
+    if kind.is_none() {
+        problems.push(format!("{path}.kind must be a lower-case identifier"));
+    }
+    let collection = text(get(value, "collection")).filter(|path| state_path(path));
+    if collection.is_none() {
+        problems.push(format!("{path}.collection must be a state path"));
+    }
+    let kind_field = text(get(value, "kind_field")).filter(|field| identifier(field));
+    if kind_field.is_none() {
+        problems.push(format!("{path}.kind_field must be an identifier"));
+    }
+    let opened_by = texts(get(value, "opened_by")).filter(|names| !names.is_empty());
+    match &opened_by {
+        None => problems.push(format!("{path}.opened_by must list at least one tool")),
+        Some(names) => {
+            for name in names.iter().filter(|name| find_tool(tools, name).is_none()) {
+                problems
+                    .push(format!("{path}.opened_by names '{name}', which is not a tool of this runtime"));
+            }
+        }
+    }
+    let complete = match get(value, "complete") {
+        Some(exit @ Data::Dict(_)) => parse_exit(exit, &format!("{path}.complete"), tools, problems),
+        _ => {
+            problems.push(format!("{path}.complete is required"));
+            None
+        }
+    };
+    let reason = text(get(value, "no_abandon_reason")).map(str::trim).filter(|reason| !reason.is_empty());
+    let abandon = match get(value, "abandon") {
+        Some(exit @ Data::Dict(_)) => {
+            if reason.is_some() {
+                problems.push(format!("{path} has an abandon exit, so it needs no no_abandon_reason"));
+            }
+            parse_exit(exit, &format!("{path}.abandon"), tools, problems)
+        }
+        None | Some(Data::None) if reason.is_some() => None,
+        _ => {
+            problems.push(format!("{path} needs an abandon exit, or abandon: null with a no_abandon_reason"));
+            None
+        }
+    };
+    let lifetime = parse_lifetime(value, path, problems);
+    Some(PendingKind {
+        kind: kind?.to_owned(),
+        collection: collection?.to_owned(),
+        kind_field: kind_field?.to_owned(),
+        opened_by: opened_by?,
+        complete: complete?,
+        abandon,
+        no_abandon_reason: reason.map(str::to_owned),
+        lifetime: lifetime?,
+    })
+}
+
+fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> ActionGuarantees {
+    let mut parsed = ActionGuarantees::default();
+    let Data::Dict(pairs) = section else {
+        if !matches!(section, Data::None) {
+            problems.push("'action_guarantees' section must be a mapping or null".into());
+        }
+        return parsed;
+    };
+    for key in keys(pairs).iter().map(to_str) {
+        if !["format", "facts", "pending"].contains(&key.as_str()) {
+            problems.push(format!("action_guarantees.{key} is not a known key"));
+        }
+    }
+    if get(section, "format") != Some(&Data::Int(FORMAT)) {
+        problems.push(format!("action_guarantees.format must be {FORMAT}"));
+    }
+    match get(section, "facts") {
+        None | Some(Data::None) => {}
+        Some(facts) => {
+            let tool = text(get(facts, "tool"));
+            let supports = texts(get(facts, "supports"))
+                .filter(|names| !names.is_empty() && names.iter().all(|name| identifier(name)));
+            match tool {
+                None => problems.push("action_guarantees.facts.tool is required".into()),
+                Some(tool) if find_tool(tools, tool).is_none() => {
+                    problems
+                        .push(format!("action_guarantees.facts.tool '{tool}' is not a tool of this runtime"));
+                }
+                Some(_) => {}
+            }
+            if supports.is_none() {
+                problems.push("action_guarantees.facts.supports must list the facts it measures".into());
+            }
+            if let (Some(tool), Some(supports)) = (tool, supports) {
+                parsed.facts = Some(FactSource { tool: tool.to_owned(), supports });
+            }
+        }
+    }
+    match get(section, "pending") {
+        None | Some(Data::None) => {}
+        Some(Data::List(kinds)) => {
+            for (index, value) in kinds.iter().enumerate() {
+                let path = format!("action_guarantees.pending[{index}]");
+                if let Some(kind) = parse_kind(value, &path, tools, problems) {
+                    if parsed.pending.iter().any(|seen| seen.kind == kind.kind) {
+                        problems.push(format!("{path}.kind '{}' is declared twice", kind.kind));
+                    } else {
+                        parsed.pending.push(kind);
+                    }
+                }
+            }
+        }
+        Some(_) => problems.push("action_guarantees.pending must be a list".into()),
+    }
+    parsed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sylvia_base::pyyaml;
+
+    /// A resolved runtime's tools and its section, from YAML.
+    fn runtime(yaml: &str) -> (Vec<(Data, Data)>, Data) {
+        let data = pyyaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
+        let tools = match get(&data, "tools") {
+            Some(Data::Dict(pairs)) => pairs.clone(),
+            _ => Vec::new(),
+        };
+        (tools, get(&data, "action_guarantees").cloned().unwrap_or(Data::None))
+    }
+
+    const TOOLS: &str = "
+tools:
+  begin_cast: {parameters: [{name: caster, type: string}], effects: []}
+  complete_pending: {parameters: [{name: pending_action_id, type: string}], effects: []}
+  release_pending: {parameters: [{name: pending_action_id, type: string}], effects: []}
+  measure_facts: {parameters: [], effects: []}
+";
+
+    #[test]
+    fn a_complete_declaration_parses() {
+        let (tools, section) = runtime(&format!(
+            "{TOOLS}
+action_guarantees:
+  format: 1
+  facts: {{tool: measure_facts, supports: [distance, sight]}}
+  pending:
+    - kind: spell_cast
+      collection: lasting_state.pending_srd_actions
+      kind_field: kind
+      opened_by: [begin_cast]
+      complete: {{tool: complete_pending, id_parameter: pending_action_id}}
+      abandon: {{tool: release_pending, id_parameter: pending_action_id}}
+      lifetime: turn_bound
+    - kind: scene_fall
+      collection: lasting_state.pending_srd_actions
+      kind_field: kind
+      opened_by: [begin_cast]
+      complete: {{tool: complete_pending, id_parameter: pending_action_id}}
+      abandon: null
+      no_abandon_reason: a fall always lands
+      lifetime: spans_turns
+      expires: [it lands]
+      at_fight_end: resolves_first
+      out_of_combat: resolves_at_once
+"
+        ));
+        assert_eq!(validate(&section, &tools), Vec::<String>::new());
+        let parsed = ActionGuarantees::parse(&section, &tools).unwrap();
+        assert_eq!(parsed.facts.as_ref().unwrap().supports, ["distance", "sight"]);
+        assert_eq!(parsed.opened_by("begin_cast").count(), 2);
+        assert_eq!(parsed.pending[0].lifetime, Lifetime::TurnBound);
+        assert_eq!(parsed.pending[1].abandon, None);
+        assert!(matches!(
+            parsed.pending[1].lifetime,
+            Lifetime::SpansTurns {
+                at_fight_end: FightEnd::ResolvesFirst,
+                out_of_combat: OutOfCombat::ResolvesAtOnce,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn no_section_declares_nothing() {
+        let (tools, section) = runtime(TOOLS);
+        assert_eq!(validate(&section, &tools), Vec::<String>::new());
+        assert_eq!(ActionGuarantees::parse(&section, &tools).unwrap(), ActionGuarantees::default());
+    }
+
+    #[test]
+    fn each_missing_or_wrong_part_is_reported() {
+        let (tools, section) = runtime(&format!(
+            "{TOOLS}
+action_guarantees:
+  format: 2
+  extra: true
+  facts: {{tool: nowhere, supports: []}}
+  pending:
+    - kind: spell_cast
+      collection: lasting_state.pending_srd_actions
+      kind_field: kind
+      opened_by: [begin_cast, missing_tool]
+      complete: {{tool: complete_pending, id_parameter: wrong_id}}
+      lifetime: turn_bound
+      at_fight_end: carries_on
+    - kind: extended
+      collection: lasting_state.pending_srd_actions
+      kind_field: owner_kind
+      opened_by: [begin_cast]
+      complete: {{tool: complete_pending, id_parameter: pending_action_id}}
+      abandon: {{tool: release_pending, id_parameter: pending_action_id}}
+      lifetime: spans_turns
+"
+        ));
+        let problems = validate(&section, &tools);
+        for expected in [
+            "action_guarantees.extra is not a known key",
+            "action_guarantees.format must be 1",
+            "action_guarantees.facts.tool 'nowhere' is not a tool of this runtime",
+            "action_guarantees.facts.supports must list the facts it measures",
+            "action_guarantees.pending[0].opened_by names 'missing_tool', which is not a tool of this runtime",
+            "action_guarantees.pending[0].complete.id_parameter 'wrong_id' is not a parameter of 'complete_pending'",
+            "action_guarantees.pending[0] needs an abandon exit, or abandon: null with a no_abandon_reason",
+            "action_guarantees.pending[0].at_fight_end applies only to a spans_turns kind",
+            "action_guarantees.pending[1].expires must list the rules that end it",
+            "action_guarantees.pending[1].at_fight_end must be carries_on, resolves_first, expires or left_open",
+            "action_guarantees.pending[1].out_of_combat must be continues, resolves_at_once or not_opened",
+        ] {
+            assert!(problems.iter().any(|problem| problem == expected), "missing {expected:?} in {problems:#?}");
+        }
+        assert_eq!(problems.len(), 11, "{problems:#?}");
+        assert!(ActionGuarantees::parse(&section, &tools).is_err());
+    }
+
+    /// Ruleset validation reports the section's problems with the rest, and nothing for a
+    /// runtime without one.
+    #[test]
+    fn ruleset_validation_runs_the_check() {
+        let base = format!(
+            "sylvia_gm_runtime: {{format: 1, state_namespace: test.ns}}
+{TOOLS}"
+        );
+        let without = crate::ruleset::schema_validator::validate_ruleset(&base).unwrap();
+        let with = crate::ruleset::schema_validator::validate_ruleset(&format!(
+            "{base}action_guarantees: {{format: 1, pending: [{{kind: x}}]}}
+"
+        ))
+        .unwrap();
+        let added: Vec<&String> = with.iter().filter(|error| !without.contains(error)).collect();
+        assert!(added
+            .iter()
+            .any(|error| error.as_str() == "action_guarantees.pending[0].collection must be a state path"));
+        assert!(added.iter().all(|error| error.starts_with("action_guarantees.")), "{added:#?}");
+        assert_eq!(with.len(), without.len() + added.len());
+    }
+
+    #[test]
+    fn a_kind_is_declared_once() {
+        let kind = "
+    - kind: spell_cast
+      collection: lasting_state.pending_srd_actions
+      kind_field: kind
+      opened_by: [begin_cast]
+      complete: {tool: complete_pending, id_parameter: pending_action_id}
+      abandon: {tool: release_pending, id_parameter: pending_action_id}
+      lifetime: turn_bound";
+        let (tools, section) =
+            runtime(&format!("{TOOLS}\naction_guarantees:\n  format: 1\n  pending:{kind}{kind}\n"));
+        assert_eq!(
+            validate(&section, &tools),
+            ["action_guarantees.pending[1].kind 'spell_cast' is declared twice"]
+        );
+    }
+}
