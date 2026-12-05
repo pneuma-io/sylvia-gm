@@ -187,7 +187,13 @@ async fn the_probe_matches_python() {
             expected.as_object_mut().unwrap().shift_remove(key);
         }
         let actual = token(actual);
-        if !same(&actual, &expected) {
+        // Differences row VP6 (#628): `tool_calls` that isn't a list holds no calls, so the
+        // model fails the tool-calling check instead of the probe failing with a TypeError.
+        let not_a_list =
+            expected["error"]["message"].as_str().is_some_and(|m| m.ends_with("object is not iterable"))
+                && actual["value"]["tool_calling"] == "failed"
+                && actual["value"]["agent_ready"] == false;
+        if !not_a_list && !same(&actual, &expected) {
             failures.push(format!("{}\n  expected {expected}\n  got      {actual}", case["name"]));
         }
     }

@@ -25,6 +25,7 @@ pub mod provider_settings;
 pub mod provider_writes;
 pub(crate) mod pyvalue;
 pub mod resolver;
+mod typed;
 pub mod user_settings;
 pub mod validation;
 

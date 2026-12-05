@@ -321,8 +321,7 @@ async fn model_catalog(
         if rows.len() > MODEL_LIMIT {
             return Err(Ok(config("Provider model catalog exceeds the supported bound")));
         }
-        let has_more =
-            document.as_dict().is_some() && document.get_str("has_more").is_some_and(super::pyvalue::truthy);
+        let has_more = document.as_dict().is_some() && super::typed::flag(document.get_str("has_more"));
         if preset_id != "anthropic" || !has_more {
             return Ok(rows);
         }
@@ -455,15 +454,15 @@ async fn lm_studio_capacity_models(
     models
 }
 
-/// `str(value)` of a row's id.
+/// The text of a row's id.
 fn id_of(row: &Data) -> String {
-    super::pyvalue::py_str(row.get_str("id").unwrap_or(&Data::None))
+    super::typed::data_text(row.get_str("id").unwrap_or(&Data::None))
 }
 
-/// `value or fallback` for a row field.
+/// A row's name when it is non-empty text, else `fallback`.
 fn or_data(value: Option<&Data>, fallback: Data) -> Data {
     match value {
-        Some(value) if super::pyvalue::truthy(value) => value.clone(),
+        Some(Data::Str(name)) if !name.is_empty() => Data::Str(name.clone()),
         _ => fallback,
     }
 }
@@ -512,7 +511,7 @@ fn merge_lm_studio_capacity(
         } else {
             match get(&generic, "declared_context_source") {
                 None => "unknown".to_owned(),
-                Some(value) => super::pyvalue::py_str(value),
+                Some(value) => super::typed::data_text(value),
             }
         };
         let stamp = (declared.is_some() || runtime.is_some()).then(now);
@@ -601,7 +600,7 @@ async fn merge_ollama_capacity(
         let mut declared = int(get(&model, "declared_context_window"));
         let mut declared_source = match get(&model, "declared_context_source") {
             None => "unknown".to_owned(),
-            Some(value) => super::pyvalue::py_str(value),
+            Some(value) => super::typed::data_text(value),
         };
         let body = serde_json::to_vec(&serde_json::json!({"model": model_id})).expect("a small body");
         if let Ok(reply) =
@@ -679,7 +678,7 @@ pub async fn discover_provider_models(
     let requested_id = request.provider_id.as_str().unwrap_or("").to_owned();
     let supplied_text = request.credential.as_str().map(|value| pystr::strip(value).to_owned());
     let replacing = supplied_text.as_deref().is_some_and(|value| !value.is_empty())
-        || super::pyvalue::truthy(&request.headers);
+        || super::typed::given(&request.headers);
     let existing = if requested_id.is_empty() {
         None
     } else {
@@ -696,7 +695,7 @@ pub async fn discover_provider_models(
     if preset.id == "chatgpt_subscription" {
         return Err(config("Use the ChatGPT subscription controls to discover models"));
     }
-    let base = if super::pyvalue::truthy(&request.base_url) {
+    let base = if super::typed::given(&request.base_url) {
         request.base_url.clone()
     } else {
         existing.as_ref().map_or(Data::None, |found| text(&found.base_url))
@@ -788,7 +787,7 @@ pub async fn discover_provider_models(
     let mut unique: Vec<(String, Data)> = Vec::new();
     for model in discovered {
         let model_id = id_of(&model);
-        let name = super::pyvalue::py_str(model.get_str("name").unwrap_or(&Data::None));
+        let name = super::typed::data_text(model.get_str("name").unwrap_or(&Data::None));
         if !search.is_empty()
             && !pystr::casefold(&model_id).contains(&search)
             && !pystr::casefold(&name).contains(&search)
@@ -802,7 +801,7 @@ pub async fn discover_provider_models(
     let mut models: Vec<(String, String, Data)> = unique
         .into_iter()
         .map(|(model_id, model)| {
-            let name = super::pyvalue::py_str(model.get_str("name").unwrap_or(&Data::None));
+            let name = super::typed::data_text(model.get_str("name").unwrap_or(&Data::None));
             (pystr::casefold(&name), model_id, model)
         })
         .collect();

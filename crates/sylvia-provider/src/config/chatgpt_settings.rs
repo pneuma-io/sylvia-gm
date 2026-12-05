@@ -12,7 +12,7 @@ use super::pyvalue::{from_json, reply_json};
 use super::{ConfigFailure, Data};
 use crate::chatgpt_account::ChatGPTAccount;
 use crate::codex_rpc::{python_resolve, CodexConnection, CodexError};
-use crate::pyobj::{py_str, truthy};
+use crate::json_value::text_of;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -127,7 +127,7 @@ pub fn chatgpt_settings_action(
     match action {
         "login" => {
             let login = account.begin_login()?;
-            if !open(&py_str(field(&login, "auth_url")))? {
+            if !open(&text_of(field(&login, "auth_url")))? {
                 account.cancel_login()?;
                 return Err(refused("The sign-in browser could not open. Check your default browser."));
             }
@@ -169,8 +169,10 @@ pub fn chatgpt_settings_action(
         return Err(refused("This model is not advertised for this ChatGPT connection."));
     };
     let unavailable = field(selected, "unavailable_reason");
-    if truthy(unavailable) {
-        return Err(refused(&py_str(unavailable)));
+    match unavailable {
+        Json::Null | Json::Bool(false) => {}
+        Json::String(reason) if reason.is_empty() => {}
+        other => return Err(refused(&text_of(other))),
     }
     let configured = reply_json(&provider_settings(sources, &config_path)?)?;
     let mut prior = JsonMap::new();
@@ -201,7 +203,7 @@ pub fn chatgpt_settings_action(
         }
     }
     let reference = field(selected, "output_reference_tokens");
-    let output_reference = if truthy(reference) {
+    let output_reference = if int(reference).is_some_and(|tokens| tokens > 0) {
         reference.clone()
     } else {
         field(&prior, "declared_max_output_tokens").clone()
@@ -217,7 +219,10 @@ pub fn chatgpt_settings_action(
         return Err(refused("Enter positive token capacities, with room for input as well as the reply."));
     }
     let name = field(selected, "name");
-    let shown = if truthy(name) { py_str(name) } else { py_str(field(selected, "id")) };
+    let shown = match name {
+        Json::String(name) if !name.is_empty() => name.clone(),
+        _ => text_of(field(selected, "id")),
+    };
     let text = |value: &str| Data::Str(value.to_owned());
     let request = SaveProvider {
         provider_id: text("chatgpt_subscription"),

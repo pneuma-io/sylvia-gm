@@ -110,7 +110,20 @@ fn provider_settings_and_session_readers_match_python() {
             && actual["value"]["configured"].as_array().is_some_and(|providers| {
                 providers.iter().any(|provider| provider.get("unreadable_models").is_some())
             });
-        if !unreadable_model_reported && !same(&actual, &case["provider_settings"]) {
+        // Differences row VP5 (#628): a saved model whose id is the number 0 has the canonical
+        // id `<provider>/0`, as any other whole-number id; Python's `if id` skipped it.
+        let mut expected = case["provider_settings"].clone();
+        if let Some(providers) = expected.pointer_mut("/value/configured").and_then(J::as_array_mut) {
+            for provider in providers {
+                let provider_id = provider["provider_id"].as_str().unwrap_or_default().replace('_', "-");
+                for model in provider["models"].as_array_mut().into_iter().flatten() {
+                    if model["id"] == json!(0) && model["canonical_id"].is_null() {
+                        model["canonical_id"] = json!(format!("{provider_id}/0"));
+                    }
+                }
+            }
+        }
+        if !unreadable_model_reported && !same(&actual, &expected) {
             failures.push(format!("{name}\n  expected {}\n  got      {actual}", case["provider_settings"]));
         }
         let speeds: Vec<J> = [json!("s1"), json!(""), json!(5)]

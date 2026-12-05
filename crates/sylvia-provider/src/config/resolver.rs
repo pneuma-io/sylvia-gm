@@ -1,7 +1,6 @@
 //! `config/_resolver.py`: `${VAR}` resolution, with `$${VAR}` for a literal `${VAR}`.
 
 use super::env::Environment;
-use super::pyvalue::py_str;
 use super::ConfigFailure;
 use sylvia_base::pyyaml::Data;
 
@@ -17,7 +16,10 @@ pub fn resolve_vars(value: &Data, source: &str, env: &Environment) -> Result<Dat
             pairs
                 .iter()
                 .map(|(key, item)| {
-                    Ok((key.clone(), resolve_vars(item, &format!("{source}.{}", py_str(key)), env)?))
+                    Ok((
+                        key.clone(),
+                        resolve_vars(item, &format!("{source}.{}", super::typed::data_text(key)), env)?,
+                    ))
                 })
                 .collect::<Result<_, ConfigFailure>>()?,
         ),

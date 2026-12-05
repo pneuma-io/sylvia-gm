@@ -8,7 +8,7 @@ use super::env::Environment;
 use super::loader::{load_config, provider_credentials};
 use super::presets::{preset, presets};
 use super::protection::{Seal, UNAVAILABLE_MESSAGE};
-use super::pyvalue::{from_json, py_str, truthy};
+use super::pyvalue::from_json;
 use super::user_settings::read_user_settings;
 use super::{ConfigFailure, Data};
 use crate::context_capacity::{
@@ -235,10 +235,11 @@ fn project_configured_model(
 ) -> Result<Data, ConfigFailure> {
     let capacity = capacity_from_model_row(row, None, "model_catalog")?;
     let upstream_id = row_get(row, "id", Data::None);
-    let canonical = if truthy(&upstream_id) {
-        text(&canonical_model_id(provider_id, &py_str(&upstream_id)))
-    } else {
-        Data::None
+    // A model's id is text (or, hand-edited, a whole number).
+    let canonical = match &upstream_id {
+        Data::Str(id) if !id.is_empty() => text(&canonical_model_id(provider_id, id)),
+        Data::Int(id) => text(&canonical_model_id(provider_id, &id.to_string())),
+        _ => Data::None,
     };
     let transport = row_get(row, "transport", text(default_transport));
     let runtime_managed =
@@ -458,7 +459,7 @@ fn unreadable_value(model: &Data) -> Option<(String, &'static str)> {
         }
     }
     let Data::Dict(pairs) = model else { return None };
-    pairs.iter().find_map(|(key, value)| kind(value).map(|found| (py_str(key), found)))
+    pairs.iter().find_map(|(key, value)| kind(value).map(|found| (super::typed::data_text(key), found)))
 }
 
 /// `provider_settings(config_path)`: safe provider metadata, no credentials or header values. A
@@ -491,7 +492,7 @@ pub fn provider_settings(sources: ConfigSources<'_>, config_path: &Path) -> Resu
             match unreadable_value(&model) {
                 None => models.push(model),
                 Some((key, kind)) => {
-                    let id = py_str(&row_get(row, "id", Data::None));
+                    let id = super::typed::data_text(&row_get(row, "id", Data::None));
                     let message = format!(
                         "Model {id:?} could not be read: its `{key}` holds {kind}. In the provider \
                          settings file, quote the value to keep it as text."

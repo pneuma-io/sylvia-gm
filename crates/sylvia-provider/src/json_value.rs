@@ -23,6 +23,43 @@ pub fn nonempty_text(value: Option<&Json>) -> Option<&str> {
     value.and_then(Json::as_str).filter(|text| !text.is_empty())
 }
 
+/// A flag: set only when it is `true`.
+pub fn flag(value: Option<&Json>) -> bool {
+    matches!(value, Some(Json::Bool(true)))
+}
+
+/// A list that is there and not empty.
+pub fn nonempty_list(value: Option<&Json>) -> Option<&Vec<Json>> {
+    value.and_then(Json::as_array).filter(|items| !items.is_empty())
+}
+
+/// An object that is there and not empty.
+pub fn nonempty_object(value: Option<&Json>) -> Option<&sylvia_base::JsonMap> {
+    value.and_then(Json::as_object).filter(|map| !map.is_empty())
+}
+
+/// The items of a list; nothing for `null` or a missing value. `Err` with the value's JSON type
+/// for anything else, where Python iterated a dict's keys or a string's characters.
+pub fn list_items(value: Option<&Json>) -> Result<&[Json], &'static str> {
+    match value {
+        None | Some(Json::Null) => Ok(&[]),
+        Some(Json::Array(items)) => Ok(items),
+        Some(other) => Err(json_type(other)),
+    }
+}
+
+/// The JSON type of a value, for messages.
+pub fn json_type(value: &Json) -> &'static str {
+    match value {
+        Json::Null => "null",
+        Json::Bool(_) => "boolean",
+        Json::Number(_) => "number",
+        Json::String(_) => "text",
+        Json::Array(_) => "list",
+        Json::Object(_) => "object",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
