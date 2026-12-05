@@ -15,8 +15,27 @@ fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/zip_write_vectors.json")).expect("vector file is valid JSON")
 }
 
+/// Where a repository path's bytes come from: content 0.4.1 shipped is read from its copy in
+/// `tests/fixtures/shipped-0.4.1`, which Python's vectors were recorded on, so a later change to
+/// the shipped content leaves these parity cases alone; everything else from the checkout.
+fn recorded_path(path: &str) -> String {
+    const SHIPPED: [&str; 5] = [
+        "rulesets/srd-lite/",
+        "rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package",
+        "campaign-plans/",
+        "campaign-settings/severed-lands/",
+        "app-data/campaign/",
+    ];
+    let root = env!("CARGO_MANIFEST_DIR");
+    if SHIPPED.iter().any(|prefix| path.starts_with(prefix)) {
+        format!("{root}/../../tests/fixtures/shipped-0.4.1/{path}")
+    } else {
+        format!("{root}/../../{path}")
+    }
+}
+
 fn repository_file(path: &str) -> Vec<u8> {
-    let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
+    let full = recorded_path(path);
     std::fs::read(&full).unwrap_or_else(|error| panic!("{full}: {error}"))
 }
 
