@@ -70,7 +70,14 @@ fn check_prepare(case: &Json, now: &str, workspace: &Path, native: bool) {
         (Ok(prepared), None) => {
             assert_eq!(prepared.system, case["system"].as_str().unwrap(), "{name}: system");
             assert_eq!(dumps(&Json::Array(prepared.records)), dumps(&case["records"]), "{name}: records");
-            assert_eq!(dumps(&Json::Object(prepared.prompt)), dumps(&case["prompt"]), "{name}: prompt");
+            // Differences row VPR8 (#628): `_application_data` marks a synthetic prompt only when it
+            // is `true`, as Sylvia writes it (Python took any truthy value, `{"x": 1}` here).
+            let mut expected = case["prompt"].clone();
+            let marker = case["messages"].as_array().unwrap().last().map(|last| &last["_application_data"]);
+            if marker.is_some_and(|marker| !marker.is_null() && *marker != Json::Bool(true)) {
+                expected.as_object_mut().unwrap().shift_remove("isSynthetic");
+            }
+            assert_eq!(dumps(&Json::Object(prepared.prompt)), dumps(&expected), "{name}: prompt");
             assert_eq!(
                 dumps(&Json::Array(prepared.native_tools)),
                 dumps(&case["native_tools"]),

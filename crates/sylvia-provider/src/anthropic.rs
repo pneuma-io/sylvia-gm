@@ -12,11 +12,12 @@ use crate::chat::{ChatError, SdkRequest};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
+use crate::json_value::is_set;
 use crate::json_value::text_of as json_text;
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::openai_compat::BuildError;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{int_or_zero, truthy, Incidental};
+use crate::pyobj::{int_or_zero, Incidental};
 use crate::sdk_models::{Node, Table};
 use crate::sse::{ServerSentEvent, SseDecoder};
 use crate::types::{
@@ -142,11 +143,23 @@ pub fn format_request(
                     continue;
                 }
                 let mut blocks = Vec::new();
-                if let Some(text) = get(message, "content").filter(|text| truthy(text)) {
+                if let Some(text) = get(message, "content").filter(|text| is_set(Some(text))) {
                     blocks.push(object(&[("type", Json::String("text".into())), ("text", text.clone())]));
                 }
-                let calls = get(message, "tool_calls").filter(|calls| truthy(calls)).cloned();
-                for call in crate::pyobj::py_iter(calls.as_ref().unwrap_or(&Json::Array(Vec::new())))? {
+                // Only a list holds tool calls; anything else set is refused.
+                let calls = match get(message, "tool_calls") {
+                    Some(Json::Array(calls)) => calls.clone(),
+                    other if !is_set(other) => Vec::new(),
+                    Some(other) => {
+                        return Err(Incidental(format!(
+                            "{} is not a list",
+                            crate::json_value::json_type(other)
+                        ))
+                        .into())
+                    }
+                    None => Vec::new(),
+                };
+                for call in calls {
                     let function =
                         dict_get(&call, "function")?.cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
                     let arguments = dict_get(&function, "arguments")?
@@ -236,7 +249,7 @@ pub fn format_request(
         // Fast mode is a top-level body field the pinned SDK does not type.
         request.insert("extra_body".into(), object(&[("speed", speed.clone())]));
     }
-    if let Some(system) = system.filter(truthy) {
+    if let Some(system) = system.filter(|system| is_set(Some(system))) {
         request.insert("system".into(), system);
     }
     if let Some(tools) = tools.filter(|tools| !tools.is_empty()) {
@@ -279,7 +292,9 @@ pub fn format_request(
         }
     }
     let deferred = match request.get("tools") {
-        Some(Json::Array(tools)) => tools.iter().any(|tool| get(tool, "defer_loading").is_some_and(truthy)),
+        Some(Json::Array(tools)) => {
+            tools.iter().any(|tool| crate::json_value::flag(get(tool, "defer_loading")))
+        }
         _ => false,
     };
     let system_turn = match request.get("messages") {
@@ -330,7 +345,7 @@ pub fn with_cache_breakpoints(request: &JsonMap) -> JsonMap {
             .iter_mut()
             .rev()
             .filter_map(Json::as_object_mut)
-            .find(|tool| !tool.get("defer_loading").is_some_and(truthy))
+            .find(|tool| !crate::json_value::flag(tool.get("defer_loading")))
         {
             tool.insert("cache_control".into(), ephemeral());
         }
@@ -354,7 +369,9 @@ pub fn with_cache_breakpoints(request: &JsonMap) -> JsonMap {
         }
         _ => {}
     }
-    if let Some(Json::Array(messages)) = marked.get("messages").cloned().filter(truthy) {
+    if let Some(Json::Array(messages)) =
+        marked.get("messages").cloned().filter(|messages| is_set(Some(messages)))
+    {
         let mut messages: Vec<Json> = messages
             .into_iter()
             .map(|message| match &message {
@@ -448,9 +465,9 @@ fn is_str(value: &Json, text: &str) -> bool {
     value.as_str() == Some(text)
 }
 
-/// Python truthiness of a value as the SDK built it: a model is always true.
+/// Whether a value the SDK built is there: a model always is.
 fn truthy_node(node: &Node) -> bool {
-    node.model().is_some() || truthy(node.value)
+    node.model().is_some() || is_set(Some(node.value))
 }
 
 /// `obj.name` without a default: an `AttributeError` when the attribute does not exist.
@@ -609,7 +626,7 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
     if usage.is_some() {
         py_add(&prompt, &completion)?;
     }
-    let or_zero = |value: Json| if truthy(&value) { value } else { Json::from(0) };
+    let or_zero = |value: Json| if is_set(Some(&value)) { value } else { Json::from(0) };
     let cache_read = or_zero(read("cache_read_input_tokens", &NONE));
     let cache_write = or_zero(read("cache_creation_input_tokens", &NONE));
     let total_prompt = py_add(&Json::from(py_add(&prompt, &cache_read)?), &cache_write)?;
@@ -628,7 +645,7 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
     };
 
     let stop = message.attr_or("stop_reason", &end_turn);
-    let stop = if truthy(stop) { stop } else { &end_turn };
+    let stop = if is_set(Some(stop)) { stop } else { &end_turn };
     if let Some(error) = refused_stop(stop) {
         return Err(error.into());
     }
@@ -690,7 +707,7 @@ fn text_of(value: &Json) -> Result<String, Incidental> {
 /// `getattr(obj, name, "") or ""` as text.
 fn text_or_empty(node: &Node, name: &str) -> Result<String, Incidental> {
     let value = node.attr_or(name, &EMPTY);
-    if truthy(value) {
+    if is_set(Some(value)) {
         text_of(value)
     } else {
         Ok(String::new())
@@ -719,14 +736,14 @@ fn parse_stream_chunk(event: &Node) -> AnthropicResult<Option<ProviderStreamChun
             }
             if is_str(block_type, "tool_use") {
                 let input = block.attr("input").map_or(&NONE, |input| input.value);
-                let arguments = if truthy(input) {
+                let arguments = if is_set(Some(input)) {
                     sylvia_base::pyjson::dumps(input, sylvia_base::pyjson::Dump::WIRE.sorted(true))
                 } else {
                     String::new()
                 };
                 let or_empty = |name: &str| {
                     let value = block.attr_or(name, &EMPTY);
-                    if truthy(value) {
+                    if is_set(Some(value)) {
                         value.clone()
                     } else {
                         EMPTY.clone()
@@ -1171,7 +1188,7 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             match extra_headers {
                 None | Some(Json::Null) => {}
                 Some(Json::Object(extra)) => merged.extend(extra),
-                Some(other) if !truthy(&other) => {}
+                Some(other) if !is_set(Some(&other)) => {}
                 Some(other) => return Err(not_a_mapping(&other)),
             }
             Some(Json::Object(merged))
@@ -1367,7 +1384,7 @@ impl AnthropicProvider {
         options: &JsonMap,
     ) -> ProviderResult<JsonMap> {
         let mut options = options.clone();
-        let stream = options.shift_remove("stream").is_some_and(|value| truthy(&value));
+        let stream = crate::json_value::flag(options.shift_remove("stream").as_ref());
         options.shift_remove("timeout");
         options.shift_remove("_retry_attempt");
         let max_tokens = options.shift_remove("max_tokens").unwrap_or_else(|| Json::from(self.max_tokens));
@@ -1409,7 +1426,7 @@ impl AnthropicProvider {
         if omit {
             match extra_headers {
                 Some(Json::Object(_)) | None => {}
-                Some(value) if !truthy(value) => {}
+                Some(value) if !is_set(Some(value)) => {}
                 Some(other) => return Err(not_a_mapping(other)),
             }
         }
@@ -1447,7 +1464,7 @@ impl AnthropicProvider {
                 extra.iter().map(|(name, value)| (name.clone(), Some(value.clone()))).collect()
             }
             None => Vec::new(),
-            Some(value) if !truthy(value) => Vec::new(),
+            Some(value) if !is_set(Some(value)) => Vec::new(),
             Some(other) => return Err(not_a_mapping(other)),
         };
         if omit_api_key {
@@ -1458,7 +1475,8 @@ impl AnthropicProvider {
         }
         let headers: Vec<(String, Json)> =
             merged.into_iter().filter_map(|(name, value)| value.map(|value| (name, value))).collect();
-        let present = |name: &str| headers.iter().any(|(existing, value)| existing == name && truthy(value));
+        let present =
+            |name: &str| headers.iter().any(|(existing, value)| existing == name && is_set(Some(value)));
         let omitted = |name: &str| custom.iter().any(|(existing, value)| existing == name && value.is_none());
         if !present("Authorization")
             && !present("X-Api-Key")

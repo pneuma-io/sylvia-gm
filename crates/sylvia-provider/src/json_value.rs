@@ -23,6 +23,18 @@ pub fn nonempty_text(value: Option<&Json>) -> Option<&str> {
     value.and_then(Json::as_str).filter(|text| !text.is_empty())
 }
 
+/// Whether a value is there: anything but a missing value, `null`, `false`, empty text, or an
+/// empty list or object. (Python's truthiness also took `0` as unset.)
+pub fn is_set(value: Option<&Json>) -> bool {
+    match value {
+        None | Some(Json::Null | Json::Bool(false)) => false,
+        Some(Json::String(text)) => !text.is_empty(),
+        Some(Json::Array(items)) => !items.is_empty(),
+        Some(Json::Object(map)) => !map.is_empty(),
+        Some(_) => true,
+    }
+}
+
 /// A flag: set only when it is `true`.
 pub fn flag(value: Option<&Json>) -> bool {
     matches!(value, Some(Json::Bool(true)))
@@ -74,6 +86,19 @@ mod tests {
         assert_eq!(text_of(&json!({"a": 1})), r#"{"a":1}"#);
         assert_eq!(text_of(&json!(["x"])), r#"["x"]"#);
         assert_eq!(text_or_empty(None), "");
+    }
+
+    #[test]
+    fn a_value_is_set_unless_null_false_or_empty() {
+        for unset in
+            [None, Some(json!(null)), Some(json!(false)), Some(json!("")), Some(json!([])), Some(json!({}))]
+        {
+            assert!(!is_set(unset.as_ref()), "{unset:?}");
+        }
+        for set in [json!(true), json!(0), json!(1), json!("x"), json!([0]), json!({"a": null})] {
+            assert!(is_set(Some(&set)), "{set}");
+        }
+        assert!(flag(Some(&json!(true))) && !flag(Some(&json!(1))) && !flag(Some(&json!("true"))));
     }
 
     #[test]

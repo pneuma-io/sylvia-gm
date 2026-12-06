@@ -20,9 +20,10 @@ use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
+use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_repr_str, truthy, type_name, Incidental};
+use crate::pyobj::{py_repr_str, type_name, Incidental};
 use crate::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use futures_util::StreamExt;
 use std::collections::VecDeque;
@@ -98,12 +99,18 @@ fn hashable(value: &Json) -> Result<(), Incidental> {
 
 /// `value or default`.
 fn or<'a>(value: Option<&'a Json>, default: &'a Json) -> &'a Json {
-    value.filter(|value| truthy(value)).unwrap_or(default)
+    value.filter(|value| is_set(Some(value))).unwrap_or(default)
 }
 
-/// Iterate `value or []` as a `for` loop does.
+/// The items of a list; none when the value is unset. Anything else is refused (Python iterated
+/// a string's characters or a mapping's keys).
 fn iterate(value: Option<&Json>) -> Result<Vec<Json>, Incidental> {
-    crate::pyobj::py_iter(value.unwrap_or(&Json::Null))
+    match value {
+        Some(Json::Array(items)) => Ok(items.clone()),
+        other if !is_set(other) => Ok(Vec::new()),
+        Some(other) => Err(Incidental(format!("{} is not a list", crate::json_value::json_type(other)))),
+        None => Ok(Vec::new()),
+    }
 }
 
 // ── The request ───────────────────────────────────────────────────────────────────────────
@@ -140,7 +147,7 @@ pub fn request_representation(
                 )));
             };
             let content = dict_get(message, "content")?;
-            let result = match content.filter(|content| truthy(content)) {
+            let result = match content.filter(|content| is_set(Some(content))) {
                 None => Json::Object(JsonMap::new()),
                 Some(Json::String(text)) => pyjson::loads(text)
                     .unwrap_or_else(|_| object(vec![("result", Json::String(text.clone()))])),
@@ -150,7 +157,7 @@ pub fn request_representation(
             let mut response = JsonMap::new();
             response.insert("name".into(), name.clone());
             response.insert("response".into(), result);
-            if truthy(native_id) {
+            if is_set(Some(native_id)) {
                 response.insert("id".into(), native_id.clone());
             }
             vec![object(vec![("functionResponse", Json::Object(response))])]
@@ -163,7 +170,7 @@ pub fn request_representation(
             };
             if parts.is_none() {
                 let mut built = Vec::new();
-                if dict_get(message, "content")?.is_some_and(truthy) {
+                if is_set(dict_get(message, "content")?) {
                     built.push(object(vec![("text", Json::String(text_of(subscript(message, "content")?)))]));
                 }
                 for call in &neutral {
@@ -269,7 +276,7 @@ pub fn request_representation(
             Some(choice @ Json::Object(_)) => {
                 let empty_dict = Json::Object(JsonMap::new());
                 let function = dict_get(choice, "function")?.unwrap_or(&empty_dict);
-                if let Some(name) = dict_get(function, "name")?.filter(|name| truthy(name)) {
+                if let Some(name) = dict_get(function, "name")?.filter(|name| is_set(Some(name))) {
                     let config = object(vec![
                         ("mode", Json::String("ANY".into())),
                         ("allowedFunctionNames", Json::Array(vec![name.clone()])),
@@ -340,7 +347,7 @@ struct Parsed {
 fn joined(parts: &[Json], thought: bool) -> Result<String, Fault> {
     let mut out = String::new();
     for part in parts {
-        if part.get("thought").is_some_and(truthy) != thought {
+        if crate::json_value::flag(part.get("thought")) != thought {
             continue;
         }
         match part.get("text") {
@@ -359,7 +366,7 @@ fn parse(document: &Json, call_ids: &CallIds) -> Result<Parsed, Fault> {
         Json::Object(map) => map.get("candidates"),
         _ => None,
     };
-    let Some(Json::Array(candidates)) = candidates.filter(|candidates| truthy(candidates)) else {
+    let Some(Json::Array(candidates)) = candidates.filter(|candidates| is_set(Some(candidates))) else {
         return Err(invalid_response("Gemini returned no usable candidate."));
     };
     let candidate = &candidates[0];
@@ -385,7 +392,7 @@ fn parse(document: &Json, call_ids: &CallIds) -> Result<Parsed, Fault> {
         if !valid {
             return Err(invalid_response("Gemini returned invalid function arguments."));
         }
-        let id = match function.get("id").filter(|id| truthy(id)) {
+        let id = match function.get("id").filter(|id| is_set(Some(id))) {
             Some(id) => PyValue::from_json(id.clone()),
             None => PyValue::Text(format!("gemini-{}", call_ids())),
         };
@@ -408,7 +415,7 @@ fn parse(document: &Json, call_ids: &CallIds) -> Result<Parsed, Fault> {
             _ => Err(invalid_response("Gemini continuation is missing its required token.")),
         };
     }
-    if !truthy(&reason) {
+    if !is_set(Some(&reason)) {
         return Ok(Parsed { text, reasoning, calls, parts, finish: None });
     }
     if hashable(&reason).is_err() {
@@ -594,7 +601,7 @@ impl GeminiProvider {
             .collect();
         match request.options.get("extra_headers") {
             None => {}
-            Some(value) if !truthy(value) => {}
+            Some(value) if !is_set(Some(value)) => {}
             Some(Json::Object(extra)) => {
                 for (name, value) in extra {
                     set(&mut headers, name, value.clone());

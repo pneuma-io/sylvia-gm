@@ -528,7 +528,7 @@ pub fn collect(
             records.extend(round_row(row));
             continue;
         }
-        if !is_row(row, "attachment") || !get(row, "rendered").is_some_and(crate::pyobj::truthy) {
+        if !is_row(row, "attachment") || !crate::json_value::is_set(get(row, "rendered")) {
             continue;
         }
         if !get(row, "attachment").is_some_and(Json::is_object) {
@@ -591,7 +591,7 @@ pub fn collect_answer(
                 if message_row {
                     break;
                 }
-                if is_row(row, "attachment") && get(row, "rendered").is_some_and(crate::pyobj::truthy) {
+                if is_row(row, "attachment") && crate::json_value::is_set(get(row, "rendered")) {
                     records.push(attachment_copy(row));
                 }
             }

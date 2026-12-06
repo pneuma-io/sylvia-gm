@@ -24,10 +24,10 @@ use crate::context_mode::take_ledger_request;
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
+use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::lifecycle::LifecycleTiming;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::truthy;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::BTreeSet;
@@ -301,7 +301,7 @@ impl ChatGPTProvider {
         turn_id: Option<&Json>,
     ) {
         let (Some(thread_id), Some(turn_id)) =
-            (thread_id.filter(|id| truthy(id)), turn_id.filter(|id| truthy(id)))
+            (thread_id.filter(|id| is_set(Some(id))), turn_id.filter(|id| is_set(Some(id))))
         else {
             return;
         };
@@ -400,7 +400,7 @@ impl ChatGPTProvider {
         turn_id: Option<&Json>,
     ) -> Result<&'static str, Fault> {
         let (Some(thread_id), Some(turn_id)) =
-            (thread_id.filter(|id| truthy(id)), turn_id.filter(|id| truthy(id)))
+            (thread_id.filter(|id| is_set(Some(id))), turn_id.filter(|id| is_set(Some(id))))
         else {
             return Ok("skipped");
         };
@@ -775,7 +775,7 @@ impl ChatGPTProvider {
                     reuse.insert("usage_reports".into(), Json::Array(reports));
                 }
                 if self.keeps_dropped_draft {
-                    let answered = reuse.get("answered_in_place").is_some_and(truthy);
+                    let answered = crate::json_value::flag(reuse.get("answered_in_place"));
                     reuse.insert(
                         "kept_dropped_draft".into(),
                         Json::Bool(answered && request.kept_dropped_draft),
@@ -1134,7 +1134,7 @@ impl ChatGPTProvider {
                         return Err(local(format!("'{}' object has no attribute 'get'", crate::pyobj::type_name(&completed))).into());
                     };
                     if completed.get("status").and_then(Json::as_str) != Some("completed") {
-                        let error = completed.get("error").filter(|error| truthy(error)).cloned().unwrap_or(Json::Null);
+                        let error = completed.get("error").filter(|error| is_set(Some(error))).cloned().unwrap_or(Json::Null);
                         let code = error.as_object().and_then(|error| error.get("codexErrorInfo")).and_then(Json::as_str);
                         return Err(match code {
                             Some("serverOverloaded") => ProviderError::new(

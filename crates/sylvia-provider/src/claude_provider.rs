@@ -32,9 +32,9 @@ use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
+use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::truthy;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1129,7 +1129,7 @@ impl ClaudeProvider {
             *event_out = event.clone();
             let whole = Json::Object(event.clone());
             let kind = event.get("type").and_then(Json::as_str);
-            let parent = event.get("parent_tool_use_id").is_some_and(truthy);
+            let parent = is_set(event.get("parent_tool_use_id"));
             match kind {
                 Some("control_request") => {
                     let request = get_or_empty(&whole, "request")?;
@@ -1341,7 +1341,7 @@ impl ClaudeProvider {
                         native_content = None;
                         searched_here = false;
                         said_here = false;
-                        let message = native.get("message").filter(|message| truthy(message));
+                        let message = native.get("message").filter(|message| is_set(Some(message)));
                         let message_id = match message {
                             None => None,
                             Some(message) => get(message, "id")?.cloned(),
@@ -1356,7 +1356,7 @@ impl ClaudeProvider {
                             let message = get_or_empty(&native, "message")?;
                             let actual = get(&message, "model")?.cloned().unwrap_or(Json::Null);
                             if let Some(resolved) =
-                                resolved_model.as_ref().filter(|resolved| truthy(resolved))
+                                resolved_model.as_ref().filter(|resolved| is_set(Some(resolved)))
                             {
                                 if &actual != resolved {
                                     return Err(ProviderError::new(
@@ -1434,7 +1434,7 @@ impl ClaudeProvider {
                                 if let Some(fragments) = block.shift_remove("partial_json") {
                                     // An operation without arguments streams an empty string;
                                     // its input stays the start block's {}.
-                                    if truthy(&fragments) {
+                                    if is_set(Some(&fragments)) {
                                         let Json::String(fragments) = fragments else {
                                             return Err(Fault::Malformed("TypeError"));
                                         };
@@ -1484,7 +1484,7 @@ impl ClaudeProvider {
                     // Claude Code's answer to a ToolSearch call: the tools it loaded.
                     let message = event
                         .get("message")
-                        .filter(|message| truthy(message))
+                        .filter(|message| is_set(Some(message)))
                         .cloned()
                         .unwrap_or_else(|| Json::Object(JsonMap::new()));
                     let content = get(&message, "content")?.cloned();
@@ -1510,7 +1510,10 @@ impl ClaudeProvider {
                 Some("assistant") if !parent => {
                     let message = get_or_empty(&whole, "message")?;
                     let content = get(&message, "content")?.cloned().unwrap_or(Json::Array(Vec::new()));
-                    for block in crate::pyobj::py_iter(&content).map_err(|_| Fault::Malformed("TypeError"))? {
+                    for block in crate::json_value::list_items(Some(&content))
+                        .map_err(|_| Fault::Malformed("TypeError"))?
+                        .to_vec()
+                    {
                         if searching && is_text(get(&block, "name")?, TOOL_SEARCH) {
                             continue;
                         }
@@ -1527,7 +1530,8 @@ impl ClaudeProvider {
                     }
                 }
                 Some("result") => {
-                    if event.get("is_error").is_some_and(truthy) || !is_text(event.get("subtype"), "success")
+                    if crate::json_value::flag(event.get("is_error"))
+                        || !is_text(event.get("subtype"), "success")
                     {
                         let failure = runtime_failure(&event);
                         if failure.is(ErrorKind::TokenLimit) {
@@ -1535,7 +1539,7 @@ impl ClaudeProvider {
                         }
                         return Err(failure.into());
                     }
-                    if event.get("permission_denials").is_some_and(truthy) || !step.pending.is_empty() {
+                    if is_set(event.get("permission_denials")) || !step.pending.is_empty() {
                         return Err(invalid(
                             "Claude could not admit the requested operation under its native permissions.",
                         )
