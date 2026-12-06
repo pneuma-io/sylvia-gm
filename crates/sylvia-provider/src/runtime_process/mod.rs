@@ -76,7 +76,7 @@ pub const LINE_SEPARATOR: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 /// One protocol frame as text mode writes it: `json.dumps(message, ensure_ascii=True,
 /// allow_nan=False) + "\n"`, with the `"\n"` translated. (A JSON value here holds no `NaN`.)
 pub fn frame(message: &Json) -> Vec<u8> {
-    let mut text = sylvia_base::pyjson::dumps(message, sylvia_base::pyjson::Dump::DEFAULT);
+    let mut text = sylvia_base::json::dumps(message, sylvia_base::json::Dump::DEFAULT);
     text.push_str(LINE_SEPARATOR);
     text.into_bytes()
 }

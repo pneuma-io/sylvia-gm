@@ -217,7 +217,7 @@ fn digits(text: &str) -> Option<String> {
     }
     let mut value = String::new();
     for c in text.chars() {
-        value.push(char::from(b'0' + sylvia_base::pystr::decimal(c)? as u8));
+        value.push(char::from(b'0' + sylvia_base::text::decimal(c)? as u8));
     }
     let trimmed = value.trim_start_matches('0');
     Some(if trimmed.is_empty() { "0".into() } else { trimmed.into() })
@@ -263,7 +263,7 @@ pub fn find_runtime(home: &Path) -> Option<PathBuf> {
 /// \.(\d+) \(Claude Code\)\s*", stdout)`.
 fn parse_version_line(stdout: &str) -> Option<(String, String, String)> {
     let (version, rest) = stdout.split_once(" (Claude Code)")?;
-    if !rest.chars().all(sylvia_base::pystr::is_space) {
+    if !rest.chars().all(sylvia_base::text::is_space) {
         return None;
     }
     let parts: Vec<&str> = version.split('.').collect();
@@ -313,7 +313,7 @@ const AUTH_METHODS: [&str; 6] =
 pub fn parse_authentication_status(run: Result<Captured, RunError>) -> Result<JsonMap, ProviderError> {
     let failed = || connection("Claude could not report its sign-in status.");
     let run = run.map_err(|_| failed())?;
-    let raw = sylvia_base::pyjson::loads(&run.stdout).map_err(|_| failed())?;
+    let raw = sylvia_base::json::loads(&run.stdout).map_err(|_| failed())?;
     let Json::Object(raw) = raw else { return Err(failed()) };
     if !matches!(run.code, Some(0 | 1)) {
         return Err(failed());
@@ -417,7 +417,7 @@ impl Inner {
                 self.enqueue(invalid());
                 break;
             }
-            let Ok(Json::Object(event)) = sylvia_base::pyjson::loads(&line) else {
+            let Ok(Json::Object(event)) = sylvia_base::json::loads(&line) else {
                 self.enqueue(invalid());
                 break;
             };

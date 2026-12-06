@@ -20,7 +20,7 @@ use crate::types::{transport, ModelInfo, ProviderResponse};
 use futures_util::StreamExt;
 use std::sync::{Arc, Mutex};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// `GM_MODE_MINIMUM_CONTEXT_TOKENS`: the loaded runtime a local GM model needs.
@@ -215,7 +215,7 @@ impl ContextFittingProvider {
             capability(self.provider.as_ref(), |p| p.request_representation(messages, tools, options));
         let (request_bytes, request_layer, mut overhead) = match representation {
             Some(representation) => (
-                pyjson::dump_bytes(&Json::Object(representation?), Dump::CANONICAL),
+                json::dump_bytes(&Json::Object(representation?), Dump::CANONICAL),
                 "provider_client_request_representation",
                 "included_in_measured_provider_representation",
             ),
@@ -225,7 +225,7 @@ impl ContextFittingProvider {
                 neutral.insert("tools".into(), Json::Array(tools.map(<[Json]>::to_vec).unwrap_or_default()));
                 neutral.insert("options".into(), Json::Object(options.clone()));
                 (
-                    pyjson::dump_bytes(&Json::Object(neutral), Dump::CANONICAL),
+                    json::dump_bytes(&Json::Object(neutral), Dump::CANONICAL),
                     "neutral_application_request",
                     "covered_by_neutral_utf8_structural_bound",
                 )

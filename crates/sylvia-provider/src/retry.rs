@@ -40,16 +40,16 @@ fn now_micros() -> i64 {
     i64::try_from(since.as_micros()).unwrap_or(i64::MAX)
 }
 
-/// `float(text)` (`sylvia_base::pystr::parse_float`, Python's string rules), `None` where
+/// `float(text)` (`sylvia_base::text::parse_float`, Python's string rules), `None` where
 /// Python raises `ValueError`.
 pub fn python_float(text: &str) -> Option<f64> {
-    sylvia_base::pystr::parse_float(text).ok()
+    sylvia_base::text::parse_float(text).ok()
 }
 
 /// `int(text)` for a date token. The values are only compared with the date limits, so an
 /// integer beyond `i64` stands as the bound on its side and fails them as Python's would.
 fn python_int(text: &str) -> Option<i64> {
-    sylvia_base::pystr::parse_int(text).or_else(|error| error.bound_for_comparison()).ok()
+    sylvia_base::text::parse_int(text).or_else(|error| error.bound_for_comparison()).ok()
 }
 
 const MONTH_NAMES: [&str; 24] = [
@@ -102,7 +102,7 @@ fn named_zone(zone: &str) -> Option<i64> {
 #[allow(clippy::type_complexity)]
 fn parsedate_tz(data: &str) -> Option<([i64; 6], Option<i64>)> {
     let mut data: Vec<String> =
-        data.split(sylvia_base::pystr::is_space).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+        data.split(sylvia_base::text::is_space).filter(|s| !s.is_empty()).map(str::to_owned).collect();
     if data.is_empty() {
         return None;
     }
@@ -167,7 +167,7 @@ fn parsedate_tz(data: &str) -> Option<([i64; 6], Option<i64>)> {
     // yy[0].isdigit(), read as "is a decimal digit of any script". str.isdigit also accepts
     // superscript and other non-decimal digits; a date token starting with one is not handled
     // as Python handles it (it cannot parse as a date in either).
-    if !yy.chars().next().is_some_and(|c| sylvia_base::pystr::decimal(c).is_some()) {
+    if !yy.chars().next().is_some_and(|c| sylvia_base::text::decimal(c).is_some()) {
         std::mem::swap(&mut yy, &mut tz);
     }
     if tm.ends_with(',') {

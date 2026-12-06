@@ -6,7 +6,7 @@
 
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use sylvia_base::pybase64;
+use sylvia_base::b64;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::linux::KeyFile;
 use sylvia_provider::config::protection::{
@@ -133,7 +133,7 @@ fn the_first_protect_creates_a_private_key_outside_the_settings() {
     for value in [
         secret.clone(),
         hex.into_bytes(),
-        pybase64::b64encode(&secret).into_bytes(),
+        b64::b64encode(&secret).into_bytes(),
         b"synthetic-key".to_vec(),
         b"X-Private-Synthetic".to_vec(),
         b"synthetic-header".to_vec(),
@@ -181,7 +181,7 @@ fn a_second_protect_keeps_the_key_and_uses_a_fresh_nonce() {
     let second = protect_credentials(&keys, "synthetic-key", &headers()).unwrap();
     assert_eq!(snapshot(&key), before);
     assert_ne!(data_of(&first), data_of(&second));
-    let nonce = |envelope: &Data| pybase64::b64decode_validate(&data_of(envelope)).unwrap()[..12].to_vec();
+    let nonce = |envelope: &Data| b64::b64decode_validate(&data_of(envelope)).unwrap()[..12].to_vec();
     assert_ne!(nonce(&first), nonce(&second));
     for envelope in [&first, &second] {
         assert_eq!(open(&keys, envelope).unwrap(), ("synthetic-key".to_owned(), headers()));
@@ -310,7 +310,7 @@ fn a_tampered_envelope_is_unavailable() {
     let (keys, _folder, _key) = key_state(&root);
     let envelope = protect_credentials(&keys, "synthetic-key", &headers()).unwrap();
     for part in ["nonce", "ciphertext", "tag", "truncated"] {
-        let mut sealed = pybase64::b64decode_validate(&data_of(&envelope)).unwrap();
+        let mut sealed = b64::b64decode_validate(&data_of(&envelope)).unwrap();
         match part {
             "truncated" => sealed.truncate(27),
             "nonce" => sealed[0] ^= 1,
@@ -320,7 +320,7 @@ fn a_tampered_envelope_is_unavailable() {
                 sealed[last] ^= 1;
             }
         }
-        let tampered = with_data(&envelope, &pybase64::b64encode(&sealed));
+        let tampered = with_data(&envelope, &b64::b64encode(&sealed));
         assert_eq!(open(&keys, &tampered).unwrap_err(), UNAVAILABLE_MESSAGE, "{part}");
         assert_eq!(open(&keys, &envelope).unwrap().0, "synthetic-key");
     }

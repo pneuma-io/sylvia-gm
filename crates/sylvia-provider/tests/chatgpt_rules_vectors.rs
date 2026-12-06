@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 use sylvia_provider::chatgpt::{self, KeptThread, KeptThreads, PendingCall, ThreadState};
 use sylvia_provider::codex_rpc::CodexConnection;
@@ -22,7 +22,7 @@ fn vectors() -> Value {
 }
 
 fn dumps(value: &Value) -> String {
-    pyjson::dumps(value, Dump::DEFAULT)
+    json::dumps(value, Dump::DEFAULT)
 }
 
 #[test]

@@ -320,7 +320,7 @@ const CONTEXT_PHRASES: [&str; 11] = [
 /// `is_context_rejection(error)` applied to `str(error)`: casefolded, then searched for the
 /// capacity phrases (unsupported token or schema options are not overflow).
 pub fn is_context_rejection(text: &str) -> bool {
-    let folded = sylvia_base::pystr::casefold(text);
+    let folded = sylvia_base::text::casefold(text);
     CONTEXT_PHRASES.iter().any(|phrase| folded.contains(phrase))
 }
 

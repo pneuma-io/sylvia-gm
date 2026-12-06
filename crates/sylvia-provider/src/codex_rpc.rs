@@ -464,7 +464,7 @@ impl Inner {
             if self.generation.load(Ordering::SeqCst) != generation {
                 break;
             }
-            let Ok(Json::Object(message)) = sylvia_base::pyjson::loads(&line) else { break };
+            let Ok(Json::Object(message)) = sylvia_base::json::loads(&line) else { break };
             let method = message.get("method");
             let overflowed = if message.contains_key("id") && method.is_some() {
                 let params = message.get("params");

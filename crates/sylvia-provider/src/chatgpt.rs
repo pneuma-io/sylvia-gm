@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// `_USAGE_SETTLE_SECONDS`: how long the runtime may record a finished response before a turn
@@ -63,7 +63,7 @@ pub const TURN_MOVED_ON: [&str; 6] = [
 /// ledger, `fresh` without it.
 pub fn thread_setting(environment: &Environment) -> String {
     let value = environment.get(THREAD_SWITCH).and_then(Result::ok).unwrap_or("");
-    let setting = sylvia_base::pystr::casefold(sylvia_base::pystr::strip(value));
+    let setting = sylvia_base::text::casefold(sylvia_base::text::strip(value));
     if setting == FRESH_THREADS || THREAD_MODES.iter().any(|(name, _)| *name == setting) {
         return setting;
     }
@@ -261,13 +261,13 @@ pub fn in_place_answer(
     let (call, output, rest) = call_tail(tail, call_id, spoken, true, dropped_draft_ok)?;
     let result = match get(output, "output") {
         Some(Json::String(text)) => text.clone(),
-        raw => pyjson::dumps(raw.unwrap_or(&Json::Null), Dump { ensure_ascii: false, ..Dump::DEFAULT }),
+        raw => json::dumps(raw.unwrap_or(&Json::Null), Dump { ensure_ascii: false, ..Dump::DEFAULT }),
     };
     let arguments = get(call, "arguments").cloned();
     let mut known = vec![result.clone(), text_of(arguments.as_ref().unwrap_or(&Json::String(String::new())))];
     for source in [Some(Json::String(result.clone())), arguments] {
         if let Some(Json::String(text)) = source {
-            if let Ok(parsed) = pyjson::loads(&text) {
+            if let Ok(parsed) = json::loads(&text) {
                 known.extend(strings(&parsed));
             }
         }

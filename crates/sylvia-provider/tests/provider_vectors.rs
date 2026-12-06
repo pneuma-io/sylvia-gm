@@ -12,7 +12,7 @@ mod py_literal;
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::http::{Piece, ScriptedReply, ScriptedTransport};
@@ -191,12 +191,12 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.retry_attempt, theirs["retry_attempt"].as_i64().unwrap(), "{context}");
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
-        if pyjson::dumps(&request, Dump::DEFAULT) != pyjson::dumps(&theirs["request_json"], Dump::DEFAULT) {
+        if json::dumps(&request, Dump::DEFAULT) != json::dumps(&theirs["request_json"], Dump::DEFAULT) {
             // Differences row VPR3 (#628).
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(
-                pyjson::dumps(&request, Dump::DEFAULT),
-                pyjson::dumps(&python, Dump::DEFAULT),
+                json::dumps(&request, Dump::DEFAULT),
+                json::dumps(&python, Dump::DEFAULT),
                 "request_json, {context}"
             );
         }

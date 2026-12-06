@@ -21,7 +21,7 @@ fn vectors() -> Value {
 }
 
 fn b64(text: &str) -> Vec<u8> {
-    sylvia_base::pybase64::b64decode_validate(text).expect("base64")
+    sylvia_base::b64::b64decode_validate(text).expect("base64")
 }
 
 fn connection(message: &str) -> ProviderError {
@@ -232,7 +232,7 @@ fn versions_and_armor_match_python() {
         let ours = claude_install::dearmor(case["text"].as_str().unwrap().as_bytes());
         match (ours, case.get("value")) {
             (Ok(bytes), Some(value)) => {
-                assert_eq!(sylvia_base::pybase64::b64encode(&bytes), value.as_str().unwrap(), "{name}")
+                assert_eq!(sylvia_base::b64::b64encode(&bytes), value.as_str().unwrap(), "{name}")
             }
             (Err(_), None) => {}
             (ours, _) => panic!("{name}: Rust {ours:?}, Python {case}"),

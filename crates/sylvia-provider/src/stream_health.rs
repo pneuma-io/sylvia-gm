@@ -48,7 +48,7 @@ impl<'a> StreamHealthMonitor<'a> {
                     format!(
                         "Stream from {} dead: no chunks for {}s ({} received)",
                         self.provider_name,
-                        sylvia_base::pyjson::float_repr(self.health_interval),
+                        sylvia_base::json::float_repr(self.health_interval),
                         self.chunk_count
                     ),
                 )))

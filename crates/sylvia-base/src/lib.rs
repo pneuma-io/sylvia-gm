@@ -30,17 +30,6 @@ pub mod weburl;
 pub mod winreg;
 pub mod yaml;
 
-// The old module names, for `sylvia-provider` until its last clean-up piece lands; the final
-// sweep (#636) moves it to the new names and removes these.
-#[doc(hidden)]
-pub use b64 as pybase64;
-#[doc(hidden)]
-pub use json as pyjson;
-#[doc(hidden)]
-pub use text as pystr;
-#[doc(hidden)]
-pub use yaml as pyyaml;
-
 pub use error::{CodedError, CodedResult};
 
 /// JSON value used at Sylvia's extension points (package-declared fields, provider payloads).

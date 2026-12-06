@@ -22,7 +22,7 @@ use sylvia_provider::{Provider, ProviderRequest};
 
 /// The test's `event_stream(protocol, tools=...)`, byte for byte (`json.dumps` spacing).
 fn event_stream(protocol: &str, tools: bool) -> String {
-    let dumps = |value: &Value| sylvia_base::pyjson::dumps(value, sylvia_base::pyjson::Dump::DEFAULT);
+    let dumps = |value: &Value| sylvia_base::json::dumps(value, sylvia_base::json::Dump::DEFAULT);
     let events: Vec<Value> = match protocol {
         "anthropic_messages" => {
             let block = if tools {
