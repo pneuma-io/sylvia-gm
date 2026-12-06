@@ -16,6 +16,9 @@ use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_store::{AuthorityStore, StoreError};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
@@ -211,7 +214,8 @@ fn source_selection_matches_python() {
     let _ = std::fs::remove_dir_all(&root);
     let storage = root.join("selection-storage");
     let store = fresh_store(&storage.join("authority.sqlite3"));
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let bundled =
+        BundledPackages::new(BundledSources::from_repository_root(&repository().join(SHIPPED_0_4_1)));
     let catalog: Vec<JsonMap> =
         record["catalog"].as_array().unwrap().iter().map(|item| item.as_object().unwrap().clone()).collect();
     store.create_builder_chat("session-builder-plain", "standin", "standin/model", "Plain").unwrap();

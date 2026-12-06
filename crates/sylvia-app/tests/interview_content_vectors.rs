@@ -22,6 +22,9 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{closure_sha256, CandidateStatus, PackageCandidate};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 const VECTORS: &str = include_str!("vectors/interview_content_vectors.json");
 
 fn candidate(spec: &Json, sha: &str) -> PackageCandidate {
@@ -176,7 +179,7 @@ impl ReferenceOwner for Owner {
 fn interview_content_matches_python() {
     let vectors = pyjson::loads(VECTORS).unwrap();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let sha = vectors["sha"].as_str().unwrap();
     let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("interview-content-vectors");
     match std::fs::remove_dir_all(&work) {

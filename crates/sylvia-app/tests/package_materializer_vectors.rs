@@ -16,6 +16,9 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::Json;
 use sylvia_domain::error::DomainError;
 
+mod shipped;
+use shipped::recorded;
+
 const VECTORS: &str = include_str!("vectors/package_materializer_vectors.json");
 
 fn step<'a>(value: &'a mut Json, part: &Json) -> &'a mut Json {
@@ -46,7 +49,7 @@ fn apply(document: &Json, edits: &Json) -> Json {
     document
 }
 
-fn content(spec: &Json, vectors: &Json, root: &Path) -> Vec<u8> {
+fn content(spec: &Json, vectors: &Json) -> Vec<u8> {
     if let Some(text) = spec.get("text") {
         return text.as_str().unwrap().as_bytes().to_vec();
     }
@@ -57,7 +60,7 @@ fn content(spec: &Json, vectors: &Json, root: &Path) -> Vec<u8> {
         return vectors["payloads"][name.as_str().unwrap()].as_str().unwrap().as_bytes().to_vec();
     }
     if spec.get("riichi").is_some() {
-        return std::fs::read(root.join(vectors["riichi"].as_str().unwrap())).unwrap();
+        return std::fs::read(recorded(vectors["riichi"].as_str().unwrap())).unwrap();
     }
     if let Some(edits) = spec.get("small") {
         return pyjson::dumps(&apply(&vectors["small"], edits), Dump::DEFAULT).into_bytes();
@@ -97,7 +100,7 @@ fn error_outcome(error: &DomainError) -> Json {
 }
 
 /// The generator's `run(base, steps)`.
-fn run(base: &Path, steps: &[Json], vectors: &Json, root: &Path, failures: &mut Vec<String>, name: &str) {
+fn run(base: &Path, steps: &[Json], vectors: &Json, failures: &mut Vec<String>, name: &str) {
     let workspace = base.join("workspace");
     std::fs::create_dir_all(&workspace).unwrap();
     let mut last: Option<MaterializedPackageArchive> = None;
@@ -107,7 +110,7 @@ fn run(base: &Path, steps: &[Json], vectors: &Json, root: &Path, failures: &mut 
             "write" => {
                 let path = path.unwrap();
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(&path, content(&step["content"], vectors, root)).unwrap();
+                std::fs::write(&path, content(&step["content"], vectors)).unwrap();
                 Json::Null
             }
             "payloads" => {
@@ -184,7 +187,6 @@ fn run(base: &Path, steps: &[Json], vectors: &Json, root: &Path, failures: &mut 
 #[test]
 fn package_materializer_matches_python() {
     let vectors = pyjson::loads(VECTORS).unwrap();
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let mut failures = Vec::new();
     let mut steps = 0;
     for (name, script) in vectors["scripts"].as_object().unwrap() {
@@ -194,7 +196,7 @@ fn package_materializer_matches_python() {
         std::fs::create_dir_all(&base).unwrap();
         let script = script.as_array().unwrap();
         steps += script.len();
-        run(&base, script, &vectors, &root, &mut failures, name);
+        run(&base, script, &vectors, &mut failures, name);
         let _ = std::fs::remove_dir_all(&base);
     }
     for case in vectors["install_ids"].as_array().unwrap() {

@@ -26,8 +26,34 @@ use sylvia_domain::session::{
     SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields,
 };
 
+const VECTORS_PATH: &str = "tests/vectors/builder_foundation_vectors.json";
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/builder_foundation_vectors.json")).expect("vector file is valid JSON")
+}
+
+/// `SYLVIA_RERECORD_VECTORS=1`: the tracked skills follow the shipped content (the Builder's worked
+/// examples are byte copies of shipped Plans), so their expected loads are re-recorded from Rust
+/// when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
+/// behaviour vector"). Everything else in this file stays Python's.
+fn rerecording() -> bool {
+    std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| value == "1")
+}
+
+/// Write `vectors` back in the file's own form (compact, ASCII, one final newline), after checking
+/// that form reproduces the committed file, so nothing but the re-recorded values can change.
+fn rerecord(original: &Json, vectors: &Json) {
+    let form = |value: &Json| {
+        format!(
+            "{}
+",
+            sylvia_base::json::dumps(value, sylvia_base::json::Dump::WIRE)
+        )
+    };
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(VECTORS_PATH);
+    let committed = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(form(original), committed, "{VECTORS_PATH} is not in the form re-recording writes");
+    std::fs::write(&path, form(vectors)).unwrap();
 }
 
 fn text(value: &Json) -> Option<String> {
@@ -120,17 +146,24 @@ fn builder_foundations_match_python() {
         assert_eq!(AgentMode::parse(value.as_str().unwrap()).map(AgentMode::as_str), value.as_str());
     }
 
-    for case in vectors["skills"].as_array().unwrap() {
+    let mut recorded = vectors.clone();
+    for (index, case) in vectors["skills"].as_array().unwrap().iter().enumerate() {
         let name = case["name"].as_str().unwrap();
         let references = outcome(builder_skill_references(name), &case["references"], |list| json!(list));
+        recorded["skills"][index]["references"] = references.clone();
         failures.check(format!("skill {name} references"), &case["references"], references);
         for (reference, python) in case["loads"].as_object().unwrap() {
             let chosen = (!reference.is_empty()).then_some(reference.as_str());
             let rust = outcome(load_builder_skill(name, chosen), python, |skill| {
                 json!(sha256_hex(skill.text.as_bytes()))
             });
+            recorded["skills"][index]["loads"][reference.as_str()] = rust.clone();
             failures.check(format!("skill {name} load {reference}"), python, rust);
         }
+    }
+    if rerecording() {
+        rerecord(&vectors, &recorded);
+        return;
     }
 
     for pair in vectors["titles"]["openings"].as_array().unwrap() {

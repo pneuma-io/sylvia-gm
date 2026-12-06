@@ -21,6 +21,9 @@ use sylvia_domain::authority::{PackageRole, Participant, StateValue};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_library::canonical_json_bytes;
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/audit_party_runs.json")).expect("vector file is valid JSON")
 }
@@ -80,7 +83,7 @@ fn card_digest(storage: &Path) -> String {
 fn audit_party_cases_match_python() {
     let vectors = vectors();
     let root = repository();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let archives = selection_owner::archives(&bundled, &root, vectors["riichi"].as_str().unwrap());
     let work = fresh_work("audit-party");
     let storage = work.join("storage");

@@ -19,6 +19,9 @@ use sylvia_domain::campaign_plan::{validate_campaign_plan, CampaignPlanExpectati
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::{recorded, SHIPPED_0_4_1};
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/reusable_plan_vectors.json")).expect("vector file is valid JSON")
 }
@@ -388,17 +391,17 @@ fn reusable_plans_match_python() {
     let _ = std::fs::remove_dir_all(&work);
     let storage = work.join("storage");
     std::fs::create_dir_all(&storage).unwrap();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let rift = bundled.bundled_rift_campaign_plan().unwrap();
     let contribution = pyjson::loads(
-        &std::fs::read_to_string(root.join(vectors["contribution"].as_str().unwrap()))
+        &std::fs::read_to_string(recorded(vectors["contribution"].as_str().unwrap()))
             .unwrap()
             .replace("\r\n", "\n"),
     )
     .unwrap();
     let scenario = Scenario {
         storage,
-        retained: std::fs::read(root.join(vectors["retained"].as_str().unwrap())).unwrap(),
+        retained: std::fs::read(recorded(vectors["retained"].as_str().unwrap())).unwrap(),
         bundled,
         rift,
         contribution: contribution.as_object().unwrap().clone(),

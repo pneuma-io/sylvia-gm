@@ -17,6 +17,9 @@ use sylvia_domain::package_archive::zipfile::ZipArchive;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_domain::DomainResult;
 
+mod shipped;
+use shipped::{recorded, SHIPPED_0_4_1};
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/bundled_vectors.json")).expect("vector file is valid JSON")
 }
@@ -36,7 +39,8 @@ fn outcome<T>(result: DomainResult<T>, project: impl Fn(T) -> Json) -> Json {
 fn bundled_archives_and_facts_match_python() {
     let vectors = vectors();
     let expected = &vectors["bundled"];
-    let packages = BundledPackages::new(BundledSources::from_repository_root(&repository_root()));
+    let packages =
+        BundledPackages::new(BundledSources::from_repository_root(&repository_root().join(SHIPPED_0_4_1)));
     assert_eq!(
         sha256_hex(packages.bundled_srd_archive().unwrap()),
         expected["srd_archive"],
@@ -88,7 +92,7 @@ fn bundled_archives_and_facts_match_python() {
 
 /// The Riichi archive's records and payloads: the generator's materialization base.
 fn riichi_base(vectors: &Json) -> Json {
-    let bytes = std::fs::read(repository_root().join(vectors["riichi"].as_str().unwrap())).unwrap();
+    let bytes = std::fs::read(recorded(vectors["riichi"].as_str().unwrap())).unwrap();
     let archive = ZipArchive::open(&bytes).unwrap();
     let read = |name: &str| -> Vec<u8> {
         let info = archive.infos().iter().find(|info| info.filename == name).unwrap();

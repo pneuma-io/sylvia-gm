@@ -17,6 +17,9 @@ use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/starter_vectors.json")).expect("vector file is valid JSON")
 }
@@ -129,7 +132,8 @@ fn starters_match_python() {
     for case in vectors["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let work = work_root.join(name);
-        let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+        let bundled =
+            BundledPackages::new(BundledSources::from_repository_root(&repository().join(SHIPPED_0_4_1)));
         let declaration = bundled.bundled_rift_participant_declaration().unwrap();
         let mut roots: HashMap<String, PathBuf> = HashMap::new();
         let steps = case["steps"].as_array().unwrap();

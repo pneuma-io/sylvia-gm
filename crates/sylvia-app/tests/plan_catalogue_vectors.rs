@@ -22,6 +22,9 @@ use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::DomainResult;
 use sylvia_store::{AuthorityStore, StoreError};
 
+mod shipped;
+use shipped::{recorded, SHIPPED_0_4_1};
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/plan_catalogue_vectors.json")).expect("vector file is valid JSON")
 }
@@ -144,7 +147,7 @@ fn check(failures: &mut Vec<String>, label: String, actual: Json, expected: &Jso
 }
 
 fn collection(vectors: &Json, bundled: &BundledPackages, storage: &Path, failures: &mut Vec<String>) {
-    let root = repository().join("campaign-plans");
+    let root = repository().join(SHIPPED_0_4_1).join("campaign-plans");
     let roots = [repository(), storage.to_path_buf()];
     let roots: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
     let cases = &vectors["collection"];
@@ -219,7 +222,7 @@ fn collection(vectors: &Json, bundled: &BundledPackages, storage: &Path, failure
 }
 
 fn synthetic(vectors: &Json, scratch: &Path, failures: &mut Vec<String>) {
-    let real = repository().join("campaign-plans");
+    let real = repository().join(SHIPPED_0_4_1).join("campaign-plans");
     let source_id = vectors["synthetic_source"].as_str().unwrap();
     for case in vectors["synthetic"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
@@ -278,7 +281,7 @@ fn sources_shape(sources: Option<CampaignPlanToolAuthority<'_, AuthorityStore>>)
 
 fn sources(vectors: &Json, bundled: &BundledPackages, scratch: &Path, failures: &mut Vec<String>) {
     let mut base = Vec::new();
-    GzDecoder::new(std::fs::File::open(repository().join(vectors["base"].as_str().unwrap())).unwrap())
+    GzDecoder::new(std::fs::File::open(recorded(vectors["base"].as_str().unwrap())).unwrap())
         .read_to_end(&mut base)
         .unwrap();
     let database = scratch.join("authority.sqlite3");
@@ -286,14 +289,12 @@ fn sources(vectors: &Json, bundled: &BundledPackages, scratch: &Path, failures: 
     let store = AuthorityStore::open_for_application_owner(&database, None).unwrap();
     let candidates = store.package_candidates().unwrap();
     let read = |path: &str| {
-        pyjson::loads(&std::fs::read_to_string(repository().join(path)).unwrap().replace("\r\n", "\n"))
-            .unwrap()
+        pyjson::loads(&std::fs::read_to_string(recorded(path)).unwrap().replace("\r\n", "\n")).unwrap()
     };
     let riichi_plan = read("campaign-plans/riichi-quick-test/plan.json");
-    let riichi_markdown =
-        std::fs::read_to_string(repository().join("campaign-plans/riichi-quick-test/plan.md"))
-            .unwrap()
-            .replace("\r\n", "\n");
+    let riichi_markdown = std::fs::read_to_string(recorded("campaign-plans/riichi-quick-test/plan.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
     for case in vectors["sources"].as_array().unwrap() {
         let candidate = candidates.iter().find(|item| item.candidate_id() == case["candidate"]).unwrap();
         let setting_id = case["setting_id"].as_str();
@@ -324,7 +325,7 @@ fn sources(vectors: &Json, bundled: &BundledPackages, scratch: &Path, failures: 
             "riichi" => (riichi_plan.clone(), riichi_markdown.clone()),
             "a-debt-in-iron" | "the-rift-awakening" => (
                 read(&format!("campaign-plans/{name}/plan.json")),
-                std::fs::read_to_string(repository().join(format!("campaign-plans/{name}/plan.md")))
+                std::fs::read_to_string(recorded(format!("campaign-plans/{name}/plan.md")))
                     .unwrap()
                     .replace("\r\n", "\n"),
             ),
@@ -332,7 +333,7 @@ fn sources(vectors: &Json, bundled: &BundledPackages, scratch: &Path, failures: 
             "not_object" => (vectors["edited_plans"][name].clone(), String::new()),
             _ => (
                 vectors["edited_plans"][name].clone(),
-                std::fs::read_to_string(repository().join("campaign-plans/a-debt-in-iron/plan.md"))
+                std::fs::read_to_string(recorded("campaign-plans/a-debt-in-iron/plan.md"))
                     .unwrap()
                     .replace("\r\n", "\n"),
             ),
@@ -356,7 +357,8 @@ fn plan_catalogue_matches_python() {
     let _ = std::fs::remove_dir_all(&work);
     let storage = work.join("storage");
     std::fs::create_dir_all(&storage).unwrap();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let bundled =
+        BundledPackages::new(BundledSources::from_repository_root(&repository().join(SHIPPED_0_4_1)));
     let mut failures = Vec::new();
     collection(&vectors, &bundled, &storage, &mut failures);
     let collections = work.join("collections");

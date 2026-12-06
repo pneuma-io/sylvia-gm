@@ -15,6 +15,9 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::Json;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn record(name: &str) -> Json {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/knowledge_read").join(name);
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
@@ -54,7 +57,7 @@ async fn replay(name: &str, archive: fn(&BundledPackages) -> Vec<u8>, steps: usi
     let database = folder.join("authority.sqlite3");
     installed_base::seed_copy(&database);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let (handle, thread) = open(&database);
     installed_base::install(&handle, archive(&bundled), record["install_id"].as_str().unwrap()).await;
     drop(handle);

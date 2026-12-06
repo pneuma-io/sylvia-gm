@@ -25,6 +25,9 @@ use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::DomainResult;
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/selection_vectors.json")).expect("vector file is valid JSON")
 }
@@ -75,7 +78,7 @@ fn check(failures: &mut Vec<String>, label: String, actual: Json, expected: &Jso
 fn selection_matches_python() {
     let vectors = vectors();
     let root = repository();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let riichi = vectors["archives"]["riichi"].as_str().unwrap();
     let archives = selection_owner::archives(&bundled, &root, riichi);
     assert_eq!(archives["cart"].closure, vectors["cart_closure"].as_str().unwrap());

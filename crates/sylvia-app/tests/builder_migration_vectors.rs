@@ -22,6 +22,9 @@ use sylvia_domain::session::SessionContext;
 use sylvia_domain::{DomainError, DomainResult};
 use sylvia_store::AuthorityStore;
 
+mod shipped;
+use shipped::recorded;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/builder_migration_vectors.json")).expect("vector file is valid JSON")
 }
@@ -206,7 +209,7 @@ fn result(outcome: DomainResult<Vec<String>>) -> Json {
 fn builder_migration_matches_python() {
     let vectors = vectors();
     let root = repository();
-    let fixtures = root.join(vectors["fixtures"].as_str().unwrap());
+    let fixtures = recorded(vectors["fixtures"].as_str().unwrap());
     let bases = pyjson::loads(&std::fs::read_to_string(fixtures.join("store_runs.json")).unwrap()).unwrap()
         ["bases"]
         .clone();
@@ -253,7 +256,7 @@ fn builder_migration_matches_python() {
 fn authority_store_owner_reports_python_errors() {
     let vectors = vectors();
     let root = repository();
-    let fixtures = root.join(vectors["fixtures"].as_str().unwrap());
+    let fixtures = recorded(vectors["fixtures"].as_str().unwrap());
     let bases = pyjson::loads(&std::fs::read_to_string(fixtures.join("store_runs.json")).unwrap()).unwrap()
         ["bases"]
         .clone();
