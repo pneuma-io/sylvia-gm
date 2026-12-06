@@ -22,6 +22,7 @@
 //! - [`player_actions`]: the Ruleset's direct-control policy (`parse_player_controls`).
 //! - [`result_card_admission`]: authoring-time result-card and activity-label checks.
 
+pub mod action_guarantees;
 pub mod action_sequences;
 pub mod actor_decisions;
 pub mod authority;

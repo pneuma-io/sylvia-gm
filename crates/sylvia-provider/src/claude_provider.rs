@@ -32,8 +32,9 @@ use crate::context_capacity::{resolve_context_capacity, CapacityInputs};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
+use crate::json_value::text_of;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_eq, py_str, truthy};
+use crate::pyobj::truthy;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::{BTreeMap, BTreeSet};
@@ -107,7 +108,7 @@ struct Step {
 
 impl Step {
     fn new(wire_model: &str, tools: Vec<Json>, model_usage_before: JsonMap) -> Self {
-        let allowed = tools.iter().filter_map(|tool| tool.get("name").map(py_str)).collect();
+        let allowed = tools.iter().filter_map(|tool| tool.get("name").map(text_of)).collect();
         Self {
             response: ProviderResponse {
                 model: wire_model.to_owned(),
@@ -211,7 +212,7 @@ struct NativeContent {
 }
 
 fn find<'a, T>(entries: &'a mut [(Json, T)], key: &Json) -> Option<&'a mut T> {
-    entries.iter_mut().find(|(existing, _)| py_eq(existing, key)).map(|(_, value)| value)
+    entries.iter_mut().find(|(existing, _)| existing == key).map(|(_, value)| value)
 }
 
 impl NativeContent {
@@ -270,7 +271,7 @@ impl NativeContent {
                         continue;
                     }
                     let parsed = pyjson::loads(fragments).ok();
-                    let block = self.blocks.iter_mut().find(|(existing, _)| py_eq(existing, key));
+                    let block = self.blocks.iter_mut().find(|(existing, _)| existing == key);
                     match (parsed, block) {
                         (Some(input), Some((_, block))) => {
                             block.insert("input".into(), input);
@@ -280,7 +281,7 @@ impl NativeContent {
                                 ErrorKind::InvalidToolArguments,
                                 format!(
                                     "Anthropic returned invalid streamed tool input at block {}",
-                                    py_str(key)
+                                    text_of(key)
                                 ),
                             )))
                         }
@@ -927,7 +928,7 @@ impl ClaudeProvider {
         } else {
             let mut allowed: Vec<String> = if searching { vec![TOOL_SEARCH.into()] } else { Vec::new() };
             allowed.extend(
-                prepared.native_tools.iter().map(|tool| format!("{PREFIX}{}", py_str(&tool["name"]))),
+                prepared.native_tools.iter().map(|tool| format!("{PREFIX}{}", text_of(&tool["name"]))),
             );
             arguments.extend([
                 "--mcp-config".into(),
@@ -1159,11 +1160,11 @@ impl ClaudeProvider {
                         let arguments = get(&params, "arguments")?
                             .cloned()
                             .unwrap_or_else(|| Json::Object(JsonMap::new()));
-                        let wanted = format!("{PREFIX}{}", py_str(&original));
+                        let wanted = format!("{PREFIX}{}", text_of(&original));
                         let mut candidate = None;
                         for call in &step.pending {
                             if is_text(get(call, "name")?, &wanted)
-                                && py_eq(get(call, "input")?.unwrap_or(&Json::Null), &arguments)
+                                && (get(call, "input")?.unwrap_or(&Json::Null) == &arguments)
                             {
                                 candidate = Some(call.clone());
                                 break;
@@ -1206,7 +1207,7 @@ impl ClaudeProvider {
                         let ids: BTreeSet<String> = step
                             .pending
                             .iter()
-                            .map(|block| py_str(block.get("id").unwrap_or(&Json::Null)))
+                            .map(|block| text_of(block.get("id").unwrap_or(&Json::Null)))
                             .collect();
                         if keep && ids.len() > 1 {
                             // Sylvia takes one call; a kept process would later send the dropped
@@ -1357,7 +1358,7 @@ impl ClaudeProvider {
                             if let Some(resolved) =
                                 resolved_model.as_ref().filter(|resolved| truthy(resolved))
                             {
-                                if !py_eq(&actual, resolved) {
+                                if &actual != resolved {
                                     return Err(ProviderError::new(
                                         ErrorKind::ModelNotFound,
                                         "Claude changed models during this response.",
@@ -1394,7 +1395,7 @@ impl ClaudeProvider {
                                     let thinking =
                                         get(&delta, "thinking")?.cloned().unwrap_or_else(|| text(""));
                                     let reasoning =
-                                        thinking.as_str().map_or_else(|| py_str(&thinking), str::to_owned);
+                                        thinking.as_str().map_or_else(|| text_of(&thinking), str::to_owned);
                                     Self::emit(
                                         co,
                                         yielded,
@@ -1425,11 +1426,10 @@ impl ClaudeProvider {
                         }
                         Some("content_block_stop") => {
                             let key = hashable(item(&native, "index")?)?;
-                            let mut block =
-                                match blocks.iter().position(|(existing, _)| py_eq(existing, &key)) {
-                                    Some(position) => blocks.remove(position).1,
-                                    None => JsonMap::new(),
-                                };
+                            let mut block = match blocks.iter().position(|(existing, _)| existing == &key) {
+                                Some(position) => blocks.remove(position).1,
+                                None => JsonMap::new(),
+                            };
                             if is_text(block.get("type"), "tool_use") {
                                 if let Some(fragments) = block.shift_remove("partial_json") {
                                     // An operation without arguments streams an empty string;
@@ -1494,7 +1494,7 @@ impl ClaudeProvider {
                             if let Some(Json::Array(found)) = found {
                                 for entry in found {
                                     if entry.is_object() && is_text(entry.get("type"), "tool_reference") {
-                                        let name = py_str(entry.get("tool_name").unwrap_or(&text("")));
+                                        let name = text_of(entry.get("tool_name").unwrap_or(&text("")));
                                         let loaded = name.strip_prefix(PREFIX).unwrap_or(&name).to_owned();
                                         if let Some(Json::Array(list)) =
                                             step.searches.last_mut().and_then(|round| round.get_mut("loaded"))
@@ -1518,7 +1518,7 @@ impl ClaudeProvider {
                             let id = block.get("id").cloned().unwrap_or(Json::Null);
                             let mut known = false;
                             for pending in &step.pending {
-                                known |= py_eq(get(pending, "id")?.unwrap_or(&Json::Null), &id);
+                                known |= get(pending, "id")?.unwrap_or(&Json::Null) == &id;
                             }
                             if !known {
                                 step.pending.push(block);
@@ -1712,7 +1712,7 @@ impl ClaudeProvider {
             Some(Json::Array(denials)) => denials
                 .iter()
                 .filter(|denial| denial.is_object())
-                .map(|denial| text(&py_str(denial.get("tool_name").unwrap_or(&Json::Null))))
+                .map(|denial| text(&text_of(denial.get("tool_name").unwrap_or(&Json::Null))))
                 .collect(),
             _ => Vec::new(),
         };
@@ -1727,14 +1727,14 @@ impl ClaudeProvider {
                 Json::Array(
                     pending
                         .iter()
-                        .map(|block| text(&py_str(block.get("name").unwrap_or(&Json::Null))))
+                        .map(|block| text(&text_of(block.get("name").unwrap_or(&Json::Null))))
                         .collect(),
                 ),
             ),
         ]);
         crate::log::warning(&format!(
             "The Claude adapter refused a response: {}",
-            crate::pyobj::py_repr(&Json::Object(facts.clone()))
+            crate::json_value::text_of(&Json::Object(facts.clone()))
         ));
         self.audit(object(vec![
             ("direction", text("receive")),

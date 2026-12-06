@@ -15,7 +15,8 @@ use crate::claude_kept::{ContinuationError, ContinuationMismatch};
 use crate::claude_native::{NativeRoute, FILLER_TEXT};
 use crate::claude_runtime::RuntimeEvent;
 use crate::error::{ErrorKind, ProviderError};
-use crate::pyobj::{py_eq, py_str, Incidental};
+use crate::json_value::text_of;
+use crate::pyobj::Incidental;
 use crate::types::{CacheUsage, TokenUsage};
 use std::path::Path;
 use sylvia_base::{Json, JsonMap};
@@ -150,7 +151,7 @@ pub fn prepare_request(
             }
             texts.join("\n\n")
         }
-        Some(other) => py_str(other),
+        Some(other) => text_of(other),
     };
     let empty = Vec::new();
     let request_tools = match request.get("tools") {
@@ -191,7 +192,7 @@ pub fn prepare_request(
             let mut renamed = Vec::with_capacity(blocks.len());
             for mut block in blocks {
                 if is_type(&block, "tool_use")? {
-                    let original = py_str(index(&block, "name")?);
+                    let original = text_of(index(&block, "name")?);
                     block["name"] = Json::String(format!("{PREFIX}{original}"));
                 }
                 renamed.push(block);
@@ -300,10 +301,7 @@ fn answers(message: Option<&Json>, answer: &Json) -> Result<bool, ChatError> {
     else {
         return Ok(false);
     };
-    Ok(py_eq(
-        stored.get("tool_use_id").unwrap_or(&Json::Null),
-        ours.get("tool_use_id").unwrap_or(&Json::Null),
-    ))
+    Ok(stored.get("tool_use_id").unwrap_or(&Json::Null) == ours.get("tool_use_id").unwrap_or(&Json::Null))
 }
 
 /// `_is_prompt_entry(message)`: a user message that is not a tool result.
@@ -349,7 +347,7 @@ impl Transcript<'_, '_> {
 
     fn add_message(&mut self, message: &Json) -> Result<(), ChatError> {
         let mut native = message.as_object().cloned().unwrap_or_default();
-        let role = py_str(native.get("role").ok_or_else(|| Incidental("'role'".into()))?);
+        let role = text_of(native.get("role").ok_or_else(|| Incidental("'role'".into()))?);
         if role == "assistant" {
             let tool_use = has_tool_use(native.get("content").unwrap_or(&Json::Null))?;
             native.insert("id".into(), Json::String(format!("msg_{}", self.ids.hex())));
@@ -504,20 +502,33 @@ fn native_projection(
 
 // ── Rules ─────────────────────────────────────────────────────────────────────────────────
 
+/// The words of a failure field the rules below look in: text as it is, and the text inside a
+/// list or an object (its keys and values). Numbers, booleans and null hold no words.
+fn failure_words(value: &Json) -> String {
+    match value {
+        Json::String(text) => text.clone(),
+        Json::Array(items) => items.iter().map(failure_words).collect::<Vec<_>>().join(" "),
+        Json::Object(map) => map
+            .iter()
+            .map(|(key, value)| format!("{key} {}", failure_words(value)))
+            .collect::<Vec<_>>()
+            .join(" "),
+        _ => String::new(),
+    }
+}
+
 /// `runtime_failure(event)`: a native failure classified without reflecting errors that may
 /// echo private inputs.
 pub fn runtime_failure(event: &JsonMap) -> ProviderError {
-    let status = event.get("api_error_status");
-    let empty = Json::String(String::new());
+    // The runtime reports the status as an integer; any other value is not a status.
+    let status = event.get("api_error_status").and_then(Json::as_i64);
     let text = ["result", "errors", "error", "subtype"]
         .iter()
-        .map(|key| py_str(event.get(*key).unwrap_or(&empty)))
+        .map(|key| event.get(*key).map(failure_words).unwrap_or_default())
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase();
-    let status_is = |codes: &[i64]| {
-        status.is_some_and(|status| codes.iter().any(|code| py_eq(status, &Json::from(*code))))
-    };
+    let status_is = |codes: &[i64]| status.is_some_and(|status| codes.contains(&status));
     let any = |words: &[&str]| words.iter().any(|word| text.contains(word));
     if status_is(&[401, 403]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
         return ProviderError::new(

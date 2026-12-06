@@ -7,6 +7,8 @@
 //! number of attempts. `http_vectors.json` covers URL splitting, the OpenCode routes, the SDK's
 //! request URL and header assembly.
 
+mod py_literal;
+
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -189,11 +191,15 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.retry_attempt, theirs["retry_attempt"].as_i64().unwrap(), "{context}");
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
-        assert_eq!(
-            pyjson::dumps(&request, Dump::DEFAULT),
-            pyjson::dumps(&theirs["request_json"], Dump::DEFAULT),
-            "request_json, {context}"
-        );
+        if pyjson::dumps(&request, Dump::DEFAULT) != pyjson::dumps(&theirs["request_json"], Dump::DEFAULT) {
+            // Differences row VPR3 (#628).
+            let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
+            assert_eq!(
+                pyjson::dumps(&request, Dump::DEFAULT),
+                pyjson::dumps(&python, Dump::DEFAULT),
+                "request_json, {context}"
+            );
+        }
         match theirs["error_type"].as_str() {
             None => assert!(ours.error.is_none(), "{context}"),
             Some(class) => {
@@ -273,7 +279,13 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
                 "error class for {name}"
             );
             if name != "malformed-json" {
-                assert_eq!(error.message, expected["message"].as_str().unwrap(), "error text for {name}");
+                // Differences row VPR4 (#628): an error body is shown as JSON.
+                let recorded = expected["message"].as_str().unwrap();
+                assert!(
+                    error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
+                    "error text for {name}: {}",
+                    error.message
+                );
             }
             assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "retry_after for {name}");
         }

@@ -25,21 +25,6 @@ pub(crate) fn type_name(value: &Data) -> &'static str {
     }
 }
 
-/// `bool(value)`.
-pub(crate) fn truthy(value: &Data) -> bool {
-    match value {
-        Data::None => false,
-        Data::Bool(flag) => *flag,
-        Data::Int(number) => *number != 0,
-        Data::Float(number) => *number != 0.0,
-        Data::Str(text) => !text.is_empty(),
-        Data::Bytes(bytes) => !bytes.is_empty(),
-        Data::Date(_) | Data::DateTime(_) => true,
-        Data::Tuple(items) | Data::List(items) | Data::Set(items) => !items.is_empty(),
-        Data::Dict(pairs) => !pairs.is_empty(),
-    }
-}
-
 /// `repr(float)` (`inf`, `nan`, `1e+16`, ...).
 fn float_text(value: f64) -> String {
     if value.is_nan() {

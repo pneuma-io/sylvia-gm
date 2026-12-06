@@ -14,16 +14,19 @@
 //!   facts:
 //!     tool: measure_srd_action_facts
 //!     supports: [distance, sight, cover]
+//!   boundaries:
+//!     turn_end: [end_combat_turn]
+//!     fight_end: [end_combat_encounter]
 //!   pending:
 //!     - kind: spell_cast
-//!       collection: lasting_state.pending_srd_actions
+//!       collection: state.pending_srd_actions
 //!       kind_field: kind
 //!       opened_by: [begin_srd_spell_action]
 //!       complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
 //!       abandon: {tool: release_srd_unresolved_spell_cast, id_parameter: pending_action_id}
 //!       lifetime: turn_bound
 //!     - kind: extended_casting
-//!       collection: lasting_state.pending_srd_actions
+//!       collection: state.pending_srd_actions
 //!       kind_field: owner_kind
 //!       opened_by: [begin_srd_spell_cast]
 //!       complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
@@ -35,6 +38,13 @@
 //! ```
 //!
 //! A kind with no abandon exit says why instead (`abandon: null`, `no_abandon_reason: ...`).
+//!
+//! A `collection` is a path from a state root (`state.` for the Ruleset's lasting state, or
+//! `combat.`). Its open entries are the values of a mapping keyed by their ids, or, with
+//! `id_field`, the one object held there, its id in that field (a state of which only one can be
+//! open, `null` when none is). `resolve` names the exit the host runs at a turn or fight boundary,
+//! when it isn't `complete` (a state completed over several calls). `boundaries` names the tools
+//! that end a turn and a fight: before one runs, the host resolves what its lifetime says.
 
 use super::pydata::{get, keys, text, to_str};
 use sylvia_base::pyyaml::Data;
@@ -92,7 +102,11 @@ pub struct PendingKind {
     /// The entry field that holds `kind`.
     pub kind_field: String,
     pub opened_by: Vec<String>,
+    /// The field holding the id when the collection is one object rather than a mapping.
+    pub id_field: Option<String>,
     pub complete: Exit,
+    /// The exit run at a boundary, when it isn't `complete`.
+    pub resolve: Option<Exit>,
     /// `None` only with a reason: some states have no exit but completion (a fall always lands).
     pub abandon: Option<Exit>,
     pub no_abandon_reason: Option<String>,
@@ -106,14 +120,61 @@ pub struct FactSource {
     pub supports: Vec<String>,
 }
 
+/// The tools that end a turn and a fight.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Boundaries {
+    pub turn_end: Vec<String>,
+    pub fight_end: Vec<String>,
+}
+
+/// Which boundary a tool ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Boundary {
+    TurnEnd,
+    FightEnd,
+}
+
 /// A runtime's `action_guarantees`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ActionGuarantees {
     pub facts: Option<FactSource>,
+    pub boundaries: Boundaries,
     pub pending: Vec<PendingKind>,
 }
 
+impl PendingKind {
+    /// The exit run at a boundary.
+    pub fn boundary_exit(&self) -> &Exit {
+        self.resolve.as_ref().unwrap_or(&self.complete)
+    }
+
+    /// What happens to an open state of this kind when `boundary` is reached: `Some(true)` to
+    /// resolve it first, `Some(false)` to end it by its abandon exit, `None` to leave it open.
+    pub fn at(&self, boundary: Boundary) -> Option<bool> {
+        match (&self.lifetime, boundary) {
+            (Lifetime::TurnBound, _) => Some(true),
+            (Lifetime::SpansTurns { .. }, Boundary::TurnEnd) => None,
+            (Lifetime::SpansTurns { at_fight_end, .. }, Boundary::FightEnd) => match at_fight_end {
+                FightEnd::ResolvesFirst => Some(true),
+                FightEnd::Expires => Some(false),
+                FightEnd::CarriesOn | FightEnd::LeftOpen => None,
+            },
+        }
+    }
+}
+
 impl ActionGuarantees {
+    /// The boundary a tool ends, if it ends one (a fight end also ends a turn).
+    pub fn boundary(&self, tool: &str) -> Option<Boundary> {
+        if self.boundaries.fight_end.iter().any(|name| name == tool) {
+            Some(Boundary::FightEnd)
+        } else if self.boundaries.turn_end.iter().any(|name| name == tool) {
+            Some(Boundary::TurnEnd)
+        } else {
+            None
+        }
+    }
+
     /// The kinds a tool opens.
     pub fn opened_by<'a>(&'a self, tool: &'a str) -> impl Iterator<Item = &'a PendingKind> + 'a {
         self.pending.iter().filter(move |kind| kind.opened_by.iter().any(|name| name == tool))
@@ -145,8 +206,10 @@ fn identifier(value: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
-fn state_path(value: &str) -> bool {
-    !value.is_empty() && value.split('.').all(identifier)
+/// A path from a state root: `state.<field>...` or `combat.<field>...`.
+fn collection_path(value: &str) -> bool {
+    let mut parts = value.split('.');
+    matches!(parts.next(), Some("state" | "combat")) && value.contains('.') && parts.all(identifier)
 }
 
 /// The names of a resolved tool's parameters.
@@ -253,10 +316,20 @@ fn parse_kind(
     if kind.is_none() {
         problems.push(format!("{path}.kind must be a lower-case identifier"));
     }
-    let collection = text(get(value, "collection")).filter(|path| state_path(path));
+    let collection = text(get(value, "collection")).filter(|path| collection_path(path));
     if collection.is_none() {
-        problems.push(format!("{path}.collection must be a state path"));
+        problems.push(format!("{path}.collection must be a path from state. or combat."));
     }
+    let id_field = match get(value, "id_field") {
+        None | Some(Data::None) => None,
+        Some(field) => {
+            let field = text(Some(field)).filter(|field| identifier(field));
+            if field.is_none() {
+                problems.push(format!("{path}.id_field must be an identifier"));
+            }
+            field
+        }
+    };
     let kind_field = text(get(value, "kind_field")).filter(|field| identifier(field));
     if kind_field.is_none() {
         problems.push(format!("{path}.kind_field must be an identifier"));
@@ -275,6 +348,14 @@ fn parse_kind(
         Some(exit @ Data::Dict(_)) => parse_exit(exit, &format!("{path}.complete"), tools, problems),
         _ => {
             problems.push(format!("{path}.complete is required"));
+            None
+        }
+    };
+    let resolve = match get(value, "resolve") {
+        None | Some(Data::None) => None,
+        Some(exit @ Data::Dict(_)) => parse_exit(exit, &format!("{path}.resolve"), tools, problems),
+        Some(_) => {
+            problems.push(format!("{path}.resolve must be an exit"));
             None
         }
     };
@@ -298,7 +379,9 @@ fn parse_kind(
         collection: collection?.to_owned(),
         kind_field: kind_field?.to_owned(),
         opened_by: opened_by?,
+        id_field: id_field.map(str::to_owned),
         complete: complete?,
+        resolve,
         abandon,
         no_abandon_reason: reason.map(str::to_owned),
         lifetime: lifetime?,
@@ -314,7 +397,7 @@ fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> 
         return parsed;
     };
     for key in keys(pairs).iter().map(to_str) {
-        if !["format", "facts", "pending"].contains(&key.as_str()) {
+        if !["format", "facts", "boundaries", "pending"].contains(&key.as_str()) {
             problems.push(format!("action_guarantees.{key} is not a known key"));
         }
     }
@@ -342,6 +425,36 @@ fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> 
                 parsed.facts = Some(FactSource { tool: tool.to_owned(), supports });
             }
         }
+    }
+    match get(section, "boundaries") {
+        None | Some(Data::None) => {}
+        Some(boundaries @ Data::Dict(pairs)) => {
+            for key in keys(pairs).iter().map(to_str) {
+                if !["turn_end", "fight_end"].contains(&key.as_str()) {
+                    problems.push(format!("action_guarantees.boundaries.{key} is not a known key"));
+                }
+            }
+            for (key, slot) in [
+                ("turn_end", &mut parsed.boundaries.turn_end),
+                ("fight_end", &mut parsed.boundaries.fight_end),
+            ] {
+                match get(boundaries, key) {
+                    None | Some(Data::None) => {}
+                    value => match texts(value) {
+                        Some(names) => {
+                            for name in names.iter().filter(|name| find_tool(tools, name).is_none()) {
+                                problems.push(format!(
+                                    "action_guarantees.boundaries.{key} names '{name}', which is not a tool of this runtime"
+                                ));
+                            }
+                            *slot = names;
+                        }
+                        None => problems.push(format!("action_guarantees.boundaries.{key} must list tools")),
+                    },
+                }
+            }
+        }
+        Some(_) => problems.push("action_guarantees.boundaries must be a mapping".into()),
     }
     match get(section, "pending") {
         None | Some(Data::None) => {}
@@ -394,14 +507,14 @@ action_guarantees:
   facts: {{tool: measure_facts, supports: [distance, sight]}}
   pending:
     - kind: spell_cast
-      collection: lasting_state.pending_srd_actions
+      collection: state.pending_srd_actions
       kind_field: kind
       opened_by: [begin_cast]
       complete: {{tool: complete_pending, id_parameter: pending_action_id}}
       abandon: {{tool: release_pending, id_parameter: pending_action_id}}
       lifetime: turn_bound
     - kind: scene_fall
-      collection: lasting_state.pending_srd_actions
+      collection: state.pending_srd_actions
       kind_field: kind
       opened_by: [begin_cast]
       complete: {{tool: complete_pending, id_parameter: pending_action_id}}
@@ -446,14 +559,14 @@ action_guarantees:
   facts: {{tool: nowhere, supports: []}}
   pending:
     - kind: spell_cast
-      collection: lasting_state.pending_srd_actions
+      collection: state.pending_srd_actions
       kind_field: kind
       opened_by: [begin_cast, missing_tool]
       complete: {{tool: complete_pending, id_parameter: wrong_id}}
       lifetime: turn_bound
       at_fight_end: carries_on
     - kind: extended
-      collection: lasting_state.pending_srd_actions
+      collection: state.pending_srd_actions
       kind_field: owner_kind
       opened_by: [begin_cast]
       complete: {{tool: complete_pending, id_parameter: pending_action_id}}
@@ -496,9 +609,8 @@ action_guarantees:
         ))
         .unwrap();
         let added: Vec<&String> = with.iter().filter(|error| !without.contains(error)).collect();
-        assert!(added
-            .iter()
-            .any(|error| error.as_str() == "action_guarantees.pending[0].collection must be a state path"));
+        assert!(added.iter().any(|error| error.as_str()
+            == "action_guarantees.pending[0].collection must be a path from state. or combat."));
         assert!(added.iter().all(|error| error.starts_with("action_guarantees.")), "{added:#?}");
         assert_eq!(with.len(), without.len() + added.len());
     }
@@ -507,7 +619,7 @@ action_guarantees:
     fn a_kind_is_declared_once() {
         let kind = "
     - kind: spell_cast
-      collection: lasting_state.pending_srd_actions
+      collection: state.pending_srd_actions
       kind_field: kind
       opened_by: [begin_cast]
       complete: {tool: complete_pending, id_parameter: pending_action_id}
@@ -519,5 +631,89 @@ action_guarantees:
             validate(&section, &tools),
             ["action_guarantees.pending[1].kind 'spell_cast' is declared twice"]
         );
+    }
+
+    const BOUNDARY_TOOLS: &str = "
+  end_turn: {parameters: [], effects: []}
+  end_fight: {parameters: [], effects: []}
+  begin_retreat: {parameters: [{name: target_state, type: string}], effects: []}
+  finish_retreat: {parameters: [{name: target_state, type: string}], effects: []}
+";
+
+    /// Boundaries, a one-object state with its `id_field`, and a separate boundary exit.
+    #[test]
+    fn boundaries_one_object_states_and_resolve_exits_parse() {
+        let (tools, section) = runtime(&format!(
+            "{TOOLS}{BOUNDARY_TOOLS}
+action_guarantees:
+  format: 1
+  boundaries: {{turn_end: [end_turn], fight_end: [end_fight]}}
+  pending:
+    - kind: reaction_retreat
+      collection: state.reaction_retreat
+      kind_field: spell
+      id_field: target
+      opened_by: [begin_cast]
+      complete: {{tool: begin_retreat, id_parameter: target_state}}
+      resolve: {{tool: finish_retreat, id_parameter: target_state}}
+      abandon: null
+      no_abandon_reason: the spell compels it
+      lifetime: turn_bound
+    - kind: held_globe
+      collection: combat.held_globes
+      kind_field: kind
+      opened_by: [begin_cast]
+      complete: {{tool: complete_pending, id_parameter: pending_action_id}}
+      abandon: {{tool: release_pending, id_parameter: pending_action_id}}
+      lifetime: spans_turns
+      expires: [one minute]
+      at_fight_end: expires
+      out_of_combat: continues
+"
+        ));
+        assert_eq!(validate(&section, &tools), Vec::<String>::new());
+        let parsed = ActionGuarantees::parse(&section, &tools).unwrap();
+        assert_eq!(parsed.boundary("end_turn"), Some(Boundary::TurnEnd));
+        assert_eq!(parsed.boundary("end_fight"), Some(Boundary::FightEnd));
+        assert_eq!(parsed.boundary("begin_cast"), None);
+        let (retreat, globe) = (&parsed.pending[0], &parsed.pending[1]);
+        assert_eq!(retreat.id_field.as_deref(), Some("target"));
+        assert_eq!(retreat.boundary_exit().tool, "finish_retreat");
+        assert_eq!(globe.boundary_exit().tool, "complete_pending");
+        assert_eq!(retreat.at(Boundary::TurnEnd), Some(true));
+        assert_eq!(globe.at(Boundary::TurnEnd), None);
+        assert_eq!(globe.at(Boundary::FightEnd), Some(false));
+    }
+
+    #[test]
+    fn wrong_boundaries_and_paths_are_reported() {
+        let (tools, section) = runtime(&format!(
+            "{TOOLS}{BOUNDARY_TOOLS}
+action_guarantees:
+  format: 1
+  boundaries: {{turn_end: [missing_tool], later: [end_turn]}}
+  pending:
+    - kind: spell_cast
+      collection: lasting_state.pending_srd_actions
+      kind_field: kind
+      id_field: 3
+      opened_by: [begin_cast]
+      complete: {{tool: complete_pending, id_parameter: pending_action_id}}
+      resolve: {{tool: finish_retreat, id_parameter: pending_action_id}}
+      abandon: {{tool: release_pending, id_parameter: pending_action_id}}
+      lifetime: turn_bound
+"
+        ));
+        let problems = validate(&section, &tools);
+        for expected in [
+            "action_guarantees.boundaries.later is not a known key",
+            "action_guarantees.boundaries.turn_end names 'missing_tool', which is not a tool of this runtime",
+            "action_guarantees.pending[0].collection must be a path from state. or combat.",
+            "action_guarantees.pending[0].id_field must be an identifier",
+            "action_guarantees.pending[0].resolve.id_parameter 'pending_action_id' is not a parameter of 'finish_retreat'",
+        ] {
+            assert!(problems.iter().any(|problem| problem == expected), "missing {expected:?} in {problems:#?}");
+        }
+        assert_eq!(problems.len(), 5, "{problems:#?}");
     }
 }

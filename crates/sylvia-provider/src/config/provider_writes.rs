@@ -13,7 +13,8 @@ use super::provider_settings::{
     configured_model_exists, dict, is_profile_id, mapping_get, model_integer, native_setting,
     provider_preset_id, require_configured_model, text, ConfigSources,
 };
-use super::pyvalue::{from_json, truthy};
+use super::pyvalue::from_json;
+use super::typed::given;
 use super::user_settings::{read_user_settings, write_user_settings};
 use super::{ConfigFailure, Data, CONFIG_LOCK};
 use crate::catalog::DEFAULT_OUTPUT_ALLOWANCE;
@@ -344,7 +345,7 @@ pub fn save_provider_settings(
     let profile_id = provider_profile_id(&request.provider_id, preset_key, &name, &endpoint, &document)?;
     let upstream_model_id = model_text(&request.model_id, "ID", 256)?;
     let display_source =
-        if truthy(&request.model_name) { request.model_name.clone() } else { text(&upstream_model_id) };
+        if given(&request.model_name) { request.model_name.clone() } else { text(&upstream_model_id) };
     let model_display_name = model_text(&display_source, "name", 128)?;
     let defaults = documented_model_defaults(preset_key, &upstream_model_id);
     let mut declared_output =
@@ -371,14 +372,14 @@ pub fn save_provider_settings(
     if (model_transport == "codex_app_server") != (preset_key == "chatgpt_subscription") {
         return Err(config("ChatGPT subscription requires its managed runtime connection"));
     }
-    if preset_key == "chatgpt_subscription" && (truthy(&request.credential) || truthy(&request.headers)) {
+    if preset_key == "chatgpt_subscription" && (given(&request.credential) || given(&request.headers)) {
         return Err(config("Use managed ChatGPT sign-in; API keys and private headers are not accepted"));
     }
     if (model_transport == "claude_code") != (preset_key == "claude_runtime") {
         return Err(config("Claude requires its native runtime connection"));
     }
     if preset_key == "claude_runtime" {
-        if truthy(&request.credential) || truthy(&request.headers) || profile_id != "claude_runtime" {
+        if given(&request.credential) || given(&request.headers) || profile_id != "claude_runtime" {
             return Err(config(
                 "Use Claude's native sign-in; API keys, headers and alternate profiles are not accepted",
             ));
@@ -401,7 +402,7 @@ pub fn save_provider_settings(
         Some(envelope) => match unprotect_credentials(sources.seal, envelope, false, sources.env) {
             Ok(opened) => opened,
             Err(ConfigFailure::Config(message)) => {
-                if supplied.is_empty() && !truthy(&request.headers) {
+                if supplied.is_empty() && !given(&request.headers) {
                     return Err(ConfigFailure::Config(message));
                 }
                 // Explicit recovery replaces the unavailable secret material as a whole.

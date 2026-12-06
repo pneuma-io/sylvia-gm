@@ -20,8 +20,9 @@ use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
+use crate::json_value::text_of;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_eq, py_repr_str, py_str, truthy, type_name, Incidental};
+use crate::pyobj::{py_repr_str, truthy, type_name, Incidental};
 use crate::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use futures_util::StreamExt;
 use std::collections::VecDeque;
@@ -126,13 +127,13 @@ pub fn request_representation(
         let role_text = role.as_str();
         if matches!(role_text, Some("system" | "developer")) {
             let content = or(dict_get(message, "content")?, &empty);
-            system.push(object(vec![("text", Json::String(py_str(content)))]));
+            system.push(object(vec![("text", Json::String(text_of(content)))]));
             continue;
         }
         let parts: Vec<Json> = if role_text == Some("tool") {
             let identity = dict_get(message, "tool_call_id")?.cloned().unwrap_or(Json::Null);
             hashable(&identity)?;
-            let Some((_, name, native_id)) = calls.iter().find(|(key, _, _)| py_eq(key, &identity)) else {
+            let Some((_, name, native_id)) = calls.iter().find(|(key, _, _)| key == &identity) else {
                 return Err(ChatError::Provider(ProviderError::new(
                     ErrorKind::InvalidRequest,
                     "Gemini tool result has no matching function call.",
@@ -143,7 +144,7 @@ pub fn request_representation(
                 None => Json::Object(JsonMap::new()),
                 Some(Json::String(text)) => pyjson::loads(text)
                     .unwrap_or_else(|_| object(vec![("result", Json::String(text.clone()))])),
-                Some(other) => object(vec![("result", Json::String(py_str(other)))]),
+                Some(other) => object(vec![("result", Json::String(text_of(other)))]),
             };
             let result = if result.is_object() { result } else { object(vec![("result", result)]) };
             let mut response = JsonMap::new();
@@ -163,7 +164,7 @@ pub fn request_representation(
             if parts.is_none() {
                 let mut built = Vec::new();
                 if dict_get(message, "content")?.is_some_and(truthy) {
-                    built.push(object(vec![("text", Json::String(py_str(subscript(message, "content")?)))]));
+                    built.push(object(vec![("text", Json::String(text_of(subscript(message, "content")?)))]));
                 }
                 for call in &neutral {
                     let function = subscript(call, "function")?;
@@ -197,7 +198,7 @@ pub fn request_representation(
                 let native_id = dict_get(native, "id")?.cloned().unwrap_or(Json::Null);
                 let key = subscript(call, "id")?.clone();
                 hashable(&key)?;
-                match calls.iter_mut().find(|(existing, _, _)| py_eq(existing, &key)) {
+                match calls.iter_mut().find(|(existing, _, _)| existing == &key) {
                     Some(slot) => *slot = (slot.0.clone(), name, native_id),
                     None => calls.push((key, name, native_id)),
                 }
@@ -420,7 +421,7 @@ fn parse(document: &Json, call_ids: &CallIds) -> Result<Parsed, Fault> {
         _ => {
             return Err(invalid_response(&format!(
                 "Gemini did not complete a usable response ({}).",
-                py_str(&reason)
+                text_of(&reason)
             )))
         }
     };

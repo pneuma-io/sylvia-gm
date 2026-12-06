@@ -24,9 +24,10 @@ use crate::context_mode::take_ledger_request;
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::generator::{generator, Co};
 use crate::hooks::{HookContext, HookManager};
+use crate::json_value::text_of;
 use crate::lifecycle::LifecycleTiming;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_eq, py_str, truthy};
+use crate::pyobj::truthy;
 use crate::types::{LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, ToolCall};
 use futures_util::StreamExt;
 use std::collections::BTreeSet;
@@ -130,7 +131,7 @@ fn index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Fault> {
 
 /// `params.get(key) in {None, value}`.
 fn none_or(params: &JsonMap, key: &str, value: &Json) -> bool {
-    params.get(key).is_none_or(|found| found.is_null() || py_eq(found, value))
+    params.get(key).is_none_or(|found| found.is_null() || (found == value))
 }
 
 /// `_Request`: one generation request, as the runtime will see it, and how it ended.
@@ -304,8 +305,8 @@ impl ChatGPTProvider {
         else {
             return;
         };
-        if !params.get("threadId").is_some_and(|id| py_eq(id, thread_id))
-            || !params.get("turnId").is_some_and(|id| py_eq(id, turn_id))
+        if !params.get("threadId").is_some_and(|id| id == thread_id)
+            || !params.get("turnId").is_some_and(|id| id == turn_id)
         {
             return;
         }
@@ -331,7 +332,7 @@ impl ChatGPTProvider {
         let repeated = attempt
             .usage_reports
             .last()
-            .is_some_and(|last| py_eq(&Json::Object(last.clone()), &Json::Object(own.clone())));
+            .is_some_and(|last| Json::Object(last.clone()) == Json::Object(own.clone()));
         if !repeated {
             attempt.usage_reports.push(own);
         }
@@ -554,7 +555,7 @@ impl ChatGPTProvider {
                     && item.get("role").and_then(Json::as_str) == Some("assistant")
             });
         let option = |key: &str| request.options.get(key).cloned().unwrap_or(Json::Null);
-        if !py_eq(&option("reasoning_effort"), &effort) || !py_eq(&option("service_tier"), &tier) {
+        if (option("reasoning_effort") != effort) || (option("service_tier") != tier) {
             // The open turn keeps the effort and tier it was started with.
             return Err(KeptThreadMismatch {
                 reason: "effort_or_tier_changed",
@@ -680,7 +681,7 @@ impl ChatGPTProvider {
         }
         let instructions = instructions.join("\n\n");
         let allowed: BTreeSet<String> =
-            projected.dynamic_tools.iter().filter_map(|tool| tool.get("name").map(py_str)).collect();
+            projected.dynamic_tools.iter().filter_map(|tool| tool.get("name").map(text_of)).collect();
         let dynamic_tools = if projected.dynamic_tools.is_empty() {
             Vec::new()
         } else {
@@ -1066,7 +1067,7 @@ impl ChatGPTProvider {
                     if let (Some("answer"), Some(request_id)) = (request.thread_mode, server_request) {
                         // Leave the turn waiting on this call: the runtime starts nothing until
                         // it is answered, and reports this response's usage then.
-                        let mut pending = PendingCall::new(request_id, &call_id, &py_str(&turn_id));
+                        let mut pending = PendingCall::new(request_id, &call_id, &text_of(&turn_id));
                         pending.usage_owed = response.usage_reported != Some(true);
                         pending.exchange_id = request.exchange_id.clone();
                         pending.model = request.model.clone();
@@ -1215,7 +1216,7 @@ impl ChatGPTProvider {
                     ThreadState {
                         items: request.items.clone(),
                         generation: request.generation,
-                        call_id: py_str(&response.tool_calls[0].id.to_json()),
+                        call_id: text_of(&response.tool_calls[0].id.to_json()),
                         spoken,
                         effort,
                         tier,

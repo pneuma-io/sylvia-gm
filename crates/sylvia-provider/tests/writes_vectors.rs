@@ -186,6 +186,19 @@ fn settings_writes_match_python() {
                 actual["file"] = std::fs::read_to_string(&path).map_or(J::Null, J::String);
             }
             let actual = token(actual);
+            // Differences row VPR5 (#628): a model name of `0`, `false` or a list is given, so the
+            // name check refuses it; Python's `if model_name` used the model id instead. Python's
+            // file is put back so the case's later steps start where Python's did.
+            let name = &step["op"]["params"]["model_name"];
+            if matches!(name, J::Number(_) | J::Bool(_) | J::Array(_))
+                && step.get("value").is_some()
+                && actual["error"]["message"].as_str().is_some_and(|m| m.starts_with("Provider model name"))
+            {
+                if let Some(file) = step["file"].as_str() {
+                    std::fs::write(&path, file.replace("<PROTECTION>", protection::PROTECTION)).unwrap();
+                }
+                continue;
+            }
             if !same(&actual, step) {
                 failures
                     .push(format!("{} {}\n  expected {step}\n  got      {actual}", case["name"], step["op"]));

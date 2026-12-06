@@ -6,8 +6,8 @@
 
 use crate::error::ProviderResult;
 use crate::hooks::HookManager;
+use crate::json_value::text_of;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::py_str;
 use crate::types::{ModelInfo, ProviderResponse};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -56,13 +56,14 @@ pub fn without_opencode_protocol_headers(headers: &[(String, String)]) -> Vec<(S
 }
 
 /// `_with_protocol_headers(options, protocol_headers)`: one call's extra headers merged, the
-/// protocol-owned values taking precedence.
+/// protocol-owned values taking precedence. A header whose value is `null` is not sent; another
+/// value that isn't text is sent as its JSON (`1`, `true`).
 pub fn with_protocol_headers(options: &JsonMap, protocol_headers: &[(String, String)]) -> JsonMap {
     let mut merged: Vec<(String, String)> = Vec::new();
     if let Some(Json::Object(configured)) = options.get("extra_headers") {
         for (name, value) in configured {
-            if !is_protocol_header(name) {
-                assign(&mut merged, name.clone(), py_str(value));
+            if !is_protocol_header(name) && !value.is_null() {
+                assign(&mut merged, name.clone(), text_of(value));
             }
         }
     }

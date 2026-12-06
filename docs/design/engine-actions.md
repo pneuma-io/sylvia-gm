@@ -199,6 +199,12 @@ Some outcomes after acceptance are legitimate rather than failures. A Counterspe
 failed save or a target that moves during the window all happen through the rules, and the
 dry run assumes no reaction is taken. The guarantee test checks this distinction.
 
+The host side is `crates/sylvia-app/src/action_guarantees.rs`. It runs the completion with
+`PackageMechanic::run`, the same mechanic, state copies and dice as an ordinary call. The run's seed
+adds a salt naming it, so the ordinary call's dice and every recording stay as they are. A
+completion that fails as a Ruleset defect fails the opener the same way, with the dry run named
+in the admin audit's cause, so it is never accepted first.
+
 ### 5.2 What it costs
 
 An opener now runs its completion twice: once dry, once for real. That happens only for
@@ -248,6 +254,19 @@ reaction window before advancing its turn or time". For turn-bound kinds, those 
 This table is the first pass. The declaration step (PR 6, part E) checks each row against the
 runtime, and the build-time check then keeps it complete.
 
+**How a runtime declares it (PR 3b).**
+- `boundaries: {turn_end: [...], fight_end: [...]}` names the tools that end a turn and a fight.
+  Before one runs, the host resolves each open state the boundary resolves, by its boundary
+  exit, last opened first. It ends each state a fight end expires by its abandon exit. A state
+  that can't resolve any more is ended by its abandon exit; one with no abandon exit refuses the
+  boundary with its reason, and one that would need a player's choice refuses it too. The
+  boundary call's result lists each resolution (`resolved_first`, with its card).
+- A kind's `collection` is a path from a state root, `state.` or `combat.`. Its open entries are a
+  mapping's values keyed by their ids, or, with `id_field`, the one object held there, its id in
+  that field (`reaction_retreat`).
+- `resolve` names the boundary exit when it isn't `complete`, for a state completed over several
+  calls.
+
 ## 7. Precise refusals
 
 - **Typed schemas.** Every input that is a bare object today gets a full schema:
@@ -265,7 +284,8 @@ runtime, and the build-time check then keeps it complete.
   malformed scene first, so `spatial_query` meets one only through a Ruleset defect. Changing
   the engine's message would also change the frozen-Python parity vectors.
 - **Field paths for engine-side input errors.** When a spatial or other effect fails on a value
-  that came straight from an input, the host maps it to that input's `field_paths`.
+  that came straight from an input, the host maps it to that input's `field_paths`. This is done case by case in PR 7, where the guarantee test finds
+  such a failure; typed inputs (part A) already give most refusals their path.
 - **`tool_execution_failed` remains only for genuine Ruleset defects.** These are recorded in
   the admin audit as now. The guarantee test fails on any `tool_execution_failed` it reaches
   from schema-valid input, so each one becomes a package fix with a precondition.
@@ -283,6 +303,9 @@ package install, Builder publish, and `cargo xtask srd-lite check`. It fails the
 - is malformed, or names a tool the runtime doesn't have;
 - names a completion or abandon exit whose `id_parameter` isn't a parameter of that tool;
 - declares a kind more than once;
+- has a `collection` that isn't a path from `state.` or `combat.`, an `id_field` that isn't an
+  identifier, a `resolve` exit that isn't a valid exit, or `boundaries` that name a tool the
+  runtime doesn't have;
 - has a kind that lacks a completion, an abandon exit (or `abandon: null` with a
   `no_abandon_reason`), or its lifetime mark. The mark is `turn_bound` (resolved first at turn
   and fight end), or `spans_turns` with its `expires` rules, `at_fight_end` (`carries_on`,
@@ -306,8 +329,9 @@ a public tool whose call closure writes a declared pending collection must be a 
 In SRD Lite about 99 public tools write `pending_srd_actions`, mostly to update or clear entries,
 so a static walk can't tell opening from updating. Instead, the host compares the collection
 before and after each call to find a new entry for the section 5 dry run. A new entry whose kind
-isn't declared, or which a tool opens without being declared as its opener, is a Ruleset defect
-there. The guarantee test (section 9) calls every action tool, so it finds every one.
+isn't declared, or which a tool opens without being declared as its opener, is a gap: the call
+still runs, and its outcome carries an `action_guarantee_gap` consequence. The guarantee test
+(section 9) calls every action tool and fails on any gap, so it finds every one.
 
 Whether a completion itself succeeds is checked at runtime, by the section 5 dry run on every
 call, not proved statically. The build-time check makes sure every opener has a completion to
@@ -493,7 +517,7 @@ PR for that crate to merge (#635, then #628 per crate). xtask is shared.
 | 2 | **`cargo xtask srd-lite`**: record, tools, version, rebind, check; byte-for-byte on main | none | lane E #635 (the one-word `pub fn srd_source_drafts`) | no |
 | 2b | **Re-record mode for the behaviour vectors that read shipped content** (about 40 test files in domain, app, agent and owner), with the reviewed-diff procedure written into `docs/rust-port/comparison-tool.md` | none | lanes C and E's #628 for those crates | no (the mode is off by default) |
 | 3a | **The runtime half of the build-time check** (section 8): the `action_guarantees` runtime section, typed for the host and checked at Ruleset load | none | lane E #635, #628 (engine) | no (SRD Lite declares nothing yet) |
-| 3b | **Host guarantees framework**: the completion dry run (a bridge built from the opener's result, its own dice stream), the runtime check for undeclared openers, the resolve-before-turn-end hook, field-path mapping, spatial key names. Tested on a small synthetic runtime | none | #628 (app) | no (SRD Lite declares nothing yet) |
+| 3b | **Host guarantees framework**: the completion dry run (a state copy from the opener's result, its own dice), the runtime check for undeclared openers, the resolve-before-turn-end hook; the section's `boundaries`, `id_field` and `resolve`. Tested on a small synthetic runtime. Field-path mapping for engine-side input errors moves to PR 7, case by case where the guarantee test finds one; part A made spatial key names unnecessary | none | #628 (app) | no (SRD Lite declares nothing yet) |
 | 4 | **Host facts**: `x-sylvia-gm-fact` and `x-sylvia-gm-role` admission; fill before execution; `derived_facts`; model description; rules-update classes. Synthetic tests | none | #628 (domain, agent, app) | no |
 | 5 | **Host #607 and #232**: templated panel cast action binding; spell exposure by declared fields | none (the package half comes in 6) | #628 (agent, app) | possibly #232 sessions; explained in the PR |
 | 6 | **SRD Lite 0.3.30**, one bump, built as a stack on an integration branch, reviewed part by part (below) | #276 #281 #325 #326 #559 #194 #284 | 2, 2b, 3–5, lanes B, C, E | yes: one re-record |

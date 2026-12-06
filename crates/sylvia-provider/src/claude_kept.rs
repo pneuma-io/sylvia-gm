@@ -243,7 +243,7 @@ pub fn set_times(path: &Path, now: SystemTime) -> std::io::Result<()> {
 fn same_first(a: Option<&Json>, b: Option<&Json>) -> bool {
     match (a, b) {
         (None, None) => true,
-        (Some(a), Some(b)) => crate::pyobj::py_eq(a, b),
+        (Some(a), Some(b)) => a == b,
         _ => false,
     }
 }
@@ -671,7 +671,7 @@ pub fn continuation(state: &KeptState, history: &[Json], continue_text: &str) ->
         return Ok(Delivery::Prompt(content));
     }
     let call_id = Json::String(state.call_id.clone());
-    if calls.len() != 1 || !calls[0].get("id").is_some_and(|id| crate::pyobj::py_eq(id, &call_id)) {
+    if calls.len() != 1 || !calls[0].get("id").is_some_and(|id| id == &call_id) {
         return Err(mismatch("no_call_result").into());
     }
     if tail.len() < 2 || role(&tail[1])?.as_deref() != Some("user") {
@@ -684,7 +684,7 @@ pub fn continuation(state: &KeptState, history: &[Json], continue_text: &str) ->
         ));
     };
     if !is_type(first_block, "tool_result")
-        || !first_block.get("tool_use_id").is_some_and(|id| crate::pyobj::py_eq(id, &call_id))
+        || !first_block.get("tool_use_id").is_some_and(|id| id == &call_id)
     {
         return Err(mismatch("no_call_result").into());
     }
