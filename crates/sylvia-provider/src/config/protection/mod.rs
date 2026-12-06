@@ -84,7 +84,7 @@ pub fn protect_credentials(
 ) -> Result<Data, ConfigFailure> {
     let mut material = sylvia_base::JsonMap::new();
     material.insert("api_key".into(), Json::String(api_key.to_owned()));
-    material.insert("headers".into(), super::pyvalue::text_map_json(headers));
+    material.insert("headers".into(), super::data::text_map_json(headers));
     let payload = pyjson::dumps(&Json::Object(material), pyjson::Dump::DEFAULT.ascii(false)).into_bytes();
     if payload.len() > SECRET_BYTE_LIMIT / 2 {
         return Err(ConfigFailure::config("Provider credentials exceed the supported size"));

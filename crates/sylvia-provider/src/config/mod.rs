@@ -14,6 +14,7 @@
 
 pub mod chatgpt_settings;
 pub mod claude_settings;
+pub(crate) mod data;
 pub mod discovery;
 pub mod env;
 pub mod host_browser;
@@ -23,16 +24,15 @@ pub mod presets;
 pub mod protection;
 pub mod provider_settings;
 pub mod provider_writes;
-pub(crate) mod pyvalue;
 pub mod resolver;
 mod typed;
 pub mod user_settings;
 pub mod validation;
 
+pub use data::{from_json as data_from_json, reply_json};
 pub use loader::{
     default_config_path, load_config, provider_credentials, ProviderDef, Secret, SylviaGMConfig,
 };
-pub use pyvalue::{from_json as data_from_json, reply_json};
 pub use sylvia_base::pyyaml::Data;
 
 use std::sync::{Condvar, Mutex};

@@ -424,7 +424,7 @@ fn completions_match_python() {
 #[test]
 fn usage_sums_outside_64_bits_are_refused() {
     use sylvia_provider::chat::stream_usage;
-    use sylvia_provider::pyobj::COUNT_OVERFLOW;
+    use sylvia_provider::json_value::COUNT_OVERFLOW;
     // Python carries on with unbounded integers; Rust refuses (the integer-overflow row of differences.md).
     assert_eq!(stream_usage(&serde_json::json!({"prompt_tokens": 1e30})).unwrap_err().0, COUNT_OVERFLOW);
     // A JSON object is the SDK's usage model, which declares total_tokens: a missing total reads

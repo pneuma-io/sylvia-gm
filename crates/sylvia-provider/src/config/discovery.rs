@@ -9,11 +9,11 @@
 //! ([`crate::net::wire_headers`]); `Accept-Encoding`, `Connection` and httpx's `User-Agent` are
 //! not sent.
 
+use super::data::from_json;
 use super::loader::{load_config, provider_credentials};
 use super::presets::{presets, Preset};
 use super::provider_settings::{dict, discovery_model, provider_preset_id, text, ConfigSources};
 use super::provider_writes::{base_url, known_preset, private_headers};
-use super::pyvalue::from_json;
 use super::user_settings::read_user_settings;
 use super::{ConfigFailure, Data};
 use crate::context_capacity::{resolve_context_capacity, CapacityInputs, ResolvedContextCapacity};

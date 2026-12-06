@@ -5,6 +5,8 @@
 //! through the scripted transport; the requests Sylvia sends, the clients it opens and the report
 //! must all be Python's. Credentials are disposable values under a deterministic fake seal.
 
+mod py_literal;
+
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -193,7 +195,19 @@ async fn the_probe_matches_python() {
             expected["error"]["message"].as_str().is_some_and(|m| m.ends_with("object is not iterable"))
                 && actual["value"]["tool_calling"] == "failed"
                 && actual["value"]["agent_ready"] == false;
-        if !not_a_list && !same(&actual, &expected) {
+        // Differences row VPR9 (#628): Sylvia's fault text in place of Python's exception.
+        let same_fault = {
+            let (ours, python) = (actual["error"]["message"].as_str(), expected["error"]["message"].as_str());
+            let without = |value: &J| {
+                let mut value = value.clone();
+                value.as_object_mut().map(|map| map.shift_remove("error"));
+                value
+            };
+            actual["error"]["class"] == expected["error"]["class"]
+                && ours.zip(python).is_some_and(|(ours, python)| py_literal::fault_matches(ours, python))
+                && same(&without(&actual), &without(&expected))
+        };
+        if !not_a_list && !same_fault && !same(&actual, &expected) {
             failures.push(format!("{}\n  expected {expected}\n  got      {actual}", case["name"]));
         }
     }

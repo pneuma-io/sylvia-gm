@@ -12,11 +12,11 @@
 //! which the probe's `except (httpx.HTTPError, ValueError)` does not catch. Those reach the owner
 //! as its internal error, and so do they here.
 
+use super::data::from_json;
 use super::discovery::{existing_connection, fetch, json_document, ClientFor, Fetch};
 use super::presets::Preset;
 use super::provider_settings::{dict, text, ConfigSources};
 use super::provider_writes::{base_url, known_preset, private_headers};
-use super::pyvalue::{from_json, type_name};
 use super::typed::given;
 use super::{ConfigFailure, Data};
 use crate::http::{HttpRequest, HttpTransport};
@@ -49,19 +49,32 @@ fn require_mapping(value: &Data) -> Result<&Data, ConfigFailure> {
     if value.as_dict().is_some() {
         Ok(value)
     } else {
-        Err(python("AttributeError", format!("'{}' object has no attribute 'get'", type_name(value))))
+        Err(python("AttributeError", format!("a JSON {} is not an object", json_kind(value))))
     }
 }
 
-/// `for item in value`: a list's items, a mapping's keys, a string's characters; anything
-/// else is not iterable (`TypeError`).
+/// The JSON kind of a probe reply's value, for its faults.
+fn json_kind(value: &Data) -> &'static str {
+    match value {
+        Data::None => "null",
+        Data::Bool(_) => "boolean",
+        Data::Int(_) | Data::Float(_) => "number",
+        Data::Str(_) => "text",
+        Data::List(_) | Data::Tuple(_) | Data::Set(_) => "list",
+        Data::Dict(_) => "object",
+        Data::Bytes(_) => "binary data",
+        Data::Date(_) | Data::DateTime(_) => "date",
+    }
+}
+
+/// The items of a list in a probe reply. A mapping, text or binary data holds none of the objects
+/// the probe reads (Python iterated their keys, characters or bytes, and found none); anything
+/// else is refused.
 fn iterate(value: &Data) -> Result<Vec<Data>, ConfigFailure> {
     match value {
         Data::List(items) | Data::Tuple(items) | Data::Set(items) => Ok(items.clone()),
-        Data::Dict(pairs) => Ok(pairs.iter().map(|(key, _)| key.clone()).collect()),
-        Data::Str(text_value) => Ok(text_value.chars().map(|c| Data::Str(c.to_string())).collect()),
-        Data::Bytes(bytes) => Ok(bytes.iter().map(|byte| Data::Int(i64::from(*byte))).collect()),
-        other => Err(python("TypeError", format!("'{}' object is not iterable", type_name(other)))),
+        Data::Dict(_) | Data::Str(_) | Data::Bytes(_) => Ok(Vec::new()),
+        other => Err(python("TypeError", format!("a JSON {} is not a list", json_kind(other)))),
     }
 }
 
@@ -511,7 +524,7 @@ async fn probe(
                 Some(kind @ (Data::List(_) | Data::Dict(_) | Data::Set(_))) => {
                     return Probe::Raised(python(
                         "TypeError",
-                        format!("unhashable type: '{}'", type_name(kind)),
+                        format!("a JSON {} cannot be an event type", json_kind(kind)),
                     ));
                 }
                 Some(Data::Str(kind))
