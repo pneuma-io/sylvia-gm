@@ -24,6 +24,9 @@ use sylvia_domain::DomainError;
 use sylvia_store::store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn gunzip(path: &Path) -> Vec<u8> {
     let mut bytes = Vec::new();
     GzDecoder::new(std::fs::File::open(path).unwrap()).read_to_end(&mut bytes).unwrap();
@@ -178,7 +181,8 @@ async fn rules_updates_answer_as_pythons_owner() {
         serde_json::from_str(&std::fs::read_to_string(vectors.join("rules_update_runs.json")).unwrap())
             .unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
+    let bundled =
+        Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1))));
     let scenarios = record["scenarios"].as_array().unwrap();
     assert!(scenarios.len() >= 5);
     let mut failures = Vec::new();
@@ -266,7 +270,8 @@ async fn installed_update(name: &str) {
         serde_json::from_str(&std::fs::read_to_string(vectors.join(format!("{name}_runs.json"))).unwrap())
             .unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bundled = Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root)));
+    let bundled =
+        Arc::new(BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1))));
     let folder =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join(format!("rules-update-{name}"));
     if let Err(error) = std::fs::remove_dir_all(&folder) {

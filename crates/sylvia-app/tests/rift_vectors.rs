@@ -20,6 +20,9 @@ use sylvia_domain::authority::{PackageLockEntry, PackageRole, Participant, Parti
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/rift_vectors.json")).expect("vector file is valid JSON")
 }
@@ -143,7 +146,8 @@ fn check(failures: &mut Vec<String>, label: String, actual: Json, expected: &Jso
 #[test]
 fn rift_matches_python() {
     let vectors = vectors();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
+    let bundled =
+        BundledPackages::new(BundledSources::from_repository_root(&repository().join(SHIPPED_0_4_1)));
     let templates = &vectors["templates"];
     let mut failures = Vec::new();
 

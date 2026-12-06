@@ -17,6 +17,9 @@ use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{CandidateStatus, PackageCandidate};
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::{recorded, SHIPPED_0_4_1};
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/plan_snapshot_vectors.json")).expect("vector file is valid JSON")
 }
@@ -110,8 +113,8 @@ fn plan_snapshot_matches_python() {
     let vectors = vectors();
     assert_eq!(vectors["limit"], json!(PLAN_SNAPSHOT_BYTE_LIMIT));
     let root = repository_root();
-    let rift = root.join(vectors["rift"].as_str().unwrap());
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let rift = recorded(vectors["rift"].as_str().unwrap());
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let retained = std::fs::read(rift.join("setting.sylvia-gm-package")).unwrap();
     let current = bundled.bundled_rift_archive().unwrap();
     let plan = pyjson::loads(&std::fs::read_to_string(rift.join("plan.json")).unwrap()).unwrap();

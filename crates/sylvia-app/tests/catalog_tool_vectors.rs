@@ -3,13 +3,15 @@
 //! Regenerate with `tests/vectors/generate_catalog_tool_vectors.py` (needs the snapshot's Python).
 
 use serde_json::{json, Value as Json};
-use std::path::Path;
 use sylvia_app::package_runtime::{
     package_tool_decision_title, package_tool_description, package_tool_model_behavior,
     package_tool_permanently_refused, package_tool_player_controls, PackageRuntimeFailure,
 };
 use sylvia_app::player_actions::PlayerControls;
 use sylvia_domain::package_library::ToolDeclaration;
+
+mod shipped;
+use shipped::recorded;
 
 fn hex(text: &str) -> Vec<u8> {
     (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap()).collect()
@@ -85,10 +87,8 @@ fn catalog_helpers_read_as_python() {
             record(case["package_id"].as_str().unwrap(), &declaration(&case["declaration"]), &runtime);
         compare(case["name"].as_str().unwrap(), &actual, case, &mut failures);
     }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for case in vectors["shipped"].as_array().unwrap() {
-        let runtime =
-            std::fs::read(root.join(case["source"].as_str().unwrap())).expect("the shipped runtime");
+        let runtime = std::fs::read(recorded(case["source"].as_str().unwrap())).expect("the shipped runtime");
         let actual =
             record(case["package_id"].as_str().unwrap(), &declaration(&case["declaration"]), &runtime);
         compare(case["name"].as_str().unwrap(), &actual, case, &mut failures);

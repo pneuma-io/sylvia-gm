@@ -7,7 +7,7 @@
 
 use serde_json::json;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use sylvia_app::campaign_plan_materializer::{
     materialize_campaign_plan_draft, publish_campaign_plan_draft, PlanDraftExpectations,
 };
@@ -16,11 +16,10 @@ use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::error::DomainError;
 
-const VECTORS: &str = include_str!("vectors/campaign_plan_materializer_vectors.json");
+mod shipped;
+use shipped::recorded;
 
-fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
-}
+const VECTORS: &str = include_str!("vectors/campaign_plan_materializer_vectors.json");
 
 #[cfg(windows)]
 fn make_link(path: &Path, target: &Path) {
@@ -71,7 +70,7 @@ fn run(base: &Path, case: &Json, srd_schemas: &[JsonMap]) -> Json {
     let workspace = base.join("workspace");
     let draft = workspace.join("campaign-plan-draft");
     std::fs::create_dir_all(&draft).unwrap();
-    let folder = repository().join(case["plan"].as_str().unwrap());
+    let folder = recorded(case["plan"].as_str().unwrap());
     let plan_text = std::fs::read_to_string(folder.join("plan.json")).unwrap();
     let markdown = std::fs::read_to_string(folder.join("plan.md")).unwrap();
     let layout = case.get("layout").cloned().unwrap_or(json!({}));
@@ -139,8 +138,7 @@ fn run(base: &Path, case: &Json, srd_schemas: &[JsonMap]) -> Json {
 fn campaign_plan_drafts_match_python() {
     let vectors = pyjson::loads(VECTORS).unwrap();
     let record =
-        pyjson::loads(&std::fs::read_to_string(repository().join(vectors["srd"].as_str().unwrap())).unwrap())
-            .unwrap();
+        pyjson::loads(&std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap()).unwrap();
     let srd_schemas: Vec<JsonMap> = record["state_schemas"]
         .as_array()
         .unwrap()

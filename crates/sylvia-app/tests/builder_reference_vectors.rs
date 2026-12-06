@@ -25,6 +25,9 @@ use sylvia_domain::session::{
 };
 use sylvia_domain::{DomainError, DomainResult};
 
+mod shipped;
+use shipped::{recorded, SHIPPED_0_4_1};
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/builder_reference_vectors.json")).expect("vector file is valid JSON")
 }
@@ -211,15 +214,15 @@ fn names(vectors: &Json, owner: &str) -> Vec<String> {
 fn builder_references_match_python() {
     let vectors = vectors();
     let root = repository();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let mut archives = HashMap::new();
     archives.insert(
         "riichi".to_owned(),
-        Archive::new(&std::fs::read(root.join(vectors["riichi"].as_str().unwrap())).unwrap()),
+        Archive::new(&std::fs::read(recorded(vectors["riichi"].as_str().unwrap())).unwrap()),
     );
     archives.insert(
         "retained".to_owned(),
-        Archive::new(&std::fs::read(root.join(vectors["retained"].as_str().unwrap())).unwrap()),
+        Archive::new(&std::fs::read(recorded(vectors["retained"].as_str().unwrap())).unwrap()),
     );
     archives.insert("current".to_owned(), Archive::new(&bundled.bundled_rift_archive().unwrap()));
     let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("builder-reference-vectors");

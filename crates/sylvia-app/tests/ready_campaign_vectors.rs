@@ -14,6 +14,9 @@ use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
 use sylvia_domain::package_library::canonical_json_bytes;
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
@@ -46,13 +49,14 @@ fn edited(shipped: &Json, edits: &[Json]) -> Json {
 fn the_catalog_reads_the_inventory_as_python_does() {
     let record: Json = pyjson::loads(include_str!("vectors/ready_campaigns/catalog_vectors.json"))
         .expect("vector file is valid JSON");
-    let raw = std::fs::read(repository().join("app-data/campaign/ready-campaigns.json")).unwrap();
+    let raw = std::fs::read(repository().join(SHIPPED_0_4_1).join("app-data/campaign/ready-campaigns.json"))
+        .unwrap();
     let shipped: Json = pyjson::loads_bytes(&raw).unwrap();
     let folder = std::env::temp_dir().join(format!("sgrc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
     let inventory = folder.join("ready-campaigns.json");
-    let mut sources = BundledSources::from_repository_root(&repository());
+    let mut sources = BundledSources::from_repository_root(&repository().join(SHIPPED_0_4_1));
     sources.ready_campaigns = inventory.clone();
     let bundled = BundledPackages::new(sources);
     let mut failures = Vec::new();

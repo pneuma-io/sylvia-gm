@@ -21,6 +21,9 @@ use sylvia_base::{pyjson, Json};
 use sylvia_domain::authority::{Participant, StateValue};
 use sylvia_domain::package_library::canonical_json_bytes;
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/party_vectors.json")).expect("vector file is valid JSON")
 }
@@ -54,7 +57,7 @@ fn state_payload(state: &[StateValue]) -> Json {
 fn party_matches_python() {
     let vectors = vectors();
     let root = repository();
-    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
+    let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let archives = selection_owner::archives(&bundled, &root, vectors["riichi"].as_str().unwrap());
     let work = fresh_work("party-vectors");
     let storage = work.join("storage");

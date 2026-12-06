@@ -12,6 +12,9 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{pyjson, Json, JsonMap};
 use sylvia_store::{AuthorityStore, StoreError};
 
+mod shipped;
+use shipped::recorded;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/library_store_vectors.json")).expect("vector file is valid JSON")
 }
@@ -45,9 +48,8 @@ fn object(map: JsonMap) -> Json {
 #[test]
 fn library_sources_over_the_store_match_python() {
     let vectors = vectors();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut base = Vec::new();
-    GzDecoder::new(std::fs::File::open(root.join(vectors["base"].as_str().unwrap())).unwrap())
+    GzDecoder::new(std::fs::File::open(recorded(vectors["base"].as_str().unwrap())).unwrap())
         .read_to_end(&mut base)
         .unwrap();
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("library-store-vectors");

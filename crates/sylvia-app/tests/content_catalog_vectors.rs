@@ -11,6 +11,9 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::Json;
 use sylvia_domain::DomainResult;
 
+mod shipped;
+use shipped::SHIPPED_0_4_1;
+
 fn vectors() -> Json {
     pyjson::loads(include_str!("vectors/content_catalog_vectors.json")).expect("vector file is valid JSON")
 }
@@ -89,7 +92,7 @@ fn content_catalog_matches_python() {
     let mut failures = Vec::new();
     for case in vectors["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        let mut sources = BundledSources::from_repository_root(&root);
+        let mut sources = BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1));
         if let Some(collection) = case["collection"].as_object() {
             let plans = work.join(name).join("campaign-plans");
             std::fs::create_dir_all(&plans).unwrap();
@@ -99,7 +102,7 @@ fn content_catalog_matches_python() {
             }
             for plan in collection["plans"].as_array().unwrap() {
                 let plan = plan.as_str().unwrap();
-                copy_tree(&root.join("campaign-plans").join(plan), &plans.join(plan));
+                copy_tree(&root.join(SHIPPED_0_4_1).join("campaign-plans").join(plan), &plans.join(plan));
             }
             sources.campaign_plans_root = plans;
         }
