@@ -418,6 +418,7 @@ fn rejection_feedback_matches_python() {
             validation_issues: case["issues"].as_array().unwrap().iter().map(issue).collect(),
             state_changed: case["state_changed"].as_bool().unwrap(),
             refusal_reasons: strings(&case["reasons"]),
+            derived_facts: Vec::new(),
         };
         let feedback = mechanics_rejection_feedback(
             case["code"].as_str().unwrap(),

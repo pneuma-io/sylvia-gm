@@ -113,6 +113,10 @@ pub struct MechanicsDetails {
     pub state_changed: bool,
     /// At most 64.
     pub refusal_reasons: Vec<String>,
+    /// The facts Sylvia measured for the refused call (#291, `derived_facts`: input, value, the
+    /// GM's overridden value and the source), so the GM sees the value that decided it. Empty
+    /// unless the Ruleset measured some.
+    pub derived_facts: Vec<Json>,
 }
 
 /// A Python exception the domain raises, with its exact `str(error)`.
@@ -304,6 +308,17 @@ impl DomainError {
         })
     }
 
+    /// This refusal with the facts Sylvia measured for the call (#291). Only a mechanics refusal
+    /// carries them; any other error is unchanged.
+    pub fn with_derived_facts(mut self, facts: &[Json]) -> Self {
+        if let Self::Rejected { mechanics: Some(details), .. } = &mut self {
+            if !facts.is_empty() {
+                details.derived_facts = facts.to_vec();
+            }
+        }
+        self
+    }
+
     /// `RulesetPreconditionRejected(safe_reason, reasons=...)`.
     pub fn ruleset_precondition_rejected(safe_reason: &str, reasons: &[String]) -> DomainResult<Self> {
         if !model_safe(safe_reason) {
@@ -428,6 +443,19 @@ pub type DomainResult<T> = Result<T, DomainError>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #291: a mechanics refusal carries the facts Sylvia measured; any other error is unchanged,
+    /// and no facts leave the refusal as it was.
+    #[test]
+    fn a_mechanics_refusal_carries_its_measured_facts() {
+        let fact = serde_json::json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});
+        let refusal = DomainError::ruleset_precondition_rejected("Out of reach.", &[]).unwrap();
+        let measured = refusal.clone().with_derived_facts(std::slice::from_ref(&fact));
+        assert_eq!(measured.mechanics().unwrap().derived_facts, vec![fact.clone()]);
+        assert_eq!(refusal.clone().with_derived_facts(&[]), refusal);
+        let other = DomainError::value("not a refusal");
+        assert_eq!(other.clone().with_derived_facts(&[fact]), other);
+    }
 
     #[test]
     fn payload_bounds_and_strips_private_paths() {

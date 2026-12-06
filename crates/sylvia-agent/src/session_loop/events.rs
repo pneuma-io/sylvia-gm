@@ -101,6 +101,10 @@ pub fn mechanics_rejection_feedback(code: &str, reason: &str, details: &Mechanic
     }
     feedback.insert("validation".into(), Json::Object(validation));
     feedback.insert("state_changed".into(), Json::Bool(details.state_changed));
+    // What Sylvia measured for the call (#291), so the GM sees the value that decided the refusal.
+    if !details.derived_facts.is_empty() {
+        feedback.insert("derived_facts".into(), Json::Array(details.derived_facts.clone()));
+    }
     feedback.insert(
         "instruction".into(),
         format!(
@@ -180,5 +184,27 @@ impl ProviderEvent {
             Self::PrivateContinuation { response_id, .. } => Some(response_id),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mechanics_rejection_feedback;
+    use serde_json::json;
+    use sylvia_domain::error::MechanicsDetails;
+
+    /// #291: the GM's refusal feedback lists what Sylvia measured, and only when it measured.
+    #[test]
+    fn rejection_feedback_lists_measured_facts() {
+        let fact = json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});
+        let details = MechanicsDetails { derived_facts: vec![fact.clone()], ..Default::default() };
+        let feedback = mechanics_rejection_feedback("ruleset_precondition_failed", "Out of reach.", &details);
+        assert_eq!(feedback["derived_facts"], json!([fact]));
+        let plain = mechanics_rejection_feedback(
+            "ruleset_precondition_failed",
+            "Out of reach.",
+            &MechanicsDetails::default(),
+        );
+        assert!(plain.get("derived_facts").is_none());
     }
 }

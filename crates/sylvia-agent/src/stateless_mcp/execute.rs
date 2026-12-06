@@ -126,6 +126,7 @@ pub fn castable_spell_refusal(
         validation_issues: issues,
         state_changed: details.state_changed,
         refusal_reasons: Vec::new(),
+        derived_facts: Vec::new(),
     };
     Some(DomainError::mechanics_rejected(message, "spell_unavailable", details).expect("no refusal reasons"))
 }
@@ -371,7 +372,18 @@ fn refusal_from_payload(
         }
         Some(_) => return Err(rejected("Campaign narrative options are invalid", "command_rejected")),
     };
-    let details = MechanicsDetails { field_paths, validation_issues: issues, state_changed, refusal_reasons };
+    // The facts Sylvia measured for the call (#291), when the authority sent them.
+    let derived_facts = match payload.get("derived_facts") {
+        Some(Json::Array(facts)) => facts.clone(),
+        _ => Vec::new(),
+    };
+    let details = MechanicsDetails {
+        field_paths,
+        validation_issues: issues,
+        state_changed,
+        refusal_reasons,
+        derived_facts,
+    };
     // Constructing it raises `ValueError` when a reason is not model-safe.
     let (Ok(error) | Err(error)) = DomainError::mechanics_rejected(message, code, details);
     Ok(error.into())

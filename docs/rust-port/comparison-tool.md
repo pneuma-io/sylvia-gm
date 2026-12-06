@@ -153,7 +153,7 @@ header. A session adds its own under `rules`:
   pointer may name an object member or an array item (one header's value is
   `/model_requests/<n>/headers/<i>/1`).
 - `ignore_headers_row_8`: the one rule that covers a Rust difference rather than a Python run
-  difference, because `differences.md` row 8 agrees it: the HTTP client's own request headers
+  difference, because `ledger/port-differences.md` row 8 agrees it: the HTTP client's own request headers
   (Python's OpenAI SDK and httpx send `User-Agent: AsyncOpenAI/Python ...` or `python-httpx/...`,
   `Accept-Encoding`, `Connection` and `X-Stainless-*`; the Rust client sends
   `User-Agent: SylviaGM/<version>` and none of the others). List exactly row 8's names:

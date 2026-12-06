@@ -1651,6 +1651,7 @@ pub fn recorded_failure(raised: &J) -> AuthorityFailure {
                 .collect(),
             state_changed: raised["state_changed"].as_bool().unwrap_or(false),
             refusal_reasons: texts(&raised["refusal_reasons"]),
+            derived_facts: Vec::new(),
         })
     });
     AuthorityFailure::Domain(match class {

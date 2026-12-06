@@ -67,6 +67,7 @@ fn mechanics_details(fields: &J) -> MechanicsDetails {
             .collect(),
         state_changed: fields["state_changed"].as_bool().expect("a flag"),
         refusal_reasons: strings(&fields["refusal_reasons"]),
+        derived_facts: Vec::new(),
     }
 }
 

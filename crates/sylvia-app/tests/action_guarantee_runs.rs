@@ -430,11 +430,15 @@ fn a_measured_fact_fills_and_overrides_the_input() {
     let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
     let (parameters, derived) = measured(&mapped, json!({"thrower": "bard", "target": "wolf"})).unwrap();
     assert_eq!(parameters["target_distance"], 25);
-    assert_eq!(derived, [json!({"input": "target_distance", "value": 25})]);
+    // A measuring tool that names no source is "measured".
+    assert_eq!(derived, [json!({"input": "target_distance", "value": 25, "source": "measured"})]);
     let (parameters, derived) =
         measured(&mapped, json!({"thrower": "bard", "target": "wolf", "target_distance": 10})).unwrap();
     assert_eq!(parameters["target_distance"], 25);
-    assert_eq!(derived, [json!({"input": "target_distance", "value": 25, "given": 10})]);
+    assert_eq!(
+        derived,
+        [json!({"input": "target_distance", "value": 25, "given": 10, "source": "measured"})]
+    );
 }
 
 /// Without a map the GM's value stands; a required fact nobody can give is refused before the

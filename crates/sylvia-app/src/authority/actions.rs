@@ -512,10 +512,15 @@ fn execute_on(
             Err(_) => (parameters, Vec::new()),
         }
     };
-    sylvia_domain::schema_admission::validate_parameters(&parameters, &tool.input_schema)?;
+    // A refusal after measuring says what was measured, so the GM can see the value that decided
+    // it ("measured 30 ft; you gave 5").
+    let measured = |error: DomainError| ExecuteFailure::from(error.with_derived_facts(&derived_facts));
+    sylvia_domain::schema_admission::validate_parameters(&parameters, &tool.input_schema)
+        .map_err(measured)?;
     let participant_ids: Vec<&str> =
         basis.participants.iter().map(|participant| participant.fields().participant_id.as_str()).collect();
-    sylvia_domain::schema_admission::validate_references(&parameters, &tool.input_schema, &participant_ids)?;
+    sylvia_domain::schema_admission::validate_references(&parameters, &tool.input_schema, &participant_ids)
+        .map_err(measured)?;
     let participants: JsonMap = basis
         .participants
         .iter()
@@ -553,7 +558,10 @@ fn execute_on(
     });
     let outcome = run_mechanic(store, narration, command, package, &tool, &context);
     narration.with(|inner| inner.pending_tools.retain(|(known, _)| *known != key));
-    let (mut outcome, status) = outcome?;
+    let (mut outcome, status) = outcome.map_err(|failure| match failure {
+        ExecuteFailure::Domain(error) => measured(error),
+        other => other,
+    })?;
     if !derived_facts.is_empty() && status == ActionStatus::Committed {
         outcome.result.insert("derived_facts".into(), Json::Array(derived_facts));
     }
