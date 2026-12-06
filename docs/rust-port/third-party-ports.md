@@ -64,7 +64,7 @@ Each crate's own licence is in the dependency notices with every other crate.
 | --- | --- | --- | --- |
 | CPython's JSON decoder (`pyjson`) | reading values | `serde_json` 1.0.154 | MIT OR Apache-2.0 |
 | CPython's MT19937 (`pyrandom`) | the dice stream's generator | `rand_mt` 6.1.0 | MIT OR Apache-2.0 |
-| PyYAML's reader, scanner and parser, and libyaml's (`pyyaml/scanner*.rs`, `parser*.rs`) | YAML events | `libyaml-safer` 0.3.0 | MIT |
+| PyYAML's reader, scanner and parser, and libyaml's (`pyyaml/scanner*.rs`, `parser*.rs`) | YAML events | `libyaml-safer` 0.3.0, itself a translation of libyaml 0.2.5, whose licence the notices keep | MIT |
 | CPython's Unicode 15.0 tables in `pystr` | case folding; identifiers | `caseless` 0.2.2; `unicode-ident` 1.0.27 | MIT; (MIT OR Apache-2.0) AND Unicode-3.0 |
 | CPython's `binascii` (`pybase64`) | base64 | `base64` 0.22.1 | MIT OR Apache-2.0 |
 | CPython's `re` templates and case tables (`pyre`) | case-insensitive search | `regex` 1.13.2 | MIT OR Apache-2.0 |

@@ -28,6 +28,15 @@
       ]
     },
     {
+      "name": "libyaml",
+      "version": "0.2.5",
+      "licence": "MIT",
+      "about": "Sylvia GM's YAML reader uses the libyaml-safer crate, a Rust translation of libyaml's reader, scanner and parser, which carries libyaml's licence.",
+      "files": [
+        "licenses/third-party/translated/libyaml-0.2.5-License"
+      ]
+    },
+    {
       "name": "OpenAI Python SDK",
       "version": "2.53.0",
       "licence": "Apache-2.0",
