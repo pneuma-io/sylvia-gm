@@ -5,9 +5,9 @@
 use crate::error::{EngineError, EngineResult};
 use crate::expr::parse_expression;
 use crate::expr::text_cache::TextCache;
-use crate::ruleset::pydata::{self, anchored_match, is_int, keys, keys_equal};
-use sylvia_base::pystr::strip;
-use sylvia_base::pyyaml::Data;
+use crate::ruleset::data_ops::{self, anchored_match, is_int, keys, keys_equal};
+use sylvia_base::text::strip;
+use sylvia_base::yaml::Data;
 
 pub(super) type Errors = Vec<String>;
 
@@ -165,11 +165,11 @@ pub(super) fn is_trigger_name(text: &str) -> bool {
 }
 
 pub(super) fn get<'a>(value: &'a Data, name: &str) -> Option<&'a Data> {
-    pydata::get(value, name)
+    data_ops::get(value, name)
 }
 
 pub(super) fn text(value: Option<&Data>) -> Option<&str> {
-    pydata::text(value)
+    data_ops::text(value)
 }
 
 /// `value.strip()` is non-empty for a `str`.
@@ -187,7 +187,7 @@ pub(super) fn iterate(value: &Data) -> EngineResult<Vec<Data>> {
         other => {
             return Err(EngineError::type_error(format!(
                 "'{}' object is not iterable",
-                pydata::type_name(other)
+                data_ops::type_name(other)
             )))
         }
     })
@@ -227,7 +227,7 @@ pub(super) fn template(value: Option<&Data>) -> bool {
 
 pub(super) fn finite_number(value: &Data) -> Option<f64> {
     match value {
-        Data::Int(_) | Data::Float(_) => pydata::number(value).filter(|n| n.is_finite()),
+        Data::Int(_) | Data::Float(_) => data_ops::number(value).filter(|n| n.is_finite()),
         _ => None,
     }
 }

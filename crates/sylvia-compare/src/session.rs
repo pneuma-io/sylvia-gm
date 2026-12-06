@@ -262,7 +262,7 @@ fn write_seeds(work: &Path, seeds: &[SeedFile], variables: &mut HashMap<String, 
                 .as_str()
                 .map(|text| text.as_bytes().to_vec())
                 .unwrap_or_default(),
-            (None, Some(value), None) => sylvia_base::pyjson::canonical_bytes(&substitute(value, variables)?),
+            (None, Some(value), None) => sylvia_base::json::canonical_bytes(&substitute(value, variables)?),
             (None, None, Some(source)) => checkout_file(source)?,
             _ => {
                 return Err(format!(
@@ -272,7 +272,7 @@ fn write_seeds(work: &Path, seeds: &[SeedFile], variables: &mut HashMap<String, 
         };
         match (&seed.base64_into, &seed.copy_from) {
             (Some(name), Some(_)) => {
-                variables.insert(name.clone(), sylvia_base::pybase64::b2a_base64(&bytes, false).into());
+                variables.insert(name.clone(), sylvia_base::b64::b2a_base64(&bytes, false).into());
             }
             (Some(_), None) => return Err(format!("seed {relative} has base64_into without copy_from")),
             (None, _) => {}

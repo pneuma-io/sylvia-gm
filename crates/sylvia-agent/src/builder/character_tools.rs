@@ -19,8 +19,8 @@ use std::sync::Arc;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::reusable_participants::validate_reusable_participant_draft;
 use sylvia_app::workspace_files::{content_version, write_text};
-use sylvia_base::pyjson::{self, Dump, HookFailure, HookPolicy};
-use sylvia_base::{pystr, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::json::{self, Dump, HookFailure, HookPolicy};
+use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
 use sylvia_domain::DomainError;
 
@@ -103,7 +103,7 @@ fn workspace_path(guardrail: &PathGuardrail, target: &Path) -> String {
 
 /// `json.dumps(dict(draft), ensure_ascii=False, indent=2) + "\n"`.
 fn draft_text(draft: &JsonMap) -> String {
-    let mut text = pyjson::dumps(&Json::Object(draft.clone()), Dump::INDENT2.ascii(false));
+    let mut text = json::dumps(&Json::Object(draft.clone()), Dump::INDENT2.ascii(false));
     text.push('\n');
     text
 }
@@ -118,7 +118,7 @@ pub fn participant_entity_state(value: &Json) -> Option<JsonMap> {
         return None;
     }
     let policy = HookPolicy { refuse_duplicates: true, refuse_constants: false };
-    let parsed = match pyjson::loads_hooked(text, policy) {
+    let parsed = match json::loads_hooked(text, policy) {
         // A `NaN` or overflowing number parses, then the canonical encoder refuses it.
         Ok(hooked) if !hooked.non_finite => hooked.value,
         Ok(_) | Err(HookFailure::Decode(_) | HookFailure::Duplicate(_) | HookFailure::Constant(_)) => {
@@ -216,7 +216,7 @@ fn artifact_definition(role: Option<&str>, schemas: &IndexMap<String, JsonMap>, 
             .values()
             .map(|schema| {
                 let bytes = canonical_json_bytes(&Json::Object(schema.clone()));
-                pyjson::loads(&String::from_utf8_lossy(&bytes)).unwrap_or(Json::Null)
+                json::loads(&String::from_utf8_lossy(&bytes)).unwrap_or(Json::Null)
             })
             .collect();
         parameters["properties"]["participant"] = if declared.len() == 1 {
@@ -283,9 +283,9 @@ pub fn participant_artifact_tool(
         {
             return Ok(artifact_invalid());
         }
-        let summary = text(params, "summary").map(pystr::strip).filter(|value| !value.is_empty());
+        let summary = text(params, "summary").map(text::strip).filter(|value| !value.is_empty());
         let authored_profile =
-            text(params, "authored_profile").map(pystr::strip).filter(|value| !value.is_empty());
+            text(params, "authored_profile").map(text::strip).filter(|value| !value.is_empty());
         let (Some(summary), Some(authored_profile), Some(Json::Object(participant))) =
             (summary, authored_profile, params.get("participant"))
         else {
@@ -462,7 +462,7 @@ pub fn participant_file_tool(inline: &ToolSpec, workspace: &Path) -> CodedResult
         };
         let keys_ok =
             params.len() == 2 && params.contains_key("path") && params.contains_key("expected_version");
-        let path = text(params, "path").filter(|path| !pystr::strip(path).is_empty());
+        let path = text(params, "path").filter(|path| !text::strip(path).is_empty());
         let expected = text(params, "expected_version").filter(|version| lower_hex(version, 64));
         let (true, Some(path), Some(expected)) = (keys_ok, path, expected) else {
             return Ok(rejected("participant_file_parameters_invalid", None));
@@ -494,7 +494,7 @@ pub fn participant_file_tool(inline: &ToolSpec, workspace: &Path) -> CodedResult
         let Some(mut draft) = participant_entity_state(&Json::String(decoded)) else { return Ok(invalid()) };
         for key in ["entity_state", "setting_data"] {
             if let Some(Json::Object(_)) = draft.get(key) {
-                let encoded = pyjson::dumps(&draft[key], Dump::DEFAULT.ascii(false));
+                let encoded = json::dumps(&draft[key], Dump::DEFAULT.ascii(false));
                 draft.insert(key.into(), Json::String(encoded));
             }
         }
@@ -585,7 +585,7 @@ pub fn character_draft_tool(
         let all_text = params.values().all(Json::is_string);
         if !all_text
             || !exact_source_params(params, &required, &properties, &schema_ids)
-            || text(params, "destination_path").is_none_or(|path| pystr::strip(path).is_empty())
+            || text(params, "destination_path").is_none_or(|path| text::strip(path).is_empty())
         {
             return Ok(refused("character_draft_parameters_invalid"));
         }

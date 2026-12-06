@@ -11,7 +11,7 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{is_set, list_items, member, optional_member};
-use sylvia_domain::pyops::py_type_name;
+use sylvia_domain::value_ops::py_type_name;
 
 /// `PACKAGE_ID`.
 pub const PACKAGE_ID: &str = "sylvia.srd-lite.bg3";

@@ -20,7 +20,7 @@ use sylvia_agent::builder::question_answers::{builder_question_answer_content, b
 use sylvia_agent::builder::skills::{builder_skill_references, load_builder_skill};
 use sylvia_agent::builder::title::{opening_title, FirstReplyTitle};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{json, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::session::{
     SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields,
@@ -29,7 +29,7 @@ use sylvia_domain::session::{
 const VECTORS_PATH: &str = "tests/vectors/builder_foundation_vectors.json";
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/builder_foundation_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/builder_foundation_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// `SYLVIA_RERECORD_VECTORS=1`: the tracked skills follow the shipped content (the Builder's worked

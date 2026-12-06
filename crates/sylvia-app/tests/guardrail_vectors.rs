@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use sylvia_app::path_guardrail::PathGuardrail;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 #[cfg(windows)]
 const VECTORS: &str = include_str!("vectors/guardrail_vectors.windows.json");
@@ -44,7 +44,7 @@ fn build(base: &Path, vectors: &Json) -> PathBuf {
 
 #[test]
 fn guardrail_matches_python_on_this_platform() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let base = std::env::temp_dir().join(format!("sylvia-guardrail-rust-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();

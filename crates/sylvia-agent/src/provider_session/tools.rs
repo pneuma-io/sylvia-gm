@@ -15,8 +15,8 @@ use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::pystr::strip;
+use sylvia_base::json::{self, Dump};
+use sylvia_base::text::strip;
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 
 /// `_CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT`.
@@ -55,7 +55,7 @@ pub fn package_tool_alias(
         "" => "tool",
         trimmed => trimmed,
     };
-    let identity = pyjson::dumps(&json!([package_id, version, sha256, name, capability]), Dump::WIRE);
+    let identity = json::dumps(&json!([package_id, version, sha256, name, capability]), Dump::WIRE);
     let digest = &sha256_hex(identity.as_bytes())[..12];
     let mut alias = format!("tool_{digest}_{slug}");
     // Every character is ASCII, so 64 bytes are 64 characters.
@@ -115,7 +115,7 @@ pub fn tool_description(tool: &ModelMechanicsTool) -> String {
 /// `generate_tool_guidance.py` with every object's keys in Python's order).
 pub(crate) fn guidance() -> &'static JsonMap {
     static GUIDANCE: OnceLock<JsonMap> = OnceLock::new();
-    GUIDANCE.get_or_init(|| match pyjson::loads(include_str!("tool_guidance.json")) {
+    GUIDANCE.get_or_init(|| match json::loads(include_str!("tool_guidance.json")) {
         Ok(Json::Object(map)) => map,
         _ => panic!("tool_guidance.json is an exported JSON object"),
     })

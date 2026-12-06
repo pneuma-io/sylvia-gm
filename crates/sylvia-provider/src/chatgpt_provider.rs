@@ -34,7 +34,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 const PROVIDER_KEY: &str = "chatgpt_subscription";
@@ -1055,7 +1055,7 @@ impl ChatGPTProvider {
                         return Err(ProviderError::new(ErrorKind::InvalidResponse, "ChatGPT requested an unavailable Sylvia operation.").into());
                     }
                     let (name, call_id) = (name.to_owned(), call_id.to_owned());
-                    let arguments = pyjson::dumps(params.get("arguments").unwrap_or(&Json::Null), Dump::DEFAULT);
+                    let arguments = json::dumps(params.get("arguments").unwrap_or(&Json::Null), Dump::DEFAULT);
                     response.tool_calls = vec![ToolCall::new(call_id.clone(), name.clone(), arguments.clone())];
                     response.finish_reason = PyValue::from_json(text("tool_calls"));
                     let server_request = event.get("id").filter(|id| !id.is_null()).cloned();

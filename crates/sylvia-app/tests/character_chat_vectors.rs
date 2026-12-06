@@ -17,7 +17,7 @@ use sylvia_app::character_chat::{
     substitute, validate_model_choice, CharacterChat, ChatFailure, CreateChat, ReplyFuture, SendMessage,
 };
 use sylvia_app::character_profiles::save_character_profile;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::DomainError;
 
@@ -107,7 +107,7 @@ fn write_chat(storage: &Path, step: &Json, refs: &mut Refs) {
     let path = storage.join("character-chats").join(format!("{chat_id}.json"));
     let original =
         refs.originals.entry(chat_id).or_insert_with(|| std::fs::read_to_string(&path).unwrap()).clone();
-    let mut value = pyjson::loads(&original).unwrap();
+    let mut value = json::loads(&original).unwrap();
     for (key, item) in step.get("set").and_then(Json::as_object).into_iter().flatten() {
         let parts: Vec<&str> = key.split('/').collect();
         let mut target = &mut value;
@@ -144,7 +144,7 @@ fn write_chat(storage: &Path, step: &Json, refs: &mut Refs) {
         key_separator: ": ",
         indent: Some(1),
     };
-    std::fs::write(&path, pyjson::dumps(&value, dump)).unwrap();
+    std::fs::write(&path, json::dumps(&value, dump)).unwrap();
 }
 
 async fn run_step(base: &Path, step: &Json, refs: &mut Refs, cards: &Json, now: &mut String) -> Json {

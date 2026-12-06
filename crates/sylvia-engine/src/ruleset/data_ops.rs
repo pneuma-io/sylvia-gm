@@ -1,17 +1,17 @@
-//! Python behaviour over YAML-loaded values (`sylvia_base::pyyaml::Data`), for the validators.
+//! Operations on YAML-loaded values (`sylvia_base::yaml::Data`) for the Ruleset validators.
 //!
-//! The Ruleset validators read whatever PyYAML built: any scalar may be a key, dates and bytes
-//! occur, and the messages print values with `str()` and `repr()`. Python also raises on some of
-//! that data (a list is unhashable, `int` and `str` cannot be ordered, `re.match` refuses a non
-//! string), and those `TypeError`s are behaviour, since callers catch some and not others.
+//! The validators read whatever an author wrote: any scalar may be a key, dates and bytes occur,
+//! and the messages quote values. Some of that data is refused where 0.4.1 refused it (a list
+//! used as a name, a number compared with text, a pattern matched against a value that is not
+//! text), and those refusals are behaviour, since callers handle some and not others.
 
 use crate::error::{EngineError, EngineResult};
-use sylvia_base::pyjson::float_repr;
-use sylvia_base::pystr::repr as str_repr;
-use sylvia_base::pyyaml::{Data, Date, DateTime};
+use sylvia_base::json::float_repr;
+use sylvia_base::text::repr as str_repr;
+use sylvia_base::yaml::{Data, Date, DateTime};
 
-/// `c.isalnum()`, on CPython's table (moved to `sylvia_base::pystr` for the domain's use).
-pub use sylvia_base::pystr::is_alnum;
+/// A letter or digit (`sylvia_base::text::is_alnum`).
+pub use sylvia_base::text::is_alnum;
 
 /// `type(value).__name__`.
 pub fn type_name(value: &Data) -> &'static str {

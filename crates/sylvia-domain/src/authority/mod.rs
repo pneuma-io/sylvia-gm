@@ -12,7 +12,7 @@
 
 use crate::error::{DomainError, DomainResult};
 use std::collections::HashSet;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 
 mod records;
 pub use records::*;
@@ -59,14 +59,14 @@ pub(crate) use str_enum;
 ///
 /// Whitespace is Python's `str.strip()` set and the SHA-256 length counts code points.
 pub fn validate_authority_identity<'a>(value: &'a str, label: &str, sha256: bool) -> DomainResult<&'a str> {
-    let stripped = pystr::strip(value);
+    let stripped = text::strip(value);
     if stripped.is_empty() {
         return Err(DomainError::value(format!("{label} must be a non-whitespace string")));
     }
     if value != stripped {
         return Err(DomainError::value(format!("{label} must not have leading or trailing whitespace")));
     }
-    if sha256 && (pystr::len(value) != 64 || value.chars().any(|c| !"0123456789abcdef".contains(c))) {
+    if sha256 && (text::len(value) != 64 || value.chars().any(|c| !"0123456789abcdef".contains(c))) {
         return Err(DomainError::value(format!("{label} must be 64 lowercase hexadecimal characters")));
     }
     Ok(value)
@@ -661,7 +661,7 @@ pub struct MechanicOutcome {
 /// form is the ASCII lowercase letters and digits of the case-folded name, in order.
 pub fn is_reserved_canonical_channel(name: &str) -> bool {
     let compact: String =
-        pystr::casefold(name).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
+        text::casefold(name).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
     let has = |needle: &str| compact.contains(needle);
     let private_qualifier =
         ["private", "raw", "provider", "chain", "hidden", "internal"].iter().any(|q| has(q));
@@ -795,7 +795,7 @@ pub fn validate_response_blocks(value: &Json) -> DomainResult<Vec<JsonMap>> {
             if kind == Some("npc_dialogue") { &["kind", "speaker_label", "text"] } else { &["kind", "text"] };
         let keys_match = item.len() == expected.len() && expected.iter().all(|key| item.contains_key(*key));
         let text_ok =
-            item.get("text").and_then(Json::as_str).is_some_and(|text| !pystr::strip(text).is_empty());
+            item.get("text").and_then(Json::as_str).is_some_and(|text| !text::strip(text).is_empty());
         if !matches!(kind, Some("narration" | "npc_dialogue" | "ooc")) || !keys_match || !text_ok {
             return Err(DomainError::value("Response block fields are invalid"));
         }
@@ -803,7 +803,7 @@ pub fn validate_response_blocks(value: &Json) -> DomainResult<Vec<JsonMap>> {
             && !item
                 .get("speaker_label")
                 .and_then(Json::as_str)
-                .is_some_and(|label| !pystr::strip(label).is_empty())
+                .is_some_and(|label| !text::strip(label).is_empty())
         {
             return Err(DomainError::value("NPC dialogue requires a safe speaker label"));
         }

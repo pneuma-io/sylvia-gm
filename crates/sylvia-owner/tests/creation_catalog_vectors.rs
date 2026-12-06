@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_owner::creation_catalog::{campaign_creation_catalog, migrate_legacy_builder_chats};
 use sylvia_store::AuthorityStore;
@@ -82,7 +82,7 @@ fn hex(text: &str) -> Vec<u8> {
 }
 
 fn dumps(value: &Json) -> String {
-    pyjson::dumps(value, Dump::DEFAULT)
+    json::dumps(value, Dump::DEFAULT)
 }
 
 fn rows(catalog: Vec<JsonMap>) -> Json {
@@ -223,7 +223,7 @@ fn launch_migration_matches_python() {
         let catalog = campaign_creation_catalog(&root, &store, &bundled, true).unwrap();
         // Lane 1 stored these catalogs with sorted keys; the key order itself is checked by the
         // catalog cases above.
-        let sorted = |value: &Json| pyjson::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT });
+        let sorted = |value: &Json| json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT });
         assert_eq!(sorted(&rows(catalog)), sorted(&vectors["catalogs"][&label]), "catalog {base}");
         drop(store);
         // Then the launch's migration on a fresh copy: its result and the tree it leaves.

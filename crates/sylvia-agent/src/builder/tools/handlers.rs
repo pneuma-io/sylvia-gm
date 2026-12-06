@@ -18,7 +18,7 @@ use sylvia_app::builder_tools::{
 };
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files;
-use sylvia_base::pystr::{repr, splitlines, splitlines_keepends};
+use sylvia_base::text::{repr, splitlines, splitlines_keepends};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::json_read::is_set;
 
@@ -348,7 +348,7 @@ pub fn tool_search_files(params: &JsonMap, paths: &HandlerPaths) -> Result<Json,
     let owner_internal = |path: &Path| {
         let text = path.to_string_lossy();
         platform::relative_parts(&text, &root)
-            .and_then(|parts| parts.first().map(|first| sylvia_base::pystr::casefold(first) == PURGE_PENDING))
+            .and_then(|parts| parts.first().map(|first| sylvia_base::text::casefold(first) == PURGE_PENDING))
             .unwrap_or(false)
     };
     let search_path = PathBuf::from(&search);

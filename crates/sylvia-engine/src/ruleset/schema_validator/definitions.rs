@@ -2,10 +2,10 @@
 //! into them.
 
 use crate::error::EngineResult;
-use crate::ruleset::pydata::{
+use crate::ruleset::data_ops::{
     self, contains, declared, in_list, in_str_set, keys_except, number_lt, repr, sorted, sorted_repr, to_str,
 };
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 
 use super::common::*;
 
@@ -53,7 +53,7 @@ fn schema_value_matches(value: &Data, expected: Option<&Data>) -> bool {
         "number" => matches!(value, Data::Int(_) | Data::Float(_)),
         "boolean" => matches!(value, Data::Bool(_)),
         "object" => matches!(value, Data::Dict(_)),
-        "array" => pydata::is_sequence(value),
+        "array" => data_ops::is_sequence(value),
         "null" => matches!(value, Data::None),
         _ => false,
     }
@@ -226,7 +226,7 @@ fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> Engine
             ) {
                 let mut missing = Vec::new();
                 for name in required {
-                    if !value_pairs.iter().any(|(key, _)| sylvia_base::pyyaml::data_key_eq(key, name)) {
+                    if !value_pairs.iter().any(|(key, _)| sylvia_base::yaml::data_key_eq(key, name)) {
                         missing.push(name.clone());
                     }
                 }
@@ -237,7 +237,7 @@ fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> Engine
                     let extra: Vec<Data> = value_pairs
                         .iter()
                         .filter(|(key, _)| {
-                            !properties.iter().any(|(name, _)| sylvia_base::pyyaml::data_key_eq(name, key))
+                            !properties.iter().any(|(name, _)| sylvia_base::yaml::data_key_eq(name, key))
                         })
                         .map(|(key, _)| key.clone())
                         .collect();
@@ -249,7 +249,7 @@ fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> Engine
                 for (name, child_value) in value_pairs {
                     let child = properties
                         .iter()
-                        .find(|(key, _)| sylvia_base::pyyaml::data_key_eq(key, name))
+                        .find(|(key, _)| sylvia_base::yaml::data_key_eq(key, name))
                         .map(|(_, child)| child);
                     if let Some(child @ Data::Dict(_)) = child {
                         errors.extend(validate_definition_value(
@@ -261,7 +261,7 @@ fn validate_definition_value(value: &Data, schema: &Data, label: &str) -> Engine
                 }
             }
         }
-    } else if expected_text == "array" && pydata::is_sequence(value) {
+    } else if expected_text == "array" && data_ops::is_sequence(value) {
         let items = match value {
             Data::List(items) | Data::Tuple(items) => items,
             _ => unreachable!(),
@@ -419,8 +419,7 @@ pub(super) fn validate_definition_lookups(
         for parameter in iterate(&parameters_value)? {
             if let Data::Dict(_) = parameter {
                 if let Some(name @ Data::Str(_)) = parameter.get_str("name").cloned() {
-                    match parameters.iter_mut().find(|(key, _)| sylvia_base::pyyaml::data_key_eq(key, &name))
-                    {
+                    match parameters.iter_mut().find(|(key, _)| sylvia_base::yaml::data_key_eq(key, &name)) {
                         Some((_, slot)) => *slot = parameter.clone(),
                         None => parameters.push((name, parameter.clone())),
                     }
@@ -470,7 +469,7 @@ pub(super) fn validate_definition_lookups(
             let selector_name = body.get_str("key").cloned().unwrap_or(Data::None);
             let selector = parameters
                 .iter()
-                .find(|(key, _)| sylvia_base::pyyaml::data_key_eq(key, &selector_name))
+                .find(|(key, _)| sylvia_base::yaml::data_key_eq(key, &selector_name))
                 .map(|(_, p)| p);
             let selector_ok = matches!(selector_name, Data::Str(_))
                 && selector.is_some_and(|selector| {

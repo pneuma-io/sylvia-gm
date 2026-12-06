@@ -8,7 +8,7 @@ use crate::endpoints::UrlError;
 use crate::model_facts::{claude_model_facts, openai_model_facts};
 use crate::reasoning::{native_name, secure_endpoint};
 use crate::types::{transport, ModelInfo, SpeedOption};
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{CodedError, Json, JsonMap};
 
 /// `STANDARD_SPEED`: the owner-protocol word for "send no speed setting"; never a provider value.
@@ -72,8 +72,8 @@ pub enum AdvertisedTiers<'a> {
 
 impl<'a> AdvertisedTiers<'a> {
     /// A configuration value as `speed_options` sees it (`None` for a missing key).
-    pub fn from_data(value: Option<&'a sylvia_base::pyyaml::Data>) -> Self {
-        use sylvia_base::pyyaml::Data;
+    pub fn from_data(value: Option<&'a sylvia_base::yaml::Data>) -> Self {
+        use sylvia_base::yaml::Data;
         match value {
             None | Some(Data::None) => Self::Missing,
             Some(Data::List(items) | Data::Tuple(items)) => Self::List(
@@ -107,13 +107,13 @@ pub fn speed_options(values: &AdvertisedTiers<'_>) -> Result<Option<Vec<SpeedOpt
     for item in items {
         let Some(tier) = item else { return Err("Speed tiers must be advertised options".into()) };
         let valid_id = tier.id.filter(|id| native_name(id) && *id != STANDARD_SPEED);
-        let valid_name = tier.name.filter(|name| !pystr::strip(name).is_empty() && pystr::len(name) <= 40);
-        let valid_description = tier.description.filter(|text| pystr::len(text) <= 200);
+        let valid_name = tier.name.filter(|name| !text::strip(name).is_empty() && text::len(name) <= 40);
+        let valid_description = tier.description.filter(|text| text::len(text) <= 200);
         let (Some(id), Some(name), Some(description)) = (valid_id, valid_name, valid_description) else {
             return Err("Speed tiers must name a native setting and a short label".into());
         };
         if !options.iter().any(|existing| existing.id == id) {
-            options.push(option(id, pystr::strip(name), pystr::strip(description)));
+            options.push(option(id, text::strip(name), text::strip(description)));
         }
     }
     Ok(Some(options))

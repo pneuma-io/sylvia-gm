@@ -35,8 +35,8 @@ pub enum Advertised<'a> {
 
 impl<'a> Advertised<'a> {
     /// A configuration value as `reasoning_values` sees it (`None` for a missing key).
-    pub fn from_data(value: Option<&'a sylvia_base::pyyaml::Data>) -> Self {
-        use sylvia_base::pyyaml::Data;
+    pub fn from_data(value: Option<&'a sylvia_base::yaml::Data>) -> Self {
+        use sylvia_base::yaml::Data;
         match value {
             None | Some(Data::None) => Self::Missing,
             Some(Data::List(items) | Data::Tuple(items)) => {
@@ -48,9 +48,9 @@ impl<'a> Advertised<'a> {
 }
 
 /// The `suggested` argument from a configuration value: `None` for a missing key or `None`.
-pub fn suggested_from_data(value: Option<&sylvia_base::pyyaml::Data>) -> Option<Option<&str>> {
+pub fn suggested_from_data(value: Option<&sylvia_base::yaml::Data>) -> Option<Option<&str>> {
     match value {
-        None | Some(sylvia_base::pyyaml::Data::None) => None,
+        None | Some(sylvia_base::yaml::Data::None) => None,
         Some(value) => Some(value.as_str()),
     }
 }
@@ -183,7 +183,7 @@ pub fn configure_reasoning(model: ModelInfo, base_url: &str) -> Result<ModelInfo
         || (host == Some("opencode.ai") && matches!(path, Some("/zen/go/v1" | "/zen/v1")));
     if minimax_endpoint
         && model.transport == transport::ANTHROPIC_MESSAGES
-        && sylvia_base::pystr::casefold(&wire_id) == "minimax-m3"
+        && sylvia_base::text::casefold(&wire_id) == "minimax-m3"
     {
         model.supported_reasoning_efforts = efforts(&["disabled", "adaptive"]);
         model.default_reasoning_effort = Some("disabled".into());

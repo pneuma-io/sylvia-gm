@@ -12,7 +12,7 @@ use crate::json_text::load_payload;
 use crate::rows::{named_rows, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::Connection;
-use sylvia_base::pyjson::{dumps, Dump};
+use sylvia_base::json::{dumps, Dump};
 use sylvia_base::{hash::sha256_hex, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionReceipt, ActionStatus, AwaitingChoiceReceipt, LifecycleState, MechanicsChoiceAnswer,

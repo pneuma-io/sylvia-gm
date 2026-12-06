@@ -12,7 +12,7 @@
 use crate::player_actions::{parse_player_controls, PlayerControls};
 use crate::result_card_admission::{validate_activity_label, validate_result_card_declaration};
 use std::collections::HashSet;
-use sylvia_base::pyyaml::{self, Constructor, Data, Hooks, Loader, NodeId, NodeKind, Value, YamlError};
+use sylvia_base::yaml::{self, Constructor, Data, Hooks, Loader, NodeId, NodeKind, Value, YamlError};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::RulesetDiagnostic;
@@ -20,9 +20,9 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 use sylvia_engine::ruleset::authoring_shape::runtime_authoring_shape_errors;
+use sylvia_engine::ruleset::data_ops::{declared, str_is_alnum};
 use sylvia_engine::ruleset::model::{check_ruleset_file, ModelRefusal};
 use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarations_with, ResolveError};
-use sylvia_engine::ruleset::pydata::{declared, str_is_alnum};
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
 use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_data};
 use sylvia_engine::{EngineError, ErrorKind};
@@ -147,7 +147,7 @@ fn load_yaml(runtime_bytes: &[u8], authoring: bool) -> Outcome<Data> {
         flatten_mapping: if authoring { Some(unique_keys_flatten) } else { None },
         ..Hooks::default()
     };
-    let loaded = match pyyaml::load(text, Loader::C, hooks) {
+    let loaded = match yaml::load(text, Loader::C, hooks) {
         Ok(loaded) => loaded,
         Err(YamlError::Python { class: "YamlShapeError", message }) => return reject(message),
         Err(error) if error.is_yaml_error() => return reject(INVALID),
@@ -218,7 +218,7 @@ fn json_of(value: &Data) -> Json {
 /// What `for effect in effects` followed by `"name" in effect` and `effect.get(...)` raises for
 /// an item that is not a mapping (`steps` the shared schema did not constrain).
 fn non_mapping_effect(item: &Data, handler: &str) -> EngineError {
-    let type_name = sylvia_engine::ruleset::pydata::type_name(item);
+    let type_name = sylvia_engine::ruleset::data_ops::type_name(item);
     match item {
         Data::Str(text) if text.contains(handler) => {
             EngineError::type_error("string indices must be integers, not 'str'")
@@ -243,7 +243,7 @@ fn effect_items(effects: &Data) -> Result<Vec<Data>, EngineError> {
         Data::None => Ok(Vec::new()),
         other => Err(EngineError::type_error(format!(
             "'{}' object is not iterable",
-            sylvia_engine::ruleset::pydata::type_name(other)
+            sylvia_engine::ruleset::data_ops::type_name(other)
         ))),
     }
 }
@@ -388,7 +388,7 @@ fn validate_static_call_graph(runtime: &RuntimeTables) -> Outcome<()> {
     }
     for (index, targets) in &graph {
         if let Some(unknown) = targets.iter().find(|target| !known(target)) {
-            let source = sylvia_engine::ruleset::pydata::to_str(&runtime.tools[*index].0);
+            let source = sylvia_engine::ruleset::data_ops::to_str(&runtime.tools[*index].0);
             return reject(format!(
                 "Package runtime static call from '{source}' references unknown tool '{unknown}'"
             ));
@@ -407,7 +407,7 @@ fn validate_static_call_graph(runtime: &RuntimeTables) -> Outcome<()> {
         visited: &mut HashSet<usize>,
     ) -> Outcome<()> {
         if visiting.contains(&node) {
-            let name = sylvia_engine::ruleset::pydata::to_str(&runtime.tools[node].0);
+            let name = sylvia_engine::ruleset::data_ops::to_str(&runtime.tools[node].0);
             return reject(format!("Package runtime static call cycle includes '{name}'"));
         }
         if visited.contains(&node) {
@@ -441,7 +441,7 @@ fn listed(value: &Data) -> Outcome<Json> {
         other => {
             return Err(EngineError::type_error(format!(
                 "'{}' object is not iterable",
-                sylvia_engine::ruleset::pydata::type_name(other)
+                sylvia_engine::ruleset::data_ops::type_name(other)
             ))
             .into())
         }
@@ -707,7 +707,7 @@ pub fn validate_package_runtime(
         }
         let tool = tool.expect("agreeing tools exist");
         let Data::Dict(_) = &tool.metadata else {
-            let type_name = sylvia_engine::ruleset::pydata::type_name(&tool.metadata);
+            let type_name = sylvia_engine::ruleset::data_ops::type_name(&tool.metadata);
             return Err(PackageRuntimeFailure::Uncaught {
                 class: "AttributeError",
                 message: format!("'{type_name}' object has no attribute 'get'"),
@@ -1049,7 +1049,7 @@ pub fn ruleset_test_runtime_facts(
         let Some(tool) = runtime.tool(name) else {
             return Err(PackageRuntimeFailure::Uncaught {
                 class: "KeyError",
-                message: sylvia_base::pystr::repr(name),
+                message: sylvia_base::text::repr(name),
             });
         };
         if declared(&tool.pre_conditions) {
@@ -1114,7 +1114,7 @@ fn tool_metadata(tool: &ToolDef) -> Outcome<JsonMap> {
             class: "AttributeError",
             message: format!(
                 "'{}' object has no attribute 'get'",
-                sylvia_engine::ruleset::pydata::type_name(&tool.metadata)
+                sylvia_engine::ruleset::data_ops::type_name(&tool.metadata)
             ),
         }),
     }
@@ -1143,7 +1143,7 @@ pub fn package_tool_description(
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     let tool = validate_runtime_declaration(&runtime, declaration)?;
     let text = sylvia_domain::json_read::python_text(&json_of(&tool.description));
-    Ok(sylvia_base::pystr::strip(&text).to_owned())
+    Ok(sylvia_base::text::strip(&text).to_owned())
 }
 
 /// `package_tool_model_behavior(...)`: the Ruleset-authored model behavior and its state
@@ -1206,7 +1206,7 @@ pub fn package_tool_decision_title(
     };
     Ok(match title {
         Some(Json::String(title)) if (1..=256).contains(&title.chars().count()) => {
-            sylvia_base::pystr::strip(title).to_owned()
+            sylvia_base::text::strip(title).to_owned()
         }
         _ => String::new(),
     })

@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::weburl::{http_asset_reference, AssetRefusal};
-use sylvia_base::{pybase64, pystr, Json, JsonMap};
+use sylvia_base::{b64, text, Json, JsonMap};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 
@@ -170,7 +170,7 @@ fn png_json(source: &[u8]) -> DomainResult<(Json, bool)> {
                 if encoded.len() > 350_000 {
                     return Err(value_error("Embedded card JSON exceeds 256 KiB"));
                 }
-                let decoded = pybase64::a2b_base64(encoded, true)
+                let decoded = b64::a2b_base64(encoded, true)
                     .map_err(|_| value_error("Card metadata must be strict base64 UTF-8 JSON"))?;
                 found.push((keyword, decoded));
             }
@@ -200,7 +200,7 @@ fn png_json(source: &[u8]) -> DomainResult<(Json, bool)> {
 
 /// `_asset_uri(uri)`: an inert reference for one card asset.
 fn asset_uri(uri: &str) -> DomainResult<String> {
-    if pystr::len(uri) > 4096 || uri.contains('\0') || uri.chars().any(pystr::is_space) {
+    if text::len(uri) > 4096 || uri.contains('\0') || uri.chars().any(text::is_space) {
         return Err(value_error("Invalid asset reference; maximum URI length is 4096"));
     }
     if uri.starts_with("http://") || uri.starts_with("https://") {
@@ -314,8 +314,8 @@ pub fn preview_character_card(source: &[u8]) -> DomainResult<CardPreview> {
     }
     let text = |key: &str| data[key].as_str().expect("checked").to_owned();
     let name = text("name");
-    let stripped = pystr::strip(&name).to_owned();
-    if stripped.is_empty() || pystr::len(&stripped) > 160 {
+    let stripped = text::strip(&name).to_owned();
+    if stripped.is_empty() || text::len(&stripped) > 160 {
         return Err(value_error("Card name must contain text and fit the native 160-character name limit"));
     }
     if version > 1 {

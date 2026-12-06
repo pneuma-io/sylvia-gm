@@ -5,7 +5,7 @@ use super::schema::{PathPart, SchemaError, SchemaPart, TypeChecker, Validator};
 use crate::error::{DomainError, RulesetDiagnostic};
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use sylvia_base::{pystr, Json};
+use sylvia_base::{text, Json};
 
 /// `ContentShapeError`: public field-level corrections without submitted values.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,7 +222,7 @@ pub fn shape_diagnostics<'a>(
                     format!(
                         "Use {bound} {} characters; this field has {} characters.",
                         error.validator_value,
-                        pystr::len(text)
+                        text::len(text)
                     ),
                 )
             }

@@ -8,7 +8,7 @@
 use serde_json::{json, Value as J};
 use std::collections::HashMap;
 use sylvia_base::json::float_repr;
-use sylvia_base::pyyaml::{
+use sylvia_base::yaml::{
     self, Date, DateTime, Hooks, Loaded, Loader, Mark, NodeId, NodeKind, Object, ObjectId, Value, YamlError,
 };
 
@@ -78,7 +78,7 @@ fn value_record(loaded: &Loaded, value: &Value, ids: &mut HashMap<ObjectId, usiz
 }
 /// `json.dumps(record)` with its default separators, the sort key the generator used for sets.
 fn python_json_dumps(record: &J) -> String {
-    sylvia_base::pyjson::dumps(record, sylvia_base::pyjson::Dump::DEFAULT)
+    sylvia_base::json::dumps(record, sylvia_base::json::Dump::DEFAULT)
 }
 fn error_record(error: &YamlError) -> J {
     let mut record = json!({
@@ -216,7 +216,7 @@ fn value_record_root(loaded: &Loaded) -> J {
     }
 }
 /// `_UniqueRuntimeLoader.flatten_mapping` (CSafeLoader): every authored key is unique text.
-fn unique_keys_flatten(constructor: &mut pyyaml::Constructor, node: NodeId) -> Result<(), YamlError> {
+fn unique_keys_flatten(constructor: &mut yaml::Constructor, node: NodeId) -> Result<(), YamlError> {
     if !constructor.flagged.contains(&node) {
         let NodeKind::Mapping(pairs) = constructor.graph.node(node).kind.clone() else {
             unreachable!("called on mappings")
@@ -239,14 +239,14 @@ fn unique_keys_flatten(constructor: &mut pyyaml::Constructor, node: NodeId) -> R
 }
 /// `_SourceLoader.construct_mapping` (SafeLoader): unique text field names, from the pairs.
 fn text_keys_mapping(
-    constructor: &mut pyyaml::Constructor,
+    constructor: &mut yaml::Constructor,
     node: NodeId,
     deep: bool,
 ) -> Result<Vec<(Value, Value)>, YamlError> {
     constructor.flatten_mapping(node)?;
     let mut result: Vec<(Value, Value)> = Vec::new();
     for (key, value) in constructor.construct_pairs(node, deep)? {
-        let duplicate = result.iter().any(|(existing, _)| pyyaml::key_eq(existing, &key));
+        let duplicate = result.iter().any(|(existing, _)| yaml::key_eq(existing, &key));
         if !matches!(key, Value::Str(_)) || duplicate {
             return Err(python_error("ValueError", "Ruleset source requires unique text field names"));
         }
@@ -256,7 +256,7 @@ fn text_keys_mapping(
 }
 /// A bounded `construct_document`: count the distinct nodes before constructing.
 fn node_count_document(
-    constructor: &mut pyyaml::Constructor,
+    constructor: &mut yaml::Constructor,
     root: NodeId,
 ) -> Result<Option<Value>, YamlError> {
     let (mut stack, mut seen) = (vec![root], std::collections::HashSet::new());
@@ -316,7 +316,7 @@ fn safe_dump_writes_what_0_4_1_wrote() {
         let root = value_from_record(&dump["value"], &mut objects, &mut HashMap::new());
         let loaded = Loaded { root: Some(root), objects };
         let expected = dump["text"].as_str().expect("every vector dump succeeded");
-        match pyyaml::safe_dump(&loaded) {
+        match yaml::safe_dump(&loaded) {
             Ok(text) if text == expected => {}
             other => {
                 failures.push(format!("{}\n  expected {expected:?}\n  got      {other:?}", dump["value"]))
@@ -349,16 +349,16 @@ fn files_0_4_1_wrote_load_back_and_round_trip() {
             continue;
         }
         if holds_refused_type(&dump["value"]) {
-            let error = pyyaml::load(text, Loader::Pure, Hooks::default()).expect_err(text);
+            let error = yaml::load(text, Loader::Pure, Hooks::default()).expect_err(text);
             assert_eq!(error.class_name(), "ConstructorError", "{text:?}");
             assert!(error.to_string().contains("quote the value to keep it as text"), "{error}");
             refused += 1;
         }
-        let first = pyyaml::safe_load(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
+        let first = yaml::safe_load(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
         if value_record_root(&first) != dump["value"] {
             differently.push(text);
         }
-        let again = pyyaml::safe_load(&pyyaml::safe_dump(&first).unwrap()).unwrap();
+        let again = yaml::safe_load(&yaml::safe_dump(&first).unwrap()).unwrap();
         assert_eq!(value_record_root(&first), value_record_root(&again), "{text:?}");
         loaded_count += 1;
     }
@@ -390,11 +390,11 @@ fn loader_hooks_keep_their_outcomes() {
                 .iter()
                 .any(|tag| text.contains(tag));
             if refused_tag || expected.get("value").is_some_and(holds_refused_type) {
-                let error = pyyaml::load(text, *loader, *hooks).expect_err(text);
+                let error = yaml::load(text, *loader, *hooks).expect_err(text);
                 assert_eq!(error.class_name(), "ConstructorError", "{name} {text:?}");
                 continue;
             }
-            match pyyaml::load(text, *loader, *hooks) {
+            match yaml::load(text, *loader, *hooks) {
                 Ok(loaded) => {
                     assert_eq!(json!({"value": value_record_root(&loaded)}), *expected, "{name} {text:?}")
                 }
@@ -421,13 +421,13 @@ fn a_date_reached_twice_is_written_in_full() {
     let objects =
         vec![Object::Dict(vec![(Value::Str("a".into()), date.clone()), (Value::Str("b".into()), date)])];
     let loaded = Loaded { root: Some(Value::Dict(ObjectId(0))), objects };
-    assert_eq!(pyyaml::safe_dump(&loaded).unwrap(), "a: 2026-01-01\nb: 2026-01-01\n");
+    assert_eq!(yaml::safe_dump(&loaded).unwrap(), "a: 2026-01-01\nb: 2026-01-01\n");
 }
 
 /// Marks name the stream they were read from.
 #[test]
 fn marks_name_their_stream() {
-    let error = pyyaml::load_named("a: [1\n", "<byte string>", Loader::C, Hooks::default()).unwrap_err();
+    let error = yaml::load_named("a: [1\n", "<byte string>", Loader::C, Hooks::default()).unwrap_err();
     assert!(error.to_string().contains("in \"<byte string>\", line 1"), "{error}");
 }
 
@@ -436,7 +436,7 @@ fn marks_name_their_stream() {
 fn errors_graphs_and_values_are_send_and_sync() {
     fn send_sync<T: Send + Sync>() {}
     send_sync::<YamlError>();
-    send_sync::<pyyaml::Composed>();
+    send_sync::<yaml::Composed>();
     send_sync::<Loaded>();
 }
 
@@ -446,16 +446,16 @@ fn errors_graphs_and_values_are_send_and_sync() {
 fn lone_surrogates_and_wide_integers_are_refused() {
     for loader in [Loader::Pure, Loader::C] {
         // libyaml's scanner refuses the escape itself.
-        let surrogate = pyyaml::load(r#"a: "\uD800""#, loader, Hooks::default()).unwrap_err();
+        let surrogate = yaml::load(r#"a: "\uD800""#, loader, Hooks::default()).unwrap_err();
         assert_eq!(surrogate.class_name(), "ScannerError", "{surrogate}");
         assert!(surrogate.to_string().contains("found invalid Unicode character escape code"), "{surrogate}");
         for text in
             ["a: 9223372036854775808\n", "a: -9223372036854775809\n", "a: !!int 99999999999999999999\n"]
         {
-            let wide = pyyaml::load(text, loader, Hooks::default()).unwrap_err();
-            assert_eq!(wide.to_string(), sylvia_base::pystr::INT_RANGE_MESSAGE, "{text:?}");
+            let wide = yaml::load(text, loader, Hooks::default()).unwrap_err();
+            assert_eq!(wide.to_string(), sylvia_base::text::INT_RANGE_MESSAGE, "{text:?}");
         }
-        let edge = pyyaml::load("a: -9223372036854775808\n", loader, Hooks::default()).unwrap();
+        let edge = yaml::load("a: -9223372036854775808\n", loader, Hooks::default()).unwrap();
         assert_eq!(edge.to_json().unwrap(), json!({"a": i64::MIN}));
     }
 }

@@ -24,8 +24,8 @@ pub mod wire;
 
 use serde_json::Value as Json;
 use std::sync::OnceLock;
-use sylvia_base::pyjson;
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::json;
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::json_read::is_true;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::model_facts::claude_model_facts;
@@ -165,7 +165,7 @@ fn provider_deferred_route(route: &str) -> Option<fn(&str) -> bool> {
 /// unset, as `context_mode_setting` reads one.
 fn tool_list_value(environment: &Environment) -> String {
     let value = environment.get(TOOL_LIST_ENV).and_then(Result::ok).unwrap_or("");
-    pystr::casefold(pystr::strip(value))
+    text::casefold(text::strip(value))
 }
 
 /// `tool_list_setting(environ, transport=..., provider_key=...)`: `SYLVIA_GM_TOOL_LIST` when it
@@ -234,7 +234,7 @@ pub fn deferred_tool_list(
 
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
-    TEXTS.get_or_init(|| match pyjson::loads(include_str!("ledger_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(include_str!("ledger_texts.json")) {
         Ok(Json::Object(map)) => map,
         _ => panic!("ledger_texts.json is an exported JSON object"),
     })
@@ -260,7 +260,7 @@ pub fn seal_prefix(seal: &str) -> String {
 /// `ledger_contract(seal)`: the fixed instruction block that replaces the data and
 /// player-message guidance.
 pub fn ledger_contract(seal: &str) -> String {
-    let token = pystr::strip(&seal_prefix(seal)).to_owned();
+    let token = text::strip(&seal_prefix(seal)).to_owned();
     format!("{}{token}{}", text("ledger_contract_prefix"), text("ledger_contract_suffix"))
 }
 

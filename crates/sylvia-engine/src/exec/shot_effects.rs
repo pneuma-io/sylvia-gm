@@ -6,7 +6,7 @@
 //! `KeyError`), so every failure here is `None`. It sits beside the bridge, below the
 //! application layer, for that reason.
 
-use crate::pymath::hypot;
+use crate::float_math::hypot;
 use crate::spatial::admit_spatial_scene;
 use crate::spatial::player_known::player_known_spatial_scene;
 use std::collections::HashSet;

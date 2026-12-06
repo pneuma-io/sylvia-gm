@@ -82,7 +82,7 @@ fn object(pairs: &[(&str, Json)]) -> Json {
 
 /// `json.loads(text)`, or `None` for Python's `JSONDecodeError` and `TypeError`.
 fn loads(text: &str) -> Option<Json> {
-    sylvia_base::pyjson::loads(text).ok()
+    sylvia_base::json::loads(text).ok()
 }
 
 /// `"\n\n".join(m.get("content", "") for m in system_messages).strip()`.
@@ -101,7 +101,7 @@ fn legacy_system(system: &[&Json]) -> AnthropicResult<String> {
             }
         }
     }
-    Ok(sylvia_base::pystr::strip(&parts.join("\n\n")).to_owned())
+    Ok(sylvia_base::text::strip(&parts.join("\n\n")).to_owned())
 }
 
 /// `AnthropicMessagesTransport.format_request(model_id, messages, tools, stream, **kwargs)`.
@@ -214,7 +214,7 @@ pub fn format_request(
         for message in &system_messages {
             match get(message, "content") {
                 Some(Json::Array(content)) => blocks.extend(content.iter().cloned()),
-                Some(Json::String(text)) if !sylvia_base::pystr::strip(text).is_empty() => {
+                Some(Json::String(text)) if !sylvia_base::text::strip(text).is_empty() => {
                     blocks.push(object(&[
                         ("type", Json::String("text".into())),
                         ("text", Json::String(text.clone())),
@@ -319,7 +319,7 @@ pub fn format_request(
         let current = headers.get("anthropic-beta").map_or_else(String::new, json_text);
         let mut betas: Vec<String> = current
             .split(',')
-            .map(|beta| sylvia_base::pystr::strip(beta).to_owned())
+            .map(|beta| sylvia_base::text::strip(beta).to_owned())
             .filter(|beta| !beta.is_empty())
             .collect();
         if !betas.iter().any(|beta| beta == TOOL_CHANGES_BETA) {
@@ -432,7 +432,7 @@ pub fn rejects_replayed_thinking(error: &ProviderError) -> bool {
     if !error.is(ErrorKind::InvalidRequest) {
         return false;
     }
-    let text = sylvia_base::pystr::casefold(&error.message);
+    let text = sylvia_base::text::casefold(&error.message);
     text.contains("signature")
         && text.contains("thinking")
         && (text.contains("invalid") || text.contains("different") || text.contains("does not match"))
@@ -595,7 +595,7 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
             text_parts.push(block.attr_or("text", &EMPTY));
         } else if is_str(kind, "tool_use") {
             let arguments = match block.attr("input") {
-                Some(input) => sylvia_base::pyjson::dumps(input.value, sylvia_base::pyjson::Dump::DEFAULT),
+                Some(input) => sylvia_base::json::dumps(input.value, sylvia_base::json::Dump::DEFAULT),
                 None => "{}".to_owned(),
             };
             tool_calls.push(ToolCall {
@@ -733,7 +733,7 @@ fn parse_stream_chunk(event: &Node) -> AnthropicResult<Option<ProviderStreamChun
             if is_str(block_type, "tool_use") {
                 let input = block.attr("input").map_or(&NONE, |input| input.value);
                 let arguments = if is_set(Some(input)) {
-                    sylvia_base::pyjson::dumps(input, sylvia_base::pyjson::Dump::WIRE.sorted(true))
+                    sylvia_base::json::dumps(input, sylvia_base::json::Dump::WIRE.sorted(true))
                 } else {
                     String::new()
                 };
@@ -879,7 +879,7 @@ impl StreamContent {
                     if fragments.is_empty() {
                         continue;
                     }
-                    let parsed = sylvia_base::pyjson::loads(fragments).ok();
+                    let parsed = sylvia_base::json::loads(fragments).ok();
                     let block = self.blocks.iter_mut().find(|(existing, _)| existing == key);
                     match (parsed, block) {
                         (Some(input), Some((_, block))) => {
@@ -1036,7 +1036,7 @@ enum SdkEvent {
 
 /// `AsyncStream.__stream__` for one event. Data that is not JSON raises `JSONDecodeError`.
 fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Malformed> {
-    let loads = |data: &str| sylvia_base::pyjson::loads(data).map_err(|error| Malformed(error.message));
+    let loads = |data: &str| sylvia_base::json::loads(data).map_err(|error| Malformed(error.message));
     let Some(name) = event.event.as_deref() else { return Ok(SdkEvent::Skip) };
     if name == "completion" {
         return Ok(SdkEvent::Event(loads(&event.data)?));
@@ -1051,7 +1051,7 @@ fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Malformed
         return Ok(SdkEvent::Event(data));
     }
     if name == "error" {
-        let message = match sylvia_base::pyjson::loads(&event.data) {
+        let message = match sylvia_base::json::loads(&event.data) {
             Ok(body) => json_text(&body),
             Err(_) if !event.data.is_empty() => event.data.clone(),
             Err(_) => format!("Error code: {status}"),
@@ -1218,8 +1218,8 @@ impl AnthropicEnvironment {
         let mut headers = Vec::new();
         for line in self.custom_headers.as_deref().unwrap_or("").split('\n') {
             if let Some(colon) = line.find(':') {
-                let name = sylvia_base::pystr::strip(&line[..colon]);
-                let value = sylvia_base::pystr::strip(&line[colon + 1..]);
+                let name = sylvia_base::text::strip(&line[..colon]);
+                let value = sylvia_base::text::strip(&line[colon + 1..]);
                 set_header(&mut headers, name, value.to_owned());
             }
         }
@@ -1549,10 +1549,7 @@ impl AnthropicProvider {
             Err(_) => {
                 return Err(CallFailure::Provider(ProviderError::new(
                     ErrorKind::Timeout,
-                    format!(
-                        "Anthropic request timed out after {}s",
-                        sylvia_base::pyjson::float_repr(timeout)
-                    ),
+                    format!("Anthropic request timed out after {}s", sylvia_base::json::float_repr(timeout)),
                 )))
             }
             Ok(result) => result?,
@@ -1685,7 +1682,7 @@ impl<'a> StreamRun<'a> {
             ErrorKind::Timeout,
             format!(
                 "Anthropic stream timed out after {}s",
-                sylvia_base::pyjson::float_repr(self.request.timeout)
+                sylvia_base::json::float_repr(self.request.timeout)
             ),
         )
     }

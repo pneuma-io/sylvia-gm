@@ -28,12 +28,12 @@ pub mod tools;
 pub mod turn;
 
 use std::sync::OnceLock;
-use sylvia_base::{pyjson, CodedError, Json};
+use sylvia_base::{json, CodedError, Json};
 
 /// `builder_texts.json`, read once.
 pub(crate) fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
-    TEXTS.get_or_init(|| match pyjson::loads(include_str!("builder_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(include_str!("builder_texts.json")) {
         Ok(texts) => texts,
         Err(error) => panic!("builder_texts.json is exported JSON: {}", error.message),
     })

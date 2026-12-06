@@ -1,16 +1,16 @@
 //! Compare sylvia_domain::yaml_bounds with the frozen Python's `validate_yaml_graph`, on graphs
-//! composed by `sylvia_base::pyyaml` with both loaders, and through a `construct_document` hook.
+//! composed by `sylvia_base::yaml` with both loaders, and through a `construct_document` hook.
 //!
 //! Regenerate with `tests/vectors/generate_yaml_bounds_vectors.py` (needs the snapshot's Python).
 
 use serde_json::json;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::pyyaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::yaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
 use sylvia_base::Json;
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/yaml_bounds_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/yaml_bounds_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn limits(spec: &Json) -> YamlGraphLimits {
@@ -23,7 +23,7 @@ fn limits(spec: &Json) -> YamlGraphLimits {
 }
 
 fn check(text: &str, loader: Loader, limits: YamlGraphLimits) -> Json {
-    let composed = match pyyaml::compose(text, loader) {
+    let composed = match yaml::compose(text, loader) {
         Ok(composed) => composed,
         Err(error) => return json!(["compose", error.class_name()]),
     };
@@ -49,9 +49,9 @@ fn bounded(constructor: &mut Constructor, root: NodeId) -> Result<Option<Value>,
 
 fn load(text: &str) -> Json {
     let hooks = Hooks { construct_document: Some(bounded), ..Hooks::default() };
-    match pyyaml::load(text, Loader::C, hooks) {
+    match yaml::load(text, Loader::C, hooks) {
         Ok(loaded) => match loaded.to_json() {
-            Ok(value) => json!(["ok", pyjson::dumps(&value, Dump::DEFAULT)]),
+            Ok(value) => json!(["ok", json::dumps(&value, Dump::DEFAULT)]),
             Err(_) => json!(["not JSON"]),
         },
         Err(error @ YamlError::Python { .. }) => json!([error.class_name(), error.to_string()]),

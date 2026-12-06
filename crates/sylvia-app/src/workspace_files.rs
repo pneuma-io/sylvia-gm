@@ -49,7 +49,7 @@ pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
     // CPython's file open maps a Windows sharing or lock violation (another program holds the
     // file open) to `EACCES`: `PermissionError: [Errno 13] Permission denied`.
     if cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)) {
-        let name = sylvia_base::pystr::repr(&path.display().to_string());
+        let name = sylvia_base::text::repr(&path.display().to_string());
         return DomainError::uncaught("PermissionError", format!("[Errno 13] Permission denied: {name}"));
     }
     let (class, errno, text) = match error.kind() {
@@ -60,7 +60,7 @@ pub(crate) fn os_error(error: &std::io::Error, path: &Path) -> DomainError {
         std::io::ErrorKind::IsADirectory => ("IsADirectoryError", 21, "Is a directory".to_owned()),
         _ => ("OSError", error.raw_os_error().unwrap_or_default(), error.to_string()),
     };
-    let name = sylvia_base::pystr::repr(&path.display().to_string());
+    let name = sylvia_base::text::repr(&path.display().to_string());
     DomainError::uncaught(class, format!("[Errno {errno}] {text}: {name}"))
 }
 
@@ -79,7 +79,7 @@ fn mkdir_error(error: &std::io::Error, path: &Path) -> DomainError {
         let text = error.to_string();
         let text = text.strip_suffix(&format!(" (os error {code})")).unwrap_or(&text);
         let text = text.trim_end_matches('.');
-        let name = sylvia_base::pystr::repr(&path.display().to_string());
+        let name = sylvia_base::text::repr(&path.display().to_string());
         return DomainError::uncaught(class, format!("[WinError {code}] {text}: {name}"));
     }
     os_error(error, path)

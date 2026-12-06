@@ -66,7 +66,7 @@ pub fn list(value: &Json) -> DomainResult<&[Json]> {
 pub fn python_text(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
-        other => sylvia_base::pystr::repr_json(other),
+        other => sylvia_base::text::repr_json(other),
     }
 }
 

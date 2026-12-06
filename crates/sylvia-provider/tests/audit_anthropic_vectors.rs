@@ -12,7 +12,7 @@
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::sync::Arc;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::anthropic::{self, AnthropicEnvironment, AnthropicProvider};
 use sylvia_provider::http::{Piece, ScriptedReply, ScriptedTransport};
@@ -40,7 +40,7 @@ fn b64(text: &str) -> Vec<u8> {
 }
 
 fn dumps(value: &Json) -> String {
-    pyjson::dumps(value, Dump::DEFAULT)
+    json::dumps(value, Dump::DEFAULT)
 }
 
 #[test]

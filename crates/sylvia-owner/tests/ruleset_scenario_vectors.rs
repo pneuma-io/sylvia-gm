@@ -60,7 +60,7 @@ fn run_scenario_answers_as_python() {
         for case in cases {
             let name = case["name"].as_str().unwrap();
             let archive = archives[case["archive"].as_str().unwrap()].as_str().unwrap();
-            let archive = sylvia_base::pybase64::b64decode_validate(archive).unwrap();
+            let archive = sylvia_base::b64::b64decode_validate(archive).unwrap();
             let scenario: JsonMap = case["scenario"].as_object().unwrap().clone();
             let scratch = Scratch::new(name);
             let played = tokio::time::timeout(

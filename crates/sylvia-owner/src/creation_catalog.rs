@@ -22,7 +22,7 @@ use sylvia_app::character_profiles::character_profile_catalog;
 use sylvia_app::interview_content::ARCHIVED_RULESET_IDS;
 use sylvia_app::reusable_participants::{compatible_reusable_participants, ReusableParticipant};
 use sylvia_app::reusable_plans::reusable_campaign_plan_catalog;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_library::{campaign_setting_entries, CandidateStatus, PackageCandidate};
@@ -69,7 +69,7 @@ impl Number {
     fn parse(digits: &str) -> Self {
         let ascii: String = digits
             .chars()
-            .map(|c| pystr::decimal(c).and_then(|value| char::from_digit(value, 10)).unwrap_or('0'))
+            .map(|c| text::decimal(c).and_then(|value| char::from_digit(value, 10)).unwrap_or('0'))
             .collect();
         let trimmed = ascii.trim_start_matches('0');
         Self(if trimmed.is_empty() { "0".into() } else { trimmed.into() })
@@ -116,7 +116,7 @@ fn semantic(version: &str) -> Option<(Vec<&str>, Option<&str>)> {
     // Python's `\d` matches a decimal digit of any script (category Nd), as `int()` reads it; the
     // prerelease and build identifiers are ASCII.
     if parts.len() > 3
-        || parts.iter().any(|part| part.is_empty() || !part.chars().all(|c| pystr::decimal(c).is_some()))
+        || parts.iter().any(|part| part.is_empty() || !part.chars().all(|c| text::decimal(c).is_some()))
     {
         return None;
     }
@@ -126,7 +126,7 @@ fn semantic(version: &str) -> Option<(Vec<&str>, Option<&str>)> {
 /// `_package_version_priority(version)`: ordinary semantic versions in order, with a
 /// deterministic fallback for anything else.
 fn priority(version: &str) -> Priority {
-    let folded = pystr::casefold(version);
+    let folded = text::casefold(version);
     let Some((parts, prerelease)) = semantic(version) else {
         return Priority(
             0,
@@ -147,7 +147,7 @@ fn priority(version: &str) -> Priority {
                     if !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) {
                         (0, format!("{:0>20}", Number::parse(part).0))
                     } else {
-                        (1, pystr::casefold(part))
+                        (1, text::casefold(part))
                     }
                 })
                 .collect()

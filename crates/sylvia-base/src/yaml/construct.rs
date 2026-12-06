@@ -12,7 +12,7 @@
 use super::compose::{Node, NodeGraph, NodeId, NodeKind, STR_TAG};
 use super::error::{Mark, MarkedError, MarkedKind, YamlError};
 use super::value::{fresh_float, key_eq, Date, DateTime, Loaded, Object, ObjectId, Value, SHARED_NAN};
-use crate::pystr::{self, repr, IntParseError};
+use crate::text::{self, repr, IntParseError};
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -571,7 +571,7 @@ impl<'g> Constructor<'g> {
             return Ok(Value::Float(SHARED_NAN));
         }
         let float = |part: &str| {
-            pystr::parse_float(part).map_err(|error| YamlError::python("ValueError", error.to_string()))
+            text::parse_float(part).map_err(|error| YamlError::python("ValueError", error.to_string()))
         };
         if value.contains(':') {
             let mut digits = Vec::new();
@@ -616,7 +616,7 @@ impl<'g> Constructor<'g> {
                 mark,
             ));
         }
-        crate::pybase64::a2b_base64(text.as_bytes(), false).map(Value::Bytes).map_err(|reason| {
+        crate::b64::a2b_base64(text.as_bytes(), false).map(Value::Bytes).map_err(|reason| {
             constructor_error(None, None, format!("failed to decode base64 data: {reason}"), mark)
         })
     }
@@ -738,7 +738,7 @@ fn timestamp_regexp() -> &'static Regex {
 }
 
 fn int_refusal() -> YamlError {
-    YamlError::python("ValueError", pystr::INT_RANGE_MESSAGE)
+    YamlError::python("ValueError", text::INT_RANGE_MESSAGE)
 }
 
 /// `int(text, base)` as CPython parses a `str`: other scripts' decimal digits and whitespace
@@ -747,13 +747,13 @@ fn int_refusal() -> YamlError {
 /// the signed 64-bit range is refused (`differences.md` row 5), with room for `-2**63`.
 fn int_with_base(text: &str, base: u32) -> ConstructResult<i128> {
     if base == 10 {
-        return match pystr::parse_int(text) {
+        return match text::parse_int(text) {
             Ok(value) => Ok(i128::from(value)),
             // 2**63 itself, which only fits once the caller negates it.
             Err(IntParseError::OutOfRange { negative: false })
                 if text.starts_with(|c: char| c.is_ascii_digit()) =>
             {
-                match pystr::parse_int(&format!("-{text}")) {
+                match text::parse_int(&format!("-{text}")) {
                     Ok(value) => Ok(-i128::from(value)),
                     Err(_) => Err(int_refusal()),
                 }
@@ -765,7 +765,7 @@ fn int_with_base(text: &str, base: u32) -> ConstructResult<i128> {
     let invalid = || {
         YamlError::python(
             "ValueError",
-            format!("invalid literal for int() with base {base}: {}", pystr::repr_200(text)),
+            format!("invalid literal for int() with base {base}: {}", text::repr_200(text)),
         )
     };
     let ascii: String = text
@@ -773,9 +773,9 @@ fn int_with_base(text: &str, base: u32) -> ConstructResult<i128> {
         .map(|c| {
             if c.is_ascii() {
                 c
-            } else if pystr::is_space(c) {
+            } else if text::is_space(c) {
                 ' '
-            } else if let Some(value) = pystr::decimal(c) {
+            } else if let Some(value) = text::decimal(c) {
                 char::from_digit(value, 10).unwrap_or('?')
             } else {
                 '?'

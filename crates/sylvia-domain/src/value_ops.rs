@@ -1,17 +1,17 @@
-//! Python operators on the objects `json.loads` gives, where their meaning differs from Rust's.
+//! How Sylvia's parsers of untrusted records compare and probe JSON values, as 0.4.1 did.
 //!
-//! Parsers that run on untrusted records compare and probe values Python-style: `True == 1`,
-//! `1 == 1.0`, `x in a_str` is a substring test, `set(a_str)` is its characters, `set(a_list)`
-//! raises `TypeError` for a list holding a list or dict, and `.get` on a non-`dict` raises
-//! `AttributeError`. Where Python code catches those exceptions (or lets them escape as an
-//! internal error), the port must fail at the same point, so these helpers return
-//! [`PyFault`] instead of guessing.
+//! `true == 1` and `1 == 1.0`; `x in text` is a substring test; the set of a text is its
+//! characters, and the set of a list holding a list or object fails; `.get` on a value that is
+//! not an object fails. Where a parser recovers from one of those failures, or reports it as an
+//! internal error, it does so at the same point as 0.4.1, so these helpers return
+//! [`ValueFault`] instead of guessing. Each function is named after the Python operator it
+//! matches (`py_eq` is `==`, `py_in` is `in`), since the record formats were defined by it.
 
 use sylvia_base::Json;
 
 /// The exception a Python operator would raise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PyFault {
+pub enum ValueFault {
     /// `KeyError`.
     Key,
     /// `TypeError` (unhashable, not subscriptable, not iterable).
@@ -106,7 +106,7 @@ fn int_float(int: i128, float: f64) -> std::cmp::Ordering {
 
 /// `data.decode("utf-8")`: the text, or the `str(UnicodeDecodeError)` Python gives.
 pub fn py_utf8_decode(data: &[u8]) -> Result<String, String> {
-    sylvia_base::pystr::utf8_decode(data)
+    sylvia_base::text::utf8_decode(data)
 }
 
 /// `repr(data)` for Python `bytes`.
@@ -154,7 +154,7 @@ pub fn py_unhashable(value: &Json) -> crate::error::DomainError {
 pub fn py_str(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
-        other => sylvia_base::pystr::repr_json(other),
+        other => sylvia_base::text::repr_json(other),
     }
 }
 
@@ -192,7 +192,7 @@ pub fn py_item<'a>(value: &'a Json, key: &str) -> crate::error::DomainResult<&'a
     use crate::error::DomainError;
     match value {
         Json::Object(map) => {
-            map.get(key).ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::pystr::repr(key)))
+            map.get(key).ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::text::repr(key)))
         }
         Json::Array(_) => Err(DomainError::type_error("list indices must be integers or slices, not str")),
         Json::String(_) => Err(DomainError::type_error("string indices must be integers, not 'str'")),
@@ -272,17 +272,17 @@ pub fn py_hashable(value: &Json) -> bool {
 }
 
 /// The members of `set(value)`, de-duplicated with `==` (`True` and `1` are one member).
-pub fn py_set(value: &Json) -> Result<Vec<Json>, PyFault> {
+pub fn py_set(value: &Json) -> Result<Vec<Json>, ValueFault> {
     let members: Vec<Json> = match value {
         Json::Object(map) => map.keys().map(|key| Json::String(key.clone())).collect(),
         Json::Array(items) => {
             if !items.iter().all(py_hashable) {
-                return Err(PyFault::Type);
+                return Err(ValueFault::Type);
             }
             items.clone()
         }
         Json::String(text) => text.chars().map(|c| Json::String(c.to_string())).collect(),
-        _ => return Err(PyFault::Type),
+        _ => return Err(ValueFault::Type),
     };
     let mut unique: Vec<Json> = Vec::with_capacity(members.len());
     for member in members {
@@ -294,18 +294,18 @@ pub fn py_set(value: &Json) -> Result<Vec<Json>, PyFault> {
 }
 
 /// `set(value) == {names...}` for a set of strings.
-pub fn py_set_equals(value: &Json, names: &[&str]) -> Result<bool, PyFault> {
+pub fn py_set_equals(value: &Json, names: &[&str]) -> Result<bool, ValueFault> {
     let members = py_set(value)?;
     Ok(members.len() == names.len()
         && names.iter().all(|name| members.iter().any(|member| member.as_str() == Some(*name))))
 }
 
 /// `item in container`.
-pub fn py_in(item: &Json, container: &Json) -> Result<bool, PyFault> {
+pub fn py_in(item: &Json, container: &Json) -> Result<bool, ValueFault> {
     match container {
         Json::Object(map) => {
             if !py_hashable(item) {
-                return Err(PyFault::Type);
+                return Err(ValueFault::Type);
             }
             // Only a `str` can equal a key.
             Ok(item.as_str().is_some_and(|key| map.contains_key(key)))
@@ -313,25 +313,25 @@ pub fn py_in(item: &Json, container: &Json) -> Result<bool, PyFault> {
         Json::Array(items) => Ok(items.iter().any(|member| py_eq(member, item))),
         Json::String(text) => match item {
             Json::String(needle) => Ok(text.contains(needle.as_str())),
-            _ => Err(PyFault::Type),
+            _ => Err(ValueFault::Type),
         },
-        _ => Err(PyFault::Type),
+        _ => Err(ValueFault::Type),
     }
 }
 
 /// `value.get(key)`: `AttributeError` unless `value` is a `dict`.
-pub fn py_get<'a>(value: &'a Json, key: &str) -> Result<Option<&'a Json>, PyFault> {
+pub fn py_get<'a>(value: &'a Json, key: &str) -> Result<Option<&'a Json>, ValueFault> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
-        _ => Err(PyFault::Attribute),
+        _ => Err(ValueFault::Attribute),
     }
 }
 
 /// `value[key]` with a `str` key: `KeyError` for a `dict` without it, `TypeError` otherwise.
-pub fn py_index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, PyFault> {
+pub fn py_index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, ValueFault> {
     match value {
-        Json::Object(map) => map.get(key).ok_or(PyFault::Key),
-        _ => Err(PyFault::Type),
+        Json::Object(map) => map.get(key).ok_or(ValueFault::Key),
+        _ => Err(ValueFault::Type),
     }
 }
 
@@ -339,13 +339,13 @@ pub fn py_index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, PyFault> {
 ///
 /// A `list` takes an integer (or boolean) index, negative from the end. Subscripting text or
 /// a scalar is refused as a `TypeError`: no caller relies on indexing text.
-pub fn py_subscript<'a>(container: &'a Json, key: &Json) -> Result<&'a Json, PyFault> {
+pub fn py_subscript<'a>(container: &'a Json, key: &Json) -> Result<&'a Json, ValueFault> {
     match container {
         Json::Object(map) => {
             if !py_hashable(key) {
-                return Err(PyFault::Type);
+                return Err(ValueFault::Type);
             }
-            key.as_str().and_then(|name| map.get(name)).ok_or(PyFault::Key)
+            key.as_str().and_then(|name| map.get(name)).ok_or(ValueFault::Key)
         }
         Json::Array(items) => {
             let index = match key {
@@ -356,17 +356,17 @@ pub fn py_subscript<'a>(container: &'a Json, key: &Json) -> Result<&'a Json, PyF
                 Json::Number(number) if number.is_u64() => {
                     number.as_u64().map(i128::from).unwrap_or_default()
                 }
-                _ => return Err(PyFault::Type),
+                _ => return Err(ValueFault::Type),
             };
             let length = items.len() as i128;
             let position = if index < 0 { index + length } else { index };
             if (0..length).contains(&position) {
                 Ok(&items[position as usize])
             } else {
-                Err(PyFault::Index)
+                Err(ValueFault::Index)
             }
         }
-        _ => Err(PyFault::Type),
+        _ => Err(ValueFault::Type),
     }
 }
 
@@ -389,12 +389,12 @@ mod tests {
     #[test]
     fn membership_and_sets_follow_python() {
         assert_eq!(py_in(&json!("ab"), &json!("xaby")), Ok(true));
-        assert_eq!(py_in(&json!(1), &json!("x")), Err(PyFault::Type));
-        assert_eq!(py_in(&json!([1]), &json!({"a": 1})), Err(PyFault::Type));
+        assert_eq!(py_in(&json!(1), &json!("x")), Err(ValueFault::Type));
+        assert_eq!(py_in(&json!([1]), &json!({"a": 1})), Err(ValueFault::Type));
         assert_eq!(py_in(&json!(true), &json!([1])), Ok(true));
         assert_eq!(py_set_equals(&json!(["key", "namespace", "key"]), &["namespace", "key"]), Ok(true));
-        assert_eq!(py_set_equals(&json!([{}]), &["a"]), Err(PyFault::Type));
-        assert_eq!(py_set_equals(&json!(3), &["a"]), Err(PyFault::Type));
+        assert_eq!(py_set_equals(&json!([{}]), &["a"]), Err(ValueFault::Type));
+        assert_eq!(py_set_equals(&json!(3), &["a"]), Err(ValueFault::Type));
         assert_eq!(py_set(&json!([true, 1, 1.0])).unwrap().len(), 1);
         assert!(!py_truthy(&json!(0.0)) && py_truthy(&json!(" ")) && !py_truthy(&json!({})));
     }

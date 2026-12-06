@@ -7,7 +7,7 @@
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 use sylvia_domain::DomainResult;
 
@@ -15,7 +15,7 @@ mod shipped;
 use shipped::SHIPPED_0_4_1;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/content_catalog_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/content_catalog_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {
@@ -97,7 +97,7 @@ fn content_catalog_matches_python() {
             let plans = work.join(name).join("campaign-plans");
             std::fs::create_dir_all(&plans).unwrap();
             if !collection["catalogue"].is_null() {
-                let text = pyjson::dumps(&collection["catalogue"], Dump::DEFAULT);
+                let text = json::dumps(&collection["catalogue"], Dump::DEFAULT);
                 std::fs::write(plans.join("catalogue.json"), text).unwrap();
             }
             for plan in collection["plans"].as_array().unwrap() {

@@ -8,7 +8,7 @@
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageLock;
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -320,7 +320,7 @@ pub fn materialize_package_archive(
         let mut folded_paths: BTreeSet<String> = BTreeSet::new();
         for (path, data) in sorted {
             validate_portable_path(path)?;
-            if !folded_paths.insert(pystr::casefold(path)) {
+            if !folded_paths.insert(text::casefold(path)) {
                 return Err(value("Package payload files are invalid"));
             }
             payloads.push((path.clone(), data.clone()));

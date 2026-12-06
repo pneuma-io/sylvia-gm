@@ -5,7 +5,7 @@
 use super::rejected;
 use crate::working_context::durable_tool_result;
 use indexmap::IndexMap;
-use sylvia_base::{pyjson, CodedResult, Json, JsonMap};
+use sylvia_base::{json, CodedResult, Json, JsonMap};
 
 /// One original call: `name`, `arguments` and, when the response had one, `provider_response_id`.
 pub type CallDetails = IndexMap<String, JsonMap>;
@@ -61,7 +61,7 @@ pub fn builder_tool_evidence(message: &JsonMap, calls: &CallDetails) -> CodedRes
     };
     let raw = message.get("content").cloned().unwrap_or_else(|| Json::from(""));
     let result = match &raw {
-        Json::String(text) => pyjson::loads(text).unwrap_or_else(|_| {
+        Json::String(text) => json::loads(text).unwrap_or_else(|_| {
             let mut fallback = JsonMap::new();
             fallback.insert("text".into(), Json::from(text.as_str()));
             Json::Object(fallback)

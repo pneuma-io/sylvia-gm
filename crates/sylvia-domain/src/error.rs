@@ -180,7 +180,7 @@ pub enum DomainError {
 /// character is `c.isalnum()` (CPython's table) or `_`.
 pub fn named_inputs(reason: &str) -> Vec<String> {
     let chars: Vec<char> = reason.chars().collect();
-    let word = |c: char| sylvia_base::pystr::is_alnum(c) || c == '_';
+    let word = |c: char| sylvia_base::text::is_alnum(c) || c == '_';
     let starts = |at: usize, text: &str| {
         let wanted: Vec<char> = text.chars().collect();
         chars.get(at..at + wanted.len()) == Some(&wanted[..])
@@ -224,8 +224,8 @@ pub fn named_inputs(reason: &str) -> Vec<String> {
 /// `reason` is model-safe: nonempty, trimmed, at most 500 code points, no control characters.
 fn model_safe(reason: &str) -> bool {
     !reason.is_empty()
-        && reason == sylvia_base::pystr::strip(reason)
-        && sylvia_base::pystr::len(reason) <= 500
+        && reason == sylvia_base::text::strip(reason)
+        && sylvia_base::text::len(reason) <= 500
         && !reason.chars().any(|c| (c as u32) < 32)
 }
 

@@ -16,9 +16,9 @@
 //! count here is checked instead, and a result beyond `i64` is refused with
 //! `integer result exceeds the supported 64-bit range` (`differences.md` row 5).
 
-use crate::pyerror::{self, PyError, PyResult};
-use crate::pynum::{py_sum, PyNumber};
-use crate::pyrandom::PyRandom;
+use crate::dice_stream::DiceStream;
+use crate::error::{self, EngineError, EngineResult};
+use crate::json_sum::{sum_json, JsonNumber};
 use sylvia_base::{Json, JsonMap};
 
 /// `_MAX_SIDES`.
@@ -28,16 +28,16 @@ pub const MAX_COUNT: i64 = 1000;
 
 /// Something `_roll_rng()` can return: answers `randint(a, b)`.
 ///
-/// `PyRandom` is the ordinary stream. A test harness supplies scripted faces the way Python's
+/// `DiceStream` is the ordinary stream. A test harness supplies scripted faces the way Python's
 /// `ScenarioDice(random.Random)` overrides `randint`.
 pub trait RollSource {
     /// `rng.randint(a, b)`.
-    fn randint(&mut self, a: i128, b: i128) -> PyResult<i128>;
+    fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128>;
 }
 
-impl RollSource for PyRandom {
-    fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
-        PyRandom::randint(self, a, b)
+impl RollSource for DiceStream {
+    fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128> {
+        DiceStream::randint(self, a, b)
     }
 }
 
@@ -64,7 +64,7 @@ fn installed() -> Option<SharedSource> {
 }
 
 /// The installed source's `randint(a, b)`, or `None` when no source is installed.
-fn installed_randint(a: i128, b: i128) -> Option<PyResult<i128>> {
+fn installed_randint(a: i128, b: i128) -> Option<EngineResult<i128>> {
     let shared = installed()?;
     let mut source = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     source.as_mut().map(|source| source.randint(a, b))
@@ -152,10 +152,10 @@ pub fn install_roll_source(
 
 /// The dice streams of one thread of execution (Python's context variables plus `_rng`).
 pub struct Dice {
-    default: PyRandom,
+    default: DiceStream,
     current_seed: Option<i128>,
     /// `_tool_dice`: one frame per `seeded_rolls` in progress, innermost last.
-    tool_frames: Vec<Option<PyRandom>>,
+    tool_frames: Vec<Option<DiceStream>>,
     /// `_roll_source`: one per `use_roll_source` in progress, innermost last.
     sources: Vec<Box<dyn RollSource>>,
 }
@@ -179,11 +179,11 @@ impl Default for Dice {
 impl Dice {
     /// A fresh set of streams: the default one from OS entropy, as at module import.
     pub fn new() -> Self {
-        Self::with_default(PyRandom::from_entropy())
+        Self::with_default(DiceStream::from_entropy())
     }
 
     /// Streams whose default is the given generator (for tests and replays).
-    pub fn with_default(default: PyRandom) -> Self {
+    pub fn with_default(default: DiceStream) -> Self {
         Self { default, current_seed: None, tool_frames: Vec::new(), sources: Vec::new() }
     }
 
@@ -219,10 +219,10 @@ impl Dice {
     pub fn set_seed(&mut self, seed: i128) {
         match self.tool_frames.last_mut() {
             None => {
-                self.default = PyRandom::from_i128(seed);
+                self.default = DiceStream::from_i128(seed);
                 self.current_seed = Some(seed);
             }
-            Some(frame) => *frame = Some(PyRandom::from_i128(seed)),
+            Some(frame) => *frame = Some(DiceStream::from_i128(seed)),
         }
     }
 
@@ -234,17 +234,17 @@ impl Dice {
     /// `reseed()`: a new default stream from OS entropy.
     pub fn reseed(&mut self) {
         self.current_seed = None;
-        self.default = PyRandom::from_entropy();
+        self.default = DiceStream::from_entropy();
     }
 
     /// `_roll_rng().randint(a, b)`.
-    pub fn randint(&mut self, a: i64, b: i64) -> PyResult<i64> {
+    pub fn randint(&mut self, a: i64, b: i64) -> EngineResult<i64> {
         let value = self.randint_wide(i128::from(a), i128::from(b))?;
         Ok(i64::try_from(value).expect("randint result lies between its i64 bounds"))
     }
 
     /// `_roll_rng().randint(a, b)` for bounds beyond `i64` (a sum of large table weights).
-    pub fn randint_wide(&mut self, a: i128, b: i128) -> PyResult<i128> {
+    pub fn randint_wide(&mut self, a: i128, b: i128) -> EngineResult<i128> {
         let source: &mut dyn RollSource = if let Some(source) = self.sources.last_mut() {
             source.as_mut()
         } else if let Some(answer) = installed_randint(a, b) {
@@ -417,49 +417,49 @@ impl HungerPoolResult {
 }
 
 /// `_resolve_sides` for an `int`. (A `Die` is always in range; pass [`Die::sides`].)
-fn resolve_sides(sides: i64) -> PyResult<i64> {
+fn resolve_sides(sides: i64) -> EngineResult<i64> {
     if sides < 2 {
-        return Err(PyError::value("Die must have at least 2 sides"));
+        return Err(EngineError::value("Die must have at least 2 sides"));
     }
     if sides > MAX_SIDES {
-        return Err(PyError::value(format!("Die sides exceeds maximum ({MAX_SIDES})")));
+        return Err(EngineError::value(format!("Die sides exceeds maximum ({MAX_SIDES})")));
     }
     Ok(sides)
 }
 
 /// `_validate_count` for an `int`.
-fn validate_count(count: i64) -> PyResult<()> {
+fn validate_count(count: i64) -> EngineResult<()> {
     if count < 1 {
-        return Err(PyError::value("Must roll at least 1 die"));
+        return Err(EngineError::value("Must roll at least 1 die"));
     }
     if count > MAX_COUNT {
-        return Err(PyError::value(format!("Die count exceeds maximum ({MAX_COUNT})")));
+        return Err(EngineError::value(format!("Die count exceeds maximum ({MAX_COUNT})")));
     }
     Ok(())
 }
 
 impl Dice {
     /// `roll(sides, count, modifier)`.
-    pub fn roll(&mut self, sides: i64, count: i64, modifier: i64) -> PyResult<RollResult> {
+    pub fn roll(&mut self, sides: i64, count: i64, modifier: i64) -> EngineResult<RollResult> {
         let sides = resolve_sides(sides)?;
         validate_count(count)?;
-        let results = (0..count).map(|_| self.randint(1, sides)).collect::<PyResult<Vec<_>>>()?;
-        let total = pyerror::sum(&results)?;
+        let results = (0..count).map(|_| self.randint(1, sides)).collect::<EngineResult<Vec<_>>>()?;
+        let total = error::sum(&results)?;
         Ok(RollResult { sides, count, results, total, modifier })
     }
 
     /// `ndn(n, sides, modifier)`, which is `roll(sides, n, modifier)`.
-    pub fn ndn(&mut self, n: i64, sides: i64, modifier: i64) -> PyResult<RollResult> {
+    pub fn ndn(&mut self, n: i64, sides: i64, modifier: i64) -> EngineResult<RollResult> {
         self.roll(sides, n, modifier)
     }
 
     /// `d4`, `d6`, ... `d100`: `roll(die, 1, modifier)`.
-    pub fn die(&mut self, die: Die, modifier: i64) -> PyResult<RollResult> {
+    pub fn die(&mut self, die: Die, modifier: i64) -> EngineResult<RollResult> {
         self.roll(die.sides(), 1, modifier)
     }
 
     /// `advantage(modifier)`: 2d20, results high then low, total the higher.
-    pub fn advantage(&mut self, modifier: i64) -> PyResult<RollResult> {
+    pub fn advantage(&mut self, modifier: i64) -> EngineResult<RollResult> {
         let a = self.randint(1, 20)?;
         let b = self.randint(1, 20)?;
         let (higher, lower) = if a >= b { (a, b) } else { (b, a) };
@@ -467,7 +467,7 @@ impl Dice {
     }
 
     /// `disadvantage(modifier)`: 2d20, results low then high, total the lower.
-    pub fn disadvantage(&mut self, modifier: i64) -> PyResult<RollResult> {
+    pub fn disadvantage(&mut self, modifier: i64) -> EngineResult<RollResult> {
         let a = self.randint(1, 20)?;
         let b = self.randint(1, 20)?;
         let (lower, higher) = if a <= b { (a, b) } else { (b, a) };
@@ -481,7 +481,7 @@ impl Dice {
         modifier: i64,
         advantage: bool,
         disadvantage: bool,
-    ) -> PyResult<CheckResult> {
+    ) -> EngineResult<CheckResult> {
         let roll_result = if advantage && !disadvantage {
             self.advantage(modifier)?
         } else if disadvantage && !advantage {
@@ -489,8 +489,8 @@ impl Dice {
         } else {
             self.die(Die::D20, modifier)?
         };
-        let effective = pyerror::add(roll_result.total, roll_result.modifier)?;
-        let margin = pyerror::sub(effective, dc)?;
+        let effective = error::add(roll_result.total, roll_result.modifier)?;
+        let margin = error::sub(effective, dc)?;
         Ok(CheckResult { success: effective >= dc, roll_result, dc, margin })
     }
 
@@ -502,17 +502,17 @@ impl Dice {
         modifier: i64,
         explode_on: Option<i64>,
         max_explosions: i64,
-    ) -> PyResult<RollResult> {
+    ) -> EngineResult<RollResult> {
         let sides = resolve_sides(sides)?;
         validate_count(count)?;
         let explode_value = explode_on.unwrap_or(sides);
         if explode_value < 1 || explode_value > sides {
-            return Err(PyError::value(format!(
+            return Err(EngineError::value(format!(
                 "explode_on must be between 1 and {sides}, got {explode_value}"
             )));
         }
         if max_explosions < 0 {
-            return Err(PyError::value("max_explosions must be non-negative"));
+            return Err(EngineError::value("max_explosions must be non-negative"));
         }
         let mut results = Vec::new();
         for _ in 0..count {
@@ -527,7 +527,7 @@ impl Dice {
             }
             index += 1;
         }
-        let total = pyerror::sum(&results)?;
+        let total = error::sum(&results)?;
         Ok(RollResult { sides, count, results, total, modifier })
     }
 
@@ -538,17 +538,17 @@ impl Dice {
         count: i64,
         threshold: i64,
         modifier: i64,
-    ) -> PyResult<PoolResult> {
+    ) -> EngineResult<PoolResult> {
         let sides = resolve_sides(sides)?;
         validate_count(count)?;
         if threshold < 1 {
-            return Err(PyError::value("threshold must be at least 1"));
+            return Err(EngineError::value("threshold must be at least 1"));
         }
         if threshold > sides + 1 {
-            return Err(PyError::value(format!("threshold ({threshold}) exceeds die maximum ({sides})")));
+            return Err(EngineError::value(format!("threshold ({threshold}) exceeds die maximum ({sides})")));
         }
-        let results = (0..count).map(|_| self.randint(1, sides)).collect::<PyResult<Vec<_>>>()?;
-        let successes = pyerror::add(count_where(&results, |r| r >= threshold), modifier)?;
+        let results = (0..count).map(|_| self.randint(1, sides)).collect::<EngineResult<Vec<_>>>()?;
+        let successes = error::add(count_where(&results, |r| r >= threshold), modifier)?;
         let failures = count_where(&results, |r| r < threshold);
         let botches = count_where(&results, |r| r == 1);
         Ok(PoolResult {
@@ -570,18 +570,18 @@ impl Dice {
         predicate: &str,
         modifier: i64,
         threshold: Option<i64>,
-    ) -> PyResult<RollResult> {
+    ) -> EngineResult<RollResult> {
         let keep: Vec<bool> = match predicate {
             "all" => vec![false; previous.results.len()],
             "ones" => previous.results.iter().map(|r| *r != 1).collect(),
             "failures" => {
                 let Some(threshold) = threshold else {
-                    return Err(PyError::value("threshold is required when reroll_predicate='failures'"));
+                    return Err(EngineError::value("threshold is required when reroll_predicate='failures'"));
                 };
                 previous.results.iter().map(|r| *r >= threshold).collect()
             }
             other => {
-                return Err(PyError::value(format!(
+                return Err(EngineError::value(format!(
                     "Unknown reroll_predicate '{other}'. Use 'all', 'ones', or 'failures'."
                 )))
             }
@@ -594,7 +594,7 @@ impl Dice {
                 results.push(self.randint(1, previous.sides)?);
             }
         }
-        let total = pyerror::sum(&results)?;
+        let total = error::sum(&results)?;
         let count = i64::try_from(results.len()).expect("dice count fits in i64");
         Ok(RollResult { sides: previous.sides, count, results, total, modifier })
     }
@@ -602,21 +602,21 @@ impl Dice {
     /// `weighted_pick(items, weight_field, roll_result)`: the index of the picked item.
     ///
     /// `items` are the table rows (JSON objects). The total is Python's `sum()` (see
-    /// [`crate::pynum::py_sum`]); the running total is plain `+=`, as in `dice.py`. A float
+    /// [`crate::json_sum::sum_json`]); the running total is plain `+=`, as in `dice.py`. A float
     /// total with no supplied roll is the `TypeError` `randint` raises. `None` for no items.
     pub fn weighted_pick(
         &mut self,
         items: &[Json],
         weight_field: &str,
         roll_result: Option<&RollResult>,
-    ) -> PyResult<Option<usize>> {
+    ) -> EngineResult<Option<usize>> {
         if items.is_empty() {
             return Ok(None);
         }
         let zero = Json::from(0);
         let weight = |item: &'_ Json| -> Json { item.get(weight_field).unwrap_or(&zero).clone() };
         let weights: Vec<Json> = items.iter().map(weight).collect();
-        let total = py_sum(&weights)?;
+        let total = sum_json(&weights)?;
         if total.is_zero() {
             let last = i128::try_from(items.len() - 1).expect("table length fits in i128");
             let index = self.randint_wide(0, last)?;
@@ -625,13 +625,13 @@ impl Dice {
         let roll_value = match roll_result {
             Some(result) => i128::from(result.total),
             None => match total {
-                PyNumber::Int(total) => self.randint_wide(1, total)?,
-                PyNumber::Float(_) => {
-                    return Err(PyError::type_error("'float' object cannot be interpreted as an integer"))
+                JsonNumber::Int(total) => self.randint_wide(1, total)?,
+                JsonNumber::Float(_) => {
+                    return Err(EngineError::type_error("'float' object cannot be interpreted as an integer"))
                 }
             },
         };
-        let mut cumulative = PyNumber::Int(0);
+        let mut cumulative = JsonNumber::Int(0);
         for (index, weight) in weights.iter().enumerate() {
             cumulative = cumulative.add_json(weight)?;
             if cumulative.int_at_most(roll_value) {
@@ -649,25 +649,27 @@ impl Dice {
         sides: i64,
         threshold: i64,
         modifier: i64,
-    ) -> PyResult<HungerPoolResult> {
+    ) -> EngineResult<HungerPoolResult> {
         let sides = resolve_sides(sides)?;
         if pool_size < 1 {
-            return Err(PyError::value("pool_size must be at least 1"));
+            return Err(EngineError::value("pool_size must be at least 1"));
         }
         if hunger < 0 {
-            return Err(PyError::value("hunger must be non-negative"));
+            return Err(EngineError::value("hunger must be non-negative"));
         }
         if hunger > pool_size {
-            return Err(PyError::value(format!("hunger ({hunger}) cannot exceed pool_size ({pool_size})")));
+            return Err(EngineError::value(format!(
+                "hunger ({hunger}) cannot exceed pool_size ({pool_size})"
+            )));
         }
         if threshold < 1 {
-            return Err(PyError::value("threshold must be at least 1"));
+            return Err(EngineError::value("threshold must be at least 1"));
         }
         let regular_count = pool_size - hunger;
-        let regular = (0..regular_count).map(|_| self.randint(1, sides)).collect::<PyResult<Vec<_>>>()?;
-        let hungry = (0..hunger).map(|_| self.randint(1, sides)).collect::<PyResult<Vec<_>>>()?;
+        let regular = (0..regular_count).map(|_| self.randint(1, sides)).collect::<EngineResult<Vec<_>>>()?;
+        let hungry = (0..hunger).map(|_| self.randint(1, sides)).collect::<EngineResult<Vec<_>>>()?;
         let all: Vec<i64> = regular.iter().chain(hungry.iter()).copied().collect();
-        let successes = pyerror::add(count_where(&all, |r| r >= threshold), modifier)?;
+        let successes = error::add(count_where(&all, |r| r >= threshold), modifier)?;
         let failures = count_where(&all, |r| r < threshold);
         let bestial_failures = count_where(&hungry, |r| r == 1);
         let has_hunger_ten = hungry.contains(&10);

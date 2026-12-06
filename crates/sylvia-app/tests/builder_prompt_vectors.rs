@@ -8,13 +8,13 @@ mod intended;
 use serde_json::json;
 use sylvia_app::builder_prompts::{build_builder_system_prompt, AvailableOptions};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 const VECTORS: &str = include_str!("vectors/builder_prompt_vectors.json");
 
 #[test]
 fn builder_prompt_matches_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let default = build_builder_system_prompt(None, "append", &AvailableOptions::default()).unwrap();
     assert_eq!(default, vectors["default_prompt"].as_str().unwrap(), "the default prompt differs");
     let mut failures = Vec::new();

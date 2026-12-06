@@ -112,7 +112,7 @@ impl RegistryValue {
             Self::Int(number) => number.to_string(),
             Self::Str(text) => text.clone(),
             Self::List(items) => {
-                let items: Vec<String> = items.iter().map(|item| sylvia_base::pystr::repr(item)).collect();
+                let items: Vec<String> = items.iter().map(|item| sylvia_base::text::repr(item)).collect();
                 format!("[{}]", items.join(", "))
             }
             Self::Bytes(bytes) => bytes_repr(bytes),
@@ -285,7 +285,7 @@ pub fn environment_mounts(proxies: &OrderedMap) -> Vec<(String, Option<String>)>
         }
     }
     let no_proxy = dict_get(proxies, "no").unwrap_or("");
-    for hostname in no_proxy.split(',').map(sylvia_base::pystr::strip) {
+    for hostname in no_proxy.split(',').map(sylvia_base::text::strip) {
         if hostname == "*" {
             return Vec::new();
         }
@@ -467,7 +467,7 @@ fn url_repr(url: &Url, raw: &str) -> String {
     if url.path() == "/" && !after_scheme.contains('/') && url.query().is_none() && url.fragment().is_none() {
         shown.pop();
     }
-    format!("URL({})", sylvia_base::pystr::repr(&shown))
+    format!("URL({})", sylvia_base::text::repr(&shown))
 }
 
 /// `%XX` escapes decoded as UTF-8 (invalid bytes replaced), anything else kept.
@@ -655,7 +655,7 @@ pub fn bypass_environment(host: &str, proxies: &OrderedMap) -> bool {
     let host = host.to_lowercase();
     let (hostonly, _) = split_port(&host);
     for name in no_proxy.split(',') {
-        let name = sylvia_base::pystr::strip(name);
+        let name = sylvia_base::text::strip(name);
         if name.is_empty() {
             continue;
         }
@@ -676,7 +676,7 @@ pub fn bypass_environment(host: &str, proxies: &OrderedMap) -> bool {
 pub fn bypass_override(host: &str, overrides: &str) -> bool {
     let (host, _) = split_port(host);
     for test in overrides.split(';') {
-        let test = sylvia_base::pystr::strip(test);
+        let test = sylvia_base::text::strip(test);
         if test == "<local>" {
             if !host.contains('.') {
                 return true;

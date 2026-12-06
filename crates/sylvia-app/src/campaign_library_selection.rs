@@ -35,7 +35,7 @@ use crate::reusable_plans::ReusableCampaignPlan;
 use serde_json::json;
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_domain::authority::{PackageLockEntry, PackageRole, Participant, ParticipantFields, StateValue};
 use sylvia_domain::campaign_plan::{
     parse_starting_party_policy, CampaignPlanCharacterReference, StartingPartyPolicy, ValidatedCampaignPlan,
@@ -264,7 +264,7 @@ impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
             match item.role.as_str() {
                 "player_character" => players.push(Json::Object(row_for(item))),
                 "companion" => companions.push(Json::Object(row_for(item))),
-                other => return Err(DomainError::uncaught("KeyError", pystr::repr(other))),
+                other => return Err(DomainError::uncaught("KeyError", text::repr(other))),
             }
         }
         for (role, reference) in required_character_references(&policy) {
@@ -672,7 +672,7 @@ pub fn plan_with_interview_intent<O: LibraryOwner>(
         let Some(value) = value.as_str().filter(|value| value.chars().count() <= 131_072) else {
             return Err(rejected("Campaign instructions must be bounded text"));
         };
-        let value = pystr::strip(value);
+        let value = text::strip(value);
         if !value.is_empty() {
             lines.push(format!("{label}: {value}"));
             if key == "boundaries" {
@@ -723,7 +723,7 @@ const NEWLINE: &str = "\n";
 /// `json.loads(canonical_json_bytes(value))`.
 fn canonical(value: &Json) -> Json {
     let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    sylvia_base::pyjson::loads(&text).expect("canonical JSON reads back")
+    sylvia_base::json::loads(&text).expect("canonical JSON reads back")
 }
 
 /// `payload["gm_guidance"]["instructions"] += text`.
@@ -889,7 +889,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
             .iter()
             .find(|(schema, _)| schema == schema_id)
             .map(|(_, declaration)| declaration)
-            .ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(schema_id)))
+            .ok_or_else(|| DomainError::uncaught("KeyError", text::repr(schema_id)))
     };
     let artifact_for =
         |id: &str| artifacts.iter().find(|(artifact, _)| artifact == id).map(|(_, item)| *item);
@@ -974,14 +974,14 @@ pub fn materialize_library_party<O: SelectionOwner>(
             .ok_or_else(|| {
                 DomainError::uncaught(
                     "KeyError",
-                    format!("({}, {})", sylvia_base::pystr::repr_json(&namespace), pystr::repr(parts[0])),
+                    format!("({}, {})", sylvia_base::text::repr_json(&namespace), text::repr(parts[0])),
                 )
             })?;
         let mut by_entity = &mut mutable_state[at].1;
         for part in &parts[1..] {
             by_entity = match by_entity {
                 Json::Object(map) => {
-                    map.get_mut(*part).ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(part)))?
+                    map.get_mut(*part).ok_or_else(|| DomainError::uncaught("KeyError", text::repr(part)))?
                 }
                 Json::Array(_) => {
                     return Err(
@@ -992,7 +992,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
                     return Err(DomainError::type_error("string indices must be integers, not 'str'").into())
                 }
                 other => {
-                    let class = sylvia_domain::pyops::py_type_name(other);
+                    let class = sylvia_domain::value_ops::py_type_name(other);
                     return Err(
                         DomainError::type_error(format!("'{class}' object is not subscriptable")).into()
                     );
@@ -1011,7 +1011,7 @@ pub fn materialize_library_party<O: SelectionOwner>(
             };
             let current =
                 entities.get(participant.participant_id()).and_then(Json::as_object).cloned().ok_or_else(
-                    || DomainError::uncaught("KeyError", pystr::repr(participant.participant_id())),
+                    || DomainError::uncaught("KeyError", text::repr(participant.participant_id())),
                 )?;
             let initialized = initialize_campaign_character_state(
                 &data,

@@ -126,7 +126,7 @@ async fn install(
 /// within the desktop import limit, installed under `install_id`.
 pub async fn handle_install_package(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let archive_text = required(params, "archive_base64")?;
-    let archive = sylvia_base::pybase64::b64decode_validate(&archive_text)
+    let archive = sylvia_base::b64::b64decode_validate(&archive_text)
         .map_err(|_| protocol("archive_base64 is invalid"))?;
     if archive.len() as u64 > MAX_PACKAGE_BYTES {
         return Err(protocol("Package archive exceeds the desktop import limit"));

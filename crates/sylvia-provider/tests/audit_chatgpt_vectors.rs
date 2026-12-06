@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chatgpt::{close_all_kept_threads, kept_threads};
 use sylvia_provider::chatgpt_provider::ChatGPTProvider;
@@ -53,7 +53,7 @@ fn stand_in() -> i32 {
     let stdout = std::io::stdout();
     let write = |message: &Json| {
         let mut out = stdout.lock();
-        out.write_all(format!("{}\n", pyjson::dumps(message, Dump::DEFAULT)).as_bytes()).unwrap();
+        out.write_all(format!("{}\n", json::dumps(message, Dump::DEFAULT)).as_bytes()).unwrap();
         out.flush().unwrap();
     };
     let log = |entry: &Json| {
@@ -63,13 +63,13 @@ fn stand_in() -> i32 {
             .open(home.join("standin-log.jsonl"))
             .unwrap();
         file.write_all(
-            format!("{}\n", pyjson::dumps(entry, Dump { sort_keys: true, ..Dump::DEFAULT })).as_bytes(),
+            format!("{}\n", json::dumps(entry, Dump { sort_keys: true, ..Dump::DEFAULT })).as_bytes(),
         )
         .unwrap();
     };
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
-        let message = pyjson::loads(&line).unwrap();
+        let message = json::loads(&line).unwrap();
         log(&message);
         let Some(id) = message.get("id").cloned() else { continue };
         if message.get("method").and_then(Json::as_str) == Some("initialize") {
@@ -194,11 +194,11 @@ fn normalise(value: &Value) -> Value {
 }
 
 fn dumps(value: &Value) -> String {
-    pyjson::dumps(value, Dump::DEFAULT)
+    json::dumps(value, Dump::DEFAULT)
 }
 
 fn sorted(value: &Value) -> String {
-    pyjson::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
+    json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
 }
 
 /// The model's figures after a request: the context figures and the configured ones.

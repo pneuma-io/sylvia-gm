@@ -112,7 +112,7 @@ pub fn require_configured_model(
         return Err(ConfigFailure::config("Provider identity is invalid"));
     }
     let model_ok = matches!(model_id, Data::Str(id)
-        if !id.is_empty() && id.chars().count() <= 512 && id == sylvia_base::pystr::strip(id));
+        if !id.is_empty() && id.chars().count() <= 512 && id == sylvia_base::text::strip(id));
     let Data::Str(model_id) = model_id else {
         return Err(ConfigFailure::config("Model identity is invalid"));
     };
@@ -336,12 +336,12 @@ pub fn discovery_model(row: &Data, preset_id: &str, now: &dyn Fn() -> String) ->
         return None;
     }
     let Some(Data::Str(value)) = row.get_str("id") else { return None };
-    let model_id = sylvia_base::pystr::strip(value);
+    let model_id = sylvia_base::text::strip(value);
     if model_id.is_empty() || model_id.chars().count() > 256 || model_id.chars().any(|c| (c as u32) < 32) {
         return None;
     }
     if (preset_id == "opencode_go" || preset_id == "opencode_zen")
-        && sylvia_base::pystr::casefold(model_id).starts_with("jev-")
+        && sylvia_base::text::casefold(model_id).starts_with("jev-")
     {
         // OpenCode documents Jev as typed decisions through /systemone, not a GM conversation.
         return None;
@@ -351,8 +351,8 @@ pub fn discovery_model(row: &Data, preset_id: &str, now: &dyn Fn() -> String) ->
     let raw_name =
         row.get_str("name").or_else(|| row.get_str("display_name")).cloned().unwrap_or(default_name);
     let name = match &raw_name {
-        Data::Str(name) if !sylvia_base::pystr::strip(name).is_empty() => {
-            sylvia_base::pystr::strip(name).to_owned()
+        Data::Str(name) if !sylvia_base::text::strip(name).is_empty() => {
+            sylvia_base::text::strip(name).to_owned()
         }
         _ => model_id.to_owned(),
     };

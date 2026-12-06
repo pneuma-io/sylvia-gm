@@ -5,7 +5,7 @@ use super::compare::sorted;
 use super::eval::ExecutionBudget;
 use super::value::{py_eq, Value};
 use crate::error::{int_range_error, EngineError};
-use crate::pynum::{py_sum_numbers, PyNumber};
+use crate::json_sum::{sum_numbers, JsonNumber};
 use indexmap::IndexMap;
 
 /// `LIMIT`.
@@ -116,14 +116,14 @@ pub fn total(value: &Value) -> Result<Value, EngineError> {
     let mut numbers = Vec::with_capacity(items.len());
     for item in &items {
         numbers.push(match item {
-            Value::Int(int) => PyNumber::Int(i128::from(*int)),
-            Value::Float(float) => PyNumber::Float(*float),
+            Value::Int(int) => JsonNumber::Int(i128::from(*int)),
+            Value::Float(float) => JsonNumber::Float(*float),
             _ => return Err(value_error("Numeric sequence required")),
         });
     }
-    match py_sum_numbers(numbers) {
-        PyNumber::Int(int) => i64::try_from(int).map(Value::Int).map_err(|_| int_range_error()),
-        PyNumber::Float(float) => Ok(Value::Float(float)),
+    match sum_numbers(numbers) {
+        JsonNumber::Int(int) => i64::try_from(int).map(Value::Int).map_err(|_| int_range_error()),
+        JsonNumber::Float(float) => Ok(Value::Float(float)),
     }
 }
 

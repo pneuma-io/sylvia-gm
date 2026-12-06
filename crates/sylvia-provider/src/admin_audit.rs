@@ -21,7 +21,7 @@ use serde_json::{json, Value as Json};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::JsonMap;
 
 /// The owner's audit sink (`record_admin_full_audit`).
@@ -128,7 +128,7 @@ pub fn usage_projection(response: Option<&ProviderResponse>) -> Json {
 
 /// `_serialization_projection(value, layer=...)`: one canonical serialization measured.
 pub fn serialization_projection(value: &Json, layer: &str) -> Json {
-    let encoded = pyjson::dump_bytes(value, Dump::CANONICAL);
+    let encoded = json::dump_bytes(value, Dump::CANONICAL);
     json!({
         "layer": layer,
         "encoding": "canonical_json_utf8",

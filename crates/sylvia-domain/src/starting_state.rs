@@ -2,7 +2,7 @@
 
 use crate::authority::{owned_payload, validate_authority_identity_value};
 use crate::error::{DomainError, DomainResult};
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 
 /// `STARTING_STATE_FEATURE`.
 pub const STARTING_STATE_FEATURE: &str = "starting_state_validation.v1";
@@ -48,7 +48,7 @@ fn path(value: &Json) -> DomainResult<Vec<String>> {
     let mut result = Vec::with_capacity(parts.len());
     for (index, part) in parts.iter().enumerate() {
         let part = match part {
-            Json::String(text) if !text.is_empty() && pystr::len(text) <= 128 => text,
+            Json::String(text) if !text.is_empty() && text::len(text) <= 128 => text,
             _ => return Err(DomainError::value("Starting-state reference path segment is invalid")),
         };
         if part.starts_with('$') && !is_binding(part) {

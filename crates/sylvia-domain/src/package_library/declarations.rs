@@ -7,8 +7,8 @@ use crate::authority::validate_authority_identity_value;
 use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
 use std::collections::BTreeSet;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, Json};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, Json};
 
 pub const CONTENT_DECLARATION_BYTE_LIMIT: usize = 32 * 1024 * 1024;
 pub const CONTENT_DECLARATION_DEPTH_LIMIT: usize = 16;
@@ -198,7 +198,7 @@ fn content_sources(
             let section_ok = !section_path.is_empty()
                 && section_path.iter().all(|item| {
                     item.as_str().is_some_and(|text| {
-                        !text.is_empty() && text == pystr::strip(text) && text.len() <= 256
+                        !text.is_empty() && text == text::strip(text) && text.len() <= 256
                     })
                 });
             if !section_ok {
@@ -330,7 +330,7 @@ pub fn parse_campaign_setting_knowledge_bytes(bytes: &[u8]) -> DomainResult<Camp
         exact_keys(fact, &["id", "fact", "known_by", "source_path"], "Campaign Setting knowledge fact")?;
         let fact_identity = identity(&fact["id"], "Campaign Setting knowledge fact identity")?;
         let text = match &fact["fact"] {
-            Json::String(text) if !text.is_empty() && text == pystr::strip(text) && text.len() <= 4_000 => {
+            Json::String(text) if !text.is_empty() && text == text::strip(text) && text.len() <= 4_000 => {
                 text
             }
             _ => return Err(value("Campaign Setting knowledge fact text is invalid")),
@@ -422,7 +422,7 @@ pub fn parse_gameplay_support_bytes(bytes: &[u8]) -> DomainResult<GameplaySuppor
         {
             let valid = match optional {
                 Json::Null => true,
-                Json::String(text) => !pystr::strip(text).is_empty(),
+                Json::String(text) => !text::strip(text).is_empty(),
                 _ => false,
             };
             if !valid {
@@ -704,7 +704,7 @@ pub fn parse_content_declarations_bytes(bytes: &[u8]) -> DomainResult<PackageCon
 /// `json.dumps(sorted(values)[:8])`.
 fn detail(values: &BTreeSet<&str>) -> String {
     let first: Vec<Json> = values.iter().take(8).map(|value| Json::from(*value)).collect();
-    pyjson::dumps(&Json::Array(first), Dump::DEFAULT)
+    json::dumps(&Json::Array(first), Dump::DEFAULT)
 }
 
 /// `validate_content_declaration_links(manifest, declarations)`: every format-3 local runtime

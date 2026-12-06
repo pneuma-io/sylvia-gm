@@ -373,7 +373,7 @@ struct Held<'a, A: ProcessHandles> {
 }
 
 fn write_line(output: &mut dyn Write, value: &Json, newline: &str) -> CodedResult<()> {
-    let mut line = sylvia_base::pyjson::dumps(value, sylvia_base::pyjson::Dump::WIRE);
+    let mut line = sylvia_base::json::dumps(value, sylvia_base::json::Dump::WIRE);
     line.push_str(newline);
     output.write_all(line.as_bytes()).and_then(|()| output.flush()).map_err(|error| os_error(&error))
 }

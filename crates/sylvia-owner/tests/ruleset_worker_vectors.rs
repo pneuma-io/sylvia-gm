@@ -34,7 +34,7 @@ impl Drop for Scratch {
 }
 
 fn archive_of(case: &Json) -> Option<Vec<u8>> {
-    case["archive_base64"].as_str().map(|text| sylvia_base::pybase64::b64decode_validate(text).unwrap())
+    case["archive_base64"].as_str().map(|text| sylvia_base::b64::b64decode_validate(text).unwrap())
 }
 
 #[test]

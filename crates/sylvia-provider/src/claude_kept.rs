@@ -38,7 +38,7 @@ const KEEPALIVE_SECONDS: f64 = 600.0;
 
 /// `process_setting(environ)`: `persistent` unless `SYLVIA_CLAUDE_PROCESS` asks for per-step.
 pub fn process_setting(value: Option<&str>) -> &'static str {
-    let value = sylvia_base::pystr::casefold(sylvia_base::pystr::strip(value.unwrap_or("")));
+    let value = sylvia_base::text::casefold(sylvia_base::text::strip(value.unwrap_or("")));
     if PER_STEP_VALUES.contains(&value.as_str()) {
         PER_STEP
     } else {
@@ -529,10 +529,7 @@ fn plain(value: &Json) -> Json {
 /// `_same(a, b)`: equal as `json.dumps(_plain(...), sort_keys=True, ensure_ascii=False)`.
 fn same(a: &Json, b: &Json) -> bool {
     let dump = |value: &Json| {
-        sylvia_base::pyjson::dumps(
-            &plain(value),
-            sylvia_base::pyjson::Dump::DEFAULT.sorted(true).ascii(false),
-        )
+        sylvia_base::json::dumps(&plain(value), sylvia_base::json::Dump::DEFAULT.sorted(true).ascii(false))
     };
     dump(a) == dump(b)
 }

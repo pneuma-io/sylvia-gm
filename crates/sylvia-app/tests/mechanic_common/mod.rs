@@ -158,7 +158,7 @@ pub fn record(case: &Json, runtimes: &Runtimes<'_>) -> Json {
     {
         Ok(outcome) => {
             let record = outcome_json(&outcome);
-            let encoded = sylvia_base::pyjson::canonical_bytes(&record);
+            let encoded = sylvia_base::json::canonical_bytes(&record);
             if encoded.len() > 4096 {
                 let digest: String =
                     sylvia_base::hash::sha256(&encoded).iter().map(|b| format!("{b:02x}")).collect();

@@ -9,7 +9,7 @@
 mod py_literal;
 
 use serde_json::Value;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chat::{
     self, format_request, parse_completion, preserve_flags, sdk_request, status_error, status_error_message,
@@ -98,8 +98,8 @@ fn requests_match_python_bytes() {
         );
         // Key order matters (hooks and the audit see this dict): compare encoded text.
         assert_eq!(
-            pyjson::dumps(&Json::Object(request.clone()), Dump::DEFAULT),
-            pyjson::dumps(&case["format_request"], Dump::DEFAULT),
+            json::dumps(&Json::Object(request.clone()), Dump::DEFAULT),
+            json::dumps(&case["format_request"], Dump::DEFAULT),
             "format_request for {name}"
         );
         let sdk = sdk_request(&request).unwrap();
@@ -113,8 +113,8 @@ fn requests_match_python_bytes() {
         if let Some(recorded) = case.get("recorded_body") {
             // The comparison recording keeps the body parsed; order and values must agree too.
             assert_eq!(
-                pyjson::dumps(&Json::Object(sdk.body.clone()), Dump::DEFAULT),
-                pyjson::dumps(recorded, Dump::DEFAULT)
+                json::dumps(&Json::Object(sdk.body.clone()), Dump::DEFAULT),
+                json::dumps(recorded, Dump::DEFAULT)
             );
             ruleless += 1;
         }
@@ -195,8 +195,8 @@ fn metadata_matches_python() {
             (Value::Null, Ok(payload)) => {
                 let payload = payload.map(Json::Object).unwrap_or(Json::Null);
                 assert_eq!(
-                    pyjson::dumps(&payload, Dump::DEFAULT),
-                    pyjson::dumps(&case["payload"], Dump::DEFAULT),
+                    json::dumps(&payload, Dump::DEFAULT),
+                    json::dumps(&case["payload"], Dump::DEFAULT),
                     "{case}"
                 );
             }
@@ -287,8 +287,8 @@ fn check_chunk(actual: &ProviderStreamChunk, expected: &Value, context: &str) {
     }
     let metadata = actual.chat_completion_metadata.clone().map(Json::Object).unwrap_or(Json::Null);
     assert_eq!(
-        pyjson::dumps(&metadata, Dump::DEFAULT),
-        pyjson::dumps(&expected["chat_completion_metadata"], Dump::DEFAULT),
+        json::dumps(&metadata, Dump::DEFAULT),
+        json::dumps(&expected["chat_completion_metadata"], Dump::DEFAULT),
         "metadata, {context}"
     );
 }
@@ -342,7 +342,7 @@ fn completions_match_python() {
         let body = b64(scenario["body"].as_str().unwrap());
         let status = scenario["status"].as_u64().unwrap() as u16;
         let outcome = if status == 200 {
-            let completion = pyjson::loads(std::str::from_utf8(&body).unwrap()).unwrap();
+            let completion = json::loads(std::str::from_utf8(&body).unwrap()).unwrap();
             let (reasoning, content) =
                 preserve_flags(Some("standin.test"), scenario["provider_key"].as_str().unwrap());
             parse_completion(&completion, "test/model-a", reasoning, content)

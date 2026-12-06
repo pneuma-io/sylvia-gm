@@ -7,11 +7,11 @@ use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::OnceLock;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::testing::{assert_same_json, json_difference};
 use sylvia_engine::dice::{Die, RollResult, RollSource};
 use sylvia_engine::dice_expr::{parse_dice_expr, roll_initiative_expr};
-use sylvia_engine::{Dice, PyError, PyRandom, PyResult};
+use sylvia_engine::{Dice, DiceStream, EngineError, EngineResult};
 
 fn vectors() -> &'static Value {
     static VECTORS: OnceLock<Value> = OnceLock::new();
@@ -33,16 +33,16 @@ fn bound(text: &Value) -> i64 {
     text.parse().unwrap_or(if text.starts_with('-') { i64::MIN } else { i64::MAX })
 }
 
-fn error_value(error: &PyError) -> Value {
+fn error_value(error: &EngineError) -> Value {
     json!({"error": error.kind.name(), "message": error.message})
 }
 
-fn dict_outcome(result: PyResult<Value>) -> Value {
+fn dict_outcome(result: EngineResult<Value>) -> Value {
     match result {
         Ok(payload) => json!({
             "ok": payload,
-            "json": pyjson::dumps(&payload, Dump::DEFAULT),
-            "canonical": String::from_utf8(pyjson::canonical_bytes(&payload)).unwrap(),
+            "json": json::dumps(&payload, Dump::DEFAULT),
+            "canonical": String::from_utf8(json::canonical_bytes(&payload)).unwrap(),
         }),
         Err(error) => error_value(&error),
     }
@@ -143,7 +143,7 @@ fn every_call_matches_python_under_every_seed() {
         let seed: i128 = case["seed"].as_str().unwrap().parse().unwrap();
         let results = case["results"].as_array().unwrap();
         assert_eq!(results.len(), script.len());
-        let mut dice = Dice::with_default(PyRandom::from_u64(0));
+        let mut dice = Dice::with_default(DiceStream::from_u64(0));
         dice.seeded_rolls(Some(seed), |dice| {
             for (index, (call, expected)) in script.iter().zip(results).enumerate() {
                 let actual = run(dice, call);
@@ -171,7 +171,7 @@ struct Scripted {
 }
 
 impl RollSource for Scripted {
-    fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
+    fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128> {
         self.calls.borrow_mut().push(json!([a as i64, b as i64]));
         let face = self.faces[self.position % self.faces.len()];
         self.position += 1;
@@ -182,7 +182,7 @@ impl RollSource for Scripted {
 #[test]
 fn context_streams_behave_like_python_context_variables() {
     let expected = &vectors()["context"];
-    let mut dice = Dice::with_default(PyRandom::from_u64(0));
+    let mut dice = Dice::with_default(DiceStream::from_u64(0));
     let d20 = |dice: &mut Dice| dice.die(Die::D20, 0).unwrap().total;
 
     let mut rolls = Vec::new();
@@ -229,7 +229,7 @@ fn context_streams_behave_like_python_context_variables() {
 
 /// The fixed refusal for an integer beyond `i64` (differences.md row 5).
 fn refusal() -> Value {
-    json!({"error": "ValueError", "message": sylvia_base::pystr::INT_RANGE_MESSAGE})
+    json!({"error": "ValueError", "message": sylvia_base::text::INT_RANGE_MESSAGE})
 }
 
 /// Python's decimal text of an integer, or `None` when it lies beyond `i64`.
@@ -276,7 +276,7 @@ fn roll_initiative_expr_matches_python() {
     for case in vectors()["initiative"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
         let seed: i128 = case["seed"].as_str().unwrap().parse().unwrap();
-        let mut dice = Dice::with_default(PyRandom::from_u64(0));
+        let mut dice = Dice::with_default(DiceStream::from_u64(0));
         let actual = dice.seeded_rolls(Some(seed), |dice| roll_initiative_expr(dice, text));
         let expected = &case["result"];
         // Python's total or stored modifier beyond i64 is the declared refusal.
@@ -315,7 +315,7 @@ fn integer_edges_match_python_or_refuse() {
     let mut refused = 0;
     for (index, case) in edges.iter().enumerate() {
         let call = &case["call"];
-        let mut dice = Dice::with_default(PyRandom::from_u64(0));
+        let mut dice = Dice::with_default(DiceStream::from_u64(0));
         let actual = dice.seeded_rolls(Some(7000 + index as i128), |dice| run(dice, call));
         let expected = if case["refuse"].as_bool().unwrap() {
             refused += 1;

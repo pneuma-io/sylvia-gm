@@ -5,7 +5,7 @@
 mod common;
 
 use serde_json::json;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::Json;
 use sylvia_domain::player_actions::{
@@ -13,7 +13,7 @@ use sylvia_domain::player_actions::{
 };
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/player_action_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/player_action_vectors.json")).expect("vector file is valid JSON")
 }
 
 #[test]

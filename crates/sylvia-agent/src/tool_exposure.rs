@@ -193,7 +193,7 @@ pub fn scoped_spell_choices(
     let target = |value: &str| -> Option<String> {
         alias_targets.get(value).map(|target| match target {
             Json::String(text) => text.clone(),
-            other => sylvia_base::pystr::repr_json(other),
+            other => sylvia_base::text::repr_json(other),
         })
     };
     choices

@@ -30,7 +30,7 @@ use crate::owner_port::TurnOwner;
 use crate::owner_port::{AuthorityFailure, AuthorityRefusal};
 use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::error::{DomainError, MechanicsDetails, MechanicsValidationIssue};
 use sylvia_domain::json_read::python_text;
 
@@ -448,7 +448,7 @@ fn handled(outcome: Result<JsonMap, AuthorityFailure>) -> Result<(JsonMap, bool)
 
 /// `_meta_text(meta, name)`: a request identity, present and not padded.
 fn meta_text(value: &str) -> Result<(), AuthorityFailure> {
-    if value.is_empty() || value != pystr::strip(value) {
+    if value.is_empty() || value != text::strip(value) {
         return Err(rejected("MCP request identity is invalid", "invalid_mcp_request_identity"));
     }
     Ok(())
@@ -533,7 +533,7 @@ pub async fn commit_campaign_file(
         "turn_id": turn_id,
         "parameters": parameters,
     });
-    let encoded = sylvia_base::pyjson::dumps(&identity, sylvia_base::pyjson::Dump::CANONICAL);
+    let encoded = sylvia_base::json::dumps(&identity, sylvia_base::json::Dump::CANONICAL);
     let digest = sylvia_base::hash::sha256_hex(encoded.as_bytes());
     let update_id = format!("campaign-file-{}", &digest[..32]);
     client_listing(owner, campaign_id, Some(session_id)).await?;

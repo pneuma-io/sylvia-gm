@@ -3,7 +3,7 @@
 //! A package tool's dice are reproducible: its stream is seeded from its action
 //! ([`seed_from_basis`]). Resolving a pending mechanics choice runs the tool again from the start
 //! with the same seed and must show the same prompt, so these draws are fixed. They are the same
-//! as 0.4.1's (`tests/pyrandom_vectors.rs` and `tests/dice_choice_replay.rs`):
+//! as 0.4.1's (`tests/dice_stream_vectors.rs` and `tests/dice_choice_replay.rs`):
 //!
 //! - **Seeding** an integer seed `s`: MT19937's `init_by_array` with the 32-bit limbs of `|s|`,
 //!   least significant first, as many as `|s|` needs and one for zero.
@@ -15,9 +15,8 @@
 //!   **`shuffle`** swaps item `i` with `randbelow(i + 1)` for `i` from the last down to 1.
 //!
 //! An unseeded stream (fresh dice outside a package tool, shuffles) is keyed from OS entropy.
-//! The type kept its old name, `PyRandom`, until the final clean-up sweep (#636) renames it.
 
-use crate::pyerror::{PyError, PyResult};
+use crate::error::{EngineError, EngineResult};
 use rand_mt::Mt;
 use sylvia_base::Json;
 
@@ -26,9 +25,6 @@ use sylvia_base::Json;
 pub struct DiceStream {
     mt: Mt,
 }
-
-/// The old name of [`DiceStream`].
-pub type PyRandom = DiceStream;
 
 impl std::fmt::Debug for DiceStream {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -98,31 +94,31 @@ impl DiceStream {
 
     /// Uniform in `start..stop`; an empty range is refused as `empty range in randrange(start,
     /// stop)` (the text a refused roll shows).
-    pub fn randrange(&mut self, start: i128, stop: i128) -> PyResult<i128> {
+    pub fn randrange(&mut self, start: i128, stop: i128) -> EngineResult<i128> {
         let width = stop.checked_sub(start).expect("randrange width fits in i128");
         if width > 0 {
             let offset = self.randbelow(u128::try_from(width).expect("positive width"));
             return Ok(start + i128::try_from(offset).expect("below a positive i128 width"));
         }
-        Err(PyError::value(format!("empty range in randrange({start}, {stop})")))
+        Err(EngineError::value(format!("empty range in randrange({start}, {stop})")))
     }
 
     /// Uniform in `a..=b`: `randrange(a, b + 1)`.
-    pub fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
+    pub fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128> {
         self.randrange(a, b.checked_add(1).expect("randint bound fits in i128"))
     }
 
     /// The index [`Self::choice`] picks from `len` items.
-    pub fn choice_index(&mut self, len: usize) -> PyResult<usize> {
+    pub fn choice_index(&mut self, len: usize) -> EngineResult<usize> {
         if len == 0 {
-            return Err(PyError::index("Cannot choose from an empty sequence"));
+            return Err(EngineError::index("Cannot choose from an empty sequence"));
         }
         let index = self.randbelow(len as u128);
         Ok(usize::try_from(index).expect("choice index is below the sequence length"))
     }
 
     /// One item of `seq`.
-    pub fn choice<'a, T>(&mut self, seq: &'a [T]) -> PyResult<&'a T> {
+    pub fn choice<'a, T>(&mut self, seq: &'a [T]) -> EngineResult<&'a T> {
         let index = self.choice_index(seq.len())?;
         Ok(&seq[index])
     }

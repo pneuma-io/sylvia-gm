@@ -6,10 +6,10 @@
 //! The inputs are JSON (the mechanic's parameters and its `_json_safe` public context), where
 //! Python's `TypeError` paths cannot arise.
 
-use sylvia_base::pystr::strip;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::text::strip;
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::canonical_payload_is_safe;
-use sylvia_engine::ruleset::pydata::str_is_alnum;
+use sylvia_engine::ruleset::data_ops::str_is_alnum;
 
 /// Python's `ValueError` (or the equation's `KeyError`).
 struct Invalid;
@@ -60,7 +60,7 @@ fn python_text(value: &Json) -> String {
         Json::Bool(true) => "True".into(),
         Json::Bool(false) => "False".into(),
         Json::Number(number) => match number.as_f64().filter(|_| number.is_f64()) {
-            Some(float) => pyjson::float_repr(float),
+            Some(float) => json::float_repr(float),
             None => number.to_string(),
         },
         Json::String(text) => text.clone(),

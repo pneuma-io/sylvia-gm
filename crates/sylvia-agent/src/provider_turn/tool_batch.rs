@@ -46,7 +46,7 @@ use crate::session_loop::{ProviderActionFeedback, ProviderEvent, SessionProvider
 use crate::stateless_mcp::{call_action_sequence_tool, safe_error};
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{ActionCommand, CanonicalEventType, ModelToolBehavior};
 
 fn texts() -> &'static Json {
@@ -263,7 +263,7 @@ async fn run_reference_tool(state: &mut ProviderTurnState, input: &SessionProvid
     let parameters = state.locals.parameters.value()?;
     if tool.capability == "context.search" {
         let query =
-            parameters.get("query").and_then(Json::as_str).filter(|query| !pystr::strip(query).is_empty());
+            parameters.get("query").and_then(Json::as_str).filter(|query| !text::strip(query).is_empty());
         let raw_sources = parameters.get("sources").filter(|sources| !sources.is_null());
         let sources: Option<Vec<String>> = match raw_sources {
             Some(Json::Array(items)) => items.iter().map(|item| item.as_str().map(str::to_owned)).collect(),
@@ -333,7 +333,7 @@ async fn run_campaign_file_tool(
         String::new()
     };
     let attached = adapter.filter_private_deliberation(&attached);
-    if !pystr::strip(&attached).is_empty() {
+    if !text::strip(&attached).is_empty() {
         if contains_serialized_tool_call(&attached) {
             let result = object(vec![
                 ("status", json!("rejected")),
@@ -418,7 +418,7 @@ async fn run_campaign_file_tool(
     let status = match state.locals.update.get()?.get("status") {
         None => "campaign_file_updated".to_owned(),
         Some(Json::String(status)) => status.clone(),
-        Some(other) => pystr::repr_json(other),
+        Some(other) => text::repr_json(other),
     };
     if status == "campaign_file_unchanged" {
         if establishes {
@@ -809,13 +809,13 @@ fn push_stop(state: &mut ProviderTurnState, key: &str) -> CodedResult<()> {
 /// `mapping[key]` on a turn local without it: Python's `KeyError`, an internal fault.
 fn entry<'a, T>(map: &'a indexmap::IndexMap<String, T>, key: &str) -> CodedResult<&'a T> {
     map.get(key).ok_or_else(|| {
-        CodedError::new("internal_error", pystr::repr_json(&Json::from(key))).with_error_type("KeyError")
+        CodedError::new("internal_error", text::repr_json(&Json::from(key))).with_error_type("KeyError")
     })
 }
 
 /// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 fn canonical_text(value: &Json) -> String {
-    sylvia_base::pyjson::dumps(value, sylvia_base::pyjson::Dump::CANONICAL)
+    sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
 
 /// One `{"role": "tool", ...}` result message of the round.

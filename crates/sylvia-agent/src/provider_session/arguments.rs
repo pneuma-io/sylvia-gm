@@ -8,7 +8,7 @@ use crate::native_continuation::python_equal;
 use indexmap::IndexMap;
 use serde_json::Value as Json;
 use std::collections::{BTreeSet, HashMap};
-use sylvia_base::{pystr, CodedError, JsonMap};
+use sylvia_base::{text, CodedError, JsonMap};
 use sylvia_domain::authority::Participant;
 
 /// Why a derivation refused the call: Python's `CommandRejected` (or, with `field_paths`, its
@@ -155,11 +155,11 @@ pub fn derive_mechanics_parameters(
 /// The key two spell names are matched by: casefolded, apostrophes dropped, each run of
 /// whitespace, `_` and `-` one `_`, and `_` stripped from both ends.
 fn spell_key(value: &str) -> String {
-    let folded: String = pystr::casefold(value).chars().filter(|c| !matches!(c, '\'' | '\u{2019}')).collect();
+    let folded: String = text::casefold(value).chars().filter(|c| !matches!(c, '\'' | '\u{2019}')).collect();
     let mut key = String::new();
     let mut in_run = false;
     for character in folded.chars() {
-        if pystr::is_space(character) || character == '_' || character == '-' {
+        if text::is_space(character) || character == '_' || character == '-' {
             if !in_run {
                 key.push('_');
             }

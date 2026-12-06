@@ -1,7 +1,7 @@
 //! `agent/_native_continuation.py`: the selected provider's native continuation requirements,
 //! apart from inspection policy.
 
-use sylvia_base::{pyjson, pystr, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{json, text, CodedError, CodedResult, Json, JsonMap};
 use sylvia_provider::types::ModelInfo;
 
 fn mismatch(message: &str) -> CodedError {
@@ -12,7 +12,7 @@ fn mismatch(message: &str) -> CodedError {
 /// DeepSeek, Kimi and GLM tool continuations.
 pub fn requires_reasoning_with_tools(model: Option<&ModelInfo>, has_tools: bool) -> bool {
     let Some(model) = model.filter(|model| model.transport == "chat_completions") else { return false };
-    let folded = pystr::casefold(model.wire_model_id());
+    let folded = text::casefold(model.wire_model_id());
     let identity = folded.rsplit('/').next().unwrap_or("");
     if !has_tools {
         return identity.starts_with("kimi-k3") || identity.starts_with("kimi-k2.7-code");
@@ -48,8 +48,8 @@ pub(crate) fn python_equal(a: &Json, b: &Json) -> bool {
 /// Python's `TypeError`/`ValueError` (`None` here).
 fn loads(value: Option<&Json>, default: &str) -> Option<Json> {
     match value {
-        None => pyjson::loads(default).ok(),
-        Some(Json::String(text)) => pyjson::loads(text).ok(),
+        None => json::loads(default).ok(),
+        Some(Json::String(text)) => json::loads(text).ok(),
         Some(_) => None,
     }
 }

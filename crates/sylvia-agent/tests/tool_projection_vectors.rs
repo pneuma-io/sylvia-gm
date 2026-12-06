@@ -13,7 +13,7 @@ use sylvia_agent::provider_session::tools::{
 };
 use sylvia_agent::stateless_mcp::{ModelMechanicsTool, ModelToolBehavior};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::{CodedError, CodedResult};
 
@@ -115,7 +115,7 @@ fn provider_tool_lists_match_python() {
             let tools = if digest {
                 json!({
                     "count": tools.as_array().unwrap().len(),
-                    "sha256": sha256_hex(pyjson::dumps(&tools, Dump::WIRE).as_bytes()),
+                    "sha256": sha256_hex(json::dumps(&tools, Dump::WIRE).as_bytes()),
                 })
             } else {
                 tools

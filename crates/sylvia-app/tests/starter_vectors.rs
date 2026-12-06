@@ -12,7 +12,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::bundled_starter_characters::{available_reusable_participants, bundled_starter_participants};
 use sylvia_app::reusable_participants::{save_reusable_participant, ReusableParticipant};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::{DomainError, DomainResult};
@@ -21,7 +21,7 @@ mod shipped;
 use shipped::SHIPPED_0_4_1;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/starter_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/starter_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {

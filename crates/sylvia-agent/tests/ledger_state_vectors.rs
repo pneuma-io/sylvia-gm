@@ -20,7 +20,7 @@ use sylvia_base::JsonMap;
 use sylvia_domain::error::DomainResult;
 
 fn vectors() -> Json {
-    sylvia_base::pyjson::loads(include_str!("vectors/ledger_state_vectors.json")).expect("vectors")
+    sylvia_base::json::loads(include_str!("vectors/ledger_state_vectors.json")).expect("vectors")
 }
 
 fn object(value: &Json) -> JsonMap {

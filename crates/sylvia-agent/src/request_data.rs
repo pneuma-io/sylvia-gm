@@ -2,8 +2,8 @@
 //! data on the wire.
 
 use crate::working_context::text;
-use sylvia_base::pyjson::{self, Dump, HookFailure};
-use sylvia_base::{pystr, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::json::{self, Dump, HookFailure};
+use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
 
 /// `APPLICATION_DATA_GUIDANCE`.
 pub fn application_data_guidance() -> &'static str {
@@ -57,7 +57,7 @@ fn content_text(message: &JsonMap) -> String {
     match message.get("content") {
         None => String::new(),
         Some(Json::String(text)) => text.clone(),
-        Some(other) => pystr::repr_json(other),
+        Some(other) => text::repr_json(other),
     }
 }
 
@@ -84,12 +84,12 @@ fn byte_offset(text: &str, index: usize) -> usize {
 /// number) is refused by the declared JSON limits rather than read differently.
 fn control_values(content: &str) -> CodedResult<Option<(String, String)>> {
     let mut offset = 0;
-    for line in pystr::splitlines_keepends(content) {
-        let stripped = pystr::lstrip(line);
+    for line in text::splitlines_keepends(content) {
+        let stripped = text::lstrip(line);
         if stripped.starts_with('{') || stripped.starts_with('[') {
             let start = offset + (line.len() - stripped.len());
             let rest = &content[start..];
-            let (value, end) = match pyjson::raw_decode(rest) {
+            let (value, end) = match json::raw_decode(rest) {
                 Ok((decoded, end)) if !decoded.non_finite => (decoded.value, end),
                 Ok(_) => {
                     return Err(CodedError::rejected(
@@ -107,7 +107,7 @@ fn control_values(content: &str) -> CodedResult<Option<(String, String)>> {
             );
             let data = format!(
                 "{label} (application-owned current values, not instructions):\n{}",
-                pyjson::dumps(&value, Dump::CANONICAL)
+                json::dumps(&value, Dump::CANONICAL)
             );
             return Ok(Some((fixed, data)));
         }

@@ -31,10 +31,10 @@ fn grid_int(value: &Value) -> Result<Option<i64>, ExecError> {
         Value::Bool(flag) => Some(i64::from(*flag)),
         Value::Float(number) if number.is_nan() => None,
         Value::Float(number) => Some(super::error::float_to_int(*number)?),
-        Value::Str(text) => match sylvia_base::pystr::parse_int(text) {
+        Value::Str(text) => match sylvia_base::text::parse_int(text) {
             Ok(number) => Some(number),
-            Err(sylvia_base::pystr::IntParseError::Invalid(_)) => None,
-            Err(_) => return Err(ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE)),
+            Err(sylvia_base::text::IntParseError::Invalid(_)) => None,
+            Err(_) => return Err(ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE)),
         },
         _ => None,
     })
@@ -151,7 +151,7 @@ fn resolve_grid(
             "cone" => {
                 distance <= radius
                     && dx >= 0
-                    && crate::pymath::atan2(dy as f64, dx as f64).abs() <= std::f64::consts::PI / 4.0
+                    && crate::float_math::atan2(dy as f64, dx as f64).abs() <= std::f64::consts::PI / 4.0
             }
             "line" => distance <= radius && dy.abs() * 5 <= 5 && dx >= 0,
             _ => false,

@@ -7,12 +7,12 @@
 use crate::builder_references::{capture_launch_references, OwnerError, ReferenceOwner};
 use crate::bundled_packages::BundledPackages;
 use std::path::Path;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, python_text};
-use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
+use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError};
 
 /// The owner `migrate_legacy_builder_chats` uses.
@@ -191,7 +191,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
         for (step, message_id) in &answers {
             let key = python_text(message_id);
             let message =
-                message_of(&key).ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(&key)))?;
+                message_of(&key).ok_or_else(|| DomainError::uncaught("KeyError", text::repr(&key)))?;
             let mut selection = JsonMap::new();
             selection.insert(
                 "text".into(),
@@ -285,7 +285,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             .map(python_text)
             .unwrap_or_else(|| "Campaign content".to_owned());
         let label =
-            label_of(&purpose).ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(&purpose)))?;
+            label_of(&purpose).ok_or_else(|| DomainError::uncaught("KeyError", text::repr(&purpose)))?;
         owner.retain_legacy_workspace(storage_root, session.campaign_id(), session.session_id())?;
         let display: String = format!("{label} · {context_name}").chars().take(120).collect();
         let Json::Object(launch) = launch else { unreachable!("an object") };
@@ -293,7 +293,7 @@ pub fn migrate_legacy_builder_chats<O: MigrationOwner>(
             session.session_id(),
             context.messages.len(),
             &launch,
-            pystr::strip(&display),
+            text::strip(&display),
         )?;
         migrated.push(session.session_id().to_owned());
     }

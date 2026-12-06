@@ -231,7 +231,7 @@ pub(crate) fn to_int(value: &Value) -> Result<i64, ExecError> {
         Value::Int(number) => Ok(*number),
         Value::Bool(flag) => Ok(i64::from(*flag)),
         Value::Float(number) => float_to_int(*number),
-        Value::Str(text) => sylvia_base::pystr::parse_int(text)
+        Value::Str(text) => sylvia_base::text::parse_int(text)
             .map_err(|error| ExecError::value_error(error.refusal().message)),
         other => Err(ExecError::type_error(format!(
             "int() argument must be a string, a bytes-like object or a real number, not '{}'",
@@ -387,7 +387,7 @@ fn handle_modify_field(
     let amount = resolve_int(map.get("amount").unwrap_or(&Value::Int(1)), ctx)?;
     let amount = amount
         .checked_mul(multiplier)
-        .ok_or_else(|| ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE))?;
+        .ok_or_else(|| ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE))?;
     if field.is_empty() {
         return Ok(());
     }

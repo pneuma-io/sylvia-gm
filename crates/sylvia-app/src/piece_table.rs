@@ -6,7 +6,7 @@
 //! is Python's one `PieceTableError` message, so the order of the checks cannot show.
 
 use std::collections::{BTreeSet, HashSet};
-use sylvia_base::pystr::strip;
+use sylvia_base::text::strip;
 use sylvia_base::{Json, JsonMap};
 
 /// `PieceTableError`: a table declaration or selection cannot be safely presented.

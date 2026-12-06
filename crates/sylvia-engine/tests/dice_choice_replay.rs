@@ -15,11 +15,11 @@
 use serde_json::json;
 use std::cell::Cell;
 use std::collections::HashMap;
+use sylvia_engine::dice_stream::seed_from_basis;
 use sylvia_engine::exec::bridge::json_safe;
 use sylvia_engine::exec::context::{ChoiceControl, NestedMode};
 use sylvia_engine::exec::{execute_tool, Combat, ExecError, ExecTool, ToolHost};
 use sylvia_engine::expr::value::{Dict, Value};
-use sylvia_engine::pyrandom::seed_from_basis;
 use sylvia_engine::Dice;
 
 /// One tool: roll two d20s, show them, ask whether to keep them or reroll the first.

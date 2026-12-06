@@ -13,8 +13,8 @@ use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pyre, pystr, Json, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_provider::catalog::output_allowance;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
 use sylvia_provider::token_estimate::{token_estimator, TokenEstimator};
@@ -44,7 +44,7 @@ pub fn unknown_window(transport: Option<&str>) -> i64 {
 
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
-    TEXTS.get_or_init(|| match pyjson::loads(include_str!("working_context_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(include_str!("working_context_texts.json")) {
         Ok(Json::Object(map)) => map,
         _ => panic!("working_context_texts.json is an exported JSON object"),
     })
@@ -62,7 +62,7 @@ pub fn history_tool() -> Json {
 
 /// `_json(value)`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`.
 fn compact(value: &Json) -> String {
-    pyjson::dumps(value, Dump::CANONICAL)
+    json::dumps(value, Dump::CANONICAL)
 }
 
 /// Python truthiness of a JSON value (`None` for a missing key).
@@ -86,7 +86,7 @@ fn content_text(message: &JsonMap) -> String {
     match message.get("content") {
         None => String::new(),
         Some(Json::String(text)) => text.clone(),
-        Some(other) => pystr::repr_json(other),
+        Some(other) => text::repr_json(other),
     }
 }
 
@@ -139,7 +139,7 @@ pub fn durable_tool_result(tool_name: &str, result: &Json) -> Json {
 /// `_parsed(value)`: a JSON string read, else the value itself.
 fn parsed(value: Option<&Json>) -> Json {
     match value {
-        Some(Json::String(text)) => pyjson::loads(text).unwrap_or_else(|_| Json::String(text.clone())),
+        Some(Json::String(text)) => json::loads(text).unwrap_or_else(|_| Json::String(text.clone())),
         Some(other) => other.clone(),
         None => Json::Null,
     }
@@ -245,7 +245,7 @@ fn indexed_groups(messages: &[JsonMap]) -> ProviderResult<(Vec<usize>, Vec<Group
                     .iter()
                     .find(|result| result.get("tool_call_id") == Some(id))
                     .ok_or_else(|| internal("StopIteration"))?;
-                let name_text = name.as_str().map_or_else(|| pystr::repr_json(name), str::to_owned);
+                let name_text = name.as_str().map_or_else(|| text::repr_json(name), str::to_owned);
                 keys.push(compact(&json!({
                     "id": id,
                     "name": name,
@@ -441,7 +441,7 @@ fn int_option(value: &Json) -> ProviderResult<i64> {
             .as_i64()
             .or_else(|| number.as_f64().filter(|value| value.is_finite()).map(|value| value.trunc() as i64))
             .ok_or_else(|| internal("int() of an unsupported number")),
-        other => Err(internal(format!("int() argument must be a number, not {}", pystr::repr_json(other)))),
+        other => Err(internal(format!("int() argument must be a number, not {}", text::repr_json(other)))),
     }
 }
 
@@ -671,7 +671,7 @@ impl WorkingContextProvider {
         let Some(record) = record else { return Ok(messages.to_vec()) };
         let summary = record.get("summary").map_or_else(String::new, |summary| match summary {
             Json::String(text) => text.clone(),
-            other => pystr::repr_json(other),
+            other => text::repr_json(other),
         });
         let mut note = JsonMap::new();
         note.insert("role".into(), "user".into());
@@ -880,7 +880,7 @@ impl WorkingContextProvider {
         let previous_summary =
             previous.as_ref().map_or_else(String::new, |record| match record.get("summary") {
                 Some(Json::String(text)) => text.clone(),
-                Some(other) => pystr::repr_json(other),
+                Some(other) => text::repr_json(other),
                 None => String::new(),
             });
         (self.progress)(Some("Compacting context · saved conversation is kept"));
@@ -1053,7 +1053,7 @@ impl WorkingContextProvider {
             };
             match record.get("source_archive") {
                 Some(Json::String(text)) => text.clone(),
-                Some(other) => pystr::repr_json(other),
+                Some(other) => text::repr_json(other),
                 None => String::new(),
             }
         };
@@ -1081,7 +1081,7 @@ impl WorkingContextProvider {
                 result.insert("error".into(), "query must be text".into());
                 return result;
             };
-            match pyre::ignorecase_search(&text, query, offset as usize) {
+            match text::ignorecase_search(&text, query, offset as usize) {
                 None => {
                     result.insert("found".into(), Json::Bool(false));
                     result.insert("source_id".into(), source_id);

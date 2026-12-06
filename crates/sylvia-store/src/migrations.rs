@@ -12,7 +12,7 @@ use crate::sql;
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::canonical_bytes;
+use sylvia_base::json::canonical_bytes;
 use sylvia_base::{Json, JsonMap};
 
 /// `sqlite_state_ownership.apply_migration`: the schema-6 DDL, then the deterministic owner

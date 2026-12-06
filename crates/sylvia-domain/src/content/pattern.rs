@@ -1,7 +1,8 @@
-//! Python `re.search(pattern, text)` for the patterns in the content definitions.
+//! The content definitions' patterns (`pattern` in a content schema), in the dialect their
+//! authors write: Python's `re` syntax, searched anywhere in the text.
 //!
-//! The patterns are written for Python's `re`. Three things mean something different to Rust's
-//! engines, so a pattern is translated before `fancy_regex` compiles it:
+//! Three things in that dialect mean something different to Rust's engines, so a pattern is
+//! translated before `fancy_regex` compiles it:
 //!
 //! - `\s` and `\S` are Python's `str.isspace()` set, which includes U+001C to U+001F; Rust's
 //!   `\s` is the Unicode `White_Space` property, which does not.
@@ -11,23 +12,23 @@
 //! Everything else the definitions use (`^`, groups, lookahead, classes with ranges, `\x00`,
 //! `\u0000`, `.` excluding only `\n`, quantifiers) means the same in both. A construct this
 //! translator does not know is refused rather than guessed, so a new pattern cannot silently
-//! change meaning; `content_validation_vectors` checks every shipped pattern against Python.
+//! change meaning; `content_validation_vectors` checks every shipped pattern against 0.4.1.
 
 use crate::error::{DomainError, DomainResult};
 
 /// The members of Python's `\s`, written for use inside a Rust character class. The test
-/// `whitespace_class_is_python_isspace` checks it against `sylvia_base::pystr::is_space`.
+/// `whitespace_class_is_python_isspace` checks it against `sylvia_base::text::is_space`.
 const PY_SPACE: &str =
     r"\t\n\x0B\x0C\r\x1C-\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}";
 
-/// A compiled Python pattern.
+/// A compiled content pattern.
 #[derive(Debug, Clone)]
-pub struct PyRegex {
+pub struct ContentPattern {
     source: String,
     compiled: fancy_regex::Regex,
 }
 
-impl PyRegex {
+impl ContentPattern {
     /// Translate and compile `pattern`.
     pub fn new(pattern: &str) -> DomainResult<Self> {
         let translated = translate(pattern)?;
@@ -159,7 +160,7 @@ mod tests {
             let Some(c) = char::from_u32(code) else { continue };
             assert_eq!(
                 class.is_match(&c.to_string()).unwrap(),
-                sylvia_base::pystr::is_space(c),
+                sylvia_base::text::is_space(c),
                 "U+{code:04X}"
             );
         }
@@ -167,21 +168,21 @@ mod tests {
 
     #[test]
     fn dollar_matches_before_a_final_newline() {
-        let pattern = PyRegex::new("^[0-9a-f]{4}$").unwrap();
+        let pattern = ContentPattern::new("^[0-9a-f]{4}$").unwrap();
         assert!(pattern.search("abcd"));
         assert!(pattern.search("abcd\n"));
         assert!(!pattern.search("abcd\n\n"));
-        let strict = PyRegex::new(r"^[0-9a-f]{4}$(?![\s\S])").unwrap();
+        let strict = ContentPattern::new(r"^[0-9a-f]{4}$(?![\s\S])").unwrap();
         assert!(!strict.search("abcd\n"));
     }
 
     #[test]
     fn python_s_includes_information_separators() {
-        let pattern = PyRegex::new(r".*\S.*").unwrap();
+        let pattern = ContentPattern::new(r".*\S.*").unwrap();
         assert!(!pattern.search("\x1c\x1d"));
         assert!(pattern.search("\x1ca"));
-        assert!(PyRegex::new(r"^[^\u0000\s]+$").unwrap().search("ab"));
-        assert!(!PyRegex::new(r"^[^\u0000\s]+$").unwrap().search("a\x1fb"));
+        assert!(ContentPattern::new(r"^[^\u0000\s]+$").unwrap().search("ab"));
+        assert!(!ContentPattern::new(r"^[^\u0000\s]+$").unwrap().search("a\x1fb"));
     }
 
     #[test]

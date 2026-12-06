@@ -9,7 +9,7 @@ use crate::commands::provider_config::{
     catalog_model_info, config_path, explicit_effort, explicit_speed, model_choices, with_sources,
 };
 use crate::dispatch_types::DispatchContext;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_provider::config::provider_settings::provider_settings;
 use sylvia_provider::config::provider_writes::set_session_speed_settings;

@@ -721,13 +721,13 @@ fn read_reference<O: LibraryOwner>(
 
 /// `json.dumps(value, indent=2, ensure_ascii=False)`.
 fn indented(value: &Json) -> String {
-    sylvia_base::pyjson::dumps(value, sylvia_base::pyjson::Dump::INDENT2.ascii(false))
+    sylvia_base::json::dumps(value, sylvia_base::json::Dump::INDENT2.ascii(false))
 }
 
 /// `json.loads(canonical_json_bytes(value))`.
 fn thawed(value: &Json) -> Json {
     let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    sylvia_base::pyjson::loads(&text).expect("canonical JSON reads back")
+    sylvia_base::json::loads(&text).expect("canonical JSON reads back")
 }
 
 /// `reader_for_references(owner, references)`: a bounded reader for an already captured source

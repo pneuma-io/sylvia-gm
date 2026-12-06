@@ -5,7 +5,7 @@
 
 use serde_json::json;
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageDependency, PackageLock, PackageLockEntry, PackageRole};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_library::{CandidateStatus, PackageCandidate};
@@ -137,7 +137,7 @@ impl LibraryOwner for Owner<'_> {
 
 #[test]
 fn library_sources_match_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
     for case in cases {

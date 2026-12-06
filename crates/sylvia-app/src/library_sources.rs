@@ -2,7 +2,7 @@
 //! Builder update.
 
 use crate::package_materialization::snapshot_record;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::{
@@ -109,7 +109,7 @@ pub struct LibrarySourceReader<'a, O: LibraryOwner> {
 impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
     /// `candidates(query=...)`: matching candidates in owner order, without ranking versions.
     pub fn candidates(&self, query: &str) -> Result<Vec<JsonMap>, O::Error> {
-        let folded = pystr::casefold(query);
+        let folded = text::casefold(query);
         let mut results = Vec::new();
         for candidate in self.owner.package_candidates()? {
             if !inspectable(&candidate) || !self.matches_source(&candidate) {
@@ -123,7 +123,7 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
                     packages.iter().map(|package| package[field].as_str().unwrap_or_default().to_owned()),
                 );
             }
-            if pystr::casefold(&parts.join(" ")).contains(&folded) {
+            if text::casefold(&parts.join(" ")).contains(&folded) {
                 results.push(summary);
             }
             if results.len() > MAX_CANDIDATES {
@@ -271,7 +271,7 @@ impl<O: LibraryOwner> LibrarySourceReader<'_, O> {
             }
             let entry =
                 lock.entries().iter().find(|entry| entry.package_id() == identity).ok_or_else(|| {
-                    O::Error::from(DomainError::uncaught("KeyError", pystr::repr(&identity)))
+                    O::Error::from(DomainError::uncaught("KeyError", text::repr(&identity)))
                 })?;
             visible.push(identity.clone());
             pending.extend(entry.dependencies().iter().map(|dependency| dependency.package_id().to_owned()));

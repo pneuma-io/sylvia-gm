@@ -331,9 +331,9 @@ pub fn render_markdown(report: &Value) -> String {
         for (name, value) in step["facts"].as_object().into_iter().flatten() {
             let shown = match value {
                 Value::String(text) => text.clone(),
-                other => sylvia_base::pyjson::dumps(
+                other => sylvia_base::json::dumps(
                     other,
-                    sylvia_base::pyjson::Dump { ensure_ascii: false, ..sylvia_base::pyjson::Dump::DEFAULT },
+                    sylvia_base::json::Dump { ensure_ascii: false, ..sylvia_base::json::Dump::DEFAULT },
                 ),
             };
             // Page text spans lines; keep each fact on one list line.

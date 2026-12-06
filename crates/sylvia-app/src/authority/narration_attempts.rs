@@ -28,8 +28,8 @@ use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CanonicalEvent,
     CanonicalReplay, ManualRetryResult, NarrationInterruption, ProseChannel, RetryNarrationInput, WriterRole,
 };
-use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
+use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::interruptions::{new_interruption_id, NarrationSegment};
 use sylvia_store::StoreHandle;

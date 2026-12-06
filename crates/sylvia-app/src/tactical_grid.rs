@@ -181,7 +181,7 @@ pub fn resolve_surface_source_with_state_paths<P: SurfaceParticipant>(
                     participants,
                 )?;
                 if let Json::String(key) = key {
-                    if !sylvia_base::pystr::strip(&key).is_empty() && !value.is_null() {
+                    if !sylvia_base::text::strip(&key).is_empty() && !value.is_null() {
                         paths.forget(&key);
                         paths.extend_under(&key, value_paths);
                         keyed.insert(key, value);
@@ -234,7 +234,7 @@ fn state_value(state: &JsonMap, namespace: &str, key: &str) -> Json {
 // ── Projections and tactical action parameters ────────────────────────────────────────────
 
 use std::collections::HashSet;
-use sylvia_base::pystr::strip;
+use sylvia_base::text::strip;
 use sylvia_domain::package_library::TACTICAL_UI_DYNAMIC_SELECTIONS;
 
 use sylvia_engine::spatial::player_known::{caught, public_display, visible_anchor_ids};

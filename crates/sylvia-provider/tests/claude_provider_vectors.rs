@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::claude_native::{with_native_route, NativeCollection, NativeRoute};
 use sylvia_provider::claude_provider::ClaudeProvider;
@@ -53,7 +53,7 @@ fn stand_in(arguments: &[String]) -> i32 {
             .append(true)
             .open(home.join("standin-log.jsonl"))
             .unwrap();
-        let line = pyjson::dumps(&Json::Object(entry), Dump { sort_keys: true, ..Dump::DEFAULT });
+        let line = json::dumps(&Json::Object(entry), Dump { sort_keys: true, ..Dump::DEFAULT });
         file.write_all(format!("{line}\n").as_bytes()).unwrap();
     };
     log(json!({"argv": arguments}));
@@ -77,7 +77,7 @@ fn stand_in(arguments: &[String]) -> i32 {
         if lines.read_line(&mut line).unwrap_or(0) == 0 {
             return false;
         }
-        let message = pyjson::loads(&line).unwrap();
+        let message = json::loads(&line).unwrap();
         *received += 1;
         log(json!({"stdin": message}));
         if message.get("type").and_then(Json::as_str) == Some("user") {
@@ -97,7 +97,7 @@ fn stand_in(arguments: &[String]) -> i32 {
             }
         } else if let Some(event) = item.get("emit") {
             let mut out = stdout.lock();
-            out.write_all(format!("{}\n", pyjson::dumps(event, Dump::DEFAULT)).as_bytes()).unwrap();
+            out.write_all(format!("{}\n", json::dumps(event, Dump::DEFAULT)).as_bytes()).unwrap();
             out.flush().unwrap();
         } else if let Some(rows) = item.get("session").and_then(Value::as_array) {
             let folder = PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR").unwrap())
@@ -109,7 +109,7 @@ fn stand_in(arguments: &[String]) -> i32 {
             for row in rows {
                 let row =
                     if row == "$prompt" { json!({"type": "user", "message": prompt}) } else { row.clone() };
-                file.write_all(format!("{}\n", pyjson::dumps(&row, Dump::DEFAULT)).as_bytes()).unwrap();
+                file.write_all(format!("{}\n", json::dumps(&row, Dump::DEFAULT)).as_bytes()).unwrap();
             }
         } else if let Some(code) = item.get("exit").and_then(Value::as_i64) {
             stdout.lock().flush().unwrap();
@@ -248,11 +248,11 @@ fn normalise(value: &Value, home: &str) -> Value {
 }
 
 fn dumps(value: &Value) -> String {
-    pyjson::dumps(value, Dump::DEFAULT)
+    json::dumps(value, Dump::DEFAULT)
 }
 
 fn sorted(value: &Value) -> String {
-    pyjson::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
+    json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
 }
 
 async fn run_case(case: &Value, now: &str) {

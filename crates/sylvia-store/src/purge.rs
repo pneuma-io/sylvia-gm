@@ -160,7 +160,7 @@ fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> 
         return Err(schema_identity("Campaign purge left invalid foreign keys"));
     }
     let integrity = named_rows(connection, "PRAGMA integrity_check", &[])?.1;
-    let ok = integrity.len() == 1 && sylvia_base::pystr::casefold(&stored_text(&integrity[0][0])?) == "ok";
+    let ok = integrity.len() == 1 && sylvia_base::text::casefold(&stored_text(&integrity[0][0])?) == "ok";
     if !ok {
         return Err(schema_identity("Campaign purge failed integrity verification"));
     }

@@ -1,7 +1,7 @@
 //! Typed reads of settings and owner-request values (#628): what counts as given, a flag, and the
 //! text of a value, without Python's truthiness or `str()`.
 
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 
 /// Whether an owner-request field was given: anything but `null`, empty text or an empty
 /// mapping. A given value of the wrong type is then refused by the field's own check.

@@ -9,13 +9,13 @@ use crate::provider::{BoxFuture, Provider};
 use crate::types::ModelInfo;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 
 /// `_size(value)`: the UTF-8 length of `json.dumps(value, ensure_ascii=False, sort_keys=True,
 /// separators=(",", ":"))`.
 fn size(value: &Json) -> usize {
-    pyjson::dump_bytes(value, Dump::CANONICAL).len()
+    json::dump_bytes(value, Dump::CANONICAL).len()
 }
 
 /// `TokenEstimateHook`.

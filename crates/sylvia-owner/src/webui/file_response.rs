@@ -122,14 +122,14 @@ const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 /// Python's `int(text)`.
 fn int(text: &str) -> Option<i64> {
-    sylvia_base::pystr::parse_int(text).ok()
+    sylvia_base::text::parse_int(text).ok()
 }
 
 /// `email.utils.parsedate(data)[:6]`: `_parsedate_tz` without its time zone, which aiohttp's
 /// `parse_http_date` drops.
 fn parsedate(data: &str) -> Option<(i64, i64, i64, i64, i64, i64)> {
     let mut data: Vec<String> =
-        data.split(sylvia_base::pystr::is_space).filter(|part| !part.is_empty()).map(str::to_owned).collect();
+        data.split(sylvia_base::text::is_space).filter(|part| !part.is_empty()).map(str::to_owned).collect();
     if data.is_empty() {
         return None;
     }

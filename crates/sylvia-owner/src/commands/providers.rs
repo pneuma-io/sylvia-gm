@@ -420,14 +420,14 @@ fn audit_export_save_error(error: &std::io::Error) -> String {
 /// One value as `json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2)`, each line
 /// after the first indented four more spaces, as the export writes its list items.
 fn audit_export_item(value: &Json) -> Vec<u8> {
-    let options = sylvia_base::pyjson::Dump {
+    let options = sylvia_base::json::Dump {
         ensure_ascii: false,
         item_separator: ",",
         key_separator: ": ",
         indent: Some(2),
-        ..sylvia_base::pyjson::Dump::DEFAULT
+        ..sylvia_base::json::Dump::DEFAULT
     };
-    let encoded = sylvia_base::pyjson::dumps(value, options);
+    let encoded = sylvia_base::json::dumps(value, options);
     format!("    {}", encoded.replace('\n', "\n    ")).into_bytes()
 }
 
@@ -547,12 +547,12 @@ pub async fn handle_export_admin_full_audit(ctx: &DispatchContext, params: &Json
 /// The live view's size check: `len(json.dumps(_json_value(record), ensure_ascii=True,
 /// separators=(",", ":"), allow_nan=False).encode("utf-8"))`.
 fn record_view_bytes(record: &Json) -> usize {
-    let options = sylvia_base::pyjson::Dump {
+    let options = sylvia_base::json::Dump {
         item_separator: ",",
         key_separator: ":",
-        ..sylvia_base::pyjson::Dump::DEFAULT
+        ..sylvia_base::json::Dump::DEFAULT
     };
-    sylvia_base::pyjson::dump_bytes(record, options).len()
+    sylvia_base::json::dump_bytes(record, options).len()
 }
 
 /// `handle_interrupt_provider_stream`: cancel only the live Builder or provider attempt.

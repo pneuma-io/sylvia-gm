@@ -11,8 +11,8 @@ use indexmap::IndexMap;
 use serde_json::Value as J;
 use std::sync::Arc;
 use sylvia_agent::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
+use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
-use sylvia_agent::provider_session::reads::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::request::{
     contains_serialized_tool_call, forced_single_tool_call_from_json, legacy_tool_exchange,
     native_content_for_text_operation,

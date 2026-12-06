@@ -5,7 +5,7 @@ use crate::authority::{str_enum, validate_authority_identity, validate_authority
 use crate::error::{DomainError, DomainResult};
 use std::collections::HashMap;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
 
 /// `MODEL_CAPABILITY_REGISTRY_VERSION`.
@@ -55,7 +55,7 @@ pub fn validate_capability_tier_text(value: &str) -> DomainResult<&str> {
 
 /// `_canonical_bytes(value)`: sorted keys, `,`/`:` separators, UTF-8.
 fn canonical_sha256(value: &Json) -> String {
-    sha256_hex(pyjson::canonical_bytes(value))
+    sha256_hex(json::canonical_bytes(value))
 }
 
 /// One exact model placement backed by benchmark evidence (`ModelCapabilityPlacement`).

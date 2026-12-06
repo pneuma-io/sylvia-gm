@@ -2,7 +2,7 @@
 
 use super::env::Environment;
 use super::ConfigFailure;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 
 /// `_ESCAPE_PLACEHOLDER`.
 const ESCAPE_PLACEHOLDER: &str = "\u{0}ESC_DOLLAR_BRACE\u{0}";

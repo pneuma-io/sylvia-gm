@@ -34,7 +34,7 @@ pub fn caught(error: &SpatialError) -> bool {
 
 /// Not blank, equal to its own strip, within `limit` UTF-8 bytes.
 fn trimmed_text(text: &str, limit: usize) -> bool {
-    let stripped = sylvia_base::pystr::strip(text);
+    let stripped = sylvia_base::text::strip(text);
     !stripped.is_empty() && stripped == text && text.len() <= limit
 }
 

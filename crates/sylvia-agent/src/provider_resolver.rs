@@ -13,7 +13,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::model_capability::{ModelCapabilityRegistry, MODEL_CAPABILITY_REGISTRY_VERSION};
@@ -205,10 +205,10 @@ fn is_none(value: Option<&Data>) -> bool {
 /// `_required_model_text(value, field=..., limit=...)`.
 fn required_model_text(value: Option<&Data>, name: &str, limit: usize) -> Result<String, ResolverError> {
     let text = match value {
-        Some(Data::Str(text)) if !text.is_empty() && pystr::strip(text) == text.as_str() => text,
+        Some(Data::Str(text)) if !text.is_empty() && text::strip(text) == text.as_str() => text,
         _ => return Err(config_error(format!("Configured model {name} must be non-empty trimmed text"))),
     };
-    if pystr::len(text) > limit || text.chars().any(|c| (c as u32) < 32) {
+    if text::len(text) > limit || text.chars().any(|c| (c as u32) < 32) {
         return Err(config_error(format!("Configured model {name} is invalid")));
     }
     Ok(text.clone())
@@ -717,7 +717,7 @@ impl ConfiguredProviderResolver {
             enabled.iter().flat_map(|provider_id| state.registry.list_models(Some(provider_id))).collect();
         let keys: Vec<(String, String)> = models
             .iter()
-            .map(|model| (pystr::casefold(&model.provider_name), pystr::casefold(&model.name)))
+            .map(|model| (text::casefold(&model.provider_name), text::casefold(&model.name)))
             .collect();
         let mut order: Vec<usize> = (0..models.len()).collect();
         order.sort_by(|&a, &b| keys[a].cmp(&keys[b]).then_with(|| models[a].id.cmp(&models[b].id)));

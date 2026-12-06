@@ -23,7 +23,7 @@ use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
 
 fn vectors() -> Json {
-    sylvia_base::pyjson::loads(include_str!("vectors/ledger_tools_vectors.json")).expect("vectors")
+    sylvia_base::json::loads(include_str!("vectors/ledger_tools_vectors.json")).expect("vectors")
 }
 
 /// A case's value with every `{"__tool__": index}` replaced by its definition.

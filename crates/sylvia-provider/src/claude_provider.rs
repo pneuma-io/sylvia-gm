@@ -43,7 +43,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// The ledger's continue record text (`agent._context_ledger.CONTINUE_RECORD_TEXT`), which a
@@ -270,7 +270,7 @@ impl NativeContent {
                     if fragments.is_empty() {
                         continue;
                     }
-                    let parsed = pyjson::loads(fragments).ok();
+                    let parsed = json::loads(fragments).ok();
                     let block = self.blocks.iter_mut().find(|(existing, _)| existing == key);
                     match (parsed, block) {
                         (Some(input), Some((_, block))) => {
@@ -497,7 +497,7 @@ impl ClaudeProvider {
             home,
             model: self.wire().to_owned(),
             system: prepared.system,
-            tools_key: pyjson::dumps(
+            tools_key: json::dumps(
                 &Json::Array(prepared.native_tools),
                 Dump { sort_keys: true, ..Dump::DEFAULT },
             ),
@@ -625,7 +625,7 @@ impl ClaudeProvider {
         let mut guard = KeptGuard(Some(Arc::clone(kept)));
         let connection = kept.connection.clone();
         *self.active.lock().expect("active connection") = Some(connection.clone());
-        let tools = match pyjson::loads(&kept.tools_key) {
+        let tools = match json::loads(&kept.tools_key) {
             Ok(Json::Array(tools)) => tools,
             _ => Vec::new(),
         };
@@ -869,7 +869,7 @@ impl ClaudeProvider {
         std::fs::write(&system_path, prepared.system.as_bytes()).map_err(|error| local(error.to_string()))?;
         let mut transcript = String::new();
         for record in &prepared.records {
-            transcript.push_str(&pyjson::dumps(record, Dump::DEFAULT));
+            transcript.push_str(&json::dumps(record, Dump::DEFAULT));
             transcript.push('\n');
         }
         if route.is_none() && cfg!(windows) {
@@ -1196,7 +1196,7 @@ impl ClaudeProvider {
                         let call = ToolCall::new(
                             call_id.clone(),
                             original.as_str().expect("an allowed name"),
-                            pyjson::dumps(&candidate["input"], Dump::DEFAULT),
+                            json::dumps(&candidate["input"], Dump::DEFAULT),
                         );
                         // Reaching the actual MCP call means native permissions admitted it. No
                         // result is sent to Claude and no game action runs in this child: a kept
@@ -1438,7 +1438,7 @@ impl ClaudeProvider {
                                         let Json::String(fragments) = fragments else {
                                             return Err(Fault::Malformed("TypeError"));
                                         };
-                                        let input = pyjson::loads(&fragments)
+                                        let input = json::loads(&fragments)
                                             .map_err(|_| Fault::Malformed("JSONDecodeError"))?;
                                         block.insert("input".into(), input);
                                     }

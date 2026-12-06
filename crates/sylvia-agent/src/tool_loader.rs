@@ -22,8 +22,8 @@ use regex::Regex;
 use serde_json::Value as Json;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, CodedResult, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, CodedResult, JsonMap};
 use sylvia_domain::error::DomainResult;
 use sylvia_domain::json_read::{has_items, is_true, python_text};
 
@@ -93,24 +93,24 @@ fn name_text(value: Option<&Json>) -> String {
 
 /// `_literal(value)`: `json.dumps(value, ensure_ascii=False)`.
 fn literal(value: &Json) -> String {
-    pyjson::dumps(value, Dump::DEFAULT.ascii(false))
+    json::dumps(value, Dump::DEFAULT.ascii(false))
 }
 
 /// `_words(text)`: the text with its whitespace runs collapsed; a value that is not text is none.
 fn words(text: Option<&Json>) -> String {
     let text = name_text(text);
-    text.split(pystr::is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
+    text.split(text::is_space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// `_compact_json(value)`: `json.dumps(value, ensure_ascii=False, separators=(",", ":"))`.
 fn compact_json(value: &Json) -> String {
-    pyjson::dumps(value, Dump::WIRE.ascii(false))
+    json::dumps(value, Dump::WIRE.ascii(false))
 }
 
 /// `json.loads(text)`: `Ok(None)` where Python's decoder refuses the text (its `ValueError`),
 /// an error where only the Rust decoder's declared JSON limits refuse it.
 fn loads(text: &str) -> CodedResult<Option<Json>> {
-    match pyjson::loads(text) {
+    match json::loads(text) {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.error_type == Some("JSONDecodeError") => Ok(None),
         Err(error) => Err(error),
@@ -555,8 +555,8 @@ pub fn unwrap_mechanic_call(arguments: &str) -> CodedResult<Option<(String, Stri
         }
     }
     match (value.get("name"), &inner) {
-        (Some(Json::String(name)), Json::Object(_)) if !pystr::strip(name).is_empty() => {
-            Ok(Some((pystr::strip(name).to_owned(), compact_json(&inner))))
+        (Some(Json::String(name)), Json::Object(_)) if !text::strip(name).is_empty() => {
+            Ok(Some((text::strip(name).to_owned(), compact_json(&inner))))
         }
         _ => Ok(None),
     }
@@ -565,11 +565,11 @@ pub fn unwrap_mechanic_call(arguments: &str) -> CodedResult<Option<(String, Stri
 /// `text_call(text, callable_names)`: a whole reply that is one JSON call written as text,
 /// `(name, arguments JSON)`, when its name is callable; anything else stays prose.
 pub fn text_call(text: &str, callable_names: &[&str]) -> CodedResult<Option<(String, String)>> {
-    let mut body = pystr::strip(text).to_owned();
+    let mut body = text::strip(text).to_owned();
     if body.starts_with("```") {
-        body = pystr::strip(body.trim_matches('`')).to_owned();
+        body = text::strip(body.trim_matches('`')).to_owned();
         if let Some(rest) = body.strip_prefix("json") {
-            body = pystr::lstrip(rest).to_owned();
+            body = text::lstrip(rest).to_owned();
         }
     }
     let Some(Json::Object(value)) = loads(&body)? else {
@@ -578,7 +578,7 @@ pub fn text_call(text: &str, callable_names: &[&str]) -> CodedResult<Option<(Str
     let Some(Json::String(name)) = value.get("name") else {
         return Ok(None);
     };
-    let name = pystr::strip(name).to_owned();
+    let name = text::strip(name).to_owned();
     let empty = Json::Object(JsonMap::new());
     let mut arguments = match value.get("arguments") {
         Some(arguments) => arguments.clone(),

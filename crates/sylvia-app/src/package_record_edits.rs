@@ -5,8 +5,8 @@ use crate::package_materialization::NormalizedPackageDraft;
 use crate::package_materializer::{bounded_json_shape, reject_reparse_chain, resolve};
 use std::io::Read;
 use std::path::Path;
-use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
-use sylvia_base::pystr::casefold;
+use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy};
+use sylvia_base::text::casefold;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
@@ -214,7 +214,7 @@ fn retained_package_ids(records: &[(String, JsonMap)]) -> DomainResult<Vec<Strin
     if primaries.len() != 1 || settings.len() > 1 {
         return Err(rejected("Owned package copy has invalid primary or Setting roots"));
     }
-    let key_error = |key: &str| DomainError::uncaught("KeyError", sylvia_base::pystr::repr(key));
+    let key_error = |key: &str| DomainError::uncaught("KeyError", sylvia_base::text::repr(key));
     let mut pending: Vec<Json> = Vec::new();
     for root in primaries.iter().chain(settings.iter()) {
         let id = root.get("id").ok_or_else(|| key_error("id"))?;
@@ -224,7 +224,7 @@ fn retained_package_ids(records: &[(String, JsonMap)]) -> DomainResult<Vec<Strin
     let mut reached: Vec<String> = Vec::new();
     while let Some(package_id) = pending.pop() {
         let Some(id) = package_id.as_str() else {
-            return Err(DomainError::uncaught("KeyError", sylvia_base::pystr::repr_json(&package_id)));
+            return Err(DomainError::uncaught("KeyError", sylvia_base::text::repr_json(&package_id)));
         };
         if reached.iter().any(|known| known == id) {
             continue;
@@ -233,7 +233,7 @@ fn retained_package_ids(records: &[(String, JsonMap)]) -> DomainResult<Vec<Strin
             .iter()
             .find(|(key, _)| key == id)
             .map(|(_, record)| record)
-            .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::pystr::repr(id)))?;
+            .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::text::repr(id)))?;
         reached.push(id.to_owned());
         for dependency in dependencies(record)? {
             pending.push(dependency.get("id").cloned().ok_or_else(|| key_error("id"))?);

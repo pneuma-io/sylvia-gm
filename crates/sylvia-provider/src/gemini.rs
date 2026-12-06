@@ -30,7 +30,7 @@ use futures_util::StreamExt;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// The refusal for stored `gemini_parts` that are not a list (differences row 43).
@@ -150,8 +150,9 @@ pub fn request_representation(
             let content = dict_get(message, "content")?;
             let result = match content.filter(|content| is_set(Some(content))) {
                 None => Json::Object(JsonMap::new()),
-                Some(Json::String(text)) => pyjson::loads(text)
-                    .unwrap_or_else(|_| object(vec![("result", Json::String(text.clone()))])),
+                Some(Json::String(text)) => {
+                    json::loads(text).unwrap_or_else(|_| object(vec![("result", Json::String(text.clone()))]))
+                }
                 Some(other) => object(vec![("result", Json::String(text_of(other)))]),
             };
             let result = if result.is_object() { result } else { object(vec![("result", result)]) };
@@ -180,9 +181,7 @@ pub fn request_representation(
                         .cloned()
                         .unwrap_or_else(|| Json::String("{}".into()));
                     let arguments = match &arguments {
-                        Json::String(text) => {
-                            pyjson::loads(text).map_err(|error| Malformed(error.message))?
-                        }
+                        Json::String(text) => json::loads(text).map_err(|error| Malformed(error.message))?,
                         _ => arguments,
                     };
                     let id = subscript(call, "id")?.clone();
@@ -398,7 +397,7 @@ fn parse(document: &Json, call_ids: &CallIds) -> Result<Parsed, Fault> {
             None => PyValue::Text(format!("gemini-{}", call_ids())),
         };
         let arguments = match args {
-            Some(args) => pyjson::dumps(args, Dump::DEFAULT),
+            Some(args) => json::dumps(args, Dump::DEFAULT),
             None => "{}".to_owned(),
         };
         calls.push(ToolCall {
@@ -479,7 +478,7 @@ async fn status_error(response: &mut HttpResponse, read: Duration) -> Result<Pro
         ));
     }
     let body = read_body(response, read).await?;
-    let text = sylvia_base::pystr::casefold(&String::from_utf8_lossy(&body));
+    let text = sylvia_base::text::casefold(&String::from_utf8_lossy(&body));
     if (status == 400 || status == 413) && TOKEN_LIMIT_WORDS.iter().any(|word| text.contains(word)) {
         return Ok(ProviderError::token_limit_rejection());
     }
@@ -661,7 +660,7 @@ impl GeminiProvider {
                 _ => return Err(Fault::Malformed),
             }
         }
-        let body = pyjson::dump_bytes(&Json::Object(prepared.request.clone()), Dump::WIRE.ascii(false));
+        let body = json::dump_bytes(&Json::Object(prepared.request.clone()), Dump::WIRE.ascii(false));
         crate::net::json_content_headers(&mut headers, body.len());
         Ok(HttpRequest { method: "POST".into(), url, headers, body })
     }
@@ -712,7 +711,7 @@ impl GeminiProvider {
             return Err(CallError::Fault(Fault::Provider(status_error(&mut response, wait).await?)));
         }
         let body = read_body(&mut response, wait).await?;
-        let document = pyjson::loads_bytes(&body).map_err(|_| Fault::Malformed)?;
+        let document = json::loads_bytes(&body).map_err(|_| Fault::Malformed)?;
         let parsed = parse(&document, &self.call_ids)?;
         let Some(finish) = parsed.finish else {
             return Err(invalid_response("Gemini response has no completion status.").into());
@@ -935,13 +934,13 @@ impl<'a> StreamRun<'a> {
 
     async fn line(&mut self, line: &str) -> Result<(), CallError> {
         if let Some(rest) = line.strip_prefix("data:") {
-            self.data.push(sylvia_base::pystr::strip(rest).to_owned());
+            self.data.push(sylvia_base::text::strip(rest).to_owned());
             return Ok(());
         }
         if !line.is_empty() || self.data.is_empty() {
             return Ok(());
         }
-        let document = pyjson::loads(&self.data.join("\n")).map_err(|_| Fault::Malformed)?;
+        let document = json::loads(&self.data.join("\n")).map_err(|_| Fault::Malformed)?;
         self.data.clear();
         let parsed = parse(&document, &self.provider.call_ids)?;
         self.parts.extend(parsed.parts);

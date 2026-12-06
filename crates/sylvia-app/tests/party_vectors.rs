@@ -17,7 +17,7 @@ use sylvia_app::campaign_library_selection::{
     materialize_library_party, materialize_template_party, resolve_campaign_library_selection,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_domain::authority::{Participant, StateValue};
 use sylvia_domain::package_library::canonical_json_bytes;
 
@@ -25,7 +25,7 @@ mod shipped;
 use shipped::SHIPPED_0_4_1;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/party_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/party_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {

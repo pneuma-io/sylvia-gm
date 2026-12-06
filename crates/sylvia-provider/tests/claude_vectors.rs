@@ -6,7 +6,7 @@ mod py_literal;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chat::ChatError;
 use sylvia_provider::claude::{self, RecordIds};
@@ -22,7 +22,7 @@ fn vectors() -> Value {
 }
 
 fn dumps(value: &Json) -> String {
-    pyjson::dumps(value, Dump::DEFAULT)
+    json::dumps(value, Dump::DEFAULT)
 }
 
 fn route(spec: &Json) -> NativeRoute {

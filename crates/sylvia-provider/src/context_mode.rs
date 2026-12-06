@@ -14,7 +14,7 @@
 use crate::config::env::Environment;
 use std::cell::RefCell;
 use std::future::Future;
-use sylvia_base::pystr;
+use sylvia_base::text;
 
 /// `MODE_ENV`.
 pub const MODE_ENV: &str = "SYLVIA_GM_CONTEXT_MODE";
@@ -50,7 +50,7 @@ pub fn context_mode_setting(environment: &Environment) -> Option<String> {
     environment
         .get(MODE_ENV)
         .and_then(Result::ok)
-        .map(|value| pystr::casefold(pystr::strip(value)))
+        .map(|value| text::casefold(text::strip(value)))
         .filter(|value| value == LEGACY_MODE || value == LEDGER_MODE)
 }
 

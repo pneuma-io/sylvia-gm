@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use sylvia_base::pyyaml::{self, Data, Hooks, Loader};
+use sylvia_base::yaml::{self, Data, Hooks, Loader};
 use sylvia_base::{json, Json};
 
 fn checkout() -> PathBuf {
@@ -138,7 +138,7 @@ fn typed(data: &Data) -> Json {
 /// The SHA-256 of the canonical JSON of the typed value `text` loads to with `loader`, or its
 /// error.
 fn loaded(text: &str, loader: Loader) -> String {
-    match pyyaml::load(text, loader, Hooks::default()) {
+    match yaml::load(text, loader, Hooks::default()) {
         Ok(loaded) => match loaded.to_data() {
             Ok(Some(data)) => hex::encode(Sha256::digest(json::canonical_bytes(&typed(&data)))),
             Ok(None) => "empty".into(),
@@ -156,7 +156,7 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
     assert!(corpus.len() >= 19, "expected the whole corpus, found {}", corpus.len());
     let mut current = serde_json::Map::new();
     for (source, bytes) in &corpus {
-        let text = pyyaml::read_text(bytes).unwrap_or_else(|error| panic!("{source}: {error}"));
+        let text = yaml::read_text(bytes).unwrap_or_else(|error| panic!("{source}: {error}"));
         let mut entry = serde_json::Map::new();
         entry.insert("content_sha256".into(), hex::encode(Sha256::digest(bytes)).into());
         entry.insert("pure".into(), loaded(&text, Loader::Pure).into());
@@ -243,7 +243,7 @@ fn decided_edge_cases_keep_their_outcomes() {
     let path = checkout().join("crates/sylvia-base/tests/vectors/yaml_edges.json");
     let mut current = Vec::new();
     for text in EDGES {
-        let outcome = |loader| match pyyaml::load(text, loader, Hooks::default()) {
+        let outcome = |loader| match yaml::load(text, loader, Hooks::default()) {
             Ok(loaded) => match loaded.to_data() {
                 Ok(Some(data)) => serde_json::to_string(&typed(&data)).unwrap(),
                 Ok(None) => "empty".into(),

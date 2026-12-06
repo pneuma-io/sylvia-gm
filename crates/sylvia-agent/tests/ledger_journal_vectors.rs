@@ -17,7 +17,7 @@ use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
 
 fn vectors() -> Json {
-    sylvia_base::pyjson::loads(include_str!("vectors/ledger_journal_vectors.json")).expect("vectors")
+    sylvia_base::json::loads(include_str!("vectors/ledger_journal_vectors.json")).expect("vectors")
 }
 
 fn object(value: &Json) -> JsonMap {

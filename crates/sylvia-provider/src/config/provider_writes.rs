@@ -26,8 +26,8 @@ use crate::routes::model_protocol;
 use crate::speed::{speed_options, AdvertisedTiers};
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use sylvia_base::pystr;
-use sylvia_base::pyyaml::data_key_eq;
+use sylvia_base::text;
+use sylvia_base::yaml::data_key_eq;
 
 const HEADER_COUNT_LIMIT: usize = 16;
 const SESSION_SPEED_LIMIT: usize = 500;
@@ -107,7 +107,7 @@ pub(super) fn known_preset(preset_id: &Data) -> Result<&'static Preset, ConfigFa
 pub(super) fn base_url(preset: &Preset, value: &Data) -> Result<String, ConfigFailure> {
     let expected = preset.base_url;
     let mut candidate =
-        value.as_str().map(|value| pystr::strip(value).trim_end_matches('/').to_owned()).unwrap_or_default();
+        value.as_str().map(|value| text::strip(value).trim_end_matches('/').to_owned()).unwrap_or_default();
     if candidate.is_empty() {
         candidate = expected.to_owned();
     }
@@ -135,11 +135,11 @@ pub(super) fn base_url(preset: &Preset, value: &Data) -> Result<String, ConfigFa
 
 /// `_display_name(value, fallback)`.
 fn display_name(value: &Data, fallback: &str) -> Result<String, ConfigFailure> {
-    let mut candidate = value.as_str().map(|value| pystr::strip(value).to_owned()).unwrap_or_default();
+    let mut candidate = value.as_str().map(|value| text::strip(value).to_owned()).unwrap_or_default();
     if candidate.is_empty() {
         candidate = fallback.to_owned();
     }
-    if pystr::len(&candidate) > 120 || has_control(&candidate) {
+    if text::len(&candidate) > 120 || has_control(&candidate) {
         return Err(config("Provider display name is invalid"));
     }
     Ok(candidate)
@@ -159,7 +159,7 @@ fn provider_profile_id(
     if preset_id != "custom" {
         return Ok(preset_id.to_owned());
     }
-    let digest = hex::encode(Sha256::digest(format!("{}\n{endpoint}", pystr::casefold(name)).as_bytes()));
+    let digest = hex::encode(Sha256::digest(format!("{}\n{endpoint}", text::casefold(name)).as_bytes()));
     let identity = format!("custom_{}", &digest[..16]);
     let existing =
         mapping_get(document.get_str("providers"), &identity).filter(|value| value.as_dict().is_some());
@@ -174,10 +174,10 @@ fn provider_profile_id(
 /// `_model_text(value, field, limit)`.
 fn model_text(value: &Data, field: &str, limit: usize) -> Result<String, ConfigFailure> {
     let result = match value {
-        Data::Str(text) if !pystr::strip(text).is_empty() => pystr::strip(text).to_owned(),
+        Data::Str(text) if !text::strip(text).is_empty() => text::strip(text).to_owned(),
         _ => return Err(config(format!("Provider model {field} is required"))),
     };
-    if pystr::len(&result) > limit || has_control(&result) {
+    if text::len(&result) > limit || has_control(&result) {
         return Err(config(format!("Provider model {field} is invalid")));
     }
     Ok(result)
@@ -217,13 +217,13 @@ pub(super) fn private_headers(value: &Data) -> Result<Vec<(String, String)>, Con
             return Err(config("Provider header name is invalid"));
         };
         let header = match raw_value {
-            Data::Str(value) if !value.is_empty() && pystr::len(value) <= 1024 => value,
+            Data::Str(value) if !value.is_empty() && text::len(value) <= 1024 => value,
             _ => return Err(config("Each provider header value must contain 1–1024 characters")),
         };
         if header.chars().any(|c| (c as u32) < 32 && c != '\t') {
             return Err(config("Provider header value is invalid"));
         }
-        let folded_name = pystr::casefold(name);
+        let folded_name = text::casefold(name);
         if folded.contains(&folded_name) {
             return Err(config("Provider header names must be unique"));
         }
@@ -388,8 +388,7 @@ pub fn save_provider_settings(
             return Err(config("The Claude runtime manages the output allowance"));
         }
     }
-    let supplied =
-        request.credential.as_str().map(|value| pystr::strip(value).to_owned()).unwrap_or_default();
+    let supplied = request.credential.as_str().map(|value| text::strip(value).to_owned()).unwrap_or_default();
 
     let providers = document.get_str("providers").expect("set above");
     let existing = match mapping_get(Some(providers), &profile_id) {
@@ -684,7 +683,7 @@ pub fn set_chat_defaults_settings(
 /// A session identity the per-chat settings accept.
 fn session_key(session_id: &Data) -> Result<&str, ConfigFailure> {
     match session_id {
-        Data::Str(id) if !id.is_empty() && id == pystr::strip(id) && pystr::len(id) <= 512 => Ok(id),
+        Data::Str(id) if !id.is_empty() && id == text::strip(id) && text::len(id) <= 512 => Ok(id),
         _ => Err(config("Session identity is invalid")),
     }
 }

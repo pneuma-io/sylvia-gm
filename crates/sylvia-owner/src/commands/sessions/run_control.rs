@@ -13,7 +13,7 @@ use sylvia_provider::config::Data;
 /// the loop refuses it (`Agent session has no active provider work`).
 pub async fn handle_steer_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let steering_text = crate::commands::params::required(params, "text")?;
-    if sylvia_base::pystr::len(&steering_text) > MAX_USER_TEXT_CHARS {
+    if sylvia_base::text::len(&steering_text) > MAX_USER_TEXT_CHARS {
         return Err(protocol("text exceeds the session steering limit"));
     }
     let session_id = crate::commands::params::required(params, "session_id")?;
@@ -126,7 +126,7 @@ async fn admitted_dm_campaign_plan(
     let current = adventures.last().expect("nonempty");
     let content = current.content();
     let text = match content.get("campaign_plan_markdown") {
-        Some(Json::String(text)) if !sylvia_base::pystr::strip(text).is_empty() => text.clone(),
+        Some(Json::String(text)) if !sylvia_base::text::strip(text).is_empty() => text.clone(),
         _ => return Err(CodedError::rejected("Admitted campaign plan content is unavailable")),
     };
     if text.len() > MAX_CAMPAIGN_PLAN_BYTES {
@@ -197,11 +197,11 @@ pub async fn handle_submit_session_input(
     let ooc_text = match params.get("ooc_text") {
         None | Some(Json::Null) => None,
         Some(Json::String(text)) => {
-            Some(text.clone()).filter(|text| !sylvia_base::pystr::strip(text).is_empty())
+            Some(text.clone()).filter(|text| !sylvia_base::text::strip(text).is_empty())
         }
         Some(_) => return Err(protocol("ooc_text must be text").into()),
     };
-    let blank = sylvia_base::pystr::strip(&user_text).is_empty();
+    let blank = sylvia_base::text::strip(&user_text).is_empty();
     if blank && ooc_text.is_none() && !builder_start && player_action_id.is_none() && ending.is_none() {
         return Err(protocol("user_text or ooc_text must be nonempty").into());
     }
@@ -211,10 +211,10 @@ pub async fn handle_submit_session_input(
     if builder_start && (!user_text.is_empty() || ooc_text.is_some()) {
         return Err(protocol("Builder start does not accept invented player input").into());
     }
-    if sylvia_base::pystr::len(&user_text) > MAX_USER_TEXT_CHARS {
+    if sylvia_base::text::len(&user_text) > MAX_USER_TEXT_CHARS {
         return Err(protocol("user_text exceeds the session input limit").into());
     }
-    if ooc_text.as_deref().is_some_and(|text| sylvia_base::pystr::len(text) > MAX_USER_TEXT_CHARS) {
+    if ooc_text.as_deref().is_some_and(|text| sylvia_base::text::len(text) > MAX_USER_TEXT_CHARS) {
         return Err(protocol("ooc_text exceeds the session input limit").into());
     }
     let session_id = crate::commands::params::required(params, "session_id")?;
@@ -341,7 +341,7 @@ pub async fn handle_submit_session_input(
             Arc::new(bound),
             effective_fields.role == WriterRole::Dm,
         ));
-    if sylvia_base::pystr::strip(&user_text) == "/compact" && ooc_text.is_none() {
+    if sylvia_base::text::strip(&user_text) == "/compact" && ooc_text.is_none() {
         if role == WriterRole::Builder {
             if let Some(campaign_id) = context.session.campaign_id() {
                 let basis =
@@ -373,7 +373,7 @@ pub async fn handle_submit_session_input(
                 let (provider, owner_id) = (Arc::clone(&adapter_provider), owner_id.clone());
                 Box::pin(async move {
                     let adapter = crate::provider_adapter::provider_adapter(
-                        Arc::new(reads) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
+                        Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
                         provider,
                         &owner_id,
                         None,
@@ -460,7 +460,7 @@ pub async fn handle_submit_session_input(
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, campaign_id, &session_id).await?;
     let adapter = Arc::new(
         crate::provider_adapter::provider_adapter(
-            Arc::new(reads) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
+            Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             provider,
             &ctx.owner_id,
             ctx.gm_system_prompt.as_deref().map(str::to_owned),
@@ -475,7 +475,7 @@ pub async fn handle_submit_session_input(
         // The GM turn's owner (the loop's `OwnerReads`) and the opening preflight's ranker.
         .with_turn_owner(
             Arc::new(crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone()))
-                as Arc<dyn sylvia_agent::provider_session::reads::TurnOwner>,
+                as Arc<dyn sylvia_agent::owner_port::TurnOwner>,
             Arc::new(crate::preflight::rank_references),
         ),
     );
@@ -600,7 +600,7 @@ fn dm_adapter(
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     Ok(Arc::new(
         crate::provider_adapter::provider_adapter(
-            Arc::new(reads) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
+            Arc::new(reads) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             provider,
             &ctx.owner_id,
             ctx.gm_system_prompt.as_deref().map(str::to_owned),
@@ -615,7 +615,7 @@ fn dm_adapter(
         // The GM turn's owner (the loop's `OwnerReads`) and the opening preflight's ranker.
         .with_turn_owner(
             Arc::new(crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone()))
-                as Arc<dyn sylvia_agent::provider_session::reads::TurnOwner>,
+                as Arc<dyn sylvia_agent::owner_port::TurnOwner>,
             Arc::new(crate::preflight::rank_references),
         ),
     ))
@@ -774,7 +774,7 @@ pub async fn handle_manual_retry_session(
     let reads = crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone());
     let adapter = Arc::new(
         crate::provider_adapter::provider_adapter(
-            Arc::new(reads.clone()) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
+            Arc::new(reads.clone()) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             provider,
             &ctx.owner_id,
             ctx.gm_system_prompt.as_deref().map(str::to_owned),
@@ -789,7 +789,7 @@ pub async fn handle_manual_retry_session(
         // The GM turn's owner (the loop's `OwnerReads`) and the opening preflight's ranker.
         .with_turn_owner(
             Arc::new(crate::owner_reads::OwnerReads::for_owner(ctx.store.clone(), ctx.owner_id.clone()))
-                as Arc<dyn sylvia_agent::provider_session::reads::TurnOwner>,
+                as Arc<dyn sylvia_agent::owner_port::TurnOwner>,
             Arc::new(crate::preflight::rank_references),
         ),
     );

@@ -144,11 +144,8 @@ async fn projected_origins_find_a_repeated_message_by_its_place() {
     ]));
     let key = |message: &JsonMap| {
         sylvia_base::hash::sha256_hex(
-            sylvia_base::pyjson::dumps(
-                &J::Object(safe_message(message)),
-                sylvia_base::pyjson::Dump::CANONICAL,
-            )
-            .as_bytes(),
+            sylvia_base::json::dumps(&J::Object(safe_message(message)), sylvia_base::json::Dump::CANONICAL)
+                .as_bytes(),
         )
     };
     let mut options = WorkingContextOptions::new(Arc::new(|_| Box::pin(async { Ok(()) })));

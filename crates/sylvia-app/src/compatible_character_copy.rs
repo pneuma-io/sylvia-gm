@@ -77,7 +77,7 @@ fn adaptation_required(error: Option<&DomainError>, path: &str, message: &str) -
 /// `json.loads(canonical_json_bytes(value))`.
 fn canonical(value: &Json) -> Json {
     let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    sylvia_base::pyjson::loads(&text).expect("canonical JSON reads back")
+    sylvia_base::json::loads(&text).expect("canonical JSON reads back")
 }
 
 /// `authored_character_state(complete, declaration)`: calculated leaves omitted before the

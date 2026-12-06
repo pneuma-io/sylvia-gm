@@ -51,7 +51,7 @@ fn state_reference(state: &JsonMap, reference: &Json) -> Json {
 }
 
 fn has_text(value: Option<&Json>) -> Option<&str> {
-    value.and_then(Json::as_str).filter(|text| !sylvia_base::pystr::strip(text).is_empty())
+    value.and_then(Json::as_str).filter(|text| !sylvia_base::text::strip(text).is_empty())
 }
 
 /// `_actor_name(actor_id, actor_state, participants)`.

@@ -1,10 +1,10 @@
 //! `runtime/_authoring_shape.py` (with the tables of `runtime/_authoring_declarations.py`):
 //! closed authoring shapes for runtime effects, reported as field paths.
 
-use super::pydata::{self, is_sequence, sorted, to_str};
+use super::data_ops::{self, is_sequence, sorted, to_str};
 use super::schema_validator::validate_effects;
 use crate::error::EngineResult;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 
 /// `EFFECT_BODY_FIELDS`, in its declaration order.
 pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
@@ -150,7 +150,7 @@ fn body_fields(handler: &str) -> Option<&'static [&'static str]> {
 
 /// `sorted(set(mapping) - allowed)`.
 fn undeclared(pairs: &[(Data, Data)], allowed: &[&str]) -> EngineResult<Vec<Data>> {
-    Ok(sorted(&pydata::keys_except(pairs, allowed)))
+    Ok(sorted(&data_ops::keys_except(pairs, allowed)))
 }
 
 struct Collector {
@@ -171,11 +171,11 @@ impl Collector {
             let condition = effect.get_str("condition");
             let handlers: Vec<&str> = pairs
                 .iter()
-                .filter_map(|(key, _)| pydata::text(Some(key)))
+                .filter_map(|(key, _)| data_ops::text(Some(key)))
                 .filter(|name| body_fields(name).is_some())
                 .collect();
             let flat = matches!(condition, Some(Data::Str(_)))
-                && (pydata::contains(pairs, "on_true") || pydata::contains(pairs, "on_false"))
+                && (data_ops::contains(pairs, "on_true") || data_ops::contains(pairs, "on_false"))
                 && handlers.iter().all(|name| *name == "condition");
             if flat {
                 for name in undeclared(pairs, &["condition", "on_true", "on_false"])? {

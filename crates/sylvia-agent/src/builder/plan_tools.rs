@@ -24,8 +24,8 @@ use sylvia_app::campaign_plan_materializer::{
     publish_campaign_plan_draft, CampaignPlanDraft, PlanDraftExpectations,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, CodedResult, Json, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, CodedResult, Json, JsonMap};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::error::RulesetDiagnostic;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -80,7 +80,7 @@ fn rejected(code: &str) -> Json {
 
 /// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 fn canonical_text(value: &Json) -> String {
-    pyjson::dumps(value, Dump::CANONICAL)
+    json::dumps(value, Dump::CANONICAL)
 }
 
 /// `text[:count]` in code points.
@@ -179,25 +179,22 @@ pub fn creation_subflow_completion_tool() -> CodedResult<ToolSpec> {
         let summary = params
             .get("summary")
             .and_then(Json::as_str)
-            .filter(|text| !pystr::strip(text).is_empty() && pystr::len(text) <= 2000);
+            .filter(|text| !text::strip(text).is_empty() && text::len(text) <= 2000);
         let conflicts = params.get("boundary_conflicts").and_then(Json::as_array).filter(|items| {
             items.len() <= 16
                 && items.iter().all(|item| {
-                    item.as_str()
-                        .is_some_and(|text| !pystr::strip(text).is_empty() && pystr::len(text) <= 500)
+                    item.as_str().is_some_and(|text| !text::strip(text).is_empty() && text::len(text) <= 500)
                 })
         });
         let (true, Some(summary), Some(conflicts)) = (keys, summary, conflicts) else {
             return Ok(rejected("completion_invalid"));
         };
-        let stripped: Vec<Json> = conflicts
-            .iter()
-            .map(|item| Json::from(pystr::strip(item.as_str().unwrap_or_default())))
-            .collect();
+        let stripped: Vec<Json> =
+            conflicts.iter().map(|item| Json::from(text::strip(item.as_str().unwrap_or_default()))).collect();
         Ok(Json::Object(object(vec![
             ("success", Json::Bool(stripped.is_empty())),
             ("status", if stripped.is_empty() { "ready" } else { "blocked" }.into()),
-            ("summary", pystr::strip(summary).into()),
+            ("summary", text::strip(summary).into()),
             ("boundary_conflicts", Json::Array(stripped)),
         ])))
     });
@@ -234,7 +231,7 @@ pub fn campaign_plan_example(authority: &PlanAuthority) -> Result<String, Domain
     if !required.is_empty() {
         let worked = load_builder_skill("BUILD CAMPAIGN PLAN", Some("references/combat-plan.json"))
             .map_err(|error| DomainError::value(error.message))?;
-        let reference = pyjson::loads(&worked.text).map_err(|error| DomainError::value(error.message))?;
+        let reference = json::loads(&worked.text).map_err(|error| DomainError::value(error.message))?;
         let mechanics: Vec<Json> = reference["initial_state"]
             .get("mechanics")
             .and_then(Json::as_array)
@@ -383,7 +380,7 @@ fn campaign_source(authority: &PlanAuthority, params: &JsonMap) -> Result<Json, 
     if action == Some("list") {
         let query = match query {
             None => "",
-            Some(Json::String(text)) if pystr::len(text) <= 120 => text.as_str(),
+            Some(Json::String(text)) if text::len(text) <= 120 => text.as_str(),
             Some(_) => return Ok(rejected("source_query_invalid")),
         };
         if path.is_some_and(|path| !path.is_null()) {
@@ -402,10 +399,10 @@ fn campaign_source(authority: &PlanAuthority, params: &JsonMap) -> Result<Json, 
                 .map(str::to_owned)
                 .collect();
         paths.extend(authority.setting_paths.iter().map(|item| format!("setting/{item}")));
-        let needle = pystr::casefold(pystr::strip(query));
+        let needle = text::casefold(text::strip(query));
         let matches: Vec<String> = paths
             .into_iter()
-            .filter(|item| needle.is_empty() || pystr::casefold(item).contains(&needle))
+            .filter(|item| needle.is_empty() || text::casefold(item).contains(&needle))
             .collect();
         let offset = usize::try_from(offset).unwrap_or(usize::MAX);
         if offset > matches.len() {
@@ -597,7 +594,7 @@ fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -
         "opening_situation",
         "primary_objective",
     ];
-    let text = |key: &str| params.get(key).and_then(Json::as_str).map(pystr::strip).unwrap_or_default();
+    let text = |key: &str| params.get(key).and_then(Json::as_str).map(text::strip).unwrap_or_default();
     let keys_ok = REQUIRED.iter().all(|key| params.contains_key(*key))
         && params.keys().all(|key| REQUIRED.contains(&key.as_str()) || OPTIONAL.contains(&key.as_str()));
     let (minimum, maximum) =
@@ -608,11 +605,11 @@ fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -
     let conditions = match params.get("completion_conditions") {
         Some(Json::Array(items))
             if !items.is_empty()
-                && items.iter().all(|item| item.as_str().is_some_and(|t| !pystr::strip(t).is_empty())) =>
+                && items.iter().all(|item| item.as_str().is_some_and(|t| !text::strip(t).is_empty())) =>
         {
             items
                 .iter()
-                .map(|item| pystr::strip(item.as_str().unwrap_or_default()).to_owned())
+                .map(|item| text::strip(item.as_str().unwrap_or_default()).to_owned())
                 .collect::<Vec<_>>()
         }
         _ => return Ok(rejected("campaign_plan_concept_invalid")),
@@ -620,20 +617,20 @@ fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -
     let player_mode = text("player_character_mode");
     let raw_player_path = params.get("player_character_path");
     let fixed_without_path = player_mode == "fixed"
-        && !raw_player_path.and_then(Json::as_str).is_some_and(|path| !pystr::strip(path).is_empty());
+        && !raw_player_path.and_then(Json::as_str).is_some_and(|path| !text::strip(path).is_empty());
     if !matches!(player_mode, "compatible" | "fixed") || fixed_without_path {
         return Ok(rejected("campaign_plan_party_policy_invalid"));
     }
     let player_path =
-        raw_player_path.and_then(Json::as_str).map(|path| without_setting_prefix(pystr::strip(path)));
+        raw_player_path.and_then(Json::as_str).map(|path| without_setting_prefix(text::strip(path)));
     let companions = match params.get("required_companion_paths") {
         None => Vec::new(),
         Some(Json::Array(items))
-            if items.iter().all(|item| item.as_str().is_some_and(|t| !pystr::strip(t).is_empty())) =>
+            if items.iter().all(|item| item.as_str().is_some_and(|t| !text::strip(t).is_empty())) =>
         {
             items
                 .iter()
-                .map(|item| without_setting_prefix(pystr::strip(item.as_str().unwrap_or_default())))
+                .map(|item| without_setting_prefix(text::strip(item.as_str().unwrap_or_default())))
                 .collect()
         }
         Some(_) => return Ok(rejected("campaign_plan_party_policy_invalid")),
@@ -653,7 +650,7 @@ fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -
     let (title, premise, tone) = (text("title"), text("premise"), text("tone"));
     let (opening, objective) = (text("opening_situation"), text("primary_objective"));
     let example = campaign_plan_example(authority).map_err(|error| error.message().to_owned())?;
-    let Ok(Json::Object(mut payload)) = pyjson::loads(&example) else {
+    let Ok(Json::Object(mut payload)) = json::loads(&example) else {
         return Err("the example Plan is a JSON object".into());
     };
     let suffix = sha256_hex(canonical_json_bytes(&serde_json::json!({"premise": premise, "title": title})));
@@ -683,8 +680,8 @@ fn create_draft(workspace: &Path, authority: &PlanAuthority, params: &JsonMap) -
     );
     let opening_direction = match params.get("opening_direction") {
         None => None,
-        Some(Json::String(direction)) if !pystr::strip(direction).is_empty() => {
-            Some(pystr::strip(direction).to_owned())
+        Some(Json::String(direction)) if !text::strip(direction).is_empty() => {
+            Some(text::strip(direction).to_owned())
         }
         Some(_) => return Ok(rejected("campaign_plan_opening_direction_invalid")),
     };

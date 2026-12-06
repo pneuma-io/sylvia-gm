@@ -9,7 +9,7 @@ mod intended;
 use std::path::PathBuf;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -47,11 +47,11 @@ fn edited(shipped: &Json, edits: &[Json]) -> Json {
 
 #[test]
 fn the_catalog_reads_the_inventory_as_python_does() {
-    let record: Json = pyjson::loads(include_str!("vectors/ready_campaigns/catalog_vectors.json"))
+    let record: Json = json::loads(include_str!("vectors/ready_campaigns/catalog_vectors.json"))
         .expect("vector file is valid JSON");
     let raw = std::fs::read(repository().join(SHIPPED_0_4_1).join("app-data/campaign/ready-campaigns.json"))
         .unwrap();
-    let shipped: Json = pyjson::loads_bytes(&raw).unwrap();
+    let shipped: Json = json::loads_bytes(&raw).unwrap();
     let folder = std::env::temp_dir().join(format!("sgrc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();

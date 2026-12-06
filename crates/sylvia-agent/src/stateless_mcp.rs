@@ -17,7 +17,7 @@ use serde_json::{json, Value as Json};
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 use sylvia_app::action_sequences::{ComposeRequest, ExecuteRequest};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, JsonMap};
 pub use sylvia_domain::authority::ModelToolBehavior;
 use sylvia_domain::authority::WriterRole;
@@ -107,7 +107,7 @@ pub fn action_sequence_model_tools() -> Vec<ModelMechanicsTool> {
     TOOLS
         .get_or_init(|| {
             let exported: serde_json::Value =
-                sylvia_base::pyjson::loads(include_str!("action_sequence_tools.json"))
+                sylvia_base::json::loads(include_str!("action_sequence_tools.json"))
                     .expect("an exported JSON list");
             exported
                 .as_array()
@@ -191,7 +191,7 @@ pub fn safe_error(error: AuthorityRefusal<'_>) -> JsonMap {
 
 /// A tool result's text: `json.dumps(payload, sort_keys=True, separators=(",", ":"))`.
 pub fn tool_result_text(payload: &JsonMap) -> String {
-    pyjson::dumps(&Json::Object(payload.clone()), Dump::WIRE.sorted(true))
+    json::dumps(&Json::Object(payload.clone()), Dump::WIRE.sorted(true))
 }
 
 /// `_sequence_selection_contract(surface, action)`: the raw inputs a panel action needs,
@@ -225,7 +225,7 @@ pub fn sequence_selection_contract(surface: &JsonMap, action: &JsonMap) -> JsonM
 }
 
 fn key_error(key: &str) -> CodedError {
-    CodedError::new("internal_error", sylvia_base::pystr::repr(key)).with_error_type("KeyError")
+    CodedError::new("internal_error", sylvia_base::text::repr(key)).with_error_type("KeyError")
 }
 
 /// `call_action_sequence_tool(owner, campaign_id=..., session_id=..., name=..., parameters=...)`:

@@ -17,7 +17,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
 /// `MAX_SNAPSHOT_BYTES`.
@@ -195,7 +195,7 @@ fn runtime() -> &'static str {
 pub fn encode(records: &[JsonMap]) -> Vec<u8> {
     let mut out = Vec::new();
     for row in records {
-        out.extend_from_slice(pyjson::dumps(&Json::Object(row.clone()), Dump::WIRE).as_bytes());
+        out.extend_from_slice(json::dumps(&Json::Object(row.clone()), Dump::WIRE).as_bytes());
         out.push(b'\n');
     }
     out
@@ -377,7 +377,7 @@ impl LocalDiagnostics {
         for line in &lines[start..] {
             // `json.loads` raising ValueError skips the line; so does text that is not UTF-8.
             let Ok(text) = std::str::from_utf8(line) else { continue };
-            let Ok(Json::Object(row)) = pyjson::loads(text) else { continue };
+            let Ok(Json::Object(row)) = json::loads(text) else { continue };
             if !is_format_one(row.get("format"))
                 || row.get("app_version").and_then(Json::as_str) != Some(VERSION)
             {
@@ -526,7 +526,7 @@ impl LocalDiagnostics {
         payload.insert("report_kind".into(), kind.into());
         payload.insert("player_entered".into(), Json::Object(entered));
         payload.insert("diagnostics".into(), Json::Array(rows.into_iter().map(Json::Object).collect()));
-        let mut content = pyjson::dumps(&Json::Object(payload), Dump::INDENT2);
+        let mut content = json::dumps(&Json::Object(payload), Dump::INDENT2);
         content.push('\n');
         if content.len() > MAX_REPORT_BYTES {
             return Err(value_error("The local report exceeds its size limit."));

@@ -18,7 +18,7 @@ use super::{
 use serde_json::json;
 use std::io::{BufRead, Write};
 use std::path::Path;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 
 /// A `TextIO` read with `readline(limit)`. `Err(Raised)` is a `UnicodeDecodeError`.
@@ -133,7 +133,7 @@ impl<W: Write> Replies<W> {
 
     /// `reply(value)`.
     pub fn reply(&mut self, value: &Json) -> std::io::Result<()> {
-        let mut line = pyjson::dumps(value, Dump::WIRE);
+        let mut line = json::dumps(value, Dump::WIRE);
         line.push_str(self.newline);
         self.output.write_all(line.as_bytes())?;
         self.output.flush()
@@ -203,7 +203,7 @@ impl From<Failure> for Stop {
 
 /// The parsed request object, or the exception `json.loads(line)` and `request.get` raise.
 fn parse(line: &str) -> Outcome<serde_json::Map<String, Json>> {
-    match pyjson::loads(line) {
+    match json::loads(line) {
         Ok(Json::Object(request)) => Ok(request),
         _ => Err(Failure::Other),
     }

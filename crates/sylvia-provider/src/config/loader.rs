@@ -19,7 +19,7 @@ use super::resolver::resolve_vars;
 use super::user_settings::read_user_settings;
 use super::ConfigFailure;
 use std::path::{Path, PathBuf};
-use sylvia_base::pyyaml::{self, data_key_eq, Data};
+use sylvia_base::yaml::{self, data_key_eq, Data};
 
 /// `SecretStr`: text whose `Debug` form hides it.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -297,13 +297,13 @@ fn load_yaml_file(path: &Path) -> Result<Data, ConfigFailure> {
     let bytes = std::fs::read(path).map_err(|error| match error.kind() {
         std::io::ErrorKind::NotFound => ConfigFailure::python(
             "FileNotFoundError",
-            format!("[Errno 2] No such file or directory: {}", sylvia_base::pystr::repr(&shown)),
+            format!("[Errno 2] No such file or directory: {}", sylvia_base::text::repr(&shown)),
         ),
         _ => ConfigFailure::python("OSError", error.to_string()),
     })?;
     let text =
-        pyyaml::read_text(&bytes).map_err(|message| ConfigFailure::python("UnicodeDecodeError", message))?;
-    let loaded = pyyaml::safe_load_stream(&text, &shown)
+        yaml::read_text(&bytes).map_err(|message| ConfigFailure::python("UnicodeDecodeError", message))?;
+    let loaded = yaml::safe_load_stream(&text, &shown)
         .map_err(|error| ConfigFailure::python(error.class_name(), error.to_string()))?;
     let data = loaded
         .to_data()
@@ -460,13 +460,13 @@ pub fn provider_credentials(
         return Err(ConfigFailure::config(UNAVAILABLE_MESSAGE));
     }
     if let Some(protected) = &definition.protected_credentials {
-        let envelope = sylvia_base::pyjson::loads(protected.expose())
+        let envelope = sylvia_base::json::loads(protected.expose())
             .ok()
             .and_then(|json| from_json(&json).ok())
             .ok_or_else(|| ConfigFailure::config(UNAVAILABLE_MESSAGE))?;
         let (mut key, mut headers) = unprotect_credentials(seal, &envelope, true, env)?;
         if let Some(overrides) = &definition.credential_overrides {
-            let overrides = sylvia_base::pyjson::loads(overrides.expose())
+            let overrides = sylvia_base::json::loads(overrides.expose())
                 .map_err(|error| ConfigFailure::python("JSONDecodeError", error.to_string()))
                 .and_then(|json| from_json(&json))?;
             if let Some(Data::Str(text)) = overrides.get_str("api_key") {

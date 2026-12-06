@@ -11,7 +11,7 @@ use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::types::{ModelInfo, ProviderResponse};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
-use sylvia_base::pystr::casefold;
+use sylvia_base::text::casefold;
 use sylvia_base::{Json, JsonMap};
 
 const SESSION_HEADER: &str = "x-opencode-session";

@@ -349,7 +349,7 @@ pub fn verify_stored_authority(connection: &Connection) -> StoreResult<()> {
     let integrity: Vec<String> = named_rows(connection, "PRAGMA integrity_check", &[])?
         .1
         .iter()
-        .map(|row| stored_text(&row[0]).map(|text| sylvia_base::pystr::casefold(&text)))
+        .map(|row| stored_text(&row[0]).map(|text| sylvia_base::text::casefold(&text)))
         .collect::<StoreResult<_>>()?;
     if integrity != ["ok"] {
         return Err(invalid());

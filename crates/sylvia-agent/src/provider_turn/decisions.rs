@@ -7,7 +7,7 @@
 
 use super::state::{Local, ProviderTurnState};
 use crate::provider_session::context::{splitlines, SessionProviderInput};
-use sylvia_base::{pystr, Json};
+use sylvia_base::{text, Json};
 use sylvia_domain::authority::{ModelToolBehavior, WriterRole};
 
 /// `_buffered_narration_is_settled`.
@@ -88,7 +88,7 @@ const PRIVATE_DELIBERATION_STARTS: [&str; 4] =
 
 /// `_is_private_deliberation_line(line)`.
 pub fn is_private_deliberation_line(line: &str) -> bool {
-    let folded = pystr::casefold(pystr::strip(line));
+    let folded = text::casefold(text::strip(line));
     PRIVATE_DELIBERATION_STARTS.iter().any(|start| folded.starts_with(start))
 }
 

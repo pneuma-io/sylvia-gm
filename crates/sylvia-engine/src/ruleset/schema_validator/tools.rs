@@ -2,11 +2,11 @@
 //! the model decision boundary and scope, parameter declarations and preconditions.
 
 use crate::error::{EngineResult, ErrorKind};
-use crate::ruleset::pydata::{
+use crate::ruleset::data_ops::{
     self, contains, declared, has_keys, in_str_set, keys_equal, keys_except, to_str,
 };
-use sylvia_base::pystr::strip;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::text::strip;
+use sylvia_base::yaml::Data;
 
 use super::common::*;
 use super::definitions::validate_definition_schema;
@@ -96,7 +96,7 @@ pub(super) fn validate_model_tool_availability(value: &Data, tool_names: &[Data]
     let mut errors = Errors::new();
     for (tool_name, declaration) in pairs {
         let name = to_str(tool_name);
-        if !tool_names.iter().any(|known| sylvia_base::pyyaml::data_key_eq(known, tool_name)) {
+        if !tool_names.iter().any(|known| sylvia_base::yaml::data_key_eq(known, tool_name)) {
             errors.push(format!("Model tool availability references unknown runtime tool '{name}'"));
             continue;
         }
@@ -159,7 +159,7 @@ fn validate_campaign_preparation(value: Option<&Data>) -> Errors {
     }
     if ["queue_field", "intent", "actor_parameter"]
         .iter()
-        .any(|name| !pydata::str_is_alnum(&text(value.get_str(name)).unwrap_or("").replace('_', "")))
+        .any(|name| !data_ops::str_is_alnum(&text(value.get_str(name)).unwrap_or("").replace('_', "")))
     {
         return vec!["Model decision preparation identifiers are invalid".into()];
     }

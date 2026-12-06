@@ -14,7 +14,7 @@ use sylvia_app::reusable_plans::{
     ReusableCampaignPlan,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::campaign_plan::{validate_campaign_plan, CampaignPlanExpectations, ValidatedCampaignPlan};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};
@@ -23,7 +23,7 @@ mod shipped;
 use shipped::{recorded, SHIPPED_0_4_1};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/reusable_plan_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/reusable_plan_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_root() -> PathBuf {
@@ -308,7 +308,7 @@ impl Scenario {
             }
             "edit_record" => {
                 let path = entry.join("record.json");
-                let mut record = pyjson::loads(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                let mut record = json::loads(&std::fs::read_to_string(&path).unwrap()).unwrap();
                 let record_map = record.as_object_mut().unwrap();
                 for edit in step["edits"].as_array().unwrap() {
                     let key = edit[1].as_str().unwrap();
@@ -393,7 +393,7 @@ fn reusable_plans_match_python() {
     std::fs::create_dir_all(&storage).unwrap();
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let rift = bundled.bundled_rift_campaign_plan().unwrap();
-    let contribution = pyjson::loads(
+    let contribution = json::loads(
         &std::fs::read_to_string(recorded(vectors["contribution"].as_str().unwrap()))
             .unwrap()
             .replace("\r\n", "\n"),

@@ -3,14 +3,14 @@
 //! Regenerate with `tests/vectors/generate_panel_layout_vectors.py` (needs the snapshot's Python).
 
 use serde_json::json;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::Json;
 use sylvia_domain::package_library::{canonical_json_bytes, SurfaceDeclaration};
 use sylvia_domain::panel_layout::parse_panel_layout;
 use sylvia_domain::DomainError;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/panel_layout_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/panel_layout_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn surfaces(rows: &Json) -> Vec<SurfaceDeclaration> {

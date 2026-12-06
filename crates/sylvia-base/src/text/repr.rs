@@ -88,7 +88,7 @@ pub fn repr(text: &str) -> String {
 }
 
 /// `repr(value)` for a JSON value as `json.loads` gives it to Python: `None`, `True`/`False`,
-/// integers, floats as [`crate::pyjson::float_repr`] writes them (which is Python's `repr`),
+/// integers, floats as [`crate::json::float_repr`] writes them (which is Python's `repr`),
 /// strings as [`repr`], lists as `[a, b]` and dicts as `{'key': value}` in their key order.
 pub fn repr_json(value: &crate::Json) -> String {
     let mut out = String::new();
@@ -109,7 +109,7 @@ fn write_json(out: &mut String, value: &crate::Json) {
                 let _ = write!(out, "{int}");
             } else {
                 let float = number.as_f64().expect("a JSON number");
-                out.push_str(&crate::pyjson::float_repr(float));
+                out.push_str(&crate::json::float_repr(float));
             }
         }
         Json::String(text) => out.push_str(&repr(text)),

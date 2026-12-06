@@ -13,7 +13,7 @@
 
 use serde_json::{json, Value as Json};
 use std::time::{Duration, Instant};
-use sylvia_base::pyyaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
+use sylvia_base::yaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
 /// The package runtime loader's limits (`sylvia_app::package_runtime::GRAPH_LIMITS`).
@@ -43,7 +43,7 @@ fn bounded_source(constructor: &mut Constructor, root: NodeId) -> Result<Option<
 }
 
 fn outcome(text: &str, loader: Loader) -> Json {
-    let composed = match pyyaml::compose(text, loader) {
+    let composed = match yaml::compose(text, loader) {
         Ok(composed) => composed,
         Err(error) => return json!({"compose": error.class_name()}),
     };
@@ -57,7 +57,7 @@ fn outcome(text: &str, loader: Loader) -> Json {
     };
     let load = |hook: fn(&mut Constructor, NodeId) -> Result<Option<Value>, YamlError>| {
         let hooks = Hooks { construct_document: Some(hook), ..Hooks::default() };
-        match pyyaml::load(text, loader, hooks) {
+        match yaml::load(text, loader, hooks) {
             Ok(_) => json!("loaded"),
             Err(error) => json!(error.class_name()),
         }

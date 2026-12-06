@@ -10,8 +10,8 @@
 use crate::dice::{CheckResult, HungerPoolResult, PoolResult, RollResult};
 use indexmap::IndexMap;
 use std::sync::Arc;
-use sylvia_base::pyjson::float_repr;
-use sylvia_base::pystr::repr as str_repr;
+use sylvia_base::json::float_repr;
+use sylvia_base::text::repr as str_repr;
 use sylvia_base::Json;
 
 /// A Python `dict` with string keys, in insertion order.

@@ -17,11 +17,11 @@ use sylvia_agent::builder::tools::web_search::{
     search_result_url, search_results_with, tool_web_search_at, unescape, Tokenizer,
 };
 use sylvia_base::testing::json_difference;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 
 /// Each platform's vectors, with the tokenizer its owner shipped.
 fn platforms() -> [(&'static str, Json, Tokenizer); 2] {
-    let read = |text: &str| pyjson::loads(text).expect("vector file is valid JSON");
+    let read = |text: &str| json::loads(text).expect("vector file is valid JSON");
     [
         ("windows", read(include_str!("vectors/web_search_vectors.windows.json")), Tokenizer::Cpython31211),
         ("linux", read(include_str!("vectors/web_search_vectors.linux.json")), Tokenizer::Html5),

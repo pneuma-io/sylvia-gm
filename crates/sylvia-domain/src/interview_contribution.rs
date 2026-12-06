@@ -5,7 +5,7 @@ use crate::content::validate_content_shape;
 use crate::error::{DomainError, DomainResult};
 use crate::package_library::{parse_content_json_bytes, JsonShapeLimits};
 use serde_json::json;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
 /// `INTERVIEW_CONTRIBUTION_PATH`.
@@ -60,9 +60,9 @@ impl InterviewContribution {
 fn text(value: &Json, label: &str, maximum: usize) -> DomainResult<String> {
     match value {
         Json::String(text)
-            if text == pystr::strip(text)
+            if text == text::strip(text)
                 && !text.is_empty()
-                && pystr::len(text) <= maximum
+                && text::len(text) <= maximum
                 && !text.contains('\0') =>
         {
             Ok(text.clone())

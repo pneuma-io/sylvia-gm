@@ -5,12 +5,12 @@ use crate::network_graph::project_network_graph;
 use crate::plan_spatial_admission::{is_map_renderer, resolve, source_of, state_source_path};
 use crate::plan_state_admission::plan_state;
 use std::collections::BTreeSet;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::content::ContentShapeError;
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::member;
 use sylvia_domain::package_library::SurfaceDeclaration;
-use sylvia_domain::pyops::py_unhashable;
+use sylvia_domain::value_ops::py_unhashable;
 
 /// `_reject(path, message)`: authoring locations and fixed explanations, never private values.
 fn reject(path: &str, message: &str) -> DomainError {
@@ -36,7 +36,7 @@ fn reveal_records(value: Option<&mut Json>, path: &str, maximum: usize) -> Domai
         return Err(reject(path, "Network records must be a bounded object."));
     }
     for (identity, record) in records.iter_mut() {
-        if identity.is_empty() || identity.as_str() != pystr::strip(identity) || identity.len() > 128 {
+        if identity.is_empty() || identity.as_str() != text::strip(identity) || identity.len() > 128 {
             return Err(reject(path, "Network record identity is invalid."));
         }
         let Some(record) =

@@ -2,13 +2,13 @@
 //! expand into values.
 //!
 //! Callers run [`validate_yaml_graph`] from a `construct_document` hook
-//! (`sylvia_base::pyyaml::Hooks`), as Python's bounded loaders do in their
+//! (`sylvia_base::yaml::Hooks`), as Python's bounded loaders do in their
 //! `construct_document` override, then call `Constructor::base_construct_document`.
 //! A [`YamlShapeError`] converts into `YamlError::Python { class: "YamlShapeError", .. }`, so a
 //! caller can tell it apart by class as Python's `except YamlShapeError` does.
 
 use std::collections::{HashMap, HashSet};
-use sylvia_base::pyyaml::{NodeGraph, NodeId, NodeKind, YamlError};
+use sylvia_base::yaml::{NodeGraph, NodeId, NodeKind, YamlError};
 
 /// `YamlShapeError`: a source graph exceeds its caller's size or nesting limits (a
 /// `ValueError` subclass in Python).

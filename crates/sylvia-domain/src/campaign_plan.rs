@@ -10,7 +10,7 @@ use crate::package_library::{canonical_json_bytes, validate_portable_path};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
 /// `CAMPAIGN_PLAN_FORMAT_ID`.
@@ -218,9 +218,9 @@ fn exact(
 fn text(value: &Json, label: &str, maximum: usize) -> DomainResult<String> {
     match value {
         Json::String(text)
-            if !pystr::strip(text).is_empty()
-                && text == pystr::strip(text)
-                && pystr::len(text) <= maximum
+            if !text::strip(text).is_empty()
+                && text == text::strip(text)
+                && text::len(text) <= maximum
                 && !text.contains('\0') =>
         {
             Ok(text.clone())
@@ -453,7 +453,7 @@ fn scan_private(value: &Json, path: &str) -> DomainResult<()> {
     match value {
         Json::Object(map) => {
             for (key, item) in map {
-                if PRIVATE_KEYS.contains(&pystr::casefold(key).as_str()) {
+                if PRIVATE_KEYS.contains(&text::casefold(key).as_str()) {
                     return Err(value_error(format!("{path} contains private credential material")));
                 }
                 scan_private(item, &format!("{path}.{key}"))?;
@@ -828,7 +828,7 @@ pub fn validate_campaign_plan(
 
     scan_private(payload, "plan")?;
     let markdown = text(
-        &Json::from(pystr::strip(readable_markdown)),
+        &Json::from(text::strip(readable_markdown)),
         "Campaign Plan readable rendering",
         CAMPAIGN_PLAN_BYTE_LIMIT,
     )?;

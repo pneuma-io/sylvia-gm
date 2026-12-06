@@ -244,7 +244,7 @@ pub fn assertions(expected: &[Json], observations: &JsonMap) -> Result<Vec<Json>
         // nested too), like the engine's expressions; this is the language, not value parsing.
         if missing
             || python_type(actual) != python_type(&equals)
-            || !sylvia_domain::pyops::py_eq(actual, &equals)
+            || !sylvia_domain::value_ops::py_eq(actual, &equals)
         {
             let mut failure = JsonMap::new();
             failure.insert("subject".into(), subject);

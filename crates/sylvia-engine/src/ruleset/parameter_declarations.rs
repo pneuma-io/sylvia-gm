@@ -5,10 +5,10 @@
 //! everything else as it was. Each pooled descriptor must pass the fixed descriptor schema
 //! (`jsonschema.Draft202012Validator(...).is_valid`, through lane 1's validator).
 
-use super::pydata;
+use super::data_ops;
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 use sylvia_domain::content::schema::{TypeChecker, Validator};
 
 /// `PARAMETER_DECLARATION_ID_PATTERN` (`re.fullmatch`).
@@ -126,7 +126,7 @@ fn as_json(value: &Data) -> Json {
             Json::Array(items.iter().map(as_json).collect())
         }
         Data::Dict(pairs) => {
-            Json::Object(pairs.iter().map(|(key, item)| (pydata::to_str(key), as_json(item))).collect())
+            Json::Object(pairs.iter().map(|(key, item)| (data_ops::to_str(key), as_json(item))).collect())
         }
         Data::Bytes(_) | Data::Date(_) | Data::DateTime(_) => Json::Null,
     }
@@ -225,7 +225,7 @@ pub fn resolve_parameter_declarations_with<E>(
         if !descriptor_is_valid(fields) {
             return Err(fail(format!("Parameter declaration '{id}' has invalid descriptor fields")));
         }
-        if !pydata::keys_except(fields, PARAMETER_DESCRIPTOR_FIELDS).is_empty() {
+        if !data_ops::keys_except(fields, PARAMETER_DESCRIPTOR_FIELDS).is_empty() {
             return Err(fail(format!("Parameter declaration '{id}' has unknown descriptor fields")));
         }
         if !matches!(descriptor.get_str("name"), Some(Data::Str(text)) if !text.is_empty()) {
@@ -259,7 +259,7 @@ pub fn resolve_parameter_declarations_with<E>(
                 let Data::List(parameters) = parameters else {
                     return Err(fail(format!(
                         "Tool '{}' parameters must be an ordered list",
-                        pydata::to_str(name)
+                        data_ops::to_str(name)
                     )));
                 };
                 let mut resolved = Vec::with_capacity(parameters.len());
@@ -271,7 +271,7 @@ pub fn resolve_parameter_declarations_with<E>(
                                 None => {
                                     return Err(fail(format!(
                                         "Tool '{}' has unknown parameter declaration ID '{id}'",
-                                        pydata::to_str(name)
+                                        data_ops::to_str(name)
                                     )))
                                 }
                             }
@@ -280,7 +280,7 @@ pub fn resolve_parameter_declarations_with<E>(
                         _ => {
                             return Err(fail(format!(
                                 "Tool '{}' parameter must be a descriptor or ID",
-                                pydata::to_str(name)
+                                data_ops::to_str(name)
                             )))
                         }
                     }

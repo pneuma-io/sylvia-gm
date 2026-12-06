@@ -10,7 +10,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use sylvia_app::package_materialization::NormalizedPackageDraft;
 use sylvia_app::package_record_edits::apply_package_record_edits;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 
 const VECTORS: &str = include_str!("vectors/package_record_edit_vectors.json");
@@ -59,7 +59,7 @@ fn drafts_from(spec: &Json, vectors: &Json) -> Vec<NormalizedPackageDraft> {
 
 fn file_content(spec: &Json) -> Vec<u8> {
     if let Some(value) = spec.get("json") {
-        return pyjson::dumps(value, Dump::DEFAULT).into_bytes();
+        return json::dumps(value, Dump::DEFAULT).into_bytes();
     }
     if let Some(text) = spec.get("latin1") {
         return text.as_str().unwrap().chars().map(|c| u8::try_from(u32::from(c)).unwrap()).collect();
@@ -150,7 +150,7 @@ fn run(base: &Path, script: &Json, vectors: &Json) -> Json {
 
 #[test]
 fn package_record_edits_match_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let mut failures = Vec::new();
     let scripts = vectors["scripts"].as_object().unwrap();
     for (name, script) in scripts {

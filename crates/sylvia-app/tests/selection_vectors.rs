@@ -21,7 +21,7 @@ use sylvia_app::campaign_library_selection::{
     resolve_campaign_plan_selection, CampaignLibrarySelection,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::DomainResult;
 
@@ -29,7 +29,7 @@ mod shipped;
 use shipped::SHIPPED_0_4_1;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/selection_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/selection_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {

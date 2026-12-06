@@ -152,10 +152,10 @@ pub fn read_loader_mechanic(
     };
     let aliases = alias_names(state)?;
     let offered: Vec<&str> = aliases.iter().map(String::as_str).collect();
-    let alias = names.alias(sylvia_base::pystr::strip(requested), &offered);
+    let alias = names.alias(sylvia_base::text::strip(requested), &offered);
     let Some(tool) = state.locals.aliases.get()?.get(&alias).cloned() else { return Ok(false) };
     let value = parameters.get("value").cloned().unwrap_or(Json::Null);
-    let chosen = value.as_str().is_some_and(|text| !sylvia_base::pystr::strip(text).is_empty());
+    let chosen = value.as_str().is_some_and(|text| !sylvia_base::text::strip(text).is_empty());
     let contract_tool = tool.input_schema.contains_key(CONTRACT_SCHEMA_KEY);
     let tools = state.locals.tools.value()?;
     let definition = {

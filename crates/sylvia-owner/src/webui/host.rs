@@ -24,7 +24,7 @@ use std::convert::Infallible;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// A response body: whole bytes with their length, or (aiohttp's empty streamed body) none of
@@ -118,7 +118,7 @@ fn response(status: StatusCode, content_type: &str, body: impl Into<Bytes>) -> R
 
 /// `web.json_response(value)`: `json.dumps` with its default separators.
 fn json_response(status: StatusCode, value: &Json) -> Response<Body> {
-    response(status, "application/json; charset=utf-8", pyjson::dumps(value, Dump::DEFAULT))
+    response(status, "application/json; charset=utf-8", json::dumps(value, Dump::DEFAULT))
 }
 
 fn ok_result(result: Json) -> Response<Body> {
@@ -538,7 +538,7 @@ impl LocalWebUI {
         let raw = read_body(request.into_body(), 1024).await?;
         let valid = std::str::from_utf8(&raw)
             .ok()
-            .and_then(|text| pyjson::loads(text).ok())
+            .and_then(|text| json::loads(text).ok())
             .and_then(|payload| payload.get("key").and_then(Json::as_str).map(str::to_owned))
             .filter(|key| {
                 (43..=128).contains(&key.len())
@@ -653,7 +653,7 @@ impl LocalWebUI {
         let raw = read_body(request.into_body(), MAX_BYTES).await?;
         let malformed = || WebUIError::new("Malformed WebUI request.", "invalid_request");
         let payload =
-            std::str::from_utf8(&raw).ok().and_then(|text| pyjson::loads(text).ok()).ok_or_else(malformed)?;
+            std::str::from_utf8(&raw).ok().and_then(|text| json::loads(text).ok()).ok_or_else(malformed)?;
         let payload = payload.as_object().ok_or_else(malformed)?;
         let identity = payload
             .get("id")
@@ -667,7 +667,7 @@ impl LocalWebUI {
             Some(_) => return Err(malformed().into()),
         };
         let digest = hex::encode(Sha256::digest(
-            pyjson::dumps(
+            json::dumps(
                 &Json::Array(vec![method.clone().into(), params.clone()]),
                 Dump::DEFAULT.sorted(true),
             )
@@ -733,7 +733,7 @@ impl LocalWebUI {
     /// `trim_receipts`: bound transient replay memory.
     fn trim_receipts(&self, identity: &str, outcome: &Outcome) {
         let size = match outcome {
-            Ok(result) => pyjson::dumps(result, Dump::DEFAULT).len(),
+            Ok(result) => json::dumps(result, Dump::DEFAULT).len(),
             Err(_) => 1024,
         };
         let mut state = self.state.lock().expect("webui state");
@@ -971,7 +971,7 @@ impl LocalWebUI {
                 }
                 let parsed = std::str::from_utf8(&text)
                     .ok()
-                    .and_then(|text| pyjson::loads(text).ok())
+                    .and_then(|text| json::loads(text).ok())
                     .ok_or_else(|| invalid("Invalid upload parameters."))?;
                 let Json::Object(object) = parsed else {
                     return Err(invalid("Upload parameters must be an object."));

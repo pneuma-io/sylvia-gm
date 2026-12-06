@@ -9,7 +9,7 @@ use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::OnceLock;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::{CodedError, CodedResult, Json};
 
 /// `MANIFEST_LIMIT`.
@@ -633,7 +633,7 @@ fn parse(raw: &[u8], context: Context<'_>, current_recovery: bool) -> CodedResul
 /// `canonical_bytes(value)`: sorted, compact, UTF-8. A `Json` value always encodes, so
 /// Python's `invalid_metadata` failure cannot happen here.
 pub fn canonical_bytes(value: &Json) -> Vec<u8> {
-    pyjson::canonical_bytes(value)
+    json::canonical_bytes(value)
 }
 
 /// Fails when an object has a repeated key, checked when the object closes as Python's
@@ -716,7 +716,7 @@ pub fn bounded_json(raw: &[u8], maximum: usize) -> CodedResult<Json> {
         return Err(unreadable());
     }
     // Python's integer and `NaN` rules: see differences 1 and 2.
-    let value = pyjson::loads(text).map_err(|_| unreadable())?;
+    let value = json::loads(text).map_err(|_| unreadable())?;
     // The same walk as Python, last pushed first, so the same limit is met first.
     let mut pending: Vec<(&Json, usize)> = vec![(&value, 1)];
     let mut count = 0usize;

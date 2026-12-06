@@ -9,7 +9,7 @@ use crate::dice::Dice;
 use crate::expr::value::{py_eq, Dict, Object, Value};
 use crate::expr::ExecutionBudget;
 use crate::ruleset::runtime_tables::{ToolDef, ToolParameter};
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 
 /// `ToolResult`.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,9 +98,12 @@ pub fn data_value(data: &Data) -> Value {
         Data::List(items) => Value::list(items.iter().map(data_value).collect()),
         Data::Tuple(items) => Value::tuple(items.iter().map(data_value).collect()),
         Data::Dict(pairs) => Value::dict(
-            pairs.iter().map(|(key, item)| (crate::ruleset::pydata::to_str(key), data_value(item))).collect(),
+            pairs
+                .iter()
+                .map(|(key, item)| (crate::ruleset::data_ops::to_str(key), data_value(item)))
+                .collect(),
         ),
-        other => Value::str(crate::ruleset::pydata::to_str(other)),
+        other => Value::str(crate::ruleset::data_ops::to_str(other)),
     }
 }
 

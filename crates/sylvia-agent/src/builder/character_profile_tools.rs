@@ -17,7 +17,7 @@ use sylvia_app::character_profiles::{
 };
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files::{content_version, write_text};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::DomainError;
 
@@ -50,7 +50,7 @@ const SECTIONS: [&str; 12] = [
 /// `get_character_card_import_contract`'s answer, exported from Python.
 fn contract() -> &'static Json {
     static CONTRACT: OnceLock<Json> = OnceLock::new();
-    CONTRACT.get_or_init(|| match pyjson::loads(include_str!("character_card_contract.json")) {
+    CONTRACT.get_or_init(|| match json::loads(include_str!("character_card_contract.json")) {
         Ok(Json::Object(mut exported)) => exported.shift_remove("contract").unwrap_or(Json::Null),
         _ => panic!("character_card_contract.json is exported JSON"),
     })
@@ -179,7 +179,7 @@ fn read_section(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
         }
         value = found;
     }
-    if pyjson::dumps(&value, Dump::DEFAULT.ascii(false)).len() > MAX_SECTION_BYTES {
+    if json::dumps(&value, Dump::DEFAULT.ascii(false)).len() > MAX_SECTION_BYTES {
         return Err(Stop::Invalid(
             "Section exceeds 64 KiB retrieval limit; open the complete workspace copy or choose one entry"
                 .into(),
@@ -217,7 +217,7 @@ fn open_profile(owner: &Owner, params: &JsonMap) -> Result<Json, Stop> {
     let source = (owner.read)(artifact_id, text(params, "expected_content_sha256"))?;
     let path =
         owner.guardrail.validate(text(params, "destination_path"), true).map_err(|_| Stop::PathDenied)?;
-    let mut content = pyjson::dumps(&source.profile, Dump::INDENT2.ascii(false));
+    let mut content = json::dumps(&source.profile, Dump::INDENT2.ascii(false));
     content.push('\n');
     let expected = params.get("expected_version").and_then(Json::as_str);
     let version = write_text(&path, &content, expected)?;

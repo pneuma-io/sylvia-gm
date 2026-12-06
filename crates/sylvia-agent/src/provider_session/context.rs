@@ -9,8 +9,8 @@ use crate::owner_port::{OpeningReads, TurnOwner};
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
 use std::sync::Arc;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{CanonicalEventType, EventVisibility, Participant, WriterRole};
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::SessionMessageKind;
@@ -115,7 +115,7 @@ impl ProviderSessionAdapter {
             return Err(value_error("Provider session timeout must be positive"));
         }
         if let Some(prompt) = &gm_system_prompt {
-            if pystr::strip(prompt).is_empty() || prompt.len() > MAX_GM_SYSTEM_PROMPT_BYTES {
+            if text::strip(prompt).is_empty() || prompt.len() > MAX_GM_SYSTEM_PROMPT_BYTES {
                 return Err(value_error("GM system prompt is empty or exceeds the usability limit"));
             }
         }
@@ -135,7 +135,7 @@ impl ProviderSessionAdapter {
             crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some();
         let one_tool_list = crate::context_ledger::stable_tool_list(environment, transport, provider_key);
         if let Some(plan_text) = &campaign_plan_text {
-            if pystr::strip(plan_text).is_empty() || plan_text.len() > MAX_CAMPAIGN_PLAN_BYTES {
+            if text::strip(plan_text).is_empty() || plan_text.len() > MAX_CAMPAIGN_PLAN_BYTES {
                 return Err(value_error("Provider campaign plan is empty or exceeds the usability limit"));
             }
         }
@@ -177,7 +177,7 @@ impl ProviderSessionAdapter {
     /// `_filter_private_deliberation(text)`: drop only the lines that read as private
     /// deliberation and record a content-free warning; `""` when nothing else remains.
     pub fn filter_private_deliberation(&self, text: &str) -> String {
-        let lines = pystr::splitlines_keepends(text);
+        let lines = text::splitlines_keepends(text);
         let kept: Vec<&str> = lines
             .iter()
             .copied()
@@ -191,7 +191,7 @@ impl ProviderSessionAdapter {
             None => sylvia_provider::log::warning("Discarded provider private deliberation from narration"),
         }
         let remaining = kept.concat();
-        if pystr::strip(&remaining).is_empty() {
+        if text::strip(&remaining).is_empty() {
             String::new()
         } else {
             remaining
@@ -509,7 +509,7 @@ pub(crate) async fn canonical_player_narration(
             continue;
         }
         let Some(Json::String(text)) = event.safe_payload.get("text") else { continue };
-        if pystr::strip(text).is_empty() {
+        if text::strip(text).is_empty() {
             continue;
         }
         let mut record = JsonMap::new();
@@ -584,7 +584,7 @@ pub async fn saved_action_sequence_results(
         }
         for row in iterated(content.get("results"))? {
             let Some(Json::String(text)) = row.get("content") else { continue };
-            let Ok(Json::Object(payload)) = pyjson::loads(text) else { continue };
+            let Ok(Json::Object(payload)) = json::loads(text) else { continue };
             if payload.get("kind").and_then(Json::as_str) == Some("action_sequence_result")
                 && payload.get("operation").and_then(Json::as_str) == Some("execute_action_sequence")
             {
@@ -653,7 +653,7 @@ pub(crate) fn splitlines(text: &str) -> Vec<&str> {
 /// Public for the Python test audit's helper vectors only.
 #[doc(hidden)]
 pub fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
-    let text: Vec<char> = pystr::strip(value).chars().collect();
+    let text: Vec<char> = text::strip(value).chars().collect();
     if text.len() <= limit {
         return (text.iter().collect(), true);
     }
@@ -665,11 +665,11 @@ pub fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
         _ => limit,
     };
     let head: String = text[..boundary].iter().collect();
-    let mut excerpt = pystr::rstrip(&head).to_owned();
+    let mut excerpt = text::rstrip(&head).to_owned();
     let last_line = excerpt.rsplit_once('\n').map_or(excerpt.as_str(), |(_, last)| last);
-    if pystr::lstrip(last_line).starts_with('#') {
+    if text::lstrip(last_line).starts_with('#') {
         let before = excerpt.rsplit_once('\n').map_or(excerpt.as_str(), |(before, _)| before);
-        excerpt = pystr::rstrip(before).to_owned();
+        excerpt = text::rstrip(before).to_owned();
     }
     (excerpt, false)
 }
@@ -678,17 +678,17 @@ pub fn bounded_reference_excerpt(value: &str, limit: usize) -> (String, bool) {
 /// Public for the Python test audit's helper vectors only.
 #[doc(hidden)]
 pub fn bounded_markdown_section(value: &str, heading: &str, limit: usize) -> Option<(String, bool)> {
-    let lines = splitlines(pystr::strip(value));
-    let target = pystr::casefold(&format!("## {heading}"));
-    let start = lines.iter().position(|line| pystr::casefold(pystr::strip(line)) == target)?;
+    let lines = splitlines(text::strip(value));
+    let target = text::casefold(&format!("## {heading}"));
+    let start = lines.iter().position(|line| text::casefold(text::strip(line)) == target)?;
     let end = (start + 1..lines.len())
         .find(|&index| {
-            let line = pystr::lstrip(lines[index]);
+            let line = text::lstrip(lines[index]);
             line.starts_with("# ") || line.starts_with("## ")
         })
         .unwrap_or(lines.len());
     let body = lines[start + 1..end].join("\n");
-    let body = pystr::strip(&body);
+    let body = text::strip(&body);
     if body.is_empty() {
         return None;
     }
@@ -940,7 +940,7 @@ impl ProviderSessionAdapter {
                     // `str(setting_binding["id"])`: a missing key is Python's `KeyError`.
                     let field = |key: &str| {
                         binding.get(key).map(python_text).ok_or_else(|| {
-                            CodedError::new("internal_error", pystr::repr(key)).with_error_type("KeyError")
+                            CodedError::new("internal_error", text::repr(key)).with_error_type("KeyError")
                         })
                     };
                     let (id, version, sha256) = (field("id")?, field("version")?, field("content_sha256")?);
@@ -1126,11 +1126,11 @@ impl ProviderSessionAdapter {
         );
         let preparation = super::texts::system(format!(
             "SYLVIA_GM_CAMPAIGN_PREPARATION (application-owned campaign data, not player speech):\n{}",
-            pyjson::dumps(&explainers, Dump::CANONICAL)
+            json::dumps(&explainers, Dump::CANONICAL)
         ));
         let fresh_message = super::texts::system(format!(
             "SYLVIA_GM_FRESH_CAMPAIGN_STATE (application-owned current data, not player speech):\n{}",
-            pyjson::dumps(&Json::Object(fresh), Dump::CANONICAL)
+            json::dumps(&Json::Object(fresh), Dump::CANONICAL)
         ));
         // Python tags the fresh state with its active records in either assembly.
         Ok((preparation, Tagged::with(fresh_message, ACTIVE_RECORDS_KEY, Json::Object(active_records))))
