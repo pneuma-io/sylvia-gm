@@ -12,10 +12,11 @@ use crate::chat::{ChatError, SdkRequest};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
+use crate::json_value::text_of as json_text;
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::openai_compat::BuildError;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{int_or_zero, py_repr, py_str, truthy, Incidental};
+use crate::pyobj::{int_or_zero, truthy, Incidental};
 use crate::sdk_models::{Node, Table};
 use crate::sse::{ServerSentEvent, SseDecoder};
 use crate::types::{
@@ -168,7 +169,7 @@ pub fn format_request(
                 ]));
             }
             Some("tool") => {
-                let content = get(message, "content").map_or_else(String::new, py_str);
+                let content = get(message, "content").map_or_else(String::new, json_text);
                 let result = object(&[
                     ("type", Json::String("tool_result".into())),
                     ("tool_use_id", get(message, "tool_call_id").cloned().unwrap_or_else(|| empty.clone())),
@@ -186,7 +187,7 @@ pub fn format_request(
             _ => {
                 return Err(invalid(&format!(
                     "Unsupported internal message role for Anthropic transport: {}",
-                    py_repr(role)
+                    role
                 )))
             }
         }
@@ -300,7 +301,7 @@ pub fn format_request(
                 .into())
             }
         };
-        let current = headers.get("anthropic-beta").map_or_else(String::new, py_str);
+        let current = headers.get("anthropic-beta").map_or_else(String::new, json_text);
         let mut betas: Vec<String> = current
             .split(',')
             .map(|beta| sylvia_base::pystr::strip(beta).to_owned())
@@ -536,7 +537,7 @@ fn refused_stop(stop: &Json) -> Option<ProviderError> {
 fn unsupported_stop(stop: &Json) -> ChatError {
     match unhashable(stop) {
         Some(incidental) => incidental.into(),
-        None => invalid(&format!("Anthropic returned unsupported stop reason: {}", py_str(stop))),
+        None => invalid(&format!("Anthropic returned unsupported stop reason: {}", json_text(stop))),
     }
 }
 
@@ -660,7 +661,7 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
     for block in &blocks {
         let dict = content_block_dict(block.as_ref())?;
         if get(&dict, "type").is_some_and(|kind| is_str(kind, "thinking")) {
-            reasoning.push_str(&get(&dict, "thinking").map_or_else(String::new, py_str));
+            reasoning.push_str(&get(&dict, "thinking").map_or_else(String::new, json_text));
         }
     }
     let anthropic_content =
@@ -1039,7 +1040,7 @@ fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Incidenta
     }
     if name == "error" {
         let message = match sylvia_base::pyjson::loads(&event.data) {
-            Ok(body) => py_str(&body),
+            Ok(body) => json_text(&body),
             Err(_) if !event.data.is_empty() => event.data.clone(),
             Err(_) => format!("Error code: {status}"),
         };

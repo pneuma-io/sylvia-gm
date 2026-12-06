@@ -6,6 +6,8 @@
 //! parsing and the per-stream state). The HTTP, hook and retry parts are checked with the
 //! provider itself.
 
+mod py_literal;
+
 use serde_json::Value;
 use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
@@ -158,6 +160,17 @@ fn inline_filter_matches_python() {
     }
 }
 
+/// Whether `value` holds a boolean or a float anywhere, where Python's `==` matched `1`.
+fn holds_bool_or_float(value: &Value) -> bool {
+    match value {
+        Value::Bool(_) => true,
+        Value::Number(number) => number.is_f64(),
+        Value::Array(items) => items.iter().any(holds_bool_or_float),
+        Value::Object(map) => map.values().any(holds_bool_or_float),
+        _ => false,
+    }
+}
+
 fn error_json(error: &ChatError) -> (String, String) {
     match error {
         ChatError::Provider(error) => (kind_name(error).to_owned(), error.message.clone()),
@@ -187,6 +200,11 @@ fn metadata_matches_python() {
                     "{case}"
                 );
             }
+            // Differences row VPR1 (#628): a field repeated with `true` for `1`, or `1.0` for `1`,
+            // was equal for Python; it is a changed value now.
+            (Value::Null, Err(error))
+                if error_json(&error).1 == "Provider reasoning detail identity changed"
+                    && holds_bool_or_float(&case["deltas"]) => {}
             (Value::Null, Err(error)) => panic!("Rust failed where Python did not: {error:?} for {case}"),
             (expected, Ok(payload)) => panic!("Python raised {expected} but Rust gave {payload:?}"),
             (expected, Err(error)) => {
@@ -297,7 +315,14 @@ fn streams_match_python() {
             (expected, Some(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(error), expected["class"].as_str().unwrap(), "error class for {name}");
                 if !INCIDENTAL_TEXT.contains(&name) {
-                    assert_eq!(error.message, expected["message"].as_str().unwrap(), "error text for {name}");
+                    // Differences row VPR4 (#628): an error body is shown as JSON.
+                    let recorded = expected["message"].as_str().unwrap();
+                    let sylvia = py_literal::as_sylvia_text(recorded);
+                    assert!(
+                        error.message == recorded || error.message == sylvia,
+                        "error text for {name}: {}",
+                        error.message
+                    );
                 }
                 assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "retry_after for {name}");
             }
@@ -375,7 +400,10 @@ fn completions_match_python() {
             }
             (expected, Err(error)) if !expected.is_null() => {
                 assert_eq!(kind_name(&error), expected["class"].as_str().unwrap(), "{name}");
-                assert_eq!(error.message, expected["message"].as_str().unwrap(), "{name}");
+                // Differences row VPR4 (#628).
+                let recorded = expected["message"].as_str().unwrap();
+                let sylvia = py_literal::as_sylvia_text(recorded);
+                assert!(error.message == recorded || error.message == sylvia, "{name}: {}", error.message);
                 assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "{name}");
             }
             (expected, actual) => panic!("{name}: Python {expected}, Rust {actual:?}"),

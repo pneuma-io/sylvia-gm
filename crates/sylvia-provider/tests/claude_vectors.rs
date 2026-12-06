@@ -121,6 +121,13 @@ fn tool_search_matches_python() {
 fn runtime_failures_match_python() {
     for case in vectors()["failures"].as_array().unwrap() {
         let error = claude::runtime_failure(case["event"].as_object().unwrap());
+        // Differences row VPR2 (#628): a status that isn't an integer (`403.0`, `true`) is not a
+        // status, so only the event's words classify it.
+        let status = &case["event"]["api_error_status"];
+        if (status.is_f64() || status.is_boolean()) && error.kind.class_name() != case["class"] {
+            assert_eq!(error.kind.class_name(), "ProviderError", "{}", case["event"]);
+            continue;
+        }
         assert_eq!(error.kind.class_name(), case["class"].as_str().unwrap(), "{}", case["event"]);
         assert_eq!(error.message, case["message"].as_str().unwrap(), "{}", case["event"]);
     }

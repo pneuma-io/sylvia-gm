@@ -14,7 +14,8 @@
 
 use crate::chat::{ChatError, SdkRequest};
 use crate::error::{ErrorKind, ProviderError};
-use crate::pyobj::{int_or_zero, py_repr, py_str, truthy, Incidental};
+use crate::json_value::text_of;
+use crate::pyobj::{int_or_zero, truthy, Incidental};
 use crate::sdk_models::{Node, Table};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::sync::OnceLock;
@@ -45,7 +46,7 @@ pub fn input(messages: &[Json]) -> ResponsesResult<Vec<Json>> {
                 Some(Json::String(id)) if !id.is_empty() => id.clone(),
                 _ => return Err(invalid("Tool result is missing its call identity")),
             };
-            let output = message.get("content").map_or_else(String::new, py_str);
+            let output = message.get("content").map_or_else(String::new, text_of);
             let mut item = JsonMap::new();
             item.insert("type".into(), Json::String("function_call_output".into()));
             item.insert("call_id".into(), Json::String(call_id));
@@ -103,13 +104,13 @@ pub fn input(messages: &[Json]) -> ResponsesResult<Vec<Json>> {
                 item.insert("role".into(), Json::String(text.clone()));
                 item.insert(
                     "content".into(),
-                    Json::String(message.get("content").map_or_else(String::new, py_str)),
+                    Json::String(message.get("content").map_or_else(String::new, text_of)),
                 );
                 result.push(Json::Object(item));
                 continue;
             }
         }
-        return Err(invalid(&format!("Unsupported internal message role: {}", py_repr(role))));
+        return Err(invalid(&format!("Unsupported internal message role: {}", role)));
     }
     Ok(result)
 }
@@ -130,7 +131,7 @@ pub fn tools(tools: Option<&[Json]>) -> Vec<Json> {
         item.insert("name".into(), Json::String(name.clone()));
         item.insert(
             "description".into(),
-            Json::String(function.get("description").map_or_else(String::new, py_str)),
+            Json::String(function.get("description").map_or_else(String::new, text_of)),
         );
         item.insert("parameters".into(), Json::Object(parameters.clone()));
         if let Some(strict) = function.get("strict") {
@@ -472,8 +473,8 @@ fn count(value: Option<Node<'_>>, name: &str) -> ResponsesResult<i64> {
 /// `str(getattr(item, "call_id", None) or getattr(item, "id", ""))`.
 fn call_identity(item: Node<'_>) -> String {
     match item.attr("call_id").filter(|node| truthy(node.value)) {
-        Some(node) => py_str(node.value),
-        None => item.attr("id").map_or_else(String::new, |node| py_str(node.value)),
+        Some(node) => text_of(node.value),
+        None => item.attr("id").map_or_else(String::new, |node| text_of(node.value)),
     }
 }
 
@@ -491,9 +492,9 @@ pub fn parse_response(raw: &Json, model_id: &str) -> ResponsesResult<ProviderRes
         if item.attr("type").map(|node| node.value) != Some(&Json::String("function_call".into())) {
             continue;
         }
-        let name = item.attr("name").map_or_else(String::new, |node| py_str(node.value));
+        let name = item.attr("name").map_or_else(String::new, |node| text_of(node.value));
         let arguments = match item.attr("arguments") {
-            Some(node) if truthy(node.value) => py_str(node.value),
+            Some(node) if truthy(node.value) => text_of(node.value),
             _ => "{}".to_string(),
         };
         tool_calls.push(ToolCall::new(call_identity(item), name, arguments));
@@ -579,7 +580,7 @@ fn event_type<'a>(event: Node<'a>) -> &'a str {
 /// `ResponsesTransport.parse_stream_chunk(raw_chunk)` on an event constructed as the SDK's
 /// `ResponseStreamEvent`.
 fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> {
-    let delta_text = || event.attr("delta").map_or_else(String::new, |node| py_str(node.value));
+    let delta_text = || event.attr("delta").map_or_else(String::new, |node| text_of(node.value));
     let zero = Json::from(0);
     match event_type(event) {
         "response.output_text.delta" => Ok(Some(ProviderStreamChunk::content(delta_text()))),
@@ -596,13 +597,13 @@ fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> 
             }
             let index = int_or_zero(event.attr_or("output_index", &zero))?;
             let arguments = match item.attr("arguments") {
-                Some(node) if truthy(node.value) => py_str(node.value),
+                Some(node) if truthy(node.value) => text_of(node.value),
                 _ => String::new(),
             };
             let mut function = JsonMap::new();
             function.insert(
                 "name".into(),
-                Json::String(item.attr("name").map_or_else(String::new, |n| py_str(n.value))),
+                Json::String(item.attr("name").map_or_else(String::new, |n| text_of(n.value))),
             );
             function.insert("arguments".into(), Json::String(arguments));
             let mut delta = JsonMap::new();
@@ -768,10 +769,11 @@ mod tests {
     }
 
     #[test]
-    fn a_declared_field_the_json_lacks_reads_as_none() {
+    fn a_declared_field_the_json_lacks_reads_as_no_text() {
+        // Differences row VPR3 (#628): Python's `str(None)` made these "None".
         let response = json!({"status": "completed", "output": [{"type": "function_call"}]});
         let parsed = parse_response(&response, "m").unwrap();
-        assert_eq!(parsed.tool_calls, vec![ToolCall::new("None", "None", "{}")]);
+        assert_eq!(parsed.tool_calls, vec![ToolCall::new("", "", "{}")]);
         assert_eq!(responses_finish(Some(&json!({"status": "completed"}))).unwrap(), "stop");
         assert!(responses_finish(None).is_err());
     }

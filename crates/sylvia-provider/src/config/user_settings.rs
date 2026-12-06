@@ -2,7 +2,6 @@
 //! secrets protected even in the file.
 
 use super::protection::{protect_credentials, Seal};
-use super::pyvalue::truthy;
 use super::{ConfigFailure, CONFIG_LOCK};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -63,7 +62,7 @@ pub fn protected_document(seal: &dyn Seal, document: &Data) -> Result<(Data, boo
         let (Data::Str(key_text), Some(header_pairs)) = (&key, text_headers) else {
             return Err(ConfigFailure::config("Provider credentials must contain text values"));
         };
-        if truthy(&key) || truthy(&headers) {
+        if !key_text.is_empty() || !header_pairs.is_empty() {
             if find(pairs, "protected_credentials").is_some() {
                 return Err(ConfigFailure::config(
                     "Provider settings contain conflicting credential formats",

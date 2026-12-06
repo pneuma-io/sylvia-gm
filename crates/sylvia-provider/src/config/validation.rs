@@ -16,7 +16,8 @@ use super::discovery::{existing_connection, fetch, json_document, ClientFor, Fet
 use super::presets::Preset;
 use super::provider_settings::{dict, text, ConfigSources};
 use super::provider_writes::{base_url, known_preset, private_headers};
-use super::pyvalue::{from_json, truthy, type_name};
+use super::pyvalue::{from_json, type_name};
+use super::typed::given;
 use super::{ConfigFailure, Data};
 use crate::http::{HttpRequest, HttpTransport};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
@@ -180,7 +181,11 @@ fn saw_tool_call(transport: &str, event: &Data) -> Result<bool, ConfigFailure> {
                     continue;
                 }
                 let calls = get_or(&delta, "tool_calls", Data::List(Vec::new()));
-                let calls = if truthy(&calls) { iterate(&calls)? } else { Vec::new() };
+                // Only a list holds calls; anything else is none.
+                let calls = match calls {
+                    Data::List(items) => items,
+                    _ => Vec::new(),
+                };
                 for call in calls {
                     let function =
                         if call.as_dict().is_some() { call.get_str("function").cloned() } else { None };
@@ -257,7 +262,7 @@ pub async fn validate_provider_model(
 ) -> Result<Data, ConfigFailure> {
     let requested_id = request.provider_id.as_str().unwrap_or("").to_owned();
     let replacing = request.credential.as_str().is_some_and(|value| !pystr::strip(value).is_empty())
-        || truthy(&request.headers);
+        || given(&request.headers);
     let existing = if requested_id.is_empty() {
         None
     } else {
@@ -274,7 +279,7 @@ pub async fn validate_provider_model(
     if preset.id == "chatgpt_subscription" {
         return Err(config("Use the ChatGPT subscription connection for model verification"));
     }
-    let base = if truthy(&request.base_url) {
+    let base = if given(&request.base_url) {
         request.base_url.clone()
     } else {
         existing.as_ref().map_or(Data::None, |found| text(&found.base_url))
