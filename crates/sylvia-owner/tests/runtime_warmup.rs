@@ -61,7 +61,6 @@ async fn the_owner_warms_the_bundled_srd_then_the_campaigns_rulesets() {
             display_name: template.into(),
             provider_id: "standin".into(),
             model_id: "standin/standin-narrator".into(),
-            model_guidance_override: true,
         };
         start_ready_campaign(&store, &bundled, &folder, &request).await.unwrap();
     }
