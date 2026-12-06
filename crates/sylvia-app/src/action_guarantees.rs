@@ -40,13 +40,13 @@ pub(crate) fn execute(
     context: &MechanicContext,
 ) -> Result<MechanicOutcome, MechanicFailure> {
     let name = mechanic.tool_name();
-    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None) };
+    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None, false) };
     let mut working = context.clone();
     let mut resolved = Vec::new();
     if let Some(boundary) = guarantees.boundary(name) {
         resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved)?;
     }
-    let outcome = mechanic.run(name, &working, None)?;
+    let outcome = mechanic.run(name, &working, None, false)?;
     let mut gaps = Vec::new();
     if outcome.choice.is_none() {
         let after = applied(mechanic.namespace(), &working, &outcome);
@@ -179,7 +179,7 @@ fn dry_run(
     after: &MechanicContext,
 ) -> Result<(), MechanicFailure> {
     let context = exit_context(after, &kind.complete, id);
-    match mechanic.run(&kind.complete.tool, &context, Some(&salt("dry_run", kind, id))) {
+    match mechanic.run(&kind.complete.tool, &context, Some(&salt("dry_run", kind, id)), true) {
         Ok(_) => Ok(()),
         Err(MechanicFailure::Failed { class, message, cause }) => Err(MechanicFailure::Failed {
             class,
@@ -237,7 +237,7 @@ fn resolve_open(
         let mut done = false;
         for exit in exits {
             let context = exit_context(working, exit, &id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id))) {
+            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id)), false) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",
@@ -383,7 +383,7 @@ pub fn measure_facts(
     let measuring = MechanicContext { parameters: asked, choice_resolution: None, ..context.clone() };
     // A measuring tool that can't answer leaves every fact unmeasured; the call goes on with what
     // the model gave.
-    let answers: Vec<Json> = match mechanic.run(&tool, &measuring, Some("facts")) {
+    let answers: Vec<Json> = match mechanic.run(&tool, &measuring, Some("facts"), true) {
         Ok(outcome) => outcome
             .result
             .get("context")
