@@ -641,28 +641,6 @@ pub async fn handle_inspect_provider_thinking(ctx: &DispatchContext, params: &Js
     Ok(Json::Object(reply))
 }
 
-/// `handle_model_guidance`: the selected model against the campaign's primary Ruleset, as
-/// `_json_value(ModelGuidanceDecision)` plus its `warning_required` and `may_continue`.
-pub async fn handle_model_guidance(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
-    let campaign_id = crate::commands::params::required(params, "campaign_id")?;
-    let model_id = crate::commands::params::required(params, "model_id")?;
-    let override_accepted = crate::commands::params::optional_bool(params, "override_accepted")?;
-    let guidance = sylvia_app::authority::construction_handoff::model_guidance(
-        &ctx.store,
-        &campaign_id,
-        &model_id,
-        override_accepted,
-    )
-    .await
-    .map_err(crate::commands::params::store_error)?;
-    let Json::Object(mut value) = crate::commands::campaigns::model_guidance_value(&guidance) else {
-        unreachable!("a guidance value is an object")
-    };
-    value.insert("warning_required".into(), guidance.warning_required().into());
-    value.insert("may_continue".into(), guidance.may_continue().into());
-    Ok(Json::Object(value))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

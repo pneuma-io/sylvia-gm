@@ -292,19 +292,6 @@
       selected = state.modelChoices.find((choice) => choice.provider_id === start.provider_id &&
         choice.model_id === start.model_id) || { provider_id: start.provider_id, model_id: start.model_id };
     }
-    // The owner records a capability decision for the Game Master's model. Players are not asked
-    // about model ratings (#258): when the owner needs an explicit go-ahead for a model it has not
-    // rated for these rules, or rates lower, the handoff gives it.
-    if (!state.bridge.model_guidance) return;
-    let modelGuidanceOverride = false;
-    try {
-      const guidance = await state.bridge.model_guidance(openingCampaignId, selected.model_id, false);
-      if (!stillInInterview()) return;
-      modelGuidanceOverride = guidance.warning_required === true;
-    } catch (e) {
-      setInlineStatus(friendlyCommandError('The Game Master could not start', e), 'construction');
-      return;
-    }
     setInlineStatus('Admitting plan and handing off…', 'construction');
     let handoffCommitted = false;
     try {
@@ -312,7 +299,6 @@
         openingCampaignId,
         selected.provider_id,
         selected.model_id,
-        modelGuidanceOverride,
         start
       );
       handoffCommitted = true;

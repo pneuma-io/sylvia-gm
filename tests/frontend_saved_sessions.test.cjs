@@ -2284,7 +2284,6 @@ test('campaign opening continues in its GM session after navigation to Builder',
   h.state.campaigns[0].sessions.push(interview);
   h.state.modelChoices = [{ provider_id: 'test', model_id: 'test' }];
   h.node('chat-model-choice').value = '0';
-  h.state.bridge.model_guidance = async () => ({ warning_required: false });
   const handoff = deferred(), opening = deferred();
   h.state.bridge.finalize_campaign_construction = () => handoff.promise;
   let openingArgs;
@@ -2306,15 +2305,14 @@ test('campaign opening continues in its GM session after navigation to Builder',
   assert.equal(h.state.activeSessionId, 'b');
   assert.equal(h.node('player-input').value, 'My draft');
   assert.equal(h.state.sessionActivities.get('gm').phase, 'completed');
-  // The next interview hands off as well; an unrated model carries the owner's go-ahead with no
-  // notice to answer (#258), and the handoff control is usable again afterwards.
-  h.state.bridge.model_guidance = async () => ({ warning_required: true, status: 'unrated' });
+  // The next interview hands off as well, with no model guidance go-ahead (#561), and the
+  // handoff control is usable again afterwards.
   const next = [];
   h.state.bridge.finalize_campaign_construction = async (...args) => { next.push(args); throw new Error('stop'); };
   await h.openCampaign('campaign', 'interview');
   await h.finalizeSelectedConstruction();
   assert.equal(next.length, 1);
-  assert.equal(next[0][3], true);
+  assert.equal(next[0].length, 4, 'campaign, provider, model and the chosen start');
   assert.equal(h.node('finalize-construction-btn').disabled, false);
 });
 

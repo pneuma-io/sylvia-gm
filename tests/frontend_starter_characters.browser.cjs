@@ -112,3 +112,62 @@ for (const width of [1280, 640]) test(`Starter chooser, preview and editable cop
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+// #573: a Plan that needs companions offers the starters as companions too. The chosen Player
+// Character's companion form is not shown (the [hidden] label really disappears under the page's
+// CSS), and comes back when another Player Character is chosen.
+test('The chosen starter is not shown again as a companion', async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu'],
+    channel: process.env.SYLVIA_TEST_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined) });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('https://sylvia-starter.test/**', async route => {
+      const name = new URL(route.request().url()).pathname.slice(1) || 'app.html';
+      const file = path.resolve(frontend, name);
+      if (!file.startsWith(frontend + path.sep) || !fs.existsSync(file)) return route.abort();
+      const body = frontendFile(name, { init: false, expose: {
+        starterQA: ['state', 'renderCampaignPartyOptions', 'applyStartingPartyPolicy'] } });
+      await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' :
+        name.endsWith('.css') ? 'text/css' : name.endsWith('.png') ? 'image/png' : 'text/html' });
+    });
+    await page.goto('https://sylvia-starter.test/');
+    const starters = authored.slice(0, 3).map(row => ({ id: `fixture-${row.id}`, name: row.participant.name,
+      summary: row.summary, reusable: true, builtin_starter: true, campaign_ready: true,
+      content_sha256: '1'.repeat(64) }));
+    const companions = starters.map(row => ({ ...row, id: `${row.id}-companion`, kind: 'companion',
+      starter_player_character_id: row.id }));
+    await page.evaluate(({ starters, companions }) => {
+      const { state, renderCampaignPartyOptions } = window.starterQA;
+      document.getElementById('connecting-overlay').style.display = 'none';
+      document.getElementById('session-frame').style.display = 'flex';
+      document.getElementById('home-view').hidden = true;
+      const panel = document.getElementById('construction-panel');
+      panel.hidden = false;
+      document.getElementById('chronology').appendChild(panel);
+      for (const section of panel.querySelectorAll('[data-construction-step]')) {
+        section.hidden = section.id !== 'rift-construction-fields';
+      }
+      state.view = 'session';
+      renderCampaignPartyOptions({ starting_party: { format_version: 1, player_character: { mode: 'compatible' },
+        required_companions: [], custom_companions: { minimum: 1, maximum: 5 } },
+      player_archetypes: starters, companions });
+    }, { starters, companions });
+    const choice = id => page.locator(`#rift-companions label:has(input[value="${id}"])`);
+    const shown = async () => {
+      const result = [];
+      for (const row of companions) result.push(await choice(row.id).isVisible());
+      return result;
+    };
+    assert.deepEqual(await shown(), [true, true, true]);
+    assert.equal(await page.locator('[data-delete-reusable-companion]').count(), 0);
+    for (const [index, starter] of starters.entries()) {
+      await page.locator('#rift-archetype').selectOption(starter.id);
+      await page.evaluate(() => window.starterQA.applyStartingPartyPolicy());
+      assert.deepEqual(await shown(), companions.map((_, other) => other !== index));
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

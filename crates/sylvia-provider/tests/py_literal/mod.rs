@@ -200,3 +200,50 @@ impl Reader {
         text.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map(Value::Number)
     }
 }
+
+/// Whether `ours` is `python` with Python's exception text for a wrong-shape value replaced by
+/// Sylvia's fault text (differences row VPR9): the same message up to where Python's exception
+/// text starts, then a Sylvia fault (`a JSON list is not an object`, `no field "content"`, ...).
+pub fn fault_matches(ours: &str, python: &str) -> bool {
+    if ours == python {
+        return true;
+    }
+    let python_fault = [
+        "string indices must be",
+        "sequence item ",
+        "unhashable type",
+        "can only concatenate",
+        "unsupported operand",
+        "'<=' not supported",
+        "argument of type",
+        "Header value must",
+        "invalid literal",
+        "int() argument",
+        "cannot convert float",
+    ];
+    let start = python_fault
+        .iter()
+        .filter_map(|pattern| python.find(pattern))
+        .chain(python.find("' object ").and_then(|end| python[..end].rfind('\'')))
+        .min()
+        .or_else(|| {
+            // A KeyError: the missing key's repr, alone or after the wrapper's ": ".
+            let start = python.rfind(": ").map_or(0, |at| at + 2);
+            let tail = &python[start..];
+            (tail.len() >= 2 && tail.starts_with('\'') && tail.ends_with('\'')).then_some(start)
+        });
+    let Some(start) = start else { return false };
+    let Some(rest) = ours.strip_prefix(&python[..start]) else { return false };
+    [
+        "a JSON ",
+        "item ",
+        "text cannot",
+        "a list cannot",
+        "a header value",
+        "no field ",
+        "a provider",
+        "Provider usage",
+    ]
+    .iter()
+    .any(|sylvia| rest.starts_with(sylvia))
+}

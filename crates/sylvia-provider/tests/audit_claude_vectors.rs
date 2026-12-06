@@ -443,7 +443,7 @@ fn prepare_cases(vectors: &Value) -> Vec<String> {
             Ok(prepared) => json!({"system": prepared.system, "records": prepared.records,
                                    "prompt": prepared.prompt, "native_tools": prepared.native_tools}),
             Err(ChatError::Provider(error)) => json!({"error": [error.kind.class_name(), error.message]}),
-            Err(ChatError::Incidental(error)) => json!({"error": ["Incidental", error.0]}),
+            Err(ChatError::Malformed(error)) => json!({"error": ["Malformed", error.0]}),
         };
         let expected = match case.get("error") {
             Some(error) => json!({"error": error}),

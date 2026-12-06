@@ -17,7 +17,5 @@ pub mod library;
 pub mod opening;
 pub mod ready;
 
-pub(crate) use common::model_guidance_value;
-
 #[cfg(test)]
 mod tests;

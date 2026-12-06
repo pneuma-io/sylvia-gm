@@ -21,9 +21,10 @@ use crate::hooks::{HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::httpx_text::{quote, LineDecoder, TextDecoder};
 use crate::json_value::is_set;
+use crate::json_value::json_type as type_name;
 use crate::json_value::text_of;
+use crate::json_value::Malformed;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{py_repr_str, type_name, Incidental};
 use crate::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use futures_util::StreamExt;
 use std::collections::VecDeque;
@@ -60,39 +61,39 @@ fn object(pairs: Vec<(&str, Json)>) -> Json {
 }
 
 /// `value.get(key)` on a dict, or `AttributeError`.
-fn dict_get<'a>(value: &'a Json, key: &str) -> Result<Option<&'a Json>, Incidental> {
+fn dict_get<'a>(value: &'a Json, key: &str) -> Result<Option<&'a Json>, Malformed> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
-        other => Err(Incidental::no_attribute(other, "get")),
+        other => Err(Malformed::no_field(other, "get")),
     }
 }
 
 /// `value[key]` with a string key: `KeyError`, or the `TypeError` of a value that is not a
 /// dict.
-fn subscript<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Incidental> {
+fn subscript<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Malformed> {
     match value {
-        Json::Object(map) => map.get(key).ok_or_else(|| Incidental(py_repr_str(key))),
-        Json::String(_) => Err(Incidental("string indices must be integers, not 'str'".into())),
-        Json::Array(_) => Err(Incidental("list indices must be integers or slices, not str".into())),
-        other => Err(Incidental(format!("'{}' object is not subscriptable", type_name(other)))),
+        Json::Object(map) => map.get(key).ok_or_else(|| Malformed(format!("no field {key:?}"))),
+        Json::String(_) => Err(Malformed("a JSON text cannot be indexed by a field".into())),
+        Json::Array(_) => Err(Malformed("list indices must be integers or slices, not str".into())),
+        other => Err(Malformed(format!("a JSON {} cannot be indexed", type_name(other)))),
     }
 }
 
 /// `key in container` for a string key.
-fn contains(container: &Json, key: &str) -> Result<bool, Incidental> {
+fn contains(container: &Json, key: &str) -> Result<bool, Malformed> {
     match container {
         Json::Object(map) => Ok(map.contains_key(key)),
         Json::String(text) => Ok(text.contains(key)),
         Json::Array(items) => Ok(items.iter().any(|item| item.as_str() == Some(key))),
-        other => Err(Incidental(format!("argument of type '{}' is not iterable", type_name(other)))),
+        other => Err(Malformed(format!("a JSON {} cannot be searched", type_name(other)))),
     }
 }
 
 /// A dict key or set member: lists and dicts are unhashable.
-fn hashable(value: &Json) -> Result<(), Incidental> {
+fn hashable(value: &Json) -> Result<(), Malformed> {
     match value {
-        Json::Array(_) => Err(Incidental("unhashable type: 'list'".into())),
-        Json::Object(_) => Err(Incidental("unhashable type: 'dict'".into())),
+        Json::Array(_) => Err(Malformed("a JSON list cannot be a key".into())),
+        Json::Object(_) => Err(Malformed("a JSON object cannot be a key".into())),
         _ => Ok(()),
     }
 }
@@ -104,11 +105,11 @@ fn or<'a>(value: Option<&'a Json>, default: &'a Json) -> &'a Json {
 
 /// The items of a list; none when the value is unset. Anything else is refused (Python iterated
 /// a string's characters or a mapping's keys).
-fn iterate(value: Option<&Json>) -> Result<Vec<Json>, Incidental> {
+fn iterate(value: Option<&Json>) -> Result<Vec<Json>, Malformed> {
     match value {
         Some(Json::Array(items)) => Ok(items.clone()),
         other if !is_set(other) => Ok(Vec::new()),
-        Some(other) => Err(Incidental(format!("{} is not a list", crate::json_value::json_type(other)))),
+        Some(other) => Err(Malformed(format!("{} is not a list", crate::json_value::json_type(other)))),
         None => Ok(Vec::new()),
     }
 }
@@ -166,7 +167,7 @@ pub fn request_representation(
             let mut parts = match dict_get(message, "gemini_parts")? {
                 None | Some(Json::Null) => None,
                 Some(Json::Array(items)) => Some(items.clone()),
-                Some(_) => return Err(Incidental(NON_LIST_PARTS.into()).into()),
+                Some(_) => return Err(Malformed(NON_LIST_PARTS.into()).into()),
             };
             if parts.is_none() {
                 let mut built = Vec::new();
@@ -180,7 +181,7 @@ pub fn request_representation(
                         .unwrap_or_else(|| Json::String("{}".into()));
                     let arguments = match &arguments {
                         Json::String(text) => {
-                            pyjson::loads(text).map_err(|error| Incidental(error.message))?
+                            pyjson::loads(text).map_err(|error| Malformed(error.message))?
                         }
                         _ => arguments,
                     };
@@ -213,7 +214,7 @@ pub fn request_representation(
             // `zip(..., strict=True)`.
             if neutral.len() != native_calls.len() {
                 let side = if neutral.len() < native_calls.len() { "longer" } else { "shorter" };
-                return Err(Incidental(format!("zip() argument 2 is {side} than argument 1")).into());
+                return Err(Malformed(format!("zip() argument 2 is {side} than argument 1")).into());
             }
             parts
         };
@@ -330,7 +331,7 @@ fn invalid_response(message: &str) -> Fault {
 }
 
 /// `AttributeError`, which escapes.
-fn raw(error: Incidental) -> Fault {
+fn raw(error: Malformed) -> Fault {
     Fault::Raw(error.0)
 }
 
@@ -593,7 +594,7 @@ impl GeminiProvider {
     /// `_request(...)`: the headers, the endpoint and the body, then `on_request`. Every failure
     /// here escapes as it is, before any hook.
     async fn prepare(&self, request: &ProviderRequest, stream: bool) -> ProviderResult<Prepared> {
-        let internal = |Incidental(message)| ProviderError::new(ErrorKind::Internal, message);
+        let internal = |Malformed(message)| ProviderError::new(ErrorKind::Internal, message);
         let mut headers: Vec<(String, Json)> = self
             .default_headers
             .iter()
@@ -608,10 +609,10 @@ impl GeminiProvider {
                 }
             }
             Some(other) => {
-                return Err(internal(Incidental(format!("'{}' object is not a mapping", type_name(other)))))
+                return Err(internal(Malformed(format!("a JSON {} is not an object", type_name(other)))))
             }
         }
-        if self.opencode.clone().map_err(|message| internal(Incidental(message)))? {
+        if self.opencode.clone().map_err(|message| internal(Malformed(message)))? {
             headers.retain(|(name, _)| name.to_lowercase() != "x-goog-api-key");
             set(&mut headers, "Authorization", Json::String(format!("Bearer {}", self.api_key)));
         } else if !headers.iter().any(|(name, _)| name == "x-goog-api-key") {
@@ -783,7 +784,7 @@ impl From<Fault> for CallError {
 fn escaped(error: ChatError) -> ProviderError {
     match error {
         ChatError::Provider(error) => error,
-        ChatError::Incidental(Incidental(message)) => ProviderError::new(ErrorKind::Internal, message),
+        ChatError::Malformed(Malformed(message)) => ProviderError::new(ErrorKind::Internal, message),
     }
 }
 

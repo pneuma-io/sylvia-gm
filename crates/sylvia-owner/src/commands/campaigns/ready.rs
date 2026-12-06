@@ -1,7 +1,7 @@
 //! Ready campaigns, sequels and rules updates: the prepared starts, appending an adventure and
 //! adopting a newer Ruleset. Python: `interfaces/commands/campaigns.py`.
 
-use crate::commands::params::{optional_bool, required, required_nonnegative_int, store_error};
+use crate::commands::params::{required, required_nonnegative_int, store_error};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
@@ -117,7 +117,6 @@ pub async fn handle_customize_ready_campaign(ctx: &DispatchContext, params: &Jso
         display_name: required(params, "display_name")?,
         provider_id,
         model_id,
-        model_guidance_override: optional_bool(params, "model_guidance_override")?,
     };
     let mut result = sylvia_app::ready_campaigns::start_ready_campaign(
         &ctx.store,

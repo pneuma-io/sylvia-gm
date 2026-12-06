@@ -58,7 +58,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-11-30T14:19:10.780843+00:00",
+      "configured_context_observed_at": "2026-12-06T04:42:28.234236+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2884,7 +2884,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-132f5b47fd164c35bc852d4e5d826ab5",
+        "provider_response_id": "provider-response-0fc7190718b14cd99efde425b72eb1a8",
         "result": {
          "success": true,
          "status": "published",
@@ -2928,7 +2928,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-208d282b5871483a88a59c35ad3baf21"
+        "provider_response_id": "provider-response-8530f50ed90e44839acd2e767ddb2545"
        },
        "canonical_sequence": null
       }
@@ -5942,9 +5942,9 @@
        "placement_evidence_sha256": null,
        "status": "unrated",
        "warning_code": "model_capability_unrated",
-       "override_accepted": true
+       "override_accepted": false
       },
-      "payload_sha256": "544fd35e0e12d984797aadb2022f465a92d05420a6120ae1418f47e7e9cb15db"
+      "payload_sha256": "19fe330131e89bad6e353d63774b200ba2c83da25b0a8fc3b44ef217981f9a37"
      },
      "chat_start": {
       "provider_id": "standin",
@@ -5983,9 +5983,9 @@
        "sequence": 1,
        "event_type": "action_declared",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "writer": "dm"
        },
        "visibility": "internal_safe",
@@ -5996,7 +5996,7 @@
        "sequence": 2,
        "event_type": "tool_call",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "package_id": "sylvia.srd-lite.bg3",
         "package_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
@@ -6021,7 +6021,7 @@
        "sequence": 3,
        "event_type": "tool_result",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "result": {
          "context": {
@@ -6080,7 +6080,7 @@
        "sequence": 4,
        "event_type": "state_mutation",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "key": "entities",
         "namespace": "sylvia.srd-lite.bg3"
@@ -6093,7 +6093,7 @@
        "sequence": 5,
        "event_type": "action_committed",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "resulting_revision": 5,
         "status": "committed"
@@ -6124,7 +6124,7 @@
      "receipts": [
       {
        "campaign_id": "campaign-draft-d8717652281643a7b41b0ea6",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "status": "committed",
        "result": {
         "status": "committed",
@@ -6484,7 +6484,7 @@
      ],
      "actions": [
       {
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
        "status": "committed",
        "expected_revision": 4,
@@ -6558,9 +6558,9 @@
        "sequence": 1,
        "event_type": "action_declared",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "writer": "dm"
        },
        "visibility": "internal_safe",
@@ -6571,7 +6571,7 @@
        "sequence": 2,
        "event_type": "tool_call",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "package_id": "sylvia.srd-lite.bg3",
         "package_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
@@ -6596,7 +6596,7 @@
        "sequence": 3,
        "event_type": "tool_result",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "result": {
          "context": {
@@ -6655,7 +6655,7 @@
        "sequence": 4,
        "event_type": "state_mutation",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "key": "entities",
         "namespace": "sylvia.srd-lite.bg3"
@@ -6668,7 +6668,7 @@
        "sequence": 5,
        "event_type": "action_committed",
        "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "safe_payload": {
         "resulting_revision": 5,
         "status": "committed"
@@ -6698,7 +6698,7 @@
      ],
      "mutations": [
       {
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "ordinal": 0,
        "namespace": "sylvia.srd-lite.bg3",
        "key": "entities",
@@ -7117,13 +7117,13 @@
         "source": "The Sparring Debt: Dera Flint's authored sparring statistics.",
         "speed": 30
        },
-       "action_id": "action-564c9f454f904cd28937b9a65625e546",
+       "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
        "result_card_action_availability": [],
        "result_card_action_reasons": []
       },
       "collapsed_by_default": true,
       "provisional": false,
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "attempt_id": null
      },
      {
@@ -7220,7 +7220,7 @@
       {
        "session_id": "session-dm-5854540c1fe1af7545033a15",
        "sequence": 4,
-       "message_id": "inference-c906114a62d347719420ffa53de61ba3-assistant-tools",
+       "message_id": "inference-a3d02596426a48a99ddbf43b83790699-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7243,7 +7243,7 @@
          ]
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-c906114a62d347719420ffa53de61ba3",
+        "inference_id": "inference-a3d02596426a48a99ddbf43b83790699",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7259,10 +7259,10 @@
       {
        "session_id": "session-dm-5854540c1fe1af7545033a15",
        "sequence": 5,
-       "message_id": "inference-c906114a62d347719420ffa53de61ba3-standin-mechanic-1-mechanics-contract",
+       "message_id": "inference-a3d02596426a48a99ddbf43b83790699-standin-mechanic-1-mechanics-contract",
        "kind": "evidence",
        "content": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "activity": {
          "attempt_id": "journey-combat",
          "basis_message_id": "journey-combat",
@@ -7270,7 +7270,7 @@
         },
         "basis_message_id": "journey-combat",
         "decision_owner": null,
-        "inference_id": "inference-c906114a62d347719420ffa53de61ba3",
+        "inference_id": "inference-a3d02596426a48a99ddbf43b83790699",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "prepare_srd_creature",
@@ -7281,10 +7281,10 @@
       {
        "session_id": "session-dm-5854540c1fe1af7545033a15",
        "sequence": 6,
-       "message_id": "mechanics-activity-journey-combat-action-564c9f454f904cd28937b9a65625e546",
+       "message_id": "mechanics-activity-journey-combat-action-334088a4f1be48f6982dbe7ba4af87e6",
        "kind": "evidence",
        "content": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "activity": {
          "attempt_id": "journey-combat",
          "basis_message_id": "journey-combat",
@@ -7297,7 +7297,7 @@
       {
        "session_id": "session-dm-5854540c1fe1af7545033a15",
        "sequence": 7,
-       "message_id": "inference-c906114a62d347719420ffa53de61ba3-tool-results",
+       "message_id": "inference-a3d02596426a48a99ddbf43b83790699-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7306,7 +7306,7 @@
          "source_order": 4
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-c906114a62d347719420ffa53de61ba3",
+        "inference_id": "inference-a3d02596426a48a99ddbf43b83790699",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
@@ -7366,7 +7366,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-564c9f454f904cd28937b9a65625e546\",\"campaign_revision\":5,\"current_entities\":{\"dera-flint\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":10,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"multiattack\":[],\"name\":\"Dera Flint\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Dera Flint\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"dera-flint\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":10}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-334088a4f1be48f6982dbe7ba4af87e6\",\"campaign_revision\":5,\"current_entities\":{\"dera-flint\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":10,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"multiattack\":[],\"name\":\"Dera Flint\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Dera Flint\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"dera-flint\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":10}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_6b241b362634_prepare_srd_creature",
           "role": "tool",
           "tool_call_id": "standin-mechanic-1"
@@ -7379,7 +7379,7 @@
       {
        "session_id": "session-dm-5854540c1fe1af7545033a15",
        "sequence": 8,
-       "message_id": "inference-cec805a66f5244d68f077dfee1d92bfb-assistant-tools",
+       "message_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7402,7 +7402,7 @@
          ]
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-cec805a66f5244d68f077dfee1d92bfb",
+        "inference_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7418,7 +7418,7 @@
       {
        "session_id": "session-dm-5854540c1fe1af7545033a15",
        "sequence": 9,
-       "message_id": "inference-cec805a66f5244d68f077dfee1d92bfb-tool-results",
+       "message_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7427,7 +7427,7 @@
          "source_order": 6
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-cec805a66f5244d68f077dfee1d92bfb",
+        "inference_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7449,11 +7449,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 3209,
+         "elapsed_ms": 1041,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 6,
+         "quiet_ms": 12,
          "revision": 10
         },
         "attempt_id": "journey-combat",
@@ -7471,7 +7471,7 @@
        "content": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-564c9f454f904cd28937b9a65625e546",
+         "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -8017,71 +8017,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39097"
+     "host",
+     "127.0.0.1:35113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "71049"
     ]
    ],
@@ -10744,71 +10700,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39097"
+     "host",
+     "127.0.0.1:35113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "74282"
     ]
    ],
@@ -13490,71 +13402,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39097"
+     "host",
+     "127.0.0.1:35113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "184882"
     ]
    ],
@@ -19948,71 +19816,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39097"
+     "host",
+     "127.0.0.1:35113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "190031"
     ]
    ],
@@ -20065,7 +19889,7 @@
       "role": "tool",
       "tool_call_id": "standin-mechanic-1",
       "name": "tool_6b241b362634_prepare_srd_creature",
-      "content": "{\"action_id\":\"action-564c9f454f904cd28937b9a65625e546\",\"campaign_revision\":5,\"current_entities\":{\"dera-flint\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":10,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"multiattack\":[],\"name\":\"Dera Flint\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Dera Flint\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"dera-flint\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":10}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}"
+      "content": "{\"action_id\":\"action-334088a4f1be48f6982dbe7ba4af87e6\",\"campaign_revision\":5,\"current_entities\":{\"dera-flint\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":10,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"multiattack\":[],\"name\":\"Dera Flint\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Dera Flint\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"dera-flint\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":10}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}"
      },
      {
       "role": "system",
@@ -27335,7 +27159,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-d8717652281643a7b41b0ea6",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "turn_id": "turn-dm-5854540c1fe1af7545033a15",
       "expected_revision": 4,
       "resulting_revision": 5,
@@ -27358,7 +27182,7 @@
         "speed": 30
        }
       },
-      "payload_hash": "7f983170b304b52b3af4b62a7c9ac2c7d985032a8e3790b5cabf4097342df4b4",
+      "payload_hash": "43b60d6b5675cb69cdb5aec6409934e8c0a5f86a965c564d19234d62ae418e71",
       "result_json": {
        "$encoding": "canonical",
        "$json": {
@@ -27977,7 +27801,7 @@
      {
       "session_id": "session-dm-5854540c1fe1af7545033a15",
       "sequence": 4,
-      "message_id": "inference-c906114a62d347719420ffa53de61ba3-assistant-tools",
+      "message_id": "inference-a3d02596426a48a99ddbf43b83790699-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -28002,7 +27826,7 @@
          ]
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-c906114a62d347719420ffa53de61ba3",
+        "inference_id": "inference-a3d02596426a48a99ddbf43b83790699",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -28019,12 +27843,12 @@
      {
       "session_id": "session-dm-5854540c1fe1af7545033a15",
       "sequence": 5,
-      "message_id": "inference-c906114a62d347719420ffa53de61ba3-standin-mechanic-1-mechanics-contract",
+      "message_id": "inference-a3d02596426a48a99ddbf43b83790699-standin-mechanic-1-mechanics-contract",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "activity": {
          "attempt_id": "journey-combat",
          "basis_message_id": "journey-combat",
@@ -28032,7 +27856,7 @@
         },
         "basis_message_id": "journey-combat",
         "decision_owner": null,
-        "inference_id": "inference-c906114a62d347719420ffa53de61ba3",
+        "inference_id": "inference-a3d02596426a48a99ddbf43b83790699",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "prepare_srd_creature",
@@ -28044,12 +27868,12 @@
      {
       "session_id": "session-dm-5854540c1fe1af7545033a15",
       "sequence": 6,
-      "message_id": "mechanics-activity-journey-combat-action-564c9f454f904cd28937b9a65625e546",
+      "message_id": "mechanics-activity-journey-combat-action-334088a4f1be48f6982dbe7ba4af87e6",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "activity": {
          "attempt_id": "journey-combat",
          "basis_message_id": "journey-combat",
@@ -28063,7 +27887,7 @@
      {
       "session_id": "session-dm-5854540c1fe1af7545033a15",
       "sequence": 7,
-      "message_id": "inference-c906114a62d347719420ffa53de61ba3-tool-results",
+      "message_id": "inference-a3d02596426a48a99ddbf43b83790699-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -28074,7 +27898,7 @@
          "source_order": 4
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-c906114a62d347719420ffa53de61ba3",
+        "inference_id": "inference-a3d02596426a48a99ddbf43b83790699",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
@@ -28134,7 +27958,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-564c9f454f904cd28937b9a65625e546\",\"campaign_revision\":5,\"current_entities\":{\"dera-flint\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":10,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"multiattack\":[],\"name\":\"Dera Flint\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Dera Flint\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"dera-flint\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":10}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-334088a4f1be48f6982dbe7ba4af87e6\",\"campaign_revision\":5,\"current_entities\":{\"dera-flint\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":10,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":10,\"melee_reach\":5,\"multiattack\":[],\"name\":\"Dera Flint\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"The Sparring Debt: Dera Flint's authored sparring statistics.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Dera Flint\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"dera-flint\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":10}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_6b241b362634_prepare_srd_creature",
           "role": "tool",
           "tool_call_id": "standin-mechanic-1"
@@ -28148,7 +27972,7 @@
      {
       "session_id": "session-dm-5854540c1fe1af7545033a15",
       "sequence": 8,
-      "message_id": "inference-cec805a66f5244d68f077dfee1d92bfb-assistant-tools",
+      "message_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -28173,7 +27997,7 @@
          ]
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-cec805a66f5244d68f077dfee1d92bfb",
+        "inference_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -28190,7 +28014,7 @@
      {
       "session_id": "session-dm-5854540c1fe1af7545033a15",
       "sequence": 9,
-      "message_id": "inference-cec805a66f5244d68f077dfee1d92bfb-tool-results",
+      "message_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -28201,7 +28025,7 @@
          "source_order": 6
         },
         "basis_message_id": "journey-combat",
-        "inference_id": "inference-cec805a66f5244d68f077dfee1d92bfb",
+        "inference_id": "inference-713aef8ea52a4c7180f1de01bfb88b7b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -28226,11 +28050,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 3209,
+         "elapsed_ms": 1041,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 6,
+         "quiet_ms": 12,
          "revision": 10
         },
         "attempt_id": "journey-combat",
@@ -28251,7 +28075,7 @@
        "$json": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-564c9f454f904cd28937b9a65625e546",
+         "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -28519,7 +28343,7 @@
      {
       "handoff_id": "builder-dm-handoff-5854540c1fe1af7545033a15",
       "campaign_id": "campaign-draft-d8717652281643a7b41b0ea6",
-      "payload_sha256": "544fd35e0e12d984797aadb2022f465a92d05420a6120ae1418f47e7e9cb15db",
+      "payload_sha256": "19fe330131e89bad6e353d63774b200ba2c83da25b0a8fc3b44ef217981f9a37",
       "builder_session_id": "session-guided-d8717652281643a7b41b0ea6",
       "dm_session_id": "session-dm-5854540c1fe1af7545033a15",
       "package_lock_id": "lock-14d9a9726d4de3b55b52a444df8c3e3f576565e4",
@@ -28542,7 +28366,7 @@
         "model_guidance": {
          "minimum_tier_id": "sylvia.capability.t06",
          "model_id": "standin/standin-narrator",
-         "override_accepted": true,
+         "override_accepted": false,
          "placement_evidence_sha256": null,
          "placement_tier_id": null,
          "registry_version": "sylvia.capability.registry.v1",
@@ -29958,7 +29782,7 @@
      {
       "campaign_id": "campaign-draft-d8717652281643a7b41b0ea6",
       "revision": 5,
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "activation_id": null,
       "plan_id": null,
       "handoff_id": null,
@@ -30225,11 +30049,11 @@
       "sequence": 1,
       "event_type": "action_declared",
       "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-564c9f454f904cd28937b9a65625e546",
+        "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
         "writer": "dm"
        }
       },
@@ -30242,7 +30066,7 @@
       "sequence": 2,
       "event_type": "tool_call",
       "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -30271,7 +30095,7 @@
       "sequence": 3,
       "event_type": "tool_result",
       "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -30334,7 +30158,7 @@
       "sequence": 4,
       "event_type": "state_mutation",
       "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -30351,7 +30175,7 @@
       "sequence": 5,
       "event_type": "action_committed",
       "turn_id": "turn-dm-5854540c1fe1af7545033a15",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -30411,9 +30235,9 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-d8717652281643a7b41b0ea6",
-      "idempotency_key": "provider-9340eae6303a4526b4e7ac7e57be3b06",
-      "payload_hash": "7f983170b304b52b3af4b62a7c9ac2c7d985032a8e3790b5cabf4097342df4b4",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "idempotency_key": "provider-28b52dfa7ee84809bf7fb164262a445d",
+      "payload_hash": "43b60d6b5675cb69cdb5aec6409934e8c0a5f86a965c564d19234d62ae418e71",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "status": "committed",
       "result_json": {
        "$encoding": "canonical",
@@ -30498,7 +30322,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-d8717652281643a7b41b0ea6",
-      "action_id": "action-564c9f454f904cd28937b9a65625e546",
+      "action_id": "action-334088a4f1be48f6982dbe7ba4af87e6",
       "ordinal": 0,
       "namespace": "sylvia.srd-lite.bg3",
       "state_key": "entities",
@@ -33571,7 +33395,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-132f5b47fd164c35bc852d4e5d826ab5",
+        "provider_response_id": "provider-response-0fc7190718b14cd99efde425b72eb1a8",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -33614,7 +33438,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-208d282b5871483a88a59c35ad3baf21",
+        "provider_response_id": "provider-response-8530f50ed90e44839acd2e767ddb2545",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -33629,11 +33453,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 559,
+         "elapsed_ms": 150,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 7,
+         "quiet_ms": 16,
          "revision": 63
         },
         "attempt_id": "journey-build",
@@ -34083,7 +33907,7 @@
   {
    "path": "config.yaml",
    "bytes": 1350,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-11-30T14:19:10.780843+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-06T04:42:28.234236+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -34103,10 +33927,178 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "7d995da289194246aef9c841657c252e",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048339.2710395,
-     "last_seen": 1796048339.2710395,
+     "id": "41749aa4fe354cefbb070b388aa82886",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532146.6679025,
+     "last_seen": 1796532146.6679025,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 160.2,
+     "id": "3d52cbdf02304e9c9c90eb2e08ef5abb",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532146.6680539,
+     "last_seen": 1796532146.6680539,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 23.5,
+     "id": "9c8c342853b0407fbfe2b5711deaa74a",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532146.691628,
+     "last_seen": 1796532146.691628,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1412.9,
+     "id": "8de8b26e64a74b8aad84d966f09376e1",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.1045465,
+     "last_seen": 1796532148.1045465,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_srd_validation_pinned",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.4,
+     "id": "42e6356b12584ec5b67c3790276f5320",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.1046596,
+     "last_seen": 1796532148.1046596,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 126.0,
+     "id": "541ca259a91c4fd4b15a2c92ea901da2",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.2307098,
+     "last_seen": 1796532148.2307098,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.4,
+     "id": "12052d2c219a4f36b9aaffa01a02c359",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.2321565,
+     "last_seen": 1796532148.2321565,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.2,
+     "id": "1e317e937eb14e94acbdb69207185e34",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.2335026,
+     "last_seen": 1796532148.2335026,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1727.0,
+     "id": "78ec4a5b4a0d47eb97557e7093e1012b",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.233582,
+     "last_seen": 1796532148.233582,
      "count": 1
     },
     {
@@ -34123,11 +34115,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 18.8,
-     "id": "1c5ff2872b0b460b94d88b1c13992ab4",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048350.7972233,
-     "last_seen": 1796048350.7972233,
+     "duration_ms": 2.9,
+     "id": "ec4c5cf116844f9bad71da62e4c9f14a",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.236905,
+     "last_seen": 1796532148.236905,
      "count": 1
     },
     {
@@ -34145,10 +34137,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "5b50577c8f824ab6aa0e66b451ef0064",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048350.7974467,
-     "last_seen": 1796048350.7974467,
+     "id": "b99e47d809f64a1fb7c2d525cef5420a",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.237196,
+     "last_seen": 1796532148.237196,
      "count": 1
     },
     {
@@ -34165,11 +34157,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 491.6,
-     "id": "8e8d1838f5a9456b89d3c604f897c61b",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048351.2892163,
-     "last_seen": 1796048351.2892163,
+     "duration_ms": 128.4,
+     "id": "7c4f04224ccf419b9ef174a54d9bd5af",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.3657405,
+     "last_seen": 1796532148.3657405,
      "count": 1
     },
     {
@@ -34186,11 +34178,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1875.6,
-     "id": "540603e6801d47ad9dcfaf407c626f59",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048351.306858,
-     "last_seen": 1796048363.9849439,
+     "duration_ms": 7589.6,
+     "id": "673ed6bef59543d1b6e77a924d850ff9",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532148.3856766,
+     "last_seen": 1796532159.9076316,
      "count": 7
     },
     {
@@ -34207,11 +34199,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4013.8,
-     "id": "46407badaddc4f5bbb44ce101211b7df",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048357.239688,
-     "last_seen": 1796048363.8730059,
+     "duration_ms": 1492.7,
+     "id": "beb889cc24134719bb2d9a59545073cd",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532157.5030832,
+     "last_seen": 1796532159.8197246,
      "count": 2
     },
     {
@@ -34228,11 +34220,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5082.1,
-     "id": "a440e4248211443a98079123267441d9",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048362.323041,
-     "last_seen": 1796048362.323041,
+     "duration_ms": 1924.1,
+     "id": "f677bc70ac184a83b268b35eed6728ce",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532159.4282672,
+     "last_seen": 1796532159.4282672,
      "count": 1
     },
     {
@@ -34249,11 +34241,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3257.5,
-     "id": "9cf25f72b9274996bb64aaf2345c4d98",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048363.6741748,
-     "last_seen": 1796048370.7512126,
+     "duration_ms": 1098.3,
+     "id": "951e6e83b30f4578b6e5c68d5246c17a",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532159.7370942,
+     "last_seen": 1796532162.1810079,
      "count": 2
     },
     {
@@ -34270,11 +34262,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1980.9,
-     "id": "a5cf2cdab7fc4cf38e1d3987b522e2f3",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048365.966004,
-     "last_seen": 1796048365.966004,
+     "duration_ms": 640.7,
+     "id": "401084d5a83b4b27855c3047b65e37e4",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532160.5486248,
+     "last_seen": 1796532160.5486248,
      "count": 1
     },
     {
@@ -34291,11 +34283,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1527.0,
-     "id": "08eef8057e7940439bdf340fb9270178",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048367.4931774,
-     "last_seen": 1796048367.4931774,
+     "duration_ms": 532.9,
+     "id": "8379bacbebb9451283101d390f250220",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532161.0818696,
+     "last_seen": 1796532161.0818696,
      "count": 1
     },
     {
@@ -34312,11 +34304,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.6,
-     "id": "4fdabcf3ef80461cb3d46f499190be9a",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048370.7590473,
-     "last_seen": 1796048370.7590473,
+     "duration_ms": 11.4,
+     "id": "309da2fe5ce042baa3005d51222e4e93",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532162.1927822,
+     "last_seen": 1796532162.1927822,
      "count": 1
     },
     {
@@ -34333,11 +34325,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 52.5,
-     "id": "8588d562d58f40928f455500fa8b0b21",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048370.812056,
-     "last_seen": 1796048370.812056,
+     "duration_ms": 41.9,
+     "id": "a77299d4d3d24593ada626806f6bbded",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532162.2357612,
+     "last_seen": 1796532162.2357612,
      "count": 1
     },
     {
@@ -34354,11 +34346,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 15.5,
-     "id": "a43d39460ac0476581dcdda445f61ec2",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048370.8278112,
-     "last_seen": 1796048370.8278112,
+     "duration_ms": 9.3,
+     "id": "1ce2a97582ef4ee0960390dbb73f76f3",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532162.2464292,
+     "last_seen": 1796532162.2464292,
      "count": 1
     },
     {
@@ -34375,11 +34367,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.2,
-     "id": "75178f039de345ba98a61f8fa751d0df",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048370.8354342,
-     "last_seen": 1796048370.8354342,
+     "duration_ms": 10.7,
+     "id": "53d4c654b3394d00bd086ee8980f32fa",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532162.2578382,
+     "last_seen": 1796532162.2578382,
      "count": 1
     },
     {
@@ -34397,10 +34389,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "03cb2c632afc4a47a53b4909bb1e1197",
-     "session": "6c5f6f90c4c54184bd8813a5c3057678",
-     "first_seen": 1796048370.8357635,
-     "last_seen": 1796048370.8357635,
+     "id": "2fbdfe41cc384d7b831d67689992baf1",
+     "session": "e098061bc610420eb29ea6411fb58f60",
+     "first_seen": 1796532162.2721245,
+     "last_seen": 1796532162.2721245,
      "count": 1
     }
    ]

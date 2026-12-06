@@ -107,7 +107,11 @@ function companionElement() {
         const label = { hidden: false };
         return {
           value: match[1], checked: false, disabled: match[2].includes('disabled'),
-          dataset: { profileRequired: /data-profile-required="true"/.test(match[2]) ? 'true' : 'false' },
+          dataset: {
+            profileRequired: /data-profile-required="true"/.test(match[2]) ? 'true' : 'false',
+            reusable: /data-reusable="true"/.test(match[2]) ? 'true' : 'false',
+            starterPlayer: match[2].match(/data-starter-player="([^"]*)"/)?.[1] || '',
+          },
           addEventListener() {}, closest: () => label,
         };
       });
@@ -212,6 +216,7 @@ function harness(stepIds = ['participants'], storage = null) {
     'restoreConstructionAnswer', 'hideConstructionPanel',
     'startCampaignBuilder', 'refreshCampaignIndex', 'showHome',
     'renderCharacterProfiles', 'updateCharacterProfileControls', 'adaptSelectedCharacterProfile',
+    'applyStartingPartyPolicy',
   ] } });
   const api = context.window.partyTest;
   api.state.view = 'session';
@@ -253,6 +258,54 @@ for (const [minimum, companions, expected] of [
     }
   });
 }
+
+// #573: a built-in starter is offered in both roles; the chosen Player Character's own
+// companion form is hidden and unchosen, and starters have no Delete Saved Companion button.
+test('the chosen starter Player Character is not offered again as a companion', async () => {
+  const h = harness();
+  h.state.bridge = { campaign_party_options: async () => {
+    const options = partyOptions('plan-a', ['pc-mara', 'pc-neri'], ['vela', 'co-mara', 'co-neri']);
+    options.starting_party.custom_companions = { minimum: 1, maximum: 5 };
+    for (const item of options.player_archetypes) {
+      Object.assign(item, { reusable: true, builtin_starter: true, content_sha256: 'a'.repeat(64) });
+    }
+    options.companions[0].reusable = true;
+    options.companions[0].content_sha256 = 'b'.repeat(64);
+    for (const [index, player] of [[1, 'pc-mara'], [2, 'pc-neri']]) {
+      Object.assign(options.companions[index], {
+        reusable: true, builtin_starter: true, content_sha256: 'c'.repeat(64),
+        starter_player_character_id: player,
+      });
+    }
+    return options;
+  } };
+  await h.refreshCampaignPartyOptions();
+  const html = h.node('rift-companions').innerHTML;
+  assert.equal((html.match(/data-delete-reusable-companion=/g) || []).length, 1);
+  assert.match(html, /data-delete-reusable-companion="vela"/);
+  const byValue = Object.fromEntries(
+    h.node('rift-companions').querySelectorAll('input').map((input) => [input.value, input]));
+  const hidden = (id) => byValue[id].closest('label').hidden;
+  // No Player Character yet: every companion is choosable.
+  assert.deepEqual(['vela', 'co-mara', 'co-neri'].map(hidden), [false, false, false]);
+  byValue['co-mara'].checked = true;
+  byValue['co-neri'].checked = true;
+  h.node('rift-archetype').value = 'pc-mara';
+  h.applyStartingPartyPolicy();
+  assert.deepEqual(['vela', 'co-mara', 'co-neri'].map(hidden), [false, true, false]);
+  assert.equal(byValue['co-mara'].checked, false);
+  assert.equal(byValue['co-mara'].disabled, true);
+  assert.equal(byValue['co-neri'].checked, true);
+  assert.equal(h.node('rift-companions-empty').hidden, true);
+  // Choosing another Player Character (through the page's own change handler) brings Mara back
+  // and hides Neri's companion form.
+  h.wireControls();
+  h.node('rift-archetype').value = 'pc-neri';
+  h.node('rift-archetype').dispatchEvent({ type: 'change' });
+  assert.deepEqual(['vela', 'co-mara', 'co-neri'].map(hidden), [false, false, true]);
+  assert.equal(byValue['co-mara'].disabled, false);
+  assert.equal(byValue['co-neri'].checked, false);
+});
 
 test('the companions hint stays hidden when the plan allows no companions', async () => {
   const h = harness();
@@ -385,7 +438,6 @@ test('Ready summary preserves saved package labels through materialized selectio
         ruleset, campaign_setting: setting },
     ],
     campaign_party_options: async () => partyOptions('the-rift-awakening', ['pc'], ['chloe', 'daniel']),
-    model_guidance: async () => ({ warning_required: true, status: 'unrated' }),
     // Stop at the handoff request: this test only inspects what it asked for and the labels.
     finalize_campaign_construction: async (...args) => { handoffs.push(args); throw new Error('stop here'); },
   };
@@ -408,9 +460,10 @@ test('Ready summary preserves saved package labels through materialized selectio
     await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
     assertLabels(h);
     await h.finalizeSelectedConstruction({ provider_id: 'test', model_id: 'unrated' });
-    // No capability notice: an unrated model's handoff carries the owner's go-ahead itself.
+    // No capability notice and no go-ahead for an unrated model (#561).
     assert.equal(handoffs.length, phase === 'materialized' ? 1 : 2, phase);
-    assert.equal(handoffs.at(-1)[3], true, phase);
+    assert.deepEqual(handoffs.at(-1).slice(0, 3), ['campaign-a', 'test', 'unrated'], phase);
+    assert.equal(handoffs.at(-1).length, 4, phase);
     assertLabels(h);
   }
 });

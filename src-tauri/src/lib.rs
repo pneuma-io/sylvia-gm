@@ -595,7 +595,6 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::campaigns::begin_campaign_construction,
         commands::campaigns::finalize_campaign_construction,
         commands::sessions::start_dm_session,
-        commands::campaigns::model_guidance,
         commands::campaigns::catalog,
         commands::sessions::stop_agent_session,
         commands::sessions::resume_agent_session,

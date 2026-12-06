@@ -300,7 +300,6 @@ pub async fn finalize_campaign_construction(
     campaign_id: String,
     dm_provider_id: String,
     dm_model_id: String,
-    model_guidance_override: bool,
     reasoning_effort: Option<String>,
     speed: Option<String>,
 ) -> Result<Value, String> {
@@ -311,28 +310,8 @@ pub async fn finalize_campaign_construction(
             "campaign_id": campaign_id,
             "dm_provider_id": dm_provider_id,
             "dm_model_id": dm_model_id,
-            "model_guidance_override": model_guidance_override,
             "reasoning_effort": reasoning_effort,
             "speed": speed,
-        }),
-    )
-    .await
-}
-
-#[tauri::command]
-pub async fn model_guidance(
-    window: WebviewWindow,
-    campaign_id: String,
-    model_id: String,
-    override_accepted: bool,
-) -> Result<Value, String> {
-    owner_call_async(
-        window.clone(),
-        "model_guidance",
-        json!({
-            "campaign_id": campaign_id,
-            "model_id": model_id,
-            "override_accepted": override_accepted,
         }),
     )
     .await

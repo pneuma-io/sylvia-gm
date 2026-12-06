@@ -8,6 +8,8 @@
 //! it answers `--version` and `auth status` as Claude Code does. On Linux, `--fake-parent` starts
 //! a Claude connection to a hanging stand-in and waits to be killed.
 
+mod py_literal;
+
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -233,7 +235,12 @@ fn versions_and_statuses() {
             (Ok(version), Some(value), None) => assert_eq!(version, value.as_str().unwrap(), "{case}"),
             (Err(error), None, Some(expected)) => {
                 assert_eq!(class_of(&error), expected[0].as_str().unwrap(), "{case}");
-                assert_eq!(error.message, expected[1].as_str().unwrap(), "{case}");
+                // Differences row VPR9 (#628).
+                assert!(
+                    py_literal::fault_matches(&error.message, expected[1].as_str().unwrap()),
+                    "{case}: {}",
+                    error.message
+                );
             }
             (ours, ..) => panic!("{case}: Rust {ours:?}"),
         }
@@ -246,7 +253,12 @@ fn versions_and_statuses() {
             }
             (Err(error), None, Some(expected)) => {
                 assert_eq!(class_of(&error), expected[0].as_str().unwrap(), "{case}");
-                assert_eq!(error.message, expected[1].as_str().unwrap(), "{case}");
+                // Differences row VPR9 (#628).
+                assert!(
+                    py_literal::fault_matches(&error.message, expected[1].as_str().unwrap()),
+                    "{case}: {}",
+                    error.message
+                );
             }
             (ours, ..) => panic!("{case}: Rust {ours:?}"),
         }

@@ -15,8 +15,8 @@ use crate::chat::{self, ChatError, ChatStreamState};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
+use crate::json_value::Malformed;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::Incidental;
 use crate::responses::{self, ResponsesStreamState};
 use crate::sse::{stream_item, DoneTracker, ServerSentEvent, SseDecoder, StreamItem};
 use crate::types::{
@@ -261,9 +261,7 @@ impl OpenAICompatProvider {
         responses::format_request(self.model_info.wire_model_id(), &messages, tools, stream, options).map_err(
             |error| match error {
                 ChatError::Provider(error) => error,
-                ChatError::Incidental(Incidental(message)) => {
-                    ProviderError::new(ErrorKind::Internal, message)
-                }
+                ChatError::Malformed(Malformed(message)) => ProviderError::new(ErrorKind::Internal, message),
             },
         )
     }
@@ -307,7 +305,7 @@ impl OpenAICompatProvider {
 
     /// The headers the SDK sends that Sylvia or the protocol sets, in the SDK's order:
     /// `{**auth, **default_headers}` merged with the call's `extra_headers`.
-    fn headers(&self, extra_headers: Option<&Json>) -> Result<Vec<(String, String)>, Incidental> {
+    fn headers(&self, extra_headers: Option<&Json>) -> Result<Vec<(String, String)>, Malformed> {
         let mut headers = Vec::new();
         let key = if self.api_key.is_empty() { CREDENTIALLESS_API_KEY } else { &self.api_key };
         dict_insert(&mut headers, "Authorization", &format!("Bearer {key}"));
@@ -331,25 +329,25 @@ impl OpenAICompatProvider {
             Some(Json::Object(extra)) => {
                 for (name, value) in extra {
                     let Some(value) = value.as_str() else {
-                        return Err(Incidental(format!(
-                            "Header value must be str or bytes, not {}",
-                            crate::pyobj::type_name(value)
+                        return Err(Malformed(format!(
+                            "a header value is a JSON {}, not text",
+                            crate::json_value::json_type(value)
                         )));
                     };
                     dict_insert(&mut headers, name, value);
                 }
             }
             Some(other) => {
-                return Err(Incidental(format!(
-                    "'{}' object is not a mapping",
-                    crate::pyobj::type_name(other)
+                return Err(Malformed(format!(
+                    "a JSON {} is not an object",
+                    crate::json_value::json_type(other)
                 )));
             }
         }
         Ok(headers)
     }
 
-    fn http_request(&self, request_json: &JsonMap) -> Result<HttpRequest, Incidental> {
+    fn http_request(&self, request_json: &JsonMap) -> Result<HttpRequest, Malformed> {
         let sdk = if self.is_responses() {
             responses::sdk_request(request_json)?
         } else {
@@ -357,7 +355,7 @@ impl OpenAICompatProvider {
         };
         if sdk.extra_query.as_ref().is_some_and(|query| !query.is_null()) {
             // Sylvia never passes one; the SDK would merge it into the URL.
-            return Err(Incidental("extra_query is not supported by the Rust provider".into()));
+            return Err(Malformed("extra_query is not supported by the Rust provider".into()));
         }
         Ok(HttpRequest {
             method: "POST".into(),
@@ -395,7 +393,7 @@ impl OpenAICompatProvider {
 
     /// One attempt of `generate`'s `_call`.
     async fn call_once(&self, request_json: &JsonMap, timeout: f64) -> Result<ProviderResponse, CallFailure> {
-        let http = self.http_request(request_json).map_err(CallFailure::Incidental)?;
+        let http = self.http_request(request_json).map_err(CallFailure::Malformed)?;
         let wait = Duration::from_secs_f64(timeout.max(0.0));
         let outcome = tokio::time::timeout(wait, async {
             let mut response = self.transport.send(http).await.map_err(CallFailure::from_transport)?;
@@ -410,7 +408,7 @@ impl OpenAICompatProvider {
                 );
                 return Err(CallFailure::Provider(error));
             }
-            sdk_completion_data(&response, &body).map_err(CallFailure::Incidental)
+            sdk_completion_data(&response, &body).map_err(CallFailure::Malformed)
         })
         .await;
         let data = match outcome {
@@ -429,7 +427,7 @@ impl OpenAICompatProvider {
         };
         parsed.map_err(|error| match error {
             ChatError::Provider(error) => CallFailure::Provider(error),
-            ChatError::Incidental(incidental) => CallFailure::Incidental(incidental),
+            ChatError::Malformed(incidental) => CallFailure::Malformed(incidental),
         })
     }
 
@@ -438,12 +436,12 @@ impl OpenAICompatProvider {
         self.hooks.fire_on_request(&context).await;
         let started = Instant::now();
         // Failures that are not provider errors stop the retry loop and are handled after it.
-        let escaped: Mutex<Option<Incidental>> = Mutex::new(None);
+        let escaped: Mutex<Option<Malformed>> = Mutex::new(None);
         let outcome = crate::retry::retry_with_backoff(&self.retry_config, || async {
             match self.call_once(&request_json, request.timeout).await {
                 Ok(response) => Ok(response),
                 Err(CallFailure::Provider(error)) => Err(error),
-                Err(CallFailure::Incidental(incidental)) => {
+                Err(CallFailure::Malformed(incidental)) => {
                     let message = incidental.0.clone();
                     *escaped.lock().expect("escape lock") = Some(incidental);
                     Err(ProviderError::new(ErrorKind::Internal, message))
@@ -464,7 +462,7 @@ impl OpenAICompatProvider {
             }
             Err(error) => {
                 let taken = escaped.lock().expect("escape lock").take();
-                if let Some(Incidental(message)) = taken {
+                if let Some(Malformed(message)) = taken {
                     // The outer `except Exception`: not retried, reported as a connection error.
                     let converted = ProviderError::connection(message, None);
                     self.hooks.fire_on_error(&Self::error_context(&context, &converted, started)).await;
@@ -489,7 +487,7 @@ impl OpenAICompatProvider {
 /// A failed attempt inside `generate`.
 enum CallFailure {
     Provider(ProviderError),
-    Incidental(Incidental),
+    Malformed(Malformed),
 }
 
 impl CallFailure {
@@ -506,13 +504,13 @@ impl CallFailure {
 
 /// The SDK's reading of a successful non-streaming body: JSON when the content type says so
 /// (a parse failure raises), JSON if it happens to parse otherwise, else the text itself.
-pub(crate) fn sdk_completion_data(response: &HttpResponse, body: &[u8]) -> Result<Json, Incidental> {
+pub(crate) fn sdk_completion_data(response: &HttpResponse, body: &[u8]) -> Result<Json, Malformed> {
     let content_type = response.header("content-type").unwrap_or("*");
     let content_type = content_type.split(';').next().unwrap_or("");
     let text = String::from_utf8_lossy(body);
     let parsed = std::str::from_utf8(body)
-        .map_err(|error| Incidental(error.to_string()))
-        .and_then(|text| sylvia_base::pyjson::loads(text).map_err(|error| Incidental(error.message)));
+        .map_err(|error| Malformed(error.to_string()))
+        .and_then(|text| sylvia_base::pyjson::loads(text).map_err(|error| Malformed(error.message)));
     if content_type.ends_with("json") {
         return parsed;
     }
@@ -686,7 +684,7 @@ impl<'a> StreamRun<'a> {
         let http = self
             .provider
             .http_request(&request_json)
-            .map_err(|Incidental(message)| ProviderError::new(ErrorKind::Internal, message))?;
+            .map_err(|Malformed(message)| ProviderError::new(ErrorKind::Internal, message))?;
         let opened = tokio::time::timeout(self.timeout(), async {
             let mut response = self.provider.transport.send(http).await.map_err(stream_open_error)?;
             if response.status >= 400 {
@@ -756,7 +754,7 @@ impl<'a> StreamRun<'a> {
                                 return Ok(());
                             }
                             Err(ChatError::Provider(error)) => return Err(error),
-                            Err(ChatError::Incidental(Incidental(message))) => {
+                            Err(ChatError::Malformed(Malformed(message))) => {
                                 return Err(ProviderError::new(ErrorKind::Internal, message))
                             }
                         }
@@ -801,7 +799,7 @@ impl<'a> StreamRun<'a> {
             }
             if let Some(event) = self.events.pop_front() {
                 return match stream_item(&event)
-                    .map_err(|error| StreamFailure::Chat(ChatError::Incidental(error)))?
+                    .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?
                 {
                     StreamItem::Done => {
                         self.sdk_done = true;
@@ -824,7 +822,7 @@ impl<'a> StreamRun<'a> {
                     let events = self
                         .decoder
                         .finish()
-                        .map_err(|error| StreamFailure::Chat(ChatError::Incidental(error)))?;
+                        .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
                     self.events.extend(events);
                 }
                 Some(Err(error)) => return Err(StreamFailure::Transport(error)),
@@ -833,7 +831,7 @@ impl<'a> StreamRun<'a> {
                     let events = self
                         .decoder
                         .feed(&piece)
-                        .map_err(|error| StreamFailure::Chat(ChatError::Incidental(error)))?;
+                        .map_err(|error| StreamFailure::Chat(ChatError::Malformed(error)))?;
                     self.events.extend(events);
                 }
             }

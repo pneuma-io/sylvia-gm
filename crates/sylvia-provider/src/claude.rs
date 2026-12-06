@@ -16,7 +16,7 @@ use crate::claude_native::{NativeRoute, FILLER_TEXT};
 use crate::claude_runtime::RuntimeEvent;
 use crate::error::{ErrorKind, ProviderError};
 use crate::json_value::text_of;
-use crate::pyobj::Incidental;
+use crate::json_value::Malformed;
 use crate::types::{CacheUsage, TokenUsage};
 use std::path::Path;
 use sylvia_base::{Json, JsonMap};
@@ -67,17 +67,16 @@ fn invalid(message: &str) -> ChatError {
 fn get<'a>(value: &'a Json, key: &str) -> Result<Option<&'a Json>, ChatError> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
-        other => Err(Incidental::no_attribute(other, "get").into()),
+        other => Err(Malformed::no_field(other, "get").into()),
     }
 }
 
 /// `value[key]`: `KeyError`, or the `TypeError` of a value that is not a dict.
 fn index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, ChatError> {
     match value {
-        Json::Object(map) => map.get(key).ok_or_else(|| Incidental(crate::pyobj::py_repr_str(key)).into()),
+        Json::Object(map) => map.get(key).ok_or_else(|| Malformed(format!("no field {key:?}")).into()),
         other => {
-            Err(Incidental(format!("'{}' object is not subscriptable", crate::pyobj::type_name(other)))
-                .into())
+            Err(Malformed(format!("a JSON {} cannot be indexed", crate::json_value::json_type(other))).into())
         }
     }
 }
@@ -142,9 +141,9 @@ pub fn prepare_request(
                 match index(block, "text")? {
                     Json::String(text) => texts.push(text.clone()),
                     other => {
-                        return Err(Incidental(format!(
-                            "sequence item {position}: expected str instance, {} found",
-                            crate::pyobj::type_name(other)
+                        return Err(Malformed(format!(
+                            "item {position} is a JSON {}, not text",
+                            crate::json_value::json_type(other)
                         ))
                         .into())
                     }
@@ -348,7 +347,7 @@ impl Transcript<'_, '_> {
 
     fn add_message(&mut self, message: &Json) -> Result<(), ChatError> {
         let mut native = message.as_object().cloned().unwrap_or_default();
-        let role = text_of(native.get("role").ok_or_else(|| Incidental("'role'".into()))?);
+        let role = text_of(native.get("role").ok_or_else(|| Malformed("'role'".into()))?);
         if role == "assistant" {
             let tool_use = has_tool_use(native.get("content").unwrap_or(&Json::Null))?;
             native.insert("id".into(), Json::String(format!("msg_{}", self.ids.hex())));
@@ -596,7 +595,7 @@ pub fn check_still_waiting(drained: &[RuntimeEvent]) -> Result<(), ContinuationE
             let native_type = match native {
                 None => None,
                 Some(Json::Object(map)) => map.get("type"),
-                Some(other) => return Err(ContinuationError::Raw(Incidental::no_attribute(other, "get").0)),
+                Some(other) => return Err(ContinuationError::Raw(Malformed::no_field(other, "get").0)),
             };
             if native_type.and_then(Json::as_str) == Some("message_start") {
                 return Err(moved());

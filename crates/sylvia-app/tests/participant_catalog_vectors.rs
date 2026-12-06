@@ -76,6 +76,7 @@ fn participant(spec: &Json, index: usize, package_id: &str) -> ReusableParticipa
         source_profile: None,
         source_migration: None,
         builtin_starter: spec["builtin_starter"].as_bool().unwrap(),
+        starter_player_character_id: None,
     }
 }
 

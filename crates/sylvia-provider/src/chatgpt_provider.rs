@@ -125,7 +125,7 @@ fn local(message: impl Into<String>) -> ProviderError {
 fn index<'a>(value: &'a Json, key: &str) -> Result<&'a Json, Fault> {
     match value {
         Json::Object(map) => map.get(key).ok_or_else(|| local(format!("'{key}'")).into()),
-        _ => Err(local(format!("'{}' object is not subscriptable", crate::pyobj::type_name(value))).into()),
+        _ => Err(local(format!("a JSON {} cannot be indexed", crate::json_value::json_type(value))).into()),
     }
 }
 
@@ -668,16 +668,11 @@ impl ChatGPTProvider {
             app_server_request(self.wire(), &provider_request.messages, provider_request.tools.as_deref())
                 .map_err(|error| match error {
                     crate::chat::ChatError::Provider(error) => error,
-                    crate::chat::ChatError::Incidental(incidental) => local(incidental.0),
+                    crate::chat::ChatError::Malformed(incidental) => local(incidental.0),
                 })?;
         let mut instructions = Vec::new();
         for instruction in &projected.system_instructions {
-            instructions.push(
-                instruction
-                    .as_str()
-                    .ok_or_else(|| local("sequence item 0: expected str instance"))?
-                    .to_owned(),
-            );
+            instructions.push(instruction.as_str().ok_or_else(|| local("item 0 is not text"))?.to_owned());
         }
         let instructions = instructions.join("\n\n");
         let allowed: BTreeSet<String> =
@@ -1131,7 +1126,7 @@ impl ChatGPTProvider {
                 Some("turn/completed") => {
                     let completed = params.get("turn").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
                     let Json::Object(completed) = completed else {
-                        return Err(local(format!("'{}' object has no attribute 'get'", crate::pyobj::type_name(&completed))).into());
+                        return Err(local(format!("a JSON {} is not an object", crate::json_value::json_type(&completed))).into());
                     };
                     if completed.get("status").and_then(Json::as_str) != Some("completed") {
                         let error = completed.get("error").filter(|error| is_set(Some(error))).cloned().unwrap_or(Json::Null);

@@ -329,10 +329,7 @@ impl AuthorityStore {
             let minimum = primary_manifest_for_lock(connection, &authority_lock_id)?
                 .map(|manifest| manifest.minimum_model_capability_tier);
             let guidance = start.model_guidance.fields();
-            if guidance.model_id != start.dm_model_id
-                || guidance.minimum_tier_id != minimum
-                || !start.model_guidance.may_continue()
-            {
+            if guidance.model_id != start.dm_model_id || guidance.minimum_tier_id != minimum {
                 return Err(rejected("Guided Campaign start model guidance is not admitted", "command_rejected"));
             }
             let expected_handoff_payload = builder_dm_handoff_payload_sha256(&BuilderDMHandoffRequest {

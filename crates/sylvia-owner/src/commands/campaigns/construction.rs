@@ -2,9 +2,7 @@
 //! construction. Python: `interfaces/commands/campaigns.py`.
 
 use super::common::{campaign_plan_payload, campaign_plan_text};
-use crate::commands::params::{
-    optional_bool, optional_text, protocol, required, required_nonnegative_int, store_error,
-};
+use crate::commands::params::{optional_text, protocol, required, required_nonnegative_int, store_error};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 
@@ -194,7 +192,6 @@ pub async fn handle_finalize_campaign_construction(
         &sylvia_provider::config::env::Environment::current(),
     )
     .await?;
-    let model_guidance_override = optional_bool(params, "model_guidance_override")?;
     let (construction, plan, handoff) = sylvia_app::authority::guided::finalize_campaign_construction(
         &ctx.store,
         &sylvia_app::authority::guided::FinalizeConstruction {
@@ -203,7 +200,6 @@ pub async fn handle_finalize_campaign_construction(
             dm_model_id: &dm_model_id,
             plan_artifact_text: &plan_text,
             structured_plan: structured_plan.as_ref(),
-            model_guidance_override,
         },
     )
     .await

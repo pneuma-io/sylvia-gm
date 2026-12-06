@@ -216,7 +216,6 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
         "delete_reusable_library_entry" => {
             commands::campaigns::library::handle_delete_reusable_library_entry(context, params).await
         }
-        "model_guidance" => commands::providers::handle_model_guidance(context, params).await,
         "inspect_provider_thinking" => {
             commands::providers::handle_inspect_provider_thinking(context, params).await
         }

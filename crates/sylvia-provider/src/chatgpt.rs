@@ -122,7 +122,7 @@ pub fn app_server_request(
 ) -> Result<AppServerRequest, crate::chat::ChatError> {
     let converted = crate::responses::format_request(model_id, messages, tools, true, &JsonMap::new())?;
     let missing =
-        |key: &str| crate::chat::ChatError::from(crate::pyobj::Incidental(crate::pyobj::py_repr_str(key)));
+        |key: &str| crate::chat::ChatError::from(crate::json_value::Malformed(format!("no field {key:?}")));
     let mut dynamic_tools = Vec::new();
     for tool in converted.get("tools").and_then(Json::as_array).into_iter().flatten() {
         let field = |key: &str| tool.get(key).cloned().ok_or_else(|| missing(key));

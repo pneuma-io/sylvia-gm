@@ -529,7 +529,6 @@ pub struct ReadyStart {
     pub display_name: String,
     pub provider_id: String,
     pub model_id: String,
-    pub model_guidance_override: bool,
 }
 
 /// The selection's facts the start uses after the store thread returns.
@@ -588,21 +587,6 @@ fn prepare(
 /// `hashlib.sha256(value.encode()).hexdigest()[:24]`.
 fn suffix(value: &str) -> String {
     sha256_hex(value.as_bytes())[..24].to_owned()
-}
-
-/// `asdict(ModelGuidanceDecision)`: the dataclass fields in declaration order.
-fn model_guidance_value(decision: &sylvia_domain::model_capability::ModelGuidanceDecision) -> Json {
-    let fields = decision.fields();
-    serde_json::json!({
-        "registry_version": fields.registry_version,
-        "model_id": fields.model_id,
-        "minimum_tier_id": fields.minimum_tier_id,
-        "placement_tier_id": fields.placement_tier_id,
-        "placement_evidence_sha256": fields.placement_evidence_sha256,
-        "status": fields.status.as_str(),
-        "warning_code": fields.warning_code,
-        "override_accepted": fields.override_accepted,
-    })
 }
 
 /// The store's `CommandRejected` (`except CommandRejected`).
@@ -728,20 +712,6 @@ async fn start_held(
                 &canonical_input,
             )
             .await?;
-            let guidance = construction_handoff::model_guidance(
-                store,
-                &campaign_id,
-                &request.model_id,
-                request.model_guidance_override,
-            )
-            .await?;
-            if !guidance.may_continue() {
-                let mut reply = JsonMap::new();
-                reply.insert("campaign_id".into(), campaign_id.into());
-                reply.insert("local_ready".into(), false.into());
-                reply.insert("model_guidance".into(), model_guidance_value(&guidance));
-                return Ok(reply);
-            }
             let (_, _, handoff) = guided::finalize_campaign_construction(
                 store,
                 &guided::FinalizeConstruction {
@@ -750,7 +720,6 @@ async fn start_held(
                     dm_model_id: &request.model_id,
                     plan_artifact_text: &prepared.markdown,
                     structured_plan: Some(&prepared.payload),
-                    model_guidance_override: request.model_guidance_override,
                 },
             )
             .await?;

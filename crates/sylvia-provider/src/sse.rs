@@ -8,7 +8,7 @@
 //! line per the SSE specification. Data left without a closing blank line at the end of the
 //! stream yields no event.
 
-use crate::pyobj::Incidental;
+use crate::json_value::Malformed;
 use sylvia_base::Json;
 
 /// One decoded event.
@@ -74,7 +74,7 @@ impl SseDecoder {
     }
 
     /// Feed one piece of bytes as received; returns the events completed by it.
-    pub fn feed(&mut self, piece: &[u8]) -> Result<Vec<ServerSentEvent>, Incidental> {
+    pub fn feed(&mut self, piece: &[u8]) -> Result<Vec<ServerSentEvent>, Malformed> {
         let mut events = Vec::new();
         for line in split_lines_keep(piece) {
             self.pending.extend_from_slice(line);
@@ -91,7 +91,7 @@ impl SseDecoder {
 
     /// The end of the byte stream: a final block without its blank line is still decoded line by
     /// line, which completes an event only if it contains an empty line.
-    pub fn finish(&mut self) -> Result<Vec<ServerSentEvent>, Incidental> {
+    pub fn finish(&mut self) -> Result<Vec<ServerSentEvent>, Malformed> {
         let mut events = Vec::new();
         if !self.pending.is_empty() {
             let block = std::mem::take(&mut self.pending);
@@ -100,11 +100,11 @@ impl SseDecoder {
         Ok(events)
     }
 
-    fn decode_block(&mut self, block: &[u8], events: &mut Vec<ServerSentEvent>) -> Result<(), Incidental> {
+    fn decode_block(&mut self, block: &[u8], events: &mut Vec<ServerSentEvent>) -> Result<(), Malformed> {
         // chunk.splitlines(): the same separators, endings removed.
         for raw in split_lines_keep(block) {
             let line = std::str::from_utf8(strip_line_ending(raw))
-                .map_err(|error| Incidental(format!("'utf-8' codec can't decode bytes: {error}")))?;
+                .map_err(|error| Malformed(format!("'utf-8' codec can't decode bytes: {error}")))?;
             if let Some(event) = self.decode(line) {
                 events.push(event);
             }
@@ -167,11 +167,11 @@ pub enum StreamItem {
 
 /// `AsyncStream.__stream__` for one event: `[DONE]` stops, an `error` member raises `APIError`,
 /// anything else is parsed as JSON (a parse failure raises `JSONDecodeError`).
-pub fn stream_item(event: &ServerSentEvent) -> Result<StreamItem, Incidental> {
+pub fn stream_item(event: &ServerSentEvent) -> Result<StreamItem, Malformed> {
     if event.data.starts_with("[DONE]") {
         return Ok(StreamItem::Done);
     }
-    let data = sylvia_base::pyjson::loads(&event.data).map_err(|error| Incidental(error.message))?;
+    let data = sylvia_base::pyjson::loads(&event.data).map_err(|error| Malformed(error.message))?;
     if let Some(error) = data.as_object().and_then(|map| map.get("error")) {
         if crate::json_value::is_set(Some(error)) {
             let message = error
@@ -180,7 +180,7 @@ pub fn stream_item(event: &ServerSentEvent) -> Result<StreamItem, Incidental> {
                 .and_then(Json::as_str)
                 .filter(|message| !message.is_empty())
                 .unwrap_or("An error occurred during streaming");
-            return Err(Incidental(message.to_owned()));
+            return Err(Malformed(message.to_owned()));
         }
     }
     Ok(StreamItem::Chunk(data))

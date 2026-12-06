@@ -3,7 +3,7 @@
 //! (`sylvia_engine::ruleset::action_guarantees`). A runtime that declares none runs each tool once,
 //! exactly as before.
 //!
-//! - **The completion dry run (section 5).** When a call opens a declared pending state, the host
+//! - **The completion dry run (section 5).** When a call opens a declared turn-bound pending state, the host
 //!   runs that state's completion against a copy of the state the call leaves, with dice of its
 //!   own, and throws the copy away. If the completion refuses, the call is refused with the
 //!   completion's reason, and nothing is saved, so the Ruleset never accepts an action it will
@@ -26,7 +26,7 @@ use crate::package_mechanic::{MechanicFailure, PackageMechanic};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
-use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, PendingKind};
+use sylvia_engine::ruleset::action_guarantees::{ActionGuarantees, Boundary, Exit, Lifetime, PendingKind};
 
 /// The most states one boundary resolves; more means a boundary exit that leaves its state open.
 const MAX_RESOLUTIONS: usize = 32;
@@ -40,20 +40,24 @@ pub(crate) fn execute(
     context: &MechanicContext,
 ) -> Result<MechanicOutcome, MechanicFailure> {
     let name = mechanic.tool_name();
-    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None) };
+    let Some(guarantees) = mechanic.guarantees() else { return mechanic.run(name, context, None, false) };
     let mut working = context.clone();
     let mut resolved = Vec::new();
     if let Some(boundary) = guarantees.boundary(name) {
         resolve_open(mechanic, &guarantees, boundary, &mut working, &mut resolved)?;
     }
-    let outcome = mechanic.run(name, &working, None)?;
+    let outcome = mechanic.run(name, &working, None, false)?;
     let mut gaps = Vec::new();
     if outcome.choice.is_none() {
         let after = applied(mechanic.namespace(), &working, &outcome);
         for (kind, id) in
             opened(mechanic.namespace(), &guarantees, &working.state, &after.state, name, &mut gaps)
         {
-            dry_run(mechanic, kind, &id, &after)?;
+            // Only a turn-bound state must be completable now: one that spans turns completes
+            // later, by its own rule (an extended cast's time, a held globe's throw).
+            if kind.lifetime == Lifetime::TurnBound {
+                dry_run(mechanic, kind, &id, &after)?;
+            }
         }
     }
     Ok(merged(resolved, outcome, gaps))
@@ -175,7 +179,7 @@ fn dry_run(
     after: &MechanicContext,
 ) -> Result<(), MechanicFailure> {
     let context = exit_context(after, &kind.complete, id);
-    match mechanic.run(&kind.complete.tool, &context, Some(&salt("dry_run", kind, id))) {
+    match mechanic.run(&kind.complete.tool, &context, Some(&salt("dry_run", kind, id)), true) {
         Ok(_) => Ok(()),
         Err(MechanicFailure::Failed { class, message, cause }) => Err(MechanicFailure::Failed {
             class,
@@ -233,7 +237,7 @@ fn resolve_open(
         let mut done = false;
         for exit in exits {
             let context = exit_context(working, exit, &id);
-            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id))) {
+            match mechanic.run(&exit.tool, &context, Some(&salt("boundary", kind, &id)), false) {
                 Ok(outcome) if outcome.choice.is_some() => {
                     return Err(rejected(&format!(
                         "The open {} needs a player's choice before {ends} can end; resolve it first.",
@@ -379,7 +383,7 @@ pub fn measure_facts(
     let measuring = MechanicContext { parameters: asked, choice_resolution: None, ..context.clone() };
     // A measuring tool that can't answer leaves every fact unmeasured; the call goes on with what
     // the model gave.
-    let answers: Vec<Json> = match mechanic.run(&tool, &measuring, Some("facts")) {
+    let answers: Vec<Json> = match mechanic.run(&tool, &measuring, Some("facts"), true) {
         Ok(outcome) => outcome
             .result
             .get("context")

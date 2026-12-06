@@ -16,7 +16,8 @@ use crate::chat::{ChatError, SdkRequest};
 use crate::error::{ErrorKind, ProviderError};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
-use crate::pyobj::{int_or_zero, Incidental};
+use crate::json_value::Malformed;
+use crate::pyobj::int_or_zero;
 use crate::sdk_models::{Node, Table};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::sync::OnceLock;
@@ -39,7 +40,7 @@ pub fn input(messages: &[Json]) -> ResponsesResult<Vec<Json>> {
     let mut result = Vec::new();
     for message in messages {
         let Json::Object(message) = message else {
-            return Err(Incidental::no_attribute(message, "get").into());
+            return Err(Malformed::no_field(message, "get").into());
         };
         let role = message.get("role").unwrap_or(&Json::Null);
         if role == &Json::String("tool".into()) {
@@ -147,9 +148,8 @@ pub fn tools(tools: Option<&[Json]>) -> Vec<Json> {
 /// have set to something that is not one (Python then fails on the item assignment).
 fn text_object(request: &mut JsonMap) -> ResponsesResult<&mut JsonMap> {
     let text = request.entry("text").or_insert_with(|| Json::Object(JsonMap::new()));
-    let kind = crate::pyobj::type_name(text);
-    text.as_object_mut()
-        .ok_or_else(|| Incidental(format!("'{kind}' object does not support item assignment")).into())
+    let kind = crate::json_value::json_type(text);
+    text.as_object_mut().ok_or_else(|| Malformed(format!("a JSON {kind} is not an object")).into())
 }
 
 /// `ResponsesTransport.format_request(model_id, messages, tools, stream, **kwargs)`.
@@ -175,7 +175,7 @@ pub fn format_request(
             }
             "tool_choice" if matches!(get(value, "function"), Some(Json::Object(_))) => {
                 let name = get(get(value, "function").expect("checked"), "name")
-                    .ok_or_else(|| ChatError::Incidental(Incidental("'name'".into())))?;
+                    .ok_or_else(|| ChatError::Malformed(Malformed("'name'".into())))?;
                 let mut choice = JsonMap::new();
                 choice.insert("type".into(), Json::String("function".into()));
                 choice.insert("name".into(), name.clone());
@@ -255,7 +255,7 @@ pub const CREATE_PARAMETERS: [&str; 31] = [
 
 /// `client.responses.create(**request)`: the body in the SDK's order, `extra_body` merged over
 /// it, and the SDK's own options. An unknown keyword is Python's `TypeError`.
-pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
+pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Malformed> {
     let mut extra_headers = None;
     let mut extra_query = None;
     let mut extra_body = None;
@@ -268,7 +268,7 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             "timeout" => timeout = Some(value.clone()),
             other if CREATE_PARAMETERS.contains(&other) => {}
             other => {
-                return Err(Incidental(format!(
+                return Err(Malformed(format!(
                     "AsyncResponses.create() got an unexpected keyword argument '{other}'"
                 )))
             }
@@ -288,7 +288,10 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             }
         }
         Some(other) => {
-            return Err(Incidental(format!("'{}' object is not a mapping", crate::pyobj::type_name(&other))));
+            return Err(Malformed(format!(
+                "a JSON {} is not an object",
+                crate::json_value::json_type(&other)
+            )));
         }
     }
     Ok(SdkRequest { body, extra_headers, extra_query, timeout })
@@ -322,7 +325,7 @@ fn retained(items: Vec<Node<'_>>) -> ResponsesResult<Vec<Json>> {
     for item in items {
         // A non-object item is neither a mapping nor an SDK model: `vars(item)` raises.
         if !item.value.is_object() {
-            return Err(Incidental("vars() argument must have __dict__ attribute".into()).into());
+            return Err(Malformed("vars() argument must have __dict__ attribute".into()).into());
         }
         let value = item.dump();
         if !matches!(get(&value, "type"), Some(Json::String(_))) {
@@ -413,7 +416,7 @@ fn iterate<'a>(node: Node<'a>) -> ResponsesResult<Iteration<'a>> {
         Json::Object(map) if map.is_empty() => Ok(Iteration::Items(Vec::new())),
         Json::String(_) | Json::Object(_) => Ok(Iteration::AttributeError),
         other => {
-            Err(Incidental(format!("'{}' object is not iterable", crate::pyobj::type_name(other))).into())
+            Err(Malformed(format!("a JSON {} is not a list", crate::json_value::json_type(other))).into())
         }
     }
 }
@@ -453,9 +456,9 @@ fn output_text(response: Node<'_>) -> ResponsesResult<Option<String>> {
         match text {
             Json::String(text) => joined.push_str(text),
             other => {
-                return Err(Incidental(format!(
-                    "sequence item {index}: expected str instance, {} found",
-                    crate::pyobj::type_name(other)
+                return Err(Malformed(format!(
+                    "item {index} is a JSON {}, not text",
+                    crate::json_value::json_type(other)
                 ))
                 .into())
             }
@@ -562,7 +565,7 @@ fn stream_usage_of(usage: Node<'_>) -> ResponsesResult<(TokenUsage, CacheUsage)>
         Some(node) => int_or_zero(node.value)?,
         None => prompt_tokens
             .checked_add(completion_tokens)
-            .ok_or_else(|| Incidental(crate::pyobj::COUNT_OVERFLOW.into()))?,
+            .ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()))?,
     };
     let reasoning = match details {
         Some(details) => Some(int_or_zero(details.attr_or("reasoning_tokens", &zero))?),
@@ -701,11 +704,11 @@ impl ResponsesStreamState {
         // first item is then a plain value, whose `.delta` raises.
         if let Some(choices) = event.attr("choices").filter(|node| is_set(Some(node.value))) {
             return Err(match choices.value {
-                Json::Array(items) => Incidental::no_attribute(&items[0], "delta"),
-                Json::String(_) => Incidental("'str' object has no attribute 'delta'".into()),
-                Json::Object(_) => Incidental("0".into()),
+                Json::Array(items) => Malformed::no_field(&items[0], "delta"),
+                Json::String(_) => Malformed("a JSON text has no field \"delta\"".into()),
+                Json::Object(_) => Malformed("0".into()),
                 other => {
-                    Incidental(format!("'{}' object is not subscriptable", crate::pyobj::type_name(other)))
+                    Malformed(format!("a JSON {} cannot be indexed", crate::json_value::json_type(other)))
                 }
             }
             .into());

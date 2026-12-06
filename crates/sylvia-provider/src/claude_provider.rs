@@ -84,7 +84,7 @@ fn local(message: impl Into<String>) -> ProviderError {
 fn from_chat(error: crate::chat::ChatError) -> ProviderError {
     match error {
         crate::chat::ChatError::Provider(error) => error,
-        crate::chat::ChatError::Incidental(incidental) => local(incidental.0),
+        crate::chat::ChatError::Malformed(incidental) => local(incidental.0),
     }
 }
 

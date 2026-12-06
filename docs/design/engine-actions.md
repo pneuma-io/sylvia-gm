@@ -197,6 +197,15 @@ the dry run succeeds:
    `field_paths`, and nothing is saved.
 4. If the completion succeeds, or stops to ask a player a mechanics choice, the opener commits.
 
+The dry run draws every roll from its own seeded stream, even when a scripted or recorded source
+is installed for the process (the Ruleset test worker, the comparison sessions), so the rolls that
+source gives the real calls don't move (PR 3e). Resolve-first at a boundary uses the real dice,
+since its results are committed.
+
+The dry run applies to turn-bound kinds only (PR 3d): a state that spans turns completes later,
+by its own rule, so its completion would refuse right after it opens (an extended cast whose time
+hasn't passed).
+
 This is the "begin-time dry run of the completion validator" that #291 proposes. Because the
 host runs the completion itself, it covers every pending kind, including any added later, with
 nothing copied by hand. It also covers the two walls that 0.3.29 couldn't check early, because

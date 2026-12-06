@@ -1064,6 +1064,11 @@
    "model_decision_scope": {
     "type": "object",
     "additionalProperties": true
+   },
+   "action_guarantees": {
+    "type": "object",
+    "additionalProperties": true,
+    "description": "The host's action guarantees (docs/design/engine-actions.md): pending kinds with their exits and lifetimes, boundary tools and the facts tool. The Ruleset check validates its contents."
    }
   },
   "additionalProperties": false
