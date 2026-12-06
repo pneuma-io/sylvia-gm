@@ -4,7 +4,7 @@
 //! `os.environ` is: on Windows its names are upper-cased (later duplicates replacing earlier
 //! ones) and looked up without regard to case; elsewhere they are kept as they are.
 
-use super::pyvalue::from_json;
+use super::data::from_json;
 use super::ConfigFailure;
 use sylvia_base::pystr::{self, IntParseError};
 use sylvia_base::pyyaml::{data_key_eq, Data};

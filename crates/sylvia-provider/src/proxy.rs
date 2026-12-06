@@ -115,7 +115,7 @@ impl RegistryValue {
                 let items: Vec<String> = items.iter().map(|item| sylvia_base::pystr::repr(item)).collect();
                 format!("[{}]", items.join(", "))
             }
-            Self::Bytes(bytes) => crate::config::pyvalue::bytes_repr(bytes),
+            Self::Bytes(bytes) => bytes_repr(bytes),
             Self::None => "None".into(),
         }
     }
@@ -803,4 +803,26 @@ pub fn registry_override() -> Option<(bool, String)> {
 #[cfg(not(windows))]
 pub fn registry_override() -> Option<(bool, String)> {
     None
+}
+
+/// `repr(bytes)`, as urllib's registry reading shows a binary value.
+fn bytes_repr(bytes: &[u8]) -> String {
+    let quote = if bytes.contains(&b'\'') && !bytes.contains(&b'"') { '"' } else { '\'' };
+    let mut out = format!("b{quote}");
+    for &byte in bytes {
+        match byte {
+            b'\\' => out.push_str("\\\\"),
+            b'\t' => out.push_str("\\t"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b if b == quote as u8 => {
+                out.push('\\');
+                out.push(quote);
+            }
+            0x20..=0x7E => out.push(char::from(byte)),
+            _ => out.push_str(&format!("\\x{byte:02x}")),
+        }
+    }
+    out.push(quote);
+    out
 }

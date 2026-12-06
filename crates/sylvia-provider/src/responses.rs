@@ -17,7 +17,6 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::json_value::Malformed;
-use crate::pyobj::int_or_zero;
 use crate::sdk_models::{Node, Table};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::sync::OnceLock;
@@ -471,7 +470,7 @@ fn output_text(response: Node<'_>) -> ResponsesResult<Option<String>> {
 fn count(value: Option<Node<'_>>, name: &str) -> ResponsesResult<i64> {
     let zero = Json::from(0);
     let held = value.map_or(&zero, |node| node.attr_or(name, &zero));
-    Ok(int_or_zero(held)?)
+    Ok(crate::json_value::count_or_zero(held)?)
 }
 
 /// `str(getattr(item, "call_id", None) or getattr(item, "id", ""))`.
@@ -554,21 +553,21 @@ fn stream_usage_of(usage: Node<'_>) -> ResponsesResult<(TokenUsage, CacheUsage)>
     let either = |first: &str, second: &str| {
         usage.attr(first).map(|node| node.value).unwrap_or_else(|| usage.attr_or(second, &zero))
     };
-    let prompt_tokens = int_or_zero(either("prompt_tokens", "input_tokens"))?;
-    let completion_tokens = int_or_zero(either("completion_tokens", "output_tokens"))?;
+    let prompt_tokens = crate::json_value::count_or_zero(either("prompt_tokens", "input_tokens"))?;
+    let completion_tokens = crate::json_value::count_or_zero(either("completion_tokens", "output_tokens"))?;
     let details = usage
         .attr("completion_tokens_details")
         .filter(|node| is_set(Some(node.value)))
         .or_else(|| usage.attr("output_tokens_details"))
         .filter(|node| !node.is_none());
     let total = match usage.attr("total_tokens") {
-        Some(node) => int_or_zero(node.value)?,
+        Some(node) => crate::json_value::count_or_zero(node.value)?,
         None => prompt_tokens
             .checked_add(completion_tokens)
-            .ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()))?,
+            .ok_or_else(|| Malformed(crate::json_value::COUNT_OVERFLOW.into()))?,
     };
     let reasoning = match details {
-        Some(details) => Some(int_or_zero(details.attr_or("reasoning_tokens", &zero))?),
+        Some(details) => Some(crate::json_value::count_or_zero(details.attr_or("reasoning_tokens", &zero))?),
         None => None,
     };
     let cache = crate::chat::reported_cache_usage(usage.value, prompt_tokens)?;
@@ -599,7 +598,7 @@ fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> 
             if item.attr("type").map(|node| node.value) != Some(&Json::String("function_call".into())) {
                 return Ok(None);
             }
-            let index = int_or_zero(event.attr_or("output_index", &zero))?;
+            let index = crate::json_value::count_or_zero(event.attr_or("output_index", &zero))?;
             let arguments = match item.attr("arguments") {
                 Some(node) if is_set(Some(node.value)) => text_of(node.value),
                 _ => String::new(),
@@ -617,7 +616,7 @@ fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> 
             Ok(Some(ProviderStreamChunk::tool_call(Json::Object(delta))))
         }
         "response.function_call_arguments.delta" => {
-            let index = int_or_zero(event.attr_or("output_index", &zero))?;
+            let index = crate::json_value::count_or_zero(event.attr_or("output_index", &zero))?;
             let mut function = JsonMap::new();
             function.insert("name".into(), Json::String(String::new()));
             function.insert("arguments".into(), Json::String(delta_text()));
