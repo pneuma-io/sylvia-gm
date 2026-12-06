@@ -28,6 +28,8 @@ use sylvia_domain::{DomainError, DomainResult};
 pub const MAX_CARD_BYTES: usize = 16 * 1024 * 1024;
 /// `MAX_PENDING_PREVIEWS`.
 pub const MAX_PENDING_PREVIEWS: usize = 64;
+/// The summary an imported card gets: a placeholder, not a description of the character.
+pub const IMPORTED_SUMMARY: &str = "Imported character source; explicit target adaptation required.";
 /// `_PREVIEW_LOCK`: one staging or confirmation at a time in this process.
 static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
 
@@ -344,7 +346,7 @@ pub fn preview_character_card(source: &[u8]) -> DomainResult<CardPreview> {
         "format_id": "sylvia-gm-character-profile",
         "format_version": 2,
         "name": stripped,
-        "summary": "Imported character source; explicit target adaptation required.",
+        "summary": IMPORTED_SUMMARY,
         "biography": {"description": text("description"), "personality": text("personality")},
         "portrayal": {"scenario": text("scenario")},
         "greetings": {"default": text("first_mes")},

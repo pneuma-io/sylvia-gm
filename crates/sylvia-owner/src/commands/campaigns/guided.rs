@@ -658,6 +658,105 @@ fn no_ruleset_plan(display_name: &str, premise: &str) -> String {
     )
 }
 
+/// The Open story Plan a No Ruleset Start with a party seeds (#571): the party is already in
+/// Campaign State, so the GM opens a scene instead of asking for setup out of character.
+fn no_ruleset_open_story_plan(display_name: &str, premise: &str) -> String {
+    let setup = if premise.is_empty() { "No starting premise supplied." } else { premise };
+    format!(
+        "# {display_name}\n\n\
+         This is an open story with no Ruleset, no game mechanics and no prepared Campaign Plan. \
+         The Player Character and any companions are recorded in Campaign State as \
+         player_character and companion records; play them from those records. Build the world \
+         from the player's setup below and from play, keep it consistent, and record people, \
+         places and items as they appear. Open with a scene for the Player Character; don't ask \
+         the player out of character to set up the character, the world or the opening. \
+         Preserve player choices and boundaries.\n\n\
+         ## Player setup\n\n{setup}\n"
+    )
+}
+
+/// The structured Plan Builder already wrote into a Draft's workspace, if any.
+fn workspace_structured_plan(storage_root: &std::path::Path, campaign_id: &str) -> Option<JsonMap> {
+    let path = storage_root.join("campaigns").join(campaign_id).join("campaign-plan.json");
+    let bytes = std::fs::read(path).ok()?;
+    match serde_json::from_slice::<Json>(&bytes).ok()? {
+        Json::Object(plan) => Some(plan),
+        _ => None,
+    }
+}
+
+/// A No Ruleset Start's party (#571): the Player Character (`player_character_id`, a saved
+/// character card, or `player_character`, a typed `{name, description}`) and the companion
+/// cards, resolved into the members saved in the construction basis. `None` when the Start
+/// names no party (the 0.4.1 form, kept as it was).
+fn no_ruleset_party_input(
+    storage_root: &std::path::Path,
+    campaign_id: &str,
+    params: &JsonMap,
+) -> CodedResult<Option<Json>> {
+    use sylvia_app::no_ruleset_party::{resolve_party, PlayerChoice, DEFAULT_MAX_COMPANIONS};
+    let card = match params.get("player_character_id") {
+        None | Some(Json::Null) => None,
+        Some(Json::String(id)) if !id.is_empty() => Some(id.clone()),
+        Some(_) => return Err(protocol("player_character_id must be a nonempty string or null")),
+    };
+    let typed = match params.get("player_character") {
+        None | Some(Json::Null) => None,
+        Some(Json::Object(typed)) => {
+            let text = |key: &str| match typed.get(key) {
+                None | Some(Json::Null) => Ok(String::new()),
+                Some(Json::String(text)) => Ok(text.clone()),
+                Some(_) => Err(protocol("player_character must hold text name and description")),
+            };
+            Some(PlayerChoice::Typed { name: text("name")?, description: text("description")? })
+        }
+        Some(_) => return Err(protocol("player_character must be an object or null")),
+    };
+    let companion_ids: Vec<String> = match params.get("companion_ids") {
+        None | Some(Json::Null) => Vec::new(),
+        Some(Json::Array(items)) if items.len() <= 64 => items
+            .iter()
+            .map(|item| item.as_str().filter(|text| !text.is_empty()).map(str::to_owned))
+            .collect::<Option<_>>()
+            .ok_or_else(|| protocol("companion_ids must contain bounded character identities"))?,
+        Some(_) => return Err(protocol("companion_ids must contain bounded character identities")),
+    };
+    let player = match (card, typed) {
+        (None, None) if companion_ids.is_empty() => return Ok(None),
+        (None, None) => {
+            return Err(sylvia_base::CodedError::new(
+                "no_ruleset_party_invalid",
+                "A No Ruleset party needs a Player Character",
+            )
+            .with_error_type("CommandRejected"));
+        }
+        (Some(_), Some(_)) => return Err(protocol("Give player_character_id or player_character, not both")),
+        (Some(id), None) => PlayerChoice::Card(id),
+        (None, Some(typed)) => typed,
+    };
+    let plan = workspace_structured_plan(storage_root, campaign_id);
+    let mut reserved = std::collections::BTreeSet::new();
+    let mut max_companions = DEFAULT_MAX_COMPANIONS;
+    if let Some(plan) = &plan {
+        if let Some(Json::Array(entities)) = plan.get("initial_state").and_then(|state| state.get("entities"))
+        {
+            reserved
+                .extend(entities.iter().filter_map(|entity| entity.get("id")?.as_str().map(str::to_owned)));
+        }
+        let maximum = plan
+            .get("starting_party")
+            .and_then(|party| party.get("custom_companions"))
+            .and_then(|companions| companions.get("maximum"))
+            .and_then(Json::as_u64);
+        if let Some(maximum) = maximum {
+            max_companions = usize::try_from(maximum).unwrap_or(usize::MAX);
+        }
+    }
+    let members = resolve_party(storage_root, &player, &companion_ids, max_companions, &reserved)
+        .map_err(domain_failure)?;
+    Ok(Some(Json::Array(members)))
+}
+
 /// `handle_campaign_party_options`: a saved Plan's party choices, revalidated through lane 1's
 /// library selection (`resolve_campaign_library_selection(...).party_options()`) in one store
 /// call.
@@ -861,6 +960,11 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         );
         canonical_input.insert("selected_party".into(), Json::Array(start.selected_party.clone()));
         canonical_input.insert("construction_intent".into(), Json::Object(start.intent.clone()));
+    } else if candidate_id.is_null() {
+        // A No Ruleset party becomes Campaign State records at the handoff (#571).
+        if let Some(party) = no_ruleset_party_input(&ctx.storage_root, &campaign_id, params)? {
+            canonical_input.insert(sylvia_app::no_ruleset_party::PARTY_INPUT_KEY.into(), party);
+        }
     } else if truthy(params.get("player_character_id")) || truthy(params.get("companion_ids")) {
         return Err(rejected("Selected characters require a concrete Campaign Plan"));
     }
@@ -929,7 +1033,12 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         let plan = &start.selected_plan;
         seed_campaign_plan(&ctx.storage_root, &campaign_id, &plan.readable_markdown, Some(&plan.payload))?;
     } else if package_candidate_id.is_none() {
-        seed_campaign_plan(&ctx.storage_root, &campaign_id, &no_ruleset_plan(&display_name, &premise), None)?;
+        let text = if canonical_input.contains_key(sylvia_app::no_ruleset_party::PARTY_INPUT_KEY) {
+            no_ruleset_open_story_plan(&display_name, &premise)
+        } else {
+            no_ruleset_plan(&display_name, &premise)
+        };
+        seed_campaign_plan(&ctx.storage_root, &campaign_id, &text, None)?;
     }
     let begun = sylvia_app::authority::guided::begin_campaign_construction(
         &ctx.store,

@@ -910,6 +910,38 @@ fn append_initial(
     )
 }
 
+/// One record a handoff seeds beside the accepted Plan's: its identity, its kind (`entity` or
+/// `fact`) and payload. A No Ruleset campaign's party arrives this way (#571).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InitialRecord {
+    pub record_id: String,
+    pub kind: &'static str,
+    pub payload: JsonMap,
+}
+
+/// Seed `records` as accepted initial state, after the Plan's own (which may be none).
+pub fn seed_initial_records(
+    connection: &Connection,
+    campaign_id: &str,
+    records: &[InitialRecord],
+    admitted_revision: i64,
+) -> StoreResult<()> {
+    for record in records {
+        if !matches!(record.kind, "entity" | "fact") {
+            return Err(value_error("An initial record must be an entity or a fact"));
+        }
+        append_initial(
+            connection,
+            campaign_id,
+            &record.record_id,
+            record.kind,
+            &record.payload,
+            admitted_revision,
+        )?;
+    }
+    Ok(())
+}
+
 /// `seed_initial_state`: materialise the accepted Plan's initial facts without promoting future
 /// preparation. A campaign that already has continuity is left as it is.
 pub fn seed_initial_state(
