@@ -213,6 +213,19 @@ test('Party and legacy Inventory humanize identifiers while preserving authored 
   assert.equal(JSON.stringify(surface.data), before);
 });
 
+test('Party leaves out a resource the character does not have (#281: Second Wind on a bard)', () => {
+  const surface = partySurface();
+  surface.data.participants[0] = { id: 'alpha', kind: 'player_character', data: { name: 'Neri' } };
+  surface.data.entities.alpha = { resources: { bardic_inspiration: 3, hit_die: 1, second_wind: 0 },
+    resource_maxima: { bardic_inspiration: 3, hit_die: 1, second_wind: 0 } };
+  const party = harness({ available: true, actors: [{ id: 'alpha' }] }, surface).markup();
+  assert.match(party, /Bardic Inspiration: 3 · Hit Die: 1/);
+  assert.doesNotMatch(party, /Second Wind/);
+  surface.data.entities.alpha.resources.hit_die = 0;
+  assert.match(harness({ available: true, actors: [{ id: 'alpha' }] }, surface).markup(), /Hit Die: 0/,
+    'a spent resource the character has still shows');
+});
+
 test('generic Inventory distinguishes identifier fallbacks from authored item names', () => {
   const h = harness({ available: false, actors: [] }, {
     id: 'inventory', renderer: 'generic_inventory', data: { characters: [{ id: 'alpha', name: 'Asha',

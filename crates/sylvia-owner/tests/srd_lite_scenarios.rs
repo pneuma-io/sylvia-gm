@@ -196,8 +196,26 @@ fn trace(directory: &Path) -> Vec<String> {
 /// Scenarios run one at a time: the scripted dice are installed process-wide.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Run one scenario on the bundled SRD Lite; the runner's whole result.
+/// Whether this run plays `id`: `SYLVIA_SRD_SCENARIO_SHARD=i/n` plays the scenarios whose id
+/// hashes (FNV-1a) to share `i` of `n`, so check.sh can spread them; unset, it plays every one.
+fn in_this_shard(id: &str) -> bool {
+    let Ok(shard) = std::env::var("SYLVIA_SRD_SCENARIO_SHARD") else { return true };
+    let (index, count) = shard.split_once('/').expect("SYLVIA_SRD_SCENARIO_SHARD is i/n");
+    let (index, count): (u64, u64) = (index.parse().unwrap(), count.parse().unwrap());
+    let hash = id
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3));
+    hash % count + 1 == index
+}
+
+/// Run one scenario on the bundled SRD Lite; the runner's whole result. A scenario in another
+/// share passes without playing.
 fn play(scenario: J) -> JsonMap {
+    let id = scenario["id"].as_str().unwrap();
+    if !in_this_shard(id) {
+        println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
+        return JsonMap::from_iter([("status".to_owned(), json!("passed"))]);
+    }
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&repository()));
     let archive = bundled.bundled_srd_archive().unwrap();
@@ -227,6 +245,7 @@ fn passed(result: &JsonMap) -> bool {
 /// The harness itself on the shipped SRD Lite: a ready-party fight starts, the engine begins the
 /// bard's turn, and her declared Dodge resolves it.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_ready_party_fight_starts_and_the_bard_dodges() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let scenario = json!({
@@ -261,6 +280,7 @@ fn a_ready_party_fight_starts_and_the_bard_dodges() {
 /// 0.4.1 release fights was refused with "Cone creature proxy needs its actual typed mechanics
 /// actor". The cast must begin, and its window complete.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn sleep_resolves_with_the_ready_party_on_the_map() {
     // The bard is played as a companion, so the GM decides her turn and is offered its own
     // casting tool; the area check sees the same ready-party body either way.
@@ -302,6 +322,7 @@ fn sleep_resolves_with_the_ready_party_on_the_map() {
 /// declared intent pending, so the GM is offered only the tools that resolve it; casting must be
 /// among them.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_player_bard_casts_sleep_on_her_turn() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let scenario = json!({
@@ -340,6 +361,7 @@ fn the_player_bard_casts_sleep_on_her_turn() {
 /// throw modifiers were empty: Sleep was accepted at begin, then its completion failed with the
 /// generic `tool_execution_failed` ("Mapping key 'wisdom' is unavailable"), a #291 accept-then-fail.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_without_prepared_saves_uses_its_ability_modifiers() {
     let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
     let mut wolf = wolf();
@@ -407,6 +429,7 @@ fn walled_fight(geometry: Vec<J>, zones: Vec<J>) -> J {
 /// `occupies_cells` (the engine's own default, true) and `metadata` ({}) before the scene is
 /// admitted.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn walls_without_occupies_cells_or_metadata_start_the_fight() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let zone = json!({"id": "yard-puddle", "map_id": "field",
@@ -446,6 +469,7 @@ fn walls_without_occupies_cells_or_metadata_start_the_fight() {
 /// roll), and the refusal names the field instead of the generic `tool_execution_failed`: the
 /// typed `combat_scenes` schema lets the host's input check name the path.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_wall_without_its_volume_is_refused_before_initiative() {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut wall = yard_wall("yard-facade-west", [0.0, 14.0, 0.0], [10.0, 15.0, 12.0]);
@@ -570,6 +594,7 @@ const ENTITIES: &str = "sylvia.srd-lite.bg3.entities";
 /// ordinary scene movement (so Opportunity Attacks apply), and finishes it; the bard's turn then
 /// resumes (here, to end the fight).
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn dissonant_whispers_makes_the_target_flee_with_its_reaction() {
     let result = whispers_fight(
         "whispers-flee",
@@ -599,6 +624,7 @@ fn dissonant_whispers_makes_the_target_flee_with_its_reaction() {
 /// retreat can't stop short while the wolf has Speed left and a route away; each refusal says
 /// what is missing.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn the_owed_retreat_comes_before_the_turn_goes_on() {
     let result = whispers_fight(
         "whispers-retreat-first",
@@ -634,6 +660,7 @@ fn the_owed_retreat_comes_before_the_turn_goes_on() {
 /// drops it. The retreat then ends where it fell, and the bard's turn resumes. Before 0.3.30 a
 /// character never had the Opportunity Attack Reaction (#695).
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_opportunity_attack_can_drop_the_retreating_target() {
     let mut rolls = failed_save([2, 3, 4]);
     rolls.extend([json!({"sides": 20, "value": 18}), json!({"sides": 4, "value": 3})]);
@@ -673,6 +700,7 @@ fn an_opportunity_attack_can_drop_the_retreating_target() {
 
 /// #326: ending the fight while a retreat is owed releases it.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn ending_the_fight_releases_an_owed_retreat() {
     let result = whispers_fight(
         "whispers-fight-ends",
@@ -693,6 +721,7 @@ fn ending_the_fight_releases_an_owed_retreat() {
 /// #326: a wolf that already spent its Reaction (on an Opportunity Attack as the bard stepped
 /// back) owes no retreat after failing its save; the damage still applies.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_target_without_its_reaction_owes_no_retreat() {
     let mut rolls = vec![json!({"sides": 20, "value": 1})];
     rolls.extend(failed_save([1, 1, 1]));
@@ -734,6 +763,7 @@ fn a_target_without_its_reaction_owes_no_retreat() {
 /// #326: a target with Speed 0 can't move, so no retreat is owed and its Reaction is kept; the
 /// damage still applies.
 #[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_target_that_cannot_move_owes_no_retreat() {
     let mut wolf = wolf();
     wolf["arguments"]["speed"] = json!(0);
@@ -750,5 +780,175 @@ fn a_target_that_cannot_move_owes_no_retreat() {
             {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
         ]),
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Neri (the player bard) and Bram (a companion fighter) from the Rift party.
+fn bard_and_fighter() -> (Vec<J>, J) {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", None);
+    (vec![bard, fighter], json!({"neri": bard_state, "bram": fighter_state}))
+}
+
+fn inspire(ally: &str, distance: f64) -> J {
+    tool(
+        "use_srd_bardic_inspiration",
+        json!({"actor": "neri", "actor_state": "neri", "ally_state": ally,
+                                              "ally_distance": distance, "ally_can_see_or_hear_bard": true}),
+    )
+}
+
+/// #281: the player bard gives Bram a Bardic Inspiration die with her Bonus Action in a fight.
+/// Before 0.3.30 SRD Lite had no operation for it: the ready bard showed 3 uses, and the GM had to
+/// refuse.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_bard_gives_bardic_inspiration_in_a_fight() {
+    let (participants, entities) = bard_and_fighter();
+    let scenario = json!({
+        "id": "bardic-inspiration-grant",
+        "description": "The player bard inspires Bram as a Bonus Action at the start of a fight.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants,
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I give Bram a Bardic Inspiration.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                inspire("bram", 10.0),
+                {"kind": "narration", "text": "Neri sings a bright phrase to Bram."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "bram", "bardic_inspiration_die", "sides"], "equals": 6},
+                {"subject": "state", "path": [ENTITIES, "bram", "bardic_inspiration_die", "source"], "equals": "neri"},
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 2},
+                {"subject": "state", "path": [ENTITIES, "neri", "bonus_action_available"], "equals": false}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #281: a creature holds one die at a time, and the ally must be within 60 feet; each refusal
+/// says why and spends nothing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn bardic_inspiration_refusals_name_the_rule() {
+    let (participants, entities) = bard_and_fighter();
+    let scenario = json!({
+        "id": "bardic-inspiration-refusals",
+        "description": "Out of combat, the bard inspires Bram, then tries again and tries too far away.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants,
+        "rolls": [],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I inspire Bram before we go in.",
+            "replies": [
+                inspire("bram", 70.0),
+                inspire("bram", 10.0),
+                inspire("bram", 10.0),
+                {"kind": "narration", "text": "Bram grins."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [0, "result", "reason"],
+                 "equals": "The creature must be within 60 feet of the bard."},
+                {"subject": "tool_results", "path": [2, "result", "reason"],
+                 "equals": "That creature already holds a Bardic Inspiration die."},
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 2}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #281: Bram fails a check while holding the die; as a character he is asked whether to roll it,
+/// and the turn waits for the answer.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_character_holding_the_die_is_asked_after_a_failed_check() {
+    let (participants, entities) = bard_and_fighter();
+    let scenario = json!({
+        "id": "bardic-inspiration-ask",
+        "description": "Bram holds the die and fails an Athletics check.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": entities}],
+        "participants": participants,
+        "rolls": [{"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "Bram tries to force the gate.",
+            "replies": [
+                inspire("bram", 10.0),
+                tool("d20_test", json!({"actor": "bram", "actor_state": "bram", "kind": "ability_check",
+                                        "ability": "strength", "skill": "athletics", "target_number": 15,
+                                        "circumstantial_modifier": 0, "advantage": false,
+                                        "disadvantage": false})),
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-bardic-inspiration"}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #281: a creature that isn't a character uses its die by itself when it could turn a failure
+/// into a success. The bard (oddly, but by the rules) inspires the wolf, then casts Dissonant
+/// Whispers: its save of 10 + 1 misses DC 13 by 2, the d6 adds 4, and the save succeeds, so it
+/// takes half damage and owes no retreat.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_holding_the_die_uses_it_when_it_could_succeed() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let scenario = json!({
+        "id": "bardic-inspiration-creature",
+        "description": "The wolf holds a Bardic Inspiration die and makes a Wisdom save.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        // Initiative, the wolf's save (10), its Bardic Inspiration d6 (4), then 3d6 Psychic halved.
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 10},
+                  {"sides": 6, "value": 4}, {"sides": 6, "value": 2}, {"sides": 6, "value": 3},
+                  {"sides": 6, "value": 4}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I whisper at the wolf.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [10.0, 0.0, 0.0], "beast")])]})),
+                inspire("wolf-1", 10.0),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "dissonant_whispers", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true, "target": "wolf-1"})),
+                tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "The wolf shakes off most of the whispers."}
+            ],
+            "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 7},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "bardic_inspiration_die"], "equals": null},
+                {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
+            ]
+        }]
+    });
+    let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
