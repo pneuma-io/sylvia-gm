@@ -80,6 +80,26 @@ fn rejected(message: &str) -> CodedError {
 pub const MEASURED_FACT_SENTENCE: &str =
     "Sylvia measures this in a mapped scene; give it only in theatre of the mind.";
 
+/// One input's action-guarantee annotations, which the model never sees (section 4.2 of
+/// docs/design/engine-actions.md): `x-sylvia-gm-role` goes, and a measured fact
+/// (`x-sylvia-gm-fact`) goes too, its description ending with [`MEASURED_FACT_SENTENCE`].
+/// `true` when the input is a measured fact, which is never required of the model. Both the
+/// MCP listing and the provider tool list project inputs through this.
+pub fn model_guarantee_annotations(input: &mut JsonMap) -> bool {
+    input.shift_remove("x-sylvia-gm-role");
+    if !input.shift_remove("x-sylvia-gm-fact").is_some_and(|fact| !fact.is_null()) {
+        return false;
+    }
+    let description = input.get("description").and_then(Json::as_str).unwrap_or_default().trim().to_owned();
+    let joined = [description.as_str(), MEASURED_FACT_SENTENCE]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    input.insert("description".into(), Json::String(joined));
+    true
+}
+
 /// `_model_input_schema(schema, participant_ids=..., castable_spell_ids=..., fixed=...)`: the
 /// model's contract and the authority-owned argument derivations. The fixed list keeps no
 /// current choice (participants, castable spells) and is compacted.
@@ -105,19 +125,10 @@ pub fn model_input_schema(
         let derivation = child.shift_remove("x-sylvia-gm-derived").unwrap_or(Json::Null);
         let hidden = child.shift_remove("x-sylvia-gm-model-hidden");
         let required_for_model = child.shift_remove("x-sylvia-gm-model-required");
-        child.shift_remove("x-sylvia-gm-role");
-        // A fact the engine measures is never required of the model, and says so (section 4.2 of
-        // docs/design/engine-actions.md); the tool list stays the same in every scene.
-        if child.shift_remove("x-sylvia-gm-fact").is_some_and(|fact| !fact.is_null()) {
+        // A fact the engine measures is never required of the model, and says so; the tool list
+        // stays the same in every scene.
+        if model_guarantee_annotations(&mut child) {
             measured.insert(name.clone());
-            let description =
-                child.get("description").and_then(Json::as_str).unwrap_or_default().trim().to_owned();
-            let joined = [description.as_str(), MEASURED_FACT_SENTENCE]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" ");
-            child.insert("description".into(), Json::String(joined));
         }
         if !derivation.is_null() {
             let Json::Object(derivation) = derivation else {
