@@ -6,14 +6,16 @@
 //! Everything here is pure: bytes and JSON in, chunks, responses and errors out. The HTTP
 //! client, timeouts, hooks and retries sit on top in the provider.
 //!
-//! Raw provider JSON is read with Python's semantics ([`crate::pyobj`]): the SDK keeps every
-//! value as received, so a malformed field behaves as it does in Python, including the cases
-//! where Python fails by accident of the data's shape ([`Incidental`]).
+//! Raw provider JSON is read as the OpenAI SDK's models hold it ([`crate::chat_models`]): every
+//! value is kept as received and a declared field the JSON lacks reads as `null`. Flags, values
+//! and lists are read by type ([`crate::json_value`]); a value of the wrong shape is refused
+//! ([`Incidental`]).
 
+use crate::chat_models::{field, field_or_null, models};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
-use crate::pyobj::{attr, attr_or_none, int_or_zero, models, observed_count, Incidental};
+use crate::pyobj::{int_or_zero, observed_count, Incidental};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -250,7 +252,7 @@ pub fn split_chat_content(content: &Json) -> ChatResult<(String, String)> {
 /// `reasoning_details`. `message` is the SDK delta or message model (`declared` fields).
 pub fn chat_reasoning(message: &Json, declared: &[&str]) -> ChatResult<String> {
     for field in ["reasoning_content", "reasoning"] {
-        let value = attr_or_none(message, declared, field);
+        let value = field_or_null(message, declared, field);
         if value.is_null() || value.as_str() == Some("") {
             continue;
         }
@@ -259,7 +261,7 @@ pub fn chat_reasoning(message: &Json, declared: &[&str]) -> ChatResult<String> {
             None => Err(invalid("Provider reasoning channel must be text")),
         };
     }
-    let details = attr_or_none(message, declared, "reasoning_details");
+    let details = field_or_null(message, declared, "reasoning_details");
     let mut out = String::new();
     if let Some(items) = details.as_array() {
         for item in items {
@@ -445,7 +447,7 @@ impl ChatCompletionMetadata {
 
     /// `add(message)` for an SDK delta or message (`declared` fields).
     pub fn add(&mut self, message: &Json, declared: &[&str]) -> ChatResult<()> {
-        let get = |name: &str| attr_or_none(message, declared, name);
+        let get = |name: &str| field_or_null(message, declared, name);
         if self.preserve_reasoning {
             for field in ["reasoning", "reasoning_content"] {
                 let value = get(field);
@@ -522,7 +524,7 @@ impl ChatCompletionMetadata {
             // Elements that are dicts are SDK tool-call models; others are kept as they are.
             let call_fields = tool_call_fields(call, declared);
             let index_value = if call.is_object() {
-                attr(call, call_fields, "index").cloned().unwrap_or_else(|| Json::from(position))
+                field(call, call_fields, "index").cloned().unwrap_or_else(|| Json::from(position))
             } else if call.is_string() || call.is_array() {
                 // str.index and list.index are methods, not integers.
                 return Err(invalid("Provider tool metadata index is invalid"));
@@ -542,7 +544,7 @@ impl ChatCompletionMetadata {
                     self.calls.len() - 1
                 }
             };
-            let id = if call.is_object() { attr_or_none(call, call_fields, "id") } else { &Json::Null };
+            let id = if call.is_object() { field_or_null(call, call_fields, "id") } else { &Json::Null };
             if let Some(id) = id.as_str().filter(|id| !id.is_empty()) {
                 let current = &mut self.calls[slot].1;
                 if !current.is_empty() && current != id {
@@ -550,8 +552,11 @@ impl ChatCompletionMetadata {
                 }
                 *current = id.to_owned();
             }
-            let extra =
-                if call.is_object() { attr_or_none(call, call_fields, "extra_content") } else { &Json::Null };
+            let extra = if call.is_object() {
+                field_or_null(call, call_fields, "extra_content")
+            } else {
+                &Json::Null
+            };
             if !extra.is_null() {
                 let Some(extra) = extra.as_object() else {
                     return Err(invalid("Provider tool signature metadata is invalid"));
@@ -638,7 +643,7 @@ fn held_or<'a>(a: Held<'a>, b: Held<'a>) -> Held<'a> {
 /// `field(value, key)` from `_reported_cache_usage`: `.get` on a plain dict, `getattr` otherwise.
 fn cache_field<'a>(held: Held<'a>, key: &str) -> Option<&'a Json> {
     match held.1 {
-        Some(declared) => attr(held.0, declared, key),
+        Some(declared) => field(held.0, declared, key),
         None => held.0.as_object().and_then(|map| map.get(key)),
     }
 }
@@ -673,7 +678,7 @@ pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<Cach
 
 /// `_stream_usage(raw_usage)`: usage from a delta-bearing or usage-only chunk.
 pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Incidental> {
-    let get = |name: &str| attr(raw_usage, models::USAGE, name);
+    let get = |name: &str| field(raw_usage, models::USAGE, name);
     let zero = Json::from(0);
     let prompt = int_or_zero(get("prompt_tokens").or_else(|| get("input_tokens")).unwrap_or(&zero))?;
     let completion = int_or_zero(get("completion_tokens").or_else(|| get("output_tokens")).unwrap_or(&zero))?;
@@ -692,7 +697,7 @@ pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Incide
         None
     } else {
         let value = match details.1 {
-            Some(declared) => attr(details.0, declared, "reasoning_tokens").unwrap_or(&zero),
+            Some(declared) => field(details.0, declared, "reasoning_tokens").unwrap_or(&zero),
             None => &zero,
         };
         Some(int_or_zero(value)?)
@@ -720,20 +725,20 @@ fn first_choice(choices: &Json) -> Result<Json, Incidental> {
 }
 
 /// `choice.<name>` (a direct attribute read) on a choice model.
-fn choice_attr(choice: &Json, declared: &[&str], name: &str) -> Result<Json, Incidental> {
-    attr(choice, declared, name).cloned().ok_or_else(|| Incidental::no_attribute(choice, name))
+fn choice_field(choice: &Json, declared: &[&str], name: &str) -> Result<Json, Incidental> {
+    field(choice, declared, name).cloned().ok_or_else(|| Incidental::no_attribute(choice, name))
 }
 
 /// The delta of a chunk: `chunk.choices[0].delta if chunk.choices else None`.
 fn chunk_delta(raw_chunk: &Json) -> Result<(Json, Json), Incidental> {
-    let choices = attr(raw_chunk, models::CHUNK, "choices")
+    let choices = field(raw_chunk, models::CHUNK, "choices")
         .ok_or_else(|| Incidental::no_attribute(raw_chunk, "choices"))?;
     if !is_set(Some(choices)) {
         return Ok((Json::Null, Json::Null));
     }
     let choice = first_choice(choices)?;
-    let delta = choice_attr(&choice, models::CHUNK_CHOICE, "delta")?;
-    let finish = choice_attr(&choice, models::CHUNK_CHOICE, "finish_reason")?;
+    let delta = choice_field(&choice, models::CHUNK_CHOICE, "delta")?;
+    let finish = choice_field(&choice, models::CHUNK_CHOICE, "finish_reason")?;
     Ok((delta, finish))
 }
 
@@ -749,7 +754,7 @@ pub fn parse_stream_chunk(raw_chunk: &Json) -> ChatResult<Option<ProviderStreamC
         return Ok(None);
     }
     let content_value =
-        attr(&delta, models::DELTA, "content").cloned().unwrap_or(Json::String(String::new()));
+        field(&delta, models::DELTA, "content").cloned().unwrap_or(Json::String(String::new()));
     let (mut content, block_reasoning) = split_chat_content(&content_value)?;
     let reasoning = chat_reasoning(&delta, models::DELTA)? + &block_reasoning;
     if !reasoning.is_empty() && !content.is_empty() {
@@ -762,7 +767,7 @@ pub fn parse_stream_chunk(raw_chunk: &Json) -> ChatResult<Option<ProviderStreamC
             }
         }
     }
-    let raw_tool_calls = attr_or_none(&delta, models::DELTA, "tool_calls");
+    let raw_tool_calls = field_or_null(&delta, models::DELTA, "tool_calls");
     let tool_call_delta = if is_set(Some(raw_tool_calls)) {
         match raw_tool_calls {
             Json::Array(items) => items.first().cloned().unwrap_or(Json::Null),
@@ -792,7 +797,7 @@ pub fn parse_stream_chunks(raw_chunk: &Json) -> ChatResult<Vec<ProviderStreamChu
         return Ok(Vec::new());
     };
     let (delta, _) = chunk_delta(raw_chunk)?;
-    let calls = attr_or_none(&delta, models::DELTA, "tool_calls");
+    let calls = field_or_null(&delta, models::DELTA, "tool_calls");
     let Some(calls) = calls.as_array().filter(|calls| calls.len() >= 2) else {
         return Ok(vec![first]);
     };
@@ -834,13 +839,13 @@ impl ChatStreamState {
 
     /// One SDK chunk in; the chunks to yield out.
     pub fn on_chunk(&mut self, raw_chunk: &Json) -> ChatResult<Vec<ProviderStreamChunk>> {
-        if let Some(raw_usage) = attr(raw_chunk, models::CHUNK, "usage").filter(|usage| !usage.is_null()) {
+        if let Some(raw_usage) = field(raw_chunk, models::CHUNK, "usage").filter(|usage| !usage.is_null()) {
             self.usage = Some(stream_usage(raw_usage)?);
         }
-        let choices = attr_or_none(raw_chunk, models::CHUNK, "choices");
+        let choices = field_or_null(raw_chunk, models::CHUNK, "choices");
         if is_set(Some(choices)) {
             let choice = first_choice(choices)?;
-            let delta = choice_attr(&choice, models::CHUNK_CHOICE, "delta")?;
+            let delta = choice_field(&choice, models::CHUNK_CHOICE, "delta")?;
             self.metadata.add(&delta, models::DELTA)?;
         }
         let mut out = Vec::new();
@@ -899,18 +904,18 @@ pub fn parse_completion(
     preserve_content: bool,
 ) -> ChatResult<ProviderResponse> {
     let failed = |message: String| invalid(&format!("Failed to parse completion: {message}"));
-    let choices = attr(completion, models::COMPLETION, "choices")
+    let choices = field(completion, models::COMPLETION, "choices")
         .ok_or_else(|| failed(Incidental::no_attribute(completion, "choices").0))?;
     let choice = match choices {
         Json::Null => return Err(failed("'NoneType' object is not subscriptable".into())),
         Json::Object(_) => return Err(ChatError::Incidental(Incidental("0".into()))),
         other => first_choice(other).map_err(|error| failed(error.0))?,
     };
-    let message = attr(&choice, models::COMPLETION_CHOICE, "message")
+    let message = field(&choice, models::COMPLETION_CHOICE, "message")
         .cloned()
         .ok_or_else(|| failed(Incidental::no_attribute(&choice, "message").0))?;
 
-    let content_value = attr_or_none(&message, models::MESSAGE, "content").clone();
+    let content_value = field_or_null(&message, models::MESSAGE, "content").clone();
     let (content, block_reasoning) = split_chat_content(&content_value)?;
     let reasoning = chat_reasoning(&message, models::MESSAGE)? + &block_reasoning;
     let (visible, inline) = InlineReasoningFilter::new().feed(&content, true);
@@ -919,7 +924,7 @@ pub fn parse_completion(
     let mut tool_calls = Vec::new();
     // Differences row VPR7: only a list holds tool calls.
     let calls = listed(
-        Some(attr_or_none(&message, models::MESSAGE, "tool_calls")),
+        Some(field_or_null(&message, models::MESSAGE, "tool_calls")),
         "Provider tool calls must be a list",
     )?;
     for call in calls {
@@ -931,13 +936,13 @@ pub fn parse_completion(
         let custom = call.get("type").and_then(Json::as_str) == Some("custom");
         let declared = if custom { models::CUSTOM_TOOL_CALL } else { models::FUNCTION_TOOL_CALL };
         // getattr(tc, "id", ""): a declared field, so a missing id is None.
-        let id = PyValue::from_json(attr_or_none(call, declared, "id").clone());
+        let id = PyValue::from_json(field_or_null(call, declared, "id").clone());
         // `getattr(tc.function, ...) if hasattr(tc, "function") else ...`
-        let (name, arguments) = match attr(call, declared, "function") {
+        let (name, arguments) = match field(call, declared, "function") {
             None => (PyValue::from(""), PyValue::from("{}")),
             Some(function) => {
                 let get = |field: &str, default: &str| match model_or(function, models::FUNCTION) {
-                    Some(fields) => PyValue::from_json(attr_or_none(function, fields, field).clone()),
+                    Some(fields) => PyValue::from_json(field_or_null(function, fields, field).clone()),
                     None => PyValue::from(default),
                 };
                 (get("name", ""), get("arguments", "{}"))
@@ -946,17 +951,17 @@ pub fn parse_completion(
         tool_calls.push(ToolCall { id, name, arguments });
     }
 
-    let usage_raw = attr_or_none(completion, models::COMPLETION, "usage");
+    let usage_raw = field_or_null(completion, models::COMPLETION, "usage");
     let (usage, cache_usage) = if usage_raw.is_null() {
         (TokenUsage::default(), CacheUsage::default())
     } else {
-        let get = |name: &str| attr(usage_raw, models::USAGE, name).unwrap_or(&Json::Null);
+        let get = |name: &str| field(usage_raw, models::USAGE, name).unwrap_or(&Json::Null);
         let details = get("completion_tokens_details");
         let reasoning_tokens = if details.is_null() {
             None
         } else {
             let value = match model_or(details, models::COMPLETION_DETAILS) {
-                Some(fields) => attr(details, fields, "reasoning_tokens").unwrap_or(&Json::Null),
+                Some(fields) => field(details, fields, "reasoning_tokens").unwrap_or(&Json::Null),
                 None => &Json::Null,
             };
             Some(int_or_zero(value)?)
@@ -964,7 +969,9 @@ pub fn parse_completion(
         // TokenUsage(prompt_tokens=getattr(usage_raw, "prompt_tokens", 0), ...): kept as the SDK
         // held it, None included; consumers coerce the way Python's code does.
         let count = |name: &str| {
-            PyValue::from_json(attr(usage_raw, models::USAGE, name).cloned().unwrap_or_else(|| Json::from(0)))
+            PyValue::from_json(
+                field(usage_raw, models::USAGE, name).cloned().unwrap_or_else(|| Json::from(0)),
+            )
         };
         let usage = TokenUsage {
             prompt_tokens: count("prompt_tokens"),
@@ -976,7 +983,7 @@ pub fn parse_completion(
         (usage, cache)
     };
 
-    let finish = attr_or_none(&choice, models::COMPLETION_CHOICE, "finish_reason");
+    let finish = field_or_null(&choice, models::COMPLETION_CHOICE, "finish_reason");
     // getattr(choice, "finish_reason", "stop") or "stop"
     let finish_reason =
         if is_set(Some(finish)) { PyValue::from_json(finish.clone()) } else { PyValue::from("stop") };

@@ -15,7 +15,7 @@ use sylvia_provider::chat::{
     self, format_request, parse_completion, preserve_flags, sdk_request, status_error, status_error_message,
     ChatCompletionMetadata, ChatError, ChatStreamState, InlineReasoningFilter,
 };
-use sylvia_provider::pyobj::models;
+use sylvia_provider::chat_models::models;
 use sylvia_provider::sse::{stream_item, DoneTracker, SseDecoder, StreamItem};
 use sylvia_provider::tool_delta::{delta_value, parse_tool_call_delta};
 use sylvia_provider::types::{ProviderStreamChunk, PyValue, RetryConfig};

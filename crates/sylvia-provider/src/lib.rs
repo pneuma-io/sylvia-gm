@@ -30,6 +30,7 @@ pub mod admin_audit;
 pub mod anthropic;
 pub mod catalog;
 pub mod chat;
+pub mod chat_models;
 pub mod chatgpt;
 pub mod chatgpt_account;
 pub mod chatgpt_provider;
