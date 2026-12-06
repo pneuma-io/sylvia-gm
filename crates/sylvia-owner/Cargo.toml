@@ -95,6 +95,10 @@ fault-plan = []
 # combat, whose initiative follows action identities. Never in a shipped build: check.sh refuses
 # a shipped dependency graph that enables it.
 fixed-ids = []
+# The comparison sessions' in-memory release service (src/desktop_update/session_releases.rs), so
+# a recorded update check never reaches GitHub once a build trusts a release key (#615). Never in
+# a shipped build: check.sh refuses a shipped dependency graph that enables it.
+session-updates = []
 # The desktop update's running version pinned to the Python reference's (0.4.1), for the update
 # vectors recorded from it (update, controller, helper and preparation vectors) only. Never in a
 # shipped build: check.sh refuses a shipped dependency graph that enables it.

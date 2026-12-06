@@ -141,8 +141,9 @@ part_lint() {
   fi
   # Test-only features of the owner: the WebUI host's browser-test hooks (`browser-hooks`), the
   # desktop update's fault plan (`fault-plan`), the fixed provider-session identities
-  # (`fixed-ids`) and the update's running version pinned to the reference's
-  # (`reference-version`). The shipped owner must enable none of them. `-i sylvia-owner` makes
+  # (`fixed-ids`), the update's running version pinned to the reference's (`reference-version`)
+  # and the sessions' in-memory release service (`session-updates`). The shipped owner must
+  # enable none of them. `-i sylvia-owner` makes
   # cargo tree print the root crate's own features, which a plain `-p` tree leaves out.
   # Update signing (#615) is maintainer tooling: the shipped owner verifies signatures but never
   # contains the signing crate, nor ed25519-dalek's key-file (pkcs8) support.
@@ -158,7 +159,7 @@ part_lint() {
   fi
   local owner_features
   owner_features="$(cargo tree -p sylvia-owner -i sylvia-owner -e features,no-dev)" || return 1
-  for feature in browser-hooks fault-plan fixed-ids reference-version; do
+  for feature in browser-hooks fault-plan fixed-ids reference-version session-updates; do
     if grep -q "feature \"$feature\"" <<<"$owner_features"; then
       echo "the shipped sylvia-owner enables its $feature feature"
       return 1
@@ -209,10 +210,15 @@ part_desktop() {
 
 # The Rust owner against every session recorded for this platform (comparison-tool.md). Sessions
 # that set SYLVIA_GM_FIXED_IDS (the combat sessions, whose initiative follows action identities)
-# run an owner built with `fixed-ids` in its own target folder.
+# or SYLVIA_GM_SESSION_UPDATES (the desktop update sessions, whose update checks must not reach
+# GitHub) run the test owner, built with `fixed-ids` and `session-updates` in its own target
+# folder.
 part_sessions() {
   cargo build -p sylvia-owner -p sylvia-compare || return 1
-  cargo build -p sylvia-owner --features fixed-ids --bins --target-dir target/fixed-ids || return 1
+  # The test owner: fixed provider-session identities (`fixed-ids`) and the in-memory release
+  # service (`session-updates`), for the sessions that set SYLVIA_GM_FIXED_IDS or
+  # SYLVIA_GM_SESSION_UPDATES. An update check never reaches GitHub in a session.
+  cargo build -p sylvia-owner --features fixed-ids,session-updates --bins --target-dir target/fixed-ids || return 1
   local fixed_owner="target/fixed-ids/debug/sylvia-gm-owner$exe"
   local recordings="crates/sylvia-compare/recordings/$platform"
   # Sessions that wait on real timers for minutes run only with SYLVIA_CHECK_SLOW=1.
@@ -234,7 +240,7 @@ part_sessions() {
     fi
     program="$owner"
     if grep -q '"webui": true' "$session"; then program="$host"; fi
-    if grep -q '"SYLVIA_GM_FIXED_IDS"' "$session"; then program="$fixed_owner"; fi
+    if grep -q '"SYLVIA_GM_FIXED_IDS"\|"SYLVIA_GM_SESSION_UPDATES"' "$session"; then program="$fixed_owner"; fi
     result=0
     "$compare" check --session "$session" --reference "$reference" --owner "$program" \
       --work "$work/rust-$name" --limit 20 || result=$?

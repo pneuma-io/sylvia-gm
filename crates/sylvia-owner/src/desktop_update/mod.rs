@@ -35,6 +35,8 @@ pub mod replacement;
 pub mod restart;
 pub mod runtime;
 pub mod service;
+#[cfg(feature = "session-updates")]
+pub mod session_releases;
 pub mod startup;
 pub mod storage;
 pub mod transport;
