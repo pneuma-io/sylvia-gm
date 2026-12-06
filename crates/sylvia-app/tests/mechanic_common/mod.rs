@@ -1,5 +1,9 @@
 //! What both package mechanic replays share: building a case's declaration, context and runtime,
-//! and running it into the generator's record shape.
+//! and running it into the generator's record shape. Python recorded them on 0.4.1's shipped
+//! runtimes, which are read from the frozen copy (`shipped::recorded`).
+
+#[path = "../shipped/mod.rs"]
+pub mod shipped;
 
 use serde_json::{json, Value as Json};
 use sylvia_app::package_runtime::{materialize_package_mechanic, MechanicFailure, PackageRuntimeFailure};
@@ -100,7 +104,6 @@ pub struct Runtimes<'v> {
     pub documents: &'v serde_json::Map<String, Json>,
     pub states: &'v Json,
     pub riichi: Vec<u8>,
-    pub root: std::path::PathBuf,
 }
 
 impl Runtimes<'_> {
@@ -114,7 +117,7 @@ impl Runtimes<'_> {
             // `[start, end, hex]` replaces base bytes `start..end`, in order.
             assert_eq!(document["base"], "srd-lite");
             let base =
-                std::fs::read(self.root.join("rulesets/srd-lite/runtime/ruleset.yaml")).expect("SRD Lite");
+                std::fs::read(shipped::recorded("rulesets/srd-lite/runtime/ruleset.yaml")).expect("SRD Lite");
             let mut out = Vec::with_capacity(base.len());
             let mut at = 0;
             for edit in document["patch"].as_array().unwrap() {
@@ -129,7 +132,7 @@ impl Runtimes<'_> {
         if reference.get("riichi").is_some() {
             return self.riichi.clone();
         }
-        std::fs::read(self.root.join(reference["source"].as_str().unwrap())).expect("a shipped runtime")
+        std::fs::read(shipped::recorded(reference["source"].as_str().unwrap())).expect("a shipped runtime")
     }
 }
 

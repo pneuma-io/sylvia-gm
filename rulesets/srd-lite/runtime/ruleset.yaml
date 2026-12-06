@@ -33061,6 +33061,204 @@ definitions:
       - mass_cure_wounds
       - mass_healing_word
 narrative: {}
+action_guarantees:
+  format: 1
+  boundaries:
+    turn_end:
+    - end_combat_turn
+    - finish_srd_monster_turn
+    fight_end:
+    - end_combat_encounter
+  pending:
+  - kind: spell_cast
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_after_hit_smite
+    - begin_srd_spell_action
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: {tool: release_srd_unresolved_spell_cast, id_parameter: pending_action_id}
+    lifetime: turn_bound
+  - kind: chromatic_orb
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_spell_action
+    - cast_spell
+    - cast_spell_outside_combat
+    - cast_srd_reaction_spell
+    - choose_srd_chromatic_orb_leap
+    - complete_srd_pending_action
+    - release_srd_unresolved_spell_cast
+    - resolve_srd_otherworldly_mount_balance
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: The spell's slot is spent and its attack is committed; the attack resolves.
+    lifetime: turn_bound
+  - kind: character_attack
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_character_attack
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A declared attack resolves; it is not withdrawn.
+    lifetime: turn_bound
+  - kind: creature_attack
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - begin_srd_creature_attack
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A declared attack resolves; it is not withdrawn.
+    lifetime: turn_bound
+  - kind: unarmed_strike
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - resolve_monk_bonus_strike
+    - resolve_srd_unarmed_effect
+    - resolve_unarmed_opportunity_attack
+    - resolve_unarmed_strike
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A declared attack resolves; it is not withdrawn.
+    lifetime: turn_bound
+  - kind: scene_fall
+    collection: state.pending_srd_actions
+    kind_field: owner_kind
+    open_when: {field: status, equals: open}
+    opened_by:
+    - ability_check
+    - advance_combat_encounter_turn
+    - advance_group_combat_encounter_turn
+    - advance_srd_lasting_time
+    - advance_stable_recovery
+    - apply_srd_condition
+    - attack_srd_altered_natural_weapon
+    - attack_srd_transformed_form
+    - begin_combat_turn
+    - begin_srd_after_hit_smite
+    - begin_srd_character_attack
+    - begin_srd_controlled_steed_phase
+    - begin_srd_creature_attack
+    - begin_srd_extended_spell_action
+    - begin_srd_rest
+    - begin_srd_spell_action
+    - begin_srd_spell_cast
+    - cast_spell
+    - cast_spell_outside_combat
+    - cast_srd_reaction_spell
+    - change_srd_character_shield
+    - change_srd_equipment
+    - change_srd_transformation
+    - check_srd_native_wight_ability
+    - choose_srd_chromatic_orb_leap
+    - collect_srd_irresistible_dance
+    - communicate_srd_spell
+    - complete_srd_coordinate_movement
+    - complete_srd_pending_action
+    - complete_srd_rest
+    - continue_srd_extended_spell_action
+    - continue_srd_spell_cast
+    - death_saving_throw
+    - dismiss_srd_divination_spell
+    - dismiss_srd_etherealness
+    - dismiss_srd_information_spell
+    - dismiss_srd_senses_spell
+    - dismiss_srd_spell
+    - dismount_srd_otherworldly_steed
+    - disperse_srd_fog
+    - end_combat_encounter
+    - end_combat_turn
+    - end_concentration
+    - end_hidden_state
+    - escape_srd_grapple_action
+    - escape_srd_web
+    - finish_srd_monster_turn
+    - gain_srd_exhaustion
+    - help_srd_ability_check_action
+    - help_srd_attack_action
+    - hide_srd_action
+    - influence_srd_action
+    - mount_srd_otherworldly_steed
+    - move_srd_scene_creature
+    - observe_srd_information_proxy
+    - prepare_srd_coordinate_opportunity
+    - query_srd_information_spell
+    - query_srd_thunderwave_sound
+    - record_srd_contingency_world_fact
+    - record_srd_secret_chest_components
+    - release_srd_unresolved_spell_cast
+    - remove_srd_condition
+    - resolve_adjudicated_creature_attack
+    - resolve_combat_attack
+    - resolve_combat_attack_followup
+    - resolve_monk_bonus_strike
+    - resolve_opportunity_attack
+    - resolve_srd_condition_saving_throw
+    - resolve_srd_control_activity
+    - resolve_srd_control_order
+    - resolve_srd_fall
+    - resolve_srd_fear_turn
+    - resolve_srd_otherworldly_mount_balance
+    - resolve_srd_scene_relation
+    - resolve_srd_sight
+    - resolve_srd_summon_breath
+    - resolve_srd_unarmed_effect
+    - resolve_unarmed_opportunity_attack
+    - resolve_unarmed_strike
+    - search_srd_action
+    - set_srd_illumination_cover
+    - set_srd_respiration
+    - set_srd_rest_activity
+    - shake_srd_sleeping_creature
+    - spend_combat_movement
+    - start_combat_encounter
+    - start_combat_encounter_entities
+    - start_group_combat_encounter
+    - study_srd_action
+    - take_disengage_action
+    - take_dodge_action
+    - take_srd_otherworldly_steed_action
+    - transfer_srd_attack_mark
+    - traverse_srd_tree_stride
+    - trigger_opportunity_attack
+    - unbound_d20_test
+    - use_srd_dragon_breath
+    - use_srd_native_mummy_glare
+    - use_srd_native_wight_life_drain
+    - use_srd_steed_fell_glare
+    - use_srd_steed_fey_step
+    - violate_srd_geas
+    complete: {tool: complete_srd_pending_action, id_parameter: pending_action_id}
+    abandon: null
+    no_abandon_reason: A fall always lands.
+    lifetime: turn_bound
+  - kind: dissonant_whispers
+    collection: state.reaction_retreat
+    kind_field: spell
+    id_field: target
+    opened_by:
+    - begin_srd_spell_action
+    - cast_spell
+    - cast_spell_outside_combat
+    - cast_srd_reaction_spell
+    - choose_srd_chromatic_orb_leap
+    - complete_srd_pending_action
+    - release_srd_unresolved_spell_cast
+    - resolve_srd_otherworldly_mount_balance
+    complete: {tool: begin_srd_reaction_retreat, id_parameter: target_state}
+    resolve: {tool: end_srd_reaction_retreat, id_parameter: target_state}
+    abandon: null
+    no_abandon_reason: Dissonant Whispers compels the retreat; at a boundary it ends where the creature is.
+    lifetime: turn_bound
 tools:
   prepare_srd_creature_space_route:
     pre_conditions:
@@ -116393,6 +116591,46 @@ tools:
     - name: target_state
       resolve: entity
       description: The creature that owes the forced retreat.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  end_srd_reaction_retreat:
+    description: End a forced Dissonant Whispers retreat where the creature is, from either stage, and
+      resume the interrupted turn. Use it when no route leads farther away; at a turn or fight end Sylvia
+      ends an open retreat this way by itself.
+    effects:
+    - require:
+        condition: lasting_state.reaction_retreat != null and lasting_state.reaction_retreat.target == _target_state_id
+        error: This creature has no forced retreat to end.
+    - require:
+        condition: lasting_state.pending_srd_movement == null
+        error: Finish the saved coordinate movement and its Opportunity Attacks first.
+    - set:
+        field: _retreat
+        value: lasting_state.reaction_retreat
+    - call: restore_srd_otherworldly_turn_budget
+      params:
+        actor_state: '{_retreat.owner}'
+      condition: _retreat.stage == 'moving'
+    - set:
+        field: lasting_state.reaction_retreat
+        value: null
+    metadata:
+      category: combat
+      result_card:
+        version: 1
+        footprint: compact
+        title: Forced retreat ended
+        summary:
+        - label: Creature
+          value:
+            path: context.target_state.name
+    parameters:
+    - name: target_state
+      resolve: entity
+      description: The creature whose forced retreat ends.
     - name: lasting_state
       required: false
       default: state
@@ -371940,6 +372178,24 @@ parameter_declarations:
     default: []
     items:
       type: object
+      additionalProperties: false
+      required:
+      - kind
+      - min
+      - max
+      properties:
+        kind:
+          type: string
+          enum:
+          - box
+        min:
+          type: array
+          items:
+            type: number
+        max:
+          type: array
+          items:
+            type: number
     max_items: 16
   param_prior_rows_464051e4efe9371d:
     name: prior_rows
@@ -371958,6 +372214,23 @@ parameter_declarations:
     default: []
     items:
       type: object
+      additionalProperties: false
+      required:
+      - min
+      - max
+      properties:
+        kind:
+          type: string
+          enum:
+          - box
+        min:
+          type: array
+          items:
+            type: number
+        max:
+          type: array
+          items:
+            type: number
   param_guards_wards_stairs_f66148a48d686363:
     name: guards_wards_stairs
     type: array
@@ -371965,6 +372238,23 @@ parameter_declarations:
     default: []
     items:
       type: object
+      additionalProperties: false
+      required:
+      - min
+      - max
+      properties:
+        kind:
+          type: string
+          enum:
+          - box
+        min:
+          type: array
+          items:
+            type: number
+        max:
+          type: array
+          items:
+            type: number
   param_animated_object_ids_0efdf79792267d7a:
     name: animated_object_ids
     type: array

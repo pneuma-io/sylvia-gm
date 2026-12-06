@@ -34,8 +34,11 @@ fn small() -> JsonMap {
 }
 
 fn schemas() -> HashMap<String, (JsonMap, ArgumentContract)> {
-    let record: J = serde_json::from_str(include_str!("../../../rulesets/srd-lite/package-record.json"))
-        .expect("the package record is JSON");
+    // Python recorded these on 0.4.1's shipped SRD Lite record (the frozen copy; see its README).
+    let record: J = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/shipped-0.4.1/rulesets/srd-lite/package-record.json"
+    ))
+    .expect("the package record is JSON");
     let mut found = HashMap::new();
     for (name, index) in [("begin_srd_spell_action", 16), ("cast_spell_outside_combat", 19)] {
         let tool = &record["tools"][index];

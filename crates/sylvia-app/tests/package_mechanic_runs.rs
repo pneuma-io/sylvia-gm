@@ -31,10 +31,8 @@ fn expand(value: &Json, shared: &Json) -> Json {
 }
 
 fn known_runtime(digest: &str, catalog: &Json) -> Json {
-    let srd = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rulesets/srd-lite/runtime/ruleset.yaml"),
-    )
-    .expect("SRD Lite's runtime");
+    let srd = std::fs::read(mechanic_common::shipped::recorded("rulesets/srd-lite/runtime/ruleset.yaml"))
+        .expect("SRD Lite's runtime");
     let hex = |bytes: &[u8]| -> String {
         sylvia_base::hash::sha256(bytes).iter().map(|b| format!("{b:02x}")).collect()
     };
@@ -68,7 +66,6 @@ fn every_recorded_package_mechanic_context_runs_as_python() {
         documents: vectors["runtimes"].as_object().unwrap(),
         states: &Json::Null,
         riichi: mechanic_common::hex(catalog["riichi"]["runtime_hex"].as_str().unwrap()),
-        root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
     };
     let shared = &vectors["shared"];
     let cases = vectors["cases"].as_array().unwrap();
