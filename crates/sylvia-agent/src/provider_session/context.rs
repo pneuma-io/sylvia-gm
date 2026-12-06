@@ -316,11 +316,12 @@ impl ProviderSessionAdapter {
         let Some(campaign_id) = input.session.campaign_id() else { return Ok(Vec::new()) };
         let snapshot = self.reads.snapshot(campaign_id).await?;
         let participants = &snapshot.state.participants;
+        let party_roles =
+            persisted_selected_party_roles(self.reads.as_ref(), campaign_id, participants).await?;
+        // A No Ruleset campaign's party is its records (#571); the reads above keep their order.
         if participants.is_empty() && snapshot.state.package_lock.entries().is_empty() {
             return Ok(no_ruleset_party_payloads(&snapshot.continuity.facts));
         }
-        let party_roles =
-            persisted_selected_party_roles(self.reads.as_ref(), campaign_id, participants).await?;
         let mut projected = Vec::new();
         for participant in participants {
             let data = participant.data();
