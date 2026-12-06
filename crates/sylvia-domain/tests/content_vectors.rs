@@ -123,9 +123,19 @@ fn catalogue_matches_python_bytes() {
     assert_eq!(sha256_hex(pyjson::dumps(&listed, Dump::DEFAULT)), catalogue["list_sha256"].as_str().unwrap());
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
+    // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
+    const CHANGED: [(&str, &str, &str); 1] = [(
+        "package_runtime",
+        "ad53d24d568405078cedd615802978bcae91b72c10d7af3ac10076521f52a08d",
+        "VD11: a runtime may declare action_guarantees (#291)",
+    )];
     for (name, expected) in hashes {
         let full = Json::Object(get_content_definition(name).unwrap());
-        assert_eq!(sha256_hex(pyjson::dumps(&full, Dump::DEFAULT)), expected.as_str().unwrap(), "{name}");
+        let expected = CHANGED
+            .iter()
+            .find(|(changed, _, _)| changed == name)
+            .map_or_else(|| expected.as_str().unwrap(), |(_, now, _)| *now);
+        assert_eq!(sha256_hex(pyjson::dumps(&full, Dump::DEFAULT)), expected, "{name}");
     }
     assert_eq!(get_content_definition("nope").unwrap_err().to_string(), "Unknown content definition");
 }

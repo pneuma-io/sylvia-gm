@@ -37,6 +37,17 @@ action_guarantees:
       abandon: null
       no_abandon_reason: a fall always lands
       lifetime: turn_bound
+    - kind: charge
+      collection: state.charges
+      kind_field: kind
+      opened_by: [begin_charge]
+      complete: {tool: complete_charge, id_parameter: charge_id}
+      abandon: null
+      no_abandon_reason: a charge is thrown when it is ready
+      lifetime: spans_turns
+      expires: [it is thrown]
+      at_fight_end: carries_on
+      out_of_combat: continues
 tools:
   begin_cast:
     parameters:
@@ -83,6 +94,18 @@ tools:
       - require: {condition: fall.lands == true, error: The fall has nowhere to land.}
       - set: {field: state.fall, value: null}
       - set: {field: state.landed, value: who}
+  begin_charge:
+    parameters:
+      - {name: charge_id, type: string}
+    effects:
+      - set: {field: 'state.charges.{charge_id}', value: {kind: '''charge''', ready: false}}
+  complete_charge:
+    parameters:
+      - {name: charge_id, type: string}
+      - {name: charges, type: object, from_state: state.charges}
+    effects:
+      - require: {condition: 'charges[charge_id].ready == true', error: The charge isn't ready.}
+      - set: {field: 'state.charges.{charge_id}.kind', value: '''thrown'''}
   end_turn:
     parameters: []
     effects:
@@ -117,6 +140,7 @@ fn mechanic(name: &str) -> PackageMechanic {
     let inputs: &[(&str, &str, bool)] = match name {
         "begin_cast" => &[("pending_id", "string", true), ("valid", "boolean", false)],
         "begin_fall" => &[("who", "string", true), ("lands", "boolean", false)],
+        "begin_charge" | "complete_charge" => &[("charge_id", "string", true)],
         "end_turn" | "end_fight" => &[],
         _ => &[("pending_id", "string", true)],
     };
@@ -237,6 +261,18 @@ fn a_finished_window_kept_in_the_collection_is_not_open() {
     let outcome = call("end_turn", &state, json!({})).unwrap();
     assert!(outcome.result.get("resolved_first").is_none());
     assert_eq!(state_after(&state, &outcome)["pending"]["a"]["status"], "completed");
+}
+
+/// A state that spans turns completes later by its own rule, so opening it runs no dry run (its
+/// completion would refuse now), and a turn end leaves it open.
+#[test]
+fn a_state_that_spans_turns_opens_without_a_dry_run_and_outlasts_the_turn() {
+    let outcome = call("begin_charge", &json!({}), json!({"charge_id": "globe"})).unwrap();
+    let state = state_after(&json!({}), &outcome);
+    assert_eq!(state["charges"]["globe"], json!({"kind": "charge", "ready": false}));
+    let ended = call("end_turn", &state, json!({})).unwrap();
+    assert!(ended.result.get("resolved_first").is_none());
+    assert_eq!(state_after(&state, &ended)["charges"]["globe"]["kind"], "charge");
 }
 
 /// A state with no abandon exit that can't resolve refuses the boundary, with its reason.
