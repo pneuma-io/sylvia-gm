@@ -1,14 +1,16 @@
 //! The release signing key for in-app updates (#615).
 //!
-//!     cargo xtask update-key generate --out <new file outside the checkout>
+//!     cargo xtask update-key generate --out <new file outside the checkout> [--passphrase-file <file>]
 //!     cargo xtask update-key show --key <file> [--passphrase-file <file>]
 //!
-//! `generate` is run by the key's owner, never by an agent: it asks twice for a new passphrase
-//! at the terminal (no echo), writes a passphrase-protected key file (an encrypted PKCS#8 PEM)
-//! that never existed before, reads it back, and prints only the public key, its derived id and
-//! the trust-list row to commit. `show` opens a key file, such as a backup, and prints the same.
-//! Nothing secret is printed, logged or written anywhere but the chosen file. The steps around
-//! it are in docs/operations/update-signing-key.md.
+//! `generate` writes a passphrase-protected key file (an encrypted PKCS#8 PEM) that never existed
+//! before, opens it again with the same passphrase (deleting it if that fails), and prints only
+//! the public key, its derived id and the trust-list row to commit. The passphrase comes from a
+//! file the key's owner fills in through the T3 secret prompt (`--passphrase-file`), so an agent
+//! can run the command without seeing it, or is typed twice at the terminal (no echo). `show`
+//! opens a key file, such as a backup, and prints the same. Nothing secret is printed, logged or
+//! written anywhere but the chosen file. The steps around it are in
+//! docs/operations/update-signing-key.md.
 
 use crate::fail;
 use crate::layout;
@@ -96,36 +98,79 @@ fn describe(root: &Path, key: &ReleaseKey) -> Result<()> {
     Ok(())
 }
 
-/// Writes a new key file at `out`, protected by a passphrase typed twice.
-pub fn generate(root: &Path, out: &Path) -> Result<()> {
-    require_outside(out, &[root])?;
-    let out = resolved(out)?;
-    if std::fs::symlink_metadata(&out).is_ok() {
-        fail!("{} already exists; this command never replaces a key file", out.display());
-    }
-    println!(
-        "Choose a passphrase of at least {} characters. It is not shown as you type.",
-        signing::MIN_PASSPHRASE
-    );
-    let first = passphrase(None, "New passphrase: ")?;
-    if first.chars().count() < signing::MIN_PASSPHRASE {
+fn require_long_enough(passphrase: &str) -> Result<()> {
+    if passphrase.chars().count() < signing::MIN_PASSPHRASE {
         fail!(
             "The passphrase must have at least {} characters; nothing was written",
             signing::MIN_PASSPHRASE
         );
     }
-    let second = passphrase(None, "The same passphrase again: ")?;
-    if *first != *second {
-        fail!("The two passphrases differ; nothing was written");
-    }
+    Ok(())
+}
+
+/// Makes a key, writes it to the new file `out` under `passphrase`, and opens the file again
+/// with the same passphrase. A file that does not open to the same key is deleted, so no
+/// unusable key file is ever left behind.
+fn write_key(out: &Path, passphrase: &str) -> Result<ReleaseKey> {
+    write_and_reopen(out, passphrase, passphrase)
+}
+
+/// [`write_key`], reopening with `reopen` (the same passphrase, except in the test that makes the
+/// reopening fail).
+fn write_and_reopen(out: &Path, passphrase: &str, reopen: &str) -> Result<ReleaseKey> {
     let key = ReleaseKey::generate().map_err(|e| error(e.0))?;
-    let pem = key.to_encrypted_pem(&first).map_err(|e| error(e.0))?;
-    util::write_new(&out, pem.as_bytes())?;
-    let back = ReleaseKey::from_encrypted_pem(&Zeroizing::new(util::read_text(&out)?), &first)
-        .map_err(|e| error(format!("{} was written but does not open again: {}", out.display(), e.0)))?;
-    if back.public_key() != key.public_key() {
-        fail!("{} was written but holds another key", out.display());
+    let pem = key.to_encrypted_pem(passphrase).map_err(|e| error(e.0))?;
+    util::write_new(out, pem.as_bytes())?;
+    let reopened = util::read_text(out)
+        .map(Zeroizing::new)
+        .and_then(|text| ReleaseKey::from_encrypted_pem(&text, reopen).map_err(|e| error(e.0)));
+    let problem = match reopened {
+        Ok(back) if back.public_key() == key.public_key() => return Ok(key),
+        Ok(_) => "it holds another key".to_owned(),
+        Err(e) => e.0,
+    };
+    let removed = std::fs::remove_file(out).is_ok();
+    fail!(
+        "{} was written but does not open again with this passphrase ({problem}); {}",
+        out.display(),
+        if removed { "it was deleted" } else { "delete it by hand" }
+    );
+}
+
+/// Writes a new key file at `out`, protected by a passphrase from `passphrase_file` or typed
+/// twice at the terminal.
+///
+/// With `passphrase_file` (the T3 secret prompt's file, which the key's owner fills in), the
+/// passphrase is read once from it, with one trailing newline removed, and never printed; there
+/// is no second entry to compare, so the written file is opened again with it instead. Without
+/// it, the passphrase is typed twice at the terminal.
+pub fn generate(root: &Path, out: &Path, passphrase_file: Option<&Path>) -> Result<()> {
+    require_outside(out, &[root])?;
+    if let Some(file) = passphrase_file {
+        require_outside(file, &[root])?;
     }
+    let out = resolved(out)?;
+    if std::fs::symlink_metadata(&out).is_ok() {
+        fail!("{} already exists; this command never replaces a key file", out.display());
+    }
+    let chosen = match passphrase_file {
+        Some(file) => passphrase(Some(file), "")?,
+        None => {
+            println!(
+                "Choose a passphrase of at least {} characters. It is not shown as you type.",
+                signing::MIN_PASSPHRASE
+            );
+            let first = passphrase(None, "New passphrase: ")?;
+            require_long_enough(&first)?;
+            let second = passphrase(None, "The same passphrase again: ")?;
+            if *first != *second {
+                fail!("The two passphrases differ; nothing was written");
+            }
+            first
+        }
+    };
+    require_long_enough(&chosen)?;
+    let key = write_key(&out, &chosen)?;
     println!();
     println!("Wrote the passphrase-protected key file {}", out.display());
     describe(root, &key)?;
@@ -150,7 +195,7 @@ pub fn show(root: &Path, key: &Path, passphrase_file: Option<&Path>) -> Result<(
 
 pub fn main(root: &Path, arguments: &[String]) -> i32 {
     let usage =
-        "usage: cargo xtask update-key generate --out FILE | show --key FILE [--passphrase-file FILE]";
+        "usage: cargo xtask update-key generate --out FILE | show --key FILE, each [--passphrase-file FILE]";
     let mut action = None;
     let (mut out, mut key, mut passphrase_file) = (None, None, None);
     let mut iter = arguments.iter();
@@ -167,7 +212,7 @@ pub fn main(root: &Path, arguments: &[String]) -> i32 {
         }
     }
     let result = match (action.as_deref(), out, key) {
-        (Some("generate"), Some(out), None) if passphrase_file.is_none() => generate(root, &out),
+        (Some("generate"), Some(out), None) => generate(root, &out, passphrase_file.as_deref()),
         (Some("show"), None, Some(key)) => show(root, &key, passphrase_file.as_deref()),
         _ => {
             eprintln!("{usage}");
@@ -232,5 +277,60 @@ mod tests {
     #[test]
     fn the_checkout_trust_list_parses() {
         trust_list(&util::root()).unwrap();
+    }
+
+    /// `generate --passphrase-file`, as an agent runs it with the T3 secret prompt's file: test
+    /// passphrases and temporary files only.
+    #[test]
+    fn generate_takes_its_passphrase_from_a_file() {
+        let root = util::root();
+        let folder = util::TempDir::new("xtask-generate-").unwrap();
+        let pass = folder.path().join("secret");
+        let out = folder.path().join("key.pem");
+
+        // Too short: refused, and nothing is written.
+        std::fs::write(&pass, "eleven char\n").unwrap();
+        let refused = generate(&root, &out, Some(&pass)).unwrap_err();
+        assert!(refused.0.contains("at least 12"), "{refused}");
+        assert!(!out.exists());
+
+        // A round trip: the file opens with the passphrase (its trailing newline removed).
+        std::fs::write(&pass, "a test passphrase only\r\n").unwrap();
+        generate(&root, &out, Some(&pass)).unwrap();
+        let text = std::fs::read_to_string(&out).unwrap();
+        assert!(text.starts_with("-----BEGIN ENCRYPTED PRIVATE KEY-----"));
+        let opened = ReleaseKey::from_encrypted_pem(&text, "a test passphrase only").unwrap();
+        assert_eq!(open_key(&out, Some(&pass), &[&root]).unwrap().public_key(), opened.public_key());
+
+        // An existing file is never replaced, whatever the passphrase.
+        let refused = generate(&root, &out, Some(&pass)).unwrap_err();
+        assert!(refused.0.contains("already exists"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), text);
+
+        // A passphrase file inside the checkout is refused, as a key file is.
+        let inside = root.join("xtask").join("passphrase.txt");
+        assert!(generate(&root, &folder.path().join("other.pem"), Some(&inside))
+            .unwrap_err()
+            .0
+            .contains("must be outside"));
+    }
+
+    #[test]
+    fn a_key_file_that_does_not_reopen_is_deleted() {
+        let folder = util::TempDir::new("xtask-write-key-").unwrap();
+        let out = folder.path().join("key.pem");
+        let key = write_key(&out, "a test passphrase only").unwrap();
+        let text = std::fs::read_to_string(&out).unwrap();
+        let opened = ReleaseKey::from_encrypted_pem(&text, "a test passphrase only").unwrap();
+        assert_eq!(opened.public_key(), key.public_key());
+        // A file that does not open again (reopened here with another passphrase, standing in
+        // for a damaged write) is refused and deleted.
+        let broken = folder.path().join("broken.pem");
+        let refused = write_and_reopen(&broken, "a test passphrase only", "another passphrase").unwrap_err();
+        assert!(
+            refused.0.contains("does not open again") && refused.0.contains("it was deleted"),
+            "{refused}"
+        );
+        assert!(!broken.exists());
     }
 }
