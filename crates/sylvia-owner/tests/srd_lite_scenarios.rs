@@ -1239,3 +1239,31 @@ fn a_diagonal_neighbour_is_within_touch() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The grid's diagonal for reach: a 10-ft reach attack on the bard two squares away diagonally
+/// lands (10 ft on the grid; 14.1 ft centre to centre, 13 ft by the straight-line gap).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn two_diagonal_squares_are_within_a_ten_foot_reach() {
+    let result = wolf_turn_at(
+        "diagonal-reach",
+        [10.0, 10.0, 0.0],
+        vec![
+            wolf_bites(json!({"normal_range": 10, "long_range": 10})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1, "value"], "equals": 10},
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
