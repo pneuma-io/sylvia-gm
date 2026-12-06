@@ -1271,3 +1271,59 @@ fn two_diagonal_squares_are_within_a_ten_foot_reach() {
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// Oren's Bless on himself and the bard, with the target-list facts left out.
+fn oren_blesses(id: &str, extra: J, expect: J) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (cleric, cleric_state) = rift_member(2, "oren", None);
+    let mut arguments = json!({
+        "spell": "bless", "caster": "oren", "caster_state": "oren", "targets": ["neri", "oren"],
+        "slot_resource": "spell_slot_1", "verbal_component_available": true,
+        "somatic_component_available": true, "material_component_available": true,
+        "material_item_ids": ["holy_symbol"]});
+    for (key, value) in extra.as_object().unwrap() {
+        arguments[key] = value.clone();
+    }
+    play(json!({
+        "id": id, "description": "The cleric blesses himself and the bard.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "oren": cleric_state}}],
+        "participants": [bard, cleric],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{"kind": "gm_turn", "message": "Oren calls a blessing on us.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "oren", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("oren", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("neri", [20.0, 15.0, 0.0], "humanoid"),
+                                             body("wolf-1", [50.0, 0.0, 0.0], "beast")])]})),
+            tool("cast_spell", arguments),
+            ends_the_fight(),
+            {"kind": "narration", "text": "Light settles on them both."}
+        ], "expect": expect}]
+    }))
+}
+
+/// #291 part E2b2: Bless on a target list with its list facts left out. Sylvia measures each
+/// target from the caster and combines them: the farthest is 20 ft (grid), the caster sees and has
+/// a clear path to all of them, can't touch them all, and none has cover. No single-target fact is
+/// measured, since this cast names no single target.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn bless_measures_its_target_list_on_the_map() {
+    let result = oren_blesses(
+        "bless-list",
+        json!({}),
+        json!([
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
+                {"input": "all_targets_have_clear_path", "value": true, "source": "map"},
+                {"input": "caster_can_see_all_targets", "value": true, "source": "map"},
+                {"input": "caster_can_touch_all_targets", "value": false, "source": "map"},
+                {"input": "half_cover_targets", "value": [], "source": "map"},
+                {"input": "targets_max_distance", "value": 20, "source": "map"},
+                {"input": "three_quarters_cover_targets", "value": [], "source": "map"}]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

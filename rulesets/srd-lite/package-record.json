@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "98a041e80db11a118dead8a6ad5df2423a4f6e5fab503df532b51f7d6df59839",
+  "content_sha256": "dd611858af353ef54fd3b9cec251cd6ed2e2e7ce6c2228222c3c71bdc6ea391c",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14646379,
+      "bytes": 14650362,
       "path": "runtime/ruleset.yaml",
-      "sha256": "4d9b691f7c8ac6bf83a78d20d9b12e388d5aca4ae1ba903d838a48380f158d19"
+      "sha256": "8e62bc2c369cb52552edc342691cd62ce2244758c73fa50964e0d47a600c3c77"
     },
     {
       "bytes": 59661,
@@ -16449,9 +16449,9 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target_state",
-              "to": "actor_state"
+              "fact": "seen_by",
+              "from": "actor_state",
+              "to": "target_state"
             }
           },
           "target_is_charmer": {
@@ -16574,9 +16574,9 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target_state",
-              "to": "actor_state"
+              "fact": "seen_by",
+              "from": "actor_state",
+              "to": "target_state"
             }
           },
           "target_is_charmer": {
@@ -16839,11 +16839,21 @@
           },
           "all_attack_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "all_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "all_targets_in_area": {
             "type": "boolean",
@@ -17062,7 +17072,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen_by",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "attack_targets_within_5_feet": {
             "items": {
@@ -17072,7 +17087,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "within_5_feet",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "awaken_language": {
             "type": "string",
@@ -17163,7 +17183,12 @@
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_see_origin": {
             "type": "boolean",
@@ -17183,7 +17208,12 @@
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
@@ -17207,7 +17237,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "casting_mode": {
             "enum": [
@@ -18548,7 +18583,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "half_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "hallow_effect_types": {
             "items": {
@@ -20493,9 +20533,9 @@
           "target_can_see_caster": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "caster_state"
+              "fact": "seen_by",
+              "from": "caster_state",
+              "to": "target"
             }
           },
           "target_character": {
@@ -20531,7 +20571,12 @@
           "targets_max_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "max",
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "telekinesis_destination": {
             "items": {
@@ -20573,7 +20618,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "three_quarters_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "thunderwave_unsecured_objects": {
             "description": "Actual unsecured objects the GM identifies as entirely inside the Cube.",
@@ -21205,9 +21255,9 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "actor"
+              "fact": "seen_by",
+              "from": "actor",
+              "to": "target"
             }
           },
           "target_is_charmer": {
@@ -21474,8 +21524,8 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target"
+              "fact": "seen_by",
+              "to": "target"
             }
           },
           "target_is_charmer": {
@@ -22253,11 +22303,21 @@
           },
           "all_attack_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "all_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "all_targets_in_area": {
             "type": "boolean",
@@ -22476,7 +22536,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen_by",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "attack_targets_within_5_feet": {
             "items": {
@@ -22486,7 +22551,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "within_5_feet",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "awaken_language": {
             "type": "string",
@@ -22577,7 +22647,12 @@
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_see_origin": {
             "type": "boolean",
@@ -22597,7 +22672,12 @@
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
@@ -22621,7 +22701,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "casting_mode": {
             "enum": [
@@ -24001,7 +24086,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "half_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "hallow_effect_types": {
             "items": {
@@ -26123,9 +26213,9 @@
           "target_can_see_caster": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "caster_state"
+              "fact": "seen_by",
+              "from": "caster_state",
+              "to": "target"
             }
           },
           "target_character": {
@@ -26161,7 +26251,12 @@
           "targets_max_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "max",
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "telekinesis_destination": {
             "items": {
@@ -26203,7 +26298,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "three_quarters_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "thunderwave_unsecured_objects": {
             "description": "Actual unsecured objects the GM identifies as entirely inside the Cube.",
@@ -28732,11 +28832,21 @@
           },
           "all_attack_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "all_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "all_targets_in_area": {
             "type": "boolean",
@@ -28955,7 +29065,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen_by",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "attack_targets_within_5_feet": {
             "items": {
@@ -28965,7 +29080,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "within_5_feet",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "awaken_language": {
             "type": "string",
@@ -29056,7 +29176,12 @@
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_see_origin": {
             "type": "boolean",
@@ -29076,7 +29201,12 @@
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
@@ -29100,7 +29230,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "casting_mode": {
             "enum": [
@@ -30488,7 +30623,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "half_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "hallow_effect_types": {
             "items": {
@@ -32372,9 +32512,9 @@
           "target_can_see_caster": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "caster_state"
+              "fact": "seen_by",
+              "from": "caster_state",
+              "to": "target"
             }
           },
           "target_character": {
@@ -32410,7 +32550,12 @@
           "targets_max_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "max",
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "telekinesis_destination": {
             "items": {
@@ -32452,7 +32597,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "three_quarters_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "thunderwave_unsecured_objects": {
             "description": "Actual unsecured objects the GM identifies as entirely inside the Cube.",
@@ -33050,11 +33200,21 @@
           },
           "all_attack_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "all_targets_have_clear_path": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "clear_path",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "all_targets_in_area": {
             "type": "boolean",
@@ -33273,7 +33433,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen_by",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "attack_targets_within_5_feet": {
             "items": {
@@ -33283,7 +33448,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "within_5_feet",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "awaken_language": {
             "type": "string",
@@ -33374,7 +33544,12 @@
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_see_origin": {
             "type": "boolean",
@@ -33394,7 +33569,12 @@
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "all",
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
@@ -33418,7 +33598,12 @@
             "maxItems": 10,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "unseen",
+              "from": "caster_state",
+              "to": "attack_targets"
+            }
           },
           "casting_mode": {
             "enum": [
@@ -34806,7 +34991,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "half_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "hallow_effect_types": {
             "items": {
@@ -36815,9 +37005,9 @@
           "target_can_see_caster": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "caster_state"
+              "fact": "seen_by",
+              "from": "caster_state",
+              "to": "target"
             }
           },
           "target_character": {
@@ -36853,7 +37043,12 @@
           "targets_max_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "max",
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "telekinesis_destination": {
             "items": {
@@ -36895,7 +37090,12 @@
             "minItems": 0,
             "type": "array",
             "uniqueItems": true,
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "aggregate": "filter",
+              "fact": "three_quarters_cover",
+              "from": "caster_state",
+              "to": "targets"
+            }
           },
           "thunderwave_unsecured_objects": {
             "description": "Actual unsecured objects the GM identifies as entirely inside the Cube.",
@@ -50800,8 +51000,8 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target"
+              "fact": "seen_by",
+              "to": "target"
             }
           },
           "target_is_charmer": {
@@ -50998,9 +51198,9 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "actor"
+              "fact": "seen_by",
+              "from": "actor",
+              "to": "target"
             }
           },
           "target_is_charmer": {
@@ -51266,9 +51466,9 @@
           "target_can_see_actor": {
             "type": "boolean",
             "x-sylvia-gm-fact": {
-              "fact": "sight",
-              "from": "target",
-              "to": "actor"
+              "fact": "seen_by",
+              "from": "actor",
+              "to": "target"
             }
           },
           "target_is_charmer": {
