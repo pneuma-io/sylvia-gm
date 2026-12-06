@@ -28,7 +28,7 @@ use super::common::{
 };
 use crate::bundled_packages::BundledPackages;
 use crate::interview_content::resolve_interview_content;
-use crate::no_ruleset_party::{party_records, PARTY_INPUT_KEY};
+use crate::no_ruleset_party::{check_party_against_plan, party_records, PARTY_INPUT_KEY};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
@@ -916,14 +916,20 @@ pub async fn finalize_campaign_construction(
     // A No Ruleset party saved at the Start becomes Campaign State records at the handoff (#571).
     let initial_records: Vec<sylvia_store::continuity::InitialRecord> =
         match basis.canonical_input.get(PARTY_INPUT_KEY) {
-            Some(members) if lock.package_lock.entries().is_empty() => party_records(members)?
-                .into_iter()
-                .map(|record| sylvia_store::continuity::InitialRecord {
-                    record_id: record.record_id,
-                    kind: record.kind,
-                    payload: record.payload,
-                })
-                .collect(),
+            Some(members) if lock.package_lock.entries().is_empty() => {
+                let records = party_records(members)?;
+                if let Some(Json::Object(plan)) = plan_content.get("campaign_plan") {
+                    check_party_against_plan(&records, plan)?;
+                }
+                records
+                    .into_iter()
+                    .map(|record| sylvia_store::continuity::InitialRecord {
+                        record_id: record.record_id,
+                        kind: record.kind,
+                        payload: record.payload,
+                    })
+                    .collect()
+            }
             Some(_) => {
                 return Err(rejected("A Ruleset campaign cannot seed a No Ruleset party", "command_rejected"))
             }
@@ -1338,7 +1344,11 @@ pub async fn start_guided_creation_subflow(
 
 /// `saved_interview_answer`: the Interview's accepted answer to `step`, as its latest Interview
 /// State names it, or `None`.
-pub async fn saved_interview_answer(store: &StoreHandle, session_id: &str, step: &str) -> StoreResult<Option<JsonMap>> {
+pub async fn saved_interview_answer(
+    store: &StoreHandle,
+    session_id: &str,
+    step: &str,
+) -> StoreResult<Option<JsonMap>> {
     guided_answer_value(store, session_id, step).await
 }
 
@@ -1368,7 +1378,10 @@ pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &st
     )
     .map(|_| ())
     .map_err(|error| {
-        rejected(&format!("No Ruleset Campaign Plan is invalid: {}", error.message()), "invalid_campaign_plan")
+        rejected(
+            &format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
+            "invalid_campaign_plan",
+        )
     })
 }
 
@@ -1400,7 +1413,11 @@ pub async fn returning_no_ruleset_plan_subflow(
         .and_then(|message| message.content().get("active_subflow"))
         .and_then(|active| active.get("purpose"))
         .cloned();
-    Ok(context.session.campaign_id().filter(|_| active_purpose == Some(Json::from("plan"))).map(str::to_owned))
+    Ok(context
+        .session
+        .campaign_id()
+        .filter(|_| active_purpose == Some(Json::from("plan")))
+        .map(str::to_owned))
 }
 
 /// `AuthorityOwner.return_guided_creation_subflow(...)`'s keywords.

@@ -1,7 +1,9 @@
 //! Guided campaign creation: the Guided Campaign Draft, its interview steps and creation subflows,
 //! the party options and `start_guided_campaign`. Python: `interfaces/commands/campaigns.py`.
 
-use super::common::{campaign_plan_payload, campaign_plan_text, domain_failure, rejected, MAX_CAMPAIGN_PLAN_BYTES};
+use super::common::{
+    campaign_plan_payload, campaign_plan_text, domain_failure, rejected, MAX_CAMPAIGN_PLAN_BYTES,
+};
 use crate::commands::params::{
     optional_bool, optional_text, protocol, required, required_nonnegative_int, store_error,
 };
@@ -248,12 +250,15 @@ pub async fn handle_start_guided_creation_subflow(
         format!("session-subflow-{}", &sylvia_base::hash::sha256_hex(operation_id.as_bytes())[..24]);
     // A structured No Ruleset Draft makes its Plan in a linked subflow, in its own workspace (#571).
     // Any failure reading the parent is left to the launch's own checks, which report it as before.
-    let linked_no_ruleset_plan = match (purpose.as_str(), params.get("parent_session_id").and_then(Json::as_str)) {
-        ("plan", Some(parent)) => sylvia_app::authority::guided::is_structured_no_ruleset_draft(&ctx.store, parent)
-            .await
-            .unwrap_or(false),
-        _ => false,
-    };
+    let linked_no_ruleset_plan =
+        match (purpose.as_str(), params.get("parent_session_id").and_then(Json::as_str)) {
+            ("plan", Some(parent)) => {
+                sylvia_app::authority::guided::is_structured_no_ruleset_draft(&ctx.store, parent)
+                    .await
+                    .unwrap_or(false)
+            }
+            _ => false,
+        };
     let builder_launch = INTERVIEW_BUILDER_PURPOSES.contains(&purpose.as_str()) && !linked_no_ruleset_plan;
     let mut references: Option<JsonMap> = None;
     if builder_launch {
@@ -525,7 +530,8 @@ async fn check_no_ruleset_plan_return(
     campaign_id: &str,
 ) -> CodedResult<()> {
     use sylvia_app::authority::guided as app;
-    let draft = app::returning_no_ruleset_plan_subflow(&ctx.store, parent_session_id).await.map_err(store_error)?;
+    let draft =
+        app::returning_no_ruleset_plan_subflow(&ctx.store, parent_session_id).await.map_err(store_error)?;
     let Some(draft) = draft.filter(|draft| draft == campaign_id) else { return Ok(()) };
     let root = ctx.storage_root.clone();
     let (markdown, plan) = tokio::task::spawn_blocking(move || -> CodedResult<_> {
@@ -786,32 +792,32 @@ async fn no_ruleset_party_input(
     use sylvia_app::authority::guided as app;
     use sylvia_app::no_ruleset_party::{resolve_party, DEFAULT_MAX_COMPANIONS};
     let requested = party_choice(params)?;
-    let choice = if app::is_structured_no_ruleset_draft(&ctx.store, builder_session_id).await.map_err(store_error)? {
-        let saved = app::saved_interview_answer(&ctx.store, builder_session_id, "participants")
-            .await
-            .map_err(store_error)?;
-        let Some(saved) = saved.map(|saved| party_choice(&saved)).transpose()?.flatten() else {
-            return Err(party_refused("Choose the party in the Interview before beginning"));
+    let choice =
+        if app::is_structured_no_ruleset_draft(&ctx.store, builder_session_id).await.map_err(store_error)? {
+            let saved = app::saved_interview_answer(&ctx.store, builder_session_id, "participants")
+                .await
+                .map_err(store_error)?;
+            let Some(saved) = saved.map(|saved| party_choice(&saved)).transpose()?.flatten() else {
+                return Err(party_refused("Choose the party in the Interview before beginning"));
+            };
+            if requested.as_ref().is_some_and(|requested| requested != &saved) {
+                return Err(party_refused("The Start's party differs from the party saved in the Interview"));
+            }
+            saved
+        } else {
+            let Some(requested) = requested else { return Ok(None) };
+            requested
         };
-        if requested.as_ref().is_some_and(|requested| requested != &saved) {
-            return Err(party_refused("The Start's party differs from the party saved in the Interview"));
-        }
-        saved
-    } else {
-        let Some(requested) = requested else { return Ok(None) };
-        requested
-    };
     let (player, companion_ids) = choice;
     let storage_root = &ctx.storage_root;
     let plan = workspace_structured_plan(storage_root, campaign_id);
     let mut reserved = std::collections::BTreeSet::new();
     let mut max_companions = DEFAULT_MAX_COMPANIONS;
     if let Some(plan) = &plan {
-        if let Some(Json::Array(entities)) = plan.get("initial_state").and_then(|state| state.get("entities"))
-        {
-            reserved
-                .extend(entities.iter().filter_map(|entity| entity.get("id")?.as_str().map(str::to_owned)));
-        }
+        // The Plan's world is seeded in the same handoff: its entity and fact ids are taken.
+        let (entities, facts) = sylvia_app::no_ruleset_party::plan_record_ids(plan);
+        reserved.extend(entities);
+        reserved.extend(facts);
         let maximum = plan
             .get("starting_party")
             .and_then(|party| party.get("custom_companions"))

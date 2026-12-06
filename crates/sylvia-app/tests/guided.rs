@@ -605,7 +605,14 @@ async fn guided_party_matches_python() {
 }
 
 /// One Interview answer on a Draft, returning the step the owner asks next.
-async fn answer_step(handle: &StoreHandle, campaign_id: &str, session_id: &str, revision: i64, step: &str, answer: Json) -> String {
+async fn answer_step(
+    handle: &StoreHandle,
+    campaign_id: &str,
+    session_id: &str,
+    revision: i64,
+    step: &str,
+    answer: Json,
+) -> String {
     let draft = guided::advance_guided_campaign_draft(
         handle,
         &bundled(),
@@ -636,7 +643,14 @@ async fn a_structured_no_ruleset_interview_asks_for_a_plan_and_a_party() {
     let (handle, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
     let draft = |operation: &'static str, session: &'static str| {
-        guided::create_guided_campaign_draft(&handle, operation, "Lantern Road", session, "standin", "standin-model")
+        guided::create_guided_campaign_draft(
+            &handle,
+            operation,
+            "Lantern Road",
+            session,
+            "standin",
+            "standin-model",
+        )
     };
 
     let structured = draft("no-ruleset-structured", "session-structured").await.unwrap();
@@ -645,7 +659,10 @@ async fn a_structured_no_ruleset_interview_asks_for_a_plan_and_a_party() {
     assert_eq!(answer_step(&handle, id, session, 0, "ruleset", shape.clone()).await, "plan");
     let open_story = json!({"plan_id": null, "plan_mode": "open_story"});
     assert_eq!(answer_step(&handle, id, session, 1, "plan", open_story).await, "name");
-    assert_eq!(answer_step(&handle, id, session, 2, "name", json!({"display_name": "Lantern Road"})).await, "participants");
+    assert_eq!(
+        answer_step(&handle, id, session, 2, "name", json!({"display_name": "Lantern Road"})).await,
+        "participants"
+    );
     let party = json!({"player_character_id": null, "player_character": {"name": "Mara", "description": ""}, "companion_ids": []});
     assert_eq!(answer_step(&handle, id, session, 3, "participants", party).await, "boundaries_preferences");
 
@@ -660,7 +677,6 @@ async fn a_structured_no_ruleset_interview_asks_for_a_plan_and_a_party() {
     assert_eq!(answer_step(&handle, id, session, 2, "ruleset", shape).await, "plan");
     assert!(guided::is_structured_no_ruleset_draft(&handle, session).await.unwrap());
 
-    drop(draft);
     drop(handle);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
 }
