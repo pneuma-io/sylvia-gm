@@ -75,8 +75,14 @@ type Open<'a> = (&'a PendingKind, Json);
 
 /// The open states of `kind` in `state`, in the order the collection holds them.
 fn open_of<'a>(namespace: &str, kind: &'a PendingKind, state: &JsonMap) -> Vec<Open<'a>> {
-    let is_kind =
-        |entry: &Json| entry.get(&kind.kind_field).and_then(Json::as_str) == Some(kind.kind.as_str());
+    // An entry of the kind is open unless its `open_when` field says otherwise (a finished window
+    // kept until the stack empties).
+    let is_kind = |entry: &Json| {
+        entry.get(&kind.kind_field).and_then(Json::as_str) == Some(kind.kind.as_str())
+            && kind.open_when.as_ref().is_none_or(|open| {
+                entry.get(&open.field).and_then(Json::as_str) == Some(open.equals.as_str())
+            })
+    };
     match (at_path(namespace, state, &kind.collection), &kind.id_field) {
         (Some(entry @ Json::Object(_)), Some(field)) if is_kind(entry) => {
             entry.get(field).filter(|id| !id.is_null()).map(|id| (kind, id.clone())).into_iter().collect()

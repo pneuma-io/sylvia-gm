@@ -43,7 +43,8 @@
 //! `combat.`). Its open entries are the values of a mapping keyed by their ids, or, with
 //! `id_field`, the one object held there, its id in that field (a state of which only one can be
 //! open, `null` when none is). `resolve` names the exit the host runs at a turn or fight boundary,
-//! when it isn't `complete` (a state completed over several calls). `boundaries` names the tools
+//! when it isn't `complete` (a state completed over several calls). `open_when: {field, equals}`
+//! counts an entry as open only while that field holds that value. `boundaries` names the tools
 //! that end a turn and a fight: before one runs, the host resolves what its lifetime says.
 
 use super::pydata::{get, keys, text, to_str};
@@ -104,6 +105,9 @@ pub struct PendingKind {
     pub opened_by: Vec<String>,
     /// The field holding the id when the collection is one object rather than a mapping.
     pub id_field: Option<String>,
+    /// An entry is open only while this field holds this value (a Ruleset that keeps finished
+    /// entries until its stack empties, as SRD Lite's `status: completed` does).
+    pub open_when: Option<OpenWhen>,
     pub complete: Exit,
     /// The exit run at a boundary, when it isn't `complete`.
     pub resolve: Option<Exit>,
@@ -111,6 +115,13 @@ pub struct PendingKind {
     pub abandon: Option<Exit>,
     pub no_abandon_reason: Option<String>,
     pub lifetime: Lifetime,
+}
+
+/// The field and value that mark an entry open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenWhen {
+    pub field: String,
+    pub equals: String,
 }
 
 /// The tool that measures facts a call may leave out, and the facts it answers.
@@ -351,6 +362,26 @@ fn parse_kind(
             None
         }
     };
+    let open_when = match get(value, "open_when") {
+        None | Some(Data::None) => None,
+        Some(open @ Data::Dict(_)) => {
+            let field = text(get(open, "field")).filter(|field| identifier(field));
+            let equals = text(get(open, "equals"));
+            match (field, equals) {
+                (Some(field), Some(equals)) => {
+                    Some(OpenWhen { field: field.to_owned(), equals: equals.to_owned() })
+                }
+                _ => {
+                    problems.push(format!("{path}.open_when needs an identifier field and a text value"));
+                    None
+                }
+            }
+        }
+        Some(_) => {
+            problems.push(format!("{path}.open_when needs an identifier field and a text value"));
+            None
+        }
+    };
     let resolve = match get(value, "resolve") {
         None | Some(Data::None) => None,
         Some(exit @ Data::Dict(_)) => parse_exit(exit, &format!("{path}.resolve"), tools, problems),
@@ -380,6 +411,7 @@ fn parse_kind(
         kind_field: kind_field?.to_owned(),
         opened_by: opened_by?,
         id_field: id_field.map(str::to_owned),
+        open_when,
         complete: complete?,
         resolve,
         abandon,
@@ -653,6 +685,7 @@ action_guarantees:
       collection: state.reaction_retreat
       kind_field: spell
       id_field: target
+      open_when: {{field: stage, equals: moving}}
       opened_by: [begin_cast]
       complete: {{tool: begin_retreat, id_parameter: target_state}}
       resolve: {{tool: finish_retreat, id_parameter: target_state}}
@@ -678,6 +711,8 @@ action_guarantees:
         assert_eq!(parsed.boundary("begin_cast"), None);
         let (retreat, globe) = (&parsed.pending[0], &parsed.pending[1]);
         assert_eq!(retreat.id_field.as_deref(), Some("target"));
+        assert_eq!(retreat.open_when, Some(OpenWhen { field: "stage".into(), equals: "moving".into() }));
+        assert_eq!(globe.open_when, None);
         assert_eq!(retreat.boundary_exit().tool, "finish_retreat");
         assert_eq!(globe.boundary_exit().tool, "complete_pending");
         assert_eq!(retreat.at(Boundary::TurnEnd), Some(true));
@@ -697,6 +732,7 @@ action_guarantees:
       collection: lasting_state.pending_srd_actions
       kind_field: kind
       id_field: 3
+      open_when: {{field: status}}
       opened_by: [begin_cast]
       complete: {{tool: complete_pending, id_parameter: pending_action_id}}
       resolve: {{tool: finish_retreat, id_parameter: pending_action_id}}
@@ -710,10 +746,11 @@ action_guarantees:
             "action_guarantees.boundaries.turn_end names 'missing_tool', which is not a tool of this runtime",
             "action_guarantees.pending[0].collection must be a path from state. or combat.",
             "action_guarantees.pending[0].id_field must be an identifier",
+            "action_guarantees.pending[0].open_when needs an identifier field and a text value",
             "action_guarantees.pending[0].resolve.id_parameter 'pending_action_id' is not a parameter of 'finish_retreat'",
         ] {
             assert!(problems.iter().any(|problem| problem == expected), "missing {expected:?} in {problems:#?}");
         }
-        assert_eq!(problems.len(), 5, "{problems:#?}");
+        assert_eq!(problems.len(), 6, "{problems:#?}");
     }
 }

@@ -273,6 +273,10 @@ runtime, and the build-time check then keeps it complete.
   that field (`reaction_retreat`).
 - `resolve` names the boundary exit when it isn't `complete`, for a state completed over several
   calls.
+- `open_when: {field, equals}` counts an entry as open only while that field holds that value
+  (PR 3c). SRD Lite keeps finished windows in `pending_srd_actions` with `status: completed`,
+  `lost` or `ineligible` until its stack empties, so its kinds declare
+  `open_when: {field: status, equals: open}`.
 
 ## 7. Precise refusals
 
@@ -307,8 +311,8 @@ package install, Builder publish, and `cargo xtask srd-lite check`. It fails the
 - names a completion or abandon exit whose `id_parameter` isn't a parameter of that tool;
 - declares a kind more than once;
 - has a `collection` that isn't a path from `state.` or `combat.`, an `id_field` that isn't an
-  identifier, a `resolve` exit that isn't a valid exit, or `boundaries` that name a tool the
-  runtime doesn't have;
+  identifier, an `open_when` without an identifier field and a text value, a `resolve` exit that
+  isn't a valid exit, or `boundaries` that name a tool the runtime doesn't have;
 - has a kind that lacks a completion, an abandon exit (or `abandon: null` with a
   `no_abandon_reason`), or its lifetime mark. The mark is `turn_bound` (resolved first at turn
   and fight end), or `spans_turns` with its `expires` rules, `at_fight_end` (`carries_on`,
