@@ -357,6 +357,36 @@ fn update_recovery_refusal() -> Json {
 }
 
 /// Run blocking store work (opening, closing) off the runtime's worker threads.
+/// #575: after `ready`, warm the package runtimes a player is likely to open first (the active
+/// campaigns' Rulesets and the bundled SRD Lite), so the first campaign open doesn't wait for a
+/// cold parse. Neither `ready` nor any command waits for it: the store thread only reads the
+/// bytes, a short job per package queued like any command's, and the parses run one at a time on
+/// a thread of their own, with no store work held. A plain thread, so a parse still running when
+/// the owner exits never holds the exit up. A campaign opened during a parse waits only for the
+/// rest of it (`package_runtime`'s cache shares a parse in flight), and replies are unchanged.
+fn warm_package_runtimes(
+    store: &sylvia_store::StoreHandle,
+    bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
+) {
+    use sylvia_app::runtime_warmup::{read_runtime, runtimes_to_warm, warm};
+    let (store, bundled) = (store.clone(), Arc::clone(bundled));
+    tokio::spawn(async move {
+        let Ok(packages) = store.call(move |store| runtimes_to_warm(store, &bundled)).await else {
+            return;
+        };
+        let mut runtimes = Vec::new();
+        for package in packages {
+            let wanted = package.clone();
+            if let Ok(Some(bytes)) = store.call(move |store| read_runtime(store, &wanted)).await {
+                runtimes.push((package, bytes));
+            }
+        }
+        if !runtimes.is_empty() {
+            let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || warm(&runtimes));
+        }
+    });
+}
+
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
     tokio::task::spawn_blocking(work).await.ok()
 }
@@ -534,6 +564,7 @@ async fn serve(
     ready.insert("response_hex".into(), Json::String(response_hex));
     owner.diagnostics.record_startup_step("startup_total", launching.elapsed());
     replies.send(Json::Object(ready));
+    warm_package_runtimes(&owner.context.store, &owner.context.bundled);
 
     let display_reads = {
         let written = replies.clone();

@@ -83,6 +83,7 @@ pub mod reusable_plans;
 pub mod ruleless_play;
 pub mod ruleset_source;
 pub mod ruleset_testing;
+pub mod runtime_warmup;
 pub mod setting_character_requirements;
 pub mod setting_materializer;
 pub mod spatial_preview;
