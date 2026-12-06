@@ -6,9 +6,10 @@
 //! Everything here is pure: bytes and JSON in, chunks, responses and errors out. The HTTP
 //! client, timeouts, hooks and retries sit on top in the provider.
 //!
-//! Raw provider JSON is read with Python's semantics ([`crate::pyobj`]): the SDK keeps every
-//! value as received, so a malformed field behaves as it does in Python, including the cases
-//! where Python fails by accident of the data's shape ([`Incidental`]).
+//! Raw provider JSON is read as the OpenAI SDK's models hold it ([`crate::chat_models`]): every
+//! value is kept as received and a declared field the JSON lacks reads as `null`. Flags, values
+//! and lists are read by type ([`crate::json_value`]); a value of the wrong shape is refused
+//! ([`Incidental`]).
 
 use crate::chat_models::{field, field_or_null, models};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError};
