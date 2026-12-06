@@ -544,6 +544,48 @@ fn a_side_naming_several_inputs_uses_the_one_the_call_gives() {
     );
 }
 
+/// A measuring tool that aborts measures nothing, but never silently: each requested fact says
+/// `measurement_failed` with the tool's reason, the GM's value stands, and a required fact the GM
+/// didn't give is refused naming it.
+#[test]
+fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
+    let broken = FACTS_RUNTIME.replace(
+        "      - set: {field: _facts, value: []}",
+        "      - require: {condition: 'false', error: The map is damaged.}
+      - set: {field: _facts, value: []}",
+    );
+    assert_ne!(broken, FACTS_RUNTIME);
+    let inputs =
+        [("thrower", "string", true), ("target", "string", true), ("target_distance", "number", false)];
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"c".repeat(64),
+        &declaration("throw", &inputs),
+        broken.as_bytes(),
+    )
+    .unwrap();
+    let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
+    let measure = |parameters: Json| {
+        sylvia_app::action_guarantees::measure_facts(
+            &mechanic,
+            &throw_schema(),
+            &context(&mapped, parameters),
+        )
+    };
+    let (parameters, derived) =
+        measure(json!({"thrower": "bard", "target": "wolf", "target_distance": 10})).unwrap();
+    assert_eq!(parameters["target_distance"], 10);
+    assert_eq!(
+        derived,
+        [json!({"input": "target_distance", "not_measured": "measurement_failed",
+                "reason": "The map is damaged."})]
+    );
+    let reason =
+        refusal(measure(json!({"thrower": "bard", "target": "wolf"})).map(|_| MechanicOutcome::default()));
+    assert!(reason.contains("Sylvia can't measure input 'target_distance' (The map is damaged)"), "{reason}");
+}
+
 #[test]
 fn the_package_check_names_each_problem() {
     let tools = |schema: JsonMap| vec![ToolDeclaration { input_schema: schema, ..declaration("throw", &[]) }];
