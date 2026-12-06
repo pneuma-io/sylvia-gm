@@ -387,6 +387,8 @@ pub fn check(root: &Path) -> Result<()> {
     println!("SRD Lite tool schemas match their runtime parameters");
     contract_inputs(root)?;
     println!("SRD Lite argument contracts name only inputs their tools declare");
+    guarantees_declared(root)?;
+    println!("SRD Lite's runtime declares action_guarantees");
     let catalogue = read_json(&root.join(SPELL_CATALOGUE))?;
     let version = pin::srd_version(root)?;
     if catalogue["variant_version"] != version.as_str() {
@@ -396,6 +398,18 @@ pub fn check(root: &Path) -> Result<()> {
         );
     }
     println!("the spell catalogue names SRD Lite {version}");
+    Ok(())
+}
+
+/// SRD Lite's runtime declares `action_guarantees` (docs/design/engine-actions.md, section 8).
+/// The section is optional for a Ruleset, and the Ruleset check validates it when present; this
+/// makes sure a later edit of SRD Lite can't drop it and silently switch the host's guarantees
+/// off.
+fn guarantees_declared(root: &Path) -> Result<()> {
+    let text = read_text(&root.join(RUNTIME))?;
+    if !text.lines().any(|line| line == "action_guarantees:" || line.starts_with("action_guarantees: ")) {
+        fail!("{RUNTIME} declares no action_guarantees section; the host's action guarantees would be off");
+    }
     Ok(())
 }
 

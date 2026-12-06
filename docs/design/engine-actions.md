@@ -333,6 +333,9 @@ package install, Builder publish, and `cargo xtask srd-lite check`. It fails the
   `resolves_first`, `expires` or `left_open`) and `out_of_combat` (`continues`,
   `resolves_at_once` or `not_opened`).
 
+`cargo xtask srd-lite check` also fails when SRD Lite's runtime has no `action_guarantees` section
+at all (part E), so a later edit can't silently switch the host's guarantees off.
+
 The section is optional. A Ruleset that declares it opts in to the host's guarantees.
 
 **The package half** belongs with package admission (PR 4), because tool input schemas live in

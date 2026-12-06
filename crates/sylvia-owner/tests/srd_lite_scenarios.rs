@@ -620,19 +620,41 @@ fn dissonant_whispers_makes_the_target_flee_with_its_reaction() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// #326: the owed retreat comes first. Ending the bard's turn before it is refused, and the
-/// retreat can't stop short while the wolf has Speed left and a route away; each refusal says
-/// what is missing.
+/// #326 with #291's resolve-first (Daniel, 5 Dec 2026): ending the bard's turn while the retreat
+/// is owed ends the retreat where the wolf is (`end_srd_reaction_retreat`) before the turn ends,
+/// and the turn's result lists it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
-fn the_owed_retreat_comes_before_the_turn_goes_on() {
+fn ending_the_turn_resolves_an_owed_retreat_first() {
     let result = whispers_fight(
-        "whispers-retreat-first",
+        "whispers-turn-ends",
+        wolf(),
+        10.0,
+        failed_save([2, 3, 4]),
+        vec![tool("end_combat_turn", json!({})), ends_the_fight()],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [4, "result", "result", "resolved_first", 0, "tool"],
+             "equals": "end_srd_reaction_retreat"},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [10.0, 0.0, 0.0]}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #326: the retreat can't stop short while the wolf has Speed left and a route away; the refusal
+/// says what is missing.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_retreat_cannot_stop_short() {
+    let result = whispers_fight(
+        "whispers-retreat-short",
         wolf(),
         10.0,
         failed_save([2, 3, 4]),
         vec![
-            tool("end_combat_turn", json!({})),
             retreat("begin_srd_reaction_retreat"),
             wolf_moves_to(30.0),
             retreat("finish_srd_reaction_retreat"),
@@ -642,15 +664,10 @@ fn the_owed_retreat_comes_before_the_turn_goes_on() {
         ],
         json!([
             {"subject": "receipt", "path": ["status"], "equals": "committed"},
-            {"subject": "tool_results", "path": [4, "result", "reason"],
-             "equals": "Finish the forced Dissonant Whispers retreat (begin_srd_reaction_retreat, then \
-                        finish_srd_reaction_retreat) before ending the turn."},
-            {"subject": "tool_results", "path": [7, "result", "reason"],
-             "equals": "The retreating creature must move its full Speed away from the caster, and it has \
-                        movement left. If the safest route away ends sooner, pass route_ended true."},
-            {"subject": "tool_results", "path": [9, "result", "status"], "equals": "action_committed"},
-            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null},
-            {"subject": "tool_results", "path": [10, "result", "status"], "equals": "action_committed"}
+            {"subject": "tool_results", "path": [6, "result", "reason"],
+             "equals": "The retreating creature must move its full Speed away from the caster, and it has movement left. If the safest route away ends sooner, pass route_ended true."},
+            {"subject": "tool_results", "path": [8, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
         ]),
     );
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
@@ -946,6 +963,49 @@ fn a_creature_holding_the_die_uses_it_when_it_could_succeed() {
                 {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 7},
                 {"subject": "state", "path": [ENTITIES, "wolf-1", "bardic_inspiration_die"], "equals": null},
                 {"subject": "state", "path": [LASTING, "reaction_retreat"], "equals": null}
+            ]
+        }]
+    });
+    let result = play(scenario);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #291, no accept-then-fail: Sleep begun without naming its material focus is refused before any
+/// casting window opens, with the reason the completion would give, and no slot is spent. SRD
+/// Lite's begin checks already reach every refusal its completion has; the host's dry run
+/// (action_guarantee_runs.rs proves it on a synthetic runtime) keeps it so for any later gap.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let scenario = json!({
+        "id": "doomed-cast-refused",
+        "description": "The bard begins Sleep without naming her focus; the cast is refused at once.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [{
+            "kind": "gm_turn",
+            "message": "I cast Sleep on the wolf.",
+            "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "sleep", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                    "somatic_component_available": true, "material_component_available": true,
+                    "spell_arguments": {"environment_origin": [35, 0, 0]}})),
+                ends_the_fight(),
+                {"kind": "narration", "text": "Neri fumbles for her lute."}
+            ],
+            "expect": [
+                {"subject": "tool_results", "path": [2, "result", "code"], "equals": "ruleset_precondition_failed"},
+                {"subject": "state", "path": [ENTITIES, "neri", "resources", "spell_slot_1"], "equals": 2}
             ]
         }]
     });
