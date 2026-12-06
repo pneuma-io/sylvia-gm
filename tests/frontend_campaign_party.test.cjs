@@ -297,9 +297,11 @@ test('the chosen starter Player Character is not offered again as a companion', 
   assert.equal(byValue['co-mara'].disabled, true);
   assert.equal(byValue['co-neri'].checked, true);
   assert.equal(h.node('rift-companions-empty').hidden, true);
-  // Choosing another Player Character brings Mara back and hides Neri's companion form.
+  // Choosing another Player Character (through the page's own change handler) brings Mara back
+  // and hides Neri's companion form.
+  h.wireControls();
   h.node('rift-archetype').value = 'pc-neri';
-  h.applyStartingPartyPolicy();
+  h.node('rift-archetype').dispatchEvent({ type: 'change' });
   assert.deepEqual(['vela', 'co-mara', 'co-neri'].map(hidden), [false, false, true]);
   assert.equal(byValue['co-mara'].disabled, false);
   assert.equal(byValue['co-neri'].checked, false);

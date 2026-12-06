@@ -2387,6 +2387,7 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   align-items: start;
   margin: 5px 0;
 }
+.companion-choice[hidden] { display: none; }
 .companion-choice input { width: auto; margin-top: 2px; }
 .companion-choice small { grid-column: 2; color: var(--text-dim); line-height: 1.25; }
 .companion-choice strong, .companion-choice small { min-width: 0; overflow-wrap: anywhere; }
