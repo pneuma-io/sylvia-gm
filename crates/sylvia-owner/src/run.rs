@@ -360,7 +360,8 @@ fn update_recovery_refusal() -> Json {
 /// campaigns' Rulesets and the bundled SRD Lite), so the first campaign open doesn't wait for a
 /// cold parse. Neither `ready` nor any command waits for it: the store thread only reads the
 /// bytes, a short job per package queued like any command's, and the parses run one at a time on
-/// a thread of their own, with no store work held. A plain thread, so a parse still running when
+/// a thread of their own at idle priority, so they take only CPU the player and the owner leave
+/// unused, with no store work held. A plain thread, so a parse still running when
 /// the owner exits never holds the exit up. A campaign opened during a parse waits only for the
 /// rest of it (`package_runtime`'s cache shares a parse in flight), and replies are unchanged.
 fn warm_package_runtimes(
@@ -381,7 +382,10 @@ fn warm_package_runtimes(
             }
         }
         if !runtimes.is_empty() {
-            let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || warm(&runtimes));
+            let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || {
+                crate::background_priority::lower_current_thread();
+                warm(&runtimes);
+            });
         }
     });
 }
