@@ -66,7 +66,8 @@ const SylviaGMFrontend = (() => {
     groupedAgentActivity, renderPlayerProjection, withActMarkers, withCampaignEnding,
   } = window.SylviaSessionRender;
   const {
-    adaptSelectedCharacterProfile, advanceConstructionInterview, currentConstructionStepId,
+    adaptSelectedCharacterProfile, advanceConstructionInterview, applyStartingPartyPolicy,
+    currentConstructionStepId,
     deleteReusableLibraryEntry, deleteSelectedReusablePlan, exportSelectedCampaignPlan,
     initStarterCharacterControls, latestCampaignInterviewState, persistSelectedPendingParty,
     reselectCampaignParty, resolveCampaignCreationOptions, retreatConstructionInterview,
@@ -561,6 +562,7 @@ const SylviaGMFrontend = (() => {
       state.constructionNameSuggested = false;
     });
     $('rift-archetype').addEventListener('change', () => {
+      applyStartingPartyPolicy();
       persistSelectedPendingParty();
       updateCampaignPartyActionAvailability();
       updateReusableLibraryDeleteControls();

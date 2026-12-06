@@ -72,6 +72,9 @@ pub struct ReusableParticipant {
     pub source_profile: Option<JsonMap>,
     pub source_migration: Option<JsonMap>,
     pub builtin_starter: bool,
+    /// A built-in starter offered as a Companion names its Player Character form, so one party
+    /// can't hold the same character twice (#573).
+    pub starter_player_character_id: Option<String>,
 }
 
 fn object(value: Json) -> JsonMap {
@@ -119,6 +122,9 @@ impl ReusableParticipant {
         payload.insert("reusable".into(), Json::Bool(true));
         if self.builtin_starter {
             payload.insert("builtin_starter".into(), Json::Bool(true));
+        }
+        if let Some(id) = &self.starter_player_character_id {
+            payload.insert("starter_player_character_id".into(), Json::from(id.as_str()));
         }
         payload.insert("source_profile".into(), self.source_profile.clone().map_or(Json::Null, Json::Object));
         payload
@@ -472,6 +478,7 @@ pub fn parse_setting_character(
         source_profile: None,
         source_migration,
         builtin_starter: false,
+        starter_player_character_id: None,
     })
 }
 
@@ -843,6 +850,7 @@ pub fn load_reusable_participant(
         source_profile,
         source_migration: None,
         builtin_starter: false,
+        starter_player_character_id: None,
     })
 }
 
