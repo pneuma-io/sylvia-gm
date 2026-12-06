@@ -1,46 +1,51 @@
-# Sylvia GM Rust port
+# Sylvia GM in Rust
 
-Sylvia GM was ported from Python to Rust. This folder is the working agreement for everyone
-who did that port: who owned what, the rules, and how a change is checked. The port merged to
-`main` for 0.4.2, and the Python source left the repository before 0.4.2 shipped: tag `v0.4.1`
-keeps the reference and the vector generators, and the vectors and recordings they wrote stay
-here. Nothing that builds, checks or releases Sylvia GM needs Python now.
+Sylvia GM was ported from Python to Rust for 0.4.2. This folder holds how Sylvia's Rust code is
+changed and checked, and the record of the port. The Python source left the repository before
+0.4.2 shipped: tag `v0.4.1` (`c19eee455b35679703a574a4db51767d32f1af1b`) keeps it and the vector
+generators. Nothing that builds, checks or releases Sylvia GM needs Python.
 
-- **Reference:** the Python source in `src/sylvia_gm` at the 0.4.1 release commit,
-  `c19eee455b35679703a574a4db51767d32f1af1b` (tagged `v0.4.1` when published). It is frozen:
-  nothing under `src/sylvia_gm`, `tests` or `scripts` changes on this branch except release
-  fixes the manager merges in from Python `main`. It is the definition of correct behaviour
-  until the port is finished.
-- **Reference interpreters.** Behaviour is recorded from the Python each platform's 0.4.1 build
-  runs. Windows: CPython 3.12.11 from uv, SQLite 3.49.1. Linux: the comparison reference is
-  Ubuntu 24.04's system CPython 3.12.3 (`3.12.3-1ubuntu0.16`), SQLite 3.45.1. The shipped 0.4.1
-  AppImage instead bundles python-build-standalone CPython 3.12.13 from uv (checked in the
-  release's owner executable, 30 Nov 2026). The two agree where checked (`html.parser` and
-  `_markupbase` are code-identical; both carry the HTML5 tokenizer, which Windows 3.12.11 lacks).
-  Where Ubuntu's backports and 3.12.13 could still differ in a module the owner uses, the
-  shipped 3.12.13 is the behaviour to match: a cutover check compares them.
-  Both are Unicode 15.0. The Rust build bundles SQLite 3.49.1 on both platforms; lane 3 showed
-  that every schema identity, migration digest and open/upgrade outcome is the same under
-  3.45.1, and Rust opens databases written by either. The Windows reference environment is
-  `uv sync --extra dev --extra dictation --python 3.12`: the `dictation` extra (faster-whisper,
-  CTranslate2, sounddevice, ONNX Runtime, PyAV) is what the dictation vector generators read.
-- **Release fixes merged in so far:** `rust-rewrite` branched from `0da1010`. The release
-  commit then moved to `c19eee4` for issue #240, which changed only the frontend (owner
-  refusals shown without the desktop host's code) and two frontend tests; it was merged into
-  `rust-rewrite`. `src/sylvia_gm` is identical at both commits, so the ledgers, site lists,
-  vectors and recordings that name `0da1010` stay valid. The owner keeps rejecting with
-  `code: message` through the desktop host, as Python does.
-- **Goal:** the supported product builds, tests and runs with no Python interpreter.
-- **Integration branch:** `rust-rewrite`. Lane workers open pull requests against it. `main`
-  receives the port once, at cutover.
-- **Manager:** the "Sylvia | Rust Rewrite Manager" thread reviews and merges every pull
-  request, owns `crates/sylvia-base`, the workspace `Cargo.toml` and this folder's rules, and
-  keeps Dot Desk current. Workers report to that thread.
+- **What defines correct behaviour:** Sylvia's own tests, and 0.4.1's recorded behaviour as the
+  compatibility net: the comparison sessions (`comparison-tool.md`) and the vectors recorded
+  from 0.4.1, which stay in the repository. Saves, rules and dice behave as in 0.4.1 except where
+  `differences.md` says otherwise.
+- **The architecture clean-up (#624 to #636)** replaced the port's copies of Python internals
+  with standard Rust libraries and named the remaining modules for what Sylvia does.
+  `third-party-ports.md` lists what is still translated from another project, and why.
+- **Reference interpreters of the recordings.** 0.4.1 ran CPython 3.12.11 with SQLite 3.49.1 on
+  Windows; on Linux the comparison reference is Ubuntu 24.04's CPython 3.12.3 with SQLite 3.45.1
+  (the shipped AppImage bundled CPython 3.12.13; the two agree where checked). The Rust build
+  bundles SQLite 3.49.1 on both platforms and opens databases written by either.
 
-The full plan and its reasons are in the deliverable
-`Sylvia-GM/Rust Rewrite/Rewrite plan.md`. This file is the part you need while working.
+The sections from "Lanes" to "Where Python and Rust differ" describe how the port was organised
+and are kept as its record; the lanes and the rewrite manager have finished. The full plan is in
+the deliverable `Sylvia-GM/Rust Rewrite/Rewrite plan.md`.
 
-## Lanes
+## Rules for changing Sylvia's Rust code
+
+1. **A change players or authors could notice is a reviewed difference.** It goes in
+   `differences.md` with its reason and its test, in the pull request that makes it. Nothing
+   differs from 0.4.1 silently.
+2. **Text the model or the player reads is data.** Prompts, tool names, tool descriptions, tool
+   schemas and error messages are kept byte for byte unless a change is agreed. Long texts live
+   in data files that Rust loads. A reworded error changes model behaviour and breaks prompt
+   caching.
+3. **Bytes that are hashed or stored must match exactly.** Use `sylvia_base::json` for every JSON
+   encoding, never `serde_json::to_string`. "Parses to the same value" is not enough.
+4. **Prove it with tests of what Sylvia does.** Library code gets unit or vector tests; owner
+   commands keep their comparison sessions valid. A session that must change is re-recorded under
+   the procedure in `comparison-tool.md`, with its reviewed diff in the pull request.
+5. **Prefer a maintained crate to a translation.** Do not copy another project's internals to
+   reproduce an accident of its implementation. Where Sylvia must keep another project's exact
+   results (hashed archive bytes, distances, seeded dice), the translation gets a row in
+   `third-party-ports.md` with its licence.
+6. **New dependencies go in the workspace `Cargo.toml`** in the pull request that needs them,
+   with one line on why, and `cargo xtask notices write` is rerun on current main before merge.
+   One library per job across the workspace.
+7. **`unsafe` only where Sylvia calls the operating system or a native library directly**, as
+   listed under the port's rule 9 below, and only with the coordinator's approval for that module.
+
+## Lanes (the port, finished)
 
 Five lanes, one worker thread each. A lane owns its crates and its ledger file. Nobody edits
 another lane's crate; ask that lane's worker or the manager.
@@ -80,7 +85,9 @@ resolver, the session loop, the storage root).
 `src-tauri` (the desktop shell) stays outside the Cargo workspace until lane 5 moves
 packaging off PyInstaller. The release scripts pin its own lock file and target folder.
 
-## Rules
+## The port's rules (record)
+
+These governed the port until 0.4.2; the rules above replace them.
 
 1. **Port behaviour as it is.** No redesign, no new features, no clean-ups that change
    behaviour. Restructure only where Python's shape cannot be expressed in Rust.
@@ -90,7 +97,7 @@ packaging off PyInstaller. The release scripts pin its own lock file and target 
    tool schemas and error messages are copied from the snapshot byte for byte. Long texts go
    in data files that Rust loads; short messages are string literals copied exactly. Never
    reword one. A reworded error changes model behaviour and breaks prompt caching.
-4. **Bytes that are hashed or stored must match exactly.** Use `sylvia_base::pyjson` for
+4. **Bytes that are hashed or stored must match exactly.** Use `sylvia_base::json` for
    every JSON encoding, never `serde_json::to_string`. `sites/json-encodings.md` names the
    options for each Python call. "Parses to the same value" is not enough.
 5. **Prove it against Python.** Library code gets reference vectors generated from the
@@ -166,7 +173,7 @@ One model for the whole port; do not introduce another without the manager.
   `tokio::sync::Mutex` held across an await only when Python held the lock across the same
   work.
 
-## Where Python and Rust differ without telling you
+## Where Python and Rust differ without telling you (the port's traps)
 
 The lists in `sites/` give every occurrence by lane. A row's Done cell names the vector or
 session that proves it. Otherwise it says why no proof is needed:
@@ -178,9 +185,9 @@ The traps behind them:
 
 | Trap | Python | Rust | What to do |
 | --- | --- | --- | --- |
-| Float text | `repr`: `1e+16`, `1e-05`, half-to-even on ties | `Display`: `10000000000000000`, half-up | `pyjson::float_repr` |
+| Float text | `repr`: `1e+16`, `1e-05`, half-to-even on ties | `Display`: `10000000000000000`, half-up | `json::float_repr` |
 | Integer versus float | `1` and `1.0` are different and encode differently | same in `serde_json`, lost by `as f64` | keep `Json` numbers as they arrive |
-| Big integers | unlimited | 64-bit | `pyjson::loads` refuses them; see `differences.md` |
+| Big integers | unlimited | 64-bit | `json::loads` refuses them; see `differences.md` |
 | Integer overflow | cannot happen | `+`, `-`, `*` panic in debug builds and wrap in release | on any value from content, the model or the player, use `checked_*` and refuse on overflow with a declared message; never store a clamped value |
 | Dict order | insertion order | `HashMap` is random | `JsonMap` (ordered) or `IndexMap`; `BTreeMap` only where Python sorted |
 | String length | `len(str)` counts code points | `str::len` counts bytes | `chars().count()` |
@@ -192,8 +199,8 @@ The traps behind them:
 | Rounding | `round()` is half-to-even | `f64::round` is half-away-from-zero | port `round` explicitly |
 | Float powers | `x ** y` on floats calls the C library's `pow` (the Microsoft runtime on Windows, glibc on Linux), which can differ in the last bit | `f64::powf` calls the same platform `pow`, so it agrees with Python on each platform | port CPython's special cases around `pow` (`float_pow`); where a result depends on `pow`, record reference vectors per platform (`expression_recorded_vectors.<platform>.json`) |
 | Integer division | `//` and `%` floor toward negative infinity | `/` and `%` truncate toward zero | `div_euclid` / `rem_euclid`, checking the sign cases |
-| Random numbers | `random.Random(seed)`: MT19937, seeded by `init_by_array`, `randrange` by rejection | no crate matches | port CPython's algorithm; compare whole roll sequences |
-| YAML | PyYAML, YAML 1.1 (`yes`, `no`, dates, octal) | YAML 1.2 crates | test every shipped file |
+| Random numbers | `random.Random(seed)`: MT19937, seeded by `init_by_array`, `randrange` by rejection | `rand_mt` is MT19937 | `dice_stream`: CPython's seeding and draws over `rand_mt`; compare whole roll sequences |
+| YAML | PyYAML, YAML 1.1 (`yes`, `no`, dates, octal) | YAML 1.2 crates | `sylvia_base::yaml`: libyaml's parser (`libyaml-safer`) with YAML 1.1 typing; `yaml_corpus` reads every shipped file |
 | Exceptions | `str(error)` is the message; `ValueError` is caught by the owner | no exceptions | `CodedError` with the same code and message |
 
 ## Checks
@@ -230,13 +237,13 @@ target/debug/sylvia-compare check --session crates/sylvia-compare/sessions/<name
     --owner target/debug/sylvia-gm-owner
 ```
 
-`sylvia-compare check` exits 1 while the Rust owner still differs from the Python recording,
-and prints where. Report the count of remaining differences per session in the pull request;
-it should only go down.
+`sylvia-compare check` exits 1 when the Rust owner differs from a session's recording, and
+prints where. Every session must pass; a reviewed change re-records the session
+(`comparison-tool.md`).
 
 **Large package archives (release build).** `cargo test --workspace` installs only two of the
 26 repository archives that carry an SRD Lite runtime. Each takes about 40 s to validate in a
-debug build. An ignored test installs the other 24 against Python's outcomes. Run it before any
+debug build. An ignored test installs the other 24 against 0.4.1's outcomes. Run it before any
 pull request that touches package admission (`sylvia-domain::package_archive`,
 `sylvia-app::package_library`) or the runtime validator (`sylvia-app::package_runtime`), and
 state the result in the pull request:
@@ -287,10 +294,10 @@ No check opens a microphone: capture itself (a real stream on cpal) is confirmed
 
 | File | What it is |
 | --- | --- |
-| `ledger/lane-N-*.md` | One row per Python file with its Rust target and status |
+| `ledger/lane-N-*.md` | The port's record: one row per Python file with its Rust target |
 | `commands.md` | The 137 owner commands and which the Rust owner answers |
 | `comparison-tool.md` | How to record and check sessions, and how to write one |
-| `differences.md` | Every agreed difference between the Python and Rust behaviour |
-| `third-party-ports.md` | Third-party code the port translates, with its licence; add a row when you translate one |
+| `differences.md` | The intended differences from 0.4.1, which the release notes link to |
+| `third-party-ports.md` | Third-party code Sylvia translates, with its licence, and the crates that replaced the port's translations |
 | `sites/*.md` | Hash, JSON encoding, regex, Unicode, length-limit and YAML call sites by lane |
 | `tools/sapi_speech.ps1` | Windows' speech synthesiser reading the dictation tests' clips |

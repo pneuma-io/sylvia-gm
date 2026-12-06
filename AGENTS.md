@@ -113,6 +113,11 @@ product specification.
 - Do not narrate obvious operations with line-by-line comments.
 - Avoid speculative abstractions, compatibility layers, and extension systems without a demonstrated
   current need.
+- Sylvia's behaviour is its own, with 0.4.1's recordings as the compatibility net: do not copy
+  Python's or another library's internals to match an accident of their implementation, and
+  prefer a maintained crate to a translation. A change players or authors could notice goes in
+  `docs/rust-port/differences.md` with its reason and test; the rules are in
+  `docs/rust-port/README.md`.
 
 ## Test proportionately
 

@@ -3,8 +3,8 @@
     {
       "name": "CPython",
       "version": "3.12.11",
-      "licence": "PSF-2.0 (MT19937: BSD-3-Clause)",
-      "about": "Sylvia GM's Rust code translates parts of CPython: JSON encoding and decoding, str and number parsing, random.Random with MT19937, sum(), float division, remainder and powers, list.sort runs, zipfile reading and writing, binascii base64, urllib.parse, ipaddress, posixpath, pathlib reserved names, bytes.fromhex, winreg value reading, subprocess.list2cmdline, shutil.disk_usage, email date parsing and urllib proxy reading (docs/rust-port/third-party-ports.md lists each file).",
+      "licence": "PSF-2.0",
+      "about": "Sylvia GM's Rust code translates parts of CPython: JSON encoding and its decoding error positions, int and float text parsing and repr, the seeding and draws of random.Random, sum(), float division, remainder and powers, list.sort runs, math.hypot and math.dist, zipfile reading and writing, the updater's strict base64, posixpath, pathlib reserved names, bytes.fromhex, winreg value reading, subprocess.list2cmdline, shutil.disk_usage, email date parsing and urllib proxy reading (docs/rust-port/third-party-ports.md lists each file).",
       "files": [
         "licenses/third-party/translated/CPython-3.12.11-LICENSE.txt"
       ]
@@ -22,18 +22,9 @@
       "name": "PyYAML",
       "version": "6.0.3",
       "licence": "MIT",
-      "about": "Sylvia GM's YAML reader and writer translates PyYAML's reader, scanner, parser, composer, resolver, constructor, representer, serializer and emitter.",
+      "about": "Sylvia GM's YAML reader and writer translates PyYAML's composer, resolver, constructor, representer, serializer and emitter.",
       "files": [
         "licenses/third-party/translated/PyYAML-6.0.3-LICENSE"
-      ]
-    },
-    {
-      "name": "libyaml",
-      "version": "0.2.5",
-      "licence": "MIT",
-      "about": "Sylvia GM's YAML reader also translates libyaml's reader, scanner and parser.",
-      "files": [
-        "licenses/third-party/translated/libyaml-0.2.5-License"
       ]
     },
     {
@@ -49,7 +40,7 @@
       "name": "HTTPX",
       "version": "0.28.1",
       "licence": "BSD-3-Clause",
-      "about": "Sylvia GM's provider client translates HTTPX's URL parsing, proxy selection, response header decoding and timing defaults.",
+      "about": "Sylvia GM's provider client translates HTTPX's proxy selection, response header decoding and timing defaults.",
       "files": [
         "licenses/third-party/translated/httpx-0.28.1-LICENSE.md"
       ]
