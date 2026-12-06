@@ -117,7 +117,7 @@ fn value_schema<'s>(schema: &'s JsonMap, value: &Json) -> DomainResult<Cow<'s, J
 /// `validate_json_schema(schema, label=...)`: the subset shared by tool and participant admission.
 /// `x-sylvia-gm-fact` on an input (docs/design/engine-actions.md, section 4): the fact the engine
 /// measures for it, between the inputs named `from` and `to`, with `aggregate` when `to` is a
-/// list.
+/// list. A side may name several inputs, of which a call gives one (a spell's own origin input).
 fn validate_fact_annotation(fact: &Json, label: &str) -> DomainResult<()> {
     let invalid = || rejected(format!("{label} has an invalid x-sylvia-gm-fact"));
     let Json::Object(fact) = fact else { return Err(invalid()) };
@@ -127,14 +127,19 @@ fn validate_fact_annotation(fact: &Json, label: &str) -> DomainResult<()> {
     if !fact.get("fact").and_then(Json::as_str).is_some_and(|name| !name.is_empty()) {
         return Err(invalid());
     }
+    let name = |value: &Json| value.as_str().is_some_and(|name| !name.is_empty());
     for key in ["from", "to"] {
-        if fact.get(key).is_some_and(|value| !value.as_str().is_some_and(|name| !name.is_empty())) {
+        let named = |value: &Json| match value {
+            Json::Array(names) => !names.is_empty() && names.iter().all(name),
+            other => name(other),
+        };
+        if fact.get(key).is_some_and(|value| !named(value)) {
             return Err(invalid());
         }
     }
     if fact
         .get("aggregate")
-        .is_some_and(|value| !matches!(value.as_str(), Some("max" | "min" | "all" | "any")))
+        .is_some_and(|value| !matches!(value.as_str(), Some("max" | "min" | "all" | "any" | "filter")))
     {
         return Err(invalid());
     }
@@ -864,6 +869,17 @@ mod tests {
             ),
             Ok(())
         );
+        // A side naming several inputs (a spell's own origin), and a filtered list.
+        assert_eq!(
+            input(json!({"type": "number", "x-sylvia-gm-fact": {"fact": "point_distance", "from": "caster",
+                                                                 "to": ["environment_origin", "sunburst_origin"]}})),
+            Ok(())
+        );
+        assert_eq!(
+            input(json!({"type": "array", "items": {"type": "string"},
+                         "x-sylvia-gm-fact": {"fact": "half_cover", "to": "targets", "aggregate": "filter"}})),
+            Ok(())
+        );
         assert_eq!(input(json!({"type": "string", "x-sylvia-gm-role": "choice"})), Ok(()));
         assert_eq!(input(json!({"type": "string", "x-sylvia-gm-role": "ruling"})), Ok(()));
         for bad in [
@@ -871,6 +887,8 @@ mod tests {
             json!({"type": "number", "x-sylvia-gm-fact": {"from": "caster"}}),
             json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "aggregate": "sum"}}),
             json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "unit": "ft"}}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "to": []}}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "to": ["origin", ""]}}),
         ] {
             assert_eq!(input(bad), Err("input has an invalid x-sylvia-gm-fact".into()));
         }
