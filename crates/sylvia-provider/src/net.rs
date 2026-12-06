@@ -91,7 +91,7 @@ impl ClientSettings {
 /// `ssl.load_verify_locations`: not a `ValueError`, so an internal error). A folder's readable
 /// certificates are all trusted, and a missing or empty folder fails only at the handshake, as
 /// OpenSSL's lookup by hash name does.
-fn roots(trust: &TrustSource) -> Result<crate::tls::Roots, ProxyError> {
+pub(crate) fn trust_roots(trust: &TrustSource) -> Result<crate::tls::Roots, ProxyError> {
     match trust {
         TrustSource::System => Ok(crate::tls::Roots::System),
         TrustSource::File(path) => {
@@ -143,7 +143,7 @@ fn build_client(settings: &ClientSettings) -> Result<reqwest::Client, ProxyError
             reqwest::redirect::Policy::none()
         })
         .cookie_store(true);
-    let tls = crate::tls::client_config(roots(&settings.trust)?).map_err(ProxyError::Internal)?;
+    let tls = crate::tls::client_config(trust_roots(&settings.trust)?).map_err(ProxyError::Internal)?;
     builder = builder.use_preconfigured_tls(tls);
     builder.build().map_err(|error| ProxyError::Internal(error.to_string()))
 }

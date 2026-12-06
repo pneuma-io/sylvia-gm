@@ -9,6 +9,7 @@ pub mod glob;
 pub mod handlers;
 pub mod pattern;
 pub mod registry;
+pub mod research;
 pub mod spec;
 pub mod web_search;
 

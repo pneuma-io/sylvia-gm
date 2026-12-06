@@ -163,6 +163,8 @@ pub struct BuilderTurn {
     pub continuation_reader: Option<ContinuationReader>,
     pub tools: BuilderTurnTools,
     pub allow_public_web: bool,
+    /// A campaign-creation research chat (#722): its research tools stay for the whole turn.
+    pub research: Option<super::tools::research::Research>,
     pub application_start: bool,
     /// `uuid4().hex` for the turn's response and checkpoint identities, unless replaced.
     pub ids: Option<TurnIds>,
@@ -695,6 +697,7 @@ pub async fn stream_builder_turn(
             trusted_system_override: true,
             builder_application_tools: tools,
             allow_public_web: turn.allow_public_web,
+            research: turn.research.clone(),
             activity_progress: Some(progress),
             // Python's working context keeps the runner's own message list, so each message the
             // turn appends after a request is part of what `read_session_history` reads.
@@ -727,7 +730,7 @@ pub async fn stream_builder_turn(
         )
         .await?;
         tool_calls_made.extend(round);
-        if first_pass && turn.allow_public_web {
+        if first_pass && turn.allow_public_web && turn.research.is_none() {
             runner.revoke_public_web();
         }
         first_pass = false;

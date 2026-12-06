@@ -119,6 +119,9 @@ unicode-normalization = "=0.1.22"
 # for every URL check and request URL in place of the ports of Python's `urllib.parse` and
 # httpx's URL type.
 url = "2.5"
+# HTML parsing (#722): Builder's `web_fetch` reads a web page's article as Markdown. Used without
+# its command-line feature.
+scraper = { version = "0.26", default-features = false, features = ["errors"] }
 # Timestamps other programs write (the Codex runtime's model catalog), RFC 3339 (#629). Already
 # in the shipped graph through reqwest's cookie store; only its parser and formatter are added.
 time = { version = "0.3.55", default-features = false, features = ["std", "parsing", "formatting"] }

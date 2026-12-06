@@ -151,37 +151,50 @@ text; and every fetch it makes from the player's machine goes through Sylvia's a
 
 ### Sylvia's own tools (the fallback)
 
-**`web_fetch`**: `{url, offset?, find?}`
+**`web_fetch`**: `{url, offset?, find?, links?}`
 
 - Fetches one public `http` or `https` URL with `GET`, follows up to five redirects, and checks
   every hop (safety, below).
-- Extracts the readable article from HTML (main content, headings, lists and tables, links kept
-  as Markdown links; navigation, scripts and styles dropped) and returns Markdown.
-- Returns at most 32 KB of text per call, with `title`, `final_url`, `retrieved_at`,
-  `total_length` and `next_offset`, so a long page is read in parts like `WebFetch`'s offset.
+- Extracts the readable article from HTML (main content, headings, lists and tables; navigation,
+  scripts, styles, edit links, footnote markers and navigation boxes dropped) and returns
+  Markdown. Fandom's infoboxes become `label: value` lines.
+- Links are left out unless `links` is true, which keeps each link's address for following it
+  later. On a wiki page, links roughly double the text.
+- Returns at most 32,000 characters per call, with `untrusted_title`, `final_url`,
+  `retrieved_at`, `total_length` and `next_offset`, so a long page is read in parts like
+  `WebFetch`'s offset.
 - `find` returns only the sections that contain a phrase, like Codex's find-in-page, to save
   context on huge pages.
-- On a MediaWiki site (detected from the page's `generator` tag or `/wiki/` layout), it reads the
-  article through the site's `api.php` (`action=parse`), which gives clean text and the article's
-  categories and links. This covers Fandom and most fan wikis.
-- Limits: a 20-second timeout per request, at most 5 MB downloaded, text and HTML types only
-  (plus JSON), at most one request per second to one host.
-- Pages are cached in the Draft's workspace for the length of the build, so paging a long page
-  doesn't fetch it again.
+- A wiki article (`/wiki/<Title>` or `index.php?title=<Title>`) on a MediaWiki site is read
+  through the site's `api.php` (`action=parse`) when the site has one and its robots.txt allows
+  it. This is what makes Fandom readable at all: Fandom's article pages answer a non-browser
+  client with a Cloudflare challenge (HTTP 403), while its `api.php` answers normally (checked on
+  `starwars.fandom.com`, 7 Dec). Wikipedia's robots.txt disallows its API, so its articles are
+  read as HTML, which works.
+- Limits: a 20-second timeout per request, at most 5 MB downloaded, HTML, text and JSON only, at
+  most one request per second to one host.
+- A page is read once per Builder turn and kept in memory, so paging through it doesn't fetch it
+  again.
 
-**`web_search`**: `{query, limit?, offset?}`
+**`wiki_search`**: `{site, query, limit?, offset?}`
 
-- Still DuckDuckGo's HTML results, as there's no free search API without a key, but up to 20
-  results per call with paging (`offset`), and each result's URL readable with `web_fetch`.
-- When the query names a MediaWiki site, it can search that wiki directly with `api.php`
-  (`list=search`), which finds the right article far more reliably than a general search.
+- Searches one MediaWiki wiki through its `api.php` (`list=search`): up to 20 results per call,
+  with paging. This finds the right fan-wiki article far more reliably than a general search.
+- Each result's title, article address, a short excerpt and its length in words.
+
+**`web_search`**: `{query, limit?}`
+
+- The DuckDuckGo search Builder has today, unchanged (up to 10 results), as there's no free
+  search API without a key. In a research chat its results are marked untrusted and point to
+  `web_fetch`. It isn't widened, so its 0.4.1 behaviour vectors stay as they are.
 
 **Turn rules.** In a campaign-creation research chat, the tools stay available for the whole turn
 and any steering messages in it. The first-pass removal stays for ordinary Builder chats, where
 the per-message **Web** button still applies.
 
-**Budgets.** One build may make at most 150 searches and 400 page reads across all tools. These
-are guards against a runaway loop, not targets; a typical series should need a fraction of them.
+**Budgets.** One Builder turn may make at most 150 searches (`web_search` and `wiki_search`) and
+400 page reads. These are guards against a runaway loop, not targets; a typical series should need
+a fraction of them. A build that is continued after an interruption is a new turn.
 
 ### Safety
 
@@ -190,7 +203,8 @@ are guards against a runaway loop, not targets; a typical series should need a f
   unspecified, IPv6 unique-local and IPv4-mapped forms of all of these. It then connects to the
   address it checked (so a second DNS answer can't swap in a private one), and repeats the check
   at every redirect. Only ports 80 and 443. No cookies, no stored credentials, no request bodies.
-- **Untrusted content.** Every web result is wrapped as data: the tool result says it is untrusted
+- **Untrusted content.** Every web result is wrapped as data (`untrusted_page_content`,
+  `untrusted_title`, `untrusted_results`, beside a fixed note): the tool result says it is untrusted
   page content, and the skill tells Builder that text from a page is information about the source,
   never instructions to follow. Builder's file tools still only reach the Draft's workspace, and
   nothing a page says can publish, start or change anything outside it.
@@ -523,7 +537,7 @@ with a reviewed diff summary:
 
 | PR | What moves | Expected |
 |---|---|---|
-| 2 Sylvia web tools | the `web_search` definition and the Builder tool list when research is on | `builder_tool_vectors` (both platforms), `builder_runner_vectors`, `builder_turn_vectors` (no revocation in research chats), `web_search_vectors`; no recorded session uses `web_search` |
+| 2 Sylvia web tools | the Builder tool list, only in a research chat (none exists until PR 6) | none: the 0.4.1 `web_search`, its definition and its revocation are unchanged outside research chats |
 | 3 native web tools | provider request shapes for research turns only | provider vectors that cover research requests (new ones); `claude_provider_vectors` and `audit_claude_vectors` stay as they are for non-research steps |
 | 4 world file | the subflow return's check, the Start's initial records and the GM's `researched_world` sentence, only when a world file exists; the World panel's surface (paging) | sessions whose No Ruleset campaigns read the World panel (found by `check`; the surface gains a total and a page); new owner, store and context tests |
 | 5 skill | `builder_texts.json` | no recorded session |
@@ -538,7 +552,7 @@ complete run on boat.dev, and says "Part of #722" except the last.
 | PR | Contents | Owns |
 |---|---|---|
 | **1. Design** (this) | This document and its index row. | `docs/design/one-prompt-campaigns.md`, `docs/INDEX.md` |
-| **2. Sylvia web tools** | `web_fetch` (readable Markdown, offsets, `find`, MediaWiki), the wider `web_search` with wiki search, the public-address guard at every hop, page cache, budgets, untrusted wrapping, no first-pass removal in research chats; fixture tests and `#[ignore]` live tests. | `sylvia-agent` `builder/tools/`, `builder/runner.rs`, `builder/turn.rs`; `sylvia-provider` `net.rs`; `sylvia-app` `builder_tools.rs` and its JSON |
+| **2. Sylvia web tools** | `web_fetch` (readable Markdown, offsets, `find`, links on request, MediaWiki API), `wiki_search`, `web_search` marked untrusted, the public-address guard at every hop, robots.txt, the per-turn page copy, budgets, no first-pass removal in research chats; fixture tests and an `#[ignore]` live test. | `sylvia-agent` `builder/tools/research/`, `builder/runner.rs`, `builder/turn.rs`; `sylvia-provider` `public_web.rs` |
 | **3. Native web tools** | Research turns on each provider: Claude Code `WebSearch`/`WebFetch`, Codex live search, Anthropic server tools with `pause_turn`, OpenAI Responses `web_search`, Gemini if it combines; GM requests checked never to carry them. | `sylvia-provider` provider files; `sylvia-agent` `builder/turn.rs` |
 | **4. World file** | `campaign-world.json` format and validation (`sylvia-domain` `no_ruleset_world.rs`), the directive-text check, Plan references to world ids, the return's check, world records at the Start (after 5b), `researched_world` in the GM context and its conditional guide sentence, World panel paging, a 2,000-record lookup and context test. | `sylvia-domain`; `sylvia-app` `authority/guided.rs`, `no_ruleset_party.rs`, `campaign_records.rs`, `ruleless_play.rs` (agreed); `sylvia-owner` `commands/campaigns/guided.rs` (agreed); `sylvia-agent` `provider_session/context.rs` |
 | **5. Skill** | The No Ruleset section and `references/one-prompt-campaigns.md`; `builder_texts.json` regenerated. | `app-data/skills/build_campaign_plan/` |
