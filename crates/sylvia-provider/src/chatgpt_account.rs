@@ -5,7 +5,7 @@
 use crate::codex_rpc::{account_changed, CodexConnection, CodexError};
 use crate::json_value::text_of;
 use crate::model_facts::documented_model_defaults;
-use crate::pydatetime::{fromisoformat, utc_now_micros};
+use crate::timestamp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::Path;
@@ -81,8 +81,8 @@ fn catalog_facts(
         return;
     }
     let Some(Json::String(fetched)) = catalog.get("fetched_at") else { return };
-    let Some(fetched) = fromisoformat(fetched) else { return };
-    let Some(fetched_at) = fetched.utc_micros() else { return };
+    let Some(fetched) = timestamp::parse(fetched) else { return };
+    let fetched_at = fetched.utc_micros();
     let age = now - fetched_at;
     if !(-300_000_000..=86_400_000_000).contains(&age) {
         return;
@@ -109,7 +109,7 @@ fn catalog_facts(
             let entry = facts.entry(slug.clone()).or_default();
             entry.insert("runtime_context_window".into(), Json::from(allowance));
             entry.insert("runtime_context_source".into(), text("model_catalog"));
-            entry.insert("runtime_context_observed_at".into(), Json::String(fetched.isoformat()));
+            entry.insert("runtime_context_observed_at".into(), Json::String(fetched.stored_text()));
         }
     }
 }
@@ -256,7 +256,7 @@ impl ChatGPTAccount {
     /// `models()`: the advertised models after sign-in; discovery is not inference
     /// verification.
     pub fn models(&self) -> Result<Vec<JsonMap>, CodexError> {
-        self.models_at(utc_now_micros())
+        self.models_at(timestamp::now_utc_micros())
     }
 
     /// [`Self::models`] with the catalog's age read against `now` (microseconds since 1970).

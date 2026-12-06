@@ -6,7 +6,6 @@
 //! subclass must meet its own branch before its parent's.
 
 use crate::error::{ErrorKind, ProviderError};
-use crate::pyfmt::format_g;
 
 /// The owner's sentence for an internal fault (any exception that is not a provider error).
 pub const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, not a confirmed provider \
@@ -87,7 +86,7 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         );
         if let Some(delay) = error.retry_after {
             if 0.0 < delay && delay < 604_800.0 {
-                text.push_str(&format!(" Retry delay: {} seconds.", format_g(delay)));
+                text.push_str(&format!(" Retry delay: {} seconds.", seconds_text(delay)));
             }
         }
         text
@@ -135,4 +134,44 @@ pub fn provider_error_reply(error: &ProviderError, submitted_message_id: Option<
         }
     }
     ProviderErrorReply { code, message }
+}
+
+/// A retry delay in seconds as players read it: six significant digits, without trailing zeros
+/// (`30`, `1.5`, `2.33333`, `604800`). The delay is above 0 and below a week; from 0.0001 s up
+/// this is the text 0.4.1 showed (Python's `:g`), and below it is written out in full.
+fn seconds_text(delay: f64) -> String {
+    let whole_digits = delay.log10().floor() as i32 + 1;
+    let decimals = usize::try_from(6 - whole_digits).unwrap_or(0);
+    let text = format!("{delay:.decimals$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::seconds_text;
+
+    #[test]
+    fn retry_delays_read_as_they_did() {
+        // Python's f"{delay:g}" for each.
+        for (delay, shown) in [
+            (30.0, "30"),
+            (1.5, "1.5"),
+            (0.25, "0.25"),
+            (2.0 / 3.0 * 3.5, "2.33333"),
+            (120.0, "120"),
+            (0.001, "0.001"),
+            (0.0001, "0.0001"),
+            (0.00012345, "0.00012345"),
+            (9.999995, "10"),
+            (59.9999999, "60"),
+            (123456.7, "123457"),
+            (604799.9, "604800"),
+        ] {
+            assert_eq!(seconds_text(delay), shown, "{delay}");
+        }
+    }
 }
