@@ -140,8 +140,11 @@ fn provider_input() -> SessionProviderInput {
 
 #[tokio::test]
 async fn helpers_match_python() {
-    let record: J = serde_json::from_str(include_str!("../../../rulesets/srd-lite/package-record.json"))
-        .expect("the package record is JSON");
+    // Python recorded these on 0.4.1's shipped SRD Lite record (the frozen copy; see its README).
+    let record: J = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/shipped-0.4.1/rulesets/srd-lite/package-record.json"
+    ))
+    .expect("the package record is JSON");
     let vectors = expand(&vectors(), &record);
     let cases = vectors["helpers"].as_array().expect("cases");
     assert_eq!(cases.len(), 33);

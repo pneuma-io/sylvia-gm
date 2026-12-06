@@ -1012,3 +1012,161 @@ fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// A fight on a ground slab with the wolf 10 ft above it, and an Earthquake fissure fall saved
+/// against the wolf, which the package hands off when a turn ends.
+fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 10.0], "beast")]);
+    scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
+        "visibility": "opaque", "occupies_cells": false,
+        "volume": {"kind": "box", "min": [-60.0, -60.0, -1.0], "max": [60.0, 60.0, 0.0]},
+        "metadata": {"ground": true, "plane": "material"},
+        "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+        tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+    ];
+    replies.extend(after);
+    replies.push(json!({"kind": "narration", "text": "The ground gives way under the wolf."}));
+    let scenario = json!({
+        "id": id,
+        "description": "A saved Earthquake fissure drops the wolf when the bard's turn ends.",
+        "covers": [],
+        "initial_state": [
+            {"key": "entities", "value": {"neri": bard_state}},
+            {"key": "state", "value": {"has_earthquake_fissure_falls": true, "turn_effects": [
+                {"kind": "earthquake_fissure_fall", "active": true, "target": "wolf-1",
+                 "source_sha256": "17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84"}]}}
+        ],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 6, "value": 4}],
+        "steps": [{"kind": "gm_turn", "message": "I hold my ground as the earth shakes.",
+                   "replies": replies, "expect": expect}]
+    });
+    play(scenario)
+}
+
+/// #291 and #731: a turn end that drops a creature into a fall (an Earthquake fissure handed off
+/// by `end_combat_turn`) lands it in the same call (`resolved_after`), so the next creature's turn
+/// starts with nothing open. Before, completing any fall in a mapped scene failed, and the dry
+/// run made the turn end itself fail; and a fall the turn end opened outlived the turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fall_the_turn_end_opens_lands_before_the_next_turn() {
+    let result = fissure_fight(
+        vec![tool("end_combat_turn", json!({})), wolf_moves_to(25.0), ends_the_fight()],
+        json!([
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [3, "result", "result", "resolved_after", 0, "tool"],
+             "equals": "complete_srd_pending_action"},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": ["sylvia.srd-lite.bg3.entities", "wolf-1", "hp"], "equals": 7},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [25.0, 0.0, 0.0]}
+        ]),
+        "fissure-turn-end",
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The wolf's Bite with the facts the map holds left out: distance and both sight facts.
+fn wolf_bites(extra: J) -> J {
+    let mut arguments = json!({
+        "target": "neri", "attack_mode": "melee", "normal_range": 5, "long_range": 5,
+        "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Bite",
+        "attack_modifier": 4, "damage_expression": "2d4", "damage_modifier": 2,
+        "damage_type": "piercing", "advantage": false, "disadvantage": false});
+    for (key, value) in extra.as_object().unwrap() {
+        arguments[key] = value.clone();
+    }
+    tool("begin_srd_creature_attack", arguments)
+}
+
+/// A fight where the bard ends her turn and the wolf, `wolf_x` ft away, acts.
+fn wolf_turn(id: &str, wolf_x: f64, after: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [wolf_x, 0.0, 0.0], "beast")])]}),
+        ),
+        tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+        tool("end_combat_turn", json!({})),
+    ];
+    replies.extend(after);
+    replies.push(json!({"kind": "narration", "text": "The wolf lunges."}));
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The wolf attacks the bard with the map's facts left out.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I wait for the wolf.", "replies": replies, "expect": expect}]
+    }))
+}
+
+/// #291: the wolf's Bite with its distance and both sight facts left out. On the map the engine
+/// measures them (5 ft, gap between the two spaces; each can see the other), the result lists
+/// them, and the Bite lands (at Disadvantage: the bard is Dodging).
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_bite_measures_its_distance_and_sight_on_the_map() {
+    let result = wolf_turn(
+        "measured-bite",
+        5.0,
+        vec![
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts"], "equals": [
+                {"input": "actor_can_see_target", "value": true},
+                {"input": "attack_distance", "value": 5},
+                {"input": "target_can_see_actor", "value": true}]},
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #291: the GM says the wolf is 5 ft away, but on the map it is 30 ft away. The measured
+/// distance wins, so the Bite is refused as out of reach before anything is rolled or saved.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_measured_distance_wins_over_the_gm_and_decides_reach() {
+    let result = wolf_turn(
+        "measured-bite-far",
+        30.0,
+        vec![wolf_bites(json!({"attack_distance": 5})), ends_the_fight()],
+        vec![],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "code"], "equals": "ruleset_precondition_failed"},
+            {"subject": "tool_results", "path": [4, "result", "reason"],
+             "equals": "The target must be within this attack's declared reach or range."},
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
