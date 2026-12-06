@@ -16,7 +16,7 @@
 
 use crate::package_library::{declaration_admitted, dependency_only_manifest_rebind};
 use crate::player_actions::PlayerControls;
-use crate::ruleless_play::ruleless_gm_guide;
+use crate::ruleless_play::ruleless_gm_guide_for;
 use std::collections::BTreeMap;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
@@ -58,7 +58,8 @@ pub async fn ruleset_gm_operating_guide(
                 .iter()
                 .find(|entry| entry.role() == PackageRole::Primary)
             else {
-                return Ok(ruleless_gm_guide(&snapshot.state).map(str::to_owned));
+                let entities = store.current_campaign_entities(&id)?;
+                return Ok(ruleless_gm_guide_for(&snapshot.state, &entities));
             };
             let Some(value) = store.package_file_bytes(
                 primary.package_id(),

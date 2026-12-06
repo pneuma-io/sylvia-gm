@@ -320,18 +320,19 @@ agreed with both threads first. `context.rs` and `guided_finalize.rs` are checke
 owners in `review.md` section 8 before PR 3 and PR 4 start. Lane B's #636 rename is rebased over
 when it lands.
 
-## 10. Decisions for Daniel
+## 10. Decisions by Daniel
 
-Each has a recommended answer that this design assumes.
+Daniel decided all three on 6 Dec 2026, as this design proposed.
 
-- **D1. Setting for No Ruleset.** Recommended: the world lives in the No Ruleset Plan, chosen or
-  made with it in Builder; no separate rules-free Setting package in 0.4.2.
-- **D2. Keep "Open story (no prepared Plan)"?** Recommended: yes, so a new player can start
-  quickly; the party is still saved, the GM still records the world, and nobody is asked setup
-  questions out of character. The alternative is to require a Plan, which means a Builder chat
-  before every first No Ruleset campaign until bundled No Ruleset Plans exist.
-- **D3. 0.4.1 campaigns.** Recommended: no migration; their GM records the party once from the
-  story so far (guide paragraph 5). The alternative is to start them with an empty Party panel.
+- **D1. Setting for No Ruleset.** Decided by Daniel, 6 Dec: the world lives in the No Ruleset
+  Plan, chosen or made with it in Builder; no separate rules-free Setting package in 0.4.2.
+- **D2. Keep "Open story (no prepared Plan)"?** Decided by Daniel, 6 Dec: yes, so a new player
+  can start quickly; the party is still saved, the GM still records the world, and nobody is
+  asked setup questions out of character. The alternative was to require a Plan, which would mean
+  a Builder chat before every first No Ruleset campaign until bundled No Ruleset Plans exist.
+- **D3. 0.4.1 campaigns.** Decided by Daniel, 6 Dec: no migration; their GM records the party
+  once from the story so far (guide paragraph 5). The alternative was to start them with an empty
+  Party panel.
 
 ## 11. Not in this item
 

@@ -857,6 +857,42 @@ pub async fn read_campaign_reference(
 }
 
 /// A reply whose content must fit `maximum` bytes.
+/// `<record id>/card` in Campaign State (#571): the character card a No Ruleset party member
+/// started from, as the Start saved it in the construction basis. A record whose own identity
+/// ends in `/card` still reads as that record.
+fn no_ruleset_party_card(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    snapshot: &sylvia_domain::authority::CampaignSnapshot,
+    record_id: &str,
+) -> Answer<Json> {
+    let card_path = format!("{record_id}/card");
+    let record = |id: &str| {
+        snapshot.continuity.facts.iter().find(|fact| fact.get("record_id").and_then(Json::as_str) == Some(id))
+    };
+    if let Some(exact) = record(&card_path) {
+        return Ok(Json::Object(exact.clone()));
+    }
+    let unavailable = || rejected("Campaign State reference is unavailable");
+    let member = record(record_id).ok_or_else(unavailable)?;
+    if !matches!(member.get("entity_kind").and_then(Json::as_str), Some("player_character" | "companion")) {
+        return Err(unavailable());
+    }
+    let basis = store.campaign_construction_basis(campaign_id)?;
+    let card = crate::no_ruleset_party::saved_card(&basis.canonical_input, record_id)
+        .ok_or_else(|| rejected("This party member has no character card"))?;
+    Ok(Json::Object(object(vec![
+        ("record_id", record_id.into()),
+        ("card", card.clone()),
+        (
+            "meaning",
+            "The character card this party member started from. Their Campaign State record is current \
+             truth and overrides the card."
+                .into(),
+        ),
+    ])))
+}
+
 fn too_large(content: &str, maximum: i64) -> bool {
     content.len() as i64 > maximum
 }
@@ -981,6 +1017,9 @@ fn read_on(
                     .into(),
                 );
                 Json::Object(projected)
+            }
+            Some(card_path) if card_path.ends_with("/card") => {
+                no_ruleset_party_card(store, campaign_id, &snapshot, &card_path[..card_path.len() - 5])?
             }
             _ => snapshot
                 .continuity
