@@ -451,7 +451,7 @@ mod tests {
         let fact = serde_json::json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});
         let refusal = DomainError::ruleset_precondition_rejected("Out of reach.", &[]).unwrap();
         let measured = refusal.clone().with_derived_facts(std::slice::from_ref(&fact));
-        assert_eq!(measured.mechanics().unwrap().derived_facts, [fact.clone()]);
+        assert_eq!(measured.mechanics().unwrap().derived_facts, vec![fact.clone()]);
         assert_eq!(refusal.clone().with_derived_facts(&[]), refusal);
         let other = DomainError::value("not a refusal");
         assert_eq!(other.clone().with_derived_facts(&[fact]), other);
