@@ -789,58 +789,184 @@ pub(crate) fn parse_runtime(
 /// 64 ms on every call. The identity check is sound because an entry holds its own clone of the
 /// `Arc`, so that allocation stays alive and unchanged while the entry exists: a caller's `Arc`
 /// at the same address is the same bytes. Two different runtimes can never share an entry.
+///
+/// A miss for bytes another thread is already parsing waits for that parse instead of starting a
+/// second one (#575: the owner warms a runtime in the background, and a campaign opened meanwhile
+/// waits only for the rest of it). The wait ends however that parse ends. When it failed or
+/// panicked, nothing was kept, so the waiter parses for itself and gets its own result, the one
+/// it would have had without the wait.
 fn cached_parse(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
-    use std::sync::{Arc, Mutex, OnceLock};
-    static PARSED: OnceLock<Mutex<Vec<ParsedRuntime>>> = OnceLock::new();
-    let parsed = PARSED.get_or_init(|| Mutex::new(Vec::new()));
-    {
-        let mut entries = parsed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Execution accepts legacy files; it cannot attest the stricter authoring checks. Python
-        // asks for the admitted key first, then its own: one scan for each finds the same entry.
-        let admitted = || entries.iter().position(|entry| entry.is(package_id, runtime_bytes, true));
-        let found = if authoring {
-            admitted()
-        } else {
-            admitted().or_else(|| entries.iter().position(|entry| entry.is(package_id, runtime_bytes, false)))
-        };
-        if let Some(index) = found {
-            let mut entry = entries.remove(index);
-            // Keep the caller's allocation for this key from now on, so its next lookup is the
-            // identity match (Python's dict keeps the first object, and compares contents for
-            // every other one). The bytes are equal, so the key is unchanged.
-            if let Some(shared) = runtime_bytes.shared() {
-                if !Arc::ptr_eq(shared, &entry.bytes) {
-                    entry.bytes = Arc::clone(shared);
-                }
-            }
-            let runtime = entry.runtime.clone();
-            entries.push(entry);
+    cached_parse_with(package_id, runtime_bytes, authoring, || {
+        load_runtime(package_id, runtime_bytes.runtime_bytes(), authoring)
+    })
+}
+
+/// [`cached_parse`] with the parse a miss runs, which tests replace to hold a parse in flight.
+fn cached_parse_with(
+    package_id: &str,
+    runtime_bytes: &(impl RuntimeBytes + ?Sized),
+    authoring: bool,
+    load: impl FnOnce() -> Outcome<RuntimeTables>,
+) -> Outcome<std::sync::Arc<RuntimeTables>> {
+    use std::sync::{Arc, PoisonError};
+    let (flights, finished) = in_flight();
+    let id = loop {
+        if let Some(runtime) = kept_parse(package_id, runtime_bytes, authoring) {
             return Ok(runtime);
         }
-    }
+        let parsing = flights.lock().unwrap_or_else(PoisonError::into_inner);
+        if parsing.iter().any(|flight| flight.covers(package_id, runtime_bytes, authoring)) {
+            let waited = finished.wait_while(parsing, |parsing| {
+                parsing.iter().any(|flight| flight.covers(package_id, runtime_bytes, authoring))
+            });
+            drop(waited.unwrap_or_else(PoisonError::into_inner));
+            continue;
+        }
+        // A parse that finished between the lookup and taking the lock kept its result first.
+        if let Some(runtime) = kept_parse(package_id, runtime_bytes, authoring) {
+            return Ok(runtime);
+        }
+        let mut parsing = parsing;
+        let id = FLIGHT_IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        parsing.push(Flight {
+            id,
+            package_id: package_id.to_owned(),
+            bytes: runtime_bytes
+                .shared()
+                .cloned()
+                .unwrap_or_else(|| Arc::new(runtime_bytes.runtime_bytes().to_vec())),
+            authoring,
+        });
+        break id;
+    };
+    // Ends this flight on every exit, a panic included, after the result is kept.
+    let flight = FlightDone(id);
+    let bytes = flight.bytes();
     // A failed parse is not kept, as Python keeps only parsed runtimes.
-    let runtime = Arc::new(load_runtime(package_id, runtime_bytes.runtime_bytes(), authoring)?);
-    let mut entries = parsed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let runtime = Arc::new(load()?);
+    let parsed = parsed_runtimes();
+    let mut entries = parsed.lock().unwrap_or_else(PoisonError::into_inner);
     entries.retain(|entry| !entry.is(package_id, runtime_bytes, authoring));
     entries.push(ParsedRuntime {
         package_id: package_id.to_owned(),
         // The caller's own allocation when it shares one, as Python's key holds the caller's
         // bytes object; otherwise a copy.
-        bytes: runtime_bytes
-            .shared()
-            .cloned()
-            .unwrap_or_else(|| Arc::new(runtime_bytes.runtime_bytes().to_vec())),
+        bytes,
         authoring,
         runtime: runtime.clone(),
     });
     while entries.len() > PARSED_RUNTIME_LIMIT {
         entries.remove(0);
     }
+    drop(entries);
+    drop(flight);
     Ok(runtime)
+}
+
+/// The kept parsed runtimes, oldest first.
+fn parsed_runtimes() -> &'static std::sync::Mutex<Vec<ParsedRuntime>> {
+    static PARSED: std::sync::OnceLock<std::sync::Mutex<Vec<ParsedRuntime>>> = std::sync::OnceLock::new();
+    PARSED.get_or_init(|| std::sync::Mutex::new(Vec::new()))
+}
+
+/// A kept parse for this key, moved to the newest place.
+fn kept_parse(
+    package_id: &str,
+    runtime_bytes: &(impl RuntimeBytes + ?Sized),
+    authoring: bool,
+) -> Option<std::sync::Arc<RuntimeTables>> {
+    let mut entries = parsed_runtimes().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Execution accepts legacy files; it cannot attest the stricter authoring checks. Python
+    // asks for the admitted key first, then its own: one scan for each finds the same entry.
+    let admitted = || entries.iter().position(|entry| entry.is(package_id, runtime_bytes, true));
+    let found = if authoring {
+        admitted()
+    } else {
+        admitted().or_else(|| entries.iter().position(|entry| entry.is(package_id, runtime_bytes, false)))
+    };
+    let index = found?;
+    let mut entry = entries.remove(index);
+    // Keep the caller's allocation for this key from now on, so its next lookup is the
+    // identity match (Python's dict keeps the first object, and compares contents for
+    // every other one). The bytes are equal, so the key is unchanged.
+    if let Some(shared) = runtime_bytes.shared() {
+        if !std::sync::Arc::ptr_eq(shared, &entry.bytes) {
+            entry.bytes = std::sync::Arc::clone(shared);
+        }
+    }
+    let runtime = entry.runtime.clone();
+    entries.push(entry);
+    Some(runtime)
+}
+
+/// A parse in progress: whose bytes, and whether it is the authoring parse.
+struct Flight {
+    id: u64,
+    package_id: String,
+    bytes: std::sync::Arc<Vec<u8>>,
+    authoring: bool,
+}
+
+impl Flight {
+    /// Whether this parse, once kept, answers a lookup for `(package_id, runtime_bytes,
+    /// authoring)`: its own key, or an authoring parse of the bytes an execution parse wants.
+    fn covers(
+        &self,
+        package_id: &str,
+        runtime_bytes: &(impl RuntimeBytes + ?Sized),
+        authoring: bool,
+    ) -> bool {
+        if self.package_id != package_id || !(self.authoring == authoring || self.authoring) {
+            return false;
+        }
+        if runtime_bytes.shared().is_some_and(|shared| std::sync::Arc::ptr_eq(shared, &self.bytes)) {
+            return true;
+        }
+        let bytes = runtime_bytes.runtime_bytes();
+        self.bytes.len() == bytes.len() && self.bytes[..] == *bytes
+    }
+}
+
+static FLIGHT_IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The parses in progress, and the signal that one ended.
+fn in_flight() -> &'static (std::sync::Mutex<Vec<Flight>>, std::sync::Condvar) {
+    static FLIGHTS: std::sync::OnceLock<(std::sync::Mutex<Vec<Flight>>, std::sync::Condvar)> =
+        std::sync::OnceLock::new();
+    FLIGHTS.get_or_init(|| (std::sync::Mutex::new(Vec::new()), std::sync::Condvar::new()))
+}
+
+/// Ends one flight when dropped and wakes every waiter, which looks again.
+struct FlightDone(u64);
+
+impl FlightDone {
+    /// The flight's bytes, which the kept entry holds.
+    fn bytes(&self) -> std::sync::Arc<Vec<u8>> {
+        let parsing = in_flight().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let flight = parsing.iter().find(|flight| flight.id == self.0).expect("this flight is in progress");
+        std::sync::Arc::clone(&flight.bytes)
+    }
+}
+
+impl Drop for FlightDone {
+    fn drop(&mut self) {
+        let (flights, finished) = in_flight();
+        let mut parsing = flights.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        parsing.retain(|flight| flight.id != self.0);
+        drop(parsing);
+        finished.notify_all();
+    }
+}
+
+/// Warm the execution parse of one package runtime into the process-wide cache, so the first
+/// read that needs it finds it parsed (#575). The result is dropped: a runtime that fails to
+/// parse fails again, with the same error, for the read that needs it.
+pub fn warm_execution_parse(package_id: &str, runtime_bytes: &std::sync::Arc<Vec<u8>>) {
+    let _ = parse_runtime(package_id, runtime_bytes);
 }
 
 /// One kept parse and its key: the package id, the exact bytes (kept alive here, as Python's key
@@ -1252,5 +1378,116 @@ procedures:
                 .unwrap();
             assert_eq!(ready.1.steps, expected);
         }
+    }
+
+    /// A parse held in flight on another thread until `release` is sent, ending as `finish`
+    /// says. Returns the thread and the signal that the parse began.
+    fn held_parse(
+        package: &'static str,
+        bytes: Arc<Vec<u8>>,
+        release: std::sync::mpsc::Receiver<()>,
+        finish: fn(&'static str, &[u8]) -> Outcome<RuntimeTables>,
+    ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
+        let (began, began_signal) = std::sync::mpsc::channel();
+        let thread = std::thread::spawn(move || {
+            cached_parse_with(package, &bytes, false, || {
+                began.send(()).unwrap();
+                release.recv().unwrap();
+                finish(package, &bytes[..])
+            })
+        });
+        (thread, began_signal)
+    }
+
+    /// Start an ordinary parse of `bytes` on another thread; its result arrives on the receiver.
+    fn waiting_parse(
+        package: &'static str,
+        bytes: Vec<u8>,
+    ) -> std::sync::mpsc::Receiver<Outcome<Arc<RuntimeTables>>> {
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || done.send(parse_runtime(package, &bytes)).unwrap());
+        result
+    }
+
+    const NEVER: std::time::Duration = std::time::Duration::from_secs(120);
+    const A_MOMENT: std::time::Duration = std::time::Duration::from_millis(300);
+
+    fn message(outcome: &Outcome<Arc<RuntimeTables>>) -> String {
+        match outcome {
+            Err(PackageRuntimeFailure::Rejected(error)) => error.message.clone(),
+            Err(other) => format!("{other:?}"),
+            Ok(_) => "parsed".into(),
+        }
+    }
+
+    #[test]
+    fn a_parse_in_flight_is_shared_with_a_caller_that_needs_the_same_bytes() {
+        let package = "test.cache.flight.shared";
+        let bytes = Arc::new(runtime(package, "Wave in flight."));
+        let (release, released) = std::sync::mpsc::channel();
+        let (held, began) = held_parse(package, Arc::clone(&bytes), released, |package, bytes| {
+            load_runtime(package, bytes, false)
+        });
+        began.recv_timeout(NEVER).unwrap();
+        let waiting = waiting_parse(package, bytes.to_vec());
+        // The caller waits for the parse in flight instead of starting its own.
+        assert!(waiting.recv_timeout(A_MOMENT).is_err());
+        release.send(()).unwrap();
+        let shared = held.join().unwrap().unwrap();
+        let waited = waiting.recv_timeout(NEVER).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&shared, &waited));
+    }
+
+    #[test]
+    fn a_failed_parse_in_flight_leaves_the_waiting_caller_its_own_result() {
+        let package = "test.cache.flight.failed";
+        let bytes = Arc::new(runtime(package, "Wave after a failure."));
+        let (release, released) = std::sync::mpsc::channel();
+        let (held, began) = held_parse(package, Arc::clone(&bytes), released, |_, _| {
+            reject("The warm-up failed for its own reason")
+        });
+        began.recv_timeout(NEVER).unwrap();
+        let waiting = waiting_parse(package, bytes.to_vec());
+        assert!(waiting.recv_timeout(A_MOMENT).is_err());
+        release.send(()).unwrap();
+        assert_eq!(message(&held.join().unwrap()), "The warm-up failed for its own reason");
+        // Nothing was kept, so the caller parsed for itself: the runtime is valid.
+        assert_eq!(message(&waiting.recv_timeout(NEVER).unwrap()), "parsed");
+
+        // A caller whose own parse fails gets its own error, not the one in flight.
+        let package = "test.cache.flight.invalid";
+        let invalid = b"tools: [".to_vec();
+        let (release, released) = std::sync::mpsc::channel();
+        let (held, began) = held_parse(package, Arc::new(invalid.clone()), released, |_, _| {
+            reject("The warm-up failed for its own reason")
+        });
+        began.recv_timeout(NEVER).unwrap();
+        let waiting = waiting_parse(package, invalid.clone());
+        assert!(waiting.recv_timeout(A_MOMENT).is_err());
+        release.send(()).unwrap();
+        let _ = held.join().unwrap();
+        let own = message(&parse_runtime(package, &invalid));
+        assert_ne!(own, "parsed");
+        assert_eq!(message(&waiting.recv_timeout(NEVER).unwrap()), own);
+    }
+
+    #[test]
+    fn a_panicked_parse_in_flight_never_leaves_a_caller_waiting() {
+        let package = "test.cache.flight.panicked";
+        let bytes = Arc::new(runtime(package, "Wave after a panic."));
+        let (release, released) = std::sync::mpsc::channel();
+        let (held, began) =
+            held_parse(package, Arc::clone(&bytes), released, |_, _| panic!("the warm-up panicked"));
+        began.recv_timeout(NEVER).unwrap();
+        let waiting = waiting_parse(package, bytes.to_vec());
+        assert!(waiting.recv_timeout(A_MOMENT).is_err());
+        release.send(()).unwrap();
+        assert!(held.join().is_err());
+        assert_eq!(message(&waiting.recv_timeout(NEVER).unwrap()), "parsed");
+        // The parse the caller made is kept as usual.
+        assert!(Arc::ptr_eq(
+            &parse_runtime(package, &bytes).unwrap(),
+            &parse_runtime(package, &bytes[..]).unwrap()
+        ));
     }
 }
