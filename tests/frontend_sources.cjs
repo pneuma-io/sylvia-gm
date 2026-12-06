@@ -44,6 +44,7 @@ const APP_PARTS = [
   'game-panels.js',
   'rig-motion.js',
   'panel-cards.js',
+  'campaign-records.js',
   'tactical-map.js',
   'network-graph.js',
   'action-queue.js',

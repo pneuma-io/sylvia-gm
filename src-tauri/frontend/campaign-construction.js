@@ -1339,6 +1339,12 @@
   function characterCards() {
     return (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
   }
+  // An imported card's summary is the importer's placeholder (sylvia-app's IMPORTED_SUMMARY), about
+  // Ruleset adaptation; a No Ruleset party uses cards as they are, so it shows none.
+  const IMPORTED_CARD_SUMMARY = 'Imported character source; explicit target adaptation required.';
+  function cardSummary(card) {
+    return card.summary && card.summary !== IMPORTED_CARD_SUMMARY ? card.summary : '';
+  }
   function noRulesetCompanionInputs() {
     return /** @type {HTMLInputElement[]} */ ([...$('no-ruleset-companions').querySelectorAll('input[type="checkbox"]')]);
   }
@@ -1403,7 +1409,7 @@
     $('no-ruleset-companions').innerHTML = cards.map((card) => `<label class="companion-choice">` +
       `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
       `<strong>${escapeHtml(card.name)}</strong>` +
-      (card.summary ? `<small>${escapeHtml(card.summary)}</small>` : '') + '</label>').join('');
+      (cardSummary(card) ? `<small>${escapeHtml(cardSummary(card))}</small>` : '') + '</label>').join('');
     updateNoRulesetParty();
   }
   /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */
@@ -1423,7 +1429,10 @@
       (hasMade ? '<option value="builder-plan">The Campaign Plan made in Builder</option>' : '') +
       '<option value="open-story">Open story (no prepared Plan)</option>' +
       '<option value="custom">Create a new Campaign Plan…</option>';
-    select.value = [...select.options].some((option) => option.value === previous) ? previous : '';
+    // Keep only a No Ruleset choice; the ruleset path's "Create a new" default must not carry over,
+    // or Continue would open a Builder chat the player didn't choose.
+    select.value = ['open-story', 'builder-plan'].includes(previous) &&
+      [...select.options].some((option) => option.value === previous) ? previous : '';
   }
   function initNoRulesetPartyControls() {
     $('no-ruleset-player').addEventListener('change', updateNoRulesetParty);

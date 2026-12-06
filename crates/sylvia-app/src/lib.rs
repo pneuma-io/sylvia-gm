@@ -40,6 +40,7 @@ pub mod campaign_inventory;
 pub mod campaign_library_selection;
 pub mod campaign_plan_materializer;
 pub mod campaign_plan_sources;
+pub mod campaign_records;
 pub mod campaign_rift;
 pub mod campaign_starting_world;
 pub mod character_card_import;

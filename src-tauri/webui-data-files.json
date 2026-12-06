@@ -34,6 +34,7 @@
     "campaign-construction.js",
     "campaign-index.js",
     "campaign-plan-browser.js",
+    "campaign-records.js",
     "campaign-rules-update.js",
     "character-chat.css",
     "character-chat.js",

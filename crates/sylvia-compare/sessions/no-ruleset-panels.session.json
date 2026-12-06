@@ -1,0 +1,223 @@
+{
+ "name": "no-ruleset-panels",
+ "description": "Import a character card, start a No Ruleset campaign whose Start names a typed Player Character and the card as a companion (#571), hand off, and read campaign_panels: the Party and World panels hold the player-known party records. No model request is made.",
+ "standin": true,
+ "summarise_tables": [
+  "^package_",
+  "^packages$"
+ ],
+ "seed_files": [
+  {
+   "path": "cards/vela-v2.json",
+   "copy_from": "crates/sylvia-app/tests/vectors/character_card/vela-v2.json"
+  }
+ ],
+ "steps": [
+  {
+   "method": "save_provider_settings",
+   "expect_ok": true,
+   "params": {
+    "provider_id": "standin",
+    "preset_id": "custom",
+    "display_name": "Stand-in",
+    "base_url": "${standin_url}",
+    "credential": "${standin_key}",
+    "model_id": "${standin_model}",
+    "model_name": "Stand-in Narrator",
+    "context_window": 4000000,
+    "max_output_tokens": 4096,
+    "transport": "chat_completions"
+   }
+  },
+  {
+   "method": "provider_settings"
+  },
+  {
+   "method": "model_choices",
+   "expect_ok": true,
+   "save": {
+    "provider_id": "/result/0/provider_id",
+    "model_id": "/result/0/model_id"
+   }
+  },
+  {
+   "method": "preview_character_card_file",
+   "expect_ok": true,
+   "params": {
+    "source_path": "${work}/cards/vela-v2.json"
+   },
+   "save": {
+    "card": "/result/source_sha256"
+   }
+  },
+  {
+   "method": "confirm_character_card_import",
+   "expect_ok": true,
+   "params": {
+    "source_sha256": "${card}"
+   },
+   "save": {
+    "vela": "/result/profile/id"
+   }
+  },
+  {
+   "method": "create_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "panels-draft",
+    "display_name": "Lantern Road",
+    "provider_id": "${provider_id}",
+    "model_id": "${model_id}"
+   },
+   "save": {
+    "campaign_id": "/result/campaign_id",
+    "builder_session_id": "/result/builder_session_id"
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "panels-ruleset",
+    "campaign_id": "${campaign_id}",
+    "builder_session_id": "${builder_session_id}",
+    "expected_construction_revision": 0,
+    "current_step": "ruleset",
+    "visible_answer": "No Ruleset",
+    "answer": {
+     "candidate_id": null
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "panels-name",
+    "campaign_id": "${campaign_id}",
+    "builder_session_id": "${builder_session_id}",
+    "expected_construction_revision": 1,
+    "current_step": "name",
+    "visible_answer": "Lantern Road",
+    "answer": {
+     "display_name": "Lantern Road"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "panels-boundaries",
+    "campaign_id": "${campaign_id}",
+    "builder_session_id": "${builder_session_id}",
+    "expected_construction_revision": 2,
+    "current_step": "boundaries_preferences",
+    "visible_answer": "None; Mystery",
+    "answer": {
+     "boundaries": "None",
+     "preferences": "Mystery"
+    }
+   }
+  },
+  {
+   "method": "advance_guided_campaign_draft",
+   "expect_ok": true,
+   "params": {
+    "operation_id": "panels-requests",
+    "campaign_id": "${campaign_id}",
+    "builder_session_id": "${builder_session_id}",
+    "expected_construction_revision": 3,
+    "current_step": "specific_requests",
+    "visible_answer": "No additional requests",
+    "answer": {
+     "no_additional_requests": true,
+     "requests": ""
+    }
+   }
+  },
+  {
+   "method": "start_guided_campaign",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "operation_id": "panels-start",
+    "campaign_id": "${campaign_id}",
+    "builder_session_id": "${builder_session_id}",
+    "display_name": "Lantern Road",
+    "candidate_id": null,
+    "setting_id": null,
+    "plan_id": null,
+    "player_character_id": null,
+    "companion_ids": [
+     "${vela}"
+    ],
+    "premise": "A courier and her friend walk the lantern road at dusk.",
+    "player_character": {
+     "name": "Mara Venn",
+     "description": "A tired courier who never breaks a promise."
+    }
+   }
+  },
+  {
+   "method": "finalize_campaign_construction",
+   "expect_ok": true,
+   "timeout_s": 600,
+   "params": {
+    "campaign_id": "${campaign_id}",
+    "dm_provider_id": "${provider_id}",
+    "dm_model_id": "${model_id}"
+   },
+   "save": {
+    "session_id": "/result/handoff/dm_session_id",
+    "turn_id": "/result/dm_turn_id"
+   }
+  },
+  {
+   "method": "campaign_index",
+   "expect_ok": true
+  },
+  {
+   "method": "campaign_panels",
+   "expect_ok": true,
+   "params": {
+    "campaign_id": "${campaign_id}"
+   }
+  },
+  {
+   "method": "shutdown"
+  }
+ ],
+ "rules": {
+  "ignore_keys": [
+   "elapsed_ms",
+   "quiet_ms"
+  ],
+  "alias": [
+   {
+    "name": "inference",
+    "pattern": "inference-[0-9a-f]{32}",
+    "keys": [
+     "message_id",
+     "inference_id"
+    ]
+   }
+  ],
+  "scrub": [
+   {
+    "pattern": "data: [A-Za-z0-9+/=]{40,}",
+    "with": "data: <protected credential>"
+   }
+  ],
+  "volatile_files": [
+   "^diagnostics/"
+  ],
+  "ignore_headers_row_8": [
+   "User-Agent",
+   "Accept-Encoding",
+   "Connection",
+   "X-Stainless-*"
+  ],
+  "header_name_case_row_40": true
+ }
+}
