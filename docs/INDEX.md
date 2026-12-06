@@ -137,6 +137,7 @@ the complete documentation set. Their original dates and evidence limits remain 
 | [`design/engine-actions.md`](design/engine-actions.md) | The #291 design: facts the engine works out from game state, no accept-then-fail, an exit for every pending state, precise refusals, the build-time check, the guarantee test and its pull requests. |
 | [`design/engine-actions-inventory.md`](design/engine-actions-inventory.md) | Every input of every public SRD Lite tool, with where its value comes from after #291. Generated; see the design. |
 | [`design/no-ruleset-campaigns.md`](design/no-ruleset-campaigns.md) | The #571 design: the No Ruleset interview (Plan, party from character cards), the party and world as Campaign State records with notes, the GM guide and context, the Party and World panels, 0.4.1 campaigns, the sessions that change and its pull requests. |
+| [`design/one-prompt-campaigns.md`](design/one-prompt-campaigns.md) | The #722 design: one prompt to a No Ruleset campaign; Builder's research tools (the provider's own web tools first, Sylvia's `web_fetch` and `web_search` otherwise) compared with an agent in T3 Code, the world file for large casts, the build and setup screens, and its pull requests. |
 | [`launch-compatibility.md`](launch-compatibility.md) | Lite package compatibility, current implementation ownership and bounded candidate evidence; current task and product contract select scope. |
 
 Supporting agent guidance explains repository workflows without selecting product behavior,
