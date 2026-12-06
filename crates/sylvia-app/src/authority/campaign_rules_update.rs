@@ -612,9 +612,12 @@ fn compare_structured(
     Ok(())
 }
 
-/// `_tool_input_change(prior, incoming)`: a reviewed model-guidance or string-choice change, or
-/// `None` when anything else changed.
-fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<&'static str> {
+/// `_tool_input_change(prior, incoming)`: the reviewed changes to a tool's inputs, or `None` when
+/// anything else changed. Reviewed: model guidance (descriptions and Sylvia's annotations,
+/// `x-sylvia-gm-fact` and `x-sylvia-gm-role` among them), narrowed or widened string choices, and
+/// three changes an existing call still satisfies (#291): an input that is no longer required, a
+/// new optional input, and a bare object (or a list of them) given its typed shape.
+fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<Vec<&'static str>> {
     if (
         &incoming.name,
         &incoming.capability,
@@ -628,14 +631,43 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
     let (mut before, mut after) = (prior.input_schema.clone(), incoming.input_schema.clone());
     const METADATA: [&str; 3] =
         ["x-sylvia-gm-model-required", "x-sylvia-gm-castable-spells", "x-sylvia-gm-value-aliases"];
+    let mut classes: Vec<&'static str> = Vec::new();
+    // Required inputs may only be dropped: an existing call still supplies every one left.
+    let required = |schema: &JsonMap| -> Option<BTreeSet<String>> {
+        match schema.get("required") {
+            None => Some(BTreeSet::new()),
+            Some(Json::Array(names)) => names.iter().map(|name| name.as_str().map(str::to_owned)).collect(),
+            Some(_) => None,
+        }
+    };
+    let (was_required, now_required) = (required(&before)?, required(&after)?);
+    if !now_required.is_subset(&was_required) {
+        return None;
+    }
+    if now_required != was_required {
+        classes.push("relaxed_required_inputs");
+    }
+    before.shift_remove("required");
+    after.shift_remove("required");
     let names: Vec<String> = match (before.get("properties"), after.get("properties")) {
         (Some(Json::Object(old)), Some(Json::Object(new)))
-            if old.keys().collect::<BTreeSet<_>>() == new.keys().collect::<BTreeSet<_>>() =>
+            if old.keys().all(|name| new.contains_key(name)) =>
         {
             old.keys().cloned().collect()
         }
         _ => return None,
     };
+    // A new input is accepted only when it is optional.
+    if let Some(Json::Object(properties)) = after.get_mut("properties") {
+        let added: Vec<String> = properties.keys().filter(|name| !names.contains(name)).cloned().collect();
+        if added.iter().any(|name| now_required.contains(name)) {
+            return None;
+        }
+        if !added.is_empty() {
+            classes.push("added_optional_inputs");
+            properties.retain(|name, _| !added.contains(name));
+        }
+    }
     let mut choices_changed = false;
     for name in &names {
         let (Some(Json::Object(mut left)), Some(Json::Object(mut right))) =
@@ -646,6 +678,16 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
         for child in [&mut left, &mut right] {
             if let Some(description) = child.shift_remove("description") {
                 if !description.is_string() {
+                    return None;
+                }
+            }
+            if let Some(fact) = child.shift_remove("x-sylvia-gm-fact").filter(|value| !value.is_null()) {
+                if !fact.is_object() {
+                    return None;
+                }
+            }
+            if let Some(role) = child.shift_remove("x-sylvia-gm-role").filter(|value| !value.is_null()) {
+                if !role.is_string() {
                     return None;
                 }
             }
@@ -668,6 +710,12 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
                 if !scope.as_array().is_some_and(|items| items.iter().all(Json::is_string)) {
                     return None;
                 }
+            }
+        }
+        if let Some(typed) = typed_shape(&left, &right) {
+            right = typed;
+            if !classes.contains(&"typed_object_inputs") {
+                classes.push("typed_object_inputs");
             }
         }
         let (left_enum, right_enum) = (left.get("enum").cloned(), right.get("enum").cloned());
@@ -724,7 +772,34 @@ fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Opt
     if !same_value(&Json::Object(before), &Json::Object(after)) {
         return None;
     }
-    Some(if choices_changed { "changed_input_choices" } else { "changed_model_guidance" })
+    if choices_changed {
+        classes.push("changed_input_choices");
+    } else if classes.is_empty() {
+        classes.push("changed_model_guidance");
+    }
+    Some(classes)
+}
+
+/// When `right` gives a bare object input (or a list of bare objects) in `left` its typed shape,
+/// `right` with that shape put back to the bare one, so the rest must still match exactly.
+fn typed_shape(left: &JsonMap, right: &JsonMap) -> Option<JsonMap> {
+    let object = Json::from("object");
+    let bare = |schema: &JsonMap| schema.len() == 1 && schema.get("type") == Some(&object);
+    let typed = |schema: &JsonMap| schema.get("type") == Some(&object) && !bare(schema);
+    if bare(left) && typed(right) {
+        return Some(left.clone());
+    }
+    let (Some(Json::Object(left_items)), Some(Json::Object(right_items))) =
+        (left.get("items"), right.get("items"))
+    else {
+        return None;
+    };
+    if left.get("type") == Some(&Json::from("array")) && bare(left_items) && typed(right_items) {
+        let mut restored = right.clone();
+        restored.insert("items".into(), Json::Object(left_items.clone()));
+        return Some(restored);
+    }
+    None
 }
 
 /// `_panel_source_adds_fields(prior, incoming)`: an object source that keeps every earlier field
@@ -802,8 +877,8 @@ fn compare(
             reviewed.push("retired_unavailable_actions");
             continue;
         }
-        if let Some(change) = other.and_then(|other| tool_input_change(prior, other)) {
-            reviewed.push(change);
+        if let Some(changes) = other.and_then(|other| tool_input_change(prior, other)) {
+            reviewed.extend(changes);
             continue;
         }
         report.report(&format!("{path}.tools.{}", prior.name), contract_changed);
@@ -1149,6 +1224,11 @@ fn preview_on(store: &AuthorityStore, campaign_id: &str, candidate_id: &str) -> 
     if flag("changed_input_choices") || flag("changed_model_guidance") {
         notice.push_str("Action input guidance is updated. ");
     }
+    if flag("relaxed_required_inputs") || flag("added_optional_inputs") || flag("typed_object_inputs") {
+        notice.push_str(
+            "Actions describe their inputs more fully, and some can be left for Sylvia to work out. ",
+        );
+    }
     if flag("retired_unavailable_actions") {
         notice.push_str("Actions that always refused are removed. ");
     }
@@ -1251,4 +1331,75 @@ pub async fn adopt_campaign_rules_update(
         Ok(Json::Object(state))
     };
     super::activation::activate_package_reviewed(store, &command, preserve).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tool_input_change, ToolDeclaration};
+    use serde_json::json;
+
+    fn tool(schema: serde_json::Value) -> ToolDeclaration {
+        ToolDeclaration {
+            name: "cast".into(),
+            capability: "test.cap".into(),
+            input_schema: schema.as_object().unwrap().clone(),
+            state_predicates: Vec::new(),
+            turn_statuses: vec!["open".into()],
+            writers: vec!["dm".into()],
+        }
+    }
+
+    fn schema(properties: serde_json::Value, required: &[&str]) -> ToolDeclaration {
+        tool(
+            json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false}),
+        )
+    }
+
+    /// #291: inputs that stop being required, new optional inputs, typed shapes for bare objects
+    /// and Sylvia's fact and role annotations are reviewed changes a saved campaign can take.
+    #[test]
+    fn engine_action_input_changes_are_reviewed() {
+        let before = schema(
+            json!({"target": {"type": "string"}, "target_distance": {"type": "number"},
+                   "scenes": {"type": "array", "items": {"type": "object"}}, "spot": {"type": "object"}}),
+            &["target", "target_distance"],
+        );
+        let typed = json!({"type": "object", "properties": {"x": {"type": "number"}}, "required": ["x"]});
+        let after = schema(
+            json!({"target": {"type": "string", "x-sylvia-gm-role": "choice"},
+                   "target_distance": {"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "from": "target"}},
+                   "scenes": {"type": "array", "items": typed.clone()}, "spot": typed,
+                   "route_ended": {"type": "boolean"}}),
+            &["target"],
+        );
+        assert_eq!(
+            tool_input_change(&before, &after).unwrap(),
+            ["relaxed_required_inputs", "added_optional_inputs", "typed_object_inputs"]
+        );
+        let only_guidance =
+            schema(json!({"target": {"type": "string", "x-sylvia-gm-role": "ruling"}}), &["target"]);
+        let plain = schema(json!({"target": {"type": "string"}}), &["target"]);
+        assert_eq!(tool_input_change(&plain, &only_guidance).unwrap(), ["changed_model_guidance"]);
+    }
+
+    /// A call that satisfied the old schema must satisfy the new one: a newly required input, a
+    /// new required input, a removed input, or a changed typed shape is not reviewed.
+    #[test]
+    fn changes_an_existing_call_could_fail_are_not() {
+        let base = schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target"]);
+        let newly_required =
+            schema(json!({"target": {"type": "string"}, "range": {"type": "number"}}), &["target", "range"]);
+        assert!(tool_input_change(&base, &newly_required).is_none());
+        let new_required = schema(
+            json!({"target": {"type": "string"}, "range": {"type": "number"}, "extra": {"type": "string"}}),
+            &["target", "extra"],
+        );
+        assert!(tool_input_change(&base, &new_required).is_none());
+        let removed = schema(json!({"target": {"type": "string"}}), &["target"]);
+        assert!(tool_input_change(&base, &removed).is_none());
+        let typed = schema(json!({"spot": {"type": "object", "properties": {"x": {"type": "number"}}}}), &[]);
+        let retyped =
+            schema(json!({"spot": {"type": "object", "properties": {"y": {"type": "number"}}}}), &[]);
+        assert!(tool_input_change(&typed, &retyped).is_none());
+    }
 }

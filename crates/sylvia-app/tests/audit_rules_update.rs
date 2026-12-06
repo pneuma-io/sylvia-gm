@@ -36,6 +36,7 @@ use sylvia_domain::DomainError;
 use sylvia_store::store::Faults;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult, StoreThread};
 
+mod intended;
 mod shipped;
 use shipped::SHIPPED_0_4_1;
 
@@ -255,7 +256,9 @@ async fn hotfix_rules_updates_answer_as_pythons_owner() {
                 Err(error) => failure(error),
             };
             *armed.lock().unwrap() = false;
-            if let Some(difference) = json_difference(&got, &item["outcome"]) {
+            let case = format!("{name} #{index}");
+            let expected = intended::expected("audit_rules_update", &case, &got, &item["outcome"]);
+            if let Some(difference) = json_difference(&got, &expected) {
                 failures
                     .push(format!("{name} #{index} {} {}: {difference}", step["op"], step["activation_id"]));
             }
@@ -275,6 +278,7 @@ async fn hotfix_rules_updates_answer_as_pythons_owner() {
         }
     }
     assert!(failures.is_empty(), "{} rules update steps differ:\n{}", failures.len(), failures.join("\n"));
+    intended::assert_all_met("audit_rules_update", 0);
 }
 
 // The action and choice helpers are `choice_resolution.rs`'s.

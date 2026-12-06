@@ -262,3 +262,145 @@ fn a_runtime_without_the_section_is_unchanged() {
     let outcome = mechanic.execute(&context(&json!({}), json!({"pending_id": "a", "valid": false}))).unwrap();
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
 }
+
+/// A runtime whose facts tool measures `distance` between two spots saved in state, or says why
+/// it can't.
+const FACTS_RUNTIME: &str = r"
+sylvia_gm_runtime:
+  format: 1
+  state_namespace: test.guarantees
+action_guarantees:
+  format: 1
+  facts: {tool: measure_facts, supports: [distance]}
+tools:
+  measure_facts:
+    parameters:
+      - {name: requests, type: array, items: {type: object}}
+      - {name: spots, type: object, from_state: state.spots}
+    effects:
+      - set: {field: _facts, value: []}
+      - for_each:
+          collection: requests
+          as: _request
+          do:
+            - condition: _request.from in spots and _request.to in spots
+              on_true:
+                - list_push:
+                    list: _facts
+                    value: {input: '_request[''input'']', value: 'abs(spots[_request.to] - spots[_request.from])'}
+              on_false:
+                - list_push:
+                    list: _facts
+                    value: {input: '_request[''input'']', value: null, reason: '''the scene has no map'''}
+      - publish: {fields: {facts: _facts}}
+  throw:
+    parameters:
+      - {name: thrower, type: string}
+      - {name: target, type: string}
+      - {name: target_distance, type: number, required: false}
+    effects:
+      - set: {field: state.thrown_at, value: target_distance}
+";
+
+/// The `throw` tool's schema as a package declares it: `target_distance` a measured fact.
+fn throw_schema() -> JsonMap {
+    json!({"type": "object", "additionalProperties": false, "required": ["thrower", "target", "target_distance"],
+           "properties": {
+               "thrower": {"type": "string", "x-sylvia-gm-role": "choice"},
+               "target": {"type": "string", "x-sylvia-gm-role": "choice"},
+               "target_distance": {"type": "number",
+                                   "x-sylvia-gm-fact": {"fact": "distance", "from": "thrower", "to": "target"}}}})
+    .as_object()
+    .unwrap()
+    .clone()
+}
+
+fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), MechanicFailure> {
+    let inputs =
+        [("thrower", "string", true), ("target", "string", true), ("target_distance", "number", false)];
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"c".repeat(64),
+        &declaration("throw", &inputs),
+        FACTS_RUNTIME.as_bytes(),
+    )
+    .unwrap();
+    sylvia_app::action_guarantees::measure_facts(&mechanic, &throw_schema(), &context(state, parameters))
+}
+
+/// #291: on a map the engine measures the fact; the model need not give it, and what it gives is
+/// overridden and reported.
+#[test]
+fn a_measured_fact_fills_and_overrides_the_input() {
+    let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
+    let (parameters, derived) = measured(&mapped, json!({"thrower": "bard", "target": "wolf"})).unwrap();
+    assert_eq!(parameters["target_distance"], 25);
+    assert_eq!(derived, [json!({"input": "target_distance", "value": 25})]);
+    let (parameters, derived) =
+        measured(&mapped, json!({"thrower": "bard", "target": "wolf", "target_distance": 10})).unwrap();
+    assert_eq!(parameters["target_distance"], 25);
+    assert_eq!(derived, [json!({"input": "target_distance", "value": 25, "given": 10})]);
+}
+
+/// Without a map the GM's value stands; a required fact nobody can give is refused before the
+/// call runs, naming the input and the reason.
+#[test]
+fn an_unmeasured_fact_keeps_the_gm_value_or_is_refused_by_name() {
+    let unmapped = json!({"spots": {}});
+    let (parameters, derived) =
+        measured(&unmapped, json!({"thrower": "bard", "target": "wolf", "target_distance": 20})).unwrap();
+    assert_eq!(parameters["target_distance"], 20);
+    assert!(derived.is_empty());
+    let reason = match measured(&unmapped, json!({"thrower": "bard", "target": "wolf"})) {
+        Err(MechanicFailure::Rejected(error)) => error.message().to_owned(),
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(reason, "Sylvia can't measure input 'target_distance' (the scene has no map); give it.");
+}
+
+/// The package half of the build-time check: roles, supported facts, typed objects and public
+/// exits.
+#[test]
+fn the_package_check_names_each_problem() {
+    let tools = |schema: JsonMap| vec![ToolDeclaration { input_schema: schema, ..declaration("throw", &[]) }];
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(
+            NAMESPACE,
+            &tools(throw_schema()),
+            FACTS_RUNTIME.as_bytes()
+        ),
+        Vec::<String>::new()
+    );
+    let mut wrong = throw_schema();
+    let properties = wrong["properties"].as_object_mut().unwrap();
+    properties["thrower"].as_object_mut().unwrap().remove("x-sylvia-gm-role");
+    properties["target_distance"]["x-sylvia-gm-fact"]["fact"] = json!("sight");
+    properties["target_distance"]["x-sylvia-gm-fact"]["to"] = json!("victim");
+    properties.insert("gear".into(), json!({"type": "object", "x-sylvia-gm-role": "ruling"}));
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &tools(wrong), FACTS_RUNTIME.as_bytes()),
+        [
+            "throw.thrower has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling",
+            "throw.target_distance is the fact 'sight', which the facts tool doesn't list",
+            "throw.target_distance's fact to 'victim' is not an input of throw",
+            "throw.gear is a bare object; give its shape",
+        ]
+    );
+    // An exit or boundary tool that isn't public.
+    let (state_tools, _) = (tools(throw_schema()), ());
+    assert!(sylvia_app::action_guarantees::package_problems(
+        NAMESPACE,
+        &state_tools[..0],
+        RUNTIME.as_bytes()
+    )
+    .iter()
+    .any(|problem| problem == "the cast exit complete_cast is not a public tool"));
+    assert!(sylvia_app::action_guarantees::package_problems(
+        NAMESPACE,
+        &state_tools[..0],
+        RUNTIME.as_bytes()
+    )
+    .iter()
+    .any(|problem| problem == "the boundary tool end_turn is not a public tool"));
+}
