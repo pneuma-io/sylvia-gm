@@ -180,6 +180,16 @@ leaves every fact unmeasured.
 A scene with some bodies placed and some not is handled one fact at a time. A fact that
 involves an unplaced body is a theatre-of-the-mind fact.
 
+**Measure each input exactly as the package's own check of it measures (part E2).** Some tools
+already check a GM's value against the map and refuse when it differs. For example, a created
+creature's attack refuses an `attack_distance` that isn't the gap between the two spaces, rounded
+up (`qualify_srd_created_actor_attack_geometry`), while `resolve_srd_scene_relation_node`
+measures centre to centre. If the measuring tool used a different rule from the check, "the
+measured value wins" would trip the package's own refusal. So before an input gets its
+`x-sylvia-gm-fact`, every place the package checks or reads it is surveyed. The measuring tool
+answers that fact the same way, and scenarios cover the hits and ranges a measured value
+decides.
+
 ## 5. No accept-then-fail
 
 ### 5.1 The completion dry run

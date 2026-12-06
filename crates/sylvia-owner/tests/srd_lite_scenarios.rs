@@ -1012,3 +1012,68 @@ fn a_cast_that_cannot_complete_is_refused_when_it_begins() {
     let result = play(scenario);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// A fight on a ground slab with the wolf 10 ft above it, and an Earthquake fissure fall saved
+/// against the wolf, which the package hands off when a turn ends.
+fn fissure_fight(after: Vec<J>, expect: J, id: &str) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [30.0, 0.0, 10.0], "beast")]);
+    scene["map"]["bounds"]["min"] = json!([-60, -60, -2]);
+    scene["map"]["layers"][0]["min_elevation"] = json!(-2);
+    scene["geometry"] = json!([{"id": "ground", "map_id": "field", "active": true, "movement": "blocking",
+        "visibility": "opaque", "occupies_cells": false,
+        "volume": {"kind": "box", "min": [-60.0, -60.0, -1.0], "max": [60.0, 60.0, 0.0]},
+        "metadata": {"ground": true, "plane": "material"},
+        "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}}]);
+    let mut replies = vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+        tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+    ];
+    replies.extend(after);
+    replies.push(json!({"kind": "narration", "text": "The ground gives way under the wolf."}));
+    let scenario = json!({
+        "id": id,
+        "description": "A saved Earthquake fissure drops the wolf when the bard's turn ends.",
+        "covers": [],
+        "initial_state": [
+            {"key": "entities", "value": {"neri": bard_state}},
+            {"key": "state", "value": {"has_earthquake_fissure_falls": true, "turn_effects": [
+                {"kind": "earthquake_fissure_fall", "active": true, "target": "wolf-1",
+                 "source_sha256": "17be018e35fb0282e55954f4b5ddb8fb3336e715278c1d31fd854fec8f00cd84"}]}}
+        ],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 6, "value": 4}],
+        "steps": [{"kind": "gm_turn", "message": "I hold my ground as the earth shakes.",
+                   "replies": replies, "expect": expect}]
+    });
+    play(scenario)
+}
+
+/// #291 and #731: a turn end that drops a creature into a fall (an Earthquake fissure handed off
+/// by `end_combat_turn`) lands it in the same call (`resolved_after`), so the next creature's turn
+/// starts with nothing open. Before, completing any fall in a mapped scene failed, and the dry
+/// run made the turn end itself fail; and a fall the turn end opened outlived the turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fall_the_turn_end_opens_lands_before_the_next_turn() {
+    let result = fissure_fight(
+        vec![tool("end_combat_turn", json!({})), wolf_moves_to(25.0), ends_the_fight()],
+        json!([
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [3, "result", "result", "resolved_after", 0, "tool"],
+             "equals": "complete_srd_pending_action"},
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": ["sylvia.srd-lite.bg3.entities", "wolf-1", "hp"], "equals": 7},
+            {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position"],
+             "equals": [25.0, 0.0, 0.0]}
+        ]),
+        "fissure-turn-end",
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

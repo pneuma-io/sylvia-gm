@@ -231547,6 +231547,17 @@ tools:
       - set:
           field: _scene_fall_status
           value: target_state.scene_fall.status
+      # The completion (resolve_srd_scene_fall_event) exports these for every fall; only an
+      # exploration steed loss reads them, but a mapped fall must set them too (#291).
+      - set:
+          field: _scene_fall_prone_after
+          value: target_state.conditions != null and 'prone' in target_state.conditions
+      - set:
+          field: _scene_fall_fiction_location
+          value: null
+      - set:
+          field: _scene_fall_remaining_height
+          value: null
     metadata:
       category: internal
       visible_to_player: false
