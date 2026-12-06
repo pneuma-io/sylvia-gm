@@ -85,9 +85,9 @@ impl PyValue {
         }
     }
 
-    /// `int(value or 0)`, with Python's failures as `Incidental` (and the integer-overflow
+    /// `int(value or 0)`, with Python's failures as `Malformed` (and the integer-overflow
     /// refusal for values beyond `i64`).
-    pub fn int_or_zero(&self) -> Result<i64, crate::pyobj::Incidental> {
+    pub fn int_or_zero(&self) -> Result<i64, crate::json_value::Malformed> {
         crate::pyobj::int_or_zero(&self.to_json())
     }
 

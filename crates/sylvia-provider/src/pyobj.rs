@@ -2,6 +2,7 @@
 //! Python type names and `repr()` of text. (#628 moves the rest out; the Chat Completions
 //! SDK's declared fields are in [`crate::chat_models`].)
 
+use crate::json_value::Malformed as Incidental;
 use sylvia_base::Json;
 
 /// Python truthiness of a plain JSON value. An SDK model is always truthy; callers that hold one
@@ -27,20 +28,6 @@ pub fn type_name(value: &Json) -> &'static str {
         Json::String(_) => "str",
         Json::Array(_) => "list",
         Json::Object(_) => "dict",
-    }
-}
-
-/// A Python exception raised by accident of the data's shape (`AttributeError`, `TypeError`,
-/// `KeyError`, `ValueError`), not a provider error. Callers convert it the way Python's
-/// `except Exception` around them does. The message imitates Python's where it is cheap; it is
-/// never stored or shown (the owner replaces it with a fixed sentence).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Incidental(pub String);
-
-impl Incidental {
-    /// `AttributeError: '<type>' object has no attribute '<name>'`.
-    pub fn no_attribute(value: &Json, name: &str) -> Self {
-        Self(format!("'{}' object has no attribute '{name}'", type_name(value)))
     }
 }
 
@@ -125,7 +112,7 @@ pub fn observed_count(value: Option<&Json>) -> Option<i64> {
 
 /// `repr(text)` for a `str` (`sylvia_base::pystr::repr`: Python's quote choice and escapes,
 /// non-printable characters included).
-pub fn py_repr_str(text: &str) -> String {
+fn py_repr_str(text: &str) -> String {
     sylvia_base::pystr::repr(text)
 }
 

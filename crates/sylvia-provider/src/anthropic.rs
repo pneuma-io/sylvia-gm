@@ -14,10 +14,11 @@ use crate::hooks::{utc_now_isoformat, HookContext, HookManager};
 use crate::http::{HttpRequest, HttpResponse, HttpTransport, TransportError};
 use crate::json_value::is_set;
 use crate::json_value::text_of as json_text;
+use crate::json_value::Malformed;
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::openai_compat::BuildError;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::{int_or_zero, Incidental};
+use crate::pyobj::int_or_zero;
 use crate::sdk_models::{Node, Table};
 use crate::sse::{ServerSentEvent, SseDecoder};
 use crate::types::{
@@ -51,7 +52,7 @@ fn get<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
 fn dict_get<'a>(value: &'a Json, key: &str) -> AnthropicResult<Option<&'a Json>> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
-        other => Err(Incidental::no_attribute(other, "get").into()),
+        other => Err(Malformed::no_field(other, "get").into()),
     }
 }
 
@@ -93,9 +94,9 @@ fn legacy_system(system: &[&Json]) -> AnthropicResult<String> {
             None => parts.push(String::new()),
             Some(Json::String(text)) => parts.push(text.clone()),
             Some(other) => {
-                return Err(Incidental(format!(
-                    "sequence item {index}: expected str instance, {} found",
-                    crate::pyobj::type_name(other)
+                return Err(Malformed(format!(
+                    "item {index} is a JSON {}, not text",
+                    crate::json_value::json_type(other)
                 ))
                 .into())
             }
@@ -151,7 +152,7 @@ pub fn format_request(
                     Some(Json::Array(calls)) => calls.clone(),
                     other if !is_set(other) => Vec::new(),
                     Some(other) => {
-                        return Err(Incidental(format!(
+                        return Err(Malformed(format!(
                             "{} is not a list",
                             crate::json_value::json_type(other)
                         ))
@@ -309,9 +310,9 @@ pub fn format_request(
             Some(Json::Object(headers)) => headers.clone(),
             None | Some(Json::Null) => JsonMap::new(),
             Some(other) => {
-                return Err(Incidental(format!(
-                    "'{}' object is not iterable",
-                    crate::pyobj::type_name(other)
+                return Err(Malformed(format!(
+                    "a JSON {} is not a list",
+                    crate::json_value::json_type(other)
                 ))
                 .into())
             }
@@ -471,26 +472,26 @@ fn truthy_node(node: &Node) -> bool {
 }
 
 /// `obj.name` without a default: an `AttributeError` when the attribute does not exist.
-fn required_attr<'a>(node: &Node<'a>, name: &str) -> Result<Node<'a>, Incidental> {
-    node.attr(name).ok_or_else(|| Incidental::no_attribute(node.value, name))
+fn required_attr<'a>(node: &Node<'a>, name: &str) -> Result<Node<'a>, Malformed> {
+    node.attr(name).ok_or_else(|| Malformed::no_field(node.value, name))
 }
 
 /// `_content_block_dict(block)`: a dict as itself, a model as `model_dump(mode="json",
 /// exclude_none=True)`, anything else `vars()`'s `TypeError`.
-fn content_block_dict(block: Option<&Node>) -> Result<Json, Incidental> {
+fn content_block_dict(block: Option<&Node>) -> Result<Json, Malformed> {
     match block {
         Some(block) if block.model().is_some() => Ok(block.dump()),
         Some(block) if block.value.is_object() => Ok(block.value.clone()),
-        _ => Err(Incidental("vars() argument must have __dict__ attribute".into())),
+        _ => Err(Malformed("vars() argument must have __dict__ attribute".into())),
     }
 }
 
 /// An integer count as Python holds it: an `int` or a `bool`.
-fn int_like(value: &Json) -> Option<Result<i64, Incidental>> {
+fn int_like(value: &Json) -> Option<Result<i64, Malformed>> {
     match value {
         Json::Bool(flag) => Some(Ok(i64::from(*flag))),
         Json::Number(number) if !number.is_f64() => {
-            Some(number.as_i64().ok_or_else(|| Incidental(crate::pyobj::COUNT_OVERFLOW.into())))
+            Some(number.as_i64().ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into())))
         }
         _ => None,
     }
@@ -499,41 +500,37 @@ fn int_like(value: &Json) -> Option<Result<i64, Incidental>> {
 /// Python's `a + b` on two usage values. Integers add; the pairs Python cannot add raise its
 /// `TypeError`; floats, and text or lists Python would concatenate, are refused with
 /// [`NON_INTEGER_COUNT`].
-fn py_add(a: &Json, b: &Json) -> Result<i64, Incidental> {
-    let type_name = crate::pyobj::type_name;
+fn py_add(a: &Json, b: &Json) -> Result<i64, Malformed> {
+    let type_name = crate::json_value::json_type;
     if let (Some(x), Some(y)) = (int_like(a), int_like(b)) {
-        return x?.checked_add(y?).ok_or_else(|| Incidental(crate::pyobj::COUNT_OVERFLOW.into()));
+        return x?.checked_add(y?).ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()));
     }
     let numeric = |value: &Json| matches!(value, Json::Bool(_) | Json::Number(_));
     match (a, b) {
-        _ if numeric(a) && numeric(b) => Err(Incidental(NON_INTEGER_COUNT.into())),
+        _ if numeric(a) && numeric(b) => Err(Malformed(NON_INTEGER_COUNT.into())),
         (Json::String(_), Json::String(_)) | (Json::Array(_), Json::Array(_)) => {
-            Err(Incidental(NON_INTEGER_COUNT.into()))
+            Err(Malformed(NON_INTEGER_COUNT.into()))
         }
         (Json::String(_), other) => {
-            Err(Incidental(format!("can only concatenate str (not \"{}\") to str", type_name(other))))
+            Err(Malformed(format!("text cannot be added to a JSON {}", type_name(other))))
         }
         (Json::Array(_), other) => {
-            Err(Incidental(format!("can only concatenate list (not \"{}\") to list", type_name(other))))
+            Err(Malformed(format!("a list cannot be added to a JSON {}", type_name(other))))
         }
-        _ => Err(Incidental(format!(
-            "unsupported operand type(s) for +: '{}' and '{}'",
-            type_name(a),
-            type_name(b)
-        ))),
+        _ => Err(Malformed(format!("a JSON {} cannot be added to a JSON {}", type_name(a), type_name(b)))),
     }
 }
 
-fn count_of(value: &Json) -> Result<i64, Incidental> {
-    int_like(value).unwrap_or_else(|| Err(Incidental(NON_INTEGER_COUNT.into())))
+fn count_of(value: &Json) -> Result<i64, Malformed> {
+    int_like(value).unwrap_or_else(|| Err(Malformed(NON_INTEGER_COUNT.into())))
 }
 
 /// `stop_reason not in mapping` for a value that is not a string: a list or dict is
 /// unhashable; anything else is simply absent.
-fn unhashable(value: &Json) -> Option<Incidental> {
+fn unhashable(value: &Json) -> Option<Malformed> {
     match value {
-        Json::Array(_) => Some(Incidental("unhashable type: 'list'".into())),
-        Json::Object(_) => Some(Incidental("unhashable type: 'dict'".into())),
+        Json::Array(_) => Some(Malformed("a JSON list cannot be a key".into())),
+        Json::Object(_) => Some(Malformed("a JSON object cannot be a key".into())),
         _ => None,
     }
 }
@@ -563,7 +560,7 @@ fn unsupported_stop(stop: &Json) -> ChatError {
 pub fn parse_response(raw: &Json, model_id: &str) -> ProviderResult<ProviderResponse> {
     parse_response_inner(raw, model_id).map_err(|error| match error {
         ChatError::Provider(error) => error,
-        ChatError::Incidental(Incidental(message)) => ProviderError::new(
+        ChatError::Malformed(Malformed(message)) => ProviderError::new(
             ErrorKind::InvalidResponse,
             format!("Failed to parse Anthropic response: {message}"),
         ),
@@ -582,9 +579,9 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
             Json::String(text) => text.chars().map(|_| None).collect(),
             Json::Object(map) => map.keys().map(|_| None).collect(),
             other => {
-                return Err(Incidental(format!(
-                    "'{}' object is not iterable",
-                    crate::pyobj::type_name(other)
+                return Err(Malformed(format!(
+                    "a JSON {} is not a list",
+                    crate::json_value::json_type(other)
                 ))
                 .into())
             }
@@ -664,9 +661,9 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
             match part {
                 Json::String(text) => texts.push(text.as_str()),
                 other => {
-                    return Err(Incidental(format!(
-                        "sequence item {index}: expected str instance, {} found",
-                        crate::pyobj::type_name(other)
+                    return Err(Malformed(format!(
+                        "item {index} is a JSON {}, not text",
+                        crate::json_value::json_type(other)
                     ))
                     .into())
                 }
@@ -697,15 +694,15 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
     })
 }
 
-fn text_of(value: &Json) -> Result<String, Incidental> {
+fn text_of(value: &Json) -> Result<String, Malformed> {
     match value {
         Json::String(text) => Ok(text.clone()),
-        _ => Err(Incidental(NON_STRING_TEXT.into())),
+        _ => Err(Malformed(NON_STRING_TEXT.into())),
     }
 }
 
 /// `getattr(obj, name, "") or ""` as text.
-fn text_or_empty(node: &Node, name: &str) -> Result<String, Incidental> {
+fn text_or_empty(node: &Node, name: &str) -> Result<String, Malformed> {
     let value = node.attr_or(name, &EMPTY);
     if is_set(Some(value)) {
         text_of(value)
@@ -805,19 +802,18 @@ fn parse_stream_chunk(event: &Node) -> AnthropicResult<Option<ProviderStreamChun
 }
 
 /// A block index as a dict key: integers only (differences row 42).
-fn block_index(value: &Json) -> Result<i64, Incidental> {
-    int_like(value).unwrap_or_else(|| Err(Incidental(NON_INTEGER_INDEX.into())))
+fn block_index(value: &Json) -> Result<i64, Malformed> {
+    int_like(value).unwrap_or_else(|| Err(Malformed(NON_INTEGER_INDEX.into())))
 }
 
 /// `block.get(field, "") + addition`, both text.
-fn concat(existing: Option<&Json>, addition: &Json) -> Result<String, Incidental> {
+fn concat(existing: Option<&Json>, addition: &Json) -> Result<String, Malformed> {
     match (existing.unwrap_or(&EMPTY), addition) {
         (Json::String(left), Json::String(right)) => Ok(format!("{left}{right}")),
-        (Json::String(_), other) => Err(Incidental(format!(
-            "can only concatenate str (not \"{}\") to str",
-            crate::pyobj::type_name(other)
-        ))),
-        _ => Err(Incidental(NON_STRING_TEXT.into())),
+        (Json::String(_), other) => {
+            Err(Malformed(format!("text cannot be added to a JSON {}", crate::json_value::json_type(other))))
+        }
+        _ => Err(Malformed(NON_STRING_TEXT.into())),
     }
 }
 
@@ -863,7 +859,7 @@ impl StreamContent {
                     let Some((_, block)) = self.blocks.iter_mut().find(|(existing, _)| *existing == key)
                     else {
                         // `KeyError(index)`, whose `str()` is the key.
-                        return Err(Incidental(key.to_string()).into());
+                        return Err(Malformed(key.to_string()).into());
                     };
                     let joined = concat(block.get(field), delta.attr_or(field, &EMPTY))?;
                     block.insert(field.into(), Json::String(joined));
@@ -933,7 +929,7 @@ struct StreamUsage {
 
 impl StreamUsage {
     /// Take the usage an event carries, if any.
-    fn observe(&mut self, event: &Node) -> Result<(), Incidental> {
+    fn observe(&mut self, event: &Node) -> Result<(), Malformed> {
         let kind = event.attr_or("type", &EMPTY);
         let usage = if is_str(kind, "message_start") {
             event.attr("message").and_then(|message| message.attr("usage"))
@@ -954,8 +950,8 @@ impl StreamUsage {
     }
 
     /// The response the hooks see.
-    fn response(&self) -> Result<ProviderResponse, Incidental> {
-        let overflow = || Incidental(crate::pyobj::COUNT_OVERFLOW.into());
+    fn response(&self) -> Result<ProviderResponse, Malformed> {
+        let overflow = || Malformed(crate::pyobj::COUNT_OVERFLOW.into());
         let total_input = self
             .input
             .checked_add(self.cache_read)
@@ -1040,8 +1036,8 @@ enum SdkEvent {
 }
 
 /// `AsyncStream.__stream__` for one event. Data that is not JSON raises `JSONDecodeError`.
-fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Incidental> {
-    let loads = |data: &str| sylvia_base::pyjson::loads(data).map_err(|error| Incidental(error.message));
+fn sdk_event(event: &ServerSentEvent, status: u16) -> Result<SdkEvent, Malformed> {
+    let loads = |data: &str| sylvia_base::pyjson::loads(data).map_err(|error| Malformed(error.message));
     let Some(name) = event.event.as_deref() else { return Ok(SdkEvent::Skip) };
     if name == "completion" {
         return Ok(SdkEvent::Event(loads(&event.data)?));
@@ -1122,14 +1118,14 @@ pub const CREATE_PARAMETERS: [&str; 18] = [
 
 const REQUIRED_PARAMETERS: [&str; 3] = ["max_tokens", "messages", "model"];
 
-fn not_a_mapping(value: &Json) -> Incidental {
-    Incidental(format!("'{}' object is not a mapping", crate::pyobj::type_name(value)))
+fn not_a_mapping(value: &Json) -> Malformed {
+    Malformed(format!("a JSON {} is not an object", crate::json_value::json_type(value)))
 }
 
 /// `client.messages.create(**request)`: the body in the SDK's order with `extra_body` merged
 /// over it, and the request's headers (`user_profile_id` as `anthropic-user-profile-id`, then
 /// `extra_headers`). An unknown or missing keyword is Python's `TypeError`.
-pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
+pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Malformed> {
     let mut extra_headers = None;
     let mut extra_query = None;
     let mut extra_body = None;
@@ -1144,7 +1140,7 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             "user_profile_id" => user_profile = Some(value.clone()),
             other if CREATE_PARAMETERS.contains(&other) => {}
             other => {
-                return Err(Incidental(format!(
+                return Err(Malformed(format!(
                     "AsyncMessages.create() got an unexpected keyword argument '{other}'"
                 )))
             }
@@ -1163,7 +1159,7 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             [] => String::new(),
         };
         let plural = if missing.len() == 1 { "argument" } else { "arguments" };
-        return Err(Incidental(format!(
+        return Err(Malformed(format!(
             "AsyncMessages.create() missing {} required keyword-only {plural}: {listed}",
             missing.len()
         )));
@@ -1418,8 +1414,8 @@ impl AnthropicProvider {
     /// `_credential_request_options(headers)`: whether the request omits `X-Api-Key` (OpenCode
     /// authenticates with a bearer token; a connection without a key sends none), which needs
     /// the request's `extra_headers` as a mapping.
-    fn credential_options(&self, extra_headers: Option<&Json>) -> Result<bool, Incidental> {
-        let opencode = self.opencode.clone().map_err(Incidental)?;
+    fn credential_options(&self, extra_headers: Option<&Json>) -> Result<bool, Malformed> {
+        let opencode = self.opencode.clone().map_err(Malformed)?;
         let omit = opencode
             || (self.api_key.is_empty()
                 && !self.default_headers.iter().any(|(name, _)| name.to_lowercase() == "x-api-key"));
@@ -1440,7 +1436,7 @@ impl AnthropicProvider {
         &self,
         extra_headers: Option<&Json>,
         omit_api_key: bool,
-    ) -> Result<Vec<(String, String)>, Incidental> {
+    ) -> Result<Vec<(String, String)>, Malformed> {
         let text = |value: &str| Some(Json::String(value.to_owned()));
         let mut merged: Vec<(String, Option<Json>)> = Vec::new();
         set_header(&mut merged, "Accept", text("application/json"));
@@ -1483,25 +1479,25 @@ impl AnthropicProvider {
             && !omitted("X-Api-Key")
             && !omitted("Authorization")
         {
-            return Err(Incidental(NO_AUTHENTICATION.into()));
+            return Err(Malformed(NO_AUTHENTICATION.into()));
         }
         headers
             .into_iter()
             .map(|(name, value)| match value {
                 Json::String(value) => Ok((name, value)),
-                other => Err(Incidental(format!(
-                    "Header value must be str or bytes, not {}",
-                    crate::pyobj::type_name(&other)
+                other => Err(Malformed(format!(
+                    "a header value is a JSON {}, not text",
+                    crate::json_value::json_type(&other)
                 ))),
             })
             .collect()
     }
 
-    fn http_request(&self, request_json: &JsonMap, omit_api_key: bool) -> Result<HttpRequest, Incidental> {
+    fn http_request(&self, request_json: &JsonMap, omit_api_key: bool) -> Result<HttpRequest, Malformed> {
         let sdk = sdk_request(request_json)?;
         if sdk.extra_query.as_ref().is_some_and(|query| !query.is_null()) {
             // Sylvia never passes one; the SDK would merge it into the URL.
-            return Err(Incidental("extra_query is not supported by the Rust provider".into()));
+            return Err(Malformed("extra_query is not supported by the Rust provider".into()));
         }
         Ok(HttpRequest {
             method: "POST".into(),
@@ -1532,8 +1528,8 @@ impl AnthropicProvider {
     /// One attempt of `generate`'s `_call`.
     async fn call_once(&self, request_json: &JsonMap, timeout: f64) -> Result<ProviderResponse, CallFailure> {
         let omit =
-            self.credential_options(request_json.get("extra_headers")).map_err(CallFailure::Incidental)?;
-        let http = self.http_request(request_json, omit).map_err(CallFailure::Incidental)?;
+            self.credential_options(request_json.get("extra_headers")).map_err(CallFailure::Malformed)?;
+        let http = self.http_request(request_json, omit).map_err(CallFailure::Malformed)?;
         let wait = Duration::from_secs_f64(timeout.max(0.0));
         let outcome = tokio::time::timeout(wait, async {
             let mut response = self.transport.send(http).await.map_err(CallFailure::from_transport)?;
@@ -1547,7 +1543,7 @@ impl AnthropicProvider {
                     &self.retry_config.retryable_statuses,
                 )));
             }
-            crate::openai_compat::sdk_completion_data(&response, &body).map_err(CallFailure::Incidental)
+            crate::openai_compat::sdk_completion_data(&response, &body).map_err(CallFailure::Malformed)
         })
         .await;
         let data = match outcome {
@@ -1570,12 +1566,12 @@ impl AnthropicProvider {
         self.hooks.fire_on_request(&context).await;
         let started = Instant::now();
         // Failures that are not provider errors stop the retry loop and escape after it.
-        let escaped_failure: Mutex<Option<Incidental>> = Mutex::new(None);
+        let escaped_failure: Mutex<Option<Malformed>> = Mutex::new(None);
         let outcome = crate::retry::retry_with_backoff(&self.retry_config, || async {
             match self.call_once(&request_json, request.timeout).await {
                 Ok(response) => Ok(response),
                 Err(CallFailure::Provider(error)) => Err(error),
-                Err(CallFailure::Incidental(incidental)) => {
+                Err(CallFailure::Malformed(incidental)) => {
                     let message = incidental.0.clone();
                     *escaped_failure.lock().expect("escape lock") = Some(incidental);
                     Err(ProviderError::new(ErrorKind::Internal, message))
@@ -1615,14 +1611,14 @@ impl AnthropicProvider {
 fn escaped(error: ChatError) -> ProviderError {
     match error {
         ChatError::Provider(error) => error,
-        ChatError::Incidental(Incidental(message)) => ProviderError::new(ErrorKind::Internal, message),
+        ChatError::Malformed(Malformed(message)) => ProviderError::new(ErrorKind::Internal, message),
     }
 }
 
 /// A failed attempt inside `generate`.
 enum CallFailure {
     Provider(ProviderError),
-    Incidental(Incidental),
+    Malformed(Malformed),
 }
 
 impl CallFailure {
@@ -1748,11 +1744,11 @@ impl<'a> StreamRun<'a> {
         let omit = self
             .provider
             .credential_options(request_json.get("extra_headers"))
-            .map_err(|Incidental(message)| ProviderError::new(ErrorKind::Internal, message))?;
+            .map_err(|Malformed(message)| ProviderError::new(ErrorKind::Internal, message))?;
         self.started = Instant::now();
         let http = match self.provider.http_request(&request_json, omit) {
             Ok(http) => http,
-            Err(Incidental(message)) => {
+            Err(Malformed(message)) => {
                 self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await;
                 return Err(self.failure.take().expect("failure"));
             }
@@ -1806,7 +1802,7 @@ impl<'a> StreamRun<'a> {
             self.phase = Phase::Finished;
             let response = match self.usage.response() {
                 Ok(response) => response,
-                Err(Incidental(message)) => {
+                Err(Malformed(message)) => {
                     self.failure = Some(ProviderError::new(ErrorKind::Internal, message));
                     return;
                 }
@@ -1843,7 +1839,7 @@ impl<'a> StreamRun<'a> {
         };
         match decoded {
             Ok(events) => self.events.extend(events),
-            Err(Incidental(message)) => {
+            Err(Malformed(message)) => {
                 self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await
             }
         }
@@ -1863,7 +1859,7 @@ impl<'a> StreamRun<'a> {
                 self.fail(error).await;
                 return;
             }
-            Err(Incidental(message)) => {
+            Err(Malformed(message)) => {
                 self.fail_generic(ProviderError::new(ErrorKind::Internal, message)).await;
                 return;
             }

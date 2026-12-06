@@ -1,6 +1,8 @@
 //! The Claude Code provider's request side and rules against the frozen `provider/_claude.py`
 //! (`tests/vectors/generate_claude_vectors.py`). Lane 5.
 
+mod py_literal;
+
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -88,9 +90,14 @@ fn check_prepare(case: &Json, now: &str, workspace: &Path, native: bool) {
             assert_eq!(error.kind.class_name(), expected[0].as_str().unwrap(), "{name}");
             assert_eq!(error.message, expected[1].as_str().unwrap(), "{name}");
         }
-        (Err(ChatError::Incidental(error)), Some(expected)) => {
+        (Err(ChatError::Malformed(error)), Some(expected)) => {
             assert_ne!(expected[0], "InvalidResponseError", "{name}");
-            assert_eq!(error.0, expected[1].as_str().unwrap(), "{name}");
+            // Differences row VPR9 (#628): Sylvia's fault text in place of Python's exception.
+            assert!(
+                py_literal::fault_matches(&error.0, expected[1].as_str().unwrap()),
+                "{name}: {}",
+                error.0
+            );
         }
         (ours, theirs) => panic!("{name}: Rust {ours:?}, Python {theirs:?}"),
     }
@@ -160,7 +167,12 @@ fn still_waiting_matches_python() {
                 assert_eq!(mismatch.reason, case["mismatch"].as_str().unwrap(), "{}", case["events"])
             }
             (Err(ContinuationError::Raw(text)), case) if case.get("raw").is_some() => {
-                assert_eq!(text, case["raw"][1].as_str().unwrap(), "{}", case["events"])
+                // Differences row VPR9 (#628).
+                assert!(
+                    py_literal::fault_matches(&text, case["raw"][1].as_str().unwrap()),
+                    "{}: {text}",
+                    case["events"]
+                )
             }
             (ours, case) => panic!("{}: Rust {ours:?}, Python {case}", case["events"]),
         }

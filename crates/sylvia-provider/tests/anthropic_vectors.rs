@@ -272,7 +272,12 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
             // Differences row VPR4 (#628): an error body is shown as JSON, not Python's `str()`.
             let recorded = expected["message"].as_str().unwrap();
             if error.message != recorded {
-                assert_eq!(error.message, py_literal::as_sylvia_text(recorded), "error text for {name}");
+                assert!(
+                    error.message == py_literal::as_sylvia_text(recorded)
+                        || py_literal::fault_matches(&error.message, recorded),
+                    "error text for {name}: {}",
+                    error.message
+                );
             }
             assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "retry_after for {name}");
         }
@@ -326,7 +331,12 @@ fn format_request_matches_python() {
                 let recorded = expected["message"].as_str().unwrap();
                 if error.message != recorded {
                     // Differences row VPR4 (#628): a value in a message is shown as JSON.
-                    assert_eq!(error.message, py_literal::as_sylvia_text(recorded), "{name}");
+                    assert!(
+                        error.message == py_literal::as_sylvia_text(recorded)
+                            || py_literal::fault_matches(&error.message, recorded),
+                        "{name}: {}",
+                        error.message
+                    );
                 }
             }
             (ours, theirs) => panic!("{name}: Rust {ours:?}, Python {theirs:?}"),

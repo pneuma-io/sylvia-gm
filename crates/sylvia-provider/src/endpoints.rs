@@ -64,7 +64,7 @@ impl Endpoint {
         if !port.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(UrlError(format!(
                 "Port could not be cast to integer value as {}",
-                crate::pyobj::py_repr_str(port)
+                sylvia_base::pystr::repr(port)
             )));
         }
         let digits = port.trim_start_matches('0');

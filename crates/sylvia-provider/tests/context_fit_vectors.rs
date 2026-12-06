@@ -7,6 +7,8 @@
 //! compare the measurement or refusal, every call the fake received and every capability call.
 
 use futures_util::StreamExt;
+mod py_literal;
+
 use serde_json::{json, Value as J};
 use std::sync::{Arc, Mutex};
 use sylvia_base::JsonMap;
@@ -421,7 +423,12 @@ async fn token_estimates_match_python() {
             Ok(()) => json!({"ok": true}),
             Err(message) => json!({"error": {"class": "TypeError", "message": message}}),
         };
-        assert_eq!(actual, *expected, "{item}");
+        // Differences row VPR9 (#628): Sylvia's fault text in place of Python's exception.
+        let same_fault = || {
+            let (ours, python) = (actual["error"]["message"].as_str(), expected["error"]["message"].as_str());
+            ours.zip(python).is_some_and(|(ours, python)| py_literal::fault_matches(ours, python))
+        };
+        assert!(actual == *expected || same_fault(), "{item}: {actual}");
     }
     let models: Vec<Option<ModelInfo>> = estimate["models"]
         .as_array()

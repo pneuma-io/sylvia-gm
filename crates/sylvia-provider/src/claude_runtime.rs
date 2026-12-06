@@ -322,7 +322,7 @@ pub fn parse_authentication_status(run: Result<Captured, RunError>) -> Result<Js
     if let Some(value @ (Json::Array(_) | Json::Object(_))) = raw.get("authMethod") {
         return Err(ProviderError::new(
             ErrorKind::Internal,
-            format!("unhashable type: '{}'", crate::pyobj::type_name(value)),
+            format!("a JSON {} cannot be a key", crate::json_value::json_type(value)),
         ));
     }
     let method = raw.get("authMethod").and_then(Json::as_str).filter(|method| AUTH_METHODS.contains(method));
