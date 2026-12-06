@@ -588,6 +588,13 @@ pub fn package_problems(
                         }
                         Some(_) => {}
                     }
+                    if let Some(aggregate) = fact.get("aggregate").filter(|value| !value.is_null()) {
+                        if !matches!(aggregate.as_str(), Some("max" | "min" | "all" | "any" | "filter")) {
+                            problems.push(format!(
+                                "{label}'s fact aggregate {aggregate} isn't max, min, all, any or filter"
+                            ));
+                        }
+                    }
                     for side in ["from", "to"] {
                         // A side names one input, or several of which a call gives one.
                         let named: Vec<&str> = match fact.get(side) {

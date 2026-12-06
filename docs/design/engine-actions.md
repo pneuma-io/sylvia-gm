@@ -350,8 +350,9 @@ the package record, which the engine never sees. It fails a package whose Rulese
 `action_guarantees` when:
 1. a model-visible input of a public tool has no role (`x-sylvia-gm-fact`, or `x-sylvia-gm-role`
    `choice` or `ruling`). The inventory is generated from these annotations.
-2. a fact input names a fact the measuring tool doesn't list in `supports`, or a `from`/`to` that
-   isn't an input of the same tool.
+2. a fact input names a fact the measuring tool doesn't list in `supports`, a `from`/`to` that
+   isn't an input of the same tool, or an `aggregate` other than `max`, `min`, `all`, `any` or
+   `filter` (PR 3j).
 3. an exit tool of a pending kind isn't a public tool.
 4. a model-visible input is a bare `{"type": "object"}` or an array of them.
 

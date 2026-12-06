@@ -529,6 +529,13 @@ fn a_side_naming_several_inputs_uses_the_one_the_call_gives() {
         ),
         Vec::<String>::new()
     );
+    // An aggregate the facts tool doesn't know.
+    let mut odd = listed_schema();
+    odd["properties"]["target_distance"]["x-sylvia-gm-fact"]["aggregate"] = json!("sum");
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &tools(odd), FACTS_RUNTIME.as_bytes()),
+        ["throw.target_distance's fact aggregate \"sum\" isn't max, min, all, any or filter"]
+    );
     let mut wrong = listed_schema();
     wrong["properties"]["target_distance"]["x-sylvia-gm-fact"]["to"] = json!(["target", "victim"]);
     assert_eq!(
