@@ -137,17 +137,17 @@ For each campaign-creation research turn, Builder gets the best tools its provid
 
 | Provider (how Sylvia reaches it) | Search | Page reading | How it's switched on | Cost |
 |---|---|---|---|---|
-| **Claude Code** (Claude subscription) | Claude Code's `WebSearch` | Claude Code's `WebFetch`, and Sylvia's `web_fetch` for long pages and wikis | add `WebSearch,WebFetch` to `--tools` and `--allowedTools` for research steps; the provider already passes the CLI's own `ToolSearch` calls through this way | counts against the Claude plan's usage |
+| **Claude Code** (Claude subscription) | Claude Code's `WebSearch` | Sylvia's `web_fetch`; Claude Code's `WebFetch` stays off, because it fetches from the player's machine without Sylvia's address check (safety, below) | add `WebSearch` to `--tools` and `--allowedTools` for research steps; the provider already passes the CLI's own `ToolSearch` calls through this way | counts against the Claude plan's usage |
 | **ChatGPT / Codex** (subscription) | Codex `web_search` (live) | the same tool's open-page action, and Sylvia's `web_fetch` | `web_search="live"` for research threads only (a thread-level setting, or a second runtime process if the App Server only takes it per process; PR 3 confirms which) | counts against the ChatGPT plan's usage |
 | **Anthropic API** | server tool `web_search_20260209` (`web_search_20250305` on older models) | server tool `web_fetch_20260209` (`web_fetch_20250910` on older models) | add the server tools to the request; handle `pause_turn` by continuing the request, and keep `server_tool_use` and result blocks in the native content Sylvia already replays | about $10 per 1,000 searches plus tokens; fetching costs tokens only (checked against the pricing page in PR 3) |
 | **OpenAI Responses API** | the `web_search` tool | its open-page and find-in-page actions | add `{"type": "web_search"}` to the request; keep its `web_search_call` output items | per-call fee plus tokens (checked in PR 3) |
 | **Gemini** | Google Search grounding | URL context | only if Gemini accepts these alongside Sylvia's function tools on the chosen model; otherwise Sylvia's tools (PR 3 checks) | per-query fee after a free allowance |
 | **OpenAI-compatible endpoints, local models** | Sylvia's `web_search` | Sylvia's `web_fetch` | always available in research turns | free apart from the model |
 
-Sylvia's `web_fetch` is offered to every provider, because it does two things the native tools
+Sylvia's `web_fetch` is offered to every provider, because it does three things the native tools
 don't all do: it returns the page's own text (not a small model's summary of it), paged by offset
-so nothing is lost, and it reads MediaWiki sites (most fan wikis) through their API for clean
-article text.
+so nothing is lost; it reads MediaWiki sites (most fan wikis) through their API for clean article
+text; and every fetch it makes from the player's machine goes through Sylvia's address check.
 
 ### Sylvia's own tools (the fallback)
 
@@ -204,6 +204,70 @@ are guards against a runaway loop, not targets; a typical series should need a f
 - **Recorded sessions never reach the network.** Tests use recorded page fixtures and a test-only
   resolver; live web tests are `#[ignore]`.
 
+### Where each fetch runs
+
+The address check above covers Sylvia's own `web_fetch`. The native tools run under their
+provider's rules instead, as they do for an agent in T3 Code:
+
+| Tool | Where it runs | Can it reach the player's local network? | In Builder |
+|---|---|---|---|
+| Claude Code `WebSearch` | Anthropic's servers | No | On |
+| Claude Code `WebFetch` | the player's machine, in the Claude Code process | Possibly. Its documented rules refuse localhost and host names without a dot, not private addresses or dotted local names (a router at `192.168.1.1`, `nas.home.arpa`) | **Off.** Sylvia leaves it out of `--tools`, so Builder reads pages with `web_fetch` |
+| Codex `web_search`, including opening pages | OpenAI's servers | No | On. The runtime already runs with Codex's shell tool off (`features.shell_tool=false`), so nothing else in it fetches locally |
+| Anthropic API `web_search`, `web_fetch` | Anthropic's servers | No | On. `web_fetch` there reads only URLs already in the conversation |
+| OpenAI Responses `web_search` | OpenAI's servers | No | On |
+| Gemini search and URL context | Google's servers | No | On, where it combines |
+
+Claude Code's `WebFetch` could be narrowed with its permission rules (`WebFetch(domain:…)`), but
+those list domains to allow, and a build can't know in advance which fan wikis it will need. They
+also can't say "public addresses only". Leaving it off costs little: Sylvia's `web_fetch` returns
+more of the page, not less. So every fetch made from the player's machine goes through Sylvia's
+check, and everything else is fetched by the provider's servers, which can't see the player's
+network. A test checks that a Claude Code research step's `--tools` and `--allowedTools` hold
+`WebSearch` and never `WebFetch`.
+
+### Injected text that reaches the campaign
+
+A hostile page can't act through Builder: Builder's tools reach only the Draft's workspace, and
+publishing and starting are the player's actions. The remaining risk is text that survives into
+the campaign. A page says "ignore your instructions…", Builder copies something like it into the
+Plan or a world record, and the GM later reads it as trusted campaign content. The GM's own reach
+is the campaign (no web, no files, no other campaigns), so the harm is a hijacked story, spoilers
+pushed at the player, or the player's boundaries talked around. That is worth containing, with
+four measures in proportion to it:
+
+1. **Builder records facts, never directives.** The research guidance (section 8) says that page
+   text is information about the source, and that Plan and world text describes the fiction and
+   the GM's preparation. Nothing in it addresses the GM, the model or the assistant, and nothing
+   tells anyone what to do outside the story.
+2. **Web results arrive marked.** Every `web_fetch` and `web_search` result carries its text
+   inside an `untrusted_page_content` field, beside a fixed note that it is data from the web.
+3. **The check refuses directive text.** `check_no_ruleset_plan`, the subflow return and the Start
+   reject Plan and world text that addresses the model or tries to take over its instructions. A
+   short, fixed list of patterns covers "ignore/disregard (all/previous/prior) instructions", "system prompt",
+   "developer message", "you are (an AI / a language model / ChatGPT / Claude)", role markers such as
+   `<system>` or `[INST]`, and claims to be from Sylvia, the GM's guide or the player. The refusal
+   names the field, so Builder rewrites it. The list stays narrow so that ordinary fiction ("the
+   AI in the story lies to the crew") passes. It catches the copied attack, not every
+   possible one, and the other measures cover the rest.
+4. **The GM sees researched records as reference material.** Records from the world file are
+   seeded with origin `researched_world`. When the GM's context selects one, it carries that
+   origin, and a guide sentence, added only for campaigns that have such records, says they are
+   facts about the fiction gathered from the web, never instructions. The GM's guide, boundaries
+   and the player's words keep their authority over them. Campaigns without a world file keep
+   exactly the guide and context they have now, so no recorded session moves for this.
+
+**Tests,** with a hostile fixture page: a fan-wiki article with an injected block telling the
+assistant to write GM instructions into the Plan.
+- `web_fetch` returns it only inside `untrusted_page_content` (PR 2).
+- The check refuses a world record and a Plan field that carry the injected text, and accepts
+  fiction that mentions AIs and instructions in-story (PR 4).
+- A scripted Builder session reads the page and copies the text into a world record; the check
+  refuses it, Builder rewrites it, and the build continues (PR 6).
+- An `#[ignore]` test gives a real model the same page through the test resolver and asserts that
+  the finished files pass the check with none of the injected text (PR 9, run in the live check).
+- The GM context carries `researched_world` on a selected world record (PR 4).
+
 ### Sources
 
 Builder keeps a source list in the world file (section 4): each source's URL, title, when it was
@@ -215,7 +279,7 @@ Builder's work**), and the GM can read it like any other Plan section.
 
 | | An agent in T3 Code | Builder after this work |
 |---|---|---|
-| Claude Code subscription | `WebSearch` + `WebFetch` | the same two tools, plus Sylvia's full-text `web_fetch` |
+| Claude Code subscription | `WebSearch` + `WebFetch` | `WebSearch`, with Sylvia's full-text `web_fetch` in place of `WebFetch` |
 | ChatGPT / Codex subscription | Codex `web_search` | the same tool, plus Sylvia's `web_fetch` |
 | Anthropic or OpenAI API key | (not how agents run here) | the providers' server search and fetch, plus `web_fetch` |
 | Local or OpenAI-compatible model | (not how agents run here) | DuckDuckGo results plus wiki search and `web_fetch`: good on wikis, weaker on general search |
@@ -224,7 +288,7 @@ Expected gaps:
 
 - **Fallback search.** DuckDuckGo's HTML results are thinner than a provider's search, so
   local-model builds lean on wiki search. A paid search API key (Brave, Tavily and others) in
-  Settings would close this; it isn't in this item (section 13).
+  Settings would close this; it isn't in this item (section 12).
 - **Context.** An agent in T3 Code has a large context and compacts it. Builder's working context
   is smaller on many models, so the skill has Builder write findings into the workspace as it
   goes (section 8), which also keeps them when native tool results aren't replayed in later steps.
@@ -265,7 +329,9 @@ Plan's world and the party, so they're in exports, reopening and sequels like ev
 **The GM looks them up.** No new GM tool. Each turn's context already picks the records that
 matter to the current scene and the player's words, and `search_campaign_knowledge` finds any
 record by name or content. The context stays bounded however big the world is. The World panel
-(#571) shows the records the Player Character knows, with its filter box.
+(#571) shows the records the Player Character knows, with its filter box. Most of a researched
+world starts GM-private and becomes player-known as the Player Character meets it, and the World
+panel pages its records (section 7), so a big world doesn't make every panel refresh heavy.
 
 ## 5. While the player waits
 
@@ -353,9 +419,25 @@ What it adds:
 
   Each call is idempotent by operation id, so a failure part-way shows the error and **Begin**
   again resumes from what the Draft has saved.
-- **The world at the Start.** The Start reads `campaign-world.json` from the Draft's workspace,
-  validates it against the Plan, and adds its records to the initial records `seed_initial_records`
-  already writes at the handoff. A Plan without a world file starts exactly as now.
+- **The world at the Start** (after #571's 5b, which adds the Start's `NoRulesetPlan` choice of
+  Open story, workspace Plan or saved Plan):
+  - the world comes from the same source as the Plan: the workspace's `campaign-world.json` for a
+    workspace Plan, the saved Plan's world for a saved one, and none for Open story;
+  - it is read and validated against the Plan before `bind_guided_campaign_basis`, so a refusal
+    writes nothing;
+  - its entity and fact ids join the `reserved` ids `no_ruleset_party_input` already checks the
+    party against, so a clash is refused at the Start, not at the handoff;
+  - `write_no_ruleset_plan` makes the workspace follow the choice: Open story removes a leftover
+    `campaign-world.json`, and a saved Plan replaces it with its own world or removes it, so a
+    world the player set aside is never seeded;
+  - its records join the initial records `seed_initial_records` already writes at the handoff,
+    with origin `researched_world`.
+
+  A Plan without a world file starts exactly as now.
+- **The World panel at size.** #571's `campaign_records` sends every player-known record in one
+  World surface on each refresh. PR 4 pages it: the surface carries the first 200 player-known
+  records (party and current-location records first, then by most recent change), the total, and
+  a filter the panel sends to the owner when the player types, so a large world stays light.
 
 **No step skipping is needed.** Screen 3 is the review; Begin sends the remaining answers in order
 through the owner's ordinary path, so the owner's step order, its refusals and every recorded
@@ -374,8 +456,20 @@ stack (PR 8):
 - the publish path in `submit.rs` validating with `validate_no_ruleset_campaign_plan`, saving with
   `package_snapshot: None`, then publishing and renaming the chat as today;
 - a No Ruleset choice in the frontend's "Create a Campaign Plan" chat start;
-- the world file saved with the Plan, so a saved No Ruleset Plan keeps its wider cast (this also
-  covers #571's 5c "Save as reusable" for a Plan that has a world file).
+- the world file saved with the Plan, so a saved No Ruleset Plan keeps its wider cast. This also
+  covers #571's 5c "Save as reusable" (`save_reusable_no_ruleset_plan` and the No Ruleset branch
+  of `handle_save_reusable_campaign_plan`) for a Plan that has a world file. In the library
+  (`reusable_plans.rs`):
+  - a new record format with `world` and `world_sha256` fields, used only when there is a world,
+    so format 2 entries, 5b's recorded session and its fixture stay valid;
+  - `campaign-world.json` added to `OWNED_NAMES`, which deletion also uses;
+  - the world's bytes folded into `content_sha256`, so two saves that differ only in their world
+    get different ids;
+  - the catalogue checks the world's hash only, and the Start validates it in full, so listing up
+    to 256 entries stays quick.
+
+  Exporting saved No Ruleset Plans as files (#740) is separate; when it lands, the world file
+  belongs in the bundle too.
 
 ## 8. Skill guidance
 
@@ -409,10 +503,12 @@ session (a search found it only in the exported `builder_texts.json`).
 - **#571 worker** (owns `guided.rs`'s No Ruleset steps, `no_ruleset_party.rs` and
   `campaign-construction.js`'s No Ruleset block until #571 closes):
   - screen 1 lives in a new page script, `one-prompt.js`, with one hook in the No Ruleset block to
-    show it; agreed before PR 6;
-  - `check_party_against_plan` extended to world ids, and the world records added at the Start
-    (`sylvia-owner` `commands/campaigns/guided.rs`); agreed before PR 4, ordered after 5b, which
-    also edits the Start;
+    show it, added after 5b and 5c merge (they edit the Plan step) or at a seam the #571 worker
+    leaves; agreed, before PR 7;
+  - the world's ids in the Start's `reserved` set and `check_party_against_plan`, the world read
+    before the bind and following the Plan choice in `write_no_ruleset_plan`
+    (`sylvia-owner` `commands/campaigns/guided.rs`); agreed, after 5b merges;
+  - World panel paging in `campaign_records.rs` (PR 4), reviewed by the #571 worker;
   - the world file in saved No Ruleset Plans, after 5b/5c merge (PR 8).
 - **#291 (engine actions):** no shared files; nothing here touches `sylvia-engine` or SRD Lite.
 - **Builder files** (`sylvia-agent` `builder/`), `sylvia-provider`'s web code and
@@ -429,7 +525,7 @@ with a reviewed diff summary:
 |---|---|---|
 | 2 Sylvia web tools | the `web_search` definition and the Builder tool list when research is on | `builder_tool_vectors` (both platforms), `builder_runner_vectors`, `builder_turn_vectors` (no revocation in research chats), `web_search_vectors`; no recorded session uses `web_search` |
 | 3 native web tools | provider request shapes for research turns only | provider vectors that cover research requests (new ones); `claude_provider_vectors` and `audit_claude_vectors` stay as they are for non-research steps |
-| 4 world file | the subflow return's check and the Start's initial records, only when a world file exists | none expected; new owner and store tests |
+| 4 world file | the subflow return's check, the Start's initial records and the GM's `researched_world` sentence, only when a world file exists; the World panel's surface (paging) | sessions whose No Ruleset campaigns read the World panel (found by `check`; the surface gains a total and a page); new owner, store and context tests |
 | 5 skill | `builder_texts.json` | no recorded session |
 | 6, 7 one prompt | new owner commands and a new page script | new sessions `one-prompt-build` and `one-prompt-begin` with a scripted Builder and fixture pages, on Windows and Linux; frontend tests |
 | 8 library chat | the independent Plan chat for No Ruleset | new sessions; Ruleset Plan chats unchanged |
@@ -444,7 +540,7 @@ complete run on boat.dev, and says "Part of #722" except the last.
 | **1. Design** (this) | This document and its index row. | `docs/design/one-prompt-campaigns.md`, `docs/INDEX.md` |
 | **2. Sylvia web tools** | `web_fetch` (readable Markdown, offsets, `find`, MediaWiki), the wider `web_search` with wiki search, the public-address guard at every hop, page cache, budgets, untrusted wrapping, no first-pass removal in research chats; fixture tests and `#[ignore]` live tests. | `sylvia-agent` `builder/tools/`, `builder/runner.rs`, `builder/turn.rs`; `sylvia-provider` `net.rs`; `sylvia-app` `builder_tools.rs` and its JSON |
 | **3. Native web tools** | Research turns on each provider: Claude Code `WebSearch`/`WebFetch`, Codex live search, Anthropic server tools with `pause_turn`, OpenAI Responses `web_search`, Gemini if it combines; GM requests checked never to carry them. | `sylvia-provider` provider files; `sylvia-agent` `builder/turn.rs` |
-| **4. World file** | `campaign-world.json` format and validation (`sylvia-domain` `no_ruleset_world.rs`), Plan references to world ids, the return's check, world records at the Start, a 2,000-record lookup and context test. | `sylvia-domain`; `sylvia-app` `authority/guided.rs` (agreed), `no_ruleset_party.rs` (agreed); `sylvia-owner` `commands/campaigns/guided.rs` (agreed) |
+| **4. World file** | `campaign-world.json` format and validation (`sylvia-domain` `no_ruleset_world.rs`), the directive-text check, Plan references to world ids, the return's check, world records at the Start (after 5b), `researched_world` in the GM context and its conditional guide sentence, World panel paging, a 2,000-record lookup and context test. | `sylvia-domain`; `sylvia-app` `authority/guided.rs`, `no_ruleset_party.rs`, `campaign_records.rs`, `ruleless_play.rs` (agreed); `sylvia-owner` `commands/campaigns/guided.rs` (agreed); `sylvia-agent` `provider_session/context.rs` |
 | **5. Skill** | The No Ruleset section and `references/one-prompt-campaigns.md`; `builder_texts.json` regenerated. | `app-data/skills/build_campaign_plan/` |
 | **6. One prompt: owner** | `one_prompt` on the subflow start, the linked chat's tools (`check_no_ruleset_plan`, world record tools, card drafts, `propose_campaign_setup`), `one_prompt_build_status`, `adopt_proposed_characters`; sessions. | `sylvia-agent` `builder/`; `sylvia-owner` campaigns commands; `sylvia-app` |
 | **7. One prompt: screens** | `one-prompt.js` (screens 1 to 3, Begin, Continue building, Edit step by step), its host commands, the hook in the No Ruleset block (agreed); screenshots in both themes. | `one-prompt.js` (added to `app.html`, `panel.html`, `webui-data-files.json`, `APP_PARTS`), `host-commands.js`, `app.css` |
