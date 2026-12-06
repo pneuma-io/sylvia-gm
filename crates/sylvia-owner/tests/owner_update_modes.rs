@@ -53,16 +53,24 @@ fn either_mode_with_an_extra_argument_exits_2_silently() {
     let _ = std::fs::remove_dir_all(&place);
 }
 
+/// The helper launched with no request refuses without starting the owner or opening a
+/// database: a build with no trusted key at the trust check (`trust_not_configured`), a build
+/// that trusts the release key (#615) at the request it was not given (`invalid_helper_request`).
 #[test]
-fn the_unconfigured_helper_refuses_without_owner_or_database() {
+fn the_helper_without_a_request_refuses_without_owner_or_database() {
     let place = folder("helper");
     let output = owner(&["--desktop-update-helper"], &place);
     assert_eq!(output.status.code(), Some(2));
     assert!(output.stderr.is_empty());
     let newline = if cfg!(windows) { "\r\n" } else { "\n" };
+    let code = if sylvia_owner::desktop_update::service::public_keys().is_empty() {
+        "trust_not_configured"
+    } else {
+        "invalid_helper_request"
+    };
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
-        format!("{{\"type\":\"error\",\"code\":\"trust_not_configured\"}}{newline}")
+        format!("{{\"type\":\"error\",\"code\":\"{code}\"}}{newline}")
     );
     assert_eq!(std::fs::read_dir(&place).unwrap().count(), 0);
     let _ = std::fs::remove_dir_all(&place);

@@ -4,11 +4,11 @@
 //! The writes (`save_provider_settings` and the `set_*` operations) come with C4, and
 //! discovery and validation with the HTTP client.
 
+use super::data::from_json;
 use super::env::Environment;
 use super::loader::{load_config, provider_credentials};
 use super::presets::{preset, presets};
 use super::protection::{Seal, UNAVAILABLE_MESSAGE};
-use super::pyvalue::from_json;
 use super::user_settings::read_user_settings;
 use super::{ConfigFailure, Data};
 use crate::context_capacity::{

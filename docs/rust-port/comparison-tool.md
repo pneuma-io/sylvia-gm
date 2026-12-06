@@ -234,7 +234,9 @@ players, package authors or the model can see on purpose, and only like this:
 1. **Record from the Rust owner** on each platform the session is recorded for, from the pull
    request's commit:
    `sylvia-compare record --session <session file> --out <folder> --owner target/debug/sylvia-gm-owner --owner-version <this build's version>`
-   (the host, or the `fixed-ids` owner, for the sessions `check.sh` runs that way). With
+   (the host, or the test owner `target/fixed-ids/debug/sylvia-gm-owner`, built with
+   `--features fixed-ids,session-updates`, for the sessions `check.sh` runs that way: those that
+   set `SYLVIA_GM_FIXED_IDS` or `SYLVIA_GM_SESSION_UPDATES`). With
    `--owner-version`, the owner is sent its own version as `${owner_version}`, and `record`
    maps the version it reports back to 0.4.1 under the same keys `check` maps, so the new
    recording is checked like the old one.

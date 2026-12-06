@@ -1,6 +1,7 @@
 {
  "name": "desktop-update",
- "description": "The desktop updater as 0.4.1 ships it: no trusted key, so state is the unavailable view and every other action is refused; the request and host checks; the reservation, abort and shutdown rules and both update gates; and the startup check, which refuses a restart with no retained update, a missing database path, an unreadable receipt and an update interrupted mid-apply before any saved data opens.",
+ "description": "The desktop updater of a build that trusts the release key (#615): state, the request and host checks, a pause while the previous operation is read back; an update check against the session's in-memory release service (no releases, so the next state shows this build current; never GitHub), then the download, cancel, defer, prepare and handoff refusals of an operation this check did not make; the reservation, abort and shutdown rules and both update gates; and the startup check, which refuses a restart with no retained update, a missing database path, an unreadable receipt and an update interrupted mid-apply before any saved data opens.",
+ "env": {"SYLVIA_GM_SESSION_UPDATES": "no-releases"},
  "summarise_tables": ["^package_", "^packages$"],
  "steps": [
   {"method": "desktop_update_state", "params": {}},
@@ -15,8 +16,11 @@
   {"method": "desktop_update_state", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "msi"}}},
   {"method": "desktop_update_state", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed", "extra": true}}},
   {"method": "desktop_update_state", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed"}}},
+  {"sleep_s": 1},
   {"method": "desktop_update_state", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "portable"}}},
   {"method": "desktop_update_check", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed"}}},
+  {"sleep_s": 1},
+  {"method": "desktop_update_state", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed"}}},
   {"method": "desktop_update_download", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed"}, "operation_id": "0123456789abcdef0123456789abcdef"}},
   {"method": "desktop_update_cancel", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed"}, "operation_id": "0123456789abcdef0123456789abcdef"}},
   {"method": "desktop_update_defer", "params": {"host": {"version": "${owner_version}", "target": "windows-x86_64", "distribution": "installed"}, "operation_id": "0123456789abcdef0123456789abcdef"}},
@@ -63,6 +67,7 @@
  ],
  "rules": {
   "ignore_keys": ["diagnostic_id"],
+  "alias": [{"name": "update-operation", "pattern": "^[0-9a-f]{32}$", "keys": ["operation_id"]}],
   "volatile_files": ["^diagnostics/"]
  }
 }

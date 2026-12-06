@@ -11,7 +11,8 @@ use sylvia_domain::package_library::ToolDeclaration;
 const NAMESPACE: &str = "test.guarantees";
 
 /// Two pending kinds: `cast` windows, a mapping keyed by id, completed or released; and a
-/// `fall`, one at a time, which only landing ends. Each opener writes what its completion checks.
+/// `fall`, one at a time, which only landing ends (and which ending a turn can open, with a
+/// Feather Fall choice when it lands). Each opener writes what its completion checks.
 const RUNTIME: &str = r"
 sylvia_gm_runtime:
   format: 1
@@ -32,7 +33,7 @@ action_guarantees:
       collection: state.fall
       kind_field: kind
       id_field: who
-      opened_by: [begin_fall]
+      opened_by: [begin_fall, end_turn]
       complete: {tool: land_fall, id_parameter: who}
       abandon: null
       no_abandon_reason: a fall always lands
@@ -92,6 +93,15 @@ tools:
       - {name: fall, type: object, from_state: state.fall}
     effects:
       - require: {condition: fall.lands == true, error: The fall has nowhere to land.}
+      - condition: fall.feather == true
+        on_true:
+          - request_choice:
+              choice_id: feather-fall
+              prompt: Cast Feather Fall?
+              options:
+                - {id: cast, label: Cast Feather Fall}
+                - {id: fall, label: Fall}
+            store_as: _feather
       - set: {field: state.fall, value: null}
       - set: {field: state.landed, value: who}
   begin_charge:
@@ -107,9 +117,14 @@ tools:
       - require: {condition: 'charges[charge_id].ready == true', error: The charge isn't ready.}
       - set: {field: 'state.charges.{charge_id}.kind', value: '''thrown'''}
   end_turn:
-    parameters: []
+    parameters:
+      - {name: drop, type: string, required: false, default: ''}
+      - {name: feather, type: boolean, required: false, default: false}
     effects:
       - set: {field: state.turn_ended, value: true}
+      - condition: drop != ''
+        on_true:
+          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather}}
   end_fight:
     parameters: []
     effects:
@@ -141,7 +156,8 @@ fn mechanic(name: &str) -> PackageMechanic {
         "begin_cast" => &[("pending_id", "string", true), ("valid", "boolean", false)],
         "begin_fall" => &[("who", "string", true), ("lands", "boolean", false)],
         "begin_charge" | "complete_charge" => &[("charge_id", "string", true)],
-        "end_turn" | "end_fight" => &[],
+        "end_turn" => &[("drop", "string", false), ("feather", "boolean", false)],
+        "end_fight" => &[],
         _ => &[("pending_id", "string", true)],
     };
     materialize_package_mechanic(
@@ -285,6 +301,37 @@ fn a_fall_that_cannot_land_refuses_the_turn_end() {
     let after = state_after(&landing, &call("end_turn", &landing, json!({})).unwrap());
     assert_eq!(after["landed"], "neri");
     assert_eq!(after["fall"], Json::Null);
+}
+
+/// A turn end that drops a creature into a fall (an Earthquake fissure) lands it in the same
+/// call, so the next turn starts with nothing open; the result lists it after the turn's end.
+#[test]
+fn a_fall_the_turn_end_opens_resolves_in_the_same_call() {
+    let outcome = call("end_turn", &json!({}), json!({"drop": "wolf"})).unwrap();
+    let after = state_after(&json!({}), &outcome);
+    assert_eq!(after["turn_ended"], true);
+    assert_eq!(after["fall"], Json::Null);
+    assert_eq!(after["landed"], "wolf");
+    assert!(outcome.result.get("resolved_first").is_none());
+    assert_eq!(outcome.result["resolved_after"][0]["tool"], "land_fall");
+    assert!(outcome.result.get("left_open").is_none());
+}
+
+/// A fall the turn end opens whose landing needs a player's choice can't refuse the turn end (it
+/// didn't exist before it): it stays open, and the result names it and why.
+#[test]
+fn a_fall_the_turn_end_opens_that_needs_a_choice_is_left_open() {
+    let outcome = call("end_turn", &json!({}), json!({"drop": "wolf", "feather": true})).unwrap();
+    let after = state_after(&json!({}), &outcome);
+    assert_eq!(after["turn_ended"], true);
+    assert_eq!(after["fall"]["who"], "wolf");
+    assert!(outcome.result.get("resolved_after").is_none());
+    let left = &outcome.result["left_open"][0];
+    assert_eq!(
+        (&left["kind"], &left["id"], &left["exit"]),
+        (&json!("fall"), &json!("wolf"), &json!("land_fall"))
+    );
+    assert!(left["reason"].as_str().unwrap().contains("player's choice"), "{left}");
 }
 
 /// Openers the declaration doesn't name still run; the outcome reports the gap.

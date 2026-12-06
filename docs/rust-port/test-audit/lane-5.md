@@ -409,9 +409,9 @@ that allows a non-archive only under `tests/vectors/`.
 | owner version mismatch prevents launch | covered | helper "portable: a wrong owner identity prevents the launch" |
 | unarmed helper changes nothing | covered | helper "portable: an unarmed helper changes nothing" |
 | second helper cannot overtake | covered | helper "portable: a second helper cannot overtake" |
-| unconfigured helper reads no input | covered | helper "main: trust is not configured"; owner_update_modes the_unconfigured_helper_refuses_without_owner_or_database |
+| unconfigured helper reads no input | covered | helper "main: trust is not configured"; owner_update_modes the_helper_without_a_request_refuses_without_owner_or_database (with no trusted key) |
 | bounded input and untrusted fields rejected before native access | covered | helper "main: refusals before any native access" |
-| real entry refuses an unconfigured helper without owner or database | covered | owner_update_modes.rs the_unconfigured_helper_refuses_without_owner_or_database |
+| real entry refuses an unconfigured helper without owner or database | covered | owner_update_modes.rs the_helper_without_a_request_refuses_without_owner_or_database (with no trusted key; with the release key it refuses the missing request) |
 | child environment uses the PyInstaller reset | n/a | PyInstaller-only (ledger: runtime.rs has no counterpart) |
 | engineering override rejected before apply (unsupported_launch_override) | gap closed (G-HLP-4) | Closed by small_vectors child_environment (unsupported_launch_override for each override) |
 

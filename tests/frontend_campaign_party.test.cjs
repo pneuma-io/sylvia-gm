@@ -153,6 +153,8 @@ function harness(stepIds = ['participants'], storage = null) {
   nodes.set('rift-archetype', selectElement());
   nodes.set('character-profile-select', selectElement());
   nodes.set('rift-companions', companionElement());
+  nodes.set('no-ruleset-player', selectElement());
+  nodes.set('no-ruleset-companions', companionElement());
   for (const id of ['construction-package', 'construction-setting', 'construction-template']) {
     nodes.set(id, selectElement());
   }
@@ -216,7 +218,8 @@ function harness(stepIds = ['participants'], storage = null) {
     'restoreConstructionAnswer', 'hideConstructionPanel',
     'startCampaignBuilder', 'refreshCampaignIndex', 'showHome',
     'renderCharacterProfiles', 'updateCharacterProfileControls', 'adaptSelectedCharacterProfile',
-    'applyStartingPartyPolicy',
+    'applyStartingPartyPolicy', 'renderNoRulesetPartyOptions', 'updateNoRulesetParty',
+    'noRulesetPartyProblem', 'noRulesetPartySelection',
   ] } });
   const api = context.window.partyTest;
   api.state.view = 'session';
@@ -508,6 +511,76 @@ test('Interview restore isolates free-text answers and restores only the selecte
   assert.equal(h.node('construction-no-requests').checked, false);
   assert.equal(h.node('construction-premise').disabled, false);
   assert.equal(JSON.stringify(savedMessages), savedBefore, 'restoration must not alter saved answers');
+});
+
+test('a No Ruleset Draft saved by 0.4.1 moves onto the structured Interview when resumed (#571)', async () => {
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
+  const answers = {
+    ruleset: { candidate_id: null },
+    name: { display_name: 'Old Road' },
+    boundaries_preferences: { boundaries: 'No spiders', preferences: 'Quiet mystery' },
+  };
+  const savedMessages = Object.entries(answers).map(([step, value]) => ({
+    message_id: `answer-${step}`, kind: 'user', content: { text: step, interview_value: value },
+  }));
+  savedMessages.push({ kind: 'evidence', content: {
+    kind: 'campaign_interview_state', construction_revision: 3, current_step: 'specific_requests',
+    answers: Object.fromEntries(Object.keys(answers).map(step => [step, `answer-${step}`])),
+  } });
+  const advanced = [];
+  h.state.bridge = {
+    session_context: async () => ({ messages: savedMessages }),
+    campaign_creation_catalog: async () => [],
+    advance_guided_campaign_draft: async (command) => {
+      advanced.push(command);
+      return { construction_revision: 4, current_step: 'plan' };
+    },
+  };
+  await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
+  assert.equal(advanced.length, 1);
+  assert.equal(advanced[0].current_step, 'ruleset');
+  assert.equal(advanced[0].expected_construction_revision, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(advanced[0].answer)), { candidate_id: null, setup: 'structured' });
+  assert.equal(h.currentConstructionStepId(), 'plan');
+  assert.equal(h.state.constructionRevision, 4);
+  assert.equal(h.state.constructionAnswers.name, undefined, 'later answers are detached by the owner');
+  assert.equal(h.node('construction-name').value, 'Old Road', 'what the player typed stays in the form');
+  assert.equal(h.node('construction-boundaries').value, 'No spiders');
+
+  // A structured Draft resumes as it is.
+  savedMessages[0].content.interview_value = { candidate_id: null, setup: 'structured' };
+  await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
+  assert.equal(advanced.length, 1);
+  assert.equal(h.currentConstructionStepId(), 'specific_requests');
+});
+
+test('the No Ruleset party offers character cards, keeps the Player Character out of the companions, and caps them (#571)', async () => {
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
+  h.state.campaignCreationCatalog = ['vela', 'steve', 'mara', 'iris', 'oren', 'pell', 'quin'].map((id) => ({
+    kind: 'character_profile', id: `character-profile-${id}`, name: id, summary: `${id} summary`,
+  }));
+  h.renderNoRulesetPartyOptions();
+  assert.deepEqual(h.node('no-ruleset-player').options.map((option) => option.value).slice(-2),
+    ['character-profile-quin', 'typed']);
+  h.node('no-ruleset-player').value = 'character-profile-vela';
+  const inputs = h.node('no-ruleset-companions').querySelectorAll('input');
+  for (const input of inputs) input.checked = true;
+  h.node('no-ruleset-companions').dispatchEvent({ type: 'change' });
+  h.updateNoRulesetParty();
+  const vela = inputs.find((input) => input.value === 'character-profile-vela');
+  assert.equal(vela.checked, false, 'the Player Character is not also a companion');
+  assert.equal(vela.disabled, true);
+  assert.equal(h.noRulesetPartyProblem(), 'Choose at most 5 companions');
+  inputs.find((input) => input.value === 'character-profile-quin').checked = false;
+  h.updateNoRulesetParty();
+  assert.equal(h.noRulesetPartyProblem(), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.noRulesetPartySelection())), {
+    player_character_id: 'character-profile-vela', player_character: null,
+    companion_ids: ['character-profile-steve', 'character-profile-mara', 'character-profile-iris',
+      'character-profile-oren', 'character-profile-pell'],
+  });
+  assert.equal(inputs.find((input) => input.value === 'character-profile-quin').disabled, true,
+    'a sixth companion cannot be chosen');
 });
 
 test('general profiles require explicit selection and respect Companion capacity and busy state', async () => {
@@ -1690,8 +1763,10 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   let startCommand = null;
   const startPending = deferred();
   const nextStep = {
-    ruleset: 'name',
-    name: 'boundaries_preferences',
+    ruleset: 'plan',
+    plan: 'name',
+    name: 'participants',
+    participants: 'boundaries_preferences',
     boundaries_preferences: 'specific_requests',
     specific_requests: 'review',
   };
@@ -1776,7 +1851,7 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.equal(h.node('construction-panel').hidden, false);
   assert.equal(h.currentConstructionStepId(), 'ruleset');
   assert.deepEqual(Array.from(h.activeConstructionStepIds()), [
-    'ruleset', 'name', 'boundaries_preferences', 'specific_requests', 'review',
+    'ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review',
   ]);
   assert.equal(h.state.builderChats.length, 1);
   assert.equal(h.state.builderChats[0].display_name, 'Character Builder');
@@ -1788,11 +1863,12 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
 
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
-  assert.equal(h.currentConstructionStepId(), 'name');
+  assert.equal(h.currentConstructionStepId(), 'plan');
   assert.equal(answers.length, 1);
   assert.equal(answers[0].campaign_id, draft.campaign_id);
   assert.equal(answers[0].builder_session_id, draft.builder_session_id);
-  assert.deepEqual(JSON.parse(JSON.stringify(answers[0].answer)), { candidate_id: null });
+  // The structured No Ruleset Interview: a Plan and a party (#571).
+  assert.deepEqual(JSON.parse(JSON.stringify(answers[0].answer)), { candidate_id: null, setup: 'structured' });
 
   h.node('construction-back-btn').dispatchEvent({ type: 'click' });
   await h.flush();
@@ -1801,13 +1877,33 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.equal(navigations[0].target_step, 'ruleset');
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
-  assert.equal(h.currentConstructionStepId(), 'name');
+  assert.equal(h.currentConstructionStepId(), 'plan');
   assert.equal(answers.length, 1);
+
+  assert.deepEqual(h.node('construction-template').options.map((option) => option.value),
+    ['', 'open-story', 'custom']);
+  h.node('construction-template').value = 'open-story';
+  h.node('construction-next-btn').dispatchEvent({ type: 'click' });
+  await h.flush();
+  assert.equal(h.currentConstructionStepId(), 'name');
+  assert.deepEqual(JSON.parse(JSON.stringify(answers[1].answer)), { plan_id: null, plan_mode: 'open_story' });
 
   h.node('construction-name').value = 'Quiet Roads';
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
+  assert.equal(h.currentConstructionStepId(), 'participants');
+  h.node('construction-next-btn').dispatchEvent({ type: 'click' });
+  await h.flush();
+  assert.equal(h.currentConstructionStepId(), 'participants', 'a Player Character is required');
+  assert.match(h.node('construction-status').textContent, /Player Character/);
+  h.node('no-ruleset-player').value = 'typed';
+  h.node('no-ruleset-player-name').value = 'Mara';
+  h.node('construction-next-btn').dispatchEvent({ type: 'click' });
+  await h.flush();
   assert.equal(h.currentConstructionStepId(), 'boundaries_preferences');
+  assert.deepEqual(JSON.parse(JSON.stringify(answers.at(-1).answer)), {
+    player_character_id: null, player_character: { name: 'Mara', description: '' }, companion_ids: [],
+  });
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();
   assert.equal(h.currentConstructionStepId(), 'specific_requests');
@@ -1834,6 +1930,7 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.equal(startCommand.setting_id, null);
   assert.equal(startCommand.plan_id, null);
   assert.equal(startCommand.player_character_id, null);
+  assert.equal(startCommand.player_character, undefined, 'the owner reads the saved party step itself');
   assert.deepEqual(Array.from(startCommand.companion_ids), []);
   assert.deepEqual(JSON.parse(JSON.stringify(startCommand.construction_intent.contributions)), {});
 });
@@ -2260,7 +2357,7 @@ test('New Campaign selecting No Rules never exposes the previous Interview Rules
   assert.equal(h.state.constructionDraftId, draft.campaign_id);
   assert.equal(h.node('construction-package').value, '');
   assert.deepEqual(Array.from(h.activeConstructionStepIds()), [
-    'ruleset', 'name', 'boundaries_preferences', 'specific_requests', 'review',
+    'ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review',
   ]);
   assert.equal(h.currentConstructionStepId(), 'ruleset');
   assert.equal(h.node('construction-status').textContent,

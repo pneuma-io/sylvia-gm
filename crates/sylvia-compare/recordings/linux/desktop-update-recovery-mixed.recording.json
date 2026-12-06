@@ -21,8 +21,8 @@
     "id": "s0",
     "ok": false,
     "error": {
-     "code": "trust_not_configured",
-     "message": "Updates are not configured in this build. A manual bootstrap upgrade is required."
+     "code": "invalid_signature",
+     "message": "The update signature is not trusted."
     }
    }
   },
@@ -43,8 +43,8 @@
     "id": "s1",
     "ok": false,
     "error": {
-     "code": "trust_not_configured",
-     "message": "Updates are not configured in this build. A manual bootstrap upgrade is required."
+     "code": "invalid_signature",
+     "message": "The update signature is not trusted."
     }
    }
   },
@@ -129,8 +129,8 @@
     "id": "s7",
     "ok": false,
     "error": {
-     "code": "trust_not_configured",
-     "message": "Updates are not configured in this build. A manual bootstrap upgrade is required."
+     "code": "invalid_signature",
+     "message": "The update signature is not trusted."
     }
    }
   },
@@ -151,8 +151,8 @@
     "id": "s8",
     "ok": false,
     "error": {
-     "code": "trust_not_configured",
-     "message": "Updates are not configured in this build. A manual bootstrap upgrade is required."
+     "code": "invalid_signature",
+     "message": "The update signature is not trusted."
     }
    }
   },

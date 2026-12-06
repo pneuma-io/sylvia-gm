@@ -16,7 +16,6 @@ use crate::error::{is_context_rejection, ErrorKind, ProviderError};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
 use crate::json_value::Malformed;
-use crate::pyobj::{int_or_zero, observed_count};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -658,17 +657,17 @@ pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<Cach
     let first = cache_field(usage, "prompt_tokens_details").unwrap_or(&Json::Null);
     let second = cache_field(usage, "input_tokens_details").unwrap_or(&Json::Null);
     let details = held_or((first, model_or(first, models::PROMPT_DETAILS)), (second, None));
-    let read = observed_count(cache_field(details, "cached_tokens"))
-        .or_else(|| observed_count(cache_field(usage, "cached_tokens")))
-        .or_else(|| observed_count(cache_field(usage, "prompt_cache_hit_tokens")));
-    let write = observed_count(cache_field(details, "cache_write_tokens"))
-        .or_else(|| observed_count(cache_field(usage, "cache_write_tokens")));
+    let read = crate::json_value::observed_count(cache_field(details, "cached_tokens"))
+        .or_else(|| crate::json_value::observed_count(cache_field(usage, "cached_tokens")))
+        .or_else(|| crate::json_value::observed_count(cache_field(usage, "prompt_cache_hit_tokens")));
+    let write = crate::json_value::observed_count(cache_field(details, "cache_write_tokens"))
+        .or_else(|| crate::json_value::observed_count(cache_field(usage, "cache_write_tokens")));
     let miss = match read {
         None => None,
         Some(read) => Some(
             prompt_tokens
                 .checked_sub(read)
-                .ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()))?
+                .ok_or_else(|| Malformed(crate::json_value::COUNT_OVERFLOW.into()))?
                 .max(0),
         ),
     };
@@ -684,15 +683,19 @@ pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<Cach
 pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Malformed> {
     let get = |name: &str| field(raw_usage, models::USAGE, name);
     let zero = Json::from(0);
-    let prompt = int_or_zero(get("prompt_tokens").or_else(|| get("input_tokens")).unwrap_or(&zero))?;
-    let completion = int_or_zero(get("completion_tokens").or_else(|| get("output_tokens")).unwrap_or(&zero))?;
+    let prompt = crate::json_value::count_or_zero(
+        get("prompt_tokens").or_else(|| get("input_tokens")).unwrap_or(&zero),
+    )?;
+    let completion = crate::json_value::count_or_zero(
+        get("completion_tokens").or_else(|| get("output_tokens")).unwrap_or(&zero),
+    )?;
     // getattr(raw_usage, "total_tokens", prompt + completion): the sum is used only without the
     // attribute, so only then can it overflow.
     let total = match get("total_tokens") {
-        Some(value) => int_or_zero(value)?,
-        None => {
-            prompt.checked_add(completion).ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()))?
-        }
+        Some(value) => crate::json_value::count_or_zero(value)?,
+        None => prompt
+            .checked_add(completion)
+            .ok_or_else(|| Malformed(crate::json_value::COUNT_OVERFLOW.into()))?,
     };
     let first = get("completion_tokens_details").unwrap_or(&Json::Null);
     let second = get("output_tokens_details").unwrap_or(&Json::Null);
@@ -704,7 +707,7 @@ pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Malfor
             Some(declared) => field(details.0, declared, "reasoning_tokens").unwrap_or(&zero),
             None => &zero,
         };
-        Some(int_or_zero(value)?)
+        Some(crate::json_value::count_or_zero(value)?)
     };
     let usage = TokenUsage::from_ints(prompt, completion, total, reasoning);
     Ok((usage, reported_cache_usage(raw_usage, prompt)?))
@@ -968,7 +971,7 @@ pub fn parse_completion(
                 Some(fields) => field(details, fields, "reasoning_tokens").unwrap_or(&Json::Null),
                 None => &Json::Null,
             };
-            Some(int_or_zero(value)?)
+            Some(crate::json_value::count_or_zero(value)?)
         };
         // TokenUsage(prompt_tokens=getattr(usage_raw, "prompt_tokens", 0), ...): kept as the SDK
         // held it, None included; consumers coerce the way Python's code does.

@@ -12,8 +12,8 @@ use sylvia_base::{Json, JsonMap};
 /// The three counts hold Python's value. A stream's usage is always an integer (Python coerces
 /// it with `int(...)`), but a complete response keeps what the SDK held: `None` when missing,
 /// or `3.9`, `"12"` from a malformed reply. Code that does arithmetic or comparisons on a count
-/// must go through the helper Python's code uses there ([`PyValue::int_or_zero`] for
-/// `int(x or 0)`, [`PyValue::as_int`] for an exact `int`), so it fails where Python fails.
+/// read it as a whole number first ([`crate::json_value::count_or_zero`] where a missing count is
+/// none, [`PyValue::as_int`] for an exact integer).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TokenUsage {
     pub prompt_tokens: PyValue,
@@ -83,12 +83,6 @@ impl PyValue {
             Self::Other(Json::Number(number)) if !number.is_f64() => number.as_i64(),
             _ => None,
         }
-    }
-
-    /// `int(value or 0)`, with Python's failures as `Malformed` (and the integer-overflow
-    /// refusal for values beyond `i64`).
-    pub fn int_or_zero(&self) -> Result<i64, crate::json_value::Malformed> {
-        crate::pyobj::int_or_zero(&self.to_json())
     }
 
     /// The text, when it is a `str`.

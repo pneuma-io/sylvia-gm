@@ -6,6 +6,7 @@
 //! atomically rewrites the owner-local settings file. Python's `object` arguments are [`Data`]
 //! (`Data::None` where the caller passed nothing).
 
+use super::data::from_json;
 use super::presets::{preset, Preset};
 use super::protection::unprotect_credentials;
 use super::provider_settings::{
@@ -13,7 +14,6 @@ use super::provider_settings::{
     configured_model_exists, dict, is_profile_id, mapping_get, model_integer, native_setting,
     provider_preset_id, require_configured_model, text, ConfigSources,
 };
-use super::pyvalue::from_json;
 use super::typed::given;
 use super::user_settings::{read_user_settings, write_user_settings};
 use super::{ConfigFailure, Data, CONFIG_LOCK};

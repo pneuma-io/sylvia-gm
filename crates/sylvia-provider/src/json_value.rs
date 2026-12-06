@@ -73,6 +73,45 @@ impl Malformed {
     }
 }
 
+/// The refusal for a provider usage count outside the 64-bit range (`differences.md` row 7).
+pub const COUNT_OVERFLOW: &str = "Provider usage count is outside the supported integer range";
+
+/// A provider's usage count where a missing one counts as none (#628, row VPR10): `null` or a
+/// missing value is 0, an integer is itself, a finite float is cut to its whole part (`3.9` is 3),
+/// and text of ASCII digits (`"12"`) is that number. Anything else is refused: a boolean, other
+/// text, a list or object, an infinite float, or a count outside 64 bits ([`COUNT_OVERFLOW`]).
+pub fn count_or_zero(value: &Json) -> Result<i64, Malformed> {
+    let overflow = || Malformed(COUNT_OVERFLOW.into());
+    match value {
+        Json::Null => Ok(0),
+        Json::Number(number) if !number.is_f64() => number.as_i64().ok_or_else(overflow),
+        Json::Number(number) => {
+            let whole = number.as_f64().unwrap_or(f64::NAN).trunc();
+            if !whole.is_finite() {
+                return Err(Malformed("a usage count is not a finite number".into()));
+            }
+            // i64 holds [-2^63, 2^63).
+            if (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&whole) {
+                Ok(whole as i64)
+            } else {
+                Err(overflow())
+            }
+        }
+        Json::String(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) => {
+            text.parse::<i64>().map_err(|_| overflow())
+        }
+        other => Err(Malformed(format!("a usage count is a JSON {}, not a number", json_type(other)))),
+    }
+}
+
+/// A count a provider reported: a whole number of at least 0 written as an integer, or `None`.
+pub fn observed_count(value: Option<&Json>) -> Option<i64> {
+    match value? {
+        Json::Number(number) if !number.is_f64() => number.as_i64().filter(|n| *n >= 0),
+        _ => None,
+    }
+}
+
 /// The JSON type of a value, for messages.
 pub fn json_type(value: &Json) -> &'static str {
     match value {
@@ -112,6 +151,25 @@ mod tests {
             assert!(is_set(Some(&set)), "{set}");
         }
         assert!(flag(Some(&json!(true))) && !flag(Some(&json!(1))) && !flag(Some(&json!("true"))));
+    }
+
+    #[test]
+    fn usage_counts_are_whole_numbers() {
+        assert_eq!(count_or_zero(&json!(null)), Ok(0));
+        assert_eq!(count_or_zero(&json!(12)), Ok(12));
+        assert_eq!(count_or_zero(&json!(12.0)), Ok(12));
+        assert_eq!(count_or_zero(&json!(3.9)), Ok(3));
+        assert_eq!(count_or_zero(&json!("12")), Ok(12));
+        for refused in
+            [json!(" 12"), json!("1_000"), json!("+5"), json!("x"), json!(true), json!([1]), json!({})]
+        {
+            assert!(count_or_zero(&refused).is_err(), "{refused}");
+        }
+        assert_eq!(count_or_zero(&json!(1e19)), Err(Malformed(COUNT_OVERFLOW.into())));
+        assert_eq!(count_or_zero(&json!(u64::MAX)), Err(Malformed(COUNT_OVERFLOW.into())));
+        assert_eq!(observed_count(Some(&json!(5))), Some(5));
+        assert_eq!(observed_count(Some(&json!(5.0))), None);
+        assert_eq!(observed_count(Some(&json!(-1))), None);
     }
 
     #[test]

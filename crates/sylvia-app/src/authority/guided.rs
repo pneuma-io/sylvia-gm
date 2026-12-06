@@ -28,7 +28,7 @@ use super::common::{
 };
 use crate::bundled_packages::BundledPackages;
 use crate::interview_content::resolve_interview_content;
-use crate::no_ruleset_party::{party_records, PARTY_INPUT_KEY};
+use crate::no_ruleset_party::{check_party_against_plan, party_records, PARTY_INPUT_KEY};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
@@ -232,6 +232,12 @@ async fn guided_answer_value(
     })
 }
 
+/// Whether a No Ruleset answer asks for the structured Interview (#571): a Plan and a party.
+/// The 0.4.1 answer, `{"candidate_id": null}`, keeps its five steps.
+fn is_structured_no_ruleset(ruleset_answer: &JsonMap) -> bool {
+    ruleset_answer.get("setup") == Some(&Json::from("structured"))
+}
+
 /// `AuthorityOwner._next_guided_question`: choose content first, then ask required questions
 /// from its saved copies. No Ruleset skips the content steps; other steps follow in order.
 async fn next_guided_question(
@@ -248,11 +254,18 @@ async fn next_guided_question(
     };
     if let Some(ruleset) = &ruleset_answer {
         if matches!(ruleset.get("candidate_id"), None | Some(Json::Null)) {
-            if current_step == "ruleset" {
-                return Ok(("name", guided_question("name").to_owned()));
-            }
-            if current_step == "name" {
-                return Ok(("boundaries_preferences", guided_question("boundaries_preferences").to_owned()));
+            // A structured No Ruleset Interview (#571): Plan, name, party, then the shared steps.
+            let structured = is_structured_no_ruleset(ruleset);
+            let next = match current_step {
+                "ruleset" if structured => Some("plan"),
+                "ruleset" => Some("name"),
+                "plan" if structured => Some("name"),
+                "name" if structured => Some("participants"),
+                "name" => Some("boundaries_preferences"),
+                _ => None,
+            };
+            if let Some(next) = next {
+                return Ok((next, guided_question(next).to_owned()));
             }
         }
     }
@@ -621,10 +634,16 @@ pub async fn bind_guided_campaign_basis(
         .await?;
     let mut required: Vec<&str> = REQUIRED_INTERVIEW_STEPS.to_vec();
     let ruleset_answer = guided_answer_value(store, bind.builder_session_id, "ruleset").await?;
-    if bind.package_lock.entries().is_empty()
-        && ruleset_answer.is_some_and(|answer| matches!(answer.get("candidate_id"), None | Some(Json::Null)))
-    {
-        required.retain(|step| !matches!(*step, "setting" | "plan" | "participants"));
+    if bind.package_lock.entries().is_empty() {
+        if let Some(answer) =
+            ruleset_answer.filter(|answer| matches!(answer.get("candidate_id"), None | Some(Json::Null)))
+        {
+            if is_structured_no_ruleset(&answer) {
+                required.retain(|step| *step != "setting");
+            } else {
+                required.retain(|step| !matches!(*step, "setting" | "plan" | "participants"));
+            }
+        }
     }
     for step in GUIDED_CONTRIBUTION_STEPS {
         if guided_contribution_object(store, bundled, bind.builder_session_id, step, None).await?.is_some() {
@@ -797,25 +816,11 @@ pub async fn finalize_campaign_construction(
                 ));
             }
             if primary.is_none() {
-                let paths = BTreeSet::new();
-                let knowledge = BTreeSet::new();
-                validate_campaign_plan(
+                validate_no_ruleset_plan(
                     &Json::Object(captured.clone()),
                     finalize.plan_artifact_text,
-                    CampaignPlanExpectations {
-                        expected_ruleset: None,
-                        expected_setting: None,
-                        expected_closure_sha256: &lock.closure_sha256,
-                        setting_paths: &paths,
-                        setting_knowledge_ids: &knowledge,
-                    },
-                )
-                .map_err(|error| {
-                    rejected(
-                        &format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
-                        "invalid_campaign_plan",
-                    )
-                })?;
+                    &lock.closure_sha256,
+                )?;
             }
             let mut content = JsonMap::new();
             content.insert(
@@ -911,14 +916,20 @@ pub async fn finalize_campaign_construction(
     // A No Ruleset party saved at the Start becomes Campaign State records at the handoff (#571).
     let initial_records: Vec<sylvia_store::continuity::InitialRecord> =
         match basis.canonical_input.get(PARTY_INPUT_KEY) {
-            Some(members) if lock.package_lock.entries().is_empty() => party_records(members)?
-                .into_iter()
-                .map(|record| sylvia_store::continuity::InitialRecord {
-                    record_id: record.record_id,
-                    kind: record.kind,
-                    payload: record.payload,
-                })
-                .collect(),
+            Some(members) if lock.package_lock.entries().is_empty() => {
+                let records = party_records(members)?;
+                if let Some(Json::Object(plan)) = plan_content.get("campaign_plan") {
+                    check_party_against_plan(&records, plan)?;
+                }
+                records
+                    .into_iter()
+                    .map(|record| sylvia_store::continuity::InitialRecord {
+                        record_id: record.record_id,
+                        kind: record.kind,
+                        payload: record.payload,
+                    })
+                    .collect()
+            }
             Some(_) => {
                 return Err(rejected("A Ruleset campaign cannot seed a No Ruleset party", "command_rejected"))
             }
@@ -1329,6 +1340,84 @@ pub async fn start_guided_creation_subflow(
             })
         })
         .await
+}
+
+/// `saved_interview_answer`: the Interview's accepted answer to `step`, as its latest Interview
+/// State names it, or `None`.
+pub async fn saved_interview_answer(
+    store: &StoreHandle,
+    session_id: &str,
+    step: &str,
+) -> StoreResult<Option<JsonMap>> {
+    guided_answer_value(store, session_id, step).await
+}
+
+/// `is_structured_no_ruleset_draft`: whether an Interview chose No Ruleset with the structured
+/// steps (#571), whose Plan subflow is linked to the Draft rather than an independent chat.
+pub async fn is_structured_no_ruleset_draft(store: &StoreHandle, session_id: &str) -> StoreResult<bool> {
+    Ok(guided_answer_value(store, session_id, "ruleset").await?.is_some_and(|answer| {
+        matches!(answer.get("candidate_id"), None | Some(Json::Null)) && is_structured_no_ruleset(&answer)
+    }))
+}
+
+/// `validate_no_ruleset_plan`: the check a No Ruleset Campaign Plan must pass to start, against
+/// the campaign's package closure (the empty one for a No Ruleset Draft). The handoff and the
+/// return of a No Ruleset Plan subflow (#571) both use it.
+pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &str) -> StoreResult<()> {
+    let (paths, knowledge) = (BTreeSet::new(), BTreeSet::new());
+    validate_campaign_plan(
+        plan,
+        markdown,
+        CampaignPlanExpectations {
+            expected_ruleset: None,
+            expected_setting: None,
+            expected_closure_sha256: closure_sha256,
+            setting_paths: &paths,
+            setting_knowledge_ids: &knowledge,
+        },
+    )
+    .map(|_| ())
+    .map_err(|error| {
+        rejected(
+            &format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
+            "invalid_campaign_plan",
+        )
+    })
+}
+
+/// The package closure of a No Ruleset campaign: the empty lock's.
+pub fn no_ruleset_closure_sha256() -> StoreResult<String> {
+    Ok(sylvia_domain::package_library::closure_sha256(&PackageLock::new(Vec::new())?))
+}
+
+/// `returning_no_ruleset_plan_subflow`: the Draft's campaign identity when the Interview's active
+/// Creation Subflow is a structured No Ruleset Draft's Plan subflow (#571), whose workspace Plan
+/// must pass [`validate_no_ruleset_plan`] before the Interview uses it; otherwise `None`.
+pub async fn returning_no_ruleset_plan_subflow(
+    store: &StoreHandle,
+    parent_session_id: &str,
+) -> StoreResult<Option<String>> {
+    if !is_structured_no_ruleset_draft(store, parent_session_id).await? {
+        return Ok(None);
+    }
+    let parent = parent_session_id.to_owned();
+    let context = store.call(move |store| store.session_context(&parent)).await?;
+    let active_purpose = context
+        .messages
+        .iter()
+        .rev()
+        .find(|message| {
+            message.kind() == SessionMessageKind::Evidence
+                && message.content().get("kind") == Some(&Json::from("campaign_interview_state"))
+        })
+        .and_then(|message| message.content().get("active_subflow"))
+        .and_then(|active| active.get("purpose"))
+        .cloned();
+    Ok(context
+        .session
+        .campaign_id()
+        .filter(|_| active_purpose == Some(Json::from("plan")))
+        .map(str::to_owned))
 }
 
 /// `AuthorityOwner.return_guided_creation_subflow(...)`'s keywords.

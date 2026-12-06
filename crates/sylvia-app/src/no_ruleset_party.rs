@@ -274,9 +274,101 @@ pub fn party_records(members: &Json) -> DomainResult<Vec<PartyRecord>> {
     Ok(records)
 }
 
+/// The record identities a Campaign Plan seeds as Campaign State at the handoff: its
+/// `initial_state` entity ids, and its fact ids (a fact without one is `initial-fact-<index>`,
+/// as `seed_initial_state` names it).
+pub fn plan_record_ids(plan: &JsonMap) -> (BTreeSet<String>, BTreeSet<String>) {
+    let state = plan.get("initial_state");
+    let list = |key: &str| {
+        state.and_then(|state| state.get(key)).and_then(Json::as_array).cloned().unwrap_or_default()
+    };
+    let entities =
+        list("entities").iter().filter_map(|entity| entity.get("id")?.as_str().map(str::to_owned)).collect();
+    let facts = list("facts")
+        .iter()
+        .enumerate()
+        .filter(|(_, fact)| fact.is_string() || fact.get("fact").is_some_and(Json::is_string))
+        .map(|(index, fact)| match fact.get("id").and_then(Json::as_str) {
+            Some(id) => id.to_owned(),
+            None => format!("initial-fact-{index}"),
+        })
+        .collect();
+    (entities, facts)
+}
+
+/// `check_party_against_plan`: refuse party records whose identity a record of the same kind
+/// from the accepted Plan already uses, since both are seeded in one handoff (#571). The Start
+/// avoids the Plan's ids, so this catches only a Plan changed after the Start.
+pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> DomainResult<()> {
+    let (entities, facts) = plan_record_ids(plan);
+    for record in records {
+        let taken = if record.kind == "entity" { &entities } else { &facts };
+        if taken.contains(&record.record_id) {
+            return Err(rejected(&format!(
+                "The Campaign Plan's world already has a record called {}; choose the party again",
+                record.record_id
+            )));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn plan_with_world() -> JsonMap {
+        json!({"initial_state": {
+            "entities": [{"id": "pc-mara"}, {"id": "harbour"}],
+            "facts": ["The light went out.", {"id": "companion-steve-relationship-carmine", "fact": "Old news."}],
+        }})
+        .as_object()
+        .cloned()
+        .unwrap()
+    }
+
+    #[test]
+    fn a_plans_record_ids_are_its_entities_and_facts() {
+        let (entities, facts) = plan_record_ids(&plan_with_world());
+        assert_eq!(entities, ["harbour".to_owned(), "pc-mara".to_owned()].into());
+        assert_eq!(
+            facts,
+            ["companion-steve-relationship-carmine".to_owned(), "initial-fact-0".to_owned()].into()
+        );
+    }
+
+    /// The Start reserves the Plan's ids, so a party member named like a Plan entity gets another.
+    #[test]
+    fn the_start_avoids_a_plans_ids() {
+        let (entities, facts) = plan_record_ids(&plan_with_world());
+        let reserved: BTreeSet<String> = entities.union(&facts).cloned().collect();
+        let members = resolve_party(
+            Path::new("unused"),
+            &PlayerChoice::Typed { name: "Mara".into(), description: String::new() },
+            &[],
+            DEFAULT_MAX_COMPANIONS,
+            &reserved,
+        )
+        .unwrap();
+        assert_eq!(members[0]["record_id"], json!("pc-mara-2"));
+    }
+
+    /// A Plan changed after the Start is refused at the handoff when an id clashes, for entities
+    /// and for notes, and accepted when nothing does.
+    #[test]
+    fn the_handoff_refuses_a_clash_with_the_plans_world() {
+        let entity = PartyRecord { record_id: "pc-mara".into(), kind: "entity", payload: JsonMap::new() };
+        let error = check_party_against_plan(&[entity], &plan_with_world()).unwrap_err();
+        assert!(error.message().contains("already has a record called pc-mara"), "{}", error.message());
+        let note = PartyRecord {
+            record_id: "companion-steve-relationship-carmine".into(),
+            kind: "fact",
+            payload: JsonMap::new(),
+        };
+        assert!(check_party_against_plan(&[note], &plan_with_world()).is_err());
+        let fine = PartyRecord { record_id: "harbour".into(), kind: "fact", payload: JsonMap::new() };
+        assert!(check_party_against_plan(&[fine], &plan_with_world()).is_ok(), "kinds are separate");
+    }
 
     #[test]
     fn slugs_are_ascii_and_bounded() {

@@ -1,13 +1,15 @@
-//! Python's view of configuration values ([`Data`]): `type(x).__name__`, `str()`, `repr()`,
-//! truthiness, `json.dumps` and JSON to Python.
+//! Settings values ([`Data`]) and JSON (#628): reading JSON into settings values, the JSON text
+//! the settings file stores, the JSON the owner replies with, and the type names settings
+//! messages use.
 
 use super::ConfigFailure;
 use sylvia_base::pyjson::float_repr;
-use sylvia_base::pystr::{repr, INT_RANGE_MESSAGE};
+use sylvia_base::pystr::INT_RANGE_MESSAGE;
 use sylvia_base::pyyaml::Data;
 use sylvia_base::{Json, JsonMap};
 
-/// `type(value).__name__`.
+/// The type name configuration messages use for a value (`list`, `dict`, `str`, `NoneType`...),
+/// as Sylvia's settings errors have always worded it.
 pub(crate) fn type_name(value: &Data) -> &'static str {
     match value {
         Data::None => "NoneType",
@@ -25,7 +27,7 @@ pub(crate) fn type_name(value: &Data) -> &'static str {
     }
 }
 
-/// `repr(float)` (`inf`, `nan`, `1e+16`, ...).
+/// A float's shortest text (`inf`, `nan`, `1e+16`, ...).
 fn float_text(value: f64) -> String {
     if value.is_nan() {
         return "nan".into();
@@ -36,101 +38,9 @@ fn float_text(value: f64) -> String {
     float_repr(value)
 }
 
-/// `repr(bytes)`.
-pub(crate) fn bytes_repr(bytes: &[u8]) -> String {
-    let quote = if bytes.contains(&b'\'') && !bytes.contains(&b'"') { '"' } else { '\'' };
-    let mut out = format!("b{quote}");
-    for &byte in bytes {
-        match byte {
-            b'\\' => out.push_str("\\\\"),
-            b'\t' => out.push_str("\\t"),
-            b'\n' => out.push_str("\\n"),
-            b'\r' => out.push_str("\\r"),
-            b if b == quote as u8 => {
-                out.push('\\');
-                out.push(quote);
-            }
-            0x20..=0x7E => out.push(char::from(byte)),
-            _ => out.push_str(&format!("\\x{byte:02x}")),
-        }
-    }
-    out.push(quote);
-    out
-}
-
-/// `repr(value)`.
-pub(crate) fn py_repr(value: &Data) -> String {
-    match value {
-        Data::Str(text) => repr(text),
-        Data::Bytes(bytes) => bytes_repr(bytes),
-        Data::Date(date) => format!("datetime.date({}, {}, {})", date.year, date.month, date.day),
-        Data::DateTime(datetime) => datetime_repr(datetime),
-        Data::Tuple(items) if items.len() == 1 => format!("({},)", py_repr(&items[0])),
-        Data::Tuple(items) => format!("({})", items.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Data::List(items) => format!("[{}]", items.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Data::Set(items) if items.is_empty() => "set()".into(),
-        Data::Set(items) => format!("{{{}}}", items.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Data::Dict(pairs) => format!(
-            "{{{}}}",
-            pairs
-                .iter()
-                .map(|(k, v)| format!("{}: {}", py_repr(k), py_repr(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        other => py_str(other),
-    }
-}
-
-fn datetime_repr(datetime: &sylvia_base::pyyaml::DateTime) -> String {
-    let mut fields = vec![
-        datetime.date.year.to_string(),
-        datetime.date.month.to_string(),
-        datetime.date.day.to_string(),
-        datetime.hour.to_string(),
-        datetime.minute.to_string(),
-    ];
-    if datetime.second != 0 || datetime.microsecond != 0 {
-        fields.push(datetime.second.to_string());
-    }
-    if datetime.microsecond != 0 {
-        fields.push(datetime.microsecond.to_string());
-    }
-    let mut out = format!("datetime.datetime({}", fields.join(", "));
-    if let Some(offset) = datetime.offset_seconds {
-        if offset == 0 {
-            out.push_str(", tzinfo=datetime.timezone.utc");
-        } else {
-            let days = i64::from(offset).div_euclid(86_400);
-            let seconds = i64::from(offset).rem_euclid(86_400);
-            let delta = match (days, seconds) {
-                (0, s) => format!("datetime.timedelta(seconds={s})"),
-                (d, 0) => format!("datetime.timedelta(days={d})"),
-                (d, s) => format!("datetime.timedelta(days={d}, seconds={s})"),
-            };
-            out.push_str(&format!(", tzinfo=datetime.timezone({delta})"));
-        }
-    }
-    out.push(')');
-    out
-}
-
-/// `str(value)`.
-pub(crate) fn py_str(value: &Data) -> String {
-    match value {
-        Data::None => "None".into(),
-        Data::Bool(flag) => if *flag { "True" } else { "False" }.into(),
-        Data::Int(number) => number.to_string(),
-        Data::Float(number) => float_text(*number),
-        Data::Str(text) => text.clone(),
-        Data::Date(date) => date.isoformat(),
-        Data::DateTime(datetime) => datetime.isoformat_with(' '),
-        other => py_repr(other),
-    }
-}
-
-/// `json.dumps(value)` with its defaults (`ensure_ascii=True`, `allow_nan=True`, separators
-/// `", "` and `": "`), or `ensure_ascii=False`. A value JSON cannot hold raises `TypeError`.
+/// A settings value as the JSON text the settings file stores (separators `", "` and `": "`,
+/// non-ASCII escaped unless `ensure_ascii` is false, `NaN` and `Infinity` allowed). A value JSON
+/// cannot hold is refused.
 pub(crate) fn json_dumps(value: &Data, ensure_ascii: bool) -> Result<String, ConfigFailure> {
     let mut out = String::new();
     write_json(value, ensure_ascii, &mut out)?;
@@ -204,7 +114,8 @@ fn write_json(value: &Data, ensure_ascii: bool, out: &mut String) -> Result<(), 
     Ok(())
 }
 
-/// A JSON value as Python's `json.loads` returns it.
+/// A JSON value as a settings value: integers stay integers, and an integer beyond 64 bits is
+/// refused.
 pub fn from_json(value: &Json) -> Result<Data, ConfigFailure> {
     Ok(match value {
         Json::Null => Data::None,
@@ -236,9 +147,26 @@ pub(crate) fn text_map_json(pairs: &[(String, String)]) -> Json {
     Json::Object(map)
 }
 
-/// A reply as the owner sends it: `_json_value(result)` (keys as `str(key)`, sets sorted by
-/// their compact sorted JSON, tuples as lists, anything else refused with `TypeError`), then
-/// `json.dumps(..., allow_nan=False)`, which refuses a non-finite float with `ValueError`.
+/// A settings mapping's key as reply text, as 0.4.1's replies wrote it: text as it is, digits, a
+/// float's shortest text, `True`/`False`, `None`, and a date or date and time in ISO form. (YAML
+/// 1.1 reads a key such as `on` as a boolean, so this keeps saved settings projecting the same.)
+/// A list or mapping key, which settings never hold, is its JSON.
+fn key_text(key: &Data) -> String {
+    match key {
+        Data::Str(text) => text.clone(),
+        Data::Int(number) => number.to_string(),
+        Data::Float(number) => float_text(*number),
+        Data::Bool(flag) => if *flag { "True" } else { "False" }.into(),
+        Data::None => "None".into(),
+        Data::Date(date) => date.isoformat(),
+        Data::DateTime(datetime) => datetime.isoformat_with(' '),
+        other => reply_json(other).map(|json| json.to_string()).unwrap_or_default(),
+    }
+}
+
+/// A settings value as the JSON the owner replies with: keys as [`key_text`], sets as lists sorted
+/// by their compact sorted JSON, tuples as lists; a value JSON cannot hold, or a float that is not
+/// finite, is refused.
 pub fn reply_json(value: &Data) -> Result<Json, ConfigFailure> {
     Ok(match value {
         Data::None => Json::Null,
@@ -263,7 +191,7 @@ pub fn reply_json(value: &Data) -> Result<Json, ConfigFailure> {
         Data::Dict(pairs) => {
             let mut map = JsonMap::new();
             for (key, item) in pairs {
-                map.insert(py_str(key), reply_json(item)?);
+                map.insert(key_text(key), reply_json(item)?);
             }
             Json::Object(map)
         }

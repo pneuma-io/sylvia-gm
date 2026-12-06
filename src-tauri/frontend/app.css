@@ -2388,6 +2388,8 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   margin: 5px 0;
 }
 .companion-choice[hidden] { display: none; }
+/* A No Ruleset party step shows only its own block (#571); the ruleset controls keep their state. */
+.no-ruleset-party-mode > :not(.no-ruleset-keep) { display: none !important; }
 .companion-choice input { width: auto; margin-top: 2px; }
 .companion-choice small { grid-column: 2; color: var(--text-dim); line-height: 1.25; }
 .companion-choice strong, .companion-choice small { min-width: 0; overflow-wrap: anywhere; }

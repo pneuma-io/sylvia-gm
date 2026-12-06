@@ -146,7 +146,9 @@ impl SseDecoder {
                 }
             }
             "retry" => {
-                if let Some(retry) = crate::pyobj::parse_python_int(value) {
+                // The field is ASCII digits (the SSE standard); anything else is ignored.
+                let digits = !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit());
+                if let Some(retry) = digits.then(|| value.parse::<i64>().ok()).flatten() {
                     self.retry = Some(retry);
                 }
             }

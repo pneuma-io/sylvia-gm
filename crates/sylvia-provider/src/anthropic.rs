@@ -18,7 +18,6 @@ use crate::json_value::Malformed;
 use crate::model_facts::{claude_model_facts, claude_model_id};
 use crate::openai_compat::BuildError;
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
-use crate::pyobj::int_or_zero;
 use crate::sdk_models::{Node, Table};
 use crate::sse::{ServerSentEvent, SseDecoder};
 use crate::types::{
@@ -491,7 +490,7 @@ fn int_like(value: &Json) -> Option<Result<i64, Malformed>> {
     match value {
         Json::Bool(flag) => Some(Ok(i64::from(*flag))),
         Json::Number(number) if !number.is_f64() => {
-            Some(number.as_i64().ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into())))
+            Some(number.as_i64().ok_or_else(|| Malformed(crate::json_value::COUNT_OVERFLOW.into())))
         }
         _ => None,
     }
@@ -500,10 +499,10 @@ fn int_like(value: &Json) -> Option<Result<i64, Malformed>> {
 /// Python's `a + b` on two usage values. Integers add; the pairs Python cannot add raise its
 /// `TypeError`; floats, and text or lists Python would concatenate, are refused with
 /// [`NON_INTEGER_COUNT`].
-fn py_add(a: &Json, b: &Json) -> Result<i64, Malformed> {
+fn add_counts(a: &Json, b: &Json) -> Result<i64, Malformed> {
     let type_name = crate::json_value::json_type;
     if let (Some(x), Some(y)) = (int_like(a), int_like(b)) {
-        return x?.checked_add(y?).ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()));
+        return x?.checked_add(y?).ok_or_else(|| Malformed(crate::json_value::COUNT_OVERFLOW.into()));
     }
     let numeric = |value: &Json| matches!(value, Json::Bool(_) | Json::Number(_));
     match (a, b) {
@@ -621,13 +620,13 @@ fn parse_response_inner(raw: &Json, model_id: &str) -> AnthropicResult<ProviderR
     };
     // `TokenUsage(total_tokens=input + output)` is evaluated first, as Python does.
     if usage.is_some() {
-        py_add(&prompt, &completion)?;
+        add_counts(&prompt, &completion)?;
     }
     let or_zero = |value: Json| if is_set(Some(&value)) { value } else { Json::from(0) };
     let cache_read = or_zero(read("cache_read_input_tokens", &NONE));
     let cache_write = or_zero(read("cache_creation_input_tokens", &NONE));
-    let total_prompt = py_add(&Json::from(py_add(&prompt, &cache_read)?), &cache_write)?;
-    let total = py_add(&Json::from(total_prompt), &completion)?;
+    let total_prompt = add_counts(&Json::from(add_counts(&prompt, &cache_read)?), &cache_write)?;
+    let total = add_counts(&Json::from(total_prompt), &completion)?;
     let cache_usage = CacheUsage {
         cache_read_tokens: Some(count_of(&cache_read)?),
         cache_write_tokens: Some(count_of(&cache_write)?),
@@ -941,7 +940,7 @@ impl StreamUsage {
         let Some(usage) = usage.filter(|usage| !usage.is_none()) else { return Ok(()) };
         self.reported = true;
         let zero = Json::from(0);
-        let read = |name: &str| int_or_zero(usage.attr_or(name, &zero));
+        let read = |name: &str| crate::json_value::count_or_zero(usage.attr_or(name, &zero));
         self.input = self.input.max(read("input_tokens")?);
         self.output = self.output.max(read("output_tokens")?);
         self.cache_read = self.cache_read.max(read("cache_read_input_tokens")?);
@@ -951,7 +950,7 @@ impl StreamUsage {
 
     /// The response the hooks see.
     fn response(&self) -> Result<ProviderResponse, Malformed> {
-        let overflow = || Malformed(crate::pyobj::COUNT_OVERFLOW.into());
+        let overflow = || Malformed(crate::json_value::COUNT_OVERFLOW.into());
         let total_input = self
             .input
             .checked_add(self.cache_read)

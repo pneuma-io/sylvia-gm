@@ -18,6 +18,11 @@
 //!   state a fight end expires is ended by its abandon exit. One that can't be resolved is ended
 //!   by its abandon exit if it has one. The boundary call's result lists each resolution
 //!   (`resolved_first`). A resolution that would need a player's choice refuses the boundary.
+//! - **Resolve after.** A boundary call that itself opens a turn-bound state (a turn end that
+//!   drops a creature into a fall) resolves it in the same call, by the same exit, so the next
+//!   turn starts clean; the result lists each one (`resolved_after`). One that needs a player's
+//!   choice, or whose exit refuses, can't refuse the boundary (it didn't exist before the call),
+//!   so it stays open and the result names it (`left_open`, with its id and the reason).
 //!
 //! Every run goes through [`PackageMechanic::run`]: the same mechanic, state copies and dice as an
 //! ordinary call. Its seed adds a salt naming the run, so the ordinary call's dice are unchanged.
@@ -48,19 +53,73 @@ pub(crate) fn execute(
     }
     let outcome = mechanic.run(name, &working, None, false)?;
     let mut gaps = Vec::new();
+    let mut after_boundary = Vec::new();
+    let mut left_open = Vec::new();
     if outcome.choice.is_none() {
-        let after = applied(mechanic.namespace(), &working, &outcome);
-        for (kind, id) in
-            opened(mechanic.namespace(), &guarantees, &working.state, &after.state, name, &mut gaps)
-        {
+        let mut after = applied(mechanic.namespace(), &working, &outcome);
+        let opens = opened(mechanic.namespace(), &guarantees, &working.state, &after.state, name, &mut gaps);
+        for (kind, id) in &opens {
             // Only a turn-bound state must be completable now: one that spans turns completes
             // later, by its own rule (an extended cast's time, a held globe's throw).
             if kind.lifetime == Lifetime::TurnBound {
-                dry_run(mechanic, kind, &id, &after)?;
+                dry_run(mechanic, kind, id, &after)?;
             }
         }
+        if let Some(boundary) = guarantees.boundary(name) {
+            let turn_bound = opens.into_iter().filter(|(kind, _)| kind.lifetime == Lifetime::TurnBound);
+            let opened_here: Vec<Open<'_>> = turn_bound.collect();
+            resolve_after(mechanic, boundary, opened_here, &mut after, &mut after_boundary, &mut left_open)?;
+        }
     }
-    Ok(merged(resolved, outcome, gaps))
+    Ok(merged(resolved, outcome, after_boundary, left_open, gaps))
+}
+
+/// Resolve, last opened first, the turn-bound states a boundary call opened itself, by the same
+/// exit resolve-first uses. One whose exit needs a player's choice or refuses stays open, named
+/// in `left_open`; the package's own guards then ask for it before anything else.
+fn resolve_after(
+    mechanic: &PackageMechanic,
+    boundary: Boundary,
+    opened_here: Vec<Open<'_>>,
+    after: &mut MechanicContext,
+    resolved: &mut Vec<(String, MechanicOutcome)>,
+    left_open: &mut Vec<Json>,
+) -> Result<(), MechanicFailure> {
+    let namespace = mechanic.namespace();
+    for (kind, id) in opened_here.into_iter().rev() {
+        if kind.at(boundary) != Some(true)
+            || !open_of(namespace, kind, &after.state).iter().any(|(_, open)| *open == id)
+        {
+            continue;
+        }
+        let exit = kind.boundary_exit();
+        let context = exit_context(after, exit, &id);
+        let reason = match mechanic.run(&exit.tool, &context, Some(&salt("after", kind, &id)), false) {
+            Ok(outcome) if outcome.choice.is_some() => {
+                "It needs a player's choice; complete it next.".to_owned()
+            }
+            Ok(outcome) => {
+                *after = applied(namespace, after, &outcome);
+                resolved.push((exit.tool.clone(), outcome));
+                if open_of(namespace, kind, &after.state).iter().any(|(_, open)| *open == id) {
+                    return Err(MechanicFailure::package_runtime(
+                        "A boundary exit left its pending state open",
+                        Some(format!("{} {}", kind.kind, id)),
+                    ));
+                }
+                continue;
+            }
+            Err(MechanicFailure::Rejected(error)) => error.message().to_owned(),
+            Err(other) => return Err(other),
+        };
+        let mut entry = JsonMap::new();
+        entry.insert("kind".into(), kind.kind.as_str().into());
+        entry.insert("id".into(), id.clone());
+        entry.insert("exit".into(), exit.tool.as_str().into());
+        entry.insert("reason".into(), reason.into());
+        left_open.push(Json::Object(entry));
+    }
+    Ok(())
 }
 
 /// The value at a collection path (`state.<field>...` or `combat.<field>...`) of a package's state.
@@ -289,14 +348,17 @@ fn applied(namespace: &str, context: &MechanicContext, outcome: &MechanicOutcome
     next
 }
 
-/// The boundary's resolutions and the call's own outcome, as one outcome: each state root and
-/// participant as last written, every consequence, and the resolutions listed in the result.
+/// The boundary's resolutions, the call's own outcome and the resolutions after it, as one
+/// outcome: each state root and participant as last written, every consequence, and the
+/// resolutions listed in the result (`resolved_first`, `resolved_after`, `left_open`).
 fn merged(
     resolved: Vec<(String, MechanicOutcome)>,
     outcome: MechanicOutcome,
+    after: Vec<(String, MechanicOutcome)>,
+    left_open: Vec<Json>,
     gaps: Vec<JsonMap>,
 ) -> MechanicOutcome {
-    if resolved.is_empty() && gaps.is_empty() {
+    if resolved.is_empty() && after.is_empty() && left_open.is_empty() && gaps.is_empty() {
         return outcome;
     }
     let mut merged = MechanicOutcome {
@@ -304,10 +366,13 @@ fn merged(
         choice: outcome.choice.clone(),
         ..Default::default()
     };
-    let mut listed = Vec::new();
-    for (tool, step) in
-        resolved.iter().map(|(tool, step)| (tool, step)).chain(std::iter::once((&String::new(), &outcome)))
-    {
+    let (mut first, mut later) = (Vec::new(), Vec::new());
+    let steps = resolved
+        .iter()
+        .map(|(tool, step)| (Some(tool), step, true))
+        .chain(std::iter::once((None, &outcome, false)))
+        .chain(after.iter().map(|(tool, step)| (Some(tool), step, false)));
+    for (tool, step, before) in steps {
         for mutation in &step.mutations {
             merged
                 .mutations
@@ -319,16 +384,18 @@ fn merged(
             merged.participant_mutations.push(mutation.clone());
         }
         merged.consequences.extend(step.consequences.iter().cloned());
-        if !tool.is_empty() {
+        if let Some(tool) = tool {
             let mut entry = JsonMap::new();
             entry.insert("tool".into(), tool.as_str().into());
             entry.insert("result_card".into(), step.result.get("result_card").cloned().unwrap_or(Json::Null));
-            listed.push(Json::Object(entry));
+            if before { &mut first } else { &mut later }.push(Json::Object(entry));
         }
     }
     merged.consequences.extend(gaps);
-    if !listed.is_empty() {
-        merged.result.insert("resolved_first".into(), Json::Array(listed));
+    for (key, listed) in [("resolved_first", first), ("resolved_after", later), ("left_open", left_open)] {
+        if !listed.is_empty() {
+            merged.result.insert(key.into(), Json::Array(listed));
+        }
     }
     merged
 }

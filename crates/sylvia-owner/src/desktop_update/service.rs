@@ -105,6 +105,19 @@ fn lock(inner: &Mutex<Inner>) -> MutexGuard<'_, Inner> {
     inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The official release service: GitHub over HTTPS.
+#[cfg(not(feature = "session-updates"))]
+fn release_transport() -> Arc<dyn Transport> {
+    Arc::new(super::https::HttpsTransport::new())
+}
+
+/// Test builds only (`session-updates`): the comparison sessions' in-memory release service, so
+/// a recorded update check never reaches the network.
+#[cfg(feature = "session-updates")]
+fn release_transport() -> Arc<dyn Transport> {
+    Arc::new(super::session_releases::SessionReleases::from_environment())
+}
+
 fn invalid_request() -> CodedError {
     update_error("invalid_update_request", "This desktop update request is unsupported.")
 }
@@ -126,7 +139,7 @@ impl DesktopUpdateService {
             release,
             public_keys(),
             // `transport=HttpsTransport()`, made when a controller is.
-            Arc::new(|| Arc::new(super::https::HttpsTransport::new())),
+            Arc::new(release_transport),
         )
     }
 

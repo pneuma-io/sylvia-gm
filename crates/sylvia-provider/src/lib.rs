@@ -13,7 +13,9 @@
 //! - [`chat`] holds the Chat Completions transport (`provider/_openai_compat.py` without HTTP).
 //! - [`http`] holds the HTTP seam and the scripted transport for tests.
 //! - [`sse`] holds the OpenAI SDK's server-sent-event reading.
-//! - [`pyobj`] holds Python's view of provider JSON.
+//! - [`chat_models`] holds the Chat Completions SDK's declared fields, and [`json_value`] the typed
+//!   reads of provider JSON (text, flags, values, lists, usage counts) and the [`json_value::Malformed`]
+//!   fault.
 //! - [`openai_compat`] holds `OpenAICompatProvider` over the HTTP seam.
 //! - [`hooks`] holds `provider/_hooks.py`'s context and manager.
 //! - [`request_url`] reads the URLs requests go to, and [`endpoints`] holds every URL check
@@ -62,7 +64,6 @@ pub mod net;
 pub mod openai_compat;
 pub mod provider;
 pub mod proxy;
-pub mod pyobj;
 pub mod reasoning;
 pub mod registry;
 pub mod request_metadata;
