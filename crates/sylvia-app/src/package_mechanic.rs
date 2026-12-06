@@ -352,12 +352,16 @@ impl PackageMechanic {
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
     /// ordinary call; the host's guarantees run others (a completion's dry run, a boundary's
-    /// resolution), each with `salt` added to the seed's basis so its dice are its own.
+    /// resolution), each with `salt` added to the seed's basis so its dice are its own. An
+    /// `isolated` run (a dry run, a measurement) draws every roll from its own seeded stream, even
+    /// when a scripted or recorded source is installed for the process, so the rolls that stream
+    /// gives the real calls don't move; its result is thrown away.
     pub(crate) fn run(
         &self,
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
+        isolated: bool,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
@@ -400,20 +404,28 @@ impl PackageMechanic {
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
         let mut dice = Dice::new();
-        let executed = dice.seeded_rolls(Some(i128::from(seed)), |dice| {
-            execute_tool(
-                name,
-                &parameters,
-                &*host,
-                Some(&mut bridge),
-                Combat::Bridge,
-                None,
-                dice,
-                control.as_ref(),
-                Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
-                NestedMode::Package,
-            )
-        });
+        let mut execute = |dice: &mut Dice| {
+            dice.seeded_rolls(Some(i128::from(seed)), |dice| {
+                execute_tool(
+                    name,
+                    &parameters,
+                    &*host,
+                    Some(&mut bridge),
+                    Combat::Bridge,
+                    None,
+                    dice,
+                    control.as_ref(),
+                    Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
+                    NestedMode::Package,
+                )
+            })
+        };
+        let executed = if isolated {
+            // A source of the run's own takes precedence over an installed one.
+            dice.use_roll_source(Box::new(sylvia_engine::pyrandom::PyRandom::from_u64(seed)), execute).0
+        } else {
+            execute(&mut dice)
+        };
         let result = match executed {
             Ok(result) => result,
             Err(ExecError::Suspended(request)) => {
