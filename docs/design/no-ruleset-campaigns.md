@@ -71,15 +71,22 @@ Plan in Builder. A separate rules-free Setting package would need changes across
 library, and gives the player nothing the Plan's world doesn't, so this design doesn't add one
 (decision D1).
 
-**Plan step.** The list shows the player's saved No Ruleset Plans, then:
-- **Create a new Campaign Plan…** opens a Builder chat (the existing Creation Subflow), which
-  writes a No Ruleset Plan with its world, as the skill already describes. The player returns to
-  the interview with it selected.
+**Plan step.** The list offers:
+- **Create a new Campaign Plan…** opens a **linked** Builder subflow for this Draft. Builder writes
+  a No Ruleset Plan with its world into the Draft's own workspace (`campaign-plan.json` and
+  `campaign-plan.md`), as the Plan skill's "No Ruleset Plans" section already describes. On
+  **Use in Campaign & Return**, the owner validates that Plan with the existing No Ruleset Plan
+  validator, so a Plan that wouldn't start is refused there and not at Begin.
 - **Open story (no prepared Plan)** lets the GM improvise from the requests, as today, but with
-  the party saved and no out-of-character setup questions. It keeps a quick start possible on a
-  fresh profile, which has no No Ruleset Plans yet (decision D2).
+  the party saved and no out-of-character setup questions. It keeps a quick start possible
+  without a Builder chat (decision D2).
 
-A Plan made in the interview can be saved as a reusable copy, as for ruleset campaigns.
+**Saved No Ruleset Plans ([#718](https://github.com/pneuma-io/sylvia-gm/issues/718), also
+0.4.2).** Choosing a previously saved No Ruleset Plan, and saving a made one as a reusable copy,
+follow as PRs 5b and 5c (section 9). The reusable-Plan path is Ruleset-bound today: the reusable
+format requires a package snapshot, and the independent Builder Plan chat publishes with a
+`PlanAuthority` that requires a Ruleset and a Setting. #718 adds a variant for null bindings.
+Until it lands, the Plan step offers the two choices above.
 
 **Party step.**
 - **Player Character** (required): choose a character card, create one in Builder, or type a name
@@ -93,14 +100,25 @@ A Plan made in the interview can be saved as a reusable copy, as for ruleset cam
 - The built-in starter characters (#573 / #703) are SRD Lite characters with stats, so they
   aren't offered for No Ruleset.
 
-**Drafts started in 0.4.1.** A No Ruleset interview Draft that was saved but not finished
-resumes at the first new step it hasn't answered (Plan, then Party). Its earlier answers are kept.
+**Which Interview a No Ruleset answer selects.** The interview's No Ruleset answer is now
+`{"candidate_id": null, "setup": "structured"}`, which selects the steps above. The 0.4.1 answer,
+`{"candidate_id": null}`, keeps the old five steps on the owner protocol. The owner refuses an
+answer to any step but the current one, so changing the order for every No Ruleset answer would
+break each existing client and recorded session mid-interview.
+
+**Drafts started in 0.4.1.** When the player resumes a No Ruleset Draft whose saved Ruleset
+answer has the old shape, the frontend answers the Ruleset step again in the new shape. The
+owner already accepts a new answer to an answered step, and asks the Plan step next. The Draft's
+saved name, boundaries and requests are restored into the form as the player steps through,
+so nothing typed is lost.
 
 ### Ready to Begin and the handoff
 
 Ready to Begin sends the Plan choice and the party with the Start, as ruleset Starts already do:
-- **A saved or newly made No Ruleset Plan** is copied into the campaign as its structured Plan,
-  validated at handoff, and its world seeded as records (all existing code).
+- **A Plan made in the interview** is already the Draft's workspace Plan. The Start never
+  overwrites it; the handoff validates it again and seeds its world as records (existing code).
+- **A saved No Ruleset Plan** (#718) is copied into the Draft's workspace at the Start, then
+  handled the same way.
 - **Open story** seeds the Markdown sandbox Plan, rewritten so it no longer tells the GM to ask
   for the character or the opening.
 - **The party** is resolved at the Start from the selected cards into record payloads, saved in
@@ -270,7 +288,7 @@ each PR:
 |---|---|---|
 | Guide paragraphs 1–5 (PR 4) | the GM guide text in every No Ruleset model request | of the 20 sessions that start a No Ruleset campaign, those that reach a GM request: `admin-commands`, `compact`, `fail-retry`, `gm-stops`, `lease-grace`, `ledger-fixed-reopen`, `ledger-fixed-turn`, `opening-retry`, `reopen`, `retry-stop`, `ruleless-turn`, `session-reads`, `start-heartbeat`, `stop-redirect`, `stream-leases`, `submit-refusals`, `tool-arguments-invalid`, `turn-refusals`, `update-gates` and `webui-exports`, on Windows and Linux; vectors that embed the guide (`content_reads`, `turn_reads`, `opening_messages_vectors` and others found by a search for the guide's first line) |
 | New panels (PR 5) | `campaign_panels` replies for No Ruleset campaigns | sessions above that read panels; `campaign-panels` only if it uses a No Ruleset campaign |
-| Interview steps (PR 2) | the No Ruleset step order | `guided/advance_runs.json`, `guided/party_runs.json`, `audit_interview_navigation`; the browser sessions that walk a No Ruleset interview |
+| Interview steps (PR 2) | the step order, only for the new `"setup": "structured"` answer | none expected: the 0.4.1 answer keeps its steps, so the recorded sessions and interview vectors that send it don't move. New owner tests and frontend tests cover the structured order |
 | The rewritten Open story Plan (PR 3) | seeded Plan text and model requests | only sessions that start with the new Start form; the old form (no Plan choice, no party) is kept byte for byte for protocol compatibility, so the 20 sessions above don't move for this reason |
 
 The guide change is one paragraph block repeated in many requests, so its diff summary is written
@@ -286,13 +304,15 @@ and the Linux complete run on boat.dev), and says "Part of #571" except the last
 | PR | Contents | Owns |
 |---|---|---|
 | **1. Design** (this) | This document and its index row. | `docs/design/no-ruleset-campaigns.md`, `docs/INDEX.md` |
-| **2. Interview steps** | Owner: No Ruleset step order with `plan`, `plan_contribution`, `participants`; required-step filter. Frontend: No Ruleset Plan list (saved No Ruleset Plans, Create new, Open story), the party step from cards (choose, create in Builder, type), the review lines. Saving a No Ruleset Plan as reusable (check `reusable_plans.rs` without a package snapshot). | `sylvia-app` `authority/guided.rs`; `campaign-construction.js`, `app.html`; `reusable_plans.rs` |
+| **2. Interview steps** | Owner: the structured No Ruleset step order (`plan`, `participants`) and its required steps; a linked `plan` subflow for a No Ruleset Draft, with the workspace Plan validated on return. Frontend: the No Ruleset Plan step (Create new, Open story), the party step from cards (choose, create in Builder, type), the review lines, and moving a 0.4.1 Draft onto the structured flow. | `sylvia-app` `authority/guided.rs`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js`, `campaign-actions.js`, `app.html` |
 | **3. Start, party records and opening** | Owner: the No Ruleset Start with a Plan choice and party (cards resolved into record payloads in the construction basis); the rewritten Open story Plan; party seeding at the handoff beside `seed_initial_state`; the `/card` read. | `sylvia-owner` `commands/campaigns/guided.rs`; `sylvia-store` `guided_finalize.rs`, `continuity.rs`; `sylvia-domain` `no_ruleset_plan.rs` |
 | **4. GM guide and context** | Guide paragraphs 1–5 (5 conditional), the `party` context block; re-recordings. | `sylvia-app` `ruleless_play.rs`; `sylvia-agent` `provider_session/context.rs` |
 | **5. Panels** | `campaign_records` projection (player-known records and notes) and renderer; Party and World panels; screenshots. | `sylvia-app` `authority/campaign_panels.rs`, a new `campaign_records.rs`; `game-panels.js`, a new `campaign-records.js` (added to `app.html`, `panel.html`, `webui-data-files.json`, `APP_PARTS`) |
+| **5b. Saved No Ruleset Plans: the library** (#718) | A reusable-Plan variant for null bindings (no package snapshot); the catalogue lists No Ruleset Plans; the Start copies a chosen one into the Draft's workspace. | `sylvia-app` `reusable_plans.rs`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js` |
+| **5c. Saved No Ruleset Plans: saving** (#718) | Saving a made No Ruleset Plan as a reusable copy, and an independent Builder Plan chat with no Ruleset or Setting. | `sylvia-agent` `builder/plan_tools.rs`, `builder/submit.rs`; `sylvia-app` |
 | **6. Live check, closes #571** | A No Ruleset campaign through the real interview, a few turns with a real model, screenshots of the panels and of the GM using records and notes, in both themes. Any fixes it finds. "Closes #571". | — |
 
-Order: 2 and 3 can be reviewed apart but land in order; 4 and 5 are independent of each other.
+Order: 2 and 3 can be reviewed apart but land in order; 4 and 5 are independent of each other; 5b and 5c follow 5 and come before the live check.
 
 **Shared files.** `campaign-construction.js` is also edited by Engine actions #291 (part F) and by
 B4 (#703, starter companions). PR 2 builds on #703 once it merges, and its frontend edits are
