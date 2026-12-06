@@ -11,8 +11,9 @@
 //! where Python fails by accident of the data's shape ([`Incidental`]).
 
 use crate::error::{is_context_rejection, ErrorKind, ProviderError};
+use crate::json_value::is_set;
 use crate::json_value::text_of;
-use crate::pyobj::{attr, attr_or_none, int_or_zero, models, observed_count, py_iter, truthy, Incidental};
+use crate::pyobj::{attr, attr_or_none, int_or_zero, models, observed_count, Incidental};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -50,6 +51,17 @@ impl ChatError {
 }
 
 type ChatResult<T> = Result<T, ChatError>;
+
+/// The items of a list; none when the value is unset (`null`, empty, `false`). Any other value
+/// is refused with `refusal`, where Python iterated its characters or keys into the same
+/// refusal.
+fn listed<'a>(value: Option<&'a Json>, refusal: &str) -> ChatResult<&'a [Json]> {
+    match value {
+        Some(Json::Array(items)) => Ok(items),
+        other if !is_set(other) => Ok(&[]),
+        _ => Err(invalid(refusal)),
+    }
+}
 
 fn invalid(message: &str) -> ChatError {
     ChatError::Provider(ProviderError::new(ErrorKind::InvalidResponse, message))
@@ -460,14 +472,16 @@ impl ChatCompletionMetadata {
                 _ => {}
             }
         }
-        for (position, detail) in py_iter(get("reasoning_details"))?.into_iter().enumerate() {
+        // Only a list holds details; anything else set is refused as its elements were.
+        let details = listed(Some(get("reasoning_details")), "Provider reasoning detail must be an object")?;
+        for (position, detail) in details.iter().enumerate() {
             let Some(detail) = detail.as_object() else {
                 return Err(invalid("Provider reasoning detail must be an object"));
             };
             let raw_key = match detail.get("index") {
                 Some(index) if !index.is_null() => index.clone(),
                 _ => match detail.get("id") {
-                    Some(id) if truthy(id) => id.clone(),
+                    Some(id) if is_set(Some(id)) => id.clone(),
                     _ => Json::from(position),
                 },
             };
@@ -503,11 +517,12 @@ impl ChatCompletionMetadata {
                 }
             }
         }
-        for (position, call) in py_iter(get("tool_calls"))?.into_iter().enumerate() {
+        let calls = listed(Some(get("tool_calls")), "Provider tool metadata index is invalid")?;
+        for (position, call) in calls.iter().enumerate() {
             // Elements that are dicts are SDK tool-call models; others are kept as they are.
-            let call_fields = tool_call_fields(&call, declared);
+            let call_fields = tool_call_fields(call, declared);
             let index_value = if call.is_object() {
-                attr(&call, call_fields, "index").cloned().unwrap_or_else(|| Json::from(position))
+                attr(call, call_fields, "index").cloned().unwrap_or_else(|| Json::from(position))
             } else if call.is_string() || call.is_array() {
                 // str.index and list.index are methods, not integers.
                 return Err(invalid("Provider tool metadata index is invalid"));
@@ -527,7 +542,7 @@ impl ChatCompletionMetadata {
                     self.calls.len() - 1
                 }
             };
-            let id = if call.is_object() { attr_or_none(&call, call_fields, "id") } else { &Json::Null };
+            let id = if call.is_object() { attr_or_none(call, call_fields, "id") } else { &Json::Null };
             if let Some(id) = id.as_str().filter(|id| !id.is_empty()) {
                 let current = &mut self.calls[slot].1;
                 if !current.is_empty() && current != id {
@@ -535,11 +550,8 @@ impl ChatCompletionMetadata {
                 }
                 *current = id.to_owned();
             }
-            let extra = if call.is_object() {
-                attr_or_none(&call, call_fields, "extra_content")
-            } else {
-                &Json::Null
-            };
+            let extra =
+                if call.is_object() { attr_or_none(call, call_fields, "extra_content") } else { &Json::Null };
             if !extra.is_null() {
                 let Some(extra) = extra.as_object() else {
                     return Err(invalid("Provider tool signature metadata is invalid"));
@@ -616,7 +628,7 @@ fn model_or(value: &Json, declared: &'static [&'static str]) -> Option<&'static 
 
 /// `a or b` where `a` may be a model (always truthy).
 fn held_or<'a>(a: Held<'a>, b: Held<'a>) -> Held<'a> {
-    if a.1.is_some() || truthy(a.0) {
+    if a.1.is_some() || is_set(Some(a.0)) {
         a
     } else {
         b
@@ -716,7 +728,7 @@ fn choice_attr(choice: &Json, declared: &[&str], name: &str) -> Result<Json, Inc
 fn chunk_delta(raw_chunk: &Json) -> Result<(Json, Json), Incidental> {
     let choices = attr(raw_chunk, models::CHUNK, "choices")
         .ok_or_else(|| Incidental::no_attribute(raw_chunk, "choices"))?;
-    if !truthy(choices) {
+    if !is_set(Some(choices)) {
         return Ok((Json::Null, Json::Null));
     }
     let choice = first_choice(choices)?;
@@ -751,7 +763,7 @@ pub fn parse_stream_chunk(raw_chunk: &Json) -> ChatResult<Option<ProviderStreamC
         }
     }
     let raw_tool_calls = attr_or_none(&delta, models::DELTA, "tool_calls");
-    let tool_call_delta = if truthy(raw_tool_calls) {
+    let tool_call_delta = if is_set(Some(raw_tool_calls)) {
         match raw_tool_calls {
             Json::Array(items) => items.first().cloned().unwrap_or(Json::Null),
             other => other.clone(),
@@ -760,8 +772,8 @@ pub fn parse_stream_chunk(raw_chunk: &Json) -> ChatResult<Option<ProviderStreamC
         Json::Null
     };
     // A dict element is an SDK model, which is always truthy.
-    let has_tool = tool_call_delta.is_object() || truthy(&tool_call_delta);
-    if content.is_empty() && reasoning.is_empty() && !has_tool && !truthy(&finish) {
+    let has_tool = tool_call_delta.is_object() || is_set(Some(&tool_call_delta));
+    if content.is_empty() && reasoning.is_empty() && !has_tool && !is_set(Some(&finish)) {
         return Ok(None);
     }
     Ok(Some(ProviderStreamChunk {
@@ -826,7 +838,7 @@ impl ChatStreamState {
             self.usage = Some(stream_usage(raw_usage)?);
         }
         let choices = attr_or_none(raw_chunk, models::CHUNK, "choices");
-        if truthy(choices) {
+        if is_set(Some(choices)) {
             let choice = first_choice(choices)?;
             let delta = choice_attr(&choice, models::CHUNK_CHOICE, "delta")?;
             self.metadata.add(&delta, models::DELTA)?;
@@ -905,7 +917,12 @@ pub fn parse_completion(
     let combined = reasoning + &inline;
 
     let mut tool_calls = Vec::new();
-    for call in py_iter(attr_or_none(&message, models::MESSAGE, "tool_calls"))? {
+    // Differences row VPR7: only a list holds tool calls.
+    let calls = listed(
+        Some(attr_or_none(&message, models::MESSAGE, "tool_calls")),
+        "Provider tool calls must be a list",
+    )?;
+    for call in calls {
         if !call.is_object() {
             // getattr on a plain value finds nothing: the defaults.
             tool_calls.push(ToolCall::new("", "", "{}"));
@@ -914,9 +931,9 @@ pub fn parse_completion(
         let custom = call.get("type").and_then(Json::as_str) == Some("custom");
         let declared = if custom { models::CUSTOM_TOOL_CALL } else { models::FUNCTION_TOOL_CALL };
         // getattr(tc, "id", ""): a declared field, so a missing id is None.
-        let id = PyValue::from_json(attr_or_none(&call, declared, "id").clone());
+        let id = PyValue::from_json(attr_or_none(call, declared, "id").clone());
         // `getattr(tc.function, ...) if hasattr(tc, "function") else ...`
-        let (name, arguments) = match attr(&call, declared, "function") {
+        let (name, arguments) = match attr(call, declared, "function") {
             None => (PyValue::from(""), PyValue::from("{}")),
             Some(function) => {
                 let get = |field: &str, default: &str| match model_or(function, models::FUNCTION) {
@@ -962,7 +979,7 @@ pub fn parse_completion(
     let finish = attr_or_none(&choice, models::COMPLETION_CHOICE, "finish_reason");
     // getattr(choice, "finish_reason", "stop") or "stop"
     let finish_reason =
-        if truthy(finish) { PyValue::from_json(finish.clone()) } else { PyValue::from("stop") };
+        if is_set(Some(finish)) { PyValue::from_json(finish.clone()) } else { PyValue::from("stop") };
     if finish_reason.as_text() == Some("length") {
         crate::log::warning(&format!(
             "Model {model_id} returned finish_reason='length' \u{2014} possible context window exceeded."
@@ -1061,4 +1078,34 @@ pub fn preserve_flags(hostname: Option<&str>, provider_key: &str) -> (bool, bool
         hostname.is_some_and(|host| REPLAY_HOSTS.contains(&host)) || REPLAY_KEYS.contains(&provider_key);
     let preserve_content = hostname == Some("api.mistral.ai") || provider_key == "mistral";
     (preserve_reasoning, preserve_content)
+}
+
+#[cfg(test)]
+mod value_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn message_text(result: ChatResult<ProviderResponse>) -> String {
+        match result {
+            Err(ChatError::Provider(error)) => error.message,
+            other => panic!("expected a provider error, got {other:?}"),
+        }
+    }
+
+    // Differences row VPR7 (#628): only a list holds a message's tool calls.
+    #[test]
+    fn tool_calls_that_are_not_a_list_are_refused() {
+        for calls in [json!("abc"), json!({"id": "x"}), json!(5)] {
+            let completion = json!({"choices": [{"message": {"role": "assistant", "content": "hi", "tool_calls": calls},
+                "finish_reason": "stop"}]});
+            let text = message_text(parse_completion(&completion, "m", false, false));
+            assert!(text.contains("Provider tool calls must be a list"), "{calls}: {text}");
+        }
+        for calls in [json!(null), json!([]), json!("")] {
+            let completion = json!({"choices": [{"message": {"role": "assistant", "content": "hi", "tool_calls": calls},
+                "finish_reason": "stop"}]});
+            let response = parse_completion(&completion, "m", false, false).unwrap();
+            assert!(response.tool_calls.is_empty(), "{calls}");
+        }
+    }
 }

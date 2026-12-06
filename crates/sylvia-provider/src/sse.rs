@@ -173,7 +173,7 @@ pub fn stream_item(event: &ServerSentEvent) -> Result<StreamItem, Incidental> {
     }
     let data = sylvia_base::pyjson::loads(&event.data).map_err(|error| Incidental(error.message))?;
     if let Some(error) = data.as_object().and_then(|map| map.get("error")) {
-        if crate::pyobj::truthy(error) {
+        if crate::json_value::is_set(Some(error)) {
             let message = error
                 .as_object()
                 .and_then(|map| map.get("message"))

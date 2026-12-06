@@ -86,10 +86,11 @@ fn is_type(block: &Json, kind: &str) -> Result<bool, ChatError> {
     Ok(get(block, "type")?.and_then(Json::as_str) == Some(kind))
 }
 
-/// `any(block.get("type") == "tool_use" for block in content)`.
+/// Whether a message's content blocks hold a `tool_use` block. Only a list holds blocks; text
+/// content holds none.
 fn has_tool_use(content: &Json) -> Result<bool, ChatError> {
-    for block in crate::pyobj::py_iter(content)? {
-        if is_type(&block, "tool_use")? {
+    for block in content.as_array().into_iter().flatten() {
+        if is_type(block, "tool_use")? {
             return Ok(true);
         }
     }
@@ -215,7 +216,7 @@ pub fn prepare_request(
             ("type", Json::String("user".into())),
             ("message", history.pop().expect("non-empty")),
         ]);
-        if get(messages.last().expect("non-empty"), "_application_data")?.is_some_and(crate::pyobj::truthy) {
+        if crate::json_value::flag(get(messages.last().expect("non-empty"), "_application_data")?) {
             prompt.insert("isSynthetic".into(), Json::Bool(true));
         }
         prompt
@@ -591,7 +592,7 @@ pub fn check_still_waiting(drained: &[RuntimeEvent]) -> Result<(), ContinuationE
         }
         if kind == Some("stream_event") {
             // `(event.get("event") or {}).get("type")`.
-            let native = event.get("event").filter(|native| crate::pyobj::truthy(native));
+            let native = event.get("event").filter(|native| crate::json_value::is_set(Some(native)));
             let native_type = match native {
                 None => None,
                 Some(Json::Object(map)) => map.get("type"),
