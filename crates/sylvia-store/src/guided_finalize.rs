@@ -78,6 +78,8 @@ pub struct GuidedStartCommit<'a> {
     pub model_guidance: &'a ModelGuidanceDecision,
     pub handoff_payload_sha256: &'a str,
     pub dm_turn_id: &'a str,
+    /// Records seeded beside the Plan's initial state: a No Ruleset party (#571), or none.
+    pub initial_records: &'a [crate::continuity::InitialRecord],
 }
 
 fn has_row(connection: &rusqlite::Connection, query: &str, campaign_id: &str) -> StoreResult<bool> {
@@ -409,6 +411,12 @@ impl AuthorityStore {
             if let Some(Json::Object(structured)) = start.plan_content.get("campaign_plan") {
                 crate::continuity::seed_initial_state(connection, start.campaign_id, structured, handoff_revision)?;
             }
+            crate::continuity::seed_initial_records(
+                connection,
+                start.campaign_id,
+                start.initial_records,
+                handoff_revision,
+            )?;
             let mut reference = JsonMap::new();
             reference.insert("kind".into(), "ready_to_begin_reference".into());
             reference.insert("source_session_id".into(), builder_session_id.as_str().into());

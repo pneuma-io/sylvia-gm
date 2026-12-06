@@ -1,0 +1,392 @@
+//! The party of a No Ruleset campaign (#571, `docs/design/no-ruleset-campaigns.md` section 4).
+//!
+//! A No Ruleset campaign has no Ruleset to make participants from, so its Player Character and
+//! companions are Campaign State records. The Start resolves the player's choices (character
+//! cards, or a typed Player Character) into party members saved in the construction basis
+//! ([`resolve_party`]); the handoff turns those members into the records it seeds
+//! ([`party_records`]). A card is used as it is: it has no statistics to adapt.
+
+use crate::character_card_import::IMPORTED_SUMMARY;
+use crate::character_profiles::{load_character_profile, CharacterProfile};
+use serde_json::json;
+use std::collections::BTreeSet;
+use std::path::Path;
+use sylvia_base::pystr;
+use sylvia_base::{Json, JsonMap};
+use sylvia_domain::authority::validate_authority_identity;
+use sylvia_domain::error::{DomainError, DomainResult};
+
+/// The construction basis key that holds the party members.
+pub const PARTY_INPUT_KEY: &str = "no_ruleset_party";
+/// The most companions a No Ruleset party may start with when its Plan sets no limit.
+pub const DEFAULT_MAX_COMPANIONS: usize = 5;
+const MAX_TYPED_NAME_CHARS: usize = 160;
+const MAX_TYPED_DESCRIPTION_CHARS: usize = 4_000;
+const MAX_SLUG_CHARS: usize = 40;
+
+/// The player's Player Character choice at the Start.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PlayerChoice {
+    /// A saved character card, by its library identity.
+    Card(String),
+    /// A name and short description typed in the interview.
+    Typed { name: String, description: String },
+}
+
+/// One seeded Campaign State record: its identity, its kind (`entity` or `fact`) and payload.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartyRecord {
+    pub record_id: String,
+    pub kind: &'static str,
+    pub payload: JsonMap,
+}
+
+fn rejected(message: &str) -> DomainError {
+    DomainError::command_rejected_with(message, "no_ruleset_party_invalid", Vec::new())
+}
+
+/// A lowercase ASCII slug of `name` for a record identity, `character` when nothing is left.
+fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+        if out.len() >= MAX_SLUG_CHARS {
+            break;
+        }
+    }
+    let trimmed = out.trim_matches('-');
+    if trimmed.is_empty() {
+        "character".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+/// A record identity `<prefix>-<slug>` not in `taken`, numbered from 2 when it is.
+fn unique_id(prefix: &str, name: &str, taken: &mut BTreeSet<String>) -> String {
+    let base = format!("{prefix}-{}", slug(name));
+    let mut candidate = base.clone();
+    let mut number = 2;
+    while taken.contains(&candidate) {
+        candidate = format!("{base}-{number}");
+        number += 1;
+    }
+    taken.insert(candidate.clone());
+    candidate
+}
+
+fn card_member(role: &str, record_id: String, card: &CharacterProfile) -> Json {
+    json!({
+        "role": role,
+        "record_id": record_id,
+        "name": card.profile["name"],
+        "card": card.snapshot(),
+    })
+}
+
+/// `resolve_party`: the party members a No Ruleset Start saves in its construction basis.
+///
+/// `reserved_ids` are record identities already used by the Plan's own world, which the party
+/// must not reuse. A card can't be both the Player Character and a companion, and a companion
+/// can't be chosen twice.
+pub fn resolve_party(
+    storage_root: &Path,
+    player: &PlayerChoice,
+    companion_ids: &[String],
+    max_companions: usize,
+    reserved_ids: &BTreeSet<String>,
+) -> DomainResult<Vec<Json>> {
+    if companion_ids.len() > max_companions {
+        return Err(rejected(&format!("Choose at most {max_companions} companions")));
+    }
+    let mut seen_cards = BTreeSet::new();
+    if let PlayerChoice::Card(artifact_id) = player {
+        seen_cards.insert(artifact_id.as_str());
+    }
+    for artifact_id in companion_ids {
+        if !seen_cards.insert(artifact_id.as_str()) {
+            return Err(rejected("A character card can join the party only once"));
+        }
+    }
+    let mut taken = reserved_ids.clone();
+    let mut members = Vec::new();
+    match player {
+        PlayerChoice::Card(artifact_id) => {
+            let card = load_character_profile(storage_root, artifact_id, None)?;
+            let id = unique_id("pc", card.profile["name"].as_str().unwrap_or(""), &mut taken);
+            members.push(card_member("player_character", id, &card));
+        }
+        PlayerChoice::Typed { name, description } => {
+            let name = pystr::strip(name);
+            let description = pystr::strip(description);
+            if name.is_empty() || pystr::len(name) > MAX_TYPED_NAME_CHARS {
+                return Err(rejected("The Player Character needs a name of up to 160 characters"));
+            }
+            if pystr::len(description) > MAX_TYPED_DESCRIPTION_CHARS {
+                return Err(rejected("The Player Character description is longer than 4000 characters"));
+            }
+            let id = unique_id("pc", name, &mut taken);
+            members.push(json!({
+                "role": "player_character",
+                "record_id": id,
+                "name": name,
+                "description": description,
+                "card": Json::Null,
+            }));
+        }
+    }
+    for artifact_id in companion_ids {
+        let card = load_character_profile(storage_root, artifact_id, None)?;
+        let id = unique_id("companion", card.profile["name"].as_str().unwrap_or(""), &mut taken);
+        members.push(card_member("companion", id, &card));
+    }
+    Ok(members)
+}
+
+/// Copy a nonblank text field, trimmed, into `attributes` under `key`.
+fn copy_text(attributes: &mut JsonMap, key: &str, value: Option<&Json>) {
+    if let Some(Json::String(text)) = value {
+        let text = pystr::strip(text);
+        if !text.is_empty() {
+            attributes.insert(key.into(), Json::String(text.to_owned()));
+        }
+    }
+}
+
+/// The card fields a record keeps (section 4): summary, identity and biography. Dialogue
+/// examples, lore and assets stay in the card.
+fn card_attributes(profile: &Json) -> JsonMap {
+    let mut attributes = JsonMap::new();
+    // An imported card's summary is a placeholder, not a description of the character.
+    if profile.get("summary").and_then(Json::as_str) != Some(IMPORTED_SUMMARY) {
+        copy_text(&mut attributes, "summary", profile.get("summary"));
+    }
+    if let Some(identity) = profile.get("identity") {
+        copy_text(&mut attributes, "pronouns", identity.get("pronouns"));
+        if let Some(Json::Array(aliases)) = identity.get("aliases") {
+            let aliases: Vec<Json> = aliases
+                .iter()
+                .filter(|alias| alias.as_str().is_some_and(|text| !pystr::strip(text).is_empty()))
+                .cloned()
+                .collect();
+            if !aliases.is_empty() {
+                attributes.insert("aliases".into(), Json::Array(aliases));
+            }
+        }
+    }
+    if let Some(biography) = profile.get("biography") {
+        for key in ["description", "personality", "appearance", "voice", "history"] {
+            copy_text(&mut attributes, key, biography.get(key));
+        }
+    }
+    // A version 1 card keeps its prose in one field.
+    copy_text(&mut attributes, "description", profile.get("authored_profile"));
+    attributes
+}
+
+/// The relationship notes of a card: `<relationship name>: <relationship>. <description>`.
+fn relationship_notes(record_id: &str, name: &str, profile: &Json) -> Vec<PartyRecord> {
+    let Some(Json::Array(relationships)) = profile.get("relationships") else { return Vec::new() };
+    let mut notes = Vec::new();
+    for (index, relationship) in relationships.iter().enumerate() {
+        let part = |key: &str| {
+            relationship.get(key).and_then(Json::as_str).map(pystr::strip).filter(|text| !text.is_empty())
+        };
+        let body: Vec<&str> = [part("relationship"), part("description")].into_iter().flatten().collect();
+        if body.is_empty() {
+            continue;
+        }
+        let text = match part("name") {
+            Some(other) => format!("{name} and {other}: {}", body.join(". ")),
+            None => format!("{name}: {}", body.join(". ")),
+        };
+        let note_id = match relationship.get("id").and_then(Json::as_str) {
+            Some(id) => format!("{record_id}-relationship-{}", slug(id)),
+            None => format!("{record_id}-relationship-{}", index + 1),
+        };
+        let payload = json!({
+            "category": "relationship",
+            "text": text.chars().take(2000).collect::<String>(),
+            "visibility": "player_known",
+            "known_by": ["player"],
+            "subjects": [record_id],
+            "origin": "accepted_initial_state",
+        });
+        notes.push(PartyRecord {
+            record_id: note_id,
+            kind: "fact",
+            payload: payload.as_object().cloned().expect("an object"),
+        });
+    }
+    notes
+}
+
+/// `party_records`: the entities and relationship notes the handoff seeds for saved members.
+pub fn party_records(members: &Json) -> DomainResult<Vec<PartyRecord>> {
+    let Json::Array(members) = members else { return Err(rejected("The saved party is malformed")) };
+    let mut records = Vec::new();
+    let mut ids = BTreeSet::new();
+    for member in members {
+        let text = |key: &str| member.get(key).and_then(Json::as_str);
+        let (Some(role), Some(record_id), Some(name)) = (text("role"), text("record_id"), text("name"))
+        else {
+            return Err(rejected("The saved party is malformed"));
+        };
+        if !matches!(role, "player_character" | "companion") || !ids.insert(record_id.to_owned()) {
+            return Err(rejected("The saved party is malformed"));
+        }
+        validate_authority_identity(record_id, "Party record identity", false)?;
+        let mut attributes = JsonMap::new();
+        let card = member.get("card").filter(|card| !card.is_null());
+        if let Some(card) = card {
+            let profile = &card["profile"];
+            attributes = card_attributes(profile);
+            attributes.insert(
+                "source_card".into(),
+                json!({"artifact_id": card["artifact_id"], "content_sha256": card["content_sha256"]}),
+            );
+        } else {
+            copy_text(&mut attributes, "description", member.get("description"));
+        }
+        attributes.insert("carrying".into(), Json::Array(Vec::new()));
+        let payload = json!({
+            "entity_kind": role,
+            "name": name,
+            "attributes": attributes,
+            "visibility": "player_known",
+            "known_by": ["player"],
+            "source_ref": record_id,
+            "origin": "accepted_initial_state",
+        });
+        records.push(PartyRecord {
+            record_id: record_id.to_owned(),
+            kind: "entity",
+            payload: payload.as_object().cloned().expect("an object"),
+        });
+        if let Some(card) = card {
+            records.extend(relationship_notes(record_id, name, &card["profile"]));
+        }
+    }
+    Ok(records)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slugs_are_ascii_and_bounded() {
+        assert_eq!(slug("Ada  Lovelace!"), "ada-lovelace");
+        assert_eq!(slug("Ærwyn"), "rwyn");
+        assert_eq!(slug("火"), "character");
+        assert!(slug(&"x".repeat(100)).len() <= MAX_SLUG_CHARS);
+    }
+
+    #[test]
+    fn identities_avoid_the_plans_world() {
+        let mut taken: BTreeSet<String> = ["pc-mara".to_owned()].into();
+        assert_eq!(unique_id("pc", "Mara", &mut taken), "pc-mara-2");
+        assert_eq!(unique_id("pc", "Mara", &mut taken), "pc-mara-3");
+    }
+
+    #[test]
+    fn a_typed_player_character_becomes_one_record() {
+        let members = resolve_party(
+            Path::new("unused"),
+            &PlayerChoice::Typed { name: " Mara ".into(), description: "A tired courier.".into() },
+            &[],
+            DEFAULT_MAX_COMPANIONS,
+            &BTreeSet::new(),
+        )
+        .unwrap();
+        let records = party_records(&Json::Array(members)).unwrap();
+        assert_eq!(records.len(), 1);
+        let record = &records[0];
+        assert_eq!((record.record_id.as_str(), record.kind), ("pc-mara", "entity"));
+        assert_eq!(
+            Json::Object(record.payload.clone()),
+            json!({
+                "entity_kind": "player_character",
+                "name": "Mara",
+                "attributes": {"description": "A tired courier.", "carrying": []},
+                "visibility": "player_known",
+                "known_by": ["player"],
+                "source_ref": "pc-mara",
+                "origin": "accepted_initial_state",
+            })
+        );
+    }
+
+    #[test]
+    fn a_card_keeps_its_story_fields_and_relationships() {
+        let members = json!([{
+            "role": "companion",
+            "record_id": "companion-steve",
+            "name": "Steve",
+            "card": {
+                "artifact_id": "character-profile-aaa",
+                "content_sha256": "bbb",
+                "profile": {
+                    "format_id": "sylvia-gm-character-profile",
+                    "format_version": 2,
+                    "name": "Steve",
+                    "summary": "A grumpy smith.",
+                    "identity": {"pronouns": "he/him", "aliases": ["", "Old Steve"]},
+                    "biography": {"personality": "Blunt", "history": " "},
+                    "relationships": [{"id": "carmine", "name": "Carmine", "relationship": "Rival"}],
+                    "dialogue_examples": [{"id": "a", "text": "Hm."}],
+                },
+            },
+        }]);
+        let records = party_records(&members).unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(
+            Json::Object(records[0].payload["attributes"].as_object().unwrap().clone()),
+            json!({
+                "summary": "A grumpy smith.",
+                "pronouns": "he/him",
+                "aliases": ["Old Steve"],
+                "personality": "Blunt",
+                "source_card": {"artifact_id": "character-profile-aaa", "content_sha256": "bbb"},
+                "carrying": [],
+            })
+        );
+        assert_eq!(records[1].record_id, "companion-steve-relationship-carmine");
+        assert_eq!(records[1].kind, "fact");
+        assert_eq!(records[1].payload["text"], json!("Steve and Carmine: Rival"));
+        assert_eq!(records[1].payload["subjects"], json!(["companion-steve"]));
+    }
+
+    #[test]
+    fn an_imported_cards_placeholder_summary_is_left_out() {
+        let profile = json!({"name": "Vela", "summary": IMPORTED_SUMMARY, "biography": {"description": "  A traveller.\n"}});
+        assert_eq!(Json::Object(card_attributes(&profile)), json!({"description": "A traveller."}));
+    }
+
+    #[test]
+    fn too_many_companions_or_a_repeated_card_is_refused() {
+        let typed = PlayerChoice::Typed { name: "Mara".into(), description: String::new() };
+        let six: Vec<String> = (0..6).map(|n| format!("character-profile-{n}")).collect();
+        assert!(resolve_party(Path::new("unused"), &typed, &six, 5, &BTreeSet::new()).is_err());
+        let card = PlayerChoice::Card("character-profile-x".into());
+        let error =
+            resolve_party(Path::new("unused"), &card, &["character-profile-x".into()], 5, &BTreeSet::new())
+                .unwrap_err();
+        assert_eq!(error.message(), "A character card can join the party only once");
+    }
+
+    #[test]
+    fn a_malformed_saved_party_is_refused() {
+        assert!(party_records(&json!({})).is_err());
+        assert!(party_records(&json!([{"role": "villain", "record_id": "x", "name": "X"}])).is_err());
+        let twice = json!([
+            {"role": "companion", "record_id": "c", "name": "A", "card": null},
+            {"role": "companion", "record_id": "c", "name": "B", "card": null},
+        ]);
+        assert!(party_records(&twice).is_err());
+    }
+}

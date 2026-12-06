@@ -318,6 +318,10 @@ impl ProviderSessionAdapter {
         let participants = &snapshot.state.participants;
         let party_roles =
             persisted_selected_party_roles(self.reads.as_ref(), campaign_id, participants).await?;
+        // A No Ruleset campaign's party is its records (#571); the reads above keep their order.
+        if participants.is_empty() && snapshot.state.package_lock.entries().is_empty() {
+            return Ok(no_ruleset_party_payloads(&snapshot.continuity.facts));
+        }
         let mut projected = Vec::new();
         for participant in participants {
             let data = participant.data();
@@ -397,6 +401,41 @@ impl ProviderSessionAdapter {
             "established_shared_party_history": [],
         }))
     }
+}
+
+/// The roster of a No Ruleset campaign (#571): its player-known `player_character` and
+/// `companion` records, the Player Character first. Each names its Campaign State record for
+/// `read_campaign_reference`. A campaign with no such records has an empty roster, as before.
+fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
+    let mut party: Vec<(u8, String, JsonMap)> = Vec::new();
+    for record in records {
+        let rank = match record.get("entity_kind").and_then(Json::as_str) {
+            Some("player_character") => 0,
+            Some("companion") => 1,
+            _ => continue,
+        };
+        if record.get("visibility").and_then(Json::as_str) != Some("player_known") {
+            continue;
+        }
+        let Some(record_id) = record.get("record_id").and_then(Json::as_str) else { continue };
+        let attributes = record.get("attributes").and_then(Json::as_object);
+        let mut facts = JsonMap::new();
+        facts.insert("record_id".into(), record_id.into());
+        facts.insert("party_role".into(), record["entity_kind"].clone());
+        if let Some(name) = record.get("name").filter(|name| name.is_string()) {
+            facts.insert("name".into(), name.clone());
+        }
+        for key in ["pronouns", "summary", "location"] {
+            if let Some(value) =
+                attributes.and_then(|attributes| attributes.get(key)).filter(|value| truthy(value))
+            {
+                facts.insert(key.into(), value.clone());
+            }
+        }
+        party.push((rank, record_id.to_owned(), facts));
+    }
+    party.sort_by(|left, right| (left.0, &left.1).cmp(&(right.0, &right.1)));
+    party.into_iter().map(|(_, _, facts)| facts).collect()
 }
 
 /// Python truthiness of a JSON value.
@@ -1094,5 +1133,41 @@ impl ProviderSessionAdapter {
         ));
         // Python tags the fresh state with its active records in either assembly.
         Ok((preparation, Tagged::with(fresh_message, ACTIVE_RECORDS_KEY, Json::Object(active_records))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(value: Json) -> JsonMap {
+        value.as_object().cloned().expect("an object")
+    }
+
+    /// The No Ruleset roster (#571): player-known party records only, the Player Character
+    /// first, with the record identity in place of a participant identity.
+    #[test]
+    fn a_no_ruleset_roster_comes_from_party_records() {
+        let records = vec![
+            record(json!({"record_id": "companion-steve", "entity_kind": "companion", "name": "Steve",
+                "visibility": "player_known", "attributes": {"summary": "A smith.", "carrying": []}})),
+            record(json!({"record_id": "pc-mara", "entity_kind": "player_character", "name": "Mara",
+                "visibility": "player_known", "attributes": {"pronouns": "she/her", "location": ""}})),
+            record(json!({"record_id": "companion-secret", "entity_kind": "companion", "name": "Hidden",
+                "visibility": "gm_private", "attributes": {}})),
+            record(json!({"record_id": "inn", "entity_kind": "place", "name": "Inn",
+                "visibility": "player_known", "attributes": {}})),
+            record(json!({"record_id": "note", "category": "promise", "text": "A promise.",
+                "visibility": "player_known"})),
+        ];
+        let roster: Vec<Json> = no_ruleset_party_payloads(&records).into_iter().map(Json::Object).collect();
+        assert_eq!(
+            Json::Array(roster),
+            json!([
+                {"record_id": "pc-mara", "party_role": "player_character", "name": "Mara", "pronouns": "she/her"},
+                {"record_id": "companion-steve", "party_role": "companion", "name": "Steve", "summary": "A smith."},
+            ])
+        );
+        assert!(no_ruleset_party_payloads(&[]).is_empty());
     }
 }
