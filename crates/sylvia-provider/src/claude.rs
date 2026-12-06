@@ -25,6 +25,15 @@ use sylvia_base::{Json, JsonMap};
 pub const PREFIX: &str = "mcp__sylvia__";
 /// `TOOL_SEARCH`: Claude Code's own tool that loads a deferred tool's definition.
 pub const TOOL_SEARCH: &str = "ToolSearch";
+/// `WEB_SEARCH`: Claude Code's own web search, offered in Builder research steps (#722).
+/// Claude Code's `WebFetch` is never offered: it fetches from this machine without Sylvia's
+/// public-address check, so Builder reads pages with its own `web_fetch`.
+pub const WEB_SEARCH: &str = "WebSearch";
+
+/// The MCP `_meta` key Sylvia puts on a step's tool when the request asked for Claude Code's
+/// own web search (#722). It travels with the step's tools and their kept-process key.
+pub const SYLVIA_WEB_SEARCH: &str = "sylvia/webSearch";
+
 /// `ALWAYS_LOAD`: the MCP `_meta` key that keeps a tool loaded under the tool search.
 pub const ALWAYS_LOAD: &str = "anthropic/alwaysLoad";
 /// `_CONTINUE`: the stdin prompt when the transcript ends in tool results.
@@ -171,9 +180,16 @@ pub fn prepare_request(
             ("description", index(tool, "description")?.clone()),
             ("inputSchema", index(tool, "input_schema")?.clone()),
         ]);
+        let mut meta = JsonMap::new();
         if deferring {
             let load = tool.get("defer_loading") != Some(&Json::Bool(true));
-            entry.insert("_meta".into(), Json::Object(object(vec![(ALWAYS_LOAD, Json::Bool(load))])));
+            meta.insert(ALWAYS_LOAD.into(), Json::Bool(load));
+        }
+        if tool.get(crate::provider::NATIVE_WEB_SEARCH) == Some(&Json::Bool(true)) {
+            meta.insert(SYLVIA_WEB_SEARCH.into(), Json::Bool(true));
+        }
+        if !meta.is_empty() {
+            entry.insert("_meta".into(), Json::Object(meta));
         }
         native_tools.push(Json::Object(entry));
     }
@@ -263,6 +279,25 @@ pub fn prepare_request(
         parent = Json::String(identity);
     }
     Ok(PreparedRequest { system, records, prompt, native_tools })
+}
+
+/// Does this step offer Claude Code's own web search (#722)?
+pub fn web_search(native_tools: &[Json]) -> bool {
+    native_tools
+        .iter()
+        .any(|tool| tool.get("_meta").and_then(|meta| meta.get(SYLVIA_WEB_SEARCH)) == Some(&Json::Bool(true)))
+}
+
+/// The step's Claude Code tools: ToolSearch when it defers tools, WebSearch in research.
+pub fn builtin_tools(native_tools: &[Json]) -> Vec<&'static str> {
+    let mut builtins = Vec::new();
+    if tool_search(native_tools) {
+        builtins.push(TOOL_SEARCH);
+    }
+    if web_search(native_tools) {
+        builtins.push(WEB_SEARCH);
+    }
+    builtins
 }
 
 /// `tool_search(native_tools)`: does this step defer tools behind Claude Code's tool search?

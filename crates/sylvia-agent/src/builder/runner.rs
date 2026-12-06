@@ -362,6 +362,9 @@ pub struct AgentRunner {
     /// The history before a turn whose future was dropped before it ended; the next use of the
     /// runner restores it (Python's `CancelledError` rollback).
     interrupted: Option<Vec<JsonMap>>,
+    /// Builder research with the provider's own web search (#722): requests mark `web_fetch`
+    /// so the provider adds its search, and Sylvia's DuckDuckGo search is not offered.
+    native_web_search: bool,
 }
 
 /// The runner's history, readable while a turn holds the runner.
@@ -369,6 +372,9 @@ pub type SharedHistory = Arc<Mutex<Vec<JsonMap>>>;
 
 /// `MAX_OUTPUT_LIMIT_CONTINUATIONS`.
 pub const MAX_OUTPUT_LIMIT_CONTINUATIONS: u32 = 3;
+
+/// How many times in a row a provider's own tool loop may pause before the turn stops (#722).
+pub const MAX_PAUSE_CONTINUATIONS: u32 = 8;
 
 /// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)`.
 fn compact(value: &Json) -> String {
@@ -506,11 +512,12 @@ impl AgentRunner {
         .map_err(|error| CodedError::rejected(error.message()).with_error_type(error.python_class()))?;
         let mut registry = ToolRegistry::new();
         let research = options.research.as_ref();
+        let native_web_search = research.is_some() && provider.native_web_search();
         for spec in builder_workspace_tools(&workspace, options.allow_public_web && research.is_none())? {
             registry.register(spec);
         }
         if let Some(research) = research {
-            for spec in research.tools()? {
+            for spec in research.tools(native_web_search)? {
                 registry.register(spec);
             }
         }
@@ -537,6 +544,7 @@ impl AgentRunner {
             busy: Arc::new(AtomicBool::new(false)),
             response_ids: Box::new(crate::working_context::uuid4_hex),
             interrupted: None,
+            native_web_search,
         })
     }
 
@@ -651,7 +659,16 @@ impl AgentRunner {
 
     /// `_build_tools()`: the definitions the mode offers, or none.
     pub fn build_tools(&self) -> Option<Vec<Json>> {
-        let definitions = self.registry.get_definitions(self.mode);
+        let mut definitions = self.registry.get_definitions(self.mode);
+        if self.native_web_search {
+            for definition in &mut definitions {
+                if definition["function"]["name"] == "web_fetch" {
+                    if let Json::Object(definition) = definition {
+                        definition.insert(sylvia_provider::provider::NATIVE_WEB_SEARCH.into(), Json::Bool(true));
+                    }
+                }
+            }
+        }
         (!definitions.is_empty()).then_some(definitions)
     }
 
@@ -839,6 +856,7 @@ impl AgentRunner {
         let mut has_ask_question = false;
         let mut guard = BuilderLoopGuard::new();
         let mut output_limit_continuations = 0;
+        let mut pause_continuations = 0;
         loop {
             if turn_complete {
                 break;
@@ -967,6 +985,33 @@ impl AgentRunner {
             if !continuation.is_empty() {
                 let data = json::dumps(&Json::Object(continuation), Dump::DEFAULT.ascii(false));
                 send(StreamEventKind::Continuation, data, id_meta());
+            }
+            let paused = matches!(&finish_reason, Some(PyValue::Text(reason)) if reason == sylvia_provider::anthropic::PAUSE_TURN);
+            if paused && accumulated.is_empty() {
+                // The provider's own tool loop (its web search, #722) paused: send the
+                // conversation again, ending with what it has so far, and it resumes.
+                pause_continuations += 1;
+                if pause_continuations > MAX_PAUSE_CONTINUATIONS {
+                    return Err(ProviderError::new(
+                        ErrorKind::Paused,
+                        "The model's web search kept pausing; Builder stopped waiting for it.",
+                    )
+                    .into());
+                }
+                let mut assistant = JsonMap::new();
+                assistant.insert("role".into(), Json::from("assistant"));
+                assistant.insert(
+                    "content".into(),
+                    if full_content.is_empty() { Json::Null } else { Json::from(full_content.as_str()) },
+                );
+                assistant.insert("provider_response_id".into(), Json::from(response_id.as_str()));
+                let mut outgoing = assistant.clone();
+                if let Some(content) = &native_content {
+                    outgoing.insert("anthropic_content".into(), Json::Array(content.clone()));
+                }
+                self.outgoing(&mut messages, outgoing);
+                self.lock().push(assistant);
+                continue;
             }
             if accumulated.is_empty() {
                 let mut reply = JsonMap::new();

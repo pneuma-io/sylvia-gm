@@ -43,6 +43,16 @@ impl ProviderRequest {
     }
 }
 
+/// Builder research (#722): the top-level key on a tool definition that asks the provider for
+/// its own web search in this request. Builder sets it only for a provider whose
+/// [`Provider::native_web_search`] is true; tool conversions ignore the key otherwise.
+pub const NATIVE_WEB_SEARCH: &str = "native_web_search";
+
+/// Whether a request's tools ask for the provider's own web search.
+pub fn wants_native_web_search(tools: Option<&[Json]>) -> bool {
+    tools.into_iter().flatten().any(|tool| tool.get(NATIVE_WEB_SEARCH) == Some(&Json::Bool(true)))
+}
+
 /// An LLM provider.
 pub trait Provider: Send + Sync {
     /// `provider.model_info`.
@@ -98,6 +108,13 @@ pub trait Provider: Send + Sync {
     /// `set_audit_context(context)`. Returns whether the provider has the method.
     fn set_audit_context(&self, _context: &JsonMap) -> bool {
         false
+    }
+
+    /// Builder research (#722): whether this provider has a web search of its own that a
+    /// request can switch on by marking a tool definition with [`NATIVE_WEB_SEARCH`]. A
+    /// transport that has one says so; a Sylvia wrapper asks the provider it wraps.
+    fn native_web_search(&self) -> bool {
+        self.wrapped().is_some_and(Provider::native_web_search)
     }
 
     /// `provider._base_url`, read for Admin Full Audit's endpoint. A transport has its own;

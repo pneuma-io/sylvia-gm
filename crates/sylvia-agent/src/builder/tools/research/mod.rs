@@ -146,11 +146,15 @@ impl Research {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// The three tools, for the Builder's registry.
-    pub fn tools(&self) -> CodedResult<Vec<ToolSpec>> {
+    /// The tools for the Builder's registry: all three, or without `web_search` when the
+    /// provider's own web search takes its place (`native_web_search`).
+    pub fn tools(&self, native_web_search: bool) -> CodedResult<Vec<ToolSpec>> {
         let mut specs = Vec::new();
         for definition in research_tool_definitions() {
             let name = definition["function"]["name"].as_str().unwrap_or_default();
+            if native_web_search && name == "web_search" {
+                continue;
+            }
             let research = self.clone();
             let handler: ToolHandler = match name {
                 "web_search" => Arc::new(move |params: &JsonMap| Ok(research.web_search(params))),

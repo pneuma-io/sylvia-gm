@@ -151,6 +151,8 @@ struct Request {
     keep: Option<Arc<KeptThread>>,
     kept_dropped_draft: bool,
     usage_reports: Vec<JsonMap>,
+    /// Builder research (#722): the thread runs with Codex's live web search.
+    web_search: bool,
 }
 
 /// The state of the attempt in progress (Python's `_usage_reports`, `_owing`, `_owing_ago`
@@ -481,7 +483,7 @@ impl ChatGPTProvider {
         request: &Request,
         timing: &LifecycleTiming,
     ) -> Result<Json, Fault> {
-        let start = serde_json::json!({
+        let mut start = serde_json::json!({
             "model": request.model,
             "allowProviderModelFallback": false,
             "ephemeral": true,
@@ -491,6 +493,11 @@ impl ChatGPTProvider {
             "approvalPolicy": "never",
             "dynamicTools": request.dynamic_tools,
         });
+        if request.web_search {
+            // Builder research (#722): this thread only. The process starts with web search
+            // off (`codex_rpc::APP_SERVER_ARGUMENTS`), so every other thread keeps it off.
+            start["config"] = serde_json::json!({"web_search": "live"});
+        }
         self.audit("thread/start", start.clone(), false).await;
         let thread = Self::measured(timing, "thread_start", async {
             Ok(call(connection, "thread/start", start).await?)
@@ -706,6 +713,7 @@ impl ChatGPTProvider {
             keep: None,
             kept_dropped_draft: false,
             usage_reports: Vec::new(),
+            web_search: crate::provider::wants_native_web_search(provider_request.tools.as_deref()),
         };
         let mode = request.thread_mode;
         let mut kept = if mode.is_some() { self.take_kept_thread(&mut request).await } else { None };
@@ -1286,6 +1294,11 @@ async fn stop(connection: &CodexConnection, timing: &LifecycleTiming) {
 impl Provider for ChatGPTProvider {
     fn model_info(&self) -> Option<&ModelInfo> {
         Some(&self.model)
+    }
+
+    /// Codex's own web search runs on OpenAI's servers (#722).
+    fn native_web_search(&self) -> bool {
+        true
     }
 
     fn hooks(&self) -> Option<&HookManager> {
