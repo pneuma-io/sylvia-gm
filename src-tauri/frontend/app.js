@@ -69,7 +69,7 @@ const SylviaGMFrontend = (() => {
     adaptSelectedCharacterProfile, advanceConstructionInterview, applyStartingPartyPolicy,
     currentConstructionStepId,
     deleteReusableLibraryEntry, deleteSelectedReusablePlan, exportSelectedCampaignPlan,
-    initStarterCharacterControls, latestCampaignInterviewState, persistSelectedPendingParty,
+    initNoRulesetPartyControls, initStarterCharacterControls, latestCampaignInterviewState, persistSelectedPendingParty,
     reselectCampaignParty, resolveCampaignCreationOptions, retreatConstructionInterview,
     saveReusableCampaignPlan, showConstructionPanel, startCreationSubflow,
     updateCampaignPartyActionAvailability, updateCharacterProfileControls,
@@ -568,6 +568,7 @@ const SylviaGMFrontend = (() => {
       updateReusableLibraryDeleteControls();
     });
     initStarterCharacterControls();
+    initNoRulesetPartyControls();
     $('delete-reusable-player-btn').addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
         (candidate) => candidate.id === $('rift-archetype').value

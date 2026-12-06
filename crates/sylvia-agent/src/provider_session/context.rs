@@ -426,8 +426,9 @@ fn no_ruleset_party_payloads(records: &[JsonMap]) -> Vec<JsonMap> {
             facts.insert("name".into(), name.clone());
         }
         for key in ["pronouns", "summary", "location"] {
-            if let Some(value) =
-                attributes.and_then(|attributes| attributes.get(key)).filter(|value| truthy(value))
+            if let Some(value) = attributes
+                .and_then(|attributes| attributes.get(key))
+                .filter(|value| sylvia_domain::json_read::is_set(value))
             {
                 facts.insert(key.into(), value.clone());
             }
@@ -1150,7 +1151,7 @@ mod tests {
     fn a_no_ruleset_roster_comes_from_party_records() {
         let records = vec![
             record(json!({"record_id": "companion-steve", "entity_kind": "companion", "name": "Steve",
-                "visibility": "player_known", "attributes": {"summary": "A smith.", "carrying": []}})),
+                "visibility": "player_known", "attributes": {"summary": "A smith.", "carrying": [], "location": 0}})),
             record(json!({"record_id": "pc-mara", "entity_kind": "player_character", "name": "Mara",
                 "visibility": "player_known", "attributes": {"pronouns": "she/her", "location": ""}})),
             record(json!({"record_id": "companion-secret", "entity_kind": "companion", "name": "Hidden",
@@ -1165,7 +1166,8 @@ mod tests {
             Json::Array(roster),
             json!([
                 {"record_id": "pc-mara", "party_role": "player_character", "name": "Mara", "pronouns": "she/her"},
-                {"record_id": "companion-steve", "party_role": "companion", "name": "Steve", "summary": "A smith."},
+                {"record_id": "companion-steve", "party_role": "companion", "name": "Steve", "summary": "A smith.",
+                 "location": 0},
             ])
         );
         assert!(no_ruleset_party_payloads(&[]).is_empty());
