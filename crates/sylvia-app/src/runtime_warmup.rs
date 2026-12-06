@@ -1,0 +1,100 @@
+//! Warm the package runtimes a player is likely to open first, so the first campaign read after
+//! start-up doesn't wait for a cold parse (#575).
+//!
+//! The first `campaign_panels` or `player_projection_page` of a campaign builds its Ruleset's
+//! tools, and the first tool parses the package runtime: for SRD Lite, about 7.7 s, nearly all of
+//! the first open. The parse is kept process-wide (`package_runtime`'s cache), so parsing the
+//! same bytes earlier, on another thread, leaves the open only the rest of its work.
+//!
+//! [`runtimes_to_warm`] and [`read_runtime`] run on the store thread and only read; [`warm`]
+//! runs off it, one parse at a time. None of it changes a reply: the cache never changes a
+//! result, and a runtime that fails to parse fails again, the same way, for the read that needs
+//! it.
+
+use crate::bundled_packages::BundledPackages;
+use crate::package_runtime::{warm_execution_parse, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH};
+use std::sync::Arc;
+use sylvia_domain::authority::{LifecycleState, PackageRole};
+use sylvia_store::tool_cache::PackageIdentity;
+use sylvia_store::{AuthorityStore, StoreResult};
+
+/// At most this many runtimes are warmed: the few a player opens first. Every one is parsed in
+/// turn, and each stays in the cache until newer parses push it out.
+pub const WARMED_RUNTIMES: usize = 3;
+
+const SRD_PACKAGE_ID: &str = "sylvia.srd-lite.bg3";
+
+/// The packages whose runtimes to warm: the primary packages of the active campaigns, most
+/// recently played first, then the bundled SRD Lite, which a new campaign uses. Each package
+/// once, at most [`WARMED_RUNTIMES`].
+pub fn runtimes_to_warm(
+    store: &AuthorityStore,
+    bundled: &BundledPackages,
+) -> StoreResult<Vec<PackageIdentity>> {
+    let mut campaigns = store.campaign_index()?;
+    campaigns.retain(|record| record.campaign.lifecycle == LifecycleState::Active);
+    campaigns.sort_by_key(|record| std::cmp::Reverse(record.session_activity_ordinal));
+    let mut packages: Vec<PackageIdentity> = Vec::new();
+    let primaries = campaigns.iter().filter_map(|record| {
+        let lock = record.package_lock.as_ref()?;
+        lock.entries().iter().find(|entry| entry.role() == PackageRole::Primary)
+    });
+    for entry in primaries {
+        let identity = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
+        if !packages.contains(&identity) {
+            packages.push(identity);
+        }
+    }
+    packages.truncate(WARMED_RUNTIMES);
+    if packages.len() < WARMED_RUNTIMES {
+        let version = bundled.bundled_srd_version()?;
+        let installed = store.package_candidates()?.into_iter().find_map(|candidate| {
+            candidate
+                .package_lock()
+                .entries()
+                .iter()
+                .find(|entry| entry.package_id() == SRD_PACKAGE_ID && entry.version() == version)
+                .map(|entry| {
+                    (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned())
+                })
+        });
+        if let Some(identity) = installed.filter(|identity| !packages.contains(identity)) {
+            packages.push(identity);
+        }
+    }
+    Ok(packages)
+}
+
+/// One package's runtime bytes, kept in the owner's runtime slot as the first tool read keeps
+/// them, so that read finds these bytes (and their parse) by identity. `None` for a package
+/// without a runtime.
+pub fn read_runtime(store: &AuthorityStore, package: &PackageIdentity) -> StoreResult<Option<Arc<Vec<u8>>>> {
+    if let Some(bytes) = store.tool_cache().with(|cache| cache.runtime_payload(package)) {
+        return Ok(Some(bytes));
+    }
+    let Some(bytes) = store.package_file_bytes(
+        &package.0,
+        &package.1,
+        &package.2,
+        PACKAGE_RUNTIME_PATH,
+        PACKAGE_RUNTIME_BYTE_LIMIT as i64,
+    )?
+    else {
+        return Ok(None);
+    };
+    let bytes = Arc::new(bytes);
+    Ok(Some(store.tool_cache().with(|cache| match cache.runtime_payload(package) {
+        Some(kept) => kept,
+        None => {
+            cache.keep_runtime_payload(package.clone(), Arc::clone(&bytes));
+            bytes
+        }
+    })))
+}
+
+/// Parse each runtime into the process-wide cache, one after another. Off the store thread.
+pub fn warm(runtimes: &[(PackageIdentity, Arc<Vec<u8>>)]) {
+    for ((package_id, _, _), bytes) in runtimes {
+        warm_execution_parse(package_id, bytes);
+    }
+}
