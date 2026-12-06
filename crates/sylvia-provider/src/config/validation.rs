@@ -27,7 +27,7 @@ use crate::request_url::normalise;
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::Json;
 
 const TOOL_NAME: &str = "sylvia_compatibility_probe";
@@ -274,7 +274,7 @@ pub async fn validate_provider_model(
     client_for: &ClientFor,
 ) -> Result<Data, ConfigFailure> {
     let requested_id = request.provider_id.as_str().unwrap_or("").to_owned();
-    let replacing = request.credential.as_str().is_some_and(|value| !pystr::strip(value).is_empty())
+    let replacing = request.credential.as_str().is_some_and(|value| !text::strip(value).is_empty())
         || given(&request.headers);
     let existing = if requested_id.is_empty() {
         None
@@ -299,10 +299,10 @@ pub async fn validate_provider_model(
     };
     let endpoint = base_url(preset, &base)?;
     let upstream_model_id = match &request.model_id {
-        Data::Str(value) if !pystr::strip(value).is_empty() => pystr::strip(value).to_owned(),
+        Data::Str(value) if !text::strip(value).is_empty() => text::strip(value).to_owned(),
         _ => return Err(config("Provider model ID is required")),
     };
-    if pystr::len(&upstream_model_id) > 256 || upstream_model_id.chars().any(|c| (c as u32) < 32) {
+    if text::len(&upstream_model_id) > 256 || upstream_model_id.chars().any(|c| (c as u32) < 32) {
         return Err(config("Provider model ID is invalid"));
     }
     let selected_transport = match &request.transport {
@@ -322,7 +322,7 @@ pub async fn validate_provider_model(
         return Err(config("Provider model transport is unsupported"));
     }
     let mut supplied =
-        request.credential.as_str().map(|value| pystr::strip(value).to_owned()).unwrap_or_default();
+        request.credential.as_str().map(|value| text::strip(value).to_owned()).unwrap_or_default();
     if supplied.is_empty() {
         if let Some(found) = &existing {
             supplied = found.credential.clone();
@@ -455,7 +455,7 @@ async fn probe(
     }
 
     let (route, payload) = probe_request(transport, model_id);
-    let body = sylvia_base::pyjson::dump_bytes(&payload, sylvia_base::pyjson::Dump::WIRE.ascii(false));
+    let body = sylvia_base::json::dump_bytes(&payload, sylvia_base::json::Dump::WIRE.ascii(false));
     let url = format!("{endpoint}{route}");
     let url = normalise(&url).unwrap_or(url);
     let mut request_headers: Vec<(String, String)> =
@@ -508,13 +508,13 @@ async fn probe(
                 continue;
             }
             let data = match line.strip_prefix("data:") {
-                Some(rest) => pystr::strip(rest),
-                None => pystr::strip(&line),
+                Some(rest) => text::strip(rest),
+                None => text::strip(&line),
             };
             if data.is_empty() || data == "[DONE]" {
                 continue;
             }
-            let Ok(value) = sylvia_base::pyjson::loads(data) else { continue };
+            let Ok(value) = sylvia_base::json::loads(data) else { continue };
             let Ok(event) = from_json(&value) else { continue };
             if event.as_dict().is_none() {
                 continue;

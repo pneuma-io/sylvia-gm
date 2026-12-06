@@ -173,7 +173,7 @@ pub fn stream_item(event: &ServerSentEvent) -> Result<StreamItem, Malformed> {
     if event.data.starts_with("[DONE]") {
         return Ok(StreamItem::Done);
     }
-    let data = sylvia_base::pyjson::loads(&event.data).map_err(|error| Malformed(error.message))?;
+    let data = sylvia_base::json::loads(&event.data).map_err(|error| Malformed(error.message))?;
     if let Some(error) = data.as_object().and_then(|map| map.get("error")) {
         if crate::json_value::is_set(Some(error)) {
             let message = error

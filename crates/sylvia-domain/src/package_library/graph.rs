@@ -6,7 +6,7 @@ use super::ExactPackageDependency;
 use crate::authority::{PackageDependency, PackageLock, PackageLockEntry, PackageRole};
 use crate::error::{DomainError, DomainResult};
 use std::collections::{HashMap, HashSet};
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 /// `(package_id, version, content_sha256)`.
 pub type PackageIdentity = (String, String, String);
@@ -26,8 +26,7 @@ impl PackageGraphNode {
     /// `PackageGraphNode.from_manifest(manifest)`.
     pub fn from_manifest(manifest: &PackageManifest) -> Self {
         let content_kind = (manifest.format_version == 4).then(|| {
-            pyjson::loads(&manifest.canonical_json).expect("a manifest's canonical JSON parses")
-                ["content_kind"]
+            json::loads(&manifest.canonical_json).expect("a manifest's canonical JSON parses")["content_kind"]
                 .clone()
         });
         Self {

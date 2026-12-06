@@ -1,7 +1,7 @@
 //! Compare sylvia_engine::ruleset's validators with the frozen Python reference.
 //!
 //! Regenerate with `tests/vectors/generate_ruleset_validation_vectors.py` (needs the snapshot's
-//! Python). Each case is YAML text, loaded here with `sylvia_base::pyyaml` as PyYAML's
+//! Python). Each case is YAML text, loaded here with `sylvia_base::yaml` as PyYAML's
 //! `CSafeLoader` loads it in Python; the shipped SRD Lite runtime and the test fixture are read
 //! from the repository itself.
 //!
@@ -14,19 +14,19 @@
 
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
-use sylvia_base::pyyaml::{self, Data};
 use sylvia_base::testing::{assert_same_json, json_difference};
+use sylvia_base::yaml::{self, Data};
 use sylvia_engine::ruleset::authoring_shape::runtime_authoring_shape_errors;
 use sylvia_engine::ruleset::authoring_shape::{
     COMPATIBILITY_EFFECT_HANDLERS, EFFECT_BODY_FIELDS, NEUTRAL_EFFECT_HANDLERS, SCALAR_EFFECT_BODIES,
 };
-use sylvia_engine::ruleset::pydata::repr;
+use sylvia_engine::ruleset::data_ops::repr;
 use sylvia_engine::ruleset::schema_validator::{VALID_EFFECT_KEYS, VALID_PARAM_TYPES, VALID_TRIGGERS};
 use sylvia_engine::ruleset::{
     resolve_parameter_declarations, validate_effects, validate_ruleset, validate_ruleset_data,
     RulesetTextError,
 };
-use sylvia_engine::PyError;
+use sylvia_engine::EngineError;
 
 const SRD_LITE: &str = include_str!("../../../rulesets/srd-lite/runtime/ruleset.yaml");
 const FIXTURE: &str = include_str!("../../../tests/fixtures/rulesets/signal-and-static/runtime/ruleset.yaml");
@@ -35,7 +35,7 @@ fn vectors() -> Json {
     serde_json::from_str(include_str!("vectors/ruleset_validation_vectors.json")).expect("valid JSON")
 }
 
-fn outcome<T: serde::Serialize>(result: Result<T, PyError>) -> Json {
+fn outcome<T: serde::Serialize>(result: Result<T, EngineError>) -> Json {
     match result {
         Ok(value) => json!({"ok": value}),
         Err(error) => json!({"raise": error.kind.name(), "message": error.message}),
@@ -82,7 +82,7 @@ fn same_but_yaml_wording(actual: &Json, expected: &Json) -> bool {
 /// The outcomes of one mutated document, with the keys `expected` records; `None` for a document
 /// Sylvia refuses to load (#625).
 fn actual_outcome(text: &str, expected: &Json) -> Option<Json> {
-    let loaded = match pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default()) {
+    let loaded = match yaml::load(text, yaml::Loader::C, yaml::Hooks::default()) {
         Ok(loaded) => loaded,
         Err(error) if error.to_string().contains(REFUSED_TYPE) => return None,
         Err(error) => panic!("the generator wrote loadable YAML: {error:?}"),
@@ -227,11 +227,8 @@ fn yaml_text_validates_as_python() {
 #[test]
 fn aliased_branches_validate_as_copies() {
     let errors = |text: &str| {
-        let data = pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default())
-            .unwrap()
-            .to_data()
-            .unwrap()
-            .unwrap();
+        let data =
+            yaml::load(text, yaml::Loader::C, yaml::Hooks::default()).unwrap().to_data().unwrap().unwrap();
         validate_ruleset_data(&data).unwrap()
     };
     let aliased = "meta: {id: ok}\ntools:\n  t:\n    effects:\n      - do: &b [{bogus: 1}]\n        for_each: {do: *b}\n";
@@ -261,7 +258,7 @@ fn every_mutated_ruleset_validates_as_python() {
         }
         let case = &case;
         let text = case["text"].as_str().unwrap();
-        let loads = pyyaml::load(text, pyyaml::Loader::C, pyyaml::Hooks::default()).is_ok();
+        let loads = yaml::load(text, yaml::Loader::C, yaml::Hooks::default()).is_ok();
         if !loads {
             refused += 1;
             if let Some(expected) = case.get("validate_text") {

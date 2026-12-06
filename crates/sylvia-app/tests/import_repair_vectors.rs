@@ -9,7 +9,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::import_repair::{materialize_repair_draft, stage_repair_copy, RepairKind};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::testing::json_difference;
-use sylvia_base::{pybase64, pyjson, Json};
+use sylvia_base::{b64, json, Json};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::DomainError;
 
@@ -18,8 +18,7 @@ fn repository() -> PathBuf {
 }
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/import_repair/repair_vectors.json"))
-        .expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/import_repair/repair_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn kind(text: &str) -> RepairKind {
@@ -140,7 +139,7 @@ fn staging_and_materializing_match_python() {
                 Err(error) => failure(&error),
             },
             "write" => {
-                std::fs::write(&path, pybase64::a2b_base64(text("data").as_bytes(), true).unwrap()).unwrap();
+                std::fs::write(&path, b64::a2b_base64(text("data").as_bytes(), true).unwrap()).unwrap();
                 serde_json::json!({ "ok": null })
             }
             "delete" => {
@@ -157,7 +156,7 @@ fn staging_and_materializing_match_python() {
             }
             "edit_json" => {
                 // Python's `json.dumps(value)` after one assignment; the text is compared by digest.
-                let mut value: Json = pyjson::loads_bytes(&std::fs::read(&path).unwrap()).unwrap();
+                let mut value: Json = json::loads_bytes(&std::fs::read(&path).unwrap()).unwrap();
                 let (keys, item) = (step["set"][0].as_array().unwrap(), &step["set"][1]);
                 let mut target = &mut value;
                 // A key is a member name or a list index.
@@ -171,7 +170,7 @@ fn staging_and_materializing_match_python() {
                     target = member(target, key);
                 }
                 *member(target, &keys[keys.len() - 1]) = item.clone();
-                std::fs::write(&path, pyjson::dumps(&value, pyjson::Dump::DEFAULT)).unwrap();
+                std::fs::write(&path, json::dumps(&value, json::Dump::DEFAULT)).unwrap();
                 serde_json::json!({ "ok": null })
             }
             other => panic!("unknown step {other}"),

@@ -523,9 +523,9 @@ fn codex_reads() {
             .map(|id| {
                 format!(
                     "{}{LINE_SEPARATOR}",
-                    sylvia_base::pyjson::dumps(
+                    sylvia_base::json::dumps(
                         &json!({"id": id, "method": "probe", "params": {}}),
-                        sylvia_base::pyjson::Dump::DEFAULT
+                        sylvia_base::json::Dump::DEFAULT
                     )
                 )
             })

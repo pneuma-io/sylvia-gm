@@ -3,7 +3,7 @@
 //! Regenerate with `tests/vectors/generate_session_vectors.py` (needs the snapshot's Python).
 
 use serde_json::json;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::Json;
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::model_capability::{
@@ -20,7 +20,7 @@ use sylvia_domain::session::{
 use sylvia_domain::DomainResult;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/session_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/session_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn outcome<T>(result: DomainResult<T>, project: impl Fn(T) -> Json) -> Json {

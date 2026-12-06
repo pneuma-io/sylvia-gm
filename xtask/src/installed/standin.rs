@@ -25,7 +25,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 
 pub const MODEL: &str = "standin-narrator";
 /// Sylvia sends a request only if its estimated size, plus the reply reserve, fits the context.
@@ -81,10 +81,7 @@ pub fn plan_reply(request: &Value) -> Reply {
                 "state_change_summary": "The stand-in reply changes no durable campaign truth.",
                 "revised_player_facing_response": [{"kind": "narration", "text": TURN_REPLY}],
             });
-            return Reply::ToolCall {
-                tool: tool.clone(),
-                arguments: pyjson::dumps(&arguments, Dump::DEFAULT),
-            };
+            return Reply::ToolCall { tool: tool.clone(), arguments: json::dumps(&arguments, Dump::DEFAULT) };
         }
     }
     Reply::Text(if tool.is_some() { TURN_REPLY } else { NARRATION }.to_owned())
@@ -181,7 +178,7 @@ impl Service {
             entry[name] = value.clone();
         }
         if let Ok(mut file) = log.lock() {
-            let _ = writeln!(file, "{}", pyjson::dumps(&entry, Dump::DEFAULT));
+            let _ = writeln!(file, "{}", json::dumps(&entry, Dump::DEFAULT));
         }
     }
 }
@@ -232,7 +229,7 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
 }
 
 fn send_json(stream: &mut TcpStream, status: u16, payload: &Value) -> std::io::Result<()> {
-    let body = pyjson::dumps(payload, Dump::DEFAULT).into_bytes();
+    let body = json::dumps(payload, Dump::DEFAULT).into_bytes();
     let reason = match status {
         200 => "OK",
         401 => "Unauthorized",
@@ -301,7 +298,7 @@ fn serve(service: &Service, stream: TcpStream) -> std::io::Result<()> {
             b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
         )?;
         for event in stream_events(&reply, created) {
-            writer.write_all(format!("data: {}\n\n", pyjson::dumps(&event, Dump::DEFAULT)).as_bytes())?;
+            writer.write_all(format!("data: {}\n\n", json::dumps(&event, Dump::DEFAULT)).as_bytes())?;
             writer.flush()?;
         }
         writer.write_all(b"data: [DONE]\n\n")?;

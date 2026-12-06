@@ -33,7 +33,7 @@ mod webui;
 use owner::OwnerCommand;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 use sylvia_compare::diff;
 
@@ -308,7 +308,7 @@ fn write_recording(path: &Path, recording: &Json) -> Result<(), String> {
     // Indented by one space, UTF-8, stable: recordings are reviewed in pull requests, and a
     // wider indent triples their size.
     let options = Dump { indent: Some(1), ..Dump::INDENT2.ascii(false) };
-    let mut text = pyjson::dumps(recording, options);
+    let mut text = json::dumps(recording, options);
     text.push('\n');
     std::fs::write(path, text).map_err(|error| format!("could not write {}: {error}", path.display()))
 }

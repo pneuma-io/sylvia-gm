@@ -19,7 +19,7 @@ fn vectors() -> Json {
 /// The declared refusals (`differences.md`): an integer beyond `i64`, a complex result.
 fn refusal(kind: &str) -> Json {
     let message = match kind {
-        "int_range" => sylvia_base::pystr::INT_RANGE_MESSAGE,
+        "int_range" => sylvia_base::text::INT_RANGE_MESSAGE,
         "complex" => "complex results are not supported",
         other => panic!("unknown refusal {other}"),
     };

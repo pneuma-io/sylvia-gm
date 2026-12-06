@@ -5,11 +5,11 @@
 //! the Python values by `generate_builder_tools.py` with every object's keys in Python's order.
 
 use std::sync::OnceLock;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 fn definitions() -> &'static Json {
     static DEFINITIONS: OnceLock<Json> = OnceLock::new();
-    DEFINITIONS.get_or_init(|| pyjson::loads(include_str!("builder_tools.json")).expect("exported JSON"))
+    DEFINITIONS.get_or_init(|| json::loads(include_str!("builder_tools.json")).expect("exported JSON"))
 }
 
 fn definition(name: &str) -> &'static Json {

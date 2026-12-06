@@ -25,7 +25,7 @@ pub(crate) fn participant_data_history(
     )?
     .1;
     for row in rows {
-        let payload = sylvia_base::pyjson::loads(&stored_text(&row[0])?).map_err(json_error)?;
+        let payload = sylvia_base::json::loads(&stored_text(&row[0])?).map_err(json_error)?;
         // Python calls `payload.get`: an `AttributeError` on anything but an object, which no
         // caller catches. (The stored-authority verifier refuses such event payloads first.)
         let Json::Object(payload) = payload else {

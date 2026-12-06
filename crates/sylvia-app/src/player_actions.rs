@@ -1,7 +1,7 @@
 //! `application/player_actions.py` above the store. The owner marker checks the store needs
 //! are `sylvia_domain::player_actions`; this module has the Ruleset's direct-control policy.
 
-use sylvia_base::pystr::strip;
+use sylvia_base::text::strip;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::json_read::same_value;
 
@@ -324,7 +324,7 @@ pub fn player_action_request_matches(stored: Option<&JsonMap>, request: &JsonMap
 // ── The owner's player-control checks and parameter bindings ───────────────────────────────
 
 use sylvia_domain::error::{DomainError, DomainResult};
-use sylvia_domain::pyops::py_type_name;
+use sylvia_domain::value_ops::py_type_name;
 
 /// `TypeError: unhashable type` when Python cannot put `value` in a set. The owner's action
 /// declarations, control scope and state are frozen, so the type is `FrozenJsonDict` or

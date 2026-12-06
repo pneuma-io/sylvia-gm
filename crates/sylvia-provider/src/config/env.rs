@@ -6,8 +6,8 @@
 
 use super::data::from_json;
 use super::ConfigFailure;
-use sylvia_base::pystr::{self, IntParseError};
-use sylvia_base::pyyaml::{data_key_eq, Data};
+use sylvia_base::text::{self, IntParseError};
+use sylvia_base::yaml::{data_key_eq, Data};
 
 /// `os.environ` at one moment.
 #[derive(Debug, Clone, Default)]
@@ -35,7 +35,7 @@ impl Environment {
         // `{encodekey(key): value for key, value in environ.items()}` with an upper-casing key.
         let mut upper: Vec<(String, Option<String>)> = Vec::new();
         for (name, value) in vars {
-            let name = pystr::upper(&name);
+            let name = text::upper(&name);
             match upper.iter_mut().find(|(existing, _)| *existing == name) {
                 Some(slot) => slot.1 = value,
                 None => upper.push((name, value)),
@@ -51,7 +51,7 @@ impl Environment {
 
     /// `os.environ[name]` when present (`name in os.environ`).
     pub fn get(&self, name: &str) -> Option<Result<&str, ConfigFailure>> {
-        let wanted = if self.case_insensitive { pystr::upper(name) } else { name.to_owned() };
+        let wanted = if self.case_insensitive { text::upper(name) } else { name.to_owned() };
         self.vars.iter().find(|(existing, _)| *existing == wanted).map(|(_, value)| match value {
             Some(text) => Ok(text.as_str()),
             None => Err(surrogate_refusal()),
@@ -98,7 +98,7 @@ fn python_lower(text: &str) -> String {
 /// `_coerce_value`: JSON for a value that looks like an array or object, else the type of the
 /// value already at the path.
 fn coerce_value(env_value: &str, config: &Data, key_parts: &[String]) -> Result<Data, ConfigFailure> {
-    let stripped = pystr::strip(env_value);
+    let stripped = text::strip(env_value);
     if stripped.starts_with('[') || stripped.starts_with('{') {
         if let Some(parsed) = json_loads(env_value)? {
             return Ok(parsed);
@@ -116,14 +116,14 @@ fn coerce_value(env_value: &str, config: &Data, key_parts: &[String]) -> Result<
         Some(Data::Bool(_)) => {
             Ok(Data::Bool(matches!(python_lower(env_value).as_str(), "true" | "1" | "yes")))
         }
-        Some(Data::Int(_)) => match pystr::parse_int(env_value) {
+        Some(Data::Int(_)) => match text::parse_int(env_value) {
             Ok(number) => Ok(Data::Int(number)),
             Err(IntParseError::OutOfRange { .. }) => {
-                Err(ConfigFailure::python("ValueError", pystr::INT_RANGE_MESSAGE))
+                Err(ConfigFailure::python("ValueError", text::INT_RANGE_MESSAGE))
             }
             Err(IntParseError::Invalid(error)) => Err(ConfigFailure::python("ValueError", error.message)),
         },
-        Some(Data::Float(_)) => pystr::parse_float(env_value)
+        Some(Data::Float(_)) => text::parse_float(env_value)
             .map(Data::Float)
             .map_err(|error| ConfigFailure::python("ValueError", error.message)),
         _ => Ok(Data::Str(env_value.to_owned())),
@@ -134,7 +134,7 @@ fn coerce_value(env_value: &str, config: &Data, key_parts: &[String]) -> Result<
 /// text). JSON Python reads but the port cannot hold (integers beyond 64 bits, `NaN`,
 /// `Infinity`, floats beyond range: differences rows 1 and 2) is refused, never read as text.
 fn json_loads(text: &str) -> Result<Option<Data>, ConfigFailure> {
-    match sylvia_base::pyjson::loads(text) {
+    match sylvia_base::json::loads(text) {
         Ok(value) => from_json(&value).map(Some),
         Err(error) => {
             let message = error.to_string();

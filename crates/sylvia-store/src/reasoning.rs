@@ -11,7 +11,7 @@ use crate::error::{authority_coded, json_error, StoreError, StoreResult};
 use crate::rows::{named_rows, stored_text};
 use rusqlite::types::Value;
 use rusqlite::Connection;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
 
 fn rejected(message: &str) -> StoreError {
@@ -54,7 +54,7 @@ pub fn append_record(connection: &Connection, record: &PrivateRecord<'_>) -> Sto
     }
     if record.kind == "continuation" {
         // `json.loads(payload)`: a `ValueError` or a non-object is refused.
-        if !matches!(pyjson::loads(record.payload), Ok(Json::Object(_))) {
+        if !matches!(json::loads(record.payload), Ok(Json::Object(_))) {
             return Err(rejected("Invalid native continuation record"));
         }
     }
@@ -220,7 +220,7 @@ pub fn read_continuation(
     .1;
     match rows.as_slice() {
         [] => Ok(None),
-        [row] => pyjson::loads(&stored_text(&row[0])?).map(Some).map_err(json_error),
+        [row] => json::loads(&stored_text(&row[0])?).map(Some).map_err(json_error),
         _ => Err(rejected("Native continuation identity is ambiguous")),
     }
 }
@@ -254,7 +254,7 @@ pub fn read_actor_context(
     let mut messages = Vec::new();
     let mut last = JsonMap::new();
     for row in &rows {
-        let payload = pyjson::loads(&stored_text(&row[0])?).map_err(json_error)?;
+        let payload = json::loads(&stored_text(&row[0])?).map_err(json_error)?;
         let Json::Object(payload) = payload else {
             return Err(StoreError::Other(format!(
                 "'{}' object has no attribute 'get'",

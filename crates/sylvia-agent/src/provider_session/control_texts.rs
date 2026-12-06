@@ -12,7 +12,7 @@ use super::texts::{gm_text, system};
 use crate::stateless_mcp::ModelMechanicsTool;
 use indexmap::IndexMap;
 use serde_json::json;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{ModelDecisionBoundary, ModelToolBehavior};
 
@@ -21,7 +21,7 @@ pub const PREPARATION_INTENT_ARGUMENT: &str = "player_intent_after_preparation";
 
 /// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 fn compact(value: &Json) -> String {
-    pyjson::dumps(value, Dump::CANONICAL)
+    json::dumps(value, Dump::CANONICAL)
 }
 
 /// The message `name` around its JSON part.
@@ -55,7 +55,7 @@ pub fn engine_turn_control_message(aliases: &IndexMap<String, ModelMechanicsTool
 /// narration and player speech.
 pub fn campaign_preparation_message(boundary: &ModelDecisionBoundary) -> JsonMap {
     let preparation = boundary.preparation.clone().map_or(Json::Null, Json::Object);
-    control("campaign_preparation", &pyjson::dumps(&preparation, Dump::DEFAULT.sorted(true).ascii(false)))
+    control("campaign_preparation", &json::dumps(&preparation, Dump::DEFAULT.sorted(true).ascii(false)))
 }
 
 /// `_gm_decision_control_message(boundary)`: one GM-owned decision, without fabricated player

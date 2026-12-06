@@ -14,9 +14,9 @@ pub mod windows;
 use super::env::Environment;
 use super::resolver::resolve_vars;
 use super::ConfigFailure;
-use sylvia_base::pybase64;
-use sylvia_base::pyjson;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::b64;
+use sylvia_base::json;
+use sylvia_base::yaml::Data;
 use sylvia_base::Json;
 
 /// `UNAVAILABLE_MESSAGE`.
@@ -85,7 +85,7 @@ pub fn protect_credentials(
     let mut material = sylvia_base::JsonMap::new();
     material.insert("api_key".into(), Json::String(api_key.to_owned()));
     material.insert("headers".into(), super::data::text_map_json(headers));
-    let payload = pyjson::dumps(&Json::Object(material), pyjson::Dump::DEFAULT.ascii(false)).into_bytes();
+    let payload = json::dumps(&Json::Object(material), json::Dump::DEFAULT.ascii(false)).into_bytes();
     if payload.len() > SECRET_BYTE_LIMIT / 2 {
         return Err(ConfigFailure::config("Provider credentials exceed the supported size"));
     }
@@ -96,7 +96,7 @@ pub fn protect_credentials(
     Ok(Data::Dict(vec![
         (Data::Str("version".into()), Data::Int(1)),
         (Data::Str("protection".into()), Data::Str(PROTECTION.into())),
-        (Data::Str("data".into()), Data::Str(pybase64::b64encode(&encrypted))),
+        (Data::Str("data".into()), Data::Str(b64::b64encode(&encrypted))),
     ]))
 }
 
@@ -128,11 +128,11 @@ pub fn unprotect_credentials(
     if protection != PROTECTION || data.chars().count() > SECRET_BYTE_LIMIT * 2 {
         return Err(unavailable());
     }
-    let sealed = pybase64::b64decode_validate(data).map_err(|_| unavailable())?;
+    let sealed = b64::b64decode_validate(data).map_err(|_| unavailable())?;
     let payload = seal.seal(&sealed, true).map_err(|_| unavailable())?;
     // json.loads(bytes): the payload is UTF-8 JSON written by protect_credentials.
     let text = String::from_utf8(payload).map_err(|_| unavailable())?;
-    let material = pyjson::loads(&text).map_err(|_| unavailable())?;
+    let material = json::loads(&text).map_err(|_| unavailable())?;
     let Json::Object(material) = material else { return Err(unavailable()) };
     if material.len() != 2 || !material.contains_key("api_key") || !material.contains_key("headers") {
         return Err(unavailable());

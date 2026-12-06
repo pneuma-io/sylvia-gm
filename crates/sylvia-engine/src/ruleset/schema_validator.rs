@@ -23,10 +23,10 @@ pub use common::{levenshtein, suggest, VALID_EFFECT_KEYS, VALID_PARAM_TYPES, VAL
 pub use effects::validate_effects;
 pub use tools::validate_parameter_declarations;
 
+use super::data_ops::{contains, keys, to_str};
 use super::parameter_declarations::{resolve_parameter_declarations, ParameterDeclarationError};
-use super::pydata::{contains, keys, to_str};
 use crate::error::{EngineError, EngineResult};
-use sylvia_base::pyyaml::{self, Data, YamlError};
+use sylvia_base::yaml::{self, Data, YamlError};
 
 use common::*;
 use definitions::{validate_definition_lookups, validate_definition_row_schemas};
@@ -54,7 +54,7 @@ pub enum RulesetTextError {
 /// `validate_ruleset(yaml_content)`: `yaml.safe_load`, a YAML error reported as the one
 /// finding `"YAML syntax error: {error}"`, then [`validate_ruleset_data`].
 pub fn validate_ruleset(yaml_content: &str) -> Result<Errors, RulesetTextError> {
-    let loaded = match pyyaml::safe_load(yaml_content) {
+    let loaded = match yaml::safe_load(yaml_content) {
         Ok(loaded) => loaded,
         Err(error) if error.is_yaml_error() => return Ok(vec![format!("YAML syntax error: {error}")]),
         Err(error) => return Err(RulesetTextError::Load(error)),

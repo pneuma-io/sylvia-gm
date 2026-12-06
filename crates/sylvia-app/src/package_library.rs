@@ -8,7 +8,7 @@ use crate::package_runtime::{
 use crate::setting_character_requirements::{
     parse_setting_character_requirements, CHARACTER_REQUIREMENTS_PATH,
 };
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_archive::{admit_package_archive, AdmittedPackageArchive};
@@ -16,7 +16,7 @@ use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, PackageCandidate, PackageSurfaceProjection,
     StatePredicate, SurfaceDeclaration, ToolDeclaration,
 };
-use sylvia_domain::pyops::py_utf8_decode;
+use sylvia_domain::value_ops::py_utf8_decode;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const REQUIREMENTS_BYTE_LIMIT: i64 = 256 * 1024;
@@ -289,7 +289,7 @@ fn player_safe_source(source: &Json) -> DomainResult<bool> {
             Ok(true)
         }
         Json::String(kind) => Ok(matches!(kind.as_str(), "state" | "participants" | "literal")),
-        Json::Array(_) | Json::Object(_) => Err(sylvia_domain::pyops::py_unhashable(kind)),
+        Json::Array(_) | Json::Object(_) => Err(sylvia_domain::value_ops::py_unhashable(kind)),
         _ => Ok(false),
     }
 }
@@ -352,7 +352,7 @@ pub fn projection_bytes(projection: &PackageSurfaceProjection) -> Vec<u8> {
 /// on everything but their content hash and dependencies.
 pub fn dependency_only_manifest_rebind(original_json: &str, current_json: &str) -> DomainResult<bool> {
     let read = |text: &str| -> DomainResult<Json> {
-        let mut value = pyjson::loads(text).map_err(|error| DomainError::Diagnosed {
+        let mut value = json::loads(text).map_err(|error| DomainError::Diagnosed {
             error_type: "JSONDecodeError",
             message: error.message,
             diagnostics: Vec::new(),
@@ -367,7 +367,10 @@ pub fn dependency_only_manifest_rebind(original_json: &str, current_json: &str) 
             other => {
                 return Err(DomainError::uncaught(
                     "AttributeError",
-                    format!("'{}' object has no attribute 'pop'", sylvia_domain::pyops::py_type_name(other)),
+                    format!(
+                        "'{}' object has no attribute 'pop'",
+                        sylvia_domain::value_ops::py_type_name(other)
+                    ),
                 ))
             }
         }

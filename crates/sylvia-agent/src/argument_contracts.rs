@@ -11,7 +11,7 @@
 
 use serde_json::{json, Value as Json};
 use std::collections::{BTreeMap, BTreeSet};
-use sylvia_base::pystr::{repr, repr_json};
+use sylvia_base::text::{repr, repr_json};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::content::schema::{TypeChecker, Validator};
 

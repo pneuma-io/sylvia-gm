@@ -369,7 +369,7 @@ impl OpenAICompatProvider {
         format!(
             "{prefix} {} timed out after {}s",
             self.model_info.provider_name,
-            sylvia_base::pyjson::float_repr(timeout)
+            sylvia_base::json::float_repr(timeout)
         )
     }
 
@@ -510,7 +510,7 @@ pub(crate) fn sdk_completion_data(response: &HttpResponse, body: &[u8]) -> Resul
     let text = String::from_utf8_lossy(body);
     let parsed = std::str::from_utf8(body)
         .map_err(|error| Malformed(error.to_string()))
-        .and_then(|text| sylvia_base::pyjson::loads(text).map_err(|error| Malformed(error.message)));
+        .and_then(|text| sylvia_base::json::loads(text).map_err(|error| Malformed(error.message)));
     if content_type.ends_with("json") {
         return parsed;
     }
@@ -731,7 +731,7 @@ impl<'a> StreamRun<'a> {
                     format!(
                         "Stream from {} was inactive for {}s",
                         self.provider.model_info.provider_name,
-                        sylvia_base::pyjson::float_repr(self.request.timeout)
+                        sylvia_base::json::float_repr(self.request.timeout)
                     ),
                 );
                 self.provider

@@ -51,7 +51,7 @@ fn data_record(value: &Data) -> J {
         Data::None => json!(["none"]),
         Data::Bool(flag) => json!(["bool", flag]),
         Data::Int(number) => json!(["int", number.to_string()]),
-        Data::Float(number) => json!(["float", sylvia_base::pyjson::float_repr(*number)]),
+        Data::Float(number) => json!(["float", sylvia_base::json::float_repr(*number)]),
         Data::Str(text) => json!(["str", text]),
         Data::Bytes(bytes) => json!(["bytes", bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()]),
         Data::DateTime(datetime) => json!(["datetime", datetime.isoformat()]),

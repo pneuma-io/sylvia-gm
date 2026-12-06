@@ -9,7 +9,7 @@ use sylvia_app::campaign_library_selection::{
 };
 use sylvia_app::library_sources::LibraryOwner;
 use sylvia_app::reusable_participants::ReusableParticipant;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::package_archive::zipfile::ZipArchive;
 use sylvia_domain::package_library::PackageCandidate;
 use sylvia_domain::{DomainError, DomainResult};
@@ -18,8 +18,7 @@ mod shipped;
 use shipped::recorded;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/participant_catalog_vectors.json"))
-        .expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/participant_catalog_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// The generator's `Owner`: one runtime, or none.

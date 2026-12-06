@@ -6,8 +6,8 @@ use crate::json_read::{list, member, optional_member, owned_text, text};
 use crate::package_library::canonical_json_bytes;
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pystr::{self, repr_json};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::text::{self, repr_json};
+use sylvia_base::{json, Json, JsonMap};
 
 /// `MAX_ADVENTURES`.
 pub const MAX_ADVENTURES: usize = 32;
@@ -42,8 +42,7 @@ fn id_of(item: &JsonMap) -> DomainResult<String> {
 /// renaming world or participant identities. Returns the prepared Plan and the mapping.
 pub fn prepare_story(source: &JsonMap, number: i64) -> DomainResult<(JsonMap, JsonMap)> {
     let source_json = Json::Object(source.clone());
-    let mut plan = match pyjson::loads(&String::from_utf8(canonical_json_bytes(&source_json)).expect("UTF-8"))
-    {
+    let mut plan = match json::loads(&String::from_utf8(canonical_json_bytes(&source_json)).expect("UTF-8")) {
         Ok(Json::Object(plan)) => plan,
         _ => unreachable!("a canonical object reads back as an object"),
     };
@@ -72,7 +71,7 @@ pub fn prepare_story(source: &JsonMap, number: i64) -> DomainResult<(JsonMap, Js
         let old = owned_text(member(item, "id")?)?;
         mapping.insert(old.clone(), Json::String(format!("{prefix}{old}")));
     }
-    if mapping.values().any(|item| pystr::len(item.as_str().unwrap_or_default()) > 160) {
+    if mapping.values().any(|item| text::len(item.as_str().unwrap_or_default()) > 160) {
         return Err(DomainError::value(
             "An authored identity is too long to keep separate; shorten it in Builder",
         ));
@@ -132,14 +131,14 @@ pub fn review_payload(value: &Json) -> DomainResult<JsonMap> {
         ));
     };
     let note = match &map["connection"] {
-        Json::String(note) if !pystr::strip(note).is_empty() && pystr::len(note) <= 4000 => note,
+        Json::String(note) if !text::strip(note).is_empty() && text::len(note) <= 4000 => note,
         _ => return Err(DomainError::value("Describe how this adventure fits the retained campaign facts")),
     };
     if map["timeline"].as_str() != Some("after") || map["reviewed"] != Json::Bool(true) {
         return Err(DomainError::value("Confirm the reviewed timeline and preserved campaign facts"));
     }
     let mut payload = map.clone();
-    payload.insert("connection".into(), Json::from(pystr::strip(note)));
+    payload.insert("connection".into(), Json::from(text::strip(note)));
     Ok(payload)
 }
 

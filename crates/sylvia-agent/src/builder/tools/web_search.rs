@@ -12,8 +12,8 @@
 use fancy_regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
-use sylvia_base::pystr::{is_space, repr, strip};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::text::{is_space, repr, strip};
+use sylvia_base::{json, Json, JsonMap};
 
 /// `html.entities.html5`, `html._invalid_charrefs` and `html._invalid_codepoints`.
 struct Entities {
@@ -25,7 +25,7 @@ struct Entities {
 fn entities() -> &'static Entities {
     static TABLES: OnceLock<Entities> = OnceLock::new();
     TABLES.get_or_init(|| {
-        let record = match pyjson::loads(include_str!("html_entities.json")) {
+        let record = match json::loads(include_str!("html_entities.json")) {
             Ok(record) => record,
             Err(error) => panic!("html_entities.json is exported JSON: {}", error.message),
         };

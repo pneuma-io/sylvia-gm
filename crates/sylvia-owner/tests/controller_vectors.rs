@@ -76,7 +76,7 @@ fn folder_listing(root: &Path) -> J {
 /// `alias(value)`: each distinct 32-digit hex value becomes `<id:N>` in order of first
 /// appearance in the canonical encoding.
 fn alias(value: &J) -> J {
-    let text = String::from_utf8(sylvia_base::pyjson::canonical_bytes(value)).unwrap();
+    let text = String::from_utf8(sylvia_base::json::canonical_bytes(value)).unwrap();
     // Runs of hex digits; only a run of exactly 32 is an identity (a 64-digit hash is kept).
     let pattern = regex::Regex::new("[0-9a-f]+").unwrap();
     let mut seen: Vec<String> = Vec::new();
@@ -257,7 +257,7 @@ async fn run_controller(scenario: &J, index: usize) -> J {
                 if let Some(value) = op.get("json") {
                     let text = serde_json::to_string(value).unwrap().replace("<op>", &id);
                     let value: J = serde_json::from_str(&text).unwrap();
-                    std::fs::write(&path, sylvia_base::pyjson::canonical_bytes(&value)).unwrap();
+                    std::fs::write(&path, sylvia_base::json::canonical_bytes(&value)).unwrap();
                 } else {
                     std::fs::write(&path, hex::decode(op["hex"].as_str().unwrap()).unwrap()).unwrap();
                 }

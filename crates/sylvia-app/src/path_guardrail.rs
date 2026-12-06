@@ -94,7 +94,7 @@ impl PathGuardrail {
         let Some(relative) = platform::relative_parts(&resolved, &self.allowed_root) else {
             return Err(self.blocked(raw_path, &resolved, ""));
         };
-        let top_level = relative.first().map(|part| sylvia_base::pystr::casefold(part)).unwrap_or_default();
+        let top_level = relative.first().map(|part| sylvia_base::text::casefold(part)).unwrap_or_default();
         if INTERNAL_ROOTS.contains(&top_level.as_str()) {
             return Err(self.blocked(
                 raw_path,

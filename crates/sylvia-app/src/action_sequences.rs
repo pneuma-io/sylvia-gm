@@ -27,8 +27,8 @@ use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::player_actions::{player_control_origin, PLAYER_ACTION_ORIGIN};
-use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
+use sylvia_domain::value_ops::py_type_name;
 use sylvia_store::{AuthorityStore, StoreError, StoreResult};
 
 /// `QueueStatus.COMPLETED`.

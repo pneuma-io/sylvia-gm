@@ -1,12 +1,12 @@
-//! `json::loads_bytes`, `pystr::splitlines` and `pystr::isidentifier` against what 0.4.1 gave,
+//! `json::loads_bytes`, `text::splitlines` and `text::isidentifier` against what 0.4.1 gave,
 //! recorded from its Python. (Its replacement-template cases went with Python's `re` templates in
 //! #629: a Plan title is now inserted as written.)
 
 use serde_json::json;
-use sylvia_base::{pyjson, pystr, Json};
+use sylvia_base::{json, text, Json};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/pytext_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/text_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn unhex(text: &str) -> Vec<u8> {
@@ -16,7 +16,7 @@ fn unhex(text: &str) -> Vec<u8> {
 /// A surrogate encoded in the bytes as their detected encoding reads them: UTF-8's `ED A0..BF`,
 /// or a UTF-16 unit in `D800..DFFF` that is not part of a valid pair.
 fn encodes_surrogate(data: &[u8]) -> bool {
-    let encoding = pyjson::detect_encoding(data);
+    let encoding = json::detect_encoding(data);
     if encoding.starts_with("utf-8") {
         return data.windows(2).any(|pair| pair[0] == 0xED && (0xA0..=0xBF).contains(&pair[1]));
     }
@@ -47,7 +47,7 @@ fn loads_bytes_matches_python() {
     let mut failures = Vec::new();
     for case in cases {
         let data = unhex(case["data"].as_str().unwrap());
-        let result = pyjson::loads_bytes(&data);
+        let result = json::loads_bytes(&data);
         let agrees = match (&result, case["outcome"][0].as_str().unwrap()) {
             // Intended (differences.md, "JSON"): bytes that encode a surrogate do not decode, in
             // UTF-8 (where Python's `surrogatepass` read them) or UTF-16. Python then read or
@@ -75,8 +75,7 @@ fn splitlines_and_isidentifier_match_python() {
     let mut failures = Vec::new();
     for case in cases {
         let text = case["text"].as_str().unwrap();
-        let actual =
-            json!({"splitlines": pystr::splitlines(text), "isidentifier": pystr::isidentifier(text)});
+        let actual = json!({"splitlines": text::splitlines(text), "isidentifier": text::isidentifier(text)});
         let expected = json!({"splitlines": case["splitlines"], "isidentifier": case["isidentifier"]});
         if actual != expected {
             failures.push(format!("{text:?}: python {expected}, rust {actual}"));

@@ -760,7 +760,7 @@ pub(crate) fn handle_shuffle(
     #[cfg(not(feature = "vector-hooks"))]
     let identity = false;
     if !identity {
-        crate::pyrandom::PyRandom::from_entropy().shuffle(&mut values);
+        crate::dice_stream::DiceStream::from_entropy().shuffle(&mut values);
     }
     ctx.vars.insert(destination, Value::list(values));
     ctx.budget.private_random_sampled.set(true);

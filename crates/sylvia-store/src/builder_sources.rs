@@ -9,7 +9,7 @@
 //! `_purge_operation_name`, `_purge_marker`, `_read_purge_marker`, `_remove_empty_purge_parents`
 //! and `_cleanup_abandoned_purge_journals`.
 //!
-//! Declared difference: the marker is read with `sylvia_base::pyjson::loads`, which refuses a
+//! Declared difference: the marker is read with `sylvia_base::json::loads`, which refuses a
 //! few spellings Python's `json.loads` accepts (see that module). Only a hand-edited marker can
 //! hold one, and either way it is refused as invalid or read the same.
 
@@ -17,7 +17,7 @@ use crate::error::{StoreError, StoreResult};
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// `SOURCE_DIRECTORY`.
@@ -130,7 +130,7 @@ fn marker_bytes(campaign_id: &str, operation_id: &str) -> Vec<u8> {
     marker.insert("version".into(), 1.into());
     marker.insert("campaign_id".into(), campaign_id.into());
     marker.insert("operation_id".into(), operation_id.into());
-    pyjson::dump_bytes(&Json::Object(marker), Dump::CANONICAL.ascii(true))
+    json::dump_bytes(&Json::Object(marker), Dump::CANONICAL.ascii(true))
 }
 
 /// `_read_purge_marker(operation_path)`: the marker's campaign and operation identities.
@@ -140,7 +140,7 @@ fn read_purge_marker(operation_path: &Path) -> StoreResult<(String, String)> {
     let text = String::from_utf8(bytes).map_err(|_| invalid())?;
     // `read_text` reads with universal newlines.
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let Ok(Json::Object(payload)) = pyjson::loads(&text) else { return Err(invalid()) };
+    let Ok(Json::Object(payload)) = json::loads(&text) else { return Err(invalid()) };
     let keys: HashSet<&str> = payload.keys().map(String::as_str).collect();
     let (Some(Json::String(campaign_id)), Some(Json::String(operation_id))) =
         (payload.get("campaign_id"), payload.get("operation_id"))

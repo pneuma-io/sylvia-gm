@@ -7,7 +7,7 @@
 use crate::error::{StoreError, StoreResult};
 use rusqlite::types::Value;
 use std::collections::{HashMap, HashSet};
-use sylvia_base::pyjson::{self, Dump, HookPolicy};
+use sylvia_base::json::{self, Dump, HookPolicy};
 use sylvia_base::{Json, JsonMap};
 
 /// `MEMBER_NAME`.
@@ -92,7 +92,7 @@ pub fn validate_rows(rows: &[Json], session_ids: &HashSet<String>) -> StoreResul
             // `json.loads(payload, object_pairs_hook=_unique_object)`: duplicate members are
             // refused, `NaN` and `Infinity` are read.
             let policy = HookPolicy { refuse_duplicates: true, refuse_constants: false };
-            match pyjson::loads_hooked(&text("payload").unwrap_or_default(), policy) {
+            match json::loads_hooked(&text("payload").unwrap_or_default(), policy) {
                 Ok(read) if matches!(read.value, Json::Object(_)) => {}
                 _ => return Err(reject()),
             }
@@ -128,7 +128,7 @@ pub fn encode(rows: &[Vec<Value>], session_ids: &HashSet<String>) -> StoreResult
     let rows: Vec<Json> = rows.iter().map(|row| row_json(row)).collect();
     let mut output = Vec::new();
     for row in validate_rows(&rows, session_ids)? {
-        let mut line = pyjson::dump_bytes(&Json::Object(row), Dump::CANONICAL.sorted(false));
+        let mut line = json::dump_bytes(&Json::Object(row), Dump::CANONICAL.sorted(false));
         line.push(b'\n');
         if line.len() > MAX_ROW_BYTES || output.len() + line.len() > MAX_BYTES {
             return Err(reject());
@@ -151,9 +151,9 @@ pub fn decode(data: &[u8], session_ids: &HashSet<String>) -> StoreResult<Vec<Jso
         if line.len() > MAX_ROW_BYTES || rows.len() >= MAX_ROWS {
             return Err(reject());
         }
-        let Ok((text, false)) = pyjson::decode_detected(line) else { return Err(reject()) };
+        let Ok((text, false)) = json::decode_detected(line) else { return Err(reject()) };
         let policy = HookPolicy { refuse_duplicates: true, refuse_constants: false };
-        match pyjson::loads_hooked(&text, policy) {
+        match json::loads_hooked(&text, policy) {
             Ok(read) if matches!(read.value, Json::Object(_)) => rows.push(read.value),
             _ => return Err(reject()),
         }

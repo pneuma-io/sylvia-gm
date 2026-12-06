@@ -6,8 +6,8 @@
 use serde_json::json;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pyyaml, Json};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{yaml, Json};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::canonical_json_bytes;
 
@@ -74,9 +74,9 @@ fn error_outcome(error: &DomainError) -> Json {
 
 #[test]
 fn ruleset_source_matches_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let riichi_bytes = std::fs::read(recorded(vectors["riichi"].as_str().unwrap())).unwrap();
-    let riichi = pyyaml::safe_load(std::str::from_utf8(&riichi_bytes).unwrap()).unwrap().to_json().unwrap();
+    let riichi = yaml::safe_load(std::str::from_utf8(&riichi_bytes).unwrap()).unwrap().to_json().unwrap();
     let small = &vectors["small"];
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
@@ -85,9 +85,9 @@ fn ruleset_source_matches_python() {
         let source: Vec<u8> = if spec.get("riichi").is_some() {
             riichi_bytes.clone()
         } else if let Some(edits) = spec.get("riichi_edits") {
-            pyjson::dumps(&apply(&riichi, edits), Dump::DEFAULT).into_bytes()
+            json::dumps(&apply(&riichi, edits), Dump::DEFAULT).into_bytes()
         } else if let Some(edits) = spec.get("small_edits") {
-            pyjson::dumps(&apply(small, edits), Dump::DEFAULT).into_bytes()
+            json::dumps(&apply(small, edits), Dump::DEFAULT).into_bytes()
         } else if let Some(text) = spec.get("latin1") {
             text.as_str().unwrap().chars().map(|c| u8::try_from(u32::from(c)).unwrap()).collect()
         } else {

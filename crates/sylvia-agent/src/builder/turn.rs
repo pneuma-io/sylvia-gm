@@ -49,7 +49,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::task::Poll;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{json, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_domain::session::{SessionContext, SessionMessageKind, SessionStatus, BUILDER_SKILLS};
@@ -439,7 +439,7 @@ impl Bridge<'_> {
                 }
                 StreamEventKind::Continuation => {
                     let response_id = response_id();
-                    let payload = pyjson::loads(&event.data).ok();
+                    let payload = json::loads(&event.data).ok();
                     let (Some(Json::String(id)), Some(Json::Object(payload))) = (&response_id, &payload)
                     else {
                         return Err(rejected("Builder continuation identity is unavailable").into());

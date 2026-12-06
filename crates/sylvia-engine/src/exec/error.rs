@@ -130,6 +130,6 @@ pub fn float_to_int(value: f64) -> Result<i64, ExecError> {
     if (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&truncated) {
         Ok(truncated as i64)
     } else {
-        Err(ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE))
+        Err(ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE))
     }
 }

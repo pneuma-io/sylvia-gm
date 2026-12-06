@@ -3,7 +3,7 @@
 
 mod common;
 
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::Json;
 use sylvia_store::schema::{self, identity_digest, Known};
 
@@ -88,16 +88,16 @@ fn trigger_identity_matches_python() {
 #[test]
 fn python_whitespace_and_casefold_tables_match_python() {
     let vectors = vectors();
-    // The store folds schema text with the shared `sylvia_base::pystr` tables; check them
+    // The store folds schema text with the shared `sylvia_base::text` tables; check them
     // against what the generator read from this snapshot's interpreter.
     let whitespace: Vec<u32> = serde_json::from_value(vectors["python_whitespace"].clone()).unwrap();
     let table = vectors["casefold_to_ascii"].as_object().unwrap();
     let mut listed = 0;
     for code in 0..=0x10FFFF_u32 {
         let Some(c) = char::from_u32(code) else { continue };
-        assert_eq!(pystr::is_space(c), whitespace.contains(&code), "U+{code:04X} isspace");
+        assert_eq!(text::is_space(c), whitespace.contains(&code), "U+{code:04X} isspace");
         if code >= 0x80 {
-            let folded = pystr::casefold(&c.to_string());
+            let folded = text::casefold(&c.to_string());
             let expected = table.get(&format!("{code:04X}")).and_then(Json::as_str);
             assert_eq!(folded.is_ascii().then_some(folded.as_str()), expected, "U+{code:04X} casefold");
             listed += usize::from(expected.is_some());

@@ -450,7 +450,7 @@ fn staging_chunk_rows(
         let staging = Row::from_json(staging);
         // `json.loads(str(...))["packages"]`: a missing member or a non-container is refused.
         let manifest =
-            sylvia_base::pyjson::loads(&text_of(staging.get("manifest_json")?)?).map_err(|_| graph())?;
+            sylvia_base::json::loads(&text_of(staging.get("manifest_json")?)?).map_err(|_| graph())?;
         let packages = match &manifest {
             Json::Object(object) => object.get("packages").cloned().ok_or_else(graph)?,
             _ => return Err(graph()),

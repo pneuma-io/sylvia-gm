@@ -7,7 +7,7 @@ mod holdings;
 
 pub use holdings::{player_inventory, transfer_holding, validate_holdings, HoldingTransfer};
 use std::sync::OnceLock;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 /// `INVENTORY_RECORD_ID`.
 pub const INVENTORY_RECORD_ID: &str = "sylvia-fallback-inventory";
@@ -19,7 +19,7 @@ pub const INVENTORY_ENTITY_KIND: &str = "inventory_ledger";
 pub fn inventory_update_schema() -> &'static Json {
     static SCHEMA: OnceLock<Json> = OnceLock::new();
     SCHEMA.get_or_init(|| {
-        pyjson::loads(include_str!("inventory_update_schema.json")).expect("the exported schema is JSON")
+        json::loads(include_str!("inventory_update_schema.json")).expect("the exported schema is JSON")
     })
 }
 

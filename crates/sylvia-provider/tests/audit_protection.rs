@@ -12,7 +12,7 @@
 //!   temporary file, and the next write succeeds.
 
 use std::path::{Path, PathBuf};
-use sylvia_base::pybase64;
+use sylvia_base::b64;
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::{
     protect_credentials, unprotect_credentials, Seal, PROTECTION, UNAVAILABLE_MESSAGE, VERIFY_FAILED,
@@ -90,7 +90,7 @@ fn unavailable(result: Result<(String, Vec<(String, String)>), ConfigFailure>) {
 
 #[test]
 fn a_foreign_protection_kind_is_unavailable_without_unsealing() {
-    let data = pybase64::b64encode(&(0u8..48).collect::<Vec<_>>());
+    let data = b64::b64encode(&(0u8..48).collect::<Vec<_>>());
     unavailable(unprotect_credentials(
         &NeverUnseal,
         &envelope(1, FOREIGN, &data),

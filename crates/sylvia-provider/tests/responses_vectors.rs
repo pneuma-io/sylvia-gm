@@ -10,7 +10,7 @@ mod py_literal;
 use futures_util::StreamExt;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::hooks::{HookContext, ProviderHook};
 use sylvia_provider::http::{Piece, ScriptedReply, ScriptedTransport};
@@ -174,12 +174,12 @@ fn check_hooks(run: &Run, scenario: &Value, name: &str) {
         assert_eq!(ours.stream, theirs["stream"].as_bool().unwrap(), "{context}");
         assert_eq!(ours.http_status.map(u64::from), theirs["http_status"].as_u64(), "{context}");
         let request = ours.request_json.clone().map(Json::Object).unwrap_or(Json::Null);
-        if pyjson::dumps(&request, Dump::DEFAULT) != pyjson::dumps(&theirs["request_json"], Dump::DEFAULT) {
+        if json::dumps(&request, Dump::DEFAULT) != json::dumps(&theirs["request_json"], Dump::DEFAULT) {
             // Differences row VPR3 (#628).
             let python = py_literal::strings_as_sylvia_text(&theirs["request_json"]);
             assert_eq!(
-                pyjson::dumps(&request, Dump::DEFAULT),
-                pyjson::dumps(&python, Dump::DEFAULT),
+                json::dumps(&request, Dump::DEFAULT),
+                json::dumps(&python, Dump::DEFAULT),
                 "request_json, {context}"
             );
         }
@@ -256,8 +256,8 @@ fn check_chunk(actual: &ProviderStreamChunk, expected: &Value, context: &str) {
     }
     let metadata = actual.chat_completion_metadata.clone().map(Json::Object).unwrap_or(Json::Null);
     assert_eq!(
-        pyjson::dumps(&metadata, Dump::DEFAULT),
-        pyjson::dumps(&expected["chat_completion_metadata"], Dump::DEFAULT),
+        json::dumps(&metadata, Dump::DEFAULT),
+        json::dumps(&expected["chat_completion_metadata"], Dump::DEFAULT),
         "metadata, {context}"
     );
     assert_eq!(
@@ -319,11 +319,11 @@ fn format_request_matches_python() {
         );
         match (ours, case.get("format_error")) {
             (Ok(request), None) => {
-                let ours = pyjson::dumps(&Json::Object(request), Dump::DEFAULT);
-                if ours != pyjson::dumps(&case["format_request"], Dump::DEFAULT) {
+                let ours = json::dumps(&Json::Object(request), Dump::DEFAULT);
+                if ours != json::dumps(&case["format_request"], Dump::DEFAULT) {
                     // Differences row VPR3 (#628).
                     let python = py_literal::strings_as_sylvia_text(&case["format_request"]);
-                    assert_eq!(ours, pyjson::dumps(&python, Dump::DEFAULT), "{name}");
+                    assert_eq!(ours, json::dumps(&python, Dump::DEFAULT), "{name}");
                 }
             }
             (Err(sylvia_provider::chat::ChatError::Provider(error)), Some(expected)) => {
@@ -452,8 +452,8 @@ async fn completions_through_the_provider_match_python() {
                 let metadata =
                     response.chat_completion_metadata.clone().map(Json::Object).unwrap_or(Json::Null);
                 assert_eq!(
-                    pyjson::dumps(&metadata, Dump::DEFAULT),
-                    pyjson::dumps(&expected["chat_completion_metadata"], Dump::DEFAULT),
+                    json::dumps(&metadata, Dump::DEFAULT),
+                    json::dumps(&expected["chat_completion_metadata"], Dump::DEFAULT),
                     "retained output for {name}"
                 );
                 assert_eq!(
@@ -523,8 +523,8 @@ fn retained_output_items_match_pythons_dump() {
         let ours = sylvia_provider::responses::native_output(Some(&case["items"]));
         match (ours, case.get("error")) {
             (Ok(items), None) => assert_eq!(
-                pyjson::dumps(&Json::Array(items), Dump::DEFAULT),
-                pyjson::dumps(&case["retained"], Dump::DEFAULT),
+                json::dumps(&Json::Array(items), Dump::DEFAULT),
+                json::dumps(&case["retained"], Dump::DEFAULT),
                 "{}",
                 case["items"]
             ),

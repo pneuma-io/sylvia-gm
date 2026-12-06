@@ -12,7 +12,7 @@ use sylvia_app::character_profiles::{
 };
 use sylvia_app::reusable_library_deletion::delete_exact_library_entry;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::canonical_json_bytes;
 
@@ -222,7 +222,7 @@ fn run_step(base: &Path, step: &Json, bases: &Json, mask: &Masker) -> Json {
 
 #[test]
 fn character_profiles_match_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let bases = &vectors["bases"];
     let mut failures = Vec::new();
 

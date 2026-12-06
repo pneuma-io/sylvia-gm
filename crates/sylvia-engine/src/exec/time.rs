@@ -144,9 +144,9 @@ fn parse_duration(duration: &str) -> Result<i64, ExecError> {
             Value::str(duration).repr()
         ))
     };
-    let is_digit = |c: char| sylvia_base::pystr::decimal(c).is_some();
-    let is_word = |c: char| c == '_' || crate::ruleset::pydata::is_alnum(c);
-    let body = duration.trim_start_matches(sylvia_base::pystr::is_space);
+    let is_digit = |c: char| sylvia_base::text::decimal(c).is_some();
+    let is_word = |c: char| c == '_' || crate::ruleset::data_ops::is_alnum(c);
+    let body = duration.trim_start_matches(sylvia_base::text::is_space);
     let whole = body.find(|c: char| !is_digit(c)).unwrap_or(body.len());
     if whole == 0 {
         return Err(invalid());
@@ -159,16 +159,16 @@ fn parse_duration(duration: &str) -> Result<i64, ExecError> {
         }
     }
     let rest = &body[number_end..];
-    let unit_start = rest.trim_start_matches(sylvia_base::pystr::is_space);
+    let unit_start = rest.trim_start_matches(sylvia_base::text::is_space);
     if unit_start.len() == rest.len() {
         return Err(invalid());
     }
     let unit_end = unit_start.find(|c: char| !is_word(c)).unwrap_or(unit_start.len());
-    if unit_end == 0 || !unit_start[unit_end..].chars().all(sylvia_base::pystr::is_space) {
+    if unit_end == 0 || !unit_start[unit_end..].chars().all(sylvia_base::text::is_space) {
         return Err(invalid());
     }
     let unit = &unit_start[..unit_end];
-    let amount = sylvia_base::pystr::parse_float(&body[..number_end]).map_err(|_| invalid())?;
+    let amount = sylvia_base::text::parse_float(&body[..number_end]).map_err(|_| invalid())?;
     let lowered = unit.to_lowercase();
     let Some((_, multiplier)) = TIME_UNITS.iter().find(|(name, _)| *name == lowered) else {
         let mut names: Vec<&str> = TIME_UNITS.iter().map(|(name, _)| *name).collect();
@@ -200,7 +200,7 @@ pub(crate) fn handle_advance_time(body: &Value, ctx: &mut ExecutionContext<'_>) 
     let current = to_int(&ctx.combat_state().get("round").cloned().unwrap_or(Value::Int(0)))?;
     let round = current
         .checked_add(rounds)
-        .ok_or_else(|| ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE))?;
+        .ok_or_else(|| ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE))?;
     ctx.set_combat("round", Value::Int(round));
     Ok(())
 }
@@ -232,7 +232,7 @@ pub(crate) fn handle_initiative(
         let value = get(map, option, Value::None);
         match &value {
             Value::None => fields.push(None),
-            Value::Str(name) if !sylvia_base::pystr::strip(name).is_empty() => {
+            Value::Str(name) if !sylvia_base::text::strip(name).is_empty() => {
                 fields.push(Some(name.to_string()))
             }
             _ => return Err(ExecError::effect("initiative", format!("{option} must be a field name"))),
@@ -320,7 +320,7 @@ pub(crate) fn handle_initiative(
         let roll_modifier = roll.as_ref().and_then(|roll| roll["modifier"].as_i64()).unwrap_or(0);
         let mut entry = Dict::new();
         entry.insert("entity_id".into(), Value::str(id.as_str()));
-        let overflow = || ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE);
+        let overflow = || ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE);
         entry.insert(
             "initiative_result".into(),
             Value::Int(value.checked_add(modifier).ok_or_else(overflow)?),
@@ -331,7 +331,7 @@ pub(crate) fn handle_initiative(
         if let Some(field) = &label_field {
             match nested_field(&entity, field) {
                 Value::Str(label)
-                    if !sylvia_base::pystr::strip(&label).is_empty() && label.chars().count() <= 200 =>
+                    if !sylvia_base::text::strip(&label).is_empty() && label.chars().count() <= 200 =>
                 {
                     entry.insert("label".into(), Value::Str(label));
                 }
@@ -433,7 +433,7 @@ pub(crate) fn handle_advance_initiative(
     let map = body_dict(body, "advance_initiative", "body must be a dict")?;
     let skip_field = match get(map, "skip_field", Value::None) {
         Value::None => None,
-        Value::Str(field) if !sylvia_base::pystr::strip(&field).is_empty() => Some(field.to_string()),
+        Value::Str(field) if !sylvia_base::text::strip(&field).is_empty() => Some(field.to_string()),
         _ => return Err(ExecError::effect("advance_initiative", "skip_field must be a field name")),
     };
     let skip_equals = resolve_value(&get(map, "skip_equals", Value::None), ctx)?;
@@ -550,7 +550,7 @@ fn int_or(value: &Value, fallback: i64) -> Result<i64, ExecError> {
     match to_int(value) {
         Ok(n) => Ok(n),
         Err(ExecError::Python { class: "ValueError" | "TypeError", message })
-            if message != sylvia_base::pystr::INT_RANGE_MESSAGE =>
+            if message != sylvia_base::text::INT_RANGE_MESSAGE =>
         {
             Ok(fallback)
         }
@@ -604,7 +604,7 @@ pub(crate) fn handle_clock_create(body: &Value, ctx: &mut ExecutionContext<'_>) 
     };
     let mut thresholds = Dict::new();
     for (key, value) in &thresholds_raw {
-        if let Ok(number) = sylvia_base::pystr::parse_int(key) {
+        if let Ok(number) = sylvia_base::text::parse_int(key) {
             thresholds.insert(number.to_string(), Value::str(resolve_template(&value.to_str(), ctx)));
         }
     }

@@ -4,7 +4,7 @@
 //! context window. Compared as lane 5's `chatgpt_vectors.rs` compares its facts cases.
 
 use std::collections::BTreeSet;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chatgpt_account::subscription_model_facts;
 use sylvia_provider::codex_rpc::python_resolve;
@@ -27,8 +27,8 @@ fn subscription_catalogue_facts_match_python() {
         let found = subscription_model_facts(&home, &ids, now);
         let ours: JsonMap = found.into_iter().map(|(key, value)| (key, Json::Object(value))).collect();
         assert_eq!(
-            pyjson::dumps(&Json::Object(ours), Dump::DEFAULT),
-            pyjson::dumps(&case["facts"], Dump::DEFAULT),
+            json::dumps(&Json::Object(ours), Dump::DEFAULT),
+            json::dumps(&case["facts"], Dump::DEFAULT),
             "facts {name}"
         );
     }

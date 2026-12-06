@@ -206,7 +206,7 @@ pub fn parse(words: &[String]) -> Result<Arguments, Stop> {
                     if let Some(value) = explicit {
                         return Err(Stop::Error(format!(
                             "argument {name}: ignored explicit argument {}",
-                            sylvia_base::pystr::repr(value)
+                            sylvia_base::text::repr(value)
                         )));
                     }
                     String::new()
@@ -219,18 +219,18 @@ pub fn parse(words: &[String]) -> Result<Arguments, Stop> {
                     "--console" => parsed.console = true,
                     "--logout" => parsed.logout = true,
                     "--model" => parsed.model = Some(value),
-                    "--context-window" => match sylvia_base::pystr::parse_int(&value) {
+                    "--context-window" => match sylvia_base::text::parse_int(&value) {
                         Ok(number) => parsed.context_window = Some(number),
-                        Err(sylvia_base::pystr::IntParseError::OutOfRange { .. }) => {
+                        Err(sylvia_base::text::IntParseError::OutOfRange { .. }) => {
                             return Err(Stop::Error(format!(
                                 "argument --context-window: {} is beyond the Rust owner's 64-bit integer limit",
-                                sylvia_base::pystr::repr(&value)
+                                sylvia_base::text::repr(&value)
                             )))
                         }
                         Err(_) => {
                             return Err(Stop::Error(format!(
                                 "argument --context-window: invalid int value: {}",
-                                sylvia_base::pystr::repr(&value)
+                                sylvia_base::text::repr(&value)
                             )))
                         }
                     },
@@ -379,13 +379,13 @@ fn run(arguments: Arguments) -> i32 {
     })();
     let code = match outcome {
         Ok(Ok(result)) => {
-            let options = sylvia_base::pyjson::Dump {
+            let options = sylvia_base::json::Dump {
                 item_separator: ",",
                 key_separator: ": ",
                 indent: Some(2),
-                ..sylvia_base::pyjson::Dump::DEFAULT
+                ..sylvia_base::json::Dump::DEFAULT
             };
-            out(&format!("{}\n", sylvia_base::pyjson::dumps(&Json::Object(result), options)));
+            out(&format!("{}\n", sylvia_base::json::dumps(&Json::Object(result), options)));
             0
         }
         Ok(Err(code)) => code,

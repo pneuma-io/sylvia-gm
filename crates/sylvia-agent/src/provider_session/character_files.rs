@@ -7,12 +7,12 @@ use super::context::{ProviderSessionAdapter, SessionProviderInput};
 use super::texts::gm_text;
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 
 /// Python's `\w` for a `str` pattern: `str.isalnum()` or `_`.
 fn is_word(character: char) -> bool {
-    character == '_' || pystr::is_alnum(character)
+    character == '_' || text::is_alnum(character)
 }
 
 /// A character and its simple case mappings, as `re.IGNORECASE` compares them.
@@ -40,7 +40,7 @@ fn mentions(text: &str, alias: &str) -> bool {
 
 /// `name.strip().split(maxsplit=1)[0]`; an empty result is Python's `IndexError`.
 fn given_name(name: &str) -> CodedResult<&str> {
-    pystr::strip(name).split(pystr::is_space).find(|part| !part.is_empty()).ok_or_else(|| {
+    text::strip(name).split(text::is_space).find(|part| !part.is_empty()).ok_or_else(|| {
         CodedError::new("internal_error", "list index out of range").with_error_type("IndexError")
     })
 }
@@ -65,10 +65,10 @@ impl ProviderSessionAdapter {
         let mut given_name_counts: HashMap<String, i64> = HashMap::new();
         for entry in &roster {
             let Some(name) = entry.get("name").and_then(Json::as_str) else { continue };
-            if pystr::strip(name).is_empty() {
+            if text::strip(name).is_empty() {
                 continue;
             }
-            *given_name_counts.entry(pystr::casefold(given_name(name)?)).or_insert(0) += 1;
+            *given_name_counts.entry(text::casefold(given_name(name)?)).or_insert(0) += 1;
         }
         let mut matched = Vec::new();
         for entry in &roster {
@@ -78,8 +78,8 @@ impl ProviderSessionAdapter {
             let mut aliases: Vec<&str> = name.into_iter().collect();
             if let Some(name) = name {
                 let given = given_name(name)?;
-                if pystr::casefold(given) != pystr::casefold(name)
-                    && given_name_counts.get(&pystr::casefold(given)) == Some(&1)
+                if text::casefold(given) != text::casefold(name)
+                    && given_name_counts.get(&text::casefold(given)) == Some(&1)
                 {
                     aliases.push(given);
                 }
@@ -100,7 +100,7 @@ impl ProviderSessionAdapter {
                 }
                 _ => return Err(invalid()),
             };
-            let Ok(Json::Object(character_file)) = pyjson::loads(content) else { return Err(invalid()) };
+            let Ok(Json::Object(character_file)) = json::loads(content) else { return Err(invalid()) };
             matched.push(json!({
                 "directly_referenced_by_player": true,
                 "matched_name": directly_referenced,
@@ -118,7 +118,7 @@ impl ProviderSessionAdapter {
         let facts =
             json!({"interpretation": gm_text("character_files_interpretation"), "references": matched});
         let content =
-            format!("{}{}", gm_text("character_files_prefix"), pyjson::dumps(&facts, Dump::CANONICAL));
+            format!("{}{}", gm_text("character_files_prefix"), json::dumps(&facts, Dump::CANONICAL));
         let mut message = JsonMap::new();
         message.insert("role".into(), "system".into());
         message.insert("content".into(), content.into());

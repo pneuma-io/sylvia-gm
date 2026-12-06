@@ -46,7 +46,7 @@ use crate::provider_session::tools::{CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT, P
 use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::{json, Value as Json};
 use std::sync::{Arc, OnceLock};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{
     validate_response_blocks, CanonicalEventType, ModelDecisionOwner, ModelToolBehavior, WriterRole,
@@ -260,7 +260,7 @@ pub async fn prepare_turn_recovery(
             tool_result.insert("result".into(), public_action_result(event.action_id.as_deref(), &result)?);
             saved_results.push(json!({"action_id": event.action_id, "tool_result": tool_result}));
         }
-        let facts = pyjson::dumps(&Json::Array(saved_results), Dump::WIRE.ascii(false));
+        let facts = json::dumps(&Json::Array(saved_results), Dump::WIRE.ascii(false));
         state.locals.messages.get_mut()?.push(system(format!("{}{facts}", text("redirected_continuation"))));
     }
     if post_mechanics {
@@ -278,7 +278,7 @@ pub async fn prepare_turn_recovery(
             "result": public_action_result(Some(&receipt.action_id), &Json::Object(receipt.result.clone()))?,
             "resulting_revision": receipt.resulting_revision,
         });
-        let facts = pyjson::dumps(&facts, Dump::CANONICAL);
+        let facts = json::dumps(&facts, Dump::CANONICAL);
         state.locals.messages.get_mut()?.push(system(format!("{}{facts}", text("post_mechanics_recovery"))));
     }
     let opening_request = !direct_response
@@ -345,7 +345,7 @@ fn persisted_campaign_file_mutation_attempted(messages: &[Tagged]) -> bool {
                 return false;
             }
             let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), python_text);
-            matches!(sylvia_base::pyjson::loads(&raw), Ok(Json::Object(arguments)) if campaign_file_arguments_establish_changes(&arguments))
+            matches!(sylvia_base::json::loads(&raw), Ok(Json::Object(arguments)) if campaign_file_arguments_establish_changes(&arguments))
         })
     })
 }
@@ -409,7 +409,7 @@ pub fn restore_saved_turn_progress(
             .content()
             .get("ooc_text")
             .and_then(Json::as_str)
-            .is_some_and(|ooc| !sylvia_base::pystr::strip(ooc).is_empty())
+            .is_some_and(|ooc| !sylvia_base::text::strip(ooc).is_empty())
     });
     state.locals.ooc_ack_required.set(ooc_ack_required);
     let action_blank = state
@@ -417,7 +417,7 @@ pub fn restore_saved_turn_progress(
         .current_player_action
         .get()?
         .as_deref()
-        .is_none_or(|action| sylvia_base::pystr::strip(action).is_empty());
+        .is_none_or(|action| sylvia_base::text::strip(action).is_empty());
     let participant_ooc_only =
         state.locals.context_owner.get()?.is_some() && ooc_ack_required && action_blank;
     state.locals.participant_ooc_only.set(participant_ooc_only);
@@ -539,7 +539,7 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
                     }
                     // `except (json.JSONDecodeError, ValueError, AttributeError): pass`.
                     let raw = function.get("arguments").map_or_else(|| "{}".to_owned(), python_text);
-                    let Ok(arguments) = sylvia_base::pyjson::loads(&raw) else { continue };
+                    let Ok(arguments) = sylvia_base::json::loads(&raw) else { continue };
                     let Some(arguments) = arguments.as_object() else { continue };
                     match arguments.get(CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT) {
                         Some(blocks @ Json::Array(_)) => {
@@ -550,7 +550,7 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
                             state.obligations.buffered_narration_needs_disposition.set(true);
                         }
                         Some(Json::String(text))
-                            if !sylvia_base::pystr::strip(text).is_empty()
+                            if !sylvia_base::text::strip(text).is_empty()
                                 && !contains_serialized_tool_call(text) =>
                         {
                             state.locals.buffered_narration.set(Some(text.clone()));
@@ -570,7 +570,7 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
             continue;
         }
         let raw = message.get("content").map_or_else(|| "{}".to_owned(), python_text);
-        let Ok(Json::Object(result)) = sylvia_base::pyjson::loads(&raw) else { continue };
+        let Ok(Json::Object(result)) = sylvia_base::json::loads(&raw) else { continue };
         let status = result.get("status").cloned().unwrap_or(Json::Null);
         let status = status.as_str();
         let optional = result.get("correction_optional").is_some_and(sylvia_domain::json_read::is_set);
@@ -592,7 +592,7 @@ pub fn resume_exchange_results(state: &mut ProviderTurnState) -> CodedResult<()>
             state.locals.buffered_response_blocks.set(blocks);
             match result.get("player_facing_response") {
                 None | Some(Json::Null) => {}
-                Some(Json::String(text)) if !sylvia_base::pystr::strip(text).is_empty() => {
+                Some(Json::String(text)) if !sylvia_base::text::strip(text).is_empty() => {
                     state.locals.buffered_narration.set(Some(text.clone()));
                     if !had_blocks {
                         state.locals.buffered_raw_response_blocks.set(None);

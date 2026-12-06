@@ -36,7 +36,7 @@ use crate::authority::{
 };
 use crate::error::{DomainError, DomainResult};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, pystr, Json, JsonMap};
+use sylvia_base::{json, text, Json, JsonMap};
 
 str_enum! {
     /// Package candidate lifecycle.
@@ -69,9 +69,9 @@ str_enum! {
 ///
 /// Python first runs `thaw_json_value`, which refuses non-finite floats and non-JSON leaves and
 /// turns mapping keys into `str`. A [`Json`] cannot hold any of those, so nothing is left to
-/// refuse and the encoding is `sylvia_base::pyjson::canonical_bytes`.
+/// refuse and the encoding is `sylvia_base::json::canonical_bytes`.
 pub fn canonical_json_bytes(value: &Json) -> Vec<u8> {
-    pyjson::canonical_bytes(value)
+    json::canonical_bytes(value)
 }
 
 /// [`canonical_json_bytes`] of an object.
@@ -285,7 +285,7 @@ const WINDOWS_RESERVED_NAMES: &[&str] = &[
 fn windows_reserved_piece(piece: &str) -> bool {
     let name = piece.split('.').next().unwrap_or_default();
     let name = name.split(':').next().unwrap_or_default().trim_end_matches(' ');
-    WINDOWS_RESERVED_NAMES.contains(&pystr::upper(name).as_str())
+    WINDOWS_RESERVED_NAMES.contains(&text::upper(name).as_str())
 }
 
 /// `validate_portable_path(path)`: ordinary relative file names, also on Windows.
@@ -304,7 +304,7 @@ pub fn validate_portable_path(path: &str) -> DomainResult<&str> {
     if pieces.iter().any(|piece| matches!(*piece, "" | "." | "..")) {
         return Err(DomainError::value("Portable package path contains an alias"));
     }
-    if pieces.iter().any(|piece| *piece != pystr::strip(piece)) {
+    if pieces.iter().any(|piece| *piece != text::strip(piece)) {
         return Err(DomainError::value("Portable package path contains ambiguous whitespace"));
     }
     if path.chars().any(|c| (c as u32) < 32 || "<>:\"|?*".contains(c)) {

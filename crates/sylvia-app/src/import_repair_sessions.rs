@@ -168,7 +168,7 @@ fn import_unavailable() -> DomainError {
 
 /// `record[key]` of the receipt: a missing field is Python's uncaught `KeyError`.
 fn receipt_field<'a>(record: &'a JsonMap, key: &str) -> DomainResult<&'a Json> {
-    record.get(key).ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::pystr::repr(key)))
+    record.get(key).ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::text::repr(key)))
 }
 
 /// The private receipt `offer_import_repair` saved: read bounded, an object of a known kind.
@@ -183,7 +183,7 @@ fn read_receipt(receipt: &Path) -> DomainResult<(JsonMap, RepairKind)> {
         if raw.len() > 128 * 1024 {
             return Err(DomainError::value("oversized"));
         }
-        sylvia_base::pyjson::loads_bytes(&raw).map_err(crate::reusable_plans::json_error)
+        sylvia_base::json::loads_bytes(&raw).map_err(crate::reusable_plans::json_error)
     })();
     let caught = |error: &DomainError| {
         error.is_value_error()
@@ -212,7 +212,7 @@ fn read_receipt(receipt: &Path) -> DomainResult<(JsonMap, RepairKind)> {
         Some(value @ (Json::Array(_) | Json::Object(_))) => {
             return Err(DomainError::type_error(format!(
                 "unhashable type: '{}'",
-                sylvia_domain::pyops::py_type_name(value)
+                sylvia_domain::value_ops::py_type_name(value)
             )));
         }
         _ => return Err(import_unavailable()),
@@ -284,7 +284,7 @@ pub async fn start_import_repair_chat(
         other => {
             return Err(DomainError::type_error(format!(
                 "expected str, bytes or os.PathLike object, not {}",
-                sylvia_domain::pyops::py_type_name(other)
+                sylvia_domain::value_ops::py_type_name(other)
             ))
             .into());
         }
@@ -294,7 +294,7 @@ pub async fn start_import_repair_chat(
         other => {
             return Err(DomainError::type_error(format!(
                 "expected string or bytes-like object, got '{}'",
-                sylvia_domain::pyops::py_type_name(other)
+                sylvia_domain::value_ops::py_type_name(other)
             ))
             .into());
         }

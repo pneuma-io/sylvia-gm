@@ -10,7 +10,7 @@
 
 use crate::error::{StoreError, StoreResult};
 use crate::json_text::json_int;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// `FORMAT_ID`.
@@ -622,7 +622,7 @@ pub fn failure(code: &str) -> StoreError {
 
 /// `_json_bytes(value)`: insertion order, compact, not ASCII-escaped.
 pub fn json_bytes(value: &Json) -> Vec<u8> {
-    pyjson::dump_bytes(value, Dump::CANONICAL.sorted(false))
+    json::dump_bytes(value, Dump::CANONICAL.sorted(false))
 }
 
 /// One table by name.
@@ -900,7 +900,7 @@ fn text_of(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
         Json::Null => "None".into(),
-        other => pyjson::dumps(other, Dump::CANONICAL),
+        other => json::dumps(other, Dump::CANONICAL),
     }
 }
 

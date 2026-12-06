@@ -14,8 +14,8 @@ use common::{model, session_context, session_record, tool, Recorded};
 use serde_json::Value as J;
 use std::sync::{Arc, Mutex};
 use sylvia_agent::campaign_memory::KnowledgeReference;
+use sylvia_agent::owner_port::TurnOwner;
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
-use sylvia_agent::provider_session::reads::TurnOwner;
 use sylvia_agent::provider_turn::round::{prepare_provider_round, prepare_round_catalog};
 use sylvia_agent::session_loop::{ProviderControl, SessionProviderInput};
 use sylvia_base::testing::assert_same_json;
@@ -78,7 +78,7 @@ async fn round_preparation_matches_python() {
         let adapter_args = &case["adapter"];
         let draw = Arc::clone(&ids);
         let adapter = ProviderSessionAdapter::new(
-            Arc::clone(&owner) as Arc<dyn sylvia_agent::provider_session::reads::OpeningReads>,
+            Arc::clone(&owner) as Arc<dyn sylvia_agent::owner_port::OpeningReads>,
             Arc::clone(&provider) as Arc<dyn Provider>,
             adapter_args["owner_id"].as_str().unwrap(),
             common::opt(&adapter_args["gm_system_prompt"]),

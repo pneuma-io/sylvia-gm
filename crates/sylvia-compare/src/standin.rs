@@ -54,7 +54,7 @@ use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_compare::dbdump::encoding_of;
 
@@ -668,7 +668,7 @@ fn plan_reply(request: &Json, player: &str, narration: Narration) -> Reply {
                     });
                     Reply::ToolCall {
                         tool,
-                        arguments: pyjson::dumps(&arguments, Dump::DEFAULT),
+                        arguments: json::dumps(&arguments, Dump::DEFAULT),
                         id: CAMPAIGN_FILE_CALL.into(),
                     }
                 }

@@ -5,7 +5,7 @@
 //! sets, so the session loop's `action_command is None` branch cannot arise.
 
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::ActionCommand;
 use sylvia_domain::error::MechanicsDetails;
@@ -142,7 +142,7 @@ impl ProviderEvent {
                 .with_error_type("ValueError"));
         }
         Ok(Self::PrivateContinuation {
-            text: pyjson::dumps(&Json::Object(payload.clone()), Dump::DEFAULT.ascii(false)),
+            text: json::dumps(&Json::Object(payload.clone()), Dump::DEFAULT.ascii(false)),
             response_id: response_id.to_owned(),
         })
     }

@@ -131,7 +131,7 @@ impl Matches<'_> {
                 .iter()
                 .find(|(name, _)| name == part)
                 .map(|(_, key)| key.clone())
-                .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::pystr::repr(part)))?
+                .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::text::repr(part)))?
         } else {
             Key::Text(part.clone())
         };

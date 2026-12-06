@@ -337,7 +337,7 @@ pub fn sign_manifest(signed: &Value, key: &ReleaseKey) -> Vec<u8> {
     let signature = key.sign(&signed_message(signed));
     let envelope = json!({
         "key_id": key.key_id(),
-        "signature": sylvia_base::pybase64::b64encode(&signature),
+        "signature": sylvia_base::b64::b64encode(&signature),
         "signed": signed,
     });
     let mut raw = sylvia_base::json::canonical_bytes(&envelope);
@@ -365,7 +365,7 @@ pub fn open_manifest(raw: &[u8], trusted: &[TrustedKey]) -> Result<(String, Valu
     let key = trusted.iter().find(|key| key.key_id == *id).ok_or_else(|| {
         error(format!("The manifest is signed by {id}, which the trust list does not hold"))
     })?;
-    let signature: [u8; 64] = sylvia_base::pybase64::a2b_base64(encoded.as_bytes(), true)
+    let signature: [u8; 64] = sylvia_base::b64::a2b_base64(encoded.as_bytes(), true)
         .ok()
         .and_then(|raw| raw.try_into().ok())
         .ok_or_else(|| error("The manifest's signature is malformed"))?;

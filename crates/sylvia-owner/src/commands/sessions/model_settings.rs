@@ -3,7 +3,7 @@
 
 use super::common::{campaign_loop, config_json, once_pair, pending_once_model, protocol, session_fields};
 use crate::dispatch_types::{DispatchContext, Failure};
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
@@ -116,7 +116,7 @@ fn data_of(value: Option<&Json>) -> CodedResult<Data> {
 /// `_selection_from_reference(choices, reference)`: an exact or uniquely named configured model,
 /// never a guess.
 pub(super) fn selection_from_reference(choices: &[Json], reference: &str) -> CodedResult<(String, String)> {
-    let folded = sylvia_base::pystr::casefold(reference);
+    let folded = sylvia_base::text::casefold(reference);
     let mut unique: Vec<(String, String)> = Vec::new();
     for choice in choices {
         let (Some(Json::String(provider_id)), Some(Json::String(model_id))) =
@@ -127,9 +127,9 @@ pub(super) fn selection_from_reference(choices: &[Json], reference: &str) -> Cod
         let prefix = format!("{}/", provider_id.replace('_', "-"));
         let upstream = model_id.strip_prefix(&prefix).unwrap_or(model_id);
         let mut candidates =
-            vec![sylvia_base::pystr::casefold(model_id), sylvia_base::pystr::casefold(upstream)];
+            vec![sylvia_base::text::casefold(model_id), sylvia_base::text::casefold(upstream)];
         if let Some(Json::String(name)) = choice.get("model_name") {
-            candidates.push(sylvia_base::pystr::casefold(name));
+            candidates.push(sylvia_base::text::casefold(name));
         }
         let pair = (provider_id.clone(), model_id.clone());
         if candidates.contains(&folded) && !unique.contains(&pair) {
@@ -311,8 +311,8 @@ pub async fn handle_switch_session_model(ctx: &DispatchContext, params: &JsonMap
 /// command, as `(reference, mode)`, or `None` when the text is not one.
 pub fn model_slash_command(user_text: &str) -> Result<Option<(Option<String>, &'static str)>, Failure> {
     // `str.split()`: runs of Python whitespace, no empty parts.
-    let parts: Vec<&str> = user_text.split(pystr::is_space).filter(|part| !part.is_empty()).collect();
-    if parts.is_empty() || pystr::casefold(parts[0]) != "/model" {
+    let parts: Vec<&str> = user_text.split(text::is_space).filter(|part| !part.is_empty()).collect();
+    if parts.is_empty() || text::casefold(parts[0]) != "/model" {
         return Ok(None);
     }
     if parts.len() > 3 {

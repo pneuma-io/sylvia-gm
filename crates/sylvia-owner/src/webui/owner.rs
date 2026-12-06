@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_store::launch::LaunchHandshake;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -32,7 +32,7 @@ pub struct OwnerProcess {
 /// `line.decode()` then `json.loads`, for one reply line.
 fn parse_line(line: &[u8]) -> Option<Json> {
     let text = std::str::from_utf8(line).ok()?;
-    pyjson::loads(text.trim_end_matches(['\r', '\n'])).ok()
+    json::loads(text.trim_end_matches(['\r', '\n'])).ok()
 }
 
 /// Read one line of at most `MAX_BYTES` (asyncio's `limit=MAX_BYTES + 1` readline). `None` is
@@ -141,7 +141,7 @@ impl OwnerProcess {
         payload: &Json,
         registration: Option<(String, oneshot::Sender<Result<Json, WebUIError>>)>,
     ) -> Result<(), WebUIError> {
-        let mut raw = pyjson::dumps(payload, Dump::DEFAULT).into_bytes();
+        let mut raw = json::dumps(payload, Dump::DEFAULT).into_bytes();
         raw.push(b'\n');
         if raw.len() > MAX_BYTES {
             return Err(WebUIError::new("The request is too large.", "request_too_large"));

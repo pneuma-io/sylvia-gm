@@ -21,7 +21,7 @@ use crate::session_loop::{
 };
 use serde_json::{json, Value as Json};
 use std::sync::{Arc, OnceLock};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, JsonMap};
 use sylvia_domain::authority::{ProseChannel, RetryNarrationInput};
 use sylvia_domain::session::SessionMessageKind;
@@ -211,7 +211,7 @@ impl RetryProvider {
         messages.push(system(format!(
             "{}{}",
             retry_text("retry_data_prefix"),
-            pyjson::dumps(&safe_basis, Dump::CANONICAL)
+            json::dumps(&safe_basis, Dump::CANONICAL)
         )));
         // `_stream_round(messages, [], control=retry_control, provider_input=provider_input)`.
         let mut round_input = self.provider_input.clone();

@@ -3,9 +3,9 @@
 //! messages use.
 
 use super::ConfigFailure;
-use sylvia_base::pyjson::float_repr;
-use sylvia_base::pystr::INT_RANGE_MESSAGE;
-use sylvia_base::pyyaml::Data;
+use sylvia_base::json::float_repr;
+use sylvia_base::text::INT_RANGE_MESSAGE;
+use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 
 /// The type name configuration messages use for a value (`list`, `dict`, `str`, `NoneType`...),
@@ -48,8 +48,8 @@ pub(crate) fn json_dumps(value: &Data, ensure_ascii: bool) -> Result<String, Con
 }
 
 fn json_string(text: &str, ensure_ascii: bool) -> String {
-    let options = sylvia_base::pyjson::Dump::DEFAULT.ascii(ensure_ascii);
-    sylvia_base::pyjson::dumps(&Json::String(text.to_owned()), options)
+    let options = sylvia_base::json::Dump::DEFAULT.ascii(ensure_ascii);
+    sylvia_base::json::dumps(&Json::String(text.to_owned()), options)
 }
 
 fn json_float(value: f64) -> String {
@@ -184,7 +184,7 @@ pub fn reply_json(value: &Data) -> Result<Json, ConfigFailure> {
         }
         Data::Set(items) => {
             let mut projected = items.iter().map(reply_json).collect::<Result<Vec<_>, _>>()?;
-            let key = |item: &Json| sylvia_base::pyjson::dumps(item, sylvia_base::pyjson::Dump::CANONICAL);
+            let key = |item: &Json| sylvia_base::json::dumps(item, sylvia_base::json::Dump::CANONICAL);
             projected.sort_by_key(key);
             Json::Array(projected)
         }

@@ -9,7 +9,7 @@
 use crate::character_rules::{
     prepare_character_rules, runtime_json, validate_character_rules, verify_character_rules,
 };
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -256,7 +256,7 @@ pub fn validate_initial_character_contract(
 fn authored_schema(schema: &JsonMap, calculated: &[String]) -> JsonMap {
     let text = String::from_utf8(canonical_json_bytes(&Json::Object(schema.clone())))
         .expect("canonical JSON is UTF-8");
-    let Ok(Json::Object(mut result)) = pyjson::loads(&text) else {
+    let Ok(Json::Object(mut result)) = json::loads(&text) else {
         unreachable!("an object reads back as one")
     };
     for path in calculated {
@@ -300,7 +300,7 @@ pub fn initial_character_input_schema(
                 .and_then(Json::as_object_mut)
                 .and_then(|p| p.get_mut(*part))
                 .and_then(Json::as_object_mut)
-                .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::pystr::repr(part)))?;
+                .ok_or_else(|| DomainError::uncaught("KeyError", sylvia_base::text::repr(part)))?;
         }
         if let Some(properties) = current.get_mut("properties").and_then(Json::as_object_mut) {
             properties.shift_remove(parts[parts.len() - 1]);
@@ -314,7 +314,7 @@ type Calculation = (String, String, Option<String>);
 /// `json.loads(canonical_json_bytes(value))`: the value in canonical (sorted) key order.
 fn canonical(value: &Json) -> Json {
     let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    pyjson::loads(&text).expect("canonical JSON reads back")
+    json::loads(&text).expect("canonical JSON reads back")
 }
 
 fn canonical_object(value: &Json) -> JsonMap {

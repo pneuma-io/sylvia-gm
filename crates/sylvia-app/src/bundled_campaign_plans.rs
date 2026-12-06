@@ -17,7 +17,7 @@ use serde_json::json;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use sylvia_base::{pyjson, pystr, Json, JsonMap};
+use sylvia_base::{json, text, Json, JsonMap};
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::campaign_plan::{parse_starting_party_policy, PackageBinding, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -52,7 +52,7 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 fn json_bytes(data: &[u8]) -> DomainResult<Json> {
-    pyjson::loads_bytes(data).map_err(|error| match error.error_type {
+    json::loads_bytes(data).map_err(|error| match error.error_type {
         Some(class @ ("JSONDecodeError" | "UnicodeDecodeError")) => {
             DomainError::Diagnosed { error_type: class, message: error.message, diagnostics: Vec::new() }
         }
@@ -101,7 +101,7 @@ pub fn read_plan_catalogue(root: &Path) -> DomainResult<Vec<JsonMap>> {
         };
         let map = row.as_object().expect("checked above");
         let described = ["title", "pitch", "format"].iter().all(|key| {
-            map.get(*key).and_then(Json::as_str).is_some_and(|text| !pystr::strip(text).is_empty())
+            map.get(*key).and_then(Json::as_str).is_some_and(|text| !text::strip(text).is_empty())
         });
         if !described {
             return Err(DomainError::value("Bundled Campaign Plan public description is invalid"));
@@ -235,7 +235,7 @@ impl BundledPackages {
             let index = payloads
                 .iter()
                 .position(|(name, _)| name == DECLARATIONS_PATH)
-                .ok_or_else(|| DomainError::uncaught("KeyError", pystr::repr(DECLARATIONS_PATH)))?;
+                .ok_or_else(|| DomainError::uncaught("KeyError", text::repr(DECLARATIONS_PATH)))?;
             let mut declarations = json_bytes(&payloads[index].1)?;
             let links: JsonMap = [
                 "artifacts",

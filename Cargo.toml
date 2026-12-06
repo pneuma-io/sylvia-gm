@@ -83,18 +83,18 @@ rustix = { version = "1", features = ["fs", "process"] }
 # browser (`config/_host_browser.py`).
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 getrandom = "0.2"
-# MT19937 for Sylvia's dice stream (`sylvia_engine::pyrandom`): seeded with the same key, it draws
+# MT19937 for Sylvia's dice stream (`sylvia_engine::dice_stream`): seeded with the same key, it draws
 # the same numbers as 0.4.1, so pending choices and the dice vectors stay valid. No `rand_core`.
 rand_mt = { version = "6.1.0", default-features = false }
 # libyaml's scanner and parser in safe Rust (YAML 1.1, as package runtimes were always read):
-# its events feed `sylvia_base::pyyaml`'s composer, so the bounded loaders check the node graph
+# its events feed `sylvia_base::yaml`'s composer, so the bounded loaders check the node graph
 # before any alias expands. MIT.
 libyaml-safer = "=0.3.0"
-# Text: Unicode full case folding for case-insensitive matching (`sylvia_base::pystr::casefold`),
+# Text: Unicode full case folding for case-insensitive matching (`sylvia_base::text::casefold`),
 # and identifier characters (XID_Start/XID_Continue) for names. Both on their own Unicode tables.
 caseless = "0.2.2"
 unicode-ident = "1"
-# Base64 (`sylvia_base::pybase64`): credential envelopes, package uploads, card metadata.
+# Base64 (`sylvia_base::b64`): credential envelopes, package uploads, card metadata.
 base64 = "0.22"
 # AES-256-GCM for the Linux saved-credential key file (`config/_credential_protection.py`,
 # Python's `cryptography` AESGCM). RustCrypto, pure Rust.

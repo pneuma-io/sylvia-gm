@@ -14,7 +14,7 @@ use crate::initial_character_state::verify_initial_character_state;
 use crate::reusable_participants::ReusableParticipant;
 use crate::setting_character_requirements::validate_setting_character_data;
 use serde_json::json;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, Participant, ParticipantFields, StateValue};
 use sylvia_domain::campaign_plan::{parse_starting_party_policy, StartingPartyPolicy, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -563,7 +563,7 @@ pub fn materialize_rift_selection(
     if notes.chars().count() > 4_000 {
         return Err(rejected("The Rift customization notes are invalid"));
     }
-    let notes = pystr::strip(notes);
+    let notes = text::strip(notes);
     if choices.lane == "quick_start" && !notes.is_empty() {
         return Err(rejected("Quick Start cannot rewrite the authored campaign plan"));
     }

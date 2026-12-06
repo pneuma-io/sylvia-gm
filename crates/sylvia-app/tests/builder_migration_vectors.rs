@@ -16,7 +16,7 @@ use sylvia_app::builder_references::{OwnerError, ReferenceOwner};
 use sylvia_app::builder_session_migration::{migrate_legacy_builder_chats, MigrationOwner};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::library_sources::LibraryOwner;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::package_library::PackageCandidate;
 use sylvia_domain::session::SessionContext;
 use sylvia_domain::{DomainError, DomainResult};
@@ -26,7 +26,7 @@ mod shipped;
 use shipped::recorded;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/builder_migration_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/builder_migration_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {
@@ -210,7 +210,7 @@ fn builder_migration_matches_python() {
     let vectors = vectors();
     let root = repository();
     let fixtures = recorded(vectors["fixtures"].as_str().unwrap());
-    let bases = pyjson::loads(&std::fs::read_to_string(fixtures.join("store_runs.json")).unwrap()).unwrap()
+    let bases = json::loads(&std::fs::read_to_string(fixtures.join("store_runs.json")).unwrap()).unwrap()
         ["bases"]
         .clone();
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
@@ -257,7 +257,7 @@ fn authority_store_owner_reports_python_errors() {
     let vectors = vectors();
     let root = repository();
     let fixtures = recorded(vectors["fixtures"].as_str().unwrap());
-    let bases = pyjson::loads(&std::fs::read_to_string(fixtures.join("store_runs.json")).unwrap()).unwrap()
+    let bases = json::loads(&std::fs::read_to_string(fixtures.join("store_runs.json")).unwrap()).unwrap()
         ["bases"]
         .clone();
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));

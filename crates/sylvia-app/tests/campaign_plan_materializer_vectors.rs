@@ -12,7 +12,7 @@ use sylvia_app::campaign_plan_materializer::{
     materialize_campaign_plan_draft, publish_campaign_plan_draft, PlanDraftExpectations,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::error::DomainError;
 
@@ -136,9 +136,9 @@ fn run(base: &Path, case: &Json, srd_schemas: &[JsonMap]) -> Json {
 
 #[test]
 fn campaign_plan_drafts_match_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let record =
-        pyjson::loads(&std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap()).unwrap();
+        json::loads(&std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap()).unwrap();
     let srd_schemas: Vec<JsonMap> = record["state_schemas"]
         .as_array()
         .unwrap()

@@ -5,9 +5,9 @@
 //! `sylvia_engine::ruleset::validate_effects`; `prepare_character_rules` and
 //! `verify_character_rules` run it with lane 2's `sylvia_engine::exec::execute_effects`.
 
-use sylvia_base::pystr::INT_RANGE_MESSAGE;
-use sylvia_base::pyyaml::Data;
-use sylvia_base::{pyjson, pystr, Json, JsonMap};
+use sylvia_base::text::INT_RANGE_MESSAGE;
+use sylvia_base::yaml::Data;
+use sylvia_base::{json, text, Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, optional_member, python_text};
@@ -99,7 +99,7 @@ pub fn validate_character_rules(program: Option<&Json>) -> DomainResult<Option<J
     // `json.loads(raw)`: the same value with every object's keys in sorted order.
     let value = read_back(raw);
     let description_ok =
-        value["description"].as_str().is_some_and(|text| (1..=2000).contains(&pystr::len(text)));
+        value["description"].as_str().is_some_and(|text| (1..=2000).contains(&text::len(text)));
     let effects = value["effects"].as_array().filter(|effects| !effects.is_empty());
     let (true, true, Some(effects)) = (description_ok, value["definitions"].is_object(), effects) else {
         return Err(reject(INVALID, "Character validation declarations are invalid."));
@@ -198,7 +198,7 @@ pub fn campaign_character_state(plan: &Json, namespace: &str) -> DomainResult<Js
 /// `json.loads(canonical_json_bytes(mapping))`: an object in sorted key order.
 fn read_back(canonical: Vec<u8>) -> JsonMap {
     let text = String::from_utf8(canonical).expect("canonical JSON is UTF-8");
-    match pyjson::loads(&text) {
+    match json::loads(&text) {
         Ok(Json::Object(map)) => map,
         _ => unreachable!("canonical JSON of an object reads back as one"),
     }

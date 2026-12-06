@@ -18,7 +18,7 @@ use sylvia_app::package_library::{
 use sylvia_app::package_materialization::{materialize_package_archive, NormalizedPackageDraft};
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_archive::AdmittedPackageArchive;
@@ -139,7 +139,7 @@ fn install_outcome(archive: &[u8]) -> Json {
 fn built_archive(spec: &Json, vectors: &Json) -> DomainResult<Vec<u8>> {
     let mut edits = vectors["installable"].as_array().unwrap().clone();
     edits.extend(spec.get("source_edits").and_then(Json::as_array).cloned().unwrap_or_default());
-    let source = pyjson::dumps(&apply(&vectors["small"], &Json::Array(edits)), Dump::DEFAULT);
+    let source = json::dumps(&apply(&vectors["small"], &Json::Array(edits)), Dump::DEFAULT);
     let draft = compile_ruleset_source(source.as_bytes())?.draft;
     let mut payloads = draft.payloads.clone();
     for (path, text) in spec.get("payloads").and_then(Json::as_object).into_iter().flatten() {
@@ -152,7 +152,7 @@ fn built_archive(spec: &Json, vectors: &Json) -> DomainResult<Vec<u8>> {
     if let Some(link) = spec.get("link").and_then(Json::as_array) {
         let (_, declarations) =
             payloads.iter_mut().find(|(name, _)| name == "content/content-declarations.json").unwrap();
-        let mut value = pyjson::loads(std::str::from_utf8(declarations).unwrap()).unwrap();
+        let mut value = json::loads(std::str::from_utf8(declarations).unwrap()).unwrap();
         let artifacts = &mut value["inclusions"][0]["links"]["artifacts"];
         let mut names: Vec<String> = artifacts
             .as_array()
@@ -214,9 +214,9 @@ fn strings(value: &Json) -> Vec<String> {
 
 #[test]
 fn package_library_matches_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let record =
-        pyjson::loads(&std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap()).unwrap();
+        json::loads(&std::fs::read_to_string(recorded(vectors["srd"].as_str().unwrap())).unwrap()).unwrap();
     let base = &record["participant_artifacts"][0];
     let mut failures = Vec::new();
     let mut check = |label: String, actual: Json, expected: &Json| {
@@ -422,7 +422,7 @@ fn package_library_matches_python() {
 #[test]
 #[ignore = "slow in debug: run with --release -- --ignored"]
 fn large_package_archives_match_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let cases = vectors["large_installs"].as_array().unwrap();
     assert_eq!(cases.len(), 24);
     let mut failures = Vec::new();

@@ -11,18 +11,18 @@ use sylvia_app::{
     campaign_starting_world, network_graph, setting_character_requirements, srd_lite_weapon_set_migration,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::campaign_plan::{validate_campaign_plan, CampaignPlanExpectations, PackageBinding};
 use sylvia_domain::DomainResult;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/app_leaves_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/app_leaves_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_json(path: &str) -> Json {
     let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-    pyjson::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"))).unwrap()
+    json::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"))).unwrap()
 }
 
 /// The generator's `apply(document, edits)`.
@@ -74,7 +74,7 @@ fn argument(vectors: &Json, spec: &Json) -> Json {
 fn outcome(result: DomainResult<Json>) -> Json {
     match result {
         Ok(value) => {
-            let text = pyjson::dumps(&value, Dump::DEFAULT);
+            let text = json::dumps(&value, Dump::DEFAULT);
             if text.len() <= 1000 {
                 json!(["ok", text])
             } else {
@@ -135,7 +135,7 @@ fn call(vectors: &Json, case: &Json) -> Json {
         "parse_setting_character_requirements" => {
             let text = match specs[0].get("raw").and_then(Json::as_str) {
                 Some(raw) => raw.to_owned(),
-                None => pyjson::dumps(&arg(0), Dump::DEFAULT),
+                None => json::dumps(&arg(0), Dump::DEFAULT),
             };
             setting_character_requirements::parse_setting_character_requirements(&text).map(Json::Object)
         }
@@ -143,7 +143,7 @@ fn call(vectors: &Json, case: &Json) -> Json {
             let schema = match (specs[1].get("schema"), specs[1].get("inline").and_then(Json::as_bool)) {
                 (Some(schema), _) => Some(object(schema.clone())),
                 (None, Some(true)) => Some(
-                    setting_character_requirements::parse_setting_character_requirements(&pyjson::dumps(
+                    setting_character_requirements::parse_setting_character_requirements(&json::dumps(
                         &vectors["bases"]["envelope"],
                         Dump::DEFAULT,
                     ))

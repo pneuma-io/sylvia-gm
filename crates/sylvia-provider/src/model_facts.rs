@@ -87,14 +87,14 @@ pub fn openai_model_facts(model_id: &str) -> ModelFacts {
 /// `claude_model_id(model_id)`: the bare Claude identity, without a date suffix
 /// (`re.sub(r"[-@]\d{8}$", "", ...)` over the case-folded last path segment).
 pub fn claude_model_id(model_id: &str) -> Option<String> {
-    let folded = sylvia_base::pystr::casefold(sylvia_base::pystr::strip(model_id));
+    let folded = sylvia_base::text::casefold(sylvia_base::text::strip(model_id));
     let last = folded.rsplit('/').next().unwrap_or_default();
     let chars: Vec<char> = last.chars().collect();
     // `$` also matches before a final newline.
     let end = if chars.last() == Some(&'\n') { chars.len() - 1 } else { chars.len() };
     let bare: String = if end >= 9
         && matches!(chars[end - 9], '-' | '@')
-        && chars[end - 8..end].iter().all(|c| sylvia_base::pystr::decimal(*c).is_some())
+        && chars[end - 8..end].iter().all(|c| sylvia_base::text::decimal(*c).is_some())
     {
         chars[..end - 9].iter().chain(chars[end..].iter()).collect()
     } else {
@@ -126,7 +126,7 @@ pub fn documented_model_ids() -> &'static [(&'static str, &'static str)] {
 
 /// `inferred_model_protocol(preset, model_id)`: the protocol of a documented model family.
 pub fn inferred_model_protocol(preset: &str, model_id: &str) -> Option<&'static str> {
-    let identity = sylvia_base::pystr::casefold(model_id);
+    let identity = sylvia_base::text::casefold(model_id);
     for (route, exact, identities, protocol) in table::OPENCODE_ROUTES {
         if *route != preset {
             continue;

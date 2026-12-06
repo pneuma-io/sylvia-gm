@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use sylvia_agent::builder::ruleset_tests::{run_scenario, summarize_coverage};
 use sylvia_app::package_runtime::{ruleset_test_runtime_facts, PackageRuntimeFailure, PACKAGE_RUNTIME_PATH};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::package_archive::admit_package_archive;
@@ -114,7 +114,7 @@ fn missing_tests() -> JsonMap {
 pub fn scenario_owner(
     store: sylvia_store::StoreHandle,
     owner_id: &str,
-) -> std::sync::Arc<dyn sylvia_agent::provider_session::reads::TurnOwner> {
+) -> std::sync::Arc<dyn sylvia_agent::owner_port::TurnOwner> {
     std::sync::Arc::new(crate::owner_reads::OwnerReads::for_owner(store, owner_id))
 }
 
@@ -277,7 +277,7 @@ pub fn main(arguments: &[OsString]) -> i32 {
     };
     // `args.result.write_text(json.dumps(result, ensure_ascii=True), encoding="utf-8")`: a
     // failed write escapes, as in Python (a traceback and exit 1).
-    if let Err(error) = std::fs::write(&result, pyjson::dumps(&Json::Object(value), Dump::DEFAULT)) {
+    if let Err(error) = std::fs::write(&result, json::dumps(&Json::Object(value), Dump::DEFAULT)) {
         eprintln!("{}: {error}", os_class(&error));
         return 1;
     }

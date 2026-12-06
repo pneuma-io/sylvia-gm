@@ -5,8 +5,8 @@
 //! same alternatives in the same order. Positions and lengths count code points, as Python does.
 
 use super::error::ExpressionError;
-use sylvia_base::pyjson::float_repr;
-use sylvia_base::pystr::repr;
+use sylvia_base::json::float_repr;
+use sylvia_base::text::repr;
 
 // Generated; kept exactly as the generator writes it.
 #[rustfmt::skip]

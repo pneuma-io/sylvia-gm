@@ -2,8 +2,8 @@
 //! (a session input, a DM session's start, a manual retry and the campaign preflight).
 
 use std::sync::Arc;
+use sylvia_agent::owner_port::OpeningReads;
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
-use sylvia_agent::provider_session::reads::OpeningReads;
 use sylvia_base::{CodedResult, JsonMap};
 use sylvia_provider::config::env::Environment;
 use sylvia_provider::Provider;

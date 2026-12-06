@@ -2,12 +2,12 @@
 //!
 //! Regenerate with `tests/vectors/generate_ownership_vectors.py` (needs the snapshot's Python).
 
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_domain::state_ownership::owner_matches_package_lock;
 
 #[test]
 fn ownership_matches_python() {
-    let vectors = pyjson::loads(include_str!("vectors/ownership_vectors.json")).unwrap();
+    let vectors = json::loads(include_str!("vectors/ownership_vectors.json")).unwrap();
     let cases = vectors["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 1500);
     for case in cases {

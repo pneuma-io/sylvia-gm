@@ -12,7 +12,7 @@ use super::recovery::{owner_conflict, RecoveryOperation, KEEP_DATA};
 use super::storage::{checked_file, operation_id, UpdateStore};
 use super::update_error;
 use std::path::Path;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 
 /// `_RECOVERY_QUALIFIED`: separate from public trust; enabled only after actual packaged
@@ -199,7 +199,7 @@ pub fn read_request(line: RecoveryLine) -> CodedResult<Option<JsonMap>> {
 
 /// `_write(stream, row)`: compact JSON, ASCII-only, one line.
 pub fn encode_line(row: &Json) -> String {
-    let mut line = pyjson::dumps(row, Dump::WIRE);
+    let mut line = json::dumps(row, Dump::WIRE);
     line.push('\n');
     line
 }

@@ -160,9 +160,9 @@ impl SdkRequest {
     /// The body bytes: `json.dumps(body, ensure_ascii=False, separators=(",", ":"))`, as the
     /// SDK's `openapi_dumps` writes them.
     pub fn body_bytes(&self) -> Vec<u8> {
-        sylvia_base::pyjson::dump_bytes(
+        sylvia_base::json::dump_bytes(
             &Json::Object(self.body.clone()),
-            sylvia_base::pyjson::Dump::WIRE.ascii(false),
+            sylvia_base::json::Dump::WIRE.ascii(false),
         )
     }
 }
@@ -290,7 +290,7 @@ pub fn chat_reasoning(message: &Json, declared: &[&str]) -> ChatResult<String> {
 
 /// `str.strip()` on a Python string.
 fn strip(text: &str) -> &str {
-    sylvia_base::pystr::strip(text)
+    sylvia_base::text::strip(text)
 }
 
 // ── Inline reasoning markup ───────────────────────────────────────────────────────────────
@@ -360,10 +360,10 @@ impl InlineReasoningFilter {
         let (mut visible, mut private) = (String::new(), String::new());
         while !self.buffer.is_empty() {
             let buffer: String = self.buffer.iter().collect();
-            let lowered: Vec<char> = sylvia_base::pystr::casefold(&buffer).chars().collect();
+            let lowered: Vec<char> = sylvia_base::text::casefold(&buffer).chars().collect();
             let mut found: Option<(usize, usize, Option<bool>)> = None;
             for (marker, mode) in MARKERS {
-                let folded: Vec<char> = sylvia_base::pystr::casefold(marker).chars().collect();
+                let folded: Vec<char> = sylvia_base::text::casefold(marker).chars().collect();
                 if let Some(index) = find_chars(&lowered, &folded) {
                     if found.is_none_or(|(best, _, _)| index < best) {
                         found = Some((index, marker.chars().count(), mode));
@@ -415,7 +415,7 @@ fn partial_marker_suffix(lowered: &[char]) -> usize {
     let max_length = lowered.len().min(longest - 1);
     for length in (1..=max_length).rev() {
         let suffix: String = lowered[lowered.len() - length..].iter().collect();
-        if MARKERS.iter().any(|(marker, _)| sylvia_base::pystr::casefold(marker).starts_with(&suffix)) {
+        if MARKERS.iter().any(|(marker, _)| sylvia_base::text::casefold(marker).starts_with(&suffix)) {
             return length;
         }
     }
@@ -1023,7 +1023,7 @@ pub fn parse_completion(
 pub fn status_error_message(status: u16, body: &[u8]) -> String {
     let text = String::from_utf8_lossy(body);
     let text = strip(&text);
-    match sylvia_base::pyjson::loads(text) {
+    match sylvia_base::json::loads(text) {
         Ok(parsed) => format!("Error code: {status} - {}", text_of(&parsed)),
         Err(_) if !text.is_empty() => text.to_owned(),
         Err(_) => format!("Error code: {status}"),

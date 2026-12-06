@@ -8,7 +8,7 @@ use super::compose::{resolve_scalar, MAP_TAG, SEQ_TAG, STR_TAG};
 use super::error::YamlError;
 use super::events::EventKind;
 use super::value::{Loaded, Object, ObjectId, Value};
-use crate::pyjson::float_repr;
+use crate::json::float_repr;
 use std::collections::HashMap;
 
 // ── SafeRepresenter ───────────────────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ impl Representer<'_> {
             Value::Str(text) => self.scalar(STR_TAG, text.clone()),
             Value::Bytes(bytes) => self.push(
                 "tag:yaml.org,2002:binary",
-                RepKind::Scalar { value: crate::pybase64::encodebytes(bytes), style: Some('|') },
+                RepKind::Scalar { value: crate::b64::encodebytes(bytes), style: Some('|') },
             ),
             Value::Date(date) => self.scalar("tag:yaml.org,2002:timestamp", date.isoformat()),
             Value::DateTime(datetime) => {
@@ -415,8 +415,8 @@ fn anchor_ok(anchor: &str) -> Result<String, YamlError> {
     if let Some(ch) = anchor.chars().find(|c| !(c.is_ascii_alphanumeric() || *c == '-' || *c == '_')) {
         return Err(emitter(format!(
             "invalid character {} in the anchor: {}",
-            crate::pystr::repr(&ch.to_string()),
-            crate::pystr::repr(anchor)
+            crate::text::repr(&ch.to_string()),
+            crate::text::repr(anchor)
         )));
     }
     Ok(anchor.to_owned())

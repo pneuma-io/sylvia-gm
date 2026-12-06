@@ -1,6 +1,6 @@
 //! `config/_merge.py`: `deep_merge`.
 
-use sylvia_base::pyyaml::{data_key_eq, Data};
+use sylvia_base::yaml::{data_key_eq, Data};
 
 /// `deep_merge(base, override)`: a new dict where the override's keys win, dicts merge
 /// recursively, lists and scalars replace, and `None` removes the key. Both are dicts.

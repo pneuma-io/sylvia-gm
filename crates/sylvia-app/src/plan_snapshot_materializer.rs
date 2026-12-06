@@ -16,8 +16,8 @@ use crate::plan_spatial_admission::plan_spatial_warnings;
 use std::collections::HashSet;
 use std::io::Read;
 use std::path::Path;
-use sylvia_base::pyjson::{loads_hooked, HookPolicy};
-use sylvia_base::pystr::{casefold, utf8_decode};
+use sylvia_base::json::{loads_hooked, HookPolicy};
+use sylvia_base::text::{casefold, utf8_decode};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::{

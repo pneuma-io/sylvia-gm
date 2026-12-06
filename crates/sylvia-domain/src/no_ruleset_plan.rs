@@ -9,7 +9,7 @@ use crate::error::{DomainError, DomainResult};
 use crate::json_read::{member, owned_text, text};
 use serde_json::json;
 use std::collections::BTreeSet;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
 /// `NO_RULESET_ENTITY_PREFIX`.
@@ -80,8 +80,8 @@ pub fn validate_no_ruleset_world(plan: &JsonMap) -> DomainResult<BTreeSet<String
         };
         let named = match state.get("name") {
             Some(Json::String(name)) => {
-                let stripped = pystr::strip(name);
-                !stripped.is_empty() && name == stripped && pystr::len(name) <= 300
+                let stripped = text::strip(name);
+                !stripped.is_empty() && name == stripped && text::len(name) <= 300
             }
             _ => false,
         };

@@ -15,7 +15,7 @@ use sylvia_agent::builder::tools::{
     tool_spec_to_openai, ToolHandler, ToolParameter, ToolRegistry, ToolSpec, ToolsetName,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 
 #[cfg(windows)]
 const VECTORS: &str = include_str!("vectors/builder_tool_vectors.windows.json");
@@ -56,7 +56,7 @@ fn mask(value: &Json, roots: &[String]) -> Json {
             text = text.replace(&form, "<ROOT>");
         }
     }
-    pyjson::loads(&text).unwrap()
+    json::loads(&text).unwrap()
 }
 
 fn files(root: &Path) -> Vec<Json> {
@@ -96,7 +96,7 @@ fn handler(result: Result<Json, String>) -> ToolHandler {
 
 #[test]
 fn builder_tools_match_python() {
-    let vectors: Json = pyjson::loads(VECTORS).expect("vector file is valid JSON");
+    let vectors: Json = json::loads(VECTORS).expect("vector file is valid JSON");
     let platform = if cfg!(windows) { "windows" } else { "linux" };
     assert_eq!(vectors["platform"], platform);
     let work = fresh_work("builder-tool-vectors");

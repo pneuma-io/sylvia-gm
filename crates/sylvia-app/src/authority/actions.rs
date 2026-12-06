@@ -109,7 +109,7 @@ fn semantic_hash(command: &ActionCommand, parameters: &JsonMap, package: &Packag
     payload.insert("package_sha256".into(), package.sha256().into());
     payload.insert("tool_name".into(), command.tool_name.as_str().into());
     payload.insert("parameters".into(), Json::Object(parameters.clone()));
-    let encoded = sylvia_base::pyjson::dumps(&Json::Object(payload), sylvia_base::pyjson::Dump::CANONICAL);
+    let encoded = sylvia_base::json::dumps(&Json::Object(payload), sylvia_base::json::Dump::CANONICAL);
     sylvia_base::hash::sha256_hex(encoded.as_bytes())
 }
 

@@ -6,7 +6,7 @@
 //! its fingerprint is checked before every use, as Python checks it.
 
 use std::sync::OnceLock;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_library::{participant_schema_sha256, ParticipantArtifactDeclaration};
@@ -21,7 +21,7 @@ pub fn legacy_character_contract() -> &'static JsonMap {
     static CONTRACT: OnceLock<JsonMap> = OnceLock::new();
     CONTRACT.get_or_init(|| {
         let value =
-            pyjson::loads(include_str!("srd_lite_legacy_character_contract.json")).expect("exported JSON");
+            json::loads(include_str!("srd_lite_legacy_character_contract.json")).expect("exported JSON");
         value.as_object().cloned().expect("an object")
     })
 }
@@ -131,7 +131,7 @@ mod tests {
     /// `generate_srd_lite_compat_vectors.py`: one input changed at a time from an accepted base.
     #[test]
     fn retained_contract_matches_python() {
-        let vectors = pyjson::loads(include_str!("../tests/vectors/srd_lite_compat_vectors.json")).unwrap();
+        let vectors = json::loads(include_str!("../tests/vectors/srd_lite_compat_vectors.json")).unwrap();
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
         let bundled = BundledPackages::new(BundledSources::from_repository_root(&root));
         let target = vectors["target"].as_str().unwrap();

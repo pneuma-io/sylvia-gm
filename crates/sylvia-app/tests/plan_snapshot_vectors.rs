@@ -11,7 +11,7 @@ use sylvia_app::plan_snapshot::{
     SnapshotFacts, PLAN_SNAPSHOT_BYTE_LIMIT,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{CandidateStatus, PackageCandidate};
@@ -21,7 +21,7 @@ mod shipped;
 use shipped::{recorded, SHIPPED_0_4_1};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/plan_snapshot_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/plan_snapshot_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_root() -> PathBuf {
@@ -117,7 +117,7 @@ fn plan_snapshot_matches_python() {
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let retained = std::fs::read(rift.join("setting.sylvia-gm-package")).unwrap();
     let current = bundled.bundled_rift_archive().unwrap();
-    let plan = pyjson::loads(&std::fs::read_to_string(rift.join("plan.json")).unwrap()).unwrap();
+    let plan = json::loads(&std::fs::read_to_string(rift.join("plan.json")).unwrap()).unwrap();
     let markdown = std::fs::read_to_string(rift.join("plan.md")).unwrap().replace("\r\n", "\n");
     let lock = admit_package_archive(&retained).unwrap().package_lock;
     let snapshot = |spec: &Json| -> Vec<u8> {

@@ -25,7 +25,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use sylvia_base::pyjson::{self, HookPolicy};
+use sylvia_base::json::{self, HookPolicy};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::package_archive::zip_bounds::preflight_zip_directory_source;
 use sylvia_domain::package_archive::zipfile::{file_source, ReadError, ZipArchive, ZipError, ZipInfo};
@@ -66,7 +66,7 @@ fn decode_json(data: &[u8], code: &str) -> StoreResult<Json> {
         return Err(failure(code));
     }
     let Ok(text) = std::str::from_utf8(data) else { return Err(failure(code)) };
-    match pyjson::loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
+    match json::loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(read) if !read.non_finite => Ok(read.value),
         _ => Err(failure(code)),
     }

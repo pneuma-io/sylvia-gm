@@ -5,7 +5,7 @@
 use super::{frozen_in, frozen_type_name, rejected, rejected_code, type_error};
 use crate::native_continuation::attach_chat_metadata;
 use crate::working_context::CHECKPOINT_KIND;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::json_read::{is_set, python_text};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
@@ -143,7 +143,7 @@ pub fn provider_history(
                 ]);
                 call.insert("tool_calls".into(), Json::Array(vec![Json::Object(tool_call)]));
                 history.push(call);
-                let result = pyjson::dumps(&content["result"], Dump::DEFAULT.ascii(false));
+                let result = json::dumps(&content["result"], Dump::DEFAULT.ascii(false));
                 history.push(entry(vec![
                     ("role", text("tool")),
                     ("tool_call_id", content["tool_call_id"].clone()),
@@ -176,7 +176,7 @@ pub fn provider_history(
                 };
                 let data =
                     entry(vec![("kind", text(message.kind().as_str())), ("content", Json::Object(content))]);
-                let data = pyjson::dumps(
+                let data = json::dumps(
                     &Json::Object(data),
                     Dump::DEFAULT.sorted(true).separators(",", ":").ascii(false),
                 );

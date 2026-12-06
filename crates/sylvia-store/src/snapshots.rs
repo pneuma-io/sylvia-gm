@@ -13,7 +13,7 @@ use crate::rows::{named_rows, parse, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use rusqlite::Connection;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     ActionRecord, ActionStatus, CampaignContinuityView, CampaignDisplaySnapshot, CampaignSnapshot,
@@ -226,7 +226,7 @@ fn read_snapshot_on(
                 || !query.action_ids.is_empty()
             {
                 let ids = Json::Array(query.action_ids.iter().map(|id| Json::from(id.as_str())).collect());
-                let ids = pyjson::dumps(&ids, Dump::DEFAULT);
+                let ids = json::dumps(&ids, Dump::DEFAULT);
                 actions = each(
                     connection,
                     "SELECT * FROM actions WHERE campaign_id = ? AND (action_id IN (SELECT action_id FROM \

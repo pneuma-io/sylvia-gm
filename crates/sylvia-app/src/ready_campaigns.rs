@@ -24,7 +24,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{
     CampaignState, LifecycleState, PackageLock, PackageLockEntry, PackageRole, Participant, StateValue,
     WriterRole,
@@ -100,7 +100,7 @@ fn entries(bundled: &BundledPackages) -> DomainResult<Vec<JsonMap>> {
     if raw.len() > INVENTORY_BYTE_LIMIT {
         return Err(DomainError::value("Prepared campaign inventory is too large"));
     }
-    let payload = pyjson::loads_bytes(&raw).map_err(crate::reusable_plans::json_error)?;
+    let payload = json::loads_bytes(&raw).map_err(crate::reusable_plans::json_error)?;
     let compatible = as_object(&payload).is_some_and(|payload| {
         payload.get("format_version").is_some_and(|version| same_value(version, &Json::from(1)))
             && payload.get("provenance").is_some_and(Json::is_object)

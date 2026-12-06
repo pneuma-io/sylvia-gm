@@ -76,7 +76,7 @@ fn catalog_facts(
     if file.take(CATALOG_LIMIT + 1).read_to_end(&mut raw).is_err() || raw.len() as u64 > CATALOG_LIMIT {
         return;
     }
-    let Ok(Json::Object(catalog)) = sylvia_base::pyjson::loads_bytes(&raw) else { return };
+    let Ok(Json::Object(catalog)) = sylvia_base::json::loads_bytes(&raw) else { return };
     if !catalog.get("client_version").is_some_and(Json::is_string) {
         return;
     }

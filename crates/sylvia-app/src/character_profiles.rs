@@ -2,7 +2,7 @@
 //! character sources.
 //!
 //! Reading follows `json.loads(..., object_pairs_hook=<refuse duplicates>,
-//! parse_constant=<refuse NaN/Infinity>)` through [`pyjson::loads_hooked`], then Python's
+//! parse_constant=<refuse NaN/Infinity>)` through [`json::loads_hooked`], then Python's
 //! depth-and-finiteness walk in its own order. Nesting of 128 levels or more is refused by the
 //! declared limit (`docs/rust-port/differences.md` row 4) with the walk's own depth correction;
 //! an integer beyond 64 bits or a lone surrogate (rows 1 and 3) with the malformed-JSON one.
@@ -15,8 +15,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
-use sylvia_base::pystr;
+use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy};
+use sylvia_base::text;
 use sylvia_base::weburl::{http_asset_reference, AssetRefusal};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
@@ -66,7 +66,7 @@ fn depth_error() -> DomainError {
 }
 
 /// The shape of a read document for the walk: containers in member order, and where a number
-/// overflowed to infinity (`pyjson` holds `null` there).
+/// overflowed to infinity (`json` holds `null` there).
 enum Shape {
     Container(Vec<Shape>),
     Infinite,
@@ -260,7 +260,7 @@ fn validate_v2(value: &Json) -> DomainResult<()> {
         let uri = text_of(asset, "uri");
         let path = format!("$.assets[{index}].uri");
         let invalid = |message: &str| Err(profile_error("profile_asset_invalid", message, &path));
-        if uri.chars().any(pystr::is_space) {
+        if uri.chars().any(text::is_space) {
             return invalid("Remove whitespace from the asset reference.");
         }
         if uri.starts_with("http://") || uri.starts_with("https://") {
@@ -402,8 +402,8 @@ pub fn validate_source_profile(value: &Json) -> DomainResult<Option<JsonMap>> {
         || !is_sha256(digest)
         || !artifact_id.ends_with(&format!("-{}", &digest[..16]))
         || name.is_empty()
-        || name != pystr::strip(name)
-        || pystr::len(name) > 160
+        || name != text::strip(name)
+        || text::len(name) > 160
         || name.contains('\0')
     {
         return Err(invalid());

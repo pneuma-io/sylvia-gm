@@ -24,7 +24,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_app::builder_prompts::{build_builder_system_prompt, AvailableOptions};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::json_read::is_set;
 use sylvia_provider::error::{ErrorKind, ProviderError};
@@ -140,7 +140,7 @@ impl BuilderLoopGuard {
         let arguments = match &raw {
             Json::String(text) => {
                 let text = if text.is_empty() { "{}" } else { text.as_str() };
-                match pyjson::loads(text) {
+                match json::loads(text) {
                     Ok(value) => value,
                     Err(_) => return Ok(()),
                 }
@@ -207,14 +207,14 @@ impl BuilderLoopGuard {
                 let raw = function.and_then(|f| f.get("arguments")).cloned().unwrap_or(Json::Null);
                 let arguments = match &raw {
                     Json::String(text) => {
-                        pyjson::loads(if text.is_empty() { "{}" } else { text }).unwrap_or(raw.clone())
+                        json::loads(if text.is_empty() { "{}" } else { text }).unwrap_or(raw.clone())
                     }
                     other => other.clone(),
                 };
                 Json::Array(vec![name, arguments, result.clone()])
             })
             .collect();
-        let current = pyjson::dumps(&Json::Array(outcomes), Dump::DEFAULT.sorted(true));
+        let current = json::dumps(&Json::Array(outcomes), Dump::DEFAULT.sorted(true));
         self.repeated_rounds = if self.previous_round.as_deref() == Some(current.as_str()) {
             self.repeated_rounds + 1
         } else {
@@ -368,7 +368,7 @@ pub const MAX_OUTPUT_LIMIT_CONTINUATIONS: u32 = 3;
 
 /// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)`.
 fn compact(value: &Json) -> String {
-    pyjson::dumps(value, Dump::DEFAULT.sorted(true).separators(",", ":").ascii(false))
+    json::dumps(value, Dump::DEFAULT.sorted(true).separators(",", ":").ascii(false))
 }
 
 fn or_empty(value: &Json, empty: Json) -> Json {
@@ -654,7 +654,7 @@ impl AgentRunner {
                 options.insert("max_tokens".into(), Json::from(allowance));
             }
             if model.transport == "anthropic_messages"
-                && sylvia_base::pystr::casefold(model.wire_model_id()) == "minimax-m3"
+                && sylvia_base::text::casefold(model.wire_model_id()) == "minimax-m3"
             {
                 options.insert("thinking".into(), serde_json::json!({"type": "adaptive"}));
             }
@@ -689,9 +689,9 @@ impl AgentRunner {
     /// `_convert_widget_answer(user_message)`: a `WIDGET_ANSWER|id|value` answer recorded as the
     /// question's tool result.
     fn convert_widget_answer(&mut self, user_message: &str) -> Result<String, CodedError> {
-        let stripped = sylvia_base::pystr::strip(user_message);
+        let stripped = sylvia_base::text::strip(user_message);
         if stripped.starts_with('{') {
-            if let Ok(Json::Object(batch)) = pyjson::loads(stripped) {
+            if let Ok(Json::Object(batch)) = json::loads(stripped) {
                 if let Some(Json::Array(answers)) = batch.get("answers") {
                     return self.process_batch_widget(answers);
                 }
@@ -725,7 +725,7 @@ impl AgentRunner {
         let mut real = JsonMap::new();
         real.insert("role".into(), Json::from("tool"));
         real.insert("tool_call_id".into(), tool_call_id.clone());
-        real.insert("content".into(), Json::from(pyjson::dumps(&Json::Object(content), Dump::DEFAULT)));
+        real.insert("content".into(), Json::from(json::dumps(&Json::Object(content), Dump::DEFAULT)));
         let mut history = self.lock();
         let found = history.iter().rposition(|message| {
             message.get("role") == Some(&Json::from("tool"))
@@ -955,7 +955,7 @@ impl AgentRunner {
                 continuation.insert("reasoning_content".into(), Json::from(full_reasoning.as_str()));
             }
             if !continuation.is_empty() {
-                let data = pyjson::dumps(&Json::Object(continuation), Dump::DEFAULT.ascii(false));
+                let data = json::dumps(&Json::Object(continuation), Dump::DEFAULT.ascii(false));
                 send(StreamEventKind::Continuation, data, id_meta());
             }
             if accumulated.is_empty() {
@@ -1004,14 +1004,14 @@ impl AgentRunner {
                 let params = if arguments.is_empty() {
                     Json::Object(JsonMap::new())
                 } else {
-                    pyjson::loads(arguments).unwrap_or(Json::Object(JsonMap::new()))
+                    json::loads(arguments).unwrap_or(Json::Object(JsonMap::new()))
                 };
                 self.progress("tool", Some(&name));
                 let result = self.execute_tool(&name, &params).await;
                 self.tool_finished(&result)?;
                 round_results.push(Json::Object(result.clone()));
                 tool_calls_made.push(name.clone());
-                let content = pyjson::dumps(&Json::Object(result.clone()), Dump::DEFAULT);
+                let content = json::dumps(&Json::Object(result.clone()), Dump::DEFAULT);
                 let widget = result.get("widget").filter(|widget| is_set(widget));
                 if name == "ask_question" {
                     if let Some(widget) = widget {
@@ -1105,7 +1105,7 @@ impl AgentRunner {
                                 pending.get("id").cloned().unwrap_or(Json::Null),
                             );
                             skipped
-                                .insert("content".into(), Json::from(pyjson::dumps(&content, Dump::DEFAULT)));
+                                .insert("content".into(), Json::from(json::dumps(&content, Dump::DEFAULT)));
                             self.lock().push(skipped.clone());
                             self.outgoing(&mut messages, skipped);
                         }

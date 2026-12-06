@@ -6,7 +6,7 @@ use crate::error::{DomainError, DomainResult};
 use crate::json_read::{member, text};
 use serde_json::json;
 use std::collections::BTreeSet;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 
 const FIELDS: [&str; 10] = [
@@ -70,9 +70,7 @@ pub fn validate_holdings(holdings: &[Json], entity_ids: &BTreeSet<String>) -> Do
         }
         let name = match &holding["name"] {
             Json::String(name)
-                if !pystr::strip(name).is_empty()
-                    && name == pystr::strip(name)
-                    && pystr::len(name) <= 300 =>
+                if !text::strip(name).is_empty() && name == text::strip(name) && text::len(name) <= 300 =>
             {
                 name.clone()
             }

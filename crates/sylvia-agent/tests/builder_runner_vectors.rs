@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex};
 use sylvia_agent::builder::mode::AgentMode;
 use sylvia_agent::builder::runner::{AgentRunner, RunnerOptions, TurnError};
 use sylvia_agent::builder::tools::{ToolHandler, ToolSpec, ToolsetName};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_provider::error::{ErrorKind, ProviderError};
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest, ProviderResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/builder_runner_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/builder_runner_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// The generator's scripted provider: each request answers with the next scripted response.
@@ -123,7 +123,7 @@ fn mask(value: &Json, roots: &[String]) -> Json {
             text = text.replace(&form, "<ROOT>");
         }
     }
-    pyjson::loads(&text).unwrap()
+    json::loads(&text).unwrap()
 }
 
 /// The separator after the workspace placeholder, `/` on both sides. A missing file's error
@@ -134,7 +134,7 @@ fn mask(value: &Json, roots: &[String]) -> Json {
 fn same_separator(value: &Json) -> Json {
     let text = serde_json::to_string(value).unwrap();
     let text = text.replace("[workspace]\\\\\\\\", "[workspace]/").replace("[workspace]\\\\", "[workspace]/");
-    pyjson::loads(&text).unwrap()
+    json::loads(&text).unwrap()
 }
 
 fn outcome(result: Result<(), TurnError>) -> Json {

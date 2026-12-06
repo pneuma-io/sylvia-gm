@@ -1,7 +1,7 @@
 //! `application/actor_decisions.py`: a Ruleset's isolated participant decision, projected
 //! without assembling a GM prompt.
 
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, ModelDecisionBoundary, ModelDecisionOwner, PackageRole};
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -201,7 +201,7 @@ pub fn project_actor_decision(
     let mut envelope = request.observation_payload();
     envelope.insert("instructions".into(), request.instructions.clone().into());
     let body =
-        pyjson::dumps(&Json::Object(envelope), Dump::DEFAULT.sorted(true).ascii(false).separators(",", ":"));
+        json::dumps(&Json::Object(envelope), Dump::DEFAULT.sorted(true).ascii(false).separators(",", ":"));
     if body.len() > 128 * 1024 {
         return Err(DomainError::command_rejected("Ruleset isolated participant envelope exceeds its bound"));
     }
@@ -214,7 +214,7 @@ pub fn project_actor_decision(
         request.actor_id.clone().into(),
         request.revision.into(),
     ]);
-    let identity = pyjson::dumps(&identity, Dump::DEFAULT.separators(",", ":"));
+    let identity = json::dumps(&identity, Dump::DEFAULT.separators(",", ":"));
     request.decision_id = sylvia_base::hash::sha256_hex(identity.as_bytes());
     Ok(Some(request))
 }

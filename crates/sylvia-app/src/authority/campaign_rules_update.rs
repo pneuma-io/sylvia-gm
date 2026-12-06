@@ -22,7 +22,7 @@ use crate::package_runtime::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyyaml::{data_key_eq, Data};
+use sylvia_base::yaml::{data_key_eq, Data};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, LifecycleState, MechanicOutcome, PackageLock, PackageRole, ParticipantMutation,
@@ -320,7 +320,7 @@ fn key_text(key: &Data) -> String {
         Data::None => "None".into(),
         Data::Bool(flag) => if *flag { "True" } else { "False" }.into(),
         Data::Int(number) => number.to_string(),
-        Data::Float(number) => sylvia_base::pyjson::float_repr(*number),
+        Data::Float(number) => sylvia_base::json::float_repr(*number),
         Data::Str(text) => text.clone(),
         other => format!("{other:?}"),
     }

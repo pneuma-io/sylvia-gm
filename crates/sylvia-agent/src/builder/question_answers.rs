@@ -3,7 +3,7 @@
 
 use super::rejected;
 use indexmap::IndexMap;
-use sylvia_base::pystr::strip;
+use sylvia_base::text::strip;
 use sylvia_base::{CodedResult, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::json_read::is_set;

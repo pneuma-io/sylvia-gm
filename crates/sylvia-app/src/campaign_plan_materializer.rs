@@ -7,7 +7,7 @@ use crate::workspace_files::os_error;
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
+use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::campaign_plan::{
     validate_campaign_plan, CampaignPlanExpectations, PackageBinding, ValidatedCampaignPlan,
@@ -15,8 +15,8 @@ use sylvia_domain::campaign_plan::{
 };
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_utf8_decode;
 use sylvia_domain::starting_state::parse_state_schemas;
+use sylvia_domain::value_ops::py_utf8_decode;
 
 const DRAFT_DIRECTORY: &str = "campaign-plan-draft";
 const PLAN_FILE: &str = "plan.json";

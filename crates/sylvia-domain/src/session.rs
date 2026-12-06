@@ -11,7 +11,7 @@ use crate::error::{DomainError, DomainResult};
 use crate::model_capability::ModelGuidanceDecision;
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, pystr, Json, JsonMap};
+use sylvia_base::{json, text, Json, JsonMap};
 
 /// `BUILDER_SKILLS`.
 pub const BUILDER_SKILLS: &[&str] = &["BUILD RULESET", "BUILD CAMPAIGN SETTING", "BUILD CAMPAIGN PLAN"];
@@ -67,7 +67,7 @@ fn value(message: &str) -> DomainError {
 }
 
 fn canonical_sha256(value: &Json) -> String {
-    sha256_hex(pyjson::canonical_bytes(value))
+    sha256_hex(json::canonical_bytes(value))
 }
 
 /// The fields of a [`BuilderDMHandoff`], before validation.
@@ -312,7 +312,7 @@ pub struct SessionRecord {
 
 /// A native reasoning setting name: 1 to 32 of `[a-z0-9_-]`, starting with a lowercase letter.
 fn native_setting_name(text: &str) -> bool {
-    (1..=32).contains(&pystr::len(text))
+    (1..=32).contains(&text::len(text))
         && text.chars().next().is_some_and(|c| c.is_ascii_lowercase())
         && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
@@ -402,7 +402,7 @@ pub fn agent_session_payload_sha256(record: &SessionRecord) -> String {
 
 /// `len(text) != 64 or any(c not in "0123456789abcdef")`.
 fn lowercase_sha(text: &str) -> bool {
-    pystr::len(text) == 64 && text.chars().all(|c| "0123456789abcdef".contains(c))
+    text::len(text) == 64 && text.chars().all(|c| "0123456789abcdef".contains(c))
 }
 
 /// Safe, bounded evidence; never authoritative campaign truth (`BuilderEvidence`).
@@ -609,10 +609,10 @@ impl BuilderChatRecord {
         if session.campaign_id().is_some() || session.role() != WriterRole::Builder {
             return Err(value("Builder chat metadata requires a standalone Builder session"));
         }
-        if display_name.is_empty() || display_name != pystr::strip(&display_name) {
+        if display_name.is_empty() || display_name != text::strip(&display_name) {
             return Err(value("Builder chat display name must be trimmed and nonempty"));
         }
-        if pystr::len(&display_name) > 120 {
+        if text::len(&display_name) > 120 {
             return Err(value("Builder chat display name is too long"));
         }
         if created_ordinal <= 0 {

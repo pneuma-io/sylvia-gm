@@ -7,14 +7,14 @@
 //! gives each value (`Fraction(str(0.1))` is 1/10, not the binary value of `0.1`).
 
 use super::engine::{clean, provenance, with, CompiledScene, ShapeKind, SpatialObject};
-use crate::pymath::sum_floats;
+use crate::float_math::sum_floats;
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{ToPrimitive, Zero};
 use serde_json::json;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashSet};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 
 /// What the placement search computes with.
 pub(crate) trait PlacementNumber: Clone + PartialEq + PartialOrd + std::fmt::Debug {
@@ -86,7 +86,7 @@ pub(crate) fn fraction_of_text(text: &str) -> BigRational {
 pub(crate) fn fraction_of_json(value: &Json) -> BigRational {
     let Json::Number(number) = value else { panic!("an admitted number") };
     if number.is_f64() {
-        fraction_of_text(&pyjson::float_repr(number.as_f64().unwrap()))
+        fraction_of_text(&json::float_repr(number.as_f64().unwrap()))
     } else {
         fraction_of_text(&number.to_string())
     }
@@ -94,7 +94,7 @@ pub(crate) fn fraction_of_json(value: &Json) -> BigRational {
 
 /// `Fraction(str(x))` for a Python float.
 fn fraction_of_float(value: f64) -> BigRational {
-    fraction_of_text(&pyjson::float_repr(value))
+    fraction_of_text(&json::float_repr(value))
 }
 
 type Point<N> = [N; 3];

@@ -7,13 +7,13 @@ use super::{
 };
 use serde_json::Value as Json;
 use std::collections::HashMap;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, JsonMap};
 use sylvia_domain::json_read::{is_true, python_text};
 
 /// `_json(value)`: canonical JSON (sorted keys, no spaces, not ASCII-escaped).
 pub(crate) fn canonical_json(value: &Json) -> String {
-    pyjson::dumps(value, Dump::CANONICAL)
+    json::dumps(value, Dump::CANONICAL)
 }
 
 /// `_sha(text)`: the SHA-256 of its UTF-8 bytes, in hex.
@@ -66,7 +66,7 @@ pub fn is_data_record(message: &JsonMap) -> bool {
 /// `_seal_like(text)`: text that begins like a host seal, whatever its case or leading space.
 pub fn seal_like(text: Option<&Json>) -> bool {
     text.and_then(Json::as_str)
-        .is_some_and(|text| pystr::casefold(pystr::lstrip(text)).starts_with("[host-seal"))
+        .is_some_and(|text| text::casefold(text::lstrip(text)).starts_with("[host-seal"))
 }
 
 /// `_wire_message(message)`: the persistent journal form of a conversational message, native

@@ -128,7 +128,7 @@ fn text_value(text: &str) -> Json {
 
 /// Name the `json.dumps` options that reproduce `text` from its parsed value, or `other`.
 pub fn encoding_of(text: &str, parsed: &Json) -> &'static str {
-    use sylvia_base::pyjson::{dumps, Dump};
+    use sylvia_base::json::{dumps, Dump};
     let candidates = [
         ("canonical", Dump::CANONICAL),
         ("wire", Dump::WIRE),

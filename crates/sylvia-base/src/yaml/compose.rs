@@ -9,7 +9,7 @@
 use super::error::{Mark, MarkedError, MarkedKind, YamlError};
 use super::events::{Event, EventKind};
 use super::{EventSource, Loader};
-use crate::pystr::repr;
+use crate::text::repr;
 use regex::Regex;
 use std::sync::OnceLock;
 

@@ -1,7 +1,7 @@
 //! The owner's bounded line protocol: `_read_message` and `_write_message` in Python.
 
 use std::io::{BufRead, Read, Write};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// `_MAX_MESSAGE_BYTES`.
@@ -71,7 +71,7 @@ pub fn read_message(input: &mut impl BufRead) -> Frame {
 /// Write one message: compact, ASCII-only, newline-terminated, flushed. Mirrors
 /// `_write_message` byte for byte.
 pub fn write_message(output: &mut impl Write, payload: &Json) -> std::io::Result<()> {
-    let mut line = pyjson::dumps(payload, Dump::WIRE);
+    let mut line = json::dumps(payload, Dump::WIRE);
     line.push('\n');
     output.write_all(line.as_bytes())?;
     output.flush()

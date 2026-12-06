@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, pyre, pystr, CodedError, Json, JsonMap};
+use sylvia_base::{json, text, CodedError, Json, JsonMap};
 use sylvia_domain::campaign_plan::{validate_campaign_plan, CampaignPlanExpectations, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::parse_interview_contribution_bytes;
@@ -67,7 +67,7 @@ pub struct ReusableCampaignPlan {
 
 fn canonical_value(value: &Json) -> Json {
     let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    pyjson::loads(&text).expect("canonical JSON reads back")
+    json::loads(&text).expect("canonical JSON reads back")
 }
 
 impl ReusableCampaignPlan {
@@ -116,18 +116,18 @@ pub(crate) fn read_bytes(path: &Path) -> DomainResult<Vec<u8>> {
 
 /// `path.read_text(encoding="utf-8")`: a strict decode with universal newlines.
 pub(crate) fn read_text(path: &Path) -> DomainResult<String> {
-    let text = pystr::utf8_decode(&read_bytes(path)?).map_err(unicode_error)?;
+    let text = text::utf8_decode(&read_bytes(path)?).map_err(unicode_error)?;
     Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
 /// `json.loads(text)`.
 pub(crate) fn loads(text: &str) -> DomainResult<Json> {
-    pyjson::loads(text).map_err(json_error)
+    json::loads(text).map_err(json_error)
 }
 
 /// `json.loads(data)` for bytes.
 fn loads_bytes(data: &[u8]) -> DomainResult<Json> {
-    pyjson::loads_bytes(data).map_err(json_error)
+    json::loads_bytes(data).map_err(json_error)
 }
 
 /// `re.fullmatch(r"[0-9a-f]{N}", text)`.
@@ -157,7 +157,7 @@ fn strip_section(markdown: &str, heading: &str) -> String {
             // `\s*\n`: greedy whitespace, giving back to its last newline.
             let newline = markdown[heading_end..]
                 .char_indices()
-                .take_while(|(_, c)| pystr::is_space(*c))
+                .take_while(|(_, c)| text::is_space(*c))
                 .filter(|(_, c)| *c == '\n')
                 .last()
                 .map(|(index, _)| heading_end + index)?;
@@ -178,24 +178,20 @@ fn strip_section(markdown: &str, heading: &str) -> String {
         }
     }
     out.push_str(&markdown[last..]);
-    format!("{}\n", pystr::rstrip(&out))
+    format!("{}\n", text::rstrip(&out))
 }
 
-/// `re.sub(r"^# .*?$", f"# {title}", markdown, count=1, flags=re.MULTILINE)`. The template is
-/// parsed first, so a bad one fails even without a heading line.
-fn retitle(markdown: &str, title: &str) -> DomainResult<String> {
-    let pieces = pyre::parse_template(&format!("# {title}"), 0)
-        .map_err(|error| DomainError::uncaught(error.class, error.message))?;
+/// The first line starting `# ` replaced by `# {title}`, the title inserted as written
+/// (`docs/rust-port/differences.md`, "Text and numbers" T4).
+fn retitle(markdown: &str, title: &str) -> String {
     let mut line_start = 0;
     loop {
         let line_end = markdown[line_start..].find('\n').map_or(markdown.len(), |index| line_start + index);
-        let line = &markdown[line_start..line_end];
-        if line.starts_with("# ") {
-            let replaced = pyre::expand(&pieces, &[line]);
-            return Ok(format!("{}{replaced}{}", &markdown[..line_start], &markdown[line_end..]));
+        if markdown[line_start..line_end].starts_with("# ") {
+            return format!("{}# {title}{}", &markdown[..line_start], &markdown[line_end..]);
         }
         if line_end == markdown.len() {
-            return Ok(markdown.to_owned());
+            return markdown.to_owned();
         }
         line_start = line_end + 1;
     }
@@ -224,11 +220,11 @@ fn generalized_rift_payload(payload: &JsonMap, title: &str, plan_id: &str) -> Do
     }
     if let Some(Json::Object(guidance)) = value.get_mut("gm_guidance") {
         if let Some(Json::String(instructions)) = guidance.get("instructions") {
-            let kept: Vec<&str> = pystr::splitlines(instructions)
+            let kept: Vec<&str> = text::splitlines(instructions)
                 .into_iter()
                 .filter(|line| !GUIDANCE_PREFIXES.iter().any(|prefix| line.starts_with(prefix)))
                 .collect();
-            let joined = pystr::strip(&kept.join("\n")).to_owned();
+            let joined = text::strip(&kept.join("\n")).to_owned();
             guidance.insert("instructions".into(), Json::from(joined));
         }
     }
@@ -456,7 +452,7 @@ pub fn save_reusable_rift_plan(
     source_markdown: &str,
     package_snapshot: Option<&[u8]>,
 ) -> DomainResult<ReusableCampaignPlan> {
-    if title != pystr::strip(title) || title.is_empty() || pystr::len(title) > 160 || title.contains('\0') {
+    if title != text::strip(title) || title.is_empty() || text::len(title) > 160 || title.contains('\0') {
         return Err(DomainError::value("Reusable Campaign Plan title is invalid"));
     }
     let plan_id = format!("reusable-{}", operation_suffix(operation_id));
@@ -466,8 +462,8 @@ pub fn save_reusable_rift_plan(
     {
         markdown = strip_section(&markdown, heading);
     }
-    if pystr::lstrip(&markdown).starts_with("# ") {
-        markdown = retitle(&markdown, title)?;
+    if text::lstrip(&markdown).starts_with("# ") {
+        markdown = retitle(&markdown, title);
     }
     let rift = |value: &Json, text: &str| validate_rift_plan(bundled, value, text);
     let snapshot =
@@ -562,7 +558,7 @@ pub fn load_reusable_campaign_plan(
         return Err(invalid("Reusable Campaign Plan record is unsupported"));
     }
     let plan_bytes = read_bytes(&root.join("plan.json"))?;
-    let markdown = pystr::utf8_decode(&read_bytes(&root.join("plan.md"))?).map_err(unicode_error)?;
+    let markdown = text::utf8_decode(&read_bytes(&root.join("plan.md"))?).map_err(unicode_error)?;
     let contribution_path = root.join("interview-contribution.json");
     let has_contribution = contribution_path.exists();
     let contribution_bytes = if has_contribution { read_bytes(&contribution_path)? } else { Vec::new() };
@@ -762,14 +758,14 @@ pub fn delete_reusable_campaign_plan(
 mod tests {
     use super::{retitle, strip_section};
     use serde_json::json;
-    use sylvia_base::pyjson;
+    use sylvia_base::json;
 
     /// `_strip_section` and retitling on the generator's random renderings. A title with a
     /// backslash is inserted as written since #629 (`docs/rust-port/differences.md`, "Text and
     /// numbers"); 0.4.1 read it as a `re.sub` template (escapes, group references, errors).
     #[test]
     fn text_helpers_match_python() {
-        let vectors = pyjson::loads(include_str!("../tests/vectors/reusable_plan_vectors.json")).unwrap();
+        let vectors = json::loads(include_str!("../tests/vectors/reusable_plan_vectors.json")).unwrap();
         let cases = vectors["texts"].as_array().unwrap();
         let mut failures = Vec::new();
         for case in cases {
@@ -778,10 +774,7 @@ mod tests {
             if stripped != case["stripped"].as_str().unwrap() {
                 failures.push(format!("strip {markdown:?}: python {}, rust {stripped:?}", case["stripped"]));
             }
-            let retitled = match retitle(markdown, case["title"].as_str().unwrap()) {
-                Ok(text) => json!(["ok", text]),
-                Err(error) => json!([error.python_class(), error.message()]),
-            };
+            let retitled = json!(["ok", retitle(markdown, case["title"].as_str().unwrap())]);
             let title = case["title"].as_str().unwrap();
             if title.contains('\\') {
                 let as_written = format!("# {title}");

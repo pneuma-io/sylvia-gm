@@ -12,7 +12,7 @@
 use super::actions::{execute_action_in_work, ActionError, ActionExecution, ExecuteOptions};
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, validate_authority_identity, validate_authority_identity_value, ActionCommand,
     ActionStatus, CampaignContinuityCommand, CampaignSnapshot, TurnStatus, WriterRole,
@@ -233,7 +233,7 @@ fn identity_list(value: Option<&Json>) -> Option<Vec<String>> {
 fn note_text(value: Option<&Json>, limit: usize) -> Option<&str> {
     match value {
         Some(Json::String(text))
-            if !text.is_empty() && pystr::strip(text) == text && pystr::len(text) <= limit =>
+            if !text.is_empty() && text::strip(text) == text && text::len(text) <= limit =>
         {
             Some(text)
         }

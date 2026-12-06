@@ -36,7 +36,7 @@ use sylvia_domain::session::SessionStatus;
 
 /// `_load_mapping`: plain `json.loads`, `None` for anything that is not a JSON object.
 fn load_mapping(text: &str) -> Option<JsonMap> {
-    match sylvia_base::pyjson::loads(text) {
+    match sylvia_base::json::loads(text) {
         Ok(Json::Object(map)) => Some(map),
         _ => None,
     }
@@ -122,7 +122,7 @@ pub(crate) fn read_view(connection: &Connection, campaign_id: &str) -> StoreResu
     for values in rows {
         let row = Named { columns: &columns, values };
         let payload_raw = load_mapping(&row.text("payload_json")?);
-        let basis_raw = sylvia_base::pyjson::loads(&row.text("basis_message_ids_json")?)
+        let basis_raw = sylvia_base::json::loads(&row.text("basis_message_ids_json")?)
             .map_err(|_| schema_identity("Campaign continuity provenance is invalid"))?;
         let basis: Option<Vec<String>> = match &basis_raw {
             Json::Array(items) => items.iter().map(|item| item.as_str().map(str::to_owned)).collect(),

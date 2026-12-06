@@ -33,7 +33,7 @@ pub use data::{from_json as data_from_json, reply_json};
 pub use loader::{
     default_config_path, load_config, provider_credentials, ProviderDef, Secret, SylviaGMConfig,
 };
-pub use sylvia_base::pyyaml::Data;
+pub use sylvia_base::yaml::Data;
 
 use std::sync::{Condvar, Mutex};
 use std::thread::ThreadId;

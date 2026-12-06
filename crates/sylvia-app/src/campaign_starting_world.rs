@@ -5,7 +5,7 @@
 //! object's keys; the port copies the same way, so key order matches.
 
 use std::collections::BTreeMap;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::StateValue;
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -13,7 +13,7 @@ use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{is_set, member, optional_member, python_text};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_type_name;
+use sylvia_domain::value_ops::py_type_name;
 
 type World = BTreeMap<(String, String), Json>;
 
@@ -23,7 +23,7 @@ fn rejected(message: &str) -> DomainError {
 
 /// `json.loads(canonical_json_bytes(value))`.
 fn canonical_copy(value: &Json) -> Json {
-    pyjson::loads(std::str::from_utf8(&canonical_json_bytes(value)).expect("UTF-8"))
+    json::loads(std::str::from_utf8(&canonical_json_bytes(value)).expect("UTF-8"))
         .expect("canonical JSON reads back")
 }
 

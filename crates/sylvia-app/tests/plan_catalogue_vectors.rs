@@ -15,7 +15,7 @@ use sylvia_app::campaign_plan_sources::{
 };
 use sylvia_app::reusable_plans::ReusableCampaignPlan;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -26,7 +26,7 @@ mod shipped;
 use shipped::{recorded, SHIPPED_0_4_1};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/plan_catalogue_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/plan_catalogue_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {
@@ -228,8 +228,7 @@ fn synthetic(vectors: &Json, scratch: &Path, failures: &mut Vec<String>) {
         let name = case["name"].as_str().unwrap();
         let root = scratch.join(name);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("catalogue.json"), pyjson::dumps(&case["catalogue"], Dump::DEFAULT))
-            .unwrap();
+        std::fs::write(root.join("catalogue.json"), json::dumps(&case["catalogue"], Dump::DEFAULT)).unwrap();
         copy_dir(&real.join(source_id), &root.join(source_id));
         if let Some(fault) = name.strip_prefix("path_") {
             let path = match fault {
@@ -239,9 +238,9 @@ fn synthetic(vectors: &Json, scratch: &Path, failures: &mut Vec<String>) {
             };
             let plan_path = root.join(source_id).join("plan.json");
             let mut plan =
-                pyjson::loads(&std::fs::read_to_string(&plan_path).unwrap().replace("\r\n", "\n")).unwrap();
+                json::loads(&std::fs::read_to_string(&plan_path).unwrap().replace("\r\n", "\n")).unwrap();
             plan["starting_party"]["player_character"]["character"]["path"] = json!(path);
-            std::fs::write(&plan_path, pyjson::dumps(&plan, Dump::DEFAULT)).unwrap();
+            std::fs::write(&plan_path, json::dumps(&plan, Dump::DEFAULT)).unwrap();
         }
         if name == "missing_markdown" {
             std::fs::remove_file(root.join(source_id).join("plan.md")).unwrap();
@@ -289,7 +288,7 @@ fn sources(vectors: &Json, bundled: &BundledPackages, scratch: &Path, failures: 
     let store = AuthorityStore::open_for_application_owner(&database, None).unwrap();
     let candidates = store.package_candidates().unwrap();
     let read = |path: &str| {
-        pyjson::loads(&std::fs::read_to_string(recorded(path)).unwrap().replace("\r\n", "\n")).unwrap()
+        json::loads(&std::fs::read_to_string(recorded(path)).unwrap().replace("\r\n", "\n")).unwrap()
     };
     let riichi_plan = read("campaign-plans/riichi-quick-test/plan.json");
     let riichi_markdown = std::fs::read_to_string(recorded("campaign-plans/riichi-quick-test/plan.md"))

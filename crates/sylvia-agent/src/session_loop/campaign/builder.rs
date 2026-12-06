@@ -87,7 +87,7 @@ impl BuilderEvents<'_> {
                 self.private_record(text.clone(), Some(response_id.clone()), "continuation", source_order)
                     .await?;
                 if !text.is_empty() && !response_id.is_empty() {
-                    let native = sylvia_base::pyjson::loads(&text).map_err(|error| {
+                    let native = sylvia_base::json::loads(&text).map_err(|error| {
                         failure(
                             CodedError::new("internal_error", error.to_string())
                                 .with_error_type("JSONDecodeError"),

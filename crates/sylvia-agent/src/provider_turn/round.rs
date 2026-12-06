@@ -405,13 +405,13 @@ pub async fn stream_provider_round(
     };
     use crate::provider_session::texts::{gm_text, system};
     use crate::session_loop::ProviderEvent;
-    use sylvia_base::pyjson::{self, Dump};
+    use sylvia_base::json::{self, Dump};
 
     if !state.locals.pending_narration_facts.get()?.is_empty() {
         let facts = Json::Array(
             state.locals.pending_narration_facts.value()?.into_iter().map(Json::Object).collect(),
         );
-        let data = pyjson::dumps(&facts, Dump::CANONICAL);
+        let data = json::dumps(&facts, Dump::CANONICAL);
         let provisional = if d::provisional_tool_prose_needs_review(state)? {
             gm_text("narration_facts_provisional")
         } else {

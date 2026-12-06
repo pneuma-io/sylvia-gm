@@ -47,8 +47,8 @@
 //! counts an entry as open only while that field holds that value. `boundaries` names the tools
 //! that end a turn and a fight: before one runs, the host resolves what its lifetime says.
 
-use super::pydata::{get, keys, text, to_str};
-use sylvia_base::pyyaml::Data;
+use super::data_ops::{get, keys, text, to_str};
+use sylvia_base::yaml::Data;
 
 /// The only format this host reads.
 const FORMAT: i64 = 1;
@@ -510,11 +510,11 @@ fn parse(section: &Data, tools: &[(Data, Data)], problems: &mut Vec<String>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sylvia_base::pyyaml;
+    use sylvia_base::yaml;
 
     /// A resolved runtime's tools and its section, from YAML.
     fn runtime(yaml: &str) -> (Vec<(Data, Data)>, Data) {
-        let data = pyyaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
+        let data = yaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
         let tools = match get(&data, "tools") {
             Some(Data::Dict(pairs)) => pairs.clone(),
             _ => Vec::new(),

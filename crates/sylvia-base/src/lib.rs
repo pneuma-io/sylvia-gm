@@ -5,33 +5,30 @@
 //!
 //! - [`json`]: Sylvia's JSON: canonical JSON v1 and the other text styles it writes, and how it
 //!   reads text. Anything hashed or stored must go through it, never through
-//!   `serde_json::to_string`. [`pyjson`] is its old name, kept until the final clean-up sweep.
-//! - [`hash`]: SHA-256 helpers with the hex form Python's `hexdigest()` gives.
+//!   `serde_json::to_string`.
+//! - [`hash`]: SHA-256 helpers (lowercase hex digests).
 //! - [`error`]: the coded error every owner reply is built from.
-//! - [`pystr`]: Python `str` behaviour Rust lacks (whitespace, case folding, `upper`, code-point
-//!   `len`), on Unicode 15.0.
-//! - [`pybase64`]: CPython's `binascii` base64 and the `base64` calls Sylvia makes.
+//! - [`text`]: text helpers on Rust's Unicode support: trimming, case folding, code-point
+//!   length, identifiers, quoting for messages, number text and case-insensitive search.
+//! - [`b64`]: base64, strict for stored and uploaded data, lenient for YAML `!!binary`.
 //! - [`weburl`]: URLs for security checks on the `url` crate, anchored to the text as written.
-//! - [`pyyaml`]: YAML loaded and dumped exactly as PyYAML 6.0.3 does (`SafeLoader`,
-//!   `CSafeLoader`, `safe_dump`).
+//! - [`yaml`]: Sylvia's YAML 1.1 reader on libyaml's parser, and the settings writer.
 //! - [`resources`]: where a packaged build keeps the files it ships beside its programs.
 //! - [`testing`]: test helpers for every crate's tests, such as [`testing::assert_same_json`],
 //!   which checks JSON values and their key order (`assert_eq!` on `Value`s ignores order).
-//! - [`winreg`]: `winreg.QueryValueEx` as CPython 3.12 reads the current user's registry
-//!   (read-only; the rule 9 module for the registry).
+//! - [`winreg`]: reading the current user's registry values (read-only; the rule 9 module for
+//!   the registry).
 
+pub mod b64;
 pub mod error;
 pub mod hash;
 pub mod json;
-pub mod pybase64;
-pub mod pyjson;
-pub mod pyre;
-pub mod pystr;
-pub mod pyyaml;
 pub mod resources;
 pub mod testing;
+pub mod text;
 pub mod weburl;
 pub mod winreg;
+pub mod yaml;
 
 pub use error::{CodedError, CodedResult};
 

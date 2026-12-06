@@ -7,18 +7,15 @@
 
 pub mod dice;
 pub mod dice_expr;
+pub mod dice_stream;
 pub mod error;
 pub mod exec;
 pub mod expr;
-pub mod pyerror;
-pub mod pymath;
-pub mod pynum;
-pub mod pyrandom;
+pub mod float_math;
+pub mod json_sum;
 pub mod ruleset;
 pub mod spatial;
 
 pub use dice::Dice;
+pub use dice_stream::DiceStream;
 pub use error::{EngineError, EngineResult, ErrorKind};
-// The old names, for the dice and random tests until #636 sweeps them.
-pub use pyerror::{PyError, PyErrorKind, PyResult};
-pub use pyrandom::PyRandom;

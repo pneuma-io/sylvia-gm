@@ -9,7 +9,7 @@ pub mod turn_state;
 
 use serde_json::Value as J;
 use std::sync::Mutex;
-use sylvia_agent::provider_session::reads::{HeldWork, NarrationAttemptStart, OpeningReads, TurnOwner};
+use sylvia_agent::owner_port::{HeldWork, NarrationAttemptStart, OpeningReads, TurnOwner};
 use sylvia_agent::stateless_mcp::listing::CatalogEntry;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
@@ -1350,17 +1350,14 @@ impl TurnOwner for Recorded {
     }
     fn manual_retry<'a>(
         &'a self,
-        call: sylvia_agent::provider_session::reads::ManualRetryCall,
-        on_attempt_started: sylvia_agent::provider_session::reads::AttemptStarted<'a>,
-        narrator: Box<dyn sylvia_agent::provider_session::reads::LoopRetryNarration + 'a>,
+        call: sylvia_agent::owner_port::ManualRetryCall,
+        on_attempt_started: sylvia_agent::owner_port::AttemptStarted<'a>,
+        narrator: Box<dyn sylvia_agent::owner_port::LoopRetryNarration + 'a>,
     ) -> BoxFuture<
         'a,
-        Result<
-            sylvia_domain::authority::ManualRetryResult,
-            sylvia_agent::provider_session::reads::RetryRefusal,
-        >,
+        Result<sylvia_domain::authority::ManualRetryResult, sylvia_agent::owner_port::RetryRefusal>,
     > {
-        use sylvia_agent::provider_session::reads::RetryRefusal;
+        use sylvia_agent::owner_port::RetryRefusal;
         self.cancels.lock().unwrap().push(call.cancel.clone());
         let read = self.next_read(
             "manual_retry",

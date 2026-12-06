@@ -70,7 +70,7 @@ impl<O: LibraryOwner> CampaignPlanToolAuthority<'_, O> {
                 };
                 let bytes = admitted.read_file(archive_file)?;
                 return Ok(
-                    sylvia_base::pystr::utf8_decode(&bytes).map_err(crate::reusable_plans::unicode_error)?
+                    sylvia_base::text::utf8_decode(&bytes).map_err(crate::reusable_plans::unicode_error)?
                 );
             }
         };

@@ -14,7 +14,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::library_sources::LibraryOwner;
 use sylvia_app::reusable_plans::save_reusable_rift_plan;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageLock, WriterRole};
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::{
@@ -29,7 +29,7 @@ mod shipped;
 use shipped::{recorded, SHIPPED_0_4_1};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/builder_reference_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/builder_reference_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {
@@ -57,7 +57,7 @@ impl Archive {
         let records = admitted
             .manifests
             .iter()
-            .map(|m| (identity(m), pyjson::loads(&m.canonical_json).unwrap().as_object().unwrap().clone()))
+            .map(|m| (identity(m), json::loads(&m.canonical_json).unwrap().as_object().unwrap().clone()))
             .collect();
         let mut files: HashMap<Identity, HashMap<String, Vec<u8>>> = HashMap::new();
         for file in &admitted.files {

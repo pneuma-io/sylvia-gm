@@ -4,8 +4,8 @@
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use std::cell::Cell;
-use sylvia_base::pyyaml::Data;
 use sylvia_base::testing::json_difference;
+use sylvia_base::yaml::Data;
 use sylvia_domain::authority::{MechanicsChoiceOption, MechanicsChoiceRequest};
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::context::{ChoiceControl, NestedMode, ProcedureExecutor};
@@ -274,7 +274,7 @@ pub fn check_all(vectors: &Json, minimum: usize) {
         if case.get("wide_int") == Some(&json!(true)) {
             let error = actual["result"]["error"].as_str().unwrap_or_default();
             if !(actual["result"]["success"] == json!(false)
-                && error.contains(sylvia_base::pystr::INT_RANGE_MESSAGE))
+                && error.contains(sylvia_base::text::INT_RANGE_MESSAGE))
             {
                 failures.push(format!("case {index}: expected the integer-range refusal, rust {actual}"));
             }

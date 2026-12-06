@@ -13,7 +13,7 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chatgpt_account::{subscription_model_facts, ChatGPTAccount};
 use sylvia_provider::codex_rpc::{self, python_resolve, CodexConnection, CodexError};
@@ -51,19 +51,19 @@ fn stand_in() -> i32 {
     let stdout = std::io::stdout();
     let write = |message: &Json| {
         let mut out = stdout.lock();
-        out.write_all(format!("{}\n", pyjson::dumps(message, Dump::DEFAULT)).as_bytes()).unwrap();
+        out.write_all(format!("{}\n", json::dumps(message, Dump::DEFAULT)).as_bytes()).unwrap();
         out.flush().unwrap();
     };
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
-        let message = pyjson::loads(&line).unwrap();
+        let message = json::loads(&line).unwrap();
         let mut log = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(home.join("standin-log.jsonl"))
             .unwrap();
         log.write_all(
-            format!("{}\n", pyjson::dumps(&message, Dump { sort_keys: true, ..Dump::DEFAULT })).as_bytes(),
+            format!("{}\n", json::dumps(&message, Dump { sort_keys: true, ..Dump::DEFAULT })).as_bytes(),
         )
         .unwrap();
         let Some(id) = message.get("id").cloned() else { continue };
@@ -109,7 +109,7 @@ fn log_of(home: &Path) -> Vec<Value> {
 }
 
 fn sorted(value: &Value) -> String {
-    pyjson::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
+    json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
 }
 
 fn codex_error(error: &CodexError) -> Value {
@@ -215,8 +215,8 @@ fn facts(now: i128) {
             }
         }
         assert_eq!(
-            pyjson::dumps(&Json::Object(ours), Dump::DEFAULT),
-            pyjson::dumps(&expected, Dump::DEFAULT),
+            json::dumps(&Json::Object(ours), Dump::DEFAULT),
+            json::dumps(&expected, Dump::DEFAULT),
             "facts {name}"
         );
         let _ = std::fs::remove_dir_all(&home);
@@ -249,8 +249,8 @@ fn accounts(now: i128) {
         }
         account.connection.close();
         assert_eq!(
-            pyjson::dumps(&Value::Array(results), Dump::DEFAULT),
-            pyjson::dumps(&case["results"], Dump::DEFAULT),
+            json::dumps(&Value::Array(results), Dump::DEFAULT),
+            json::dumps(&case["results"], Dump::DEFAULT),
             "account {name}"
         );
         assert_eq!(
@@ -325,8 +325,8 @@ fn settings(now: &str) {
         }
         chatgpt_settings::account(&root, None).connection.close();
         assert_eq!(
-            pyjson::dumps(&Value::Array(results), Dump::DEFAULT),
-            pyjson::dumps(&case["results"], Dump::DEFAULT),
+            json::dumps(&Value::Array(results), Dump::DEFAULT),
+            json::dumps(&case["results"], Dump::DEFAULT),
             "settings {name}"
         );
         sylvia_base::testing::assert_same_json(

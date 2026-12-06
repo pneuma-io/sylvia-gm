@@ -330,7 +330,7 @@ impl Pipeline<'_> {
             // cum_logprob = scores[0] * (seq_len ** length_penalty); avg = cum / (seq_len + 1)
             let avg_logprob = (score * length.powf(1.0)) / (length + 1.0);
             let text = self.tokenizer.decode(&tokens)?;
-            let ratio = compression_ratio(sylvia_base::pystr::strip(&text));
+            let ratio = compression_ratio(sylvia_base::text::strip(&text));
             let no_speech_prob = f64::from(result.no_speech_prob);
             all.push(Decoded { tokens, no_speech_prob, avg_logprob, temperature, compression_ratio: ratio });
             let limits = self.thresholds;
@@ -468,7 +468,7 @@ impl Pipeline<'_> {
             }
             for (start, end, tokens) in current {
                 let text = self.tokenizer.decode(&tokens)?;
-                if start == end || sylvia_base::pystr::strip(&text).is_empty() {
+                if start == end || sylvia_base::text::strip(&text).is_empty() {
                     continue;
                 }
                 id += 1;

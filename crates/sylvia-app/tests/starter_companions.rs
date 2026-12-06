@@ -15,7 +15,7 @@ use std::rc::Rc;
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::campaign_library_selection::{materialize_library_party, resolve_campaign_library_selection};
 use sylvia_app::reusable_participants::save_reusable_participant;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::campaign_plan::PackageBinding;
 
@@ -58,7 +58,7 @@ fn plans_that_need_companions_offer_the_starters_once_per_party() {
         content_sha256: setting["content_sha256"].as_str().unwrap().to_owned(),
     };
     let starter_rows =
-        pyjson::loads(&std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap())
+        json::loads(&std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap())
             .unwrap();
     let fighter = starter_rows.as_array().unwrap().iter().find(|row| row["id"] == "fighter").unwrap().clone();
     let mut participant = fighter["participant"].clone();

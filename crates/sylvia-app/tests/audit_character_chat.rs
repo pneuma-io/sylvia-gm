@@ -91,7 +91,7 @@ fn a_chat_file_held_without_sharing_reads_as_permission_denied() {
     let error = load_chat(&storage, &chat.chat_id).unwrap_err();
     drop(file);
     assert_eq!(error.python_class(), "PermissionError");
-    let name = sylvia_base::pystr::repr(&path.display().to_string());
+    let name = sylvia_base::text::repr(&path.display().to_string());
     assert_eq!(error.message(), format!("[Errno 13] Permission denied: {name}"));
     let _ = std::fs::remove_dir_all(&storage);
 }

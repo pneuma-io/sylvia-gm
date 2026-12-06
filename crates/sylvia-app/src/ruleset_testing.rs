@@ -11,7 +11,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::{DomainError, DomainResult};
 
 use crate::workspace_files::os_error;
@@ -194,7 +194,7 @@ pub fn run_ruleset_tests_with(
     let invalid = || outcome("error", "Scenario worker returned invalid results.");
     // `read_text(encoding="utf-8")` then `json.loads`; a decoding or parsing failure is invalid.
     let Ok(text) = String::from_utf8(bytes) else { return Ok(invalid()) };
-    let Ok(Json::Object(result)) = pyjson::loads(&text) else { return Ok(invalid()) };
+    let Ok(Json::Object(result)) = json::loads(&text) else { return Ok(invalid()) };
     match result.get("status") {
         // `status not in {...}` hashes the status: a list or an object raises `TypeError`.
         Some(Json::Array(_)) => return Err(DomainError::type_error("unhashable type: 'list'")),

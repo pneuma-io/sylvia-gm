@@ -16,7 +16,7 @@ use sylvia_app::interview_content::resolve_interview_content;
 use sylvia_app::library_sources::LibraryOwner;
 use sylvia_app::reusable_plans::save_reusable_rift_plan;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageDependency, PackageLock, PackageLockEntry, PackageRole};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::package_archive::admit_package_archive;
@@ -151,7 +151,7 @@ impl ReferenceOwner for Owner {
         self.installs.borrow_mut().push(json!([install_id, sha256_hex(archive)]));
         for manifest in &admitted.manifests {
             let (id, version, sha256) = manifest.identity();
-            let record = pyjson::loads(&manifest.canonical_json).unwrap().as_object().unwrap().clone();
+            let record = json::loads(&manifest.canonical_json).unwrap().as_object().unwrap().clone();
             self.records.borrow_mut().insert(identity(id, version, sha256), record);
         }
         for file in &admitted.files {
@@ -177,7 +177,7 @@ impl ReferenceOwner for Owner {
 
 #[test]
 fn interview_content_matches_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let bundled = BundledPackages::new(BundledSources::from_repository_root(&root.join(SHIPPED_0_4_1)));
     let sha = vectors["sha"].as_str().unwrap();

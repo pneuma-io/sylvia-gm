@@ -10,7 +10,7 @@ use super::{
 use crate::tool_loader::{function_of, mechanic_tool, reader_tool, tool_name};
 use serde_json::Value as Json;
 use std::collections::{BTreeSet, HashMap};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::DomainResult;
 use sylvia_domain::json_read::same_value;
@@ -32,7 +32,7 @@ pub fn prefix_fingerprint(stable: &[JsonMap]) -> String {
 /// `_tools_fingerprint(tools)`: the tool list as sent, order-sensitive.
 pub fn tools_fingerprint(tools: Option<&[JsonMap]>) -> String {
     let tools: Vec<Json> = tools.unwrap_or_default().iter().cloned().map(Json::Object).collect();
-    sha(&pyjson::dumps(&Json::Array(tools), Dump::WIRE.ascii(false)))
+    sha(&json::dumps(&Json::Array(tools), Dump::WIRE.ascii(false)))
 }
 
 /// `toolset_fingerprint(tools)`: the tool set as full definitions, order-insensitive (sorted by
@@ -95,7 +95,7 @@ pub fn merged_tool_list(sent: &[JsonMap], offered: Option<&[JsonMap]>) -> Merged
 /// `_canonical_tool(tool)`: a tool definition with every mapping's keys sorted, the bytes a
 /// saved copy reloads to.
 pub fn canonical_tool(tool: &JsonMap) -> JsonMap {
-    match pyjson::loads(&canonical_json(&Json::Object(tool.clone()))) {
+    match json::loads(&canonical_json(&Json::Object(tool.clone()))) {
         Ok(Json::Object(map)) => map,
         _ => unreachable!("canonical JSON of a mapping reloads as one"),
     }

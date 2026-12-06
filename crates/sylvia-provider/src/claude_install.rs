@@ -150,14 +150,14 @@ pub fn release_platform() -> Result<String, ProviderError> {
 /// `_version(text)`: a plain release number (Unicode digits, read by value), else
 /// `_UNREACHABLE`. Each part is its digits without leading zeros.
 pub fn release_version(text: &str) -> Result<[String; 3], ProviderError> {
-    let parts: Vec<&str> = sylvia_base::pystr::strip(text).split('.').collect();
+    let parts: Vec<&str> = sylvia_base::text::strip(text).split('.').collect();
     let digits = |part: &str| -> Option<String> {
         if part.is_empty() {
             return None;
         }
         let mut value = String::new();
         for c in part.chars() {
-            value.push(char::from(b'0' + sylvia_base::pystr::decimal(c)? as u8));
+            value.push(char::from(b'0' + sylvia_base::text::decimal(c)? as u8));
         }
         let trimmed = value.trim_start_matches('0');
         Some(if trimmed.is_empty() { "0".into() } else { trimmed.into() })
@@ -204,9 +204,9 @@ pub fn dearmor(armored: &[u8]) -> Result<Vec<u8>, String> {
     let data: String = body
         .iter()
         .filter(|line| !line.starts_with('='))
-        .map(|line| sylvia_base::pystr::strip(line))
+        .map(|line| sylvia_base::text::strip(line))
         .collect();
-    sylvia_base::pybase64::b64decode_validate(&data)
+    sylvia_base::b64::b64decode_validate(&data)
 }
 
 /// `verify_manifest`'s verdict on `gpgv --status-fd 1`'s run.
@@ -215,10 +215,10 @@ pub fn gpgv_verdict(run: Result<Captured, RunError>) -> Result<(), ProviderError
         connection("Sylvia could not check the signature on Claude Code's release list. Try again.")
     })?;
     // `[line.split() for line in stdout.splitlines() if line.startswith("[GNUPG:]")]`.
-    let status: Vec<Vec<&str>> = sylvia_base::pystr::splitlines(&run.stdout)
+    let status: Vec<Vec<&str>> = sylvia_base::text::splitlines(&run.stdout)
         .into_iter()
         .filter(|line| line.starts_with("[GNUPG:]"))
-        .map(|line| line.split(sylvia_base::pystr::is_space).filter(|field| !field.is_empty()).collect())
+        .map(|line| line.split(sylvia_base::text::is_space).filter(|field| !field.is_empty()).collect())
         .collect();
     let words: std::collections::BTreeSet<&str> =
         status.iter().filter_map(|fields| fields.get(1).copied()).collect();
@@ -609,7 +609,7 @@ fn request(url: &str) -> HttpRequest {
 /// `json.loads(listing.content)["platforms"][build]`, and its checks: the binary's name, a
 /// SHA-256 hex checksum and a plain `int` size within the limit.
 fn manifest_entry(listing: &[u8], build: &str, executable: &str) -> Result<(String, u64), Stop> {
-    let manifest = sylvia_base::pyjson::loads_bytes(listing).map_err(|_| Stop::Unreachable)?;
+    let manifest = sylvia_base::json::loads_bytes(listing).map_err(|_| Stop::Unreachable)?;
     let entry = match manifest.get("platforms").and_then(|platforms| platforms.get(build)) {
         Some(Json::Object(entry)) => entry.clone(),
         _ => return Err(Stop::Unreachable),

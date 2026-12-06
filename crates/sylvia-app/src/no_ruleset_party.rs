@@ -11,7 +11,7 @@ use crate::character_profiles::{load_character_profile, CharacterProfile};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::path::Path;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::validate_authority_identity;
 use sylvia_domain::error::{DomainError, DomainResult};
@@ -121,12 +121,12 @@ pub fn resolve_party(
             members.push(card_member("player_character", id, &card));
         }
         PlayerChoice::Typed { name, description } => {
-            let name = pystr::strip(name);
-            let description = pystr::strip(description);
-            if name.is_empty() || pystr::len(name) > MAX_TYPED_NAME_CHARS {
+            let name = text::strip(name);
+            let description = text::strip(description);
+            if name.is_empty() || text::len(name) > MAX_TYPED_NAME_CHARS {
                 return Err(rejected("The Player Character needs a name of up to 160 characters"));
             }
-            if pystr::len(description) > MAX_TYPED_DESCRIPTION_CHARS {
+            if text::len(description) > MAX_TYPED_DESCRIPTION_CHARS {
                 return Err(rejected("The Player Character description is longer than 4000 characters"));
             }
             let id = unique_id("pc", name, &mut taken);
@@ -150,7 +150,7 @@ pub fn resolve_party(
 /// Copy a nonblank text field, trimmed, into `attributes` under `key`.
 fn copy_text(attributes: &mut JsonMap, key: &str, value: Option<&Json>) {
     if let Some(Json::String(text)) = value {
-        let text = pystr::strip(text);
+        let text = text::strip(text);
         if !text.is_empty() {
             attributes.insert(key.into(), Json::String(text.to_owned()));
         }
@@ -170,7 +170,7 @@ fn card_attributes(profile: &Json) -> JsonMap {
         if let Some(Json::Array(aliases)) = identity.get("aliases") {
             let aliases: Vec<Json> = aliases
                 .iter()
-                .filter(|alias| alias.as_str().is_some_and(|text| !pystr::strip(text).is_empty()))
+                .filter(|alias| alias.as_str().is_some_and(|text| !text::strip(text).is_empty()))
                 .cloned()
                 .collect();
             if !aliases.is_empty() {
@@ -194,7 +194,7 @@ fn relationship_notes(record_id: &str, name: &str, profile: &Json) -> Vec<PartyR
     let mut notes = Vec::new();
     for (index, relationship) in relationships.iter().enumerate() {
         let part = |key: &str| {
-            relationship.get(key).and_then(Json::as_str).map(pystr::strip).filter(|text| !text.is_empty())
+            relationship.get(key).and_then(Json::as_str).map(text::strip).filter(|text| !text.is_empty())
         };
         let body: Vec<&str> = [part("relationship"), part("description")].into_iter().flatten().collect();
         if body.is_empty() {

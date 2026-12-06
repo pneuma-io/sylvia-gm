@@ -3,10 +3,10 @@
 //! - [`catalog`]: `domain/content_definitions.py` and the `_content_schema_*` modules, as data.
 //! - [`validation`]: `domain/content_validation.py`, `validate_content_shape`.
 //! - [`schema`]: the JSON Schema Draft 2020-12 engine behind it, with `jsonschema`'s errors.
-//! - [`pyregex`]: Python `re.search` for the definitions' patterns.
+//! - [`pattern`]: the definitions' patterns, in the dialect their authors write.
 
 pub mod catalog;
-pub mod pyregex;
+pub mod pattern;
 pub mod schema;
 pub mod validation;
 

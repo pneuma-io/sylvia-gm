@@ -2,7 +2,7 @@
 
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::types::ModelInfo;
 
@@ -18,6 +18,6 @@ pub fn inference_context_id(owner: &JsonMap, model: Option<&ModelInfo>) -> Strin
         "transport": field(model.map(|model| model.transport.as_str())),
         "wire_model": field(model.map(ModelInfo::wire_model_id)),
     });
-    let encoded = pyjson::dumps(&identity, Dump::CANONICAL.ascii(true));
+    let encoded = json::dumps(&identity, Dump::CANONICAL.ascii(true));
     format!("sylvia-{}", sha256_hex(encoded.as_bytes()))
 }

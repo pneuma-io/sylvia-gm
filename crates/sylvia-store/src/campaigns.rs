@@ -11,7 +11,7 @@ use crate::json_text::{json_string, session_payload};
 use crate::rows::{named_rows, parse, stored_text, text_is, value_int, Named};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{
     validate_authority_identity, CampaignRecord, LifecycleState, PackageDependency, PackageLock,
     PackageLockEntry, PackageRole, TurnStatus, WriterRole,
@@ -247,9 +247,7 @@ fn all_rows_with(
 
 /// `sqlite_session.session_from_row`.
 pub(crate) fn session_from_row(row: &Named<'_>) -> StoreResult<SessionRecord> {
-    let scope = match sylvia_base::pyjson::loads(&row.text("scope_json")?)
-        .map_err(crate::error::json_error)?
-    {
+    let scope = match sylvia_base::json::loads(&row.text("scope_json")?).map_err(crate::error::json_error)? {
         Json::Array(items) => items.iter().map(json_string).collect::<StoreResult<_>>()?,
         Json::String(text) => text.chars().map(String::from).collect(),
         Json::Object(map) => map.keys().cloned().collect(),
@@ -366,7 +364,7 @@ fn interview_name(
     let Some(content) = content else {
         return Ok(None);
     };
-    let parsed = sylvia_base::pyjson::loads(&stored_text(&content)?).map_err(crate::error::json_error)?;
+    let parsed = sylvia_base::json::loads(&stored_text(&content)?).map_err(crate::error::json_error)?;
     let Json::Object(content) = parsed else {
         return Err(StoreError::Other(format!("'{}' object has no attribute 'get'", python_type(&parsed))));
     };
@@ -377,8 +375,8 @@ fn interview_name(
     };
     Ok(match name {
         Some(Json::String(name)) => {
-            let stripped = pystr::strip(name);
-            (0 < pystr::len(stripped) && pystr::len(stripped) <= 120).then(|| stripped.to_owned())
+            let stripped = text::strip(name);
+            (0 < text::len(stripped) && text::len(stripped) <= 120).then(|| stripped.to_owned())
         }
         _ => None,
     })
@@ -441,14 +439,14 @@ fn campaign_index_in(connection: &Connection) -> StoreResult<Vec<CampaignIndexRe
                     .optional()?;
                 let metadata = match metadata {
                     Some(text) => {
-                        sylvia_base::pyjson::loads(&stored_text(&text)?).map_err(crate::error::json_error)?
+                        sylvia_base::json::loads(&stored_text(&text)?).map_err(crate::error::json_error)?
                     }
                     None => Json::Object(JsonMap::new()),
                 };
                 let label = match &metadata {
                     Json::Object(metadata) => match metadata.get("label") {
-                        Some(Json::String(label)) if !pystr::strip(label).is_empty() => {
-                            pystr::strip(label).to_owned()
+                        Some(Json::String(label)) if !text::strip(label).is_empty() => {
+                            text::strip(label).to_owned()
                         }
                         _ => entry.package_id().to_owned(),
                     },

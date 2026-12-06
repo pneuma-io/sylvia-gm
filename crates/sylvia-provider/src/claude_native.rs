@@ -338,9 +338,9 @@ fn is_row(row: &Json, kind: &str) -> bool {
 fn rows(path: &Path) -> Vec<Json> {
     let Ok(bytes) = std::fs::read(path) else { return Vec::new() };
     let Ok(text) = String::from_utf8(bytes) else { return Vec::new() };
-    sylvia_base::pystr::splitlines(&text)
+    sylvia_base::text::splitlines(&text)
         .into_iter()
-        .filter_map(|line| sylvia_base::pyjson::loads(line).ok())
+        .filter_map(|line| sylvia_base::json::loads(line).ok())
         .filter(Json::is_object)
         .collect()
 }
@@ -494,11 +494,11 @@ pub fn collect(
         return NativeCollection::unknown("session_file_unreadable");
     };
     let mut rows = Vec::new();
-    for line in sylvia_base::pystr::splitlines(&text) {
-        if sylvia_base::pystr::strip(line).is_empty() {
+    for line in sylvia_base::text::splitlines(&text) {
+        if sylvia_base::text::strip(line).is_empty() {
             continue;
         }
-        match sylvia_base::pyjson::loads(line) {
+        match sylvia_base::json::loads(line) {
             Ok(row) => rows.push(row),
             Err(_) => return NativeCollection::unknown("session_file_unreadable"),
         }

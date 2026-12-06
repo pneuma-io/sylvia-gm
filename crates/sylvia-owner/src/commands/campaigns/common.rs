@@ -36,7 +36,7 @@ pub(super) fn campaign_plan_text(storage_root: &std::path::Path, campaign_id: &s
     }
     let bytes = std::fs::read(&path).map_err(unreadable)?;
     let text = String::from_utf8(bytes).map_err(|_| rejected("Campaign plan file is not valid UTF-8"))?;
-    if sylvia_base::pystr::strip(&text).is_empty() {
+    if sylvia_base::text::strip(&text).is_empty() {
         return Err(rejected("Campaign plan file is empty or unusable"));
     }
     Ok(text)
@@ -65,7 +65,7 @@ pub(super) fn campaign_plan_payload(
     // carriage return between tokens as whitespace and refuses one inside a string either way.
     let bytes = std::fs::read(&path).map_err(|_| unreadable())?;
     let text = String::from_utf8(bytes).map_err(|_| unreadable())?;
-    match sylvia_base::pyjson::loads(&text) {
+    match sylvia_base::json::loads(&text) {
         Ok(Json::Object(value)) => Ok(Some(value)),
         Ok(_) => Err(rejected("Structured Campaign Plan must be an object")),
         Err(_) => Err(unreadable()),

@@ -6,8 +6,8 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 use sylvia_engine::dice::{install_roll_source, Dice, RollSource, RollSourceAlreadyInstalled};
-use sylvia_engine::pyerror::{PyError, PyResult};
-use sylvia_engine::pyrandom::PyRandom;
+use sylvia_engine::dice_stream::DiceStream;
+use sylvia_engine::error::{EngineError, EngineResult};
 
 static TURN: Mutex<()> = Mutex::new(());
 
@@ -34,17 +34,17 @@ impl Script {
 }
 
 impl RollSource for Script {
-    fn randint(&mut self, a: i128, b: i128) -> PyResult<i128> {
+    fn randint(&mut self, a: i128, b: i128) -> EngineResult<i128> {
         self.calls.lock().unwrap().push((a, b));
         match self.faces.lock().unwrap().pop() {
             Some(face) => Ok(a + face - 1),
-            None => Err(PyError::value("The game requested more rolls than the scenario supplies.")),
+            None => Err(EngineError::value("The game requested more rolls than the scenario supplies.")),
         }
     }
 }
 
 fn seeded() -> Dice {
-    Dice::with_default(PyRandom::from_i128(2024))
+    Dice::with_default(DiceStream::from_i128(2024))
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn an_exhausted_script_fails_the_roll_with_its_own_error() {
     let guard = install_roll_source(Box::new(Script::of(&[4]))).unwrap();
     let mut dice = Dice::new();
     let error = dice.roll(4, 2, 0).unwrap_err();
-    assert_eq!(error, PyError::value("The game requested more rolls than the scenario supplies."));
+    assert_eq!(error, EngineError::value("The game requested more rolls than the scenario supplies."));
     drop(guard);
 }
 

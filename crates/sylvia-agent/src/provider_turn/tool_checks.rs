@@ -24,8 +24,8 @@ use crate::session_loop::SessionProviderInput;
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
 use sylvia_app::ruleless_play::{has_no_ruleset, mechanics_in_response, ruleless_mechanics_rejection};
-use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy, JsonDecodeError};
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy, JsonDecodeError};
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::WriterRole;
 
 fn texts() -> &'static Json {
@@ -78,7 +78,7 @@ pub fn tool_name_of(tool: &JsonMap) -> String {
     match source.get("name") {
         None => String::new(),
         Some(Json::String(name)) => name.clone(),
-        Some(other) => pystr::repr_json(other),
+        Some(other) => text::repr_json(other),
     }
 }
 
@@ -231,7 +231,7 @@ pub fn reject_invalid_tool_json(state: &mut ProviderTurnState, error: &JsonDecod
         .clone()
         .filter(|reason| !reason.is_empty())
         .unwrap_or_else(|| "stream_ended_without_finish_reason".to_owned());
-    let characters = pystr::len(&state.locals.assembly.get()?.arguments);
+    let characters = text::len(&state.locals.assembly.get()?.arguments);
     let result = object(vec![
         ("status", json!("rejected")),
         ("code", json!("provider_tool_arguments_invalid_json")),
@@ -474,13 +474,13 @@ fn retained_blocks(adapter: &ProviderSessionAdapter, revised: &Json) -> CodedRes
         }
         let text = match block.get("text") {
             Some(Json::String(text)) => text.clone(),
-            Some(other) => pystr::repr_json(other),
+            Some(other) => text::repr_json(other),
             None => {
                 return Err(CodedError::new("internal_error", "'text'").with_error_type("KeyError"));
             }
         };
         let text = adapter.filter_private_deliberation(&text);
-        if !pystr::strip(&text).is_empty() {
+        if !text::strip(&text).is_empty() {
             let mut kept = block;
             kept.insert("text".into(), Json::String(text));
             retained.push(kept);

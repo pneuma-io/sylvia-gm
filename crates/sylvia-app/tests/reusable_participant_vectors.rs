@@ -11,7 +11,7 @@ use sylvia_app::reusable_participants::{
     ReusableParticipant,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
@@ -24,12 +24,11 @@ mod shipped;
 use shipped::recorded;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/reusable_participant_vectors.json"))
-        .expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/reusable_participant_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_json(path: &str) -> Json {
-    pyjson::loads(&std::fs::read_to_string(recorded(path)).unwrap().replace("\r\n", "\n")).unwrap()
+    json::loads(&std::fs::read_to_string(recorded(path)).unwrap().replace("\r\n", "\n")).unwrap()
 }
 
 type Context = (PackageLockEntry, ParticipantArtifactDeclaration, PackageBinding);
@@ -66,7 +65,7 @@ fn contexts(vectors: &Json) -> (Context, Context) {
             Ok::<(), ()>(())
         })
         .unwrap();
-    let packages = pyjson::loads(std::str::from_utf8(&manifest_bytes).unwrap()).unwrap();
+    let packages = json::loads(std::str::from_utf8(&manifest_bytes).unwrap()).unwrap();
     let primary =
         packages["packages"].as_array().unwrap().iter().find(|p| p["id"] == "sylvia.srd-lite.bg3").unwrap();
     let artifact = &primary["participant_artifacts"][0];
@@ -331,7 +330,7 @@ impl Scenario {
             }
             "edit_json" => {
                 let path = entry.join(text("name"));
-                let mut value = pyjson::loads(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                let mut value = json::loads(&std::fs::read_to_string(&path).unwrap()).unwrap();
                 for edit in step["edits"].as_array().unwrap() {
                     let keys = edit[1].as_array().unwrap();
                     let (last, parents) = keys.split_last().unwrap();

@@ -7,7 +7,7 @@
 //!   different grammar (the modifier after the last `+`, no ` - `) and lets `int()` errors
 //!   escape, so their messages are part of its behaviour.
 //!
-//! Both follow Python's `str.strip`, `str.lower` and `int()` exactly (`sylvia_base::pystr` and
+//! Both follow Python's `str.strip`, `str.lower` and `int()` exactly (`sylvia_base::text` and
 //! [`lower`]). Integer text beyond `i64` (`differences.md` row 5): a die count or side count is
 //! only compared with limits, so it is the bound on its side and takes Python's branch; a
 //! modifier is stored, so it is refused with the fixed message where Python keeps the exact
@@ -15,7 +15,7 @@
 
 use crate::dice::Dice;
 use crate::error::{int_range_error, EngineError, EngineResult};
-use sylvia_base::pystr::{strip, IntParseError};
+use sylvia_base::text::{strip, IntParseError};
 use sylvia_base::Json;
 
 /// `text.lower()`.
@@ -28,12 +28,12 @@ pub fn lower(text: &str) -> String {
 
 /// `int(text)` for a value that is stored or computed with: beyond `i64` is refused.
 fn int_value(text: &str) -> Result<i64, IntParseError> {
-    sylvia_base::pystr::parse_int(text)
+    sylvia_base::text::parse_int(text)
 }
 
 /// `int(text)` for a value only compared with limits: beyond `i64` is the bound on its side.
 fn int_bound(text: &str) -> EngineResult<i64> {
-    match sylvia_base::pystr::parse_int(text) {
+    match sylvia_base::text::parse_int(text) {
         Ok(value) => Ok(value),
         Err(error) => error.bound_for_comparison().map_err(|e| EngineError::value(e.message)),
     }

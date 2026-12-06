@@ -4,13 +4,13 @@
 //! turn; both depend on this module, and it depends on neither.
 
 use std::sync::OnceLock;
-use sylvia_base::{pyjson, CodedError, Json, JsonMap};
+use sylvia_base::{json, CodedError, Json, JsonMap};
 use sylvia_domain::error::DomainError;
 
 /// `builder_tool_specs.json`'s `constant` definitions, read once.
 fn specs() -> &'static JsonMap {
     static SPECS: OnceLock<JsonMap> = OnceLock::new();
-    SPECS.get_or_init(|| match pyjson::loads(include_str!("builder_tool_specs.json")) {
+    SPECS.get_or_init(|| match json::loads(include_str!("builder_tool_specs.json")) {
         Ok(Json::Object(mut specs)) => match specs.shift_remove("constant") {
             Some(Json::Object(constant)) => constant,
             _ => panic!("builder_tool_specs.json has no constant definitions"),

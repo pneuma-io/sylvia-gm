@@ -21,8 +21,8 @@ use crate::http::{HttpRequest, HttpTransport, TransportError};
 use crate::request_url::normalise;
 use std::path::Path;
 use std::sync::Arc;
-use sylvia_base::pyyaml::data_key_eq;
-use sylvia_base::{pystr, Json};
+use sylvia_base::yaml::data_key_eq;
+use sylvia_base::{text, Json};
 
 /// `_DISCOVERY_RESPONSE_LIMIT`.
 const RESPONSE_LIMIT: usize = 32 * 1024 * 1024;
@@ -128,7 +128,7 @@ pub(super) async fn fetch(
 /// lone surrogate cannot be held (differences row 3), so it fails as a decoding error would.
 pub(super) fn json_document(content: &[u8]) -> Result<Data, Fetch> {
     let decoded = decode_json_bytes(content).ok_or(Fetch::Value)?;
-    let value: Json = sylvia_base::pyjson::loads(&decoded).map_err(|_| Fetch::Value)?;
+    let value: Json = sylvia_base::json::loads(&decoded).map_err(|_| Fetch::Value)?;
     from_json(&value).map_err(|_| Fetch::Value)
 }
 
@@ -411,7 +411,7 @@ async fn lm_studio_capacity_models(
             continue;
         }
         let Some(key) =
-            raw.get_str("key").and_then(Data::as_str).filter(|key| !key.is_empty() && pystr::len(key) <= 256)
+            raw.get_str("key").and_then(Data::as_str).filter(|key| !key.is_empty() && text::len(key) <= 256)
         else {
             continue;
         };
@@ -676,7 +676,7 @@ pub async fn discover_provider_models(
     now: &(dyn Fn() -> String + Sync),
 ) -> Result<Data, ConfigFailure> {
     let requested_id = request.provider_id.as_str().unwrap_or("").to_owned();
-    let supplied_text = request.credential.as_str().map(|value| pystr::strip(value).to_owned());
+    let supplied_text = request.credential.as_str().map(|value| text::strip(value).to_owned());
     let replacing = supplied_text.as_deref().is_some_and(|value| !value.is_empty())
         || super::typed::given(&request.headers);
     let existing = if requested_id.is_empty() {
@@ -724,8 +724,8 @@ pub async fn discover_provider_models(
         Data::Int(limit) if (1..=PAGE_LIMIT).contains(&limit) => limit,
         _ => return Err(config("Model discovery page size is invalid")),
     };
-    let search = request.query.as_str().map(|query| pystr::casefold(pystr::strip(query))).unwrap_or_default();
-    if pystr::len(&search) > 256 {
+    let search = request.query.as_str().map(|query| text::casefold(text::strip(query))).unwrap_or_default();
+    if text::len(&search) > 256 {
         return Err(config("Model discovery search is too long"));
     }
     // `dict.setdefault`: a header the user set (same spelling) wins.
@@ -789,8 +789,8 @@ pub async fn discover_provider_models(
         let model_id = id_of(&model);
         let name = super::typed::data_text(model.get_str("name").unwrap_or(&Data::None));
         if !search.is_empty()
-            && !pystr::casefold(&model_id).contains(&search)
-            && !pystr::casefold(&name).contains(&search)
+            && !text::casefold(&model_id).contains(&search)
+            && !text::casefold(&name).contains(&search)
         {
             continue;
         }
@@ -802,7 +802,7 @@ pub async fn discover_provider_models(
         .into_iter()
         .map(|(model_id, model)| {
             let name = super::typed::data_text(model.get_str("name").unwrap_or(&Data::None));
-            (pystr::casefold(&name), model_id, model)
+            (text::casefold(&name), model_id, model)
         })
         .collect();
     models.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));

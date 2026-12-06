@@ -6,7 +6,7 @@
 
 use crate::error::{DomainError, DomainResult};
 use std::sync::OnceLock;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 
 // Generated; kept exactly as the generator writes it.
 #[rustfmt::skip]
@@ -24,7 +24,7 @@ pub struct ContentDefinition {
 }
 
 fn parse(name: &str, text: &str) -> Json {
-    pyjson::loads(text).unwrap_or_else(|error| panic!("content definition {name} is not JSON: {error}"))
+    json::loads(text).unwrap_or_else(|error| panic!("content definition {name} is not JSON: {error}"))
 }
 
 /// Every installed definition in catalogue order.

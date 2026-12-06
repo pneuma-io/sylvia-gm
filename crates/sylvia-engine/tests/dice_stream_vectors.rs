@@ -1,4 +1,4 @@
-//! Sylvia's dice stream (`sylvia_engine::pyrandom`, on `rand_mt`) against the draw sequences
+//! Sylvia's dice stream (`sylvia_engine::dice_stream`, on `rand_mt`) against the draw sequences
 //! 0.4.1 made: 41 integer seeds (zero, the 32-, 64- and 96-bit edges, negatives, and seeds of
 //! real tool bases) each run the same 1,753-draw script, and the package tool seeds derived from
 //! action bases. The draws are Sylvia's expectations: a pending mechanics choice is resolved by
@@ -9,13 +9,13 @@
 //! because every later draw depends on how many words they used.
 
 use serde_json::Value;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::testing::json_difference;
-use sylvia_engine::pyrandom::{seed_from_basis, PyRandom};
-use sylvia_engine::{PyError, PyResult};
+use sylvia_engine::dice_stream::{seed_from_basis, DiceStream};
+use sylvia_engine::{EngineError, EngineResult};
 
 fn vectors() -> Value {
-    serde_json::from_str(include_str!("vectors/pyrandom_vectors.json")).expect("valid JSON")
+    serde_json::from_str(include_str!("vectors/dice_stream_vectors.json")).expect("valid JSON")
 }
 
 fn int(value: &Value) -> i128 {
@@ -33,37 +33,37 @@ fn hex_seed(hex: &str) -> i128 {
 }
 
 /// `randrange(start, stop, step)` as 0.4.1 drew it.
-fn randrange_step(rng: &mut PyRandom, start: i128, stop: i128, step: i128) -> PyResult<i128> {
+fn randrange_step(rng: &mut DiceStream, start: i128, stop: i128, step: i128) -> EngineResult<i128> {
     if step == 1 {
         return rng.randrange(start, stop);
     }
     let width = stop - start;
     let n = match step {
-        0 => return Err(PyError::value("zero step for randrange()")),
+        0 => return Err(EngineError::value("zero step for randrange()")),
         step if step > 0 => (width + step - 1).div_euclid(step),
         step => (width + step + 1).div_euclid(step),
     };
     // Floor division: `div_euclid` floors for a positive divisor; for a negative one, adjust.
     let n = if step < 0 && (width + step + 1).rem_euclid(step) != 0 { n - 1 } else { n };
     if n <= 0 {
-        return Err(PyError::value(format!("empty range in randrange({start}, {stop}, {step})")));
+        return Err(EngineError::value(format!("empty range in randrange({start}, {stop}, {step})")));
     }
     Ok(start + step * i128::try_from(rng.randbelow(u128::try_from(n).unwrap())).unwrap())
 }
 
 /// `random()` as 0.4.1 drew it: 53 bits from two raw words.
-fn random(rng: &mut PyRandom) -> f64 {
+fn random(rng: &mut DiceStream) -> f64 {
     let a = rng.next_u32() >> 5;
     let b = rng.next_u32() >> 6;
     (f64::from(a) * 67_108_864.0 + f64::from(b)) * (1.0 / 9_007_199_254_740_992.0)
 }
 
-fn error_value(error: &PyError) -> Value {
+fn error_value(error: &EngineError) -> Value {
     serde_json::json!({"error": error.kind.name(), "message": error.message})
 }
 
-fn run(rng: &mut PyRandom, op: &Value) -> Value {
-    let text = |result: Result<i128, PyError>| match result {
+fn run(rng: &mut DiceStream, op: &Value) -> Value {
+    let text = |result: Result<i128, EngineError>| match result {
         Ok(value) => Value::String(value.to_string()),
         Err(error) => error_value(&error),
     };
@@ -82,7 +82,7 @@ fn run(rng: &mut PyRandom, op: &Value) -> Value {
             if stop > 0 {
                 text(rng.randrange(0, stop))
             } else {
-                text(Err(PyError::value("empty range for randrange()")))
+                text(Err(EngineError::value("empty range for randrange()")))
             }
         }
         "getrandbits" => {
@@ -103,14 +103,14 @@ fn run(rng: &mut PyRandom, op: &Value) -> Value {
             rng.shuffle(&mut items);
             serde_json::json!(items)
         }
-        "random" => Value::String(pyjson::float_repr(random(rng))),
+        "random" => Value::String(json::float_repr(random(rng))),
         other => panic!("unknown operation {other}"),
     }
 }
 
-fn seeded(seed: &Value) -> PyRandom {
+fn seeded(seed: &Value) -> DiceStream {
     assert_eq!(seed["kind"], "int", "Sylvia seeds dice with integers only");
-    PyRandom::from_i128(hex_seed(seed["hex"].as_str().unwrap()))
+    DiceStream::from_i128(hex_seed(seed["hex"].as_str().unwrap()))
 }
 
 #[test]
@@ -145,9 +145,9 @@ fn every_seed_draws_what_0_4_1_drew() {
 #[test]
 fn integer_seed_helpers_agree() {
     for seed in [0i64, 1, -1, 42, -42, i64::MAX, i64::MIN, 1 << 32, -(1 << 40)] {
-        let mut by_i64 = PyRandom::from_i64(seed);
-        let mut by_i128 = PyRandom::from_i128(i128::from(seed));
-        let mut by_magnitude = PyRandom::from_u64(seed.unsigned_abs());
+        let mut by_i64 = DiceStream::from_i64(seed);
+        let mut by_i128 = DiceStream::from_i128(i128::from(seed));
+        let mut by_magnitude = DiceStream::from_u64(seed.unsigned_abs());
         for _ in 0..700 {
             let draw = by_i64.next_u32();
             assert_eq!(draw, by_i128.next_u32(), "seed {seed}");
@@ -160,11 +160,11 @@ fn integer_seed_helpers_agree() {
 fn derived_tool_seeds_and_their_d20s_are_unchanged() {
     let vectors = vectors();
     for case in vectors["derived"].as_array().unwrap() {
-        let canonical = String::from_utf8(pyjson::canonical_bytes(&case["basis"])).unwrap();
+        let canonical = String::from_utf8(json::canonical_bytes(&case["basis"])).unwrap();
         assert_eq!(canonical, case["canonical"].as_str().unwrap());
         let seed = seed_from_basis(&case["basis"]);
         assert_eq!(seed.to_string(), case["seed"].as_str().unwrap());
-        let mut rng = PyRandom::from_u64(seed);
+        let mut rng = DiceStream::from_u64(seed);
         let d20s: Vec<i128> = (0..20).map(|_| rng.randint(1, 20).unwrap()).collect();
         let expected: Vec<i128> =
             case["d20s"].as_array().unwrap().iter().map(|v| i128::from(v.as_i64().unwrap())).collect();
