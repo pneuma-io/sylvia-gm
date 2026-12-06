@@ -185,13 +185,22 @@ involves an unplaced body is a theatre-of-the-mind fact.
 
 **Measure each input exactly as the package's own check of it measures (part E2).** Some tools
 already check a GM's value against the map and refuse when it differs. For example, a created
-creature's attack refuses an `attack_distance` that isn't the gap between the two spaces, rounded
-up (`qualify_srd_created_actor_attack_geometry`), while `resolve_srd_scene_relation_node`
+creature's attack refuses an `attack_distance` that isn't its own measure of the gap between the
+two spaces (`qualify_srd_created_actor_attack_geometry`), while `resolve_srd_scene_relation_node`
 measures centre to centre. If the measuring tool used a different rule from the check, "the
 measured value wins" would trip the package's own refusal. So before an input gets its
 `x-sylvia-gm-fact`, every place the package checks or reads it is surveyed. The measuring tool
 answers that fact the same way, and scenarios cover the hits and ranges a measured value
 decides.
+
+**Distances on a grid count squares; areas are shapes (part E2b, #736).** SRD 5.2.1 counts a
+diagonal square on a grid as 5 ft. So every creature-to-creature distance on a battle map (reach,
+touch, "within N ft", spell range, a sense's range) is the largest per-axis gap between the two
+spaces, in whole grid squares (`measure_srd_grid_distance`): a diagonal neighbour is 5 ft, two
+diagonal squares are 10 ft. An area's radius (a sphere, a cylinder, a barrier) is not a
+distance between two creatures but a shape at a point, so it stays a straight-line measure from
+the area's origin. The package's own checks and the measuring tool use the same rule for each,
+so a measured fact still matches every check of it.
 
 ## 5. No accept-then-fail
 
