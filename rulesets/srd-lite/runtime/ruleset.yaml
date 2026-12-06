@@ -33063,6 +33063,9 @@ definitions:
 narrative: {}
 action_guarantees:
   format: 1
+  facts:
+    tool: measure_srd_action_facts
+    supports: [distance, space_distance, touch, sight, hearing, same_plane, cover]
   boundaries:
     turn_end:
     - end_combat_turn
@@ -105056,6 +105059,189 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_action_facts:
+    effects:
+    - set:
+        field: _mf_facts
+        value: []
+    - set:
+        field: _mf_requests
+        value: requests
+    - for_each:
+        collection: _mf_requests
+        as: _mf_request
+        do:
+        - set:
+            field: _mf_input
+            value: _mf_request['input']
+        - set:
+            field: _mf_fact
+            value: _mf_request['fact']
+        - set:
+            field: _mf_from
+            value: _mf_request['from']
+        - set:
+            field: _mf_to
+            value: _mf_request['to']
+        - set:
+            field: _mf_from
+            value: combat.active_actor
+          condition: _mf_from == null and combat.encounter_active == true
+        - set:
+            field: _mf_to
+            value: combat.active_actor
+          condition: _mf_to == null and combat.encounter_active == true
+        - set:
+            field: _mf_value
+            value: null
+        - set:
+            field: _mf_reason
+            value: '''This scene has no map; give it from the fiction.'''
+        - set:
+            field: _mf_from_body
+            value: null
+        - set:
+            field: _mf_to_body
+            value: null
+        - set:
+            field: _mf_from_count
+            value: 0
+        - set:
+            field: _mf_to_count
+            value: 0
+        - condition: lasting_state.spatial_scene != null and lasting_state.has_magic_jar_sources != true
+          on_true:
+          - set:
+              field: _mf_bodies
+              value: lasting_state.spatial_scene.entities
+          - for_each:
+              collection: _mf_bodies
+              as: _mf_body
+              do:
+              - condition: _mf_body.active == true and _mf_from != null and (_mf_body.id == _mf_from or _mf_body.metadata.participant_ref
+                  == _mf_from)
+                on_true:
+                - set:
+                    field: _mf_from_body
+                    value: _mf_body
+                - set:
+                    field: _mf_from_count
+                    value: _mf_from_count + 1
+              - condition: _mf_body.active == true and _mf_to != null and (_mf_body.id == _mf_to or _mf_body.metadata.participant_ref
+                  == _mf_to)
+                on_true:
+                - set:
+                    field: _mf_to_body
+                    value: _mf_body
+                - set:
+                    field: _mf_to_count
+                    value: _mf_to_count + 1
+          - set:
+              field: _mf_reason
+              value: '''A creature it involves has no single place on the map; give it from the fiction.'''
+        - set:
+            field: _mf_placed
+            value: _mf_from_count == 1 and _mf_to_count == 1
+        - condition: _mf_placed == true
+          on_true:
+          - set:
+              field: _mf_placed
+              value: lasting_state.spatial_scene.map.grid.unit == 'ft' and _mf_from_body.metadata.plane != null
+                and _mf_to_body.metadata.plane != null and _mf_to_body.metadata.lighting != null
+          - set:
+              field: _mf_reason
+              value: '''A creature it involves has no plane or light recorded on the map; give it from the fiction.'''
+        - condition: _mf_placed == true
+          on_true:
+          - call: resolve_srd_scene_relation_node
+            params:
+              actor_state: '{_mf_from}'
+              target_state: '{_mf_to}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _scene_distance: _scene_distance
+              _scene_same_plane: _scene_same_plane
+              _scene_can_see: _scene_can_see
+              _scene_can_hear: _scene_can_hear
+              _scene_exposure: _scene_exposure
+          - set:
+              field: _mf_reason
+              value: null
+          - set:
+              field: _mf_value
+              value: _scene_distance
+            condition: _mf_fact == 'distance'
+          - set:
+              field: _mf_value
+              value: _scene_distance <= 5
+            condition: _mf_fact == 'touch'
+          - set:
+              field: _mf_value
+              value: _scene_can_see
+            condition: _mf_fact == 'sight'
+          - set:
+              field: _mf_value
+              value: _scene_can_hear
+            condition: _mf_fact == 'hearing'
+          - set:
+              field: _mf_value
+              value: _scene_same_plane
+            condition: _mf_fact == 'same_plane'
+          - condition: _mf_fact == 'cover'
+            on_true:
+            - set:
+                field: _mf_value
+                value: '''none'''
+            - set:
+                field: _mf_value
+                value: '''half'''
+              condition: _scene_exposure.exposure <= 0.5
+            - set:
+                field: _mf_value
+                value: '''three_quarters'''
+              condition: _scene_exposure.exposure <= 0.25
+          - condition: _mf_fact == 'space_distance'
+            on_true:
+            - condition: _mf_from_body.footprint.kind == 'box' and _mf_to_body.footprint.kind == 'box' and _scene_same_plane
+                == true
+              on_true:
+              - set:
+                  field: _mf_gap_0
+                  value: max(0, abs(_mf_from_body.position[0] - _mf_to_body.position[0]) - _mf_from_body.footprint.half_extents[0]
+                    - _mf_to_body.footprint.half_extents[0])
+              - set:
+                  field: _mf_gap_1
+                  value: max(0, abs(_mf_from_body.position[1] - _mf_to_body.position[1]) - _mf_from_body.footprint.half_extents[1]
+                    - _mf_to_body.footprint.half_extents[1])
+              - set:
+                  field: _mf_gap_2
+                  value: max(0, _mf_from_body.position[2] - (_mf_to_body.position[2] + _mf_to_body.height), _mf_to_body.position[2]
+                    - (_mf_from_body.position[2] + _mf_from_body.height))
+              - set:
+                  field: _mf_value
+                  value: ceil((_mf_gap_0 ** 2 + _mf_gap_1 ** 2 + _mf_gap_2 ** 2) ** 0.5)
+              on_false:
+              - set:
+                  field: _mf_reason
+                  value: '''The two bodies are not boxes on the same plane; give it from the fiction.'''
+        - list_push:
+            list: _mf_facts
+            value:
+              input: _mf_input
+              value: _mf_value
+              reason: _mf_reason
+    - publish:
+        fields:
+          facts: _mf_facts
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: requests
+      type: array
+      items:
+        type: object
     - param_lasting_state_f791c68f01bb49c8
   validate_srd_reaction_spell_trigger:
     effects:

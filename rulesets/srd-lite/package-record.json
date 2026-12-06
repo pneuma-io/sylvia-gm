@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "78fe0982a8aa4ea6e9a8f7d0a87e163247d2daf28784ea79105daffacfefa77d",
+  "content_sha256": "b815314126789e606f6b4428d5f52d2508701682cf1cc9c5e0afa152acedbe00",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14636010,
+      "bytes": 14642821,
       "path": "runtime/ruleset.yaml",
-      "sha256": "46b3b414c88a400eca80e0bc03729de4439b17528dcab7fe123e3c1bbb6accb5"
+      "sha256": "43480b62802896225bd4348b983d35cc028f962e9399f80774c56f238243fe3d"
     },
     {
       "bytes": 59661,
@@ -16395,7 +16395,11 @@
         "properties": {
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "actor_state": {
             "type": "string",
@@ -16409,7 +16413,11 @@
           "attack_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "disadvantage": {
             "type": "boolean",
@@ -16440,7 +16448,11 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target_state",
+              "to": "actor_state"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
@@ -16504,7 +16516,11 @@
         "properties": {
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "actor_state": {
             "type": "string",
@@ -16518,7 +16534,11 @@
           "attack_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "attack_name": {
             "type": "string",
@@ -16553,7 +16573,11 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target_state",
+              "to": "actor_state"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
@@ -17131,7 +17155,11 @@
           },
           "caster_can_hear_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "hearing",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
@@ -17147,7 +17175,11 @@
           },
           "caster_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
@@ -17156,7 +17188,11 @@
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_state": {
             "type": "string",
@@ -17418,7 +17454,11 @@
               "total"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "cover",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "created_actor_height": {
             "maximum": 1000,
@@ -20452,7 +20492,11 @@
           },
           "target_can_see_caster": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "caster_state"
+            }
           },
           "target_character": {
             "type": "string",
@@ -20463,7 +20507,11 @@
             "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "target_willing": {
             "type": "boolean",
@@ -21043,7 +21091,11 @@
           },
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor",
+              "to": "target"
+            }
           },
           "advantage": {
             "type": "boolean",
@@ -21061,7 +21113,11 @@
           "attack_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor",
+              "to": "target"
+            }
           },
           "attack_mode": {
             "description": "Match the selected weapon's legal use. A dart uses thrown, never melee; a quarterstaff uses melee. Use ranged only for a ranged weapon that is not being thrown.",
@@ -21148,7 +21204,11 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "actor"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
@@ -21277,7 +21337,10 @@
         "properties": {
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "to": "target"
+            }
           },
           "advantage": {
             "type": "boolean",
@@ -21287,7 +21350,10 @@
             "description": "Actual distance to this target in feet.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "to": "target"
+            }
           },
           "attack_mode": {
             "enum": [
@@ -21407,7 +21473,10 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
@@ -22500,7 +22569,11 @@
           },
           "caster_can_hear_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "hearing",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
@@ -22516,7 +22589,11 @@
           },
           "caster_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
@@ -22525,7 +22602,11 @@
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_state": {
             "type": "string",
@@ -22787,7 +22868,11 @@
               "total"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "cover",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "created_actor_clear_path": {
             "type": "boolean",
@@ -26037,7 +26122,11 @@
           },
           "target_can_see_caster": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "caster_state"
+            }
           },
           "target_character": {
             "type": "string",
@@ -26048,7 +26137,11 @@
             "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "target_willing": {
             "type": "boolean",
@@ -28955,7 +29048,11 @@
           },
           "caster_can_hear_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "hearing",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
@@ -28971,7 +29068,11 @@
           },
           "caster_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
@@ -28980,7 +29081,11 @@
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_state": {
             "type": "string",
@@ -29242,7 +29347,11 @@
               "total"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "cover",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "created_actor_clear_path": {
             "type": "boolean",
@@ -32262,7 +32371,11 @@
           },
           "target_can_see_caster": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "caster_state"
+            }
           },
           "target_character": {
             "type": "string",
@@ -32273,7 +32386,11 @@
             "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "target_willing": {
             "type": "boolean",
@@ -33249,7 +33366,11 @@
           },
           "caster_can_hear_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "hearing",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_see_all_targets": {
             "type": "boolean",
@@ -33265,7 +33386,11 @@
           },
           "caster_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_can_touch_all_targets": {
             "type": "boolean",
@@ -33274,7 +33399,11 @@
           "caster_can_touch_target": {
             "description": "For a Touch spell on another creature without engine-derived combat range, supply true only when the caster can touch that target now; false means it is out of touch reach. Self-touch is automatic.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "touch",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "caster_state": {
             "type": "string",
@@ -33536,7 +33665,11 @@
               "total"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "cover",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "created_actor_clear_path": {
             "type": "boolean",
@@ -36681,7 +36814,11 @@
           },
           "target_can_see_caster": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "caster_state"
+            }
           },
           "target_character": {
             "type": "string",
@@ -36692,7 +36829,11 @@
             "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "caster_state",
+              "to": "target"
+            }
           },
           "target_willing": {
             "type": "boolean",
@@ -50522,7 +50663,10 @@
         "properties": {
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "to": "target"
+            }
           },
           "advantage": {
             "type": "boolean",
@@ -50532,7 +50676,10 @@
             "description": "Actual distance to this target in feet.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "to": "target"
+            }
           },
           "attack_mode": {
             "enum": [
@@ -50648,7 +50795,10 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
@@ -50734,7 +50884,11 @@
           },
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor",
+              "to": "target"
+            }
           },
           "advantage": {
             "type": "boolean",
@@ -50752,7 +50906,11 @@
           "attack_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor",
+              "to": "target"
+            }
           },
           "attack_mode": {
             "description": "Match the selected weapon's legal use. A dart uses thrown, never melee; a quarterstaff uses melee. Use ranged only for a ranged weapon that is not being thrown.",
@@ -50835,7 +50993,11 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "actor"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
@@ -50990,7 +51152,11 @@
           },
           "actor_can_see_target": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "actor",
+              "to": "target"
+            }
           },
           "advantage": {
             "type": "boolean",
@@ -51008,7 +51174,11 @@
           "attack_distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "space_distance",
+              "from": "actor",
+              "to": "target"
+            }
           },
           "attack_mode": {
             "description": "Match the selected weapon's legal use. A dart uses thrown, never melee; a quarterstaff uses melee. Use ranged only for a ranged weapon that is not being thrown.",
@@ -51091,7 +51261,11 @@
           },
           "target_can_see_actor": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "sight",
+              "from": "target",
+              "to": "actor"
+            }
           },
           "target_is_charmer": {
             "type": "boolean",
