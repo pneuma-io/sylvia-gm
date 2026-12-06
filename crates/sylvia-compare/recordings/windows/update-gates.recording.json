@@ -835,7 +835,7 @@
       {
        "session_id": "session-dm-c5be850db2cbcdc9961630c2",
        "sequence": 4,
-       "message_id": "inference-3f95de47bf954d148d42de60e8e745f1-assistant-tools",
+       "message_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -858,7 +858,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-c5be850db2cbcdc9961630c2",
-        "inference_id": "inference-3f95de47bf954d148d42de60e8e745f1",
+        "inference_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -874,7 +874,7 @@
       {
        "session_id": "session-dm-c5be850db2cbcdc9961630c2",
        "sequence": 5,
-       "message_id": "inference-3f95de47bf954d148d42de60e8e745f1-tool-results",
+       "message_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -883,7 +883,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-campaign-start-c5be850db2cbcdc9961630c2",
-        "inference_id": "inference-3f95de47bf954d148d42de60e8e745f1",
+        "inference_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -905,11 +905,11 @@
        "content": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 1296,
+         "elapsed_ms": 526,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 16,
+         "quiet_ms": 24,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-c5be850db2cbcdc9961630c2",
@@ -957,7 +957,7 @@
       {
        "session_id": "session-dm-c5be850db2cbcdc9961630c2",
        "sequence": 9,
-       "message_id": "inference-d35101246863476fa2a7d59a5a7c0d83-assistant-tools",
+       "message_id": "inference-f5b58d133a2e467f974675a749c7bb8d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -980,7 +980,7 @@
          ]
         },
         "basis_message_id": "message-gate-1",
-        "inference_id": "inference-d35101246863476fa2a7d59a5a7c0d83",
+        "inference_id": "inference-f5b58d133a2e467f974675a749c7bb8d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -996,7 +996,7 @@
       {
        "session_id": "session-dm-c5be850db2cbcdc9961630c2",
        "sequence": 10,
-       "message_id": "inference-d35101246863476fa2a7d59a5a7c0d83-tool-results",
+       "message_id": "inference-f5b58d133a2e467f974675a749c7bb8d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1005,7 +1005,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-gate-1",
-        "inference_id": "inference-d35101246863476fa2a7d59a5a7c0d83",
+        "inference_id": "inference-f5b58d133a2e467f974675a749c7bb8d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1027,11 +1027,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 733,
+         "elapsed_ms": 335,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 46,
+         "quiet_ms": 24,
          "revision": 5
         },
         "attempt_id": "attempt-gate-1",
@@ -1079,7 +1079,7 @@
       {
        "session_id": "session-dm-c5be850db2cbcdc9961630c2",
        "sequence": 14,
-       "message_id": "inference-d2787075cb7043faa6e5b4b71089c923-assistant-tools",
+       "message_id": "inference-36e42fedfb594f89b54694730f505c95-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1102,7 +1102,7 @@
          ]
         },
         "basis_message_id": "message-gate-3",
-        "inference_id": "inference-d2787075cb7043faa6e5b4b71089c923",
+        "inference_id": "inference-36e42fedfb594f89b54694730f505c95",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -1118,7 +1118,7 @@
       {
        "session_id": "session-dm-c5be850db2cbcdc9961630c2",
        "sequence": 15,
-       "message_id": "inference-d2787075cb7043faa6e5b4b71089c923-tool-results",
+       "message_id": "inference-36e42fedfb594f89b54694730f505c95-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -1127,7 +1127,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-gate-3",
-        "inference_id": "inference-d2787075cb7043faa6e5b4b71089c923",
+        "inference_id": "inference-36e42fedfb594f89b54694730f505c95",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -1149,11 +1149,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 1000,
+         "elapsed_ms": 308,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 47,
+         "quiet_ms": 24,
          "revision": 5
         },
         "attempt_id": "attempt-gate-3",
@@ -1261,72 +1261,28 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:58778"
+     "host",
+     "127.0.0.1:58744"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Windows"
-    ],
-    [
-     "X-Stainless-Arch",
-     "other:amd64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.11"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
-     "37814"
+     "content-length",
+     "39423"
     ]
    ],
    "body_encoding": "wire",
@@ -1350,7 +1306,7 @@
      },
      {
       "role": "system",
-      "content": "SYLVIA_GM_RULESET_OPERATING_GUIDE (trusted package-owned instructions):\nNO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)\n\nThere is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.\n\nResolve uncertain, risky or contested actions with GM judgment in prose. Weigh the established fiction, what the character has shown they can do, their situation and the Campaign Plan, then narrate a clear and fair outcome: success, partial success, a cost, or a consequence. Fights and danger still happen as story. Describe them in the fiction and give the player meaningful choices, without rounds or turn order. If the player asks for a roll or a statistic, briefly say out of character that this campaign uses story judgment instead, then resolve the action.\n\nSylvia is this campaign's memory, so ground every response in it. Campaign State in the fresh context is current truth. Before introducing a person, place, object, clue or piece of history, check whether it already exists: search the campaign knowledge and read the Campaign Plan or the exact record. Follow the Campaign Plan's premise, direction and prepared material, and never contradict it or recorded facts. When play needs something new, make it consistent with both and record it.\n\nRecord lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.\n\nTrack useful items. Record each notable object as an entity with entity_kind \"object\" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.\n"
+      "content": "SYLVIA_GM_RULESET_OPERATING_GUIDE (trusted package-owned instructions):\nNO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)\n\nThere is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.\n\nResolve uncertain, risky or contested actions with GM judgment in prose. Weigh the established fiction, what the character has shown they can do, their situation and the Campaign Plan, then narrate a clear and fair outcome: success, partial success, a cost, or a consequence. Fights and danger still happen as story. Describe them in the fiction and give the player meaningful choices, without rounds or turn order. If the player asks for a roll or a statistic, briefly say out of character that this campaign uses story judgment instead, then resolve the action.\n\nSylvia is this campaign's memory, so ground every response in it. Campaign State in the fresh context is current truth. Before introducing a person, place, object, clue or piece of history, check whether it already exists: search the campaign knowledge and read the Campaign Plan or the exact record. Follow the Campaign Plan's premise, direction and prepared material, and never contradict it or recorded facts. When play needs something new, make it consistent with both and record it.\n\nRecord lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.\n\nTrack useful items. Record each notable object as an entity with entity_kind \"object\" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.\n\nThe party. The Player Character and companions are entities with entity_kind \"player_character\" and \"companion\". Play each companion from their record and its notes. Keep each member's attributes current in the same call as the response: location, carrying (a list of the notable things they have with them), condition, and anything else play establishes. Read a member's full character card with read_campaign_reference, source campaign_state, path \"<entity_id>/card\".\n\nNotes. Record reminders about people, places and items as memories whose subjects list the entity_ids they are about, such as a relationship note \"Steve resented Carmine's decision at the bridge\" with both as subjects. Keep one lasting truth per memory, and rewrite the same fact_id when it changes.\n\nOut-of-character comments. When the player comments out of character to change the direction, the tone or a decided outcome, acknowledge it briefly out of character, adjust the story, and update the records it affects.\n\nThe opening. Open with a scene drawn from the Campaign Plan and the party records. Never ask the player out of character to set up their character, the world or the opening. When something is unspecified, decide it consistently with the Plan and the player's setup, and record it.\n\nRecord the party. This campaign has no player_character entity yet. In your next Campaign File update, record the Player Character, and any companions travelling with them, from the story so far as entities with entity_kind \"player_character\" and \"companion\", with the attributes and notes play has established.\n"
      },
      {
       "role": "system",
@@ -1846,72 +1802,28 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:58778"
+     "host",
+     "127.0.0.1:58744"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Windows"
-    ],
-    [
-     "X-Stainless-Arch",
-     "other:amd64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.11"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
-     "37552"
+     "content-length",
+     "39161"
     ]
    ],
    "body_encoding": "wire",
@@ -1951,7 +1863,7 @@
      },
      {
       "role": "system",
-      "content": "SYLVIA_GM_RULESET_OPERATING_GUIDE (trusted package-owned instructions):\nNO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)\n\nThere is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.\n\nResolve uncertain, risky or contested actions with GM judgment in prose. Weigh the established fiction, what the character has shown they can do, their situation and the Campaign Plan, then narrate a clear and fair outcome: success, partial success, a cost, or a consequence. Fights and danger still happen as story. Describe them in the fiction and give the player meaningful choices, without rounds or turn order. If the player asks for a roll or a statistic, briefly say out of character that this campaign uses story judgment instead, then resolve the action.\n\nSylvia is this campaign's memory, so ground every response in it. Campaign State in the fresh context is current truth. Before introducing a person, place, object, clue or piece of history, check whether it already exists: search the campaign knowledge and read the Campaign Plan or the exact record. Follow the Campaign Plan's premise, direction and prepared material, and never contradict it or recorded facts. When play needs something new, make it consistent with both and record it.\n\nRecord lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.\n\nTrack useful items. Record each notable object as an entity with entity_kind \"object\" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.\n"
+      "content": "SYLVIA_GM_RULESET_OPERATING_GUIDE (trusted package-owned instructions):\nNO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)\n\nThere is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.\n\nResolve uncertain, risky or contested actions with GM judgment in prose. Weigh the established fiction, what the character has shown they can do, their situation and the Campaign Plan, then narrate a clear and fair outcome: success, partial success, a cost, or a consequence. Fights and danger still happen as story. Describe them in the fiction and give the player meaningful choices, without rounds or turn order. If the player asks for a roll or a statistic, briefly say out of character that this campaign uses story judgment instead, then resolve the action.\n\nSylvia is this campaign's memory, so ground every response in it. Campaign State in the fresh context is current truth. Before introducing a person, place, object, clue or piece of history, check whether it already exists: search the campaign knowledge and read the Campaign Plan or the exact record. Follow the Campaign Plan's premise, direction and prepared material, and never contradict it or recorded facts. When play needs something new, make it consistent with both and record it.\n\nRecord lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.\n\nTrack useful items. Record each notable object as an entity with entity_kind \"object\" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.\n\nThe party. The Player Character and companions are entities with entity_kind \"player_character\" and \"companion\". Play each companion from their record and its notes. Keep each member's attributes current in the same call as the response: location, carrying (a list of the notable things they have with them), condition, and anything else play establishes. Read a member's full character card with read_campaign_reference, source campaign_state, path \"<entity_id>/card\".\n\nNotes. Record reminders about people, places and items as memories whose subjects list the entity_ids they are about, such as a relationship note \"Steve resented Carmine's decision at the bridge\" with both as subjects. Keep one lasting truth per memory, and rewrite the same fact_id when it changes.\n\nOut-of-character comments. When the player comments out of character to change the direction, the tone or a decided outcome, acknowledge it briefly out of character, adjust the story, and update the records it affects.\n\nThe opening. Open with a scene drawn from the Campaign Plan and the party records. Never ask the player out of character to set up their character, the world or the opening. When something is unspecified, decide it consistently with the Plan and the player's setup, and record it.\n\nRecord the party. This campaign has no player_character entity yet. In your next Campaign File update, record the Player Character, and any companions travelling with them, from the story so far as entities with entity_kind \"player_character\" and \"companion\", with the attributes and notes play has established.\n"
      },
      {
       "role": "system",
@@ -2447,72 +2359,28 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:58778"
+     "host",
+     "127.0.0.1:58744"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Windows"
-    ],
-    [
-     "X-Stainless-Arch",
-     "other:amd64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.11"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
-     "38695"
+     "content-length",
+     "40304"
     ]
    ],
    "body_encoding": "wire",
@@ -2580,7 +2448,7 @@
      },
      {
       "role": "system",
-      "content": "SYLVIA_GM_RULESET_OPERATING_GUIDE (trusted package-owned instructions):\nNO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)\n\nThere is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.\n\nResolve uncertain, risky or contested actions with GM judgment in prose. Weigh the established fiction, what the character has shown they can do, their situation and the Campaign Plan, then narrate a clear and fair outcome: success, partial success, a cost, or a consequence. Fights and danger still happen as story. Describe them in the fiction and give the player meaningful choices, without rounds or turn order. If the player asks for a roll or a statistic, briefly say out of character that this campaign uses story judgment instead, then resolve the action.\n\nSylvia is this campaign's memory, so ground every response in it. Campaign State in the fresh context is current truth. Before introducing a person, place, object, clue or piece of history, check whether it already exists: search the campaign knowledge and read the Campaign Plan or the exact record. Follow the Campaign Plan's premise, direction and prepared material, and never contradict it or recorded facts. When play needs something new, make it consistent with both and record it.\n\nRecord lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.\n\nTrack useful items. Record each notable object as an entity with entity_kind \"object\" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.\n"
+      "content": "SYLVIA_GM_RULESET_OPERATING_GUIDE (trusted package-owned instructions):\nNO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)\n\nThere is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.\n\nResolve uncertain, risky or contested actions with GM judgment in prose. Weigh the established fiction, what the character has shown they can do, their situation and the Campaign Plan, then narrate a clear and fair outcome: success, partial success, a cost, or a consequence. Fights and danger still happen as story. Describe them in the fiction and give the player meaningful choices, without rounds or turn order. If the player asks for a roll or a statistic, briefly say out of character that this campaign uses story judgment instead, then resolve the action.\n\nSylvia is this campaign's memory, so ground every response in it. Campaign State in the fresh context is current truth. Before introducing a person, place, object, clue or piece of history, check whether it already exists: search the campaign knowledge and read the Campaign Plan or the exact record. Follow the Campaign Plan's premise, direction and prepared material, and never contradict it or recorded facts. When play needs something new, make it consistent with both and record it.\n\nRecord lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.\n\nTrack useful items. Record each notable object as an entity with entity_kind \"object\" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.\n\nThe party. The Player Character and companions are entities with entity_kind \"player_character\" and \"companion\". Play each companion from their record and its notes. Keep each member's attributes current in the same call as the response: location, carrying (a list of the notable things they have with them), condition, and anything else play establishes. Read a member's full character card with read_campaign_reference, source campaign_state, path \"<entity_id>/card\".\n\nNotes. Record reminders about people, places and items as memories whose subjects list the entity_ids they are about, such as a relationship note \"Steve resented Carmine's decision at the bridge\" with both as subjects. Keep one lasting truth per memory, and rewrite the same fact_id when it changes.\n\nOut-of-character comments. When the player comments out of character to change the direction, the tone or a decided outcome, acknowledge it briefly out of character, adjust the story, and update the records it affects.\n\nThe opening. Open with a scene drawn from the Campaign Plan and the party records. Never ask the player out of character to set up their character, the world or the opening. When something is unspecified, decide it consistently with the Plan and the player's setup, and record it.\n\nRecord the party. This campaign has no player_character entity yet. In your next Campaign File update, record the Player Character, and any companions travelling with them, from the story so far as entities with entity_kind \"player_character\" and \"companion\", with the attributes and notes play has established.\n"
      },
      {
       "role": "system",
@@ -4358,7 +4226,7 @@
      {
       "session_id": "session-dm-c5be850db2cbcdc9961630c2",
       "sequence": 4,
-      "message_id": "inference-3f95de47bf954d148d42de60e8e745f1-assistant-tools",
+      "message_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4383,7 +4251,7 @@
          ]
         },
         "basis_message_id": "message-campaign-start-c5be850db2cbcdc9961630c2",
-        "inference_id": "inference-3f95de47bf954d148d42de60e8e745f1",
+        "inference_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -4400,7 +4268,7 @@
      {
       "session_id": "session-dm-c5be850db2cbcdc9961630c2",
       "sequence": 5,
-      "message_id": "inference-3f95de47bf954d148d42de60e8e745f1-tool-results",
+      "message_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4411,7 +4279,7 @@
          "source_order": 2
         },
         "basis_message_id": "message-campaign-start-c5be850db2cbcdc9961630c2",
-        "inference_id": "inference-3f95de47bf954d148d42de60e8e745f1",
+        "inference_id": "inference-2ea876ba7e5f4315b17997c70dd8a98b",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -4436,11 +4304,11 @@
        "$json": {
         "activity": "campaign_opened",
         "activity_timing": {
-         "elapsed_ms": 1296,
+         "elapsed_ms": 526,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 16,
+         "quiet_ms": 24,
          "revision": 6
         },
         "attempt_id": "attempt-campaign-start-c5be850db2cbcdc9961630c2",
@@ -4495,7 +4363,7 @@
      {
       "session_id": "session-dm-c5be850db2cbcdc9961630c2",
       "sequence": 9,
-      "message_id": "inference-d35101246863476fa2a7d59a5a7c0d83-assistant-tools",
+      "message_id": "inference-f5b58d133a2e467f974675a749c7bb8d-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4520,7 +4388,7 @@
          ]
         },
         "basis_message_id": "message-gate-1",
-        "inference_id": "inference-d35101246863476fa2a7d59a5a7c0d83",
+        "inference_id": "inference-f5b58d133a2e467f974675a749c7bb8d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -4537,7 +4405,7 @@
      {
       "session_id": "session-dm-c5be850db2cbcdc9961630c2",
       "sequence": 10,
-      "message_id": "inference-d35101246863476fa2a7d59a5a7c0d83-tool-results",
+      "message_id": "inference-f5b58d133a2e467f974675a749c7bb8d-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4548,7 +4416,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-gate-1",
-        "inference_id": "inference-d35101246863476fa2a7d59a5a7c0d83",
+        "inference_id": "inference-f5b58d133a2e467f974675a749c7bb8d",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -4573,11 +4441,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 733,
+         "elapsed_ms": 335,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 46,
+         "quiet_ms": 24,
          "revision": 5
         },
         "attempt_id": "attempt-gate-1",
@@ -4632,7 +4500,7 @@
      {
       "session_id": "session-dm-c5be850db2cbcdc9961630c2",
       "sequence": 14,
-      "message_id": "inference-d2787075cb7043faa6e5b4b71089c923-assistant-tools",
+      "message_id": "inference-36e42fedfb594f89b54694730f505c95-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4657,7 +4525,7 @@
          ]
         },
         "basis_message_id": "message-gate-3",
-        "inference_id": "inference-d2787075cb7043faa6e5b4b71089c923",
+        "inference_id": "inference-36e42fedfb594f89b54694730f505c95",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -4674,7 +4542,7 @@
      {
       "session_id": "session-dm-c5be850db2cbcdc9961630c2",
       "sequence": 15,
-      "message_id": "inference-d2787075cb7043faa6e5b4b71089c923-tool-results",
+      "message_id": "inference-36e42fedfb594f89b54694730f505c95-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -4685,7 +4553,7 @@
          "source_order": 1
         },
         "basis_message_id": "message-gate-3",
-        "inference_id": "inference-d2787075cb7043faa6e5b4b71089c923",
+        "inference_id": "inference-36e42fedfb594f89b54694730f505c95",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -4710,11 +4578,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 1000,
+         "elapsed_ms": 308,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 47,
+         "quiet_ms": 24,
          "revision": 5
         },
         "attempt_id": "attempt-gate-3",
@@ -5966,10 +5834,202 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "0431f09e9c6148e2a8b761445af05356",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027289.332633,
-     "last_seen": 1796027289.332633,
+     "id": "30b6409120154f17ac2501a3f61627c1",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577546.5864613,
+     "last_seen": 1796577546.5864613,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 301.7,
+     "id": "4dfbf4e1a8e34e44814c92321d8772da",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577546.5865676,
+     "last_seen": 1796577546.5865676,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 62.8,
+     "id": "f0b1e67a2cbc43568a87a55664257f60",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577546.6494248,
+     "last_seen": 1796577546.6494248,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 3387.9,
+     "id": "8e564859738a4ccf8453eb23262824c6",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.0374093,
+     "last_seen": 1796577550.0374093,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_srd_validation_pinned",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 13.7,
+     "id": "62bd2c3c57bf49c0a3c88fc69f45be5b",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.037502,
+     "last_seen": 1796577550.037502,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 240.7,
+     "id": "5f4a4c43234c4d33acedfb927742be65",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.2782638,
+     "last_seen": 1796577550.2782638,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.9,
+     "id": "d177339d2c2d4ac991d3b606318081a8",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.2801802,
+     "last_seen": 1796577550.2801802,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.7,
+     "id": "d8d3ac1e2bdf4d0e8dc92533896d3efc",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.281904,
+     "last_seen": 1796577550.281904,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "windows",
+      "major": 10,
+      "minor": 0,
+      "build": 26300
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 3998.7,
+     "id": "5fb9c017443a48abb4744906a1f60541",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.281929,
+     "last_seen": 1796577550.281929,
      "count": 1
     },
     {
@@ -5989,11 +6049,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 31.0,
-     "id": "bb861f1158a041f594be76e52952a736",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027318.8552935,
-     "last_seen": 1796027318.8552935,
+     "duration_ms": 7.1,
+     "id": "fd6214e30e76419099183b2d3cbdb50e",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.2892728,
+     "last_seen": 1796577550.2892728,
      "count": 1
     },
     {
@@ -6013,11 +6073,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.0,
-     "id": "03ac85befc344fcba1c9357b8c2bd8a6",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027318.8552935,
-     "last_seen": 1796027318.8552935,
+     "duration_ms": 0.1,
+     "id": "399a1c2290244649867b89033387c325",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577550.289579,
+     "last_seen": 1796577550.289579,
      "count": 1
     },
     {
@@ -6037,11 +6097,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1000.0,
-     "id": "a5b0dced515c4ee7a402139c02c11be0",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027319.8604991,
-     "last_seen": 1796027319.8604991,
+     "duration_ms": 886.8,
+     "id": "9328e486b0ef4a798f22cdfdb793886f",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577551.1765726,
+     "last_seen": 1796577551.1765726,
      "count": 1
     },
     {
@@ -6061,11 +6121,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 94.0,
-     "id": "ba37ad0be0d94622883bec45e595b780",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027319.9198732,
-     "last_seen": 1796027320.1488209,
+     "duration_ms": 64.2,
+     "id": "2a5bd906d7754d86a6990a0d24e18670",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577551.2366953,
+     "last_seen": 1796577551.4230964,
      "count": 4
     },
     {
@@ -6085,11 +6145,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2141.0,
-     "id": "f7a7c385593145ec92be848534c7a25e",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027322.288357,
-     "last_seen": 1796027322.288357,
+     "duration_ms": 919.9,
+     "id": "42ee9a09b4474f2096d3f520833c4216",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577552.3432512,
+     "last_seen": 1796577552.3432512,
      "count": 1
     },
     {
@@ -6109,11 +6169,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3265.0,
-     "id": "db82202c1b20402799967b1b83ac42fb",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027325.5594418,
-     "last_seen": 1796027325.5594418,
+     "duration_ms": 879.9,
+     "id": "2b33bb60c9354739ac3d3be13b40095b",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577553.2233162,
+     "last_seen": 1796577553.2233162,
      "count": 1
     },
     {
@@ -6133,11 +6193,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1516.0,
-     "id": "65af8341236c45efb31d66ccd1f7dfbc",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027327.0795052,
-     "last_seen": 1796027327.0795052,
+     "duration_ms": 652.8,
+     "id": "67f2c0227a9f41dcb4e8e6ac25515833",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577553.876431,
+     "last_seen": 1796577553.876431,
      "count": 1
     },
     {
@@ -6157,11 +6217,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 16.0,
-     "id": "a59789b65cee4f129528179e46003f4c",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027327.0836132,
-     "last_seen": 1796027328.0414565,
+     "duration_ms": 2.5,
+     "id": "11ce37eaa4f944f090dd7e513822d558",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577553.879115,
+     "last_seen": 1796577554.351877,
      "count": 3
     },
     {
@@ -6181,11 +6241,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.0,
-     "id": "02204d6d47b54fa7a439e247ec3459f9",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027327.432196,
-     "last_seen": 1796027327.432196,
+     "duration_ms": 0.1,
+     "id": "8131e8ad570f4fa4923c41fa2e46c71b",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577554.083637,
+     "last_seen": 1796577554.083637,
      "count": 1
     },
     {
@@ -6205,11 +6265,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1391.0,
-     "id": "04b107a0de1147ab880b1361e92baa87",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027328.016775,
-     "last_seen": 1796027329.4683638,
+     "duration_ms": 466.1,
+     "id": "ef5e1ff840dd4878b4bb2e200552a82a",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577554.3454404,
+     "last_seen": 1796577554.794517,
      "count": 2
     },
     {
@@ -6229,11 +6289,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 16.0,
-     "id": "19ca14141f8c437598e3e0210dfb2f81",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027328.0354562,
-     "last_seen": 1796027328.0354562,
+     "duration_ms": 1.1,
+     "id": "e6f647b266804a0aadc1e1e06fb779b8",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577554.3496628,
+     "last_seen": 1796577554.3496628,
      "count": 1
     },
     {
@@ -6253,11 +6313,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 109.0,
-     "id": "0731a7dfd41342e0883530ed6768a7c1",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027329.5695937,
-     "last_seen": 1796027329.5695937,
+     "duration_ms": 16.9,
+     "id": "1db71e2edb27441699c75d3688419a38",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577554.8117156,
+     "last_seen": 1796577554.8117156,
      "count": 1
     },
     {
@@ -6278,10 +6338,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "773573704f0d4a9bb5ceddcbc597b64b",
-     "session": "6a08924d9ef3449d942a66db4fb34f02",
-     "first_seen": 1796027329.5705922,
-     "last_seen": 1796027329.5705922,
+     "id": "26ad0f538a70404781765dc906da9043",
+     "session": "0b4fc9fbc12d41e79531045e3a6b3f53",
+     "first_seen": 1796577554.81525,
+     "last_seen": 1796577554.81525,
      "count": 1
     }
    ]
