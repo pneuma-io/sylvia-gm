@@ -28,8 +28,8 @@ browser tests and the release source checks. Record its result lines.
 - 7-Zip, so the release check can open the installer and compare its payload.
 - The external list of private names (`EXTERNAL_FILE`), kept outside public source.
 - The release commit's trust list (`crates/sylvia-owner/trusted-update-keys.json`) holds the
-  release key; the build refuses an empty one. The key's owner signs at step 5
-  ([The update signing key](update-signing-key.md)).
+  release key; the build refuses an empty one. The release is signed at step 5, on the key
+  owner's PC ([The update signing key](update-signing-key.md)).
 
 ## 3. Release build
 
@@ -69,14 +69,16 @@ cargo xtask public-release stage --windows ..\release-windows --linux ..\release
 Write `RELEASE-NOTES.md` and fill the `[TO FILL` markers in `QUALIFICATION.md` and
 `PUBLIC-RELEASE.json` from the installed passes.
 
-Then the key's owner signs the in-app update manifests, in the same checkout. Build the tool first
-(`cargo build -p xtask`), so the owner's command doesn't wait on a compile, and hand over this
-command with the absolute paths filled in
-([The update signing key](update-signing-key.md#sign-a-release-each-release-by-the-keys-owner)):
+Then sign the in-app update manifests, in the same checkout on the key owner's PC. Build the tool
+first (`cargo build -p xtask`), ask for the passphrase with the T3 secret prompt
+(`delivery: "file"`), which the owner fills in, and run
+([The update signing key](update-signing-key.md#sign-a-release-each-release)):
 
 ```powershell
-cargo xtask public-release sign --output ..\public --key "$env:USERPROFILE\Sylvia Release Key\sylvia-update-key.pem"
+cargo xtask public-release sign --output ..\public --key "$env:USERPROFILE\Sylvia Release Key\sylvia-update-key.pem" --passphrase-file "<the secret prompt's file>"
 ```
+
+Without `--passphrase-file`, the owner runs it and types the passphrase.
 
 It writes `sylvia-gm-<version>-windows-x86_64-installed-update.json` and `...-portable-update.json`.
 Then run `cargo xtask public-release sums --output ..\public`. It refuses a release without both

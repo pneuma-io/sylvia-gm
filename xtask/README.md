@@ -52,15 +52,17 @@ is in [The Rust release build](../docs/rust-port/release-build.md).
    ```
 
    Write `RELEASE-NOTES.md`, fill the `[TO FILL` markers in `QUALIFICATION.md` and
-   `PUBLIC-RELEASE.json`. Then the key's owner signs the two in-app update manifests
+   `PUBLIC-RELEASE.json`. Then sign the two in-app update manifests on the key owner's PC, with
+   the passphrase from the T3 secret prompt the owner fills in
    ([The update signing key](../docs/operations/update-signing-key.md)):
 
    ```sh
-   cargo xtask public-release sign --output ../public --key KEY_FILE
+   cargo xtask public-release sign --output ../public --key KEY_FILE --passphrase-file SECRET_FILE
    ```
 
    It builds both manifests from the installer's and the portable ZIP's files and
-   `RELEASE-NOTES.md`, prints what it will sign, asks for the passphrase at the terminal, signs,
+   `RELEASE-NOTES.md`, prints what it will sign, reads the passphrase (from the file, or at the
+   terminal without `--passphrase-file`), signs,
    and checks each manifest with the updater's own parser before writing it. Then
    `cargo xtask public-release sums --output ../public` (it ends with `verify`, which refuses a
    release without both signed manifests). `cargo xtask public-release verify --output ../public`,
