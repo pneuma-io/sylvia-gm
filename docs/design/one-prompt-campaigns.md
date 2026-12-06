@@ -138,10 +138,10 @@ For each campaign-creation research turn, Builder gets the best tools its provid
 | Provider (how Sylvia reaches it) | Search | Page reading | How it's switched on | Cost |
 |---|---|---|---|---|
 | **Claude Code** (Claude subscription) | Claude Code's `WebSearch` | Sylvia's `web_fetch`; Claude Code's `WebFetch` stays off, because it fetches from the player's machine without Sylvia's address check (safety, below) | add `WebSearch` to `--tools` and `--allowedTools` for research steps; the provider already passes the CLI's own `ToolSearch` calls through this way | counts against the Claude plan's usage |
-| **ChatGPT / Codex** (subscription) | Codex `web_search` (live) | the same tool's open-page action, and Sylvia's `web_fetch` | `web_search="live"` for research threads only (a thread-level setting, or a second runtime process if the App Server only takes it per process; PR 3 confirms which) | counts against the ChatGPT plan's usage |
-| **Anthropic API** | server tool `web_search_20260209` (`web_search_20250305` on older models) | server tool `web_fetch_20260209` (`web_fetch_20250910` on older models) | add the server tools to the request; handle `pause_turn` by continuing the request, and keep `server_tool_use` and result blocks in the native content Sylvia already replays | about $10 per 1,000 searches plus tokens; fetching costs tokens only (checked against the pricing page in PR 3) |
-| **OpenAI Responses API** | the `web_search` tool | its open-page and find-in-page actions | add `{"type": "web_search"}` to the request; keep its `web_search_call` output items | per-call fee plus tokens (checked in PR 3) |
-| **Gemini** | Google Search grounding | URL context | only if Gemini accepts these alongside Sylvia's function tools on the chosen model; otherwise Sylvia's tools (PR 3 checks) | per-query fee after a free allowance |
+| **ChatGPT / Codex** (subscription) | Codex `web_search` (live) | the same tool's open-page action, and Sylvia's `web_fetch` | the research thread starts with `config: {"web_search": "live"}` (the App Server's `thread/start` takes it per thread); the process keeps `web_search="disabled"`, so every other thread stays without it | counts against the ChatGPT plan's usage |
+| **Anthropic API** (first party) | server tool `web_search_20260209` (`web_search_20250305` on older models), at most 20 searches per request | Sylvia's `web_fetch`. The server's `web_fetch` tool has the same name as Builder's, and Sylvia's reads every page the same way on every provider | add the server tool to the request; a `pause_turn` is continued (the request is sent again ending with the paused content, at most 8 times in a row); `server_tool_use` and result blocks stay in the native content Sylvia replays and never become Sylvia calls | about $10 per 1,000 searches plus tokens (checked against the pricing page before release) |
+| **OpenAI Responses API** (`api.openai.com`) | the `web_search` tool | its open-page and find-in-page actions, and Sylvia's `web_fetch` | add `{"type": "web_search"}` to the request; its `web_search_call` output items are kept with the other output items | per-call fee plus tokens (checked before release) |
+| **Gemini** | Sylvia's `web_search` and `wiki_search` | Sylvia's `web_fetch` | Google Search grounding and URL context aren't switched on in 0.4.2: whether they combine with Sylvia's function tools on every Gemini model wasn't confirmed, so Gemini uses Sylvia's tools | free apart from the model |
 | **OpenAI-compatible endpoints, local models** | Sylvia's `web_search` | Sylvia's `web_fetch` | always available in research turns | free apart from the model |
 
 Sylvia's `web_fetch` is offered to every provider, because it does three things the native tools
@@ -295,7 +295,7 @@ Builder's work**), and the GM can read it like any other Plan section.
 |---|---|---|
 | Claude Code subscription | `WebSearch` + `WebFetch` | `WebSearch`, with Sylvia's full-text `web_fetch` in place of `WebFetch` |
 | ChatGPT / Codex subscription | Codex `web_search` | the same tool, plus Sylvia's `web_fetch` |
-| Anthropic or OpenAI API key | (not how agents run here) | the providers' server search and fetch, plus `web_fetch` |
+| Anthropic or OpenAI API key | (not how agents run here) | the providers' server search, plus Sylvia's `web_fetch` |
 | Local or OpenAI-compatible model | (not how agents run here) | DuckDuckGo results plus wiki search and `web_fetch`: good on wikis, weaker on general search |
 
 Expected gaps:
