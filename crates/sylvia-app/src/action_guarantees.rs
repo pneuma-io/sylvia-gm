@@ -400,6 +400,25 @@ fn merged(
     merged
 }
 
+/// One side of a fact: the value of the input it names. A side naming several inputs takes the one
+/// the call gives; when the call gives more than one, the names it gave (`Err`).
+fn fact_side(fact: &JsonMap, key: &str, parameters: &JsonMap) -> Result<Json, Vec<String>> {
+    let given = |input: &str| parameters.get(input).filter(|value| !value.is_null());
+    match fact.get(key) {
+        Some(Json::String(input)) => Ok(given(input).cloned().unwrap_or(Json::Null)),
+        Some(Json::Array(inputs)) => {
+            let present: Vec<&str> =
+                inputs.iter().filter_map(Json::as_str).filter(|input| given(input).is_some()).collect();
+            match present.as_slice() {
+                [] => Ok(Json::Null),
+                [one] => Ok(given(one).cloned().unwrap_or(Json::Null)),
+                many => Err(many.iter().map(|input| (*input).to_owned()).collect()),
+            }
+        }
+        _ => Ok(Json::Null),
+    }
+}
+
 /// The facts a call's inputs declare (`x-sylvia-gm-fact`, section 4 of the design), measured
 /// before the call runs: each measured value replaces whatever the model gave, and is listed in
 /// `derived_facts` with any value it overrode. A fact that can't be measured keeps the model's
@@ -426,25 +445,24 @@ pub fn measure_facts(
         .guarantees()
         .and_then(|guarantees| guarantees.facts.as_ref().map(|facts| facts.tool.clone()));
     let (Some(tool), false) = (tool, facts.is_empty()) else { return Ok((parameters, Vec::new())) };
-    let side = |fact: &JsonMap, key: &str| {
-        fact.get(key)
-            .and_then(Json::as_str)
-            .and_then(|input| parameters.get(input))
-            .cloned()
-            .unwrap_or(Json::Null)
-    };
-    let requests: Vec<Json> = facts
-        .iter()
-        .map(|(name, fact)| {
-            let mut request = JsonMap::new();
-            request.insert("input".into(), name.as_str().into());
-            request.insert("fact".into(), fact.get("fact").cloned().unwrap_or(Json::Null));
-            request.insert("from".into(), side(fact, "from"));
-            request.insert("to".into(), side(fact, "to"));
-            request.insert("aggregate".into(), fact.get("aggregate").cloned().unwrap_or(Json::Null));
-            Json::Object(request)
-        })
-        .collect();
+    // A fact whose side names several inputs and the call gives more than one of them is not
+    // measured: Sylvia doesn't pick one silently (the GM's value stands).
+    let mut ambiguous: Vec<(&String, Vec<String>)> = Vec::new();
+    let mut requests: Vec<Json> = Vec::new();
+    for (name, fact) in &facts {
+        match (fact_side(fact, "from", &parameters), fact_side(fact, "to", &parameters)) {
+            (Ok(from), Ok(to)) => {
+                let mut request = JsonMap::new();
+                request.insert("input".into(), name.as_str().into());
+                request.insert("fact".into(), fact.get("fact").cloned().unwrap_or(Json::Null));
+                request.insert("from".into(), from);
+                request.insert("to".into(), to);
+                request.insert("aggregate".into(), fact.get("aggregate").cloned().unwrap_or(Json::Null));
+                requests.push(Json::Object(request));
+            }
+            (Err(given), _) | (_, Err(given)) => ambiguous.push((*name, given)),
+        }
+    }
     let mut asked = JsonMap::new();
     asked.insert("requests".into(), Json::Array(requests));
     let measuring = MechanicContext { parameters: asked, choice_resolution: None, ..context.clone() };
@@ -466,6 +484,21 @@ pub fn measure_facts(
     };
     let mut derived = Vec::new();
     for (name, _) in &facts {
+        if let Some((_, given)) = ambiguous.iter().find(|(known, _)| known == name) {
+            let mut entry = JsonMap::new();
+            entry.insert("input".into(), name.as_str().into());
+            entry.insert("not_measured".into(), "ambiguous".into());
+            entry.insert("inputs".into(), given.iter().map(|input| Json::from(input.as_str())).collect());
+            derived.push(Json::Object(entry));
+            let supplied = parameters.get(name.as_str()).is_some_and(|value| !value.is_null());
+            if !supplied && required.contains(&name.as_str()) {
+                return Err(rejected(&format!(
+                    "Sylvia can't measure input '{name}' (the call gives more than one of {}); give it.",
+                    given.join(", ")
+                )));
+            }
+            continue;
+        }
         let answer =
             answers.iter().find(|answer| answer.get("input").and_then(Json::as_str) == Some(name.as_str()));
         let value = answer.and_then(|answer| answer.get("value")).filter(|value| !value.is_null());
@@ -556,13 +589,17 @@ pub fn package_problems(
                         Some(_) => {}
                     }
                     for side in ["from", "to"] {
-                        if let Some(input) = fact.get(side).and_then(Json::as_str) {
-                            if !properties.contains_key(input) {
-                                problems.push(format!(
-                                    "{label}'s fact {side} '{input}' is not an input of {}",
-                                    tool.name
-                                ));
-                            }
+                        // A side names one input, or several of which a call gives one.
+                        let named: Vec<&str> = match fact.get(side) {
+                            Some(Json::String(input)) => vec![input.as_str()],
+                            Some(Json::Array(inputs)) => inputs.iter().filter_map(Json::as_str).collect(),
+                            _ => Vec::new(),
+                        };
+                        for input in named.into_iter().filter(|input| !properties.contains_key(*input)) {
+                            problems.push(format!(
+                                "{label}'s fact {side} '{input}' is not an input of {}",
+                                tool.name
+                            ));
                         }
                     }
                 }

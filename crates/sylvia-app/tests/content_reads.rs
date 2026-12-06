@@ -30,6 +30,24 @@ fn base(name: &str) -> Vec<u8> {
     bytes
 }
 
+/// #571's No Ruleset guide in place of Python's, where Python's read gave it: the 0.4.1 guide
+/// (checked by its SHA-256, so nothing else is replaced) gains the party, notes,
+/// out-of-character and opening paragraphs, and, since these profiles' No Ruleset campaigns have
+/// no Player Character record, the one-time party capture. Every other outcome is Python's.
+fn intended_guide(outcome: &Json) -> Json {
+    const PYTHON_GUIDE_SHA256: &str = "222ec9f8e4eea1ba5755bd738417140006daded0860a1beea0bbd08edabaab39";
+    match outcome["ok"].as_str() {
+        Some(guide) if sylvia_base::hash::sha256_hex(guide.as_bytes()) == PYTHON_GUIDE_SHA256 => json!({
+            "ok": format!(
+                "{}{}",
+                sylvia_app::ruleless_play::RULELESS_GM_GUIDE,
+                sylvia_app::ruleless_play::PARTY_CAPTURE
+            )
+        }),
+        _ => outcome.clone(),
+    }
+}
+
 /// The generator's `tool_json`: a catalog tool as the model and the player see it.
 fn tool_json(tool: &content_reads::CatalogTool) -> Json {
     let predicates: Vec<Json> = tool
@@ -153,7 +171,7 @@ async fn content_reads_match_python() {
             ),
         };
         // As text: object equality ignores key order, and Python's order is part of the value.
-        let (got_text, want_text) = (got.to_string(), run["outcome"].to_string());
+        let (got_text, want_text) = (got.to_string(), intended_guide(&run["outcome"]).to_string());
         if got_text != want_text {
             failures.push(format!(
                 "#{index} {name} {} {campaign} {}:\n  Rust   {got_text}\n  Python {want_text}",

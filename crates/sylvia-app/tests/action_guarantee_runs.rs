@@ -394,6 +394,14 @@ tools:
       - {name: target_distance, type: number, required: false}
     effects:
       - set: {field: state.thrown_at, value: target_distance}
+  throw_either:
+    parameters:
+      - {name: thrower, type: string}
+      - {name: target, type: string, required: false}
+      - {name: other_target, type: string, required: false}
+      - {name: target_distance, type: number, required: false}
+    effects:
+      - set: {field: state.thrown_at, value: target_distance}
 ";
 
 /// The `throw` tool's schema as a package declares it: `target_distance` a measured fact.
@@ -459,6 +467,76 @@ fn an_unmeasured_fact_keeps_the_gm_value_or_is_refused_by_name() {
 
 /// The package half of the build-time check: roles, supported facts, typed objects and public
 /// exits.
+/// `throw` whose distance is to whichever of two targets the call gives (a spell's own origin).
+fn listed_schema() -> JsonMap {
+    let mut schema = throw_schema();
+    schema["required"] = json!(["thrower", "target_distance"]);
+    let properties = schema["properties"].as_object_mut().unwrap();
+    properties.insert("other_target".into(), json!({"type": "string", "x-sylvia-gm-role": "choice"}));
+    properties["target_distance"]["x-sylvia-gm-fact"]["to"] = json!(["target", "other_target"]);
+    schema
+}
+
+fn measured_listed(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), MechanicFailure> {
+    let inputs = [
+        ("thrower", "string", true),
+        ("target", "string", false),
+        ("other_target", "string", false),
+        ("target_distance", "number", false),
+    ];
+    let mechanic = materialize_package_mechanic(
+        NAMESPACE,
+        "1.0.0",
+        &"c".repeat(64),
+        &declaration("throw_either", &inputs),
+        FACTS_RUNTIME.as_bytes(),
+    )
+    .unwrap();
+    sylvia_app::action_guarantees::measure_facts(&mechanic, &listed_schema(), &context(state, parameters))
+}
+
+/// A side naming several inputs measures to the one the call gives. When the call gives more than
+/// one, Sylvia doesn't pick: the fact isn't measured, the GM's value stands, and the facts say why;
+/// with no GM value, a required fact is refused naming the inputs.
+#[test]
+fn a_side_naming_several_inputs_uses_the_one_the_call_gives() {
+    let mapped = json!({"spots": {"bard": 0, "wolf": 25, "owl": 40}});
+    let (parameters, derived) =
+        measured_listed(&mapped, json!({"thrower": "bard", "other_target": "owl"})).unwrap();
+    assert_eq!(parameters["target_distance"], 40);
+    assert_eq!(derived, [json!({"input": "target_distance", "value": 40, "source": "measured"})]);
+    let both = json!({"thrower": "bard", "target": "wolf", "other_target": "owl", "target_distance": 10});
+    let (parameters, derived) = measured_listed(&mapped, both).unwrap();
+    assert_eq!(parameters["target_distance"], 10);
+    assert_eq!(
+        derived,
+        [
+            json!({"input": "target_distance", "not_measured": "ambiguous", "inputs": ["target", "other_target"]})
+        ]
+    );
+    let reason = refusal(
+        measured_listed(&mapped, json!({"thrower": "bard", "target": "wolf", "other_target": "owl"}))
+            .map(|_| MechanicOutcome::default()),
+    );
+    assert!(reason.contains("more than one of target, other_target"), "{reason}");
+    // The package check reads each listed name.
+    let tools = |schema: JsonMap| vec![ToolDeclaration { input_schema: schema, ..declaration("throw", &[]) }];
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(
+            NAMESPACE,
+            &tools(listed_schema()),
+            FACTS_RUNTIME.as_bytes()
+        ),
+        Vec::<String>::new()
+    );
+    let mut wrong = listed_schema();
+    wrong["properties"]["target_distance"]["x-sylvia-gm-fact"]["to"] = json!(["target", "victim"]);
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &tools(wrong), FACTS_RUNTIME.as_bytes()),
+        ["throw.target_distance's fact to 'victim' is not an input of throw"]
+    );
+}
+
 #[test]
 fn the_package_check_names_each_problem() {
     let tools = |schema: JsonMap| vec![ToolDeclaration { input_schema: schema, ..declaration("throw", &[]) }];

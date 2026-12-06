@@ -98,7 +98,11 @@ Two additions, both Ruleset-neutral. The host knows nothing about D&D.
 }
 ```
 
-`aggregate` is `max`, `min`, `all` or `any`, and applies when `to` names a list. `from` and `to`
+`aggregate` is `max`, `min`, `all`, `any` or `filter` (the list's members the fact holds for),
+and applies when `to` names a list. A side may also name several inputs, of which a call gives
+one: a spell's own origin among `environment_origin`, `sunburst_origin` and the rest (PR 3i). If
+a call gives more than one of them, Sylvia doesn't pick: the fact isn't measured, the GM's value
+stands, and `derived_facts` says so (`not_measured: ambiguous`, with the inputs given). `from` and `to`
 name other inputs of the same call. The host strips the key from what the model sees, as it
 already does for `x-sylvia-gm-derived`.
 
