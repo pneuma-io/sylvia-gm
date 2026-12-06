@@ -1,6 +1,6 @@
 {
   "name": "session-reads",
-  "description": "Session reads and the narration stream commands before any turn runs, on a No Ruleset campaign made through the interview (its DM session) and a Builder chat (stand-in model): session_context for no, an unknown and both sessions; session_history_page with its default, a limit and a cursor, and every refused limit and cursor (zero, too large, text, booleans, a float, null, negative), an unknown session; the context again after a next-reply effort and a speed are saved; then each stream command's refusals with no live attempt (interrupt, disconnect, heartbeat, status, reconnect); then shut down.",
+  "description": "Session reads and the narration stream commands before any turn runs, on a No Ruleset campaign made through the interview (its DM session) and a Builder chat (stand-in model): session_context for no, an unknown and both sessions; session_history_page with its default, a limit and a cursor, and every refused limit and cursor (zero, too large, text, booleans, a float, null, negative), an unknown session; the context again after a next-reply effort is refused (#605) and a speed is saved; then each stream command's refusals with no live attempt (interrupt, disconnect, heartbeat, status, reconnect); then shut down.",
   "standin": true,
   "summarise_tables": [
     "^package_",

@@ -76,6 +76,10 @@ fn rejected(message: &str) -> CodedError {
     CodedError::rejected(message).with_error_type("CommandRejected")
 }
 
+/// The sentence a measured fact input's description ends with.
+pub const MEASURED_FACT_SENTENCE: &str =
+    "Sylvia measures this in a mapped scene; give it only in theatre of the mind.";
+
 /// `_model_input_schema(schema, participant_ids=..., castable_spell_ids=..., fixed=...)`: the
 /// model's contract and the authority-owned argument derivations. The fixed list keeps no
 /// current choice (participants, castable spells) and is compacted.
@@ -92,6 +96,7 @@ pub fn model_input_schema(
     let mut properties = JsonMap::new();
     let mut derivations = JsonMap::new();
     let mut model_required: BTreeSet<String> = BTreeSet::new();
+    let mut measured: BTreeSet<String> = BTreeSet::new();
     for (name, raw_schema) in raw_properties {
         let Json::Object(child) = raw_schema else {
             return Err(rejected("Catalog input schema property is invalid"));
@@ -100,6 +105,20 @@ pub fn model_input_schema(
         let derivation = child.shift_remove("x-sylvia-gm-derived").unwrap_or(Json::Null);
         let hidden = child.shift_remove("x-sylvia-gm-model-hidden");
         let required_for_model = child.shift_remove("x-sylvia-gm-model-required");
+        child.shift_remove("x-sylvia-gm-role");
+        // A fact the engine measures is never required of the model, and says so (section 4.2 of
+        // docs/design/engine-actions.md); the tool list stays the same in every scene.
+        if child.shift_remove("x-sylvia-gm-fact").is_some_and(|fact| !fact.is_null()) {
+            measured.insert(name.clone());
+            let description =
+                child.get("description").and_then(Json::as_str).unwrap_or_default().trim().to_owned();
+            let joined = [description.as_str(), MEASURED_FACT_SENTENCE]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            child.insert("description".into(), Json::String(joined));
+        }
         if !derivation.is_null() {
             let Json::Object(derivation) = derivation else {
                 return Err(rejected("Catalog model derivation is invalid"));
@@ -145,6 +164,7 @@ pub fn model_input_schema(
         _ => BTreeSet::new(),
     };
     required.extend(model_required);
+    required.retain(|name| !measured.contains(name));
     projected.insert("properties".into(), Json::Object(properties));
     // `sorted(...)`: code-point order, which is UTF-8 byte order.
     projected.insert("required".into(), required.into_iter().map(Json::from).collect());
@@ -617,4 +637,27 @@ pub async fn list_tools(
         }
     };
     list_tools_with_discovery(owner, campaign_id, purpose, discovery_id, session_id, fixed).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{model_input_schema, MEASURED_FACT_SENTENCE};
+    use serde_json::json;
+
+    /// #291: a measured fact leaves the model's required list and says when to give it; roles
+    /// are Sylvia's own and never reach the model.
+    #[test]
+    fn measured_facts_are_optional_for_the_model_and_annotations_are_stripped() {
+        let schema = json!({"type": "object", "required": ["target", "target_distance"], "additionalProperties": false,
+            "properties": {
+                "target": {"type": "string", "x-sylvia-gm-role": "choice"},
+                "target_distance": {"type": "number", "description": "Feet to the target.",
+                                    "x-sylvia-gm-fact": {"fact": "distance", "from": "caster", "to": "target"}}}});
+        let (projected, _) = model_input_schema(schema.as_object().unwrap(), &[], None, false).unwrap();
+        assert_eq!(projected["required"], json!(["target"]));
+        let distance = &projected["properties"]["target_distance"];
+        assert_eq!(distance["description"], json!(format!("Feet to the target. {MEASURED_FACT_SENTENCE}")));
+        assert!(distance.get("x-sylvia-gm-fact").is_none());
+        assert!(projected["properties"]["target"].get("x-sylvia-gm-role").is_none());
+    }
 }

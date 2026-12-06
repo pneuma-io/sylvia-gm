@@ -39,8 +39,9 @@ Releases
                               --dictation-supplement ZIP] [--key FILE [--passphrase-file FILE]
                               [--minimum-app-version X.Y.Z]]
                               stage, sign, finish and verify one GitHub release's files
-  update-key generate --out FILE | show --key FILE [--passphrase-file FILE]
-                              make the in-app update signing key (its owner only), or open one
+  update-key generate --out FILE | show --key FILE, each [--passphrase-file FILE]
+                              make the in-app update signing key, or open one; the passphrase
+                              comes from the file (the T3 secret prompt) or the terminal
   notices write|check         write or check dependency-notices.txt and the covered source
   release-identity --forbidden-name-file F [--source DIR]
                               scan the source for private names

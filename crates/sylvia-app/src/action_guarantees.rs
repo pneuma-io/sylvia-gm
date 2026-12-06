@@ -322,3 +322,194 @@ fn merged(
     }
     merged
 }
+
+/// The facts a call's inputs declare (`x-sylvia-gm-fact`, section 4 of the design), measured
+/// before the call runs: each measured value replaces whatever the model gave, and is listed in
+/// `derived_facts` with any value it overrode. A fact that can't be measured keeps the model's
+/// value; if the model gave none and the input is required, the call is refused, naming the
+/// input and the measuring tool's reason. Without the runtime's `facts` tool, or without fact
+/// inputs, the parameters are unchanged.
+pub fn measure_facts(
+    mechanic: &PackageMechanic,
+    schema: &JsonMap,
+    context: &MechanicContext,
+) -> Result<(JsonMap, Vec<Json>), MechanicFailure> {
+    let mut parameters = context.parameters.clone();
+    let Some(Json::Object(properties)) = schema.get("properties") else {
+        return Ok((parameters, Vec::new()));
+    };
+    let facts: Vec<(&String, &JsonMap)> = properties
+        .iter()
+        .filter_map(|(name, child)| match child.get("x-sylvia-gm-fact") {
+            Some(Json::Object(fact)) => Some((name, fact)),
+            _ => None,
+        })
+        .collect();
+    let tool = mechanic
+        .guarantees()
+        .and_then(|guarantees| guarantees.facts.as_ref().map(|facts| facts.tool.clone()));
+    let (Some(tool), false) = (tool, facts.is_empty()) else { return Ok((parameters, Vec::new())) };
+    let side = |fact: &JsonMap, key: &str| {
+        fact.get(key)
+            .and_then(Json::as_str)
+            .and_then(|input| parameters.get(input))
+            .cloned()
+            .unwrap_or(Json::Null)
+    };
+    let requests: Vec<Json> = facts
+        .iter()
+        .map(|(name, fact)| {
+            let mut request = JsonMap::new();
+            request.insert("input".into(), name.as_str().into());
+            request.insert("fact".into(), fact.get("fact").cloned().unwrap_or(Json::Null));
+            request.insert("from".into(), side(fact, "from"));
+            request.insert("to".into(), side(fact, "to"));
+            request.insert("aggregate".into(), fact.get("aggregate").cloned().unwrap_or(Json::Null));
+            Json::Object(request)
+        })
+        .collect();
+    let mut asked = JsonMap::new();
+    asked.insert("requests".into(), Json::Array(requests));
+    let measuring = MechanicContext { parameters: asked, choice_resolution: None, ..context.clone() };
+    // A measuring tool that can't answer leaves every fact unmeasured; the call goes on with what
+    // the model gave.
+    let answers: Vec<Json> = match mechanic.run(&tool, &measuring, Some("facts")) {
+        Ok(outcome) => outcome
+            .result
+            .get("context")
+            .and_then(|context| context.get("facts"))
+            .and_then(Json::as_array)
+            .cloned()
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
+    let required: Vec<&str> = match schema.get("required") {
+        Some(Json::Array(names)) => names.iter().filter_map(Json::as_str).collect(),
+        _ => Vec::new(),
+    };
+    let mut derived = Vec::new();
+    for (name, _) in &facts {
+        let answer =
+            answers.iter().find(|answer| answer.get("input").and_then(Json::as_str) == Some(name.as_str()));
+        let value = answer.and_then(|answer| answer.get("value")).filter(|value| !value.is_null());
+        let given = parameters.get(name.as_str()).filter(|value| !value.is_null()).cloned();
+        match value {
+            Some(value) => {
+                let mut entry = JsonMap::new();
+                entry.insert("input".into(), name.as_str().into());
+                entry.insert("value".into(), value.clone());
+                if let Some(given) = given.filter(|given| given != value) {
+                    entry.insert("given".into(), given);
+                }
+                derived.push(Json::Object(entry));
+                parameters.insert((*name).clone(), value.clone());
+            }
+            None if given.is_none() && required.contains(&name.as_str()) => {
+                let why = answer
+                    .and_then(|answer| answer.get("reason"))
+                    .and_then(Json::as_str)
+                    .filter(|reason| !reason.trim().is_empty())
+                    .unwrap_or("it can't be measured here");
+                return Err(rejected(&format!(
+                    "Sylvia can't measure input '{name}' ({}); give it.",
+                    why.trim().trim_end_matches('.')
+                )));
+            }
+            None => {}
+        }
+    }
+    Ok((parameters, derived))
+}
+
+/// The package half of the build-time check (section 8 of the design): every problem with a
+/// package whose runtime declares `action_guarantees`, against its public tools' input schemas.
+/// A runtime without the section has none. The runtime half (the section itself) is checked
+/// with the rest of the Ruleset.
+pub fn package_problems(
+    package_id: &str,
+    tools: &[sylvia_domain::package_library::ToolDeclaration],
+    runtime_bytes: &[u8],
+) -> Vec<String> {
+    let Ok(runtime) = crate::package_runtime::parse_runtime(package_id, runtime_bytes) else {
+        return Vec::new();
+    };
+    let ruleset = sylvia_base::pyyaml::Data::Dict(runtime.ruleset.clone());
+    let Some(section) = ruleset
+        .get_str("action_guarantees")
+        .filter(|section| !matches!(section, sylvia_base::pyyaml::Data::None))
+    else {
+        return Vec::new();
+    };
+    let runtime_tools = match ruleset.get_str("tools") {
+        Some(sylvia_base::pyyaml::Data::Dict(pairs)) => pairs.clone(),
+        _ => Vec::new(),
+    };
+    let Ok(guarantees) = ActionGuarantees::parse(section, &runtime_tools) else { return Vec::new() };
+    let mut problems = Vec::new();
+    let public = |name: &str| tools.iter().any(|tool| tool.name == name);
+    for tool in tools {
+        let Some(Json::Object(properties)) = tool.input_schema.get("properties") else { continue };
+        for (name, child) in properties {
+            let Json::Object(child) = child else { continue };
+            let label = format!("{}.{name}", tool.name);
+            let hidden = child.get("x-sylvia-gm-model-hidden") == Some(&Json::Bool(true))
+                || child.get("x-sylvia-gm-derived").is_some_and(|value| !value.is_null());
+            if hidden {
+                continue;
+            }
+            match (child.get("x-sylvia-gm-fact"), child.get("x-sylvia-gm-role")) {
+                (Some(Json::Object(fact)), _) => {
+                    let measured = fact.get("fact").and_then(Json::as_str).unwrap_or_default();
+                    match &guarantees.facts {
+                        None => problems
+                            .push(format!("{label} is a fact, but the runtime declares no facts tool")),
+                        Some(facts) if !facts.supports.iter().any(|supported| supported == measured) => {
+                            problems.push(format!(
+                                "{label} is the fact '{measured}', which the facts tool doesn't list"
+                            ));
+                        }
+                        Some(_) => {}
+                    }
+                    for side in ["from", "to"] {
+                        if let Some(input) = fact.get(side).and_then(Json::as_str) {
+                            if !properties.contains_key(input) {
+                                problems.push(format!(
+                                    "{label}'s fact {side} '{input}' is not an input of {}",
+                                    tool.name
+                                ));
+                            }
+                        }
+                    }
+                }
+                (None, Some(_)) => {}
+                _ => problems.push(format!(
+                    "{label} has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling"
+                )),
+            }
+            let object = Json::from("object");
+            let bare =
+                |schema: &JsonMap| schema.get("type") == Some(&object) && !schema.contains_key("properties");
+            let items_bare = child.get("items").and_then(Json::as_object).is_some_and(&bare);
+            if bare(child) || items_bare {
+                problems.push(format!("{label} is a bare object; give its shape"));
+            }
+        }
+    }
+    let exits = guarantees.pending.iter().flat_map(|kind| {
+        std::iter::once(&kind.complete)
+            .chain(kind.abandon.iter())
+            .chain(kind.resolve.iter())
+            .map(move |exit| (kind, exit))
+    });
+    for (kind, exit) in exits {
+        if !public(&exit.tool) {
+            problems.push(format!("the {} exit {} is not a public tool", kind.kind, exit.tool));
+        }
+    }
+    for tool in guarantees.boundaries.turn_end.iter().chain(&guarantees.boundaries.fight_end) {
+        if !public(tool) {
+            problems.push(format!("the boundary tool {tool} is not a public tool"));
+        }
+    }
+    problems
+}

@@ -45,6 +45,8 @@ const SUPPORTED_SCHEMA_FIELDS: &[&str] = &[
     "x-sylvia-gm-derived",
     "x-sylvia-gm-model-hidden",
     "x-sylvia-gm-model-required",
+    "x-sylvia-gm-fact",
+    "x-sylvia-gm-role",
 ];
 
 const TYPES: &[&str] = &["string", "integer", "number", "boolean", "object", "array", "null"];
@@ -113,6 +115,32 @@ fn value_schema<'s>(schema: &'s JsonMap, value: &Json) -> DomainResult<Cow<'s, J
 }
 
 /// `validate_json_schema(schema, label=...)`: the subset shared by tool and participant admission.
+/// `x-sylvia-gm-fact` on an input (docs/design/engine-actions.md, section 4): the fact the engine
+/// measures for it, between the inputs named `from` and `to`, with `aggregate` when `to` is a
+/// list.
+fn validate_fact_annotation(fact: &Json, label: &str) -> DomainResult<()> {
+    let invalid = || rejected(format!("{label} has an invalid x-sylvia-gm-fact"));
+    let Json::Object(fact) = fact else { return Err(invalid()) };
+    if fact.keys().any(|key| !["fact", "from", "to", "aggregate"].contains(&key.as_str())) {
+        return Err(invalid());
+    }
+    if !fact.get("fact").and_then(Json::as_str).is_some_and(|name| !name.is_empty()) {
+        return Err(invalid());
+    }
+    for key in ["from", "to"] {
+        if fact.get(key).is_some_and(|value| !value.as_str().is_some_and(|name| !name.is_empty())) {
+            return Err(invalid());
+        }
+    }
+    if fact
+        .get("aggregate")
+        .is_some_and(|value| !matches!(value.as_str(), Some("max" | "min" | "all" | "any")))
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 pub fn validate_json_schema(schema: &JsonMap, label: &str) -> DomainResult<()> {
     let mut extra: Vec<&String> =
         schema.keys().filter(|key| !SUPPORTED_SCHEMA_FIELDS.contains(&key.as_str())).collect();
@@ -122,6 +150,13 @@ pub fn validate_json_schema(schema: &JsonMap, label: &str) -> DomainResult<()> {
     }
     if schema.get("description").is_some_and(|d| !d.is_string()) {
         return Err(rejected(format!("{label} has an invalid description")));
+    }
+    if let Some(fact) = schema.get("x-sylvia-gm-fact") {
+        validate_fact_annotation(fact, label)?;
+    }
+    if schema.get("x-sylvia-gm-role").is_some_and(|role| !matches!(role.as_str(), Some("choice" | "ruling")))
+    {
+        return Err(rejected(format!("{label} has an invalid x-sylvia-gm-role (choice or ruling)")));
     }
     let expected: Option<String> = match nullable_type(schema)? {
         Some(base) => Some(base),
@@ -808,4 +843,39 @@ fn validate_reference_value(value: &Json, schema: &JsonMap, participant_ids: &[&
         }
     }
     for_applied_branches(value, schema, |branch| validate_reference_value(value, branch, participant_ids))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_json_schema;
+    use serde_json::json;
+
+    fn input(schema: serde_json::Value) -> Result<(), String> {
+        validate_json_schema(schema.as_object().unwrap(), "input").map_err(|error| error.message().to_owned())
+    }
+
+    /// #291: an input may name the fact the engine measures for it, or its role.
+    #[test]
+    fn fact_and_role_annotations_are_admitted_in_their_shapes() {
+        assert_eq!(
+            input(
+                json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "from": "caster", "to": "targets", "aggregate": "max"}})
+            ),
+            Ok(())
+        );
+        assert_eq!(input(json!({"type": "string", "x-sylvia-gm-role": "choice"})), Ok(()));
+        assert_eq!(input(json!({"type": "string", "x-sylvia-gm-role": "ruling"})), Ok(()));
+        for bad in [
+            json!({"type": "number", "x-sylvia-gm-fact": "distance"}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"from": "caster"}}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "aggregate": "sum"}}),
+            json!({"type": "number", "x-sylvia-gm-fact": {"fact": "distance", "unit": "ft"}}),
+        ] {
+            assert_eq!(input(bad), Err("input has an invalid x-sylvia-gm-fact".into()));
+        }
+        assert_eq!(
+            input(json!({"type": "string", "x-sylvia-gm-role": "guess"})),
+            Err("input has an invalid x-sylvia-gm-role (choice or ruling)".into())
+        );
+    }
 }

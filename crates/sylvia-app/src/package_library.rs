@@ -112,7 +112,31 @@ pub fn validate_admitted_package_runtimes(admitted: &AdmittedPackageArchive) -> 
         }
         let runtime_bytes = admitted.read_file(runtime_file)?;
         match validate_package_runtime(&manifest.package_id, &manifest.tools, &runtime_bytes) {
-            Ok(()) => {}
+            Ok(()) => {
+                // The package half of the action guarantees' build-time check (#291).
+                let problems = crate::action_guarantees::package_problems(
+                    &manifest.package_id,
+                    &manifest.tools,
+                    &runtime_bytes,
+                );
+                if !problems.is_empty() {
+                    let diagnostics = problems
+                        .into_iter()
+                        .map(|message| RulesetDiagnostic {
+                            code: "action_guarantees_invalid".into(),
+                            phase: "runtime".into(),
+                            message,
+                            file: Some(PACKAGE_RUNTIME_PATH.into()),
+                            package_id: Some(manifest.package_id.clone()),
+                            guidance: Some(
+                                "Annotate the public action inputs the action guarantees need.".into(),
+                            ),
+                            ..Default::default()
+                        })
+                        .collect();
+                    return Err(runtime_rejected(diagnostics));
+                }
+            }
             Err(PackageRuntimeFailure::Rejected(error)) => {
                 let diagnostics = if error.diagnostics.is_empty() {
                     vec![RulesetDiagnostic {

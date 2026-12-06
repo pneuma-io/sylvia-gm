@@ -383,10 +383,10 @@
      "confirmation": "permanently purge campaign-workshop"
     },
     "outcome": {
-     "error": "SchemaIdentityError",
-     "code": "schema_identity_mismatch",
-     "message": "Campaign purge left invalid foreign keys",
-     "supplemental_codes": []
+     "ok": {
+      "campaign_id": "campaign-workshop",
+      "resulting_revision": 2
+     }
     }
    },
    {

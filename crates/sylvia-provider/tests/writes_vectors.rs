@@ -12,7 +12,7 @@ use sylvia_provider::config::provider_settings::ConfigSources;
 use sylvia_provider::config::provider_writes::{
     clear_session_model_once_settings, refresh_subscription_reasoning, remove_provider_settings,
     save_provider_settings, set_chat_defaults_settings, set_default_model_settings,
-    set_session_model_once_settings, set_session_speed_settings, SaveProvider,
+    set_session_speed_settings, SaveProvider,
 };
 use sylvia_provider::config::{data_from_json, reply_json, ConfigFailure, Data};
 
@@ -114,13 +114,6 @@ fn run(op: &J, sources: ConfigSources<'_>, path: &Path, now: &str) -> Result<Dat
             &get("speed"),
         ),
         "speed" => set_session_speed_settings(sources, path, &get("session_id"), &get("speed")),
-        "once" => set_session_model_once_settings(
-            sources,
-            path,
-            &get("session_id"),
-            &get("provider_id"),
-            &get("model_id"),
-        ),
         "clear_once" => clear_session_model_once_settings(
             sources,
             path,

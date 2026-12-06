@@ -136,8 +136,9 @@ can't tell, together with a reason.
 
 ### 4.2 What the host does with a call
 
-Before execution, in `authority/actions.rs`, after `validate_parameters` and before
-`run_mechanic`:
+Before execution, in `authority/actions.rs`, before `validate_parameters` (so an omitted
+required fact is measured, not refused) and `run_mechanic`
+(`crate::action_guarantees::measure_facts`, PR 4):
 
 1. It collects the call's fact inputs and asks the measuring tool once for all of them.
 2. **The measured value wins.** If the GM also gave a value, Sylvia uses the measurement. The
@@ -150,6 +151,13 @@ Before execution, in `authority/actions.rs`, after `validate_parameters` and bef
 4. Fact inputs leave the model's `required` list. Their description gains one fixed sentence:
    "Sylvia measures this in a mapped scene; give it only in theatre of the mind." The tool list
    stays the same in every scene (no per-scene hiding, for the reasons in #117).
+
+**The measuring tool's contract (PR 4).** The host runs it once per call with one input,
+`requests`: a list of `{input, fact, from, to, aggregate}`, where `from` and `to` are the call's
+values for the named inputs. It answers by publishing `facts` (`publish: {fields: {facts: ...}}`,
+since spatial results are private otherwise): a list of `{input, value, reason}`, with `value`
+null and a `reason` when it can't tell. Its writes are thrown away. A measuring tool that fails
+leaves every fact unmeasured.
 
 ### 4.3 The rules for each kind of scene
 
@@ -481,9 +489,14 @@ the PR shows the vector diff for review, exactly as for sessions. That is PR 2b 
 "explicit adaptation required". That would leave every saved 0.4.1 campaign on 0.3.29 with all
 these bugs. The reviewed-compatible classes grow to cover what this design changes:
 
-- the new annotation keys (`x-sylvia-gm-fact`, `x-sylvia-gm-role`);
-- a fact input leaving `required`;
-- a bare object input gaining a schema.
+- the new annotation keys (`x-sylvia-gm-fact`, `x-sylvia-gm-role`), as model guidance;
+- an input leaving `required` (`relaxed_required_inputs`);
+- a new optional input (`added_optional_inputs`);
+- a bare object input, or a list of them, gaining a schema (`typed_object_inputs`).
+
+The preview's notice adds "Actions describe their inputs more fully, and some can be left for
+Sylvia to work out." (PR 4; `differences.md` row VP6, since Python reported these as
+incompatible.)
 
 Typing an object is a narrowing, but every value it now refuses was already failing at
 execution. New tools (Bardic Inspiration, the general release tool) are additions, which are

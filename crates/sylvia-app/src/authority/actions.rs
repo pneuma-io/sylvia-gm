@@ -488,6 +488,30 @@ fn execute_on(
     player_action_origin: Option<&JsonMap>,
 ) -> Result<Decided, ExecuteFailure> {
     let tool = admitted_tool(store, command, package, basis)?;
+    // The facts the Ruleset measures, filled before the inputs are checked (#291).
+    let (parameters, derived_facts) = {
+        let participants: JsonMap = basis
+            .participants
+            .iter()
+            .map(|participant| {
+                (participant.fields().participant_id.clone(), participant_context(participant))
+            })
+            .collect();
+        let measuring = MechanicContext {
+            campaign_id: command.campaign_id.clone(),
+            turn_id: command.turn_id.clone(),
+            action_id: command.action_id.clone(),
+            state: basis.state.clone(),
+            parameters: parameters.clone(),
+            participants,
+            choice_resolution: None,
+        };
+        match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
+            Ok(measured) => measured,
+            Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => return Err(error.into()),
+            Err(_) => (parameters, Vec::new()),
+        }
+    };
     sylvia_domain::schema_admission::validate_parameters(&parameters, &tool.input_schema)?;
     let participant_ids: Vec<&str> =
         basis.participants.iter().map(|participant| participant.fields().participant_id.as_str()).collect();
@@ -529,7 +553,10 @@ fn execute_on(
     });
     let outcome = run_mechanic(store, narration, command, package, &tool, &context);
     narration.with(|inner| inner.pending_tools.retain(|(known, _)| *known != key));
-    let (outcome, status) = outcome?;
+    let (mut outcome, status) = outcome?;
+    if !derived_facts.is_empty() && status == ActionStatus::Committed {
+        outcome.result.insert("derived_facts".into(), Json::Array(derived_facts));
+    }
     if let Some(choice) = &outcome.choice {
         let pending =
             store.reserve_mechanics_choice(&sylvia_store::mechanics_choices::ChoiceReservation {

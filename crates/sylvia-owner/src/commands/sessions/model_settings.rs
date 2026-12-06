@@ -8,8 +8,9 @@ use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::session::SessionRecordFields;
 use sylvia_provider::config::Data;
 
-/// `handle_switch_session_reasoning`: `_switch_session_reasoning(...)`. A saved (`current`) or
-/// next-reply (`once`) effort is validated at the same idle-session boundary as a model change.
+/// `handle_switch_session_reasoning`: `_switch_session_reasoning(...)`. The chat's saved effort
+/// (`current`, the only scope since #605), validated at the same idle-session boundary as a
+/// model change.
 pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let Some(effort) = params.get("effort") else {
         return Err(protocol("Reasoning selection requires effort"));
@@ -20,8 +21,8 @@ pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &Jso
         crate::commands::params::optional_text(params, "mode")?.unwrap_or_else(|| "current".to_owned());
     let choices = crate::commands::provider_config::model_choices(ctx).await?;
     campaign_loop(ctx)?.assert_idle(&session_id)?;
-    if mode != "current" && mode != "once" {
-        return Err(protocol("Reasoning scope must be current chat or next reply"));
+    if mode != "current" {
+        return Err(protocol("Reasoning scope must be current chat"));
     }
     let effort = match effort {
         Json::Null => None,
@@ -30,41 +31,31 @@ pub async fn handle_switch_session_reasoning(ctx: &DispatchContext, params: &Jso
     };
     let prior = session_fields(ctx, &session_id).await?;
     let pending_model = pending_once_model(ctx, &session_id)?;
-    let saved = if mode == "current" {
-        effort.clone().filter(|value| value != "mode_default")
-    } else {
-        prior.reasoning_effort.clone()
-    };
-    let once = if mode == "once" { effort.clone() } else { prior.reasoning_effort_once.clone() };
+    let saved = effort.clone().filter(|value| value != "mode_default");
     let mut updated = prior.clone();
     updated.reasoning_effort = saved.clone();
-    updated.reasoning_effort_once = once.clone();
-    if mode == "current" {
-        let model = crate::session_reasoning::selected_model_info(&updated, &choices)?;
-        sylvia_provider::reasoning::select_reasoning(
-            model.as_ref(),
-            updated.role.as_str(),
-            saved.as_deref().map(Some),
-            "mode_default",
-        )?;
-    }
+    let model = crate::session_reasoning::selected_model_info(&updated, &choices)?;
+    sylvia_provider::reasoning::select_reasoning(
+        model.as_ref(),
+        updated.role.as_str(),
+        saved.as_deref().map(Some),
+        "mode_default",
+    )?;
     let state = crate::session_reasoning::reasoning_state(&updated, &choices, once_pair(&pending_model))?;
-    // Clearing one stale preference must stay possible when both saved values became
-    // unsupported; a valid chat change may leave an older once choice for a separate reset.
+    // A next-reply effort a 0.4.1 profile left can make the next reply's state invalid; the
+    // chat's own valid choice is still saved, and that leftover applies once as before.
     let valid = state.get("valid") == Some(&Json::Bool(true));
-    let clearing =
-        (mode == "once" && effort.is_none()) || (mode == "current" && prior.reasoning_effort_once.is_some());
-    if !valid && !clearing {
+    if !valid && prior.reasoning_effort_once.is_none() {
         let message = selection_error(&state);
         return Err(CodedError::rejected(message));
     }
     let record = ctx
         .store
-        .update_agent_session_reasoning(&session_id, saved.as_deref(), once.as_deref())
+        .update_agent_session_reasoning(&session_id, saved.as_deref(), prior.reasoning_effort_once.as_deref())
         .await
         .map_err(crate::commands::params::store_error)?;
     let mut reply = JsonMap::new();
-    reply.insert("status".into(), if mode == "once" { "staged_once" } else { "switched" }.into());
+    reply.insert("status".into(), "switched".into());
     reply.insert("session".into(), crate::commands::builder::session_record_value(&record));
     reply.insert("reasoning_state".into(), Json::Object(state));
     Ok(Json::Object(reply))
@@ -200,8 +191,10 @@ pub(crate) async fn update_session_model(
         .map_err(crate::commands::params::store_error)
 }
 
-/// `_switch_session_model(...)`: one idle-session model switch for the chat (`current`), Settings
-/// too (`global`), or the next reply only (`once`).
+/// `_switch_session_model(...)`: one idle-session model switch for the chat (`current`), or
+/// Settings too (`global`). A next-reply model or effort a 0.4.1 profile left is cleared when it
+/// can't apply to the new model: the model, always, and the effort when the new model can't use
+/// it.
 pub(super) async fn switch_session_model(
     ctx: &DispatchContext,
     session_id: &str,
@@ -226,33 +219,22 @@ pub(super) async fn switch_session_model(
     let mut destination = prior.clone();
     destination.provider_id = chosen_provider.clone();
     destination.model_id = chosen_model.clone();
-    crate::session_reasoning::validate_model_preferences(&destination, choices, mode == "once")?;
+    crate::session_reasoning::validate_model_preferences(&destination, choices)?;
     let session_key = Data::Str(session_id.to_owned());
     let (provider_data, model_data) = (Data::Str(chosen_provider.clone()), Data::Str(chosen_model.clone()));
-    if mode == "once" {
-        crate::commands::provider_config::with_sources(|sources| {
-            sylvia_provider::config::provider_writes::set_session_model_once_settings(
-                sources,
-                &path,
-                &session_key,
-                &provider_data,
-                &model_data,
-            )
-        })?;
-        let context =
-            ctx.store.session_context(session_id).await.map_err(crate::commands::params::store_error)?;
-        let mut reply = JsonMap::new();
-        reply.insert("status".into(), "staged_once".into());
-        reply.insert("session".into(), crate::commands::builder::session_record_value(&context.session));
-        reply.insert("once".into(), selection.clone());
-        return Ok(Json::Object(reply));
-    }
     if mode != "current" && mode != "global" {
         return Err(protocol("Model switch mode is unsupported"));
     }
-    let updated = update_session_model(ctx, session_id, &chosen_provider, &chosen_model).await?;
+    let mut updated = update_session_model(ctx, session_id, &chosen_provider, &chosen_model).await?;
     let updated_fields = updated.fields().clone();
     release_previous_model_threads(&prior, &updated_fields, choices)?;
+    if !crate::session_reasoning::leftover_effort_applies(&updated_fields, choices)? {
+        updated = ctx
+            .store
+            .update_agent_session_reasoning(session_id, updated_fields.reasoning_effort.as_deref(), None)
+            .await
+            .map_err(crate::commands::params::store_error)?;
+    }
     if mode == "global" {
         let saved = crate::commands::provider_config::with_sources(|sources| {
             sylvia_provider::config::provider_writes::set_default_model_settings(
@@ -307,7 +289,6 @@ pub(super) async fn switch_session_model(
     let mut reply = JsonMap::new();
     reply.insert("status".into(), if mode == "global" { "switched_global" } else { "switched" }.into());
     reply.insert("session".into(), crate::commands::builder::session_record_value(&updated));
-    reply.insert("once".into(), Json::Null);
     reply.insert("default_model".into(), settings.get("default_model").cloned().unwrap_or(Json::Null));
     reply.insert("speed_state".into(), Json::Object(speed));
     reply.insert("speed_cleared".into(), speed_cleared.into());
@@ -326,7 +307,7 @@ pub async fn handle_switch_session_model(ctx: &DispatchContext, params: &JsonMap
     switch_session_model(ctx, &session_id, &provider_id, &model_id, &mode, &choices).await
 }
 
-/// `_model_slash_command(user_text)`: the bounded `/model [reference] [--once|--global]`
+/// `_model_slash_command(user_text)`: the bounded `/model [reference] [--global]`
 /// command, as `(reference, mode)`, or `None` when the text is not one.
 pub fn model_slash_command(user_text: &str) -> Result<Option<(Option<String>, &'static str)>, Failure> {
     // `str.split()`: runs of Python whitespace, no empty parts.
@@ -344,7 +325,6 @@ pub fn model_slash_command(user_text: &str) -> Result<Option<(Option<String>, &'
     }
     let mode = match flags.first() {
         None => "current",
-        Some(&"--once") => "once",
         Some(&"--global") => "global",
         Some(_) => return Err(Failure::protocol("Model command mode is unsupported")),
     };

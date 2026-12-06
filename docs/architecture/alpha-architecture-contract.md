@@ -1292,9 +1292,9 @@ envelopes remain excluded from campaign data, logs, Audit, exports and backups. 
 selected implementation brief and its Windows verification; implementation is not claimed here.
 
 The owner keeps one default model for newly created sessions. A session's current provider/model is
-durable session metadata. An owner-private `--once` selection is consumed by exactly the next
-provider turn even on failure or interruption without changing that durable current model;
-`--global` changes both the idle session and the default. All switch scopes preserve conversation
+durable session metadata. There is no next-reply-only selection (#605): a next-reply model or
+effort that a 0.4.1 profile saved applies to the next provider turn and is cleared when that turn
+starts. `--global` changes both the idle session and the default. All switch scopes preserve conversation
 history and reject while provider work is pending or active. Provider-specific transports,
 including supported Responses models, remain explicit rather than being coerced to Chat
 Completions.

@@ -1,5 +1,5 @@
 //! The ChatGPT account (`chatgpt_account`, `config::chatgpt_settings`) and Python's
-//! `datetime.fromisoformat` (`pydatetime`) against the frozen Python
+//! catalog timestamps (`timestamp`) against the frozen Python
 //! (`vectors/generate_chatgpt_vectors.py`).
 //!
 //! This test runs without libtest's harness because it is also the stand-in Codex app-server:
@@ -22,7 +22,7 @@ use sylvia_provider::config::env::Environment;
 use sylvia_provider::config::protection::{self, Seal};
 use sylvia_provider::config::provider_settings::ConfigSources;
 use sylvia_provider::config::ConfigFailure;
-use sylvia_provider::pydatetime;
+use sylvia_provider::timestamp;
 
 fn vectors() -> Value {
     serde_json::from_str(include_str!("vectors/chatgpt_vectors.json")).expect("chatgpt vectors")
@@ -119,33 +119,68 @@ fn codex_error(error: &CodexError) -> Value {
 static CHANGES: AtomicUsize = AtomicUsize::new(0);
 
 fn now_micros(now: &str) -> i128 {
-    pydatetime::fromisoformat(now).unwrap().utc_micros().unwrap()
+    timestamp::parse(now).unwrap().utc_micros()
 }
 
 // ── Cases ────────────────────────────────────────────────────────────────────────────────
 
+/// Catalog timestamps (#629): every one Python read with an offset and that is RFC 3339 reads to
+/// the same stored text; nothing Python refused, or read without an offset, is read; the other
+/// forms Python's `fromisoformat` took (differences row T6) are listed.
 fn fromisoformat() {
     let mut mismatches = Vec::new();
+    let mut refused = Vec::new();
     for case in vectors()["isoformat"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
-        let ours = pydatetime::fromisoformat(text);
-        let same = match (&ours, case["parsed"].as_str()) {
-            (None, None) => true,
-            (Some(parsed), Some(theirs)) => {
-                parsed.isoformat() == theirs && parsed.offset == case["offset_micros"].as_i64()
-            }
-            _ => false,
-        };
-        if !same {
-            mismatches.push(format!(
+        let ours = timestamp::parse(text);
+        let python = case["parsed"].as_str().filter(|_| case["offset_micros"].is_i64());
+        match (&ours, python) {
+            (None, None) => {}
+            (Some(parsed), Some(theirs)) if parsed.stored_text() == theirs => {}
+            (None, Some(_)) => refused.push(text.to_owned()),
+            _ => mismatches.push(format!(
                 "{text:?}: Rust {:?}, Python {}",
-                ours.map(|p| p.isoformat()),
+                ours.map(|p| p.stored_text()),
                 case["parsed"]
-            ));
+            )),
         }
     }
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    println!("forms Python read and RFC 3339 does not: {refused:?}");
+    assert_eq!(refused, REFUSED_FORMS, "update row T6 with the forms no longer read");
 }
+
+/// Timestamps with an offset that Python's `fromisoformat` read and that are not RFC 3339
+/// (differences row T6): a comma fraction, basic and week-date forms, offsets without a colon
+/// or with seconds, a time without seconds, another separator.
+const REFUSED_FORMS: &[&str] = &[
+    "2026-11-23T09:30:00,5+01:00",
+    "20261123T093000Z",
+    "2026-W48-1T09:00Z",
+    "2026W481T09:00Z",
+    "2026-11-23T09:30:00+0130",
+    "2026-11-23T09:30:00+01:30:15.5",
+    "2026-11-23T09:30:00-01:30:15.5",
+    "2026-11-23x09:30Z",
+    "2026-11-23T0930Z",
+    "2026-11-23T09:30:00.123+01",
+    "2026-11-23T09:30:00.Z",
+    "2026-11-23T09:30+23:59:59.999999",
+    "2026-11-23T09:30-23:59",
+    "2024-02-29T00:00Z",
+    "0001-01-01T00:00Z",
+    "2026-11-23T093000.5Z",
+    "2026-11-23T09.5Z",
+    "2026-11-23T09:30.5Z",
+    "2026-11-23T09:30Z\0x",
+    "2026-11-23T09-05",
+    "2026-11-23T09+05",
+    "2026-11-23😀09:30Z",
+    "2026-11-23T00:00Z",
+    "2026-11-23T00:59Z",
+    "2026-11-23T23:00Z",
+    "2026-11-23T23:59Z",
+];
 
 fn facts(now: i128) {
     for case in vectors()["facts"].as_array().unwrap() {
@@ -167,9 +202,21 @@ fn facts(now: i128) {
             case["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();
         let found = subscription_model_facts(&home, &ids, now);
         let ours: JsonMap = found.into_iter().map(|(key, value)| (key, Json::Object(value))).collect();
+        // Differences row T6 (#629): a catalog whose `fetched_at` is not RFC 3339 is not read, so
+        // its runtime context facts are not there (Python read a week date, `2026-W48-1T09:30Z`).
+        let mut expected = case["facts"].clone();
+        let fetched = content.as_str().and_then(|text| serde_json::from_str::<Value>(text).ok());
+        let fetched = fetched.as_ref().and_then(|catalog| catalog["fetched_at"].as_str().map(str::to_owned));
+        if fetched.is_some_and(|fetched| timestamp::parse(&fetched).is_none()) {
+            for facts in expected.as_object_mut().into_iter().flat_map(|map| map.values_mut()) {
+                if let Some(facts) = facts.as_object_mut() {
+                    facts.retain(|key, _| !key.starts_with("runtime_context_"));
+                }
+            }
+        }
         assert_eq!(
             pyjson::dumps(&Json::Object(ours), Dump::DEFAULT),
-            pyjson::dumps(&case["facts"], Dump::DEFAULT),
+            pyjson::dumps(&expected, Dump::DEFAULT),
             "facts {name}"
         );
         let _ = std::fs::remove_dir_all(&home);

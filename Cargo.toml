@@ -119,6 +119,9 @@ unicode-normalization = "=0.1.22"
 # for every URL check and request URL in place of the ports of Python's `urllib.parse` and
 # httpx's URL type.
 url = "2.5"
+# Timestamps other programs write (the Codex runtime's model catalog), RFC 3339 (#629). Already
+# in the shipped graph through reqwest's cookie store; only its parser and formatter are added.
+time = { version = "0.3.55", default-features = false, features = ["std", "parsing", "formatting"] }
 # Owner (lane 5), Windows only: the numeric OS version local diagnostics records
 # (`sys.getwindowsversion()`), and file identity and link counts for the desktop update's
 # folder checks (`os.stat` st_dev, st_ino and st_nlink), without unsafe code in the owner.

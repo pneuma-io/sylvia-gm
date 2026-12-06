@@ -14,8 +14,8 @@ the whole flow).
 | Windows build | `cargo xtask build-release windows --output <folder> --forbidden-name-file F --dictation-model M` | Windows 11 x64 with the MSVC Build Tools and 7-Zip |
 | Linux build | `cargo xtask build-release linux --output <folder> --forbidden-name-file F` | Ubuntu 22.04 x86_64 |
 | Artifact checks | `cargo xtask check-release windows|linux <folder> [--forbidden-name-file F] [--dictation-model M]` | the build runs them; repeat them on copies |
-| GitHub release folder | `cargo xtask public-release stage|sign|sums|verify ...`, `cargo xtask check-release public <folder>` | the release commit, checked out clean; `sign` by the key's owner ([The update signing key](../operations/update-signing-key.md)) |
-| Update signing key | `cargo xtask update-key generate --out FILE` (once), `update-key show --key FILE` | the key's owner, outside the checkout |
+| GitHub release folder | `cargo xtask public-release stage|sign|sums|verify ...`, `cargo xtask check-release public <folder>` | the release commit, checked out clean; `sign` on the key owner's PC, the passphrase from the T3 secret prompt ([The update signing key](../operations/update-signing-key.md)) |
+| Update signing key | `cargo xtask update-key generate --out FILE --passphrase-file FILE` (once), `update-key show --key FILE` | the key owner's PC, outside the checkout |
 
 `--forbidden-name-file` is the external list of private names (kept outside the repository).
 A build refuses to start without it; the checks skip that one check without it and say so.

@@ -18,7 +18,6 @@
 //! - [`hooks`] holds `provider/_hooks.py`'s context and manager.
 //! - [`request_url`] reads the URLs requests go to, and [`endpoints`] holds every URL check
 //!   (sign-in links, endpoint facts, loopback presets, saved base URLs, OpenCode, audit).
-//! - [`pyfmt`] holds Python's `:g` number formatting.
 //! - [`catalog`] holds `provider/_models.py` and `provider/_output_policy.py`.
 //! - [`reasoning`] and [`speed`] hold `provider/_reasoning.py` and `provider/_speed.py`.
 //! - [`admin_audit`] holds `provider/_admin_audit.py` (Admin Full Audit).
@@ -62,8 +61,6 @@ pub mod net;
 pub mod openai_compat;
 pub mod provider;
 pub mod proxy;
-pub mod pydatetime;
-pub mod pyfmt;
 pub mod pyobj;
 pub mod reasoning;
 pub mod registry;
@@ -81,6 +78,7 @@ mod sdk_models;
 pub mod speed;
 pub mod sse;
 pub mod stream_health;
+pub mod timestamp;
 pub mod tls;
 pub mod token_estimate;
 pub mod tool_delta;
