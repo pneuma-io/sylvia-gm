@@ -838,9 +838,10 @@ pub(crate) fn activation_result_from_row(row: &Named<'_>) -> StoreResult<Activat
     })
 }
 
-/// `sqlite_packages.reclaim`: delete every package blob no root holds. Roots are the campaign
-/// lock memberships, validated or activated candidates, read leases and recovery roots; the
-/// counts of each root kind are returned in lane 1's `ReclamationResult`.
+/// `sqlite_packages.reclaim`: delete every package blob no root holds, with the manifests of the
+/// packages that named one (differences.md row 62). Roots are the campaign lock memberships,
+/// validated or activated candidates, read leases and recovery roots; the counts of each root
+/// kind are returned in lane 1's `ReclamationResult`.
 pub(crate) fn reclaim(
     connection: &Connection,
 ) -> StoreResult<sylvia_domain::package_library::ReclamationResult> {
@@ -887,6 +888,36 @@ pub(crate) fn reclaim(
         .map(|row| row[0].clone())
         .filter(|blob| !rooted_blobs.contains(blob))
         .collect();
+    // A package whose files lose a blob goes with it (#380), as does any package that depends on
+    // one: deleting its manifest takes its file, tool and declaration rows by cascade, so none
+    // still names a deleted blob. Such packages are unrooted, since a root's closure roots every
+    // file of every package in it. The `packages` row stays, as for packages without a manifest,
+    // so the same package can be installed or recovered again.
+    let mut reclaimed: BTreeSet<Vec<String>> = BTreeSet::new();
+    for blob in &deletable {
+        reclaimed.extend(text_rows(
+            "SELECT package_id, version, content_sha256 FROM package_manifest_files WHERE blob_sha256 = ?",
+            &[blob],
+        )?);
+    }
+    let mut unvisited: Vec<Vec<String>> = reclaimed.iter().cloned().collect();
+    while let Some(identity) = unvisited.pop() {
+        for dependent in text_rows(
+            "SELECT package_id, version, content_sha256 FROM package_exact_dependencies \
+             WHERE dependency_id = ? AND dependency_version = ? AND dependency_content_sha256 = ?",
+            &[&identity[0], &identity[1], &identity[2]],
+        )? {
+            if reclaimed.insert(dependent.clone()) {
+                unvisited.push(dependent);
+            }
+        }
+    }
+    for identity in &reclaimed {
+        connection.execute(
+            "DELETE FROM package_manifests WHERE package_id = ? AND version = ? AND content_sha256 = ?",
+            [&identity[0], &identity[1], &identity[2]],
+        )?;
+    }
     for blob in &deletable {
         connection.execute("DELETE FROM package_blobs WHERE blob_sha256 = ?", [blob])?;
     }
