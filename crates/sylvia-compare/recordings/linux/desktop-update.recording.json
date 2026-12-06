@@ -1,5 +1,8 @@
 {
  "session": "desktop-update",
+ "env": {
+  "SYLVIA_GM_SESSION_UPDATES": "no-releases"
+ },
  "ready": {
   "ok": true,
   "type": "ready",
@@ -17,7 +20,7 @@
      "code": "invalid_update_request",
      "message": "This desktop update request is unsupported.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -39,7 +42,7 @@
      "code": "invalid_update_request",
      "message": "This desktop update request is unsupported.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -61,7 +64,7 @@
      "code": "command_rejected",
      "message": "Unsupported owner method: desktop_update_apply",
      "diagnostics": [],
-     "diagnostic_id": "4db7dcdc58f6447888b9385b1f5f7826"
+     "diagnostic_id": "f6c37c1b366640109ec11399da0e00b6"
     }
    }
   },
@@ -82,7 +85,7 @@
      "code": "invalid_update_request",
      "message": "This desktop update request is unsupported.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -104,7 +107,7 @@
      "code": "invalid_operation",
      "message": "The update operation is no longer available.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -121,7 +124,7 @@
      "code": "wrong_component_version",
      "message": "The desktop and owner update context is inconsistent.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -142,7 +145,7 @@
      "code": "wrong_component_version",
      "message": "The desktop and owner update context is inconsistent.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -163,7 +166,7 @@
      "code": "wrong_component_version",
      "message": "The desktop and owner update context is inconsistent.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -184,7 +187,7 @@
      "code": "wrong_component_version",
      "message": "The desktop and owner update context is inconsistent.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -205,7 +208,7 @@
      "code": "wrong_component_version",
      "message": "The desktop and owner update context is inconsistent.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -227,7 +230,7 @@
      "code": "wrong_component_version",
      "message": "The desktop and owner update context is inconsistent.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
@@ -257,15 +260,18 @@
      "downloaded": false,
      "can_apply": false,
      "source": "Official pneuma-io/sylvia-gm GitHub releases",
-     "phase": "unavailable",
-     "busy": false,
-     "error_code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating."
+     "phase": "recovering",
+     "busy": true,
+     "error_code": null,
+     "message": "Reading previous update status. Check for releases when this finishes."
     }
    }
   },
   {
-   "id": "s12",
+   "sleep_s": 1
+  },
+  {
+   "id": "s13",
    "method": "desktop_update_state",
    "params": {
     "host": {
@@ -275,18 +281,18 @@
     }
    },
    "reply": {
-    "id": "s12",
+    "id": "s13",
     "ok": false,
     "error": {
      "code": "changed_update_context",
      "message": "Restart this copy before using its updater.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
   {
-   "id": "s13",
+   "id": "s14",
    "method": "desktop_update_check",
    "params": {
     "host": {
@@ -296,85 +302,71 @@
     }
    },
    "reply": {
-    "id": "s13",
-    "ok": false,
-    "error": {
-     "code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating.",
-     "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
-    }
-   }
-  },
-  {
-   "id": "s14",
-   "method": "desktop_update_download",
-   "params": {
-    "host": {
-     "version": "0.4.1",
-     "target": "windows-x86_64",
-     "distribution": "installed"
-    },
-    "operation_id": "0123456789abcdef0123456789abcdef"
-   },
-   "reply": {
     "id": "s14",
-    "ok": false,
-    "error": {
-     "code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating.",
-     "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+    "ok": true,
+    "result": {
+     "phase": "checking",
+     "operation_id": "3067a4b4d8d74531aacadc89b5f2f9d2",
+     "current_version": "0.4.1",
+     "channel": "alpha",
+     "target": "windows-x86_64",
+     "distribution": "installed",
+     "source": "Official pneuma-io/sylvia-gm GitHub releases",
+     "version": null,
+     "notes": "",
+     "received": 0,
+     "total": null,
+     "downloaded": false,
+     "transfer_kind": "update",
+     "prepared_attempt": null,
+     "busy": true,
+     "error_code": null,
+     "message": null,
+     "can_apply": false
     }
    }
   },
   {
-   "id": "s15",
-   "method": "desktop_update_cancel",
-   "params": {
-    "host": {
-     "version": "0.4.1",
-     "target": "windows-x86_64",
-     "distribution": "installed"
-    },
-    "operation_id": "0123456789abcdef0123456789abcdef"
-   },
-   "reply": {
-    "id": "s15",
-    "ok": false,
-    "error": {
-     "code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating.",
-     "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
-    }
-   }
+   "sleep_s": 1
   },
   {
    "id": "s16",
-   "method": "desktop_update_defer",
+   "method": "desktop_update_state",
    "params": {
     "host": {
      "version": "0.4.1",
      "target": "windows-x86_64",
      "distribution": "installed"
-    },
-    "operation_id": "0123456789abcdef0123456789abcdef"
+    }
    },
    "reply": {
     "id": "s16",
-    "ok": false,
-    "error": {
-     "code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating.",
-     "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+    "ok": true,
+    "result": {
+     "phase": "current",
+     "operation_id": "3067a4b4d8d74531aacadc89b5f2f9d2",
+     "current_version": "0.4.1",
+     "channel": "alpha",
+     "target": "windows-x86_64",
+     "distribution": "installed",
+     "source": "Official pneuma-io/sylvia-gm GitHub releases",
+     "version": null,
+     "notes": "",
+     "received": 0,
+     "total": null,
+     "downloaded": false,
+     "transfer_kind": "update",
+     "prepared_attempt": null,
+     "busy": false,
+     "error_code": null,
+     "message": null,
+     "can_apply": false
     }
    }
   },
   {
    "id": "s17",
-   "method": "desktop_update_prepare",
+   "method": "desktop_update_download",
    "params": {
     "host": {
      "version": "0.4.1",
@@ -387,16 +379,16 @@
     "id": "s17",
     "ok": false,
     "error": {
-     "code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating.",
+     "code": "stale_operation",
+     "message": "This update is no longer selected.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
   {
    "id": "s18",
-   "method": "desktop_update_handoff",
+   "method": "desktop_update_cancel",
    "params": {
     "host": {
      "version": "0.4.1",
@@ -409,15 +401,81 @@
     "id": "s18",
     "ok": false,
     "error": {
-     "code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating.",
+     "code": "stale_operation",
+     "message": "This update is no longer selected.",
      "diagnostics": [],
-     "diagnostic_id": "35b914388feb4a60b390cd13987eb79c"
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
     }
    }
   },
   {
    "id": "s19",
+   "method": "desktop_update_defer",
+   "params": {
+    "host": {
+     "version": "0.4.1",
+     "target": "windows-x86_64",
+     "distribution": "installed"
+    },
+    "operation_id": "0123456789abcdef0123456789abcdef"
+   },
+   "reply": {
+    "id": "s19",
+    "ok": false,
+    "error": {
+     "code": "stale_operation",
+     "message": "This update is no longer selected.",
+     "diagnostics": [],
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
+    }
+   }
+  },
+  {
+   "id": "s20",
+   "method": "desktop_update_prepare",
+   "params": {
+    "host": {
+     "version": "0.4.1",
+     "target": "windows-x86_64",
+     "distribution": "installed"
+    },
+    "operation_id": "0123456789abcdef0123456789abcdef"
+   },
+   "reply": {
+    "id": "s20",
+    "ok": false,
+    "error": {
+     "code": "unsupported_launch_context",
+     "message": "This launch cannot prepare an application update.",
+     "diagnostics": [],
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
+    }
+   }
+  },
+  {
+   "id": "s21",
+   "method": "desktop_update_handoff",
+   "params": {
+    "host": {
+     "version": "0.4.1",
+     "target": "windows-x86_64",
+     "distribution": "installed"
+    },
+    "operation_id": "0123456789abcdef0123456789abcdef"
+   },
+   "reply": {
+    "id": "s21",
+    "ok": false,
+    "error": {
+     "code": "update_busy",
+     "message": "A matching prepared owner reservation is required.",
+     "diagnostics": [],
+     "diagnostic_id": "55a264e107774b8bbf6b93ce89e49515"
+    }
+   }
+  },
+  {
+   "id": "s22",
    "method": "desktop_update_confirm_startup",
    "params": {
     "host": {
@@ -427,22 +485,22 @@
     }
    },
    "reply": {
-    "id": "s19",
+    "id": "s22",
     "ok": false,
     "error": {
      "code": "command_rejected",
      "message": "No update startup is awaiting confirmation",
      "diagnostics": [],
-     "diagnostic_id": "4db7dcdc58f6447888b9385b1f5f7826"
+     "diagnostic_id": "f6c37c1b366640109ec11399da0e00b6"
     }
    }
   },
   {
-   "id": "s20",
+   "id": "s23",
    "method": "desktop_update_reserve",
    "params": {},
    "reply": {
-    "id": "s20",
+    "id": "s23",
     "ok": false,
     "error": {
      "code": "command_rejected",
@@ -451,13 +509,13 @@
    }
   },
   {
-   "id": "s21",
+   "id": "s24",
    "method": "desktop_update_reserve",
    "params": {
     "operation_id": "not-an-operation"
    },
    "reply": {
-    "id": "s21",
+    "id": "s24",
     "ok": false,
     "error": {
      "code": "invalid_operation",
@@ -466,71 +524,71 @@
    }
   },
   {
-   "id": "s22",
+   "id": "s25",
    "method": "desktop_update_abort",
    "params": {
     "operation_id": "0123456789abcdef0123456789abcdef"
    },
    "reply": {
-    "id": "s22",
-    "ok": false,
-    "error": {
-     "code": "stale_update_operation",
-     "message": "This update reservation is stale"
-    }
-   }
-  },
-  {
-   "id": "s23",
-   "method": "desktop_update_shutdown",
-   "params": {
-    "operation_id": "0123456789abcdef0123456789abcdef"
-   },
-   "reply": {
-    "id": "s23",
-    "ok": false,
-    "error": {
-     "code": "stale_update_operation",
-     "message": "This update reservation is stale"
-    }
-   }
-  },
-  {
-   "id": "s24",
-   "method": "desktop_update_reserve",
-   "params": {
-    "operation_id": "0123456789abcdef0123456789abcdef"
-   },
-   "reply": {
-    "id": "s24",
-    "ok": true,
-    "result": {
-     "status": "reserved"
-    }
-   }
-  },
-  {
-   "id": "s25",
-   "method": "desktop_update_reserve",
-   "params": {
-    "operation_id": "0123456789abcdef0123456789abcdef"
-   },
-   "reply": {
     "id": "s25",
-    "ok": true,
-    "result": {
-     "status": "reserved"
+    "ok": false,
+    "error": {
+     "code": "stale_update_operation",
+     "message": "This update reservation is stale"
     }
    }
   },
   {
    "id": "s26",
+   "method": "desktop_update_shutdown",
+   "params": {
+    "operation_id": "0123456789abcdef0123456789abcdef"
+   },
+   "reply": {
+    "id": "s26",
+    "ok": false,
+    "error": {
+     "code": "stale_update_operation",
+     "message": "This update reservation is stale"
+    }
+   }
+  },
+  {
+   "id": "s27",
+   "method": "desktop_update_reserve",
+   "params": {
+    "operation_id": "0123456789abcdef0123456789abcdef"
+   },
+   "reply": {
+    "id": "s27",
+    "ok": true,
+    "result": {
+     "status": "reserved"
+    }
+   }
+  },
+  {
+   "id": "s28",
+   "method": "desktop_update_reserve",
+   "params": {
+    "operation_id": "0123456789abcdef0123456789abcdef"
+   },
+   "reply": {
+    "id": "s28",
+    "ok": true,
+    "result": {
+     "status": "reserved"
+    }
+   }
+  },
+  {
+   "id": "s29",
    "method": "desktop_update_reserve",
    "params": {
     "operation_id": "fedcba9876543210fedcba9876543210"
    },
    "reply": {
-    "id": "s26",
+    "id": "s29",
     "ok": false,
     "error": {
      "code": "update_in_progress",
@@ -539,11 +597,11 @@
    }
   },
   {
-   "id": "s27",
+   "id": "s30",
    "method": "handshake_status",
    "params": {},
    "reply": {
-    "id": "s27",
+    "id": "s30",
     "ok": false,
     "error": {
      "code": "update_in_progress",
@@ -552,21 +610,21 @@
    }
   },
   {
-   "id": "s28",
+   "id": "s31",
    "method": "campaign_index",
    "params": {},
    "reply": {
-    "id": "s28",
+    "id": "s31",
     "ok": true,
     "result": []
    }
   },
   {
-   "id": "s29",
+   "id": "s32",
    "method": "load_desktop_drafts",
    "params": {},
    "reply": {
-    "id": "s29",
+    "id": "s32",
     "ok": true,
     "result": {
      "format_version": 1,
@@ -575,7 +633,7 @@
    }
   },
   {
-   "id": "s30",
+   "id": "s33",
    "method": "desktop_update_state",
    "params": {
     "host": {
@@ -585,51 +643,53 @@
     }
    },
    "reply": {
-    "id": "s30",
+    "id": "s33",
     "ok": true,
     "result": {
-     "operation_id": null,
+     "phase": "current",
+     "operation_id": "3067a4b4d8d74531aacadc89b5f2f9d2",
      "current_version": "0.4.1",
-     "version": null,
      "channel": "alpha",
      "target": "windows-x86_64",
      "distribution": "installed",
+     "source": "Official pneuma-io/sylvia-gm GitHub releases",
+     "version": null,
      "notes": "",
      "received": 0,
      "total": null,
      "downloaded": false,
-     "can_apply": false,
-     "source": "Official pneuma-io/sylvia-gm GitHub releases",
-     "phase": "unavailable",
+     "transfer_kind": "update",
+     "prepared_attempt": null,
      "busy": false,
-     "error_code": "trust_not_configured",
-     "message": "This build has no trusted update key. Install an approved updater-capable bootstrap before updating."
+     "error_code": null,
+     "message": null,
+     "can_apply": false
     }
    }
   },
   {
-   "id": "s31",
+   "id": "s34",
    "method": "desktop_update_shutdown",
    "params": {
     "operation_id": "0123456789abcdef0123456789abcdef"
    },
    "reply": {
-    "id": "s31",
+    "id": "s34",
     "ok": false,
     "error": {
-     "code": "invalid_phase",
-     "message": "The update is not prepared for shutdown."
+     "code": "update_busy",
+     "message": "A matching prepared owner reservation is required."
     }
    }
   },
   {
-   "id": "s32",
+   "id": "s35",
    "method": "desktop_update_abort",
    "params": {
     "operation_id": "fedcba9876543210fedcba9876543210"
    },
    "reply": {
-    "id": "s32",
+    "id": "s35",
     "ok": false,
     "error": {
      "code": "stale_update_operation",
@@ -638,13 +698,13 @@
    }
   },
   {
-   "id": "s33",
+   "id": "s36",
    "method": "desktop_update_abort",
    "params": {
     "operation_id": "0123456789abcdef0123456789abcdef"
    },
    "reply": {
-    "id": "s33",
+    "id": "s36",
     "ok": true,
     "result": {
      "status": "aborted"
@@ -652,11 +712,11 @@
    }
   },
   {
-   "id": "s34",
+   "id": "s37",
    "method": "handshake_status",
    "params": {},
    "reply": {
-    "id": "s34",
+    "id": "s37",
     "ok": true,
     "result": {
      "verified": true,
@@ -666,11 +726,11 @@
    }
   },
   {
-   "id": "s35",
+   "id": "s38",
    "method": "shutdown",
    "params": {},
    "reply": {
-    "id": "s35",
+    "id": "s38",
     "ok": true,
     "result": {
      "status": "closed"
@@ -747,13 +807,13 @@
    }
   },
   {
-   "id": "s42",
+   "id": "s45",
    "method": "desktop_update_reserve",
    "params": {
     "operation_id": "0123456789abcdef0123456789abcdef"
    },
    "reply": {
-    "id": "s42",
+    "id": "s45",
     "ok": true,
     "result": {
      "status": "reserved"
@@ -761,13 +821,13 @@
    }
   },
   {
-   "id": "s43",
+   "id": "s46",
    "method": "desktop_update_shutdown",
    "params": {
     "operation_id": "0123456789abcdef0123456789abcdef"
    },
    "reply": {
-    "id": "s43",
+    "id": "s46",
     "ok": true,
     "result": {
      "status": "closed"
@@ -2518,10 +2578,178 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "f91f80b739264d1b80d2f8a0ef1dc4fd",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336584.4442716,
-     "last_seen": 1795336584.4442716,
+     "id": "f795fea684554db3a04385c9d142e42c",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558417.2961755,
+     "last_seen": 1796558417.2961755,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 111.7,
+     "id": "e43f5cc5ed344f28a5e3561b07f9d297",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558417.2963161,
+     "last_seen": 1796558417.2963161,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 20.6,
+     "id": "15bad05fe0034fa0bfb6fabfd28a7f3c",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558417.3169785,
+     "last_seen": 1796558417.3169785,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1217.1,
+     "id": "d2f45ea1aaa04f5ba28240d6e288f88d",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.5341501,
+     "last_seen": 1796558418.5341501,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_srd_validation_pinned",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.3,
+     "id": "e7307a73defb4855b8a306c68b23c1ea",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.5342236,
+     "last_seen": 1796558418.5342236,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 89.4,
+     "id": "470ce510f8c34e129584a4a21db9485d",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6236594,
+     "last_seen": 1796558418.6236594,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.3,
+     "id": "2fea28b7035845d6a936e08104b48426",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6250398,
+     "last_seen": 1796558418.6250398,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.0,
+     "id": "a1ae31ca62fa456188096893283dfbc5",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6260948,
+     "last_seen": 1796558418.6260948,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1442.9,
+     "id": "7d324033fc9f432badb4d524b51069b2",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6261454,
+     "last_seen": 1796558418.6261454,
      "count": 1
     },
     {
@@ -2538,12 +2766,12 @@
      "severity": "error",
      "error_code": "other_rejection",
      "error_type": "OtherError",
-     "duration_ms": 0.1,
-     "id": "35b914388feb4a60b390cd13987eb79c",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336605.0516348,
-     "last_seen": 1795336605.0524435,
-     "count": 17
+     "duration_ms": 0.0,
+     "id": "55a264e107774b8bbf6b93ce89e49515",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6264036,
+     "last_seen": 1796558420.6301525,
+     "count": 16
     },
     {
      "format": 1,
@@ -2559,11 +2787,11 @@
      "severity": "error",
      "error_code": "command_rejected",
      "error_type": "OwnerProtocolError",
-     "duration_ms": 0.0,
-     "id": "4db7dcdc58f6447888b9385b1f5f7826",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336605.0518572,
-     "last_seen": 1795336605.0524652,
+     "duration_ms": 0.1,
+     "id": "f6c37c1b366640109ec11399da0e00b6",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6266894,
+     "last_seen": 1796558420.630191,
      "count": 2
     },
     {
@@ -2580,12 +2808,12 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.2,
-     "id": "712ac409f900428aaa7a17f9518c3419",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336605.0522318,
-     "last_seen": 1795336605.0656219,
-     "count": 3
+     "duration_ms": 1.5,
+     "id": "abf5182c75e445a7a47258efaea23905",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558418.6272385,
+     "last_seen": 1796558420.6322026,
+     "count": 5
     },
     {
      "format": 1,
@@ -2601,11 +2829,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 11.4,
-     "id": "ba5b7095f2444d4fab7ed49c8c6b29b0",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336605.0640216,
-     "last_seen": 1795336605.0640216,
+     "duration_ms": 1.5,
+     "id": "7f277a7cfeef4b62b9b90a92de3cdfaf",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558420.6320019,
+     "last_seen": 1796558420.6320019,
      "count": 1
     },
     {
@@ -2623,10 +2851,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "f2687bed98fd4f38af2fc76367b4b601",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336605.0658321,
-     "last_seen": 1795336605.0658321,
+     "id": "2cbd550427c54b09991218d8bf480d03",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558420.6324148,
+     "last_seen": 1796558420.6324148,
      "count": 1
     },
     {
@@ -2644,10 +2872,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "f37dfc6464b04cd982ab0ebccb300b59",
-     "session": "a0e2e69f4fcd413bb1af37c9fa981b21",
-     "first_seen": 1795336605.0659494,
-     "last_seen": 1795336605.0659494,
+     "id": "97a10e9e994541538798dc21ef225d15",
+     "session": "4f52c5052f684191afc0178a5ac392ac",
+     "first_seen": 1796558420.6351933,
+     "last_seen": 1796558420.6351933,
      "count": 1
     },
     {
@@ -2665,10 +2893,157 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "6f814cbf782c44f68d51b4bcd0e05c2a",
-     "session": "01d9e4936bff471aa4f3fb9a4c79f8c4",
-     "first_seen": 1795336622.787672,
-     "last_seen": 1795336622.787672,
+     "id": "e83948d6a42143ef96877a0c819b0c6a",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2662933,
+     "last_seen": 1796558421.2662933,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 313.2,
+     "id": "cdec4d17c940449ea5113566a7d95cdc",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.266381,
+     "last_seen": 1796558421.266381,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.0,
+     "id": "6a6ef3d0b2884a99bcaa9c241a0d0670",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2664464,
+     "last_seen": 1796558421.2664464,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 8.2,
+     "id": "bb103c8606e442398c91ef72f88dd104",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2746944,
+     "last_seen": 1796558421.2746944,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.3,
+     "id": "d9751cc348d9449b98c18f34b388da18",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2759972,
+     "last_seen": 1796558421.2759972,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.7,
+     "id": "3077b9489d7d4e8e82a57e77755de3d6",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2767558,
+     "last_seen": 1796558421.2767558,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.7,
+     "id": "c353937bb2e14176bb985e7b1d028155",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.277489,
+     "last_seen": 1796558421.277489,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 325.5,
+     "id": "ba23e5fc92554598b90905a9960a90a1",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2775083,
+     "last_seen": 1796558421.2775083,
      "count": 1
     },
     {
@@ -2686,10 +3061,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "600837384a6a425ea7c9bdad6bcb6923",
-     "session": "01d9e4936bff471aa4f3fb9a4c79f8c4",
-     "first_seen": 1795336622.8083682,
-     "last_seen": 1795336622.8083682,
+     "id": "3f3f540ba2634608a90b6d922e1e93c5",
+     "session": "b6d6f61bd68145cb89c119b779f5f910",
+     "first_seen": 1796558421.2780607,
+     "last_seen": 1796558421.2780607,
      "count": 1
     }
    ]
