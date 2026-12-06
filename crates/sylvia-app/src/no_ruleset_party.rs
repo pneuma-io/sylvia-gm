@@ -313,6 +313,19 @@ pub fn check_party_against_plan(records: &[PartyRecord], plan: &JsonMap) -> Doma
     Ok(())
 }
 
+/// `saved_card`: the character card profile the Start saved for party member `record_id` in a
+/// construction basis's `canonical_input`, or `None` (no such member, or a typed one).
+pub fn saved_card<'a>(canonical_input: &'a JsonMap, record_id: &str) -> Option<&'a Json> {
+    canonical_input
+        .get(PARTY_INPUT_KEY)?
+        .as_array()?
+        .iter()
+        .find(|member| member.get("record_id").and_then(Json::as_str) == Some(record_id))?
+        .get("card")
+        .filter(|card| card.is_object())
+        .map(|card| &card["profile"])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,6 +482,20 @@ mod tests {
             resolve_party(Path::new("unused"), &card, &["character-profile-x".into()], 5, &BTreeSet::new())
                 .unwrap_err();
         assert_eq!(error.message(), "A character card can join the party only once");
+    }
+
+    #[test]
+    fn a_saved_card_is_found_by_its_member() {
+        let input = json!({"no_ruleset_party": [
+            {"role": "player_character", "record_id": "pc-mara", "name": "Mara", "card": null},
+            {"role": "companion", "record_id": "companion-vela", "name": "Vela",
+             "card": {"artifact_id": "a", "content_sha256": "b", "profile": {"name": "Vela"}}},
+        ]});
+        let input = input.as_object().unwrap();
+        assert_eq!(saved_card(input, "companion-vela"), Some(&json!({"name": "Vela"})));
+        assert_eq!(saved_card(input, "pc-mara"), None);
+        assert_eq!(saved_card(input, "nobody"), None);
+        assert_eq!(saved_card(&JsonMap::new(), "companion-vela"), None);
     }
 
     #[test]

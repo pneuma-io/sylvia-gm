@@ -12,7 +12,9 @@ use std::sync::OnceLock;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{CampaignState, WriterRole};
 
-/// `RULELESS_GM_GUIDE`, byte for byte (SHA-256 `222ec9f8e4eea1ba5755bd738417140006daded0860a1beea0bbd08edabaab39`).
+/// `RULELESS_GM_GUIDE`: Python's text (SHA-256 `222ec9f8…abaab39`) with the party, notes,
+/// out-of-character and opening paragraphs #571 added (SHA-256
+/// `e9806525d89d7e86e4458d0de819d427aecd13608e885055f74bd1de5566f8b0`).
 pub const RULELESS_GM_GUIDE: &str = r#"NO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)
 
 There is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.
@@ -24,7 +26,21 @@ Sylvia is this campaign's memory, so ground every response in it. Campaign State
 Record lasting truth in the Campaign File in the same call as the response: people and places as entities with their current location, status and relationships; decisions, discoveries, promises and consequences as memories; the current scene and location; and Plan Progress when it is offered.
 
 Track useful items. Record each notable object as an entity with entity_kind "object" and attributes for: description (what it is and looks like); purpose (what it does or is for, in story terms, never as a numeric bonus); location (where it is, or who has it); and any limits or conditions play has established. When Fallback Inventory updates are offered, also record who holds and owns a carried item there, using the object's entity_id as its item_id. Update the object's record whenever it moves, changes hands, is used up, breaks or reveals something new. An item does only what its record and the Plan say. A new ability needs a story reason and an updated record.
+
+The party. The Player Character and companions are entities with entity_kind "player_character" and "companion". Play each companion from their record and its notes. Keep each member's attributes current in the same call as the response: location, carrying (a list of the notable things they have with them), condition, and anything else play establishes. Read a member's full character card with read_campaign_reference, source campaign_state, path "<entity_id>/card".
+
+Notes. Record reminders about people, places and items as memories whose subjects list the entity_ids they are about, such as a relationship note "Steve resented Carmine's decision at the bridge" with both as subjects. Keep one lasting truth per memory, and rewrite the same fact_id when it changes.
+
+Out-of-character comments. When the player comments out of character to change the direction, the tone or a decided outcome, acknowledge it briefly out of character, adjust the story, and update the records it affects.
+
+The opening. Open with a scene drawn from the Campaign Plan and the party records. Never ask the player out of character to set up their character, the world or the opening. When something is unspecified, decide it consistently with the Plan and the player's setup, and record it.
 "#;
+
+/// Guide paragraph 5 (#571): appended only while a No Ruleset campaign has no Player Character
+/// record, as a campaign from 0.4.1 or earlier does, so its GM records the party once.
+pub const PARTY_CAPTURE: &str = "
+Record the party. This campaign has no player_character entity yet. In your next Campaign File update, record the Player Character, and any companions travelling with them, from the story so far as entities with entity_kind \"player_character\" and \"companion\", with the attributes and notes play has established.
+";
 
 /// `has_no_ruleset(snapshot)`: the admitted empty No Ruleset closure.
 pub fn has_no_ruleset(snapshot: &CampaignState) -> bool {
@@ -39,6 +55,24 @@ pub fn is_ruleless_play(snapshot: &CampaignState) -> bool {
 /// `ruleless_gm_guide(snapshot)`: the guide for a No Ruleset DM campaign, otherwise `None`.
 pub fn ruleless_gm_guide(snapshot: &CampaignState) -> Option<&'static str> {
     is_ruleless_play(snapshot).then_some(RULELESS_GM_GUIDE)
+}
+
+/// The guide for a No Ruleset DM campaign with its current `entities`: [`PARTY_CAPTURE`] is
+/// added while none of them is a `player_character`.
+pub fn ruleless_gm_guide_for(snapshot: &CampaignState, entities: &[JsonMap]) -> Option<String> {
+    ruleless_gm_guide(snapshot).map(|guide| guide_with_party_capture(guide, entities))
+}
+
+/// `guide`, with [`PARTY_CAPTURE`] after it while no entity is a `player_character`.
+fn guide_with_party_capture(guide: &str, entities: &[JsonMap]) -> String {
+    let has_player_character = entities
+        .iter()
+        .any(|entity| entity.get("entity_kind").and_then(Json::as_str) == Some("player_character"));
+    if has_player_character {
+        guide.to_owned()
+    } else {
+        format!("{guide}{PARTY_CAPTURE}")
+    }
 }
 
 /// The exported patterns, correction and Python `re` tables (`generate_ruleless_mechanics.py`).
@@ -219,4 +253,21 @@ pub fn ruleless_mechanics_rejection(findings: &[&str]) -> JsonMap {
         Json::from(check.instruction.replace("{findings}", &findings.join(", "))),
     );
     rejection
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entity(kind: &str) -> JsonMap {
+        serde_json::json!({"record_id": "x", "entity_kind": kind}).as_object().cloned().unwrap()
+    }
+
+    /// Guide paragraph 5 (#571) appears only while no `player_character` record exists.
+    #[test]
+    fn the_party_capture_follows_the_player_character_record() {
+        assert_eq!(guide_with_party_capture("G", &[]), format!("G{PARTY_CAPTURE}"));
+        assert_eq!(guide_with_party_capture("G", &[entity("companion")]), format!("G{PARTY_CAPTURE}"));
+        assert_eq!(guide_with_party_capture("G", &[entity("place"), entity("player_character")]), "G");
+    }
 }
