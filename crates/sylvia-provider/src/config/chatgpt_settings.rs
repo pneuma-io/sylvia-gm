@@ -149,8 +149,8 @@ pub fn chatgpt_settings_action(
     }
     let config_path = storage_root.join("config.yaml");
     // The catalog's age is read against the same clock that stamps a saved model.
-    let at = crate::pydatetime::fromisoformat(&now()).and_then(|now| now.utc_micros());
-    let models = account.models_at(at.unwrap_or_else(crate::pydatetime::utc_now_micros))?;
+    let at = crate::timestamp::parse(&now()).map(|now| now.utc_micros());
+    let models = account.models_at(at.unwrap_or_else(crate::timestamp::now_utc_micros))?;
     // True when saved models gained newly advertised effort or speed options, so the owner
     // can reload its model catalog without the user re-adding anything.
     let refreshed = refresh_subscription_reasoning(sources, &config_path, &model_data(&models)?)?;

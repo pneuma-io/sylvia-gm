@@ -8,13 +8,13 @@ use sylvia_base::pyjson::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_provider::chatgpt_account::subscription_model_facts;
 use sylvia_provider::codex_rpc::python_resolve;
-use sylvia_provider::pydatetime;
+use sylvia_provider::timestamp;
 
 #[test]
 fn subscription_catalogue_facts_match_python() {
     let vectors: Json =
         serde_json::from_str(include_str!("vectors/audit_chatgpt_facts_vectors.json")).unwrap();
-    let now = pydatetime::fromisoformat(vectors["now"].as_str().unwrap()).unwrap().utc_micros().unwrap();
+    let now = timestamp::parse(vectors["now"].as_str().unwrap()).unwrap().utc_micros();
     let root = std::env::temp_dir().join(format!("sylvia-audit-chatgpt-facts-{}", std::process::id()));
     for case in vectors["facts"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();

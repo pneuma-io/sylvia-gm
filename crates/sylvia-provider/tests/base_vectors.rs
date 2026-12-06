@@ -5,7 +5,6 @@
 use serde_json::Value;
 use sylvia_base::pystr::casefold;
 use sylvia_provider::error::{is_context_rejection, ErrorKind, ProviderError};
-use sylvia_provider::pyfmt::format_g;
 use sylvia_provider::reply::{provider_error_reply, CONNECTION_MESSAGE, LOCAL_CONNECTION_MESSAGE};
 use sylvia_provider::retry::{build_delay_with, retry_after_seconds_at};
 use sylvia_provider::tool_delta::parse_tool_call_delta;
@@ -87,33 +86,20 @@ fn owner_replies_match_python() {
             let local = provider_error_reply(&error.clone().at_local_server(), submitted);
             assert_eq!(local.message, python, "{case}");
             assert_eq!(reply.message, python.replace(LOCAL_CONNECTION_MESSAGE, CONNECTION_MESSAGE), "{case}");
+        } else if error.retry_after.is_some_and(|delay| delay < 1e-4) && reply.message != python {
+            // Differences row T7 (#629): a delay below 0.0001 s is written out (`0.00001`), where
+            // Python's `:g` wrote `1e-05`.
+            let (sentence, _) = python.split_once(" Retry delay: ").expect("Python's text has the delay");
+            let (ours, delay) = reply.message.split_once(" Retry delay: ").expect("the delay is shown");
+            assert_eq!(ours, sentence, "{case}");
+            let shown: f64 = delay.trim_end_matches(" seconds.").parse().unwrap();
+            let delay = error.retry_after.unwrap();
+            assert!((shown - delay).abs() <= delay * 5e-6, "{case}: {shown}"); // six significant digits
         } else {
             assert_eq!(reply.message, python, "{case}");
         }
         assert_eq!(expected["diagnostics"], serde_json::json!([]));
     }
-}
-
-#[test]
-fn format_g_matches_python() {
-    let vectors = vectors();
-    let cases = vectors["format_g"].as_array().unwrap();
-    assert!(cases.len() > 5000);
-    let failures: Vec<String> = cases
-        .iter()
-        .filter_map(|pair| {
-            let value = pair[0].as_f64().unwrap();
-            let expected = pair[1].as_str().unwrap();
-            let actual = format_g(value);
-            (actual != expected).then(|| format!("{value:e}: python {expected}, rust {actual}"))
-        })
-        .collect();
-    assert!(
-        failures.is_empty(),
-        "{} mismatches, first {:?}",
-        failures.len(),
-        &failures[..failures.len().min(5)]
-    );
 }
 
 #[test]
