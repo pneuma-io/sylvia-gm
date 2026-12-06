@@ -615,8 +615,11 @@ fn compare_structured(
 /// `_tool_input_change(prior, incoming)`: the reviewed changes to a tool's inputs, or `None` when
 /// anything else changed. Reviewed: model guidance (descriptions and Sylvia's annotations,
 /// `x-sylvia-gm-fact` and `x-sylvia-gm-role` among them), narrowed or widened string choices, and
-/// three changes an existing call still satisfies (#291): an input that is no longer required, a
-/// new optional input, and a bare object (or a list of them) given its typed shape.
+/// three changes for #291: an input that is no longer required and a new optional input, which
+/// every earlier call still satisfies, and a bare object (or a list of them) given its typed
+/// shape, which may refuse an earlier call. No saved data holds such a call: the preview already
+/// requires a completed turn, no pending rules decision and no unfinished action sequence, so no
+/// saved tool arguments are checked or replayed against the new schema.
 fn tool_input_change(prior: &ToolDeclaration, incoming: &ToolDeclaration) -> Option<Vec<&'static str>> {
     if (
         &incoming.name,
