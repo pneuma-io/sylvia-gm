@@ -402,11 +402,17 @@ calls against the real owner and SQLite, and compares them with a small model of
   - **Found on the way, #695:** no character ever had the Opportunity Attack Reaction (only
     `prepare_srd_creature` granted it). A character now counts as having it.
 - **#281 (Bardic Inspiration):** a new public tool, `use_srd_bardic_inspiration`. The bard spends
-  a Bonus Action and a use, and picks an ally within 60 ft who can see or hear them (facts
-  derived as in section 4). The ally gets the die (d6, rising with level) for one hour. When the
-  holder fails a D20 Test, a player is asked through the existing mechanics choice whether to
-  add the die, and for an NPC the GM passes `use_bardic_inspiration`. The Character panel stops
-  showing **Second Wind** to characters without it.
+  a use (and a Bonus Action in combat) and picks another creature within 60 ft who can see or
+  hear them (facts given as inputs until part E annotates them). It gets the die (d6; d8, d10,
+  d12 from bard level 5, 10, 15, the level read from the bard's classes) for one hour (600
+  rounds), one die at a time.
+  - When the holder fails a D20 Test (`d20_test`, so ability checks, attack rolls and saves alike),
+    a character is asked through the existing mechanics choice whether to roll it. Any other
+    creature rolls it by itself when the die could turn the failure into a success: a GM input
+    would have to reach every tool that makes a D20 Test, and none needs one for this. A natural
+    1 on an attack roll can't be saved.
+  - The Character panel stops showing a resource whose maximum is 0, such as **Second Wind** on
+    a bard.
 - **#607 (the party's own spells):** the SRD Lite combat surface replaces its three fixed cast
   actions with one templated cast action. The owner (`authority/direct_actions.rs`) binds `spell`
   and `slot_resource` from the selection. It accepts only spells the acting character can cast

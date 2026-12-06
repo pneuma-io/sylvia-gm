@@ -19,6 +19,10 @@
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
 #                        tests the whole workspace at once instead)
+#   srd-scenarios-<i>    the SRD Lite scenarios (crates/sylvia-owner/tests/srd_lite_scenarios.rs),
+#                        scripted GM turns on the bundled package. Each takes up to a minute
+#                        and they run one at a time, so `cargo test` skips them (#[ignore]);
+#                        these parts run them, a third each (SYLVIA_SRD_SCENARIO_SHARD=i/3)
 #   update-vectors       the desktop update's fault-plan vectors (target/faults)
 #   desktop              the desktop host's tests (src-tauri, its own target folder), against
 #                        the Rust owner and the scripted owner of src-tauri/examples
@@ -48,10 +52,11 @@ declare -A WEIGHT=(
   [tests-sylvia-base]=3 [tests-sylvia-domain]=6 [tests-sylvia-engine]=6 [tests-sylvia-store]=6
   [tests-sylvia-app]=20 [tests-sylvia-provider]=10 [tests-sylvia-agent]=12 [tests-sylvia-owner]=14
   [tests-sylvia-compare]=3 [tests-sylvia-update-signing]=1 [tests-xtask]=8
+  [srd-scenarios-1]=8 [srd-scenarios-2]=8 [srd-scenarios-3]=8
 )
 PARTS=(lint release-inputs)
 for crate in "${CRATES[@]}"; do PARTS+=("tests-$crate"); done
-PARTS+=(update-vectors desktop sessions browser frontend)
+PARTS+=(srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 update-vectors desktop sessions browser frontend)
 
 # Greedy balancing: the heaviest part first, each to the share with the least so far.
 share_of() {
@@ -179,6 +184,10 @@ part_tests() {
   cargo test -p "$1"
 }
 
+part_srd_scenarios() {
+  SYLVIA_SRD_SCENARIO_SHARD="$1/3" cargo test -p sylvia-owner --test srd_lite_scenarios -- --ignored
+}
+
 # The fault scenarios in the preparation and helper vectors run only in their own build, in
 # target/faults, which also pins the update's running version to the reference's for the vectors
 # recorded from it.
@@ -293,6 +302,7 @@ run_part() {
     lint) part_lint || status=$? ;;
     release-inputs) part_release_inputs || status=$? ;;
     tests-*) part_tests "${part#tests-}" || status=$? ;;
+    srd-scenarios-*) part_srd_scenarios "${part#srd-scenarios-}" || status=$? ;;
     update-vectors) part_update_vectors || status=$? ;;
     desktop) part_desktop || status=$? ;;
     sessions) part_sessions || status=$? ;;
@@ -315,7 +325,9 @@ if [ "$whole" = 1 ]; then
     echo "== tests: FAILED in $((SECONDS - started)) s"
     failed+=(tests)
   fi
-  for part in update-vectors desktop sessions browser frontend; do run_part "$part"; done
+  for part in srd-scenarios-1 srd-scenarios-2 srd-scenarios-3 update-vectors desktop sessions browser frontend; do
+    run_part "$part"
+  done
 else
   echo "parts: ${selected[*]}"
   for part in "${selected[@]}"; do run_part "$part"; done

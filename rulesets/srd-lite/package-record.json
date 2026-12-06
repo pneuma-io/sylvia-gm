@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "859767836ab85747d04a86a6f7baeef4e696f8e24f6192cbb5c96762df010da0",
+  "content_sha256": "41c005abad1c3c1fccf1f8fd559a21d2d3ffe5667839278e6969c65d9f03a8d6",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -107,9 +107,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12109,
+      "bytes": 12138,
       "path": "content/content-declarations.json",
-      "sha256": "d3de2362579e9b90bf62a2289a4d4f8e05888c80ff0f5af85c08d38103d9d5a8"
+      "sha256": "d266164601a8658dae326823c17aea218547e4061a07313941837bd0769827f4"
     },
     {
       "bytes": 122286,
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14617598,
+      "bytes": 14626456,
       "path": "runtime/ruleset.yaml",
-      "sha256": "2d39989d76159c238eebc06d5d059b676318fbf8dc77e4e6720674ec5e995688"
+      "sha256": "d8b7292c2711e477f7809b035b5cf5694e9ea5e211d480e910f34d41691cf958"
     },
     {
       "bytes": 59661,
@@ -52746,6 +52746,65 @@
           "namespace": "sylvia.srd-lite.bg3"
         }
       ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
+      "capability": "dnd.srd.5.2.1.resources",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string",
+            "x-sylvia-gm-model-required": true,
+            "x-sylvia-gm-reference": "participant"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "ally_can_see_or_hear_bard": {
+            "description": "Whether that creature can see or hear the bard.",
+            "type": "boolean"
+          },
+          "ally_distance": {
+            "description": "The distance in feet between the bard and that creature.",
+            "minimum": 0,
+            "type": "number"
+          },
+          "ally_state": {
+            "description": "The creature that receives the die.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          }
+        },
+        "required": [
+          "ally_state",
+          "ally_distance",
+          "ally_can_see_or_hear_bard"
+        ],
+        "type": "object"
+      },
+      "name": "use_srd_bardic_inspiration",
+      "state_predicates": [],
       "turn_statuses": [
         "open"
       ],

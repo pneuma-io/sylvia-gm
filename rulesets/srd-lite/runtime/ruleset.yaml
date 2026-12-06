@@ -42174,6 +42174,32 @@ tools:
             params:
               actor_state: '{_actor_state_id}'
               event: attack_roll
+      - set:
+          field: _bardic_inspiration_roll
+          value: 0
+      - set:
+          field: _bardic_natural_one_attack
+          value: kind == 'attack_roll' and _d20_test.total == 1
+      - condition: actor_state != null and actor_state.bardic_inspiration_die != null and _outcome == 'failure'
+          and _bardic_natural_one_attack != true
+        on_true:
+        - set:
+            field: _bardic_shortfall
+            value: target_number - _adjusted_total
+        - call: resolve_srd_bardic_inspiration_die
+          params:
+            holder_state: '{_actor_state_id}'
+            shortfall: '{_bardic_shortfall}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _bardic_inspiration_roll: _bardic_inspiration_roll
+        - set:
+            field: _adjusted_total
+            value: _adjusted_total + _bardic_inspiration_roll
+        - set:
+            field: _outcome
+            value: success
+          condition: _adjusted_total >= target_number
     - call: clear_srd_help
       params:
         helper_state: '{actor_state.help_source}'
@@ -42423,6 +42449,11 @@ tools:
           value:
             path: context._guidance_bonus
           omit_zero: true
+        - label: Bardic Inspiration
+          value:
+            path: context._bardic_inspiration_roll
+          omit_zero: true
+          optional: true
         - label: Other lasting modifier
           value:
             path: context._lasting_d20_modifier
@@ -57916,6 +57947,223 @@ tools:
     - param_actor_5e96106fc5a7ed88
     - param_actor_state_b3140a3f561ff573
     - param_time_stop_state_ffde41c75687f2dd
+  use_srd_bardic_inspiration:
+    description: A bard spends one use of Bardic Inspiration, as a Bonus Action in combat, to give one other
+      creature within 60 feet who can see or hear them a Bardic Inspiration die (d6; d8 from bard level
+      5, d10 from 10, d12 from 15) for one hour. Once in that hour, when that creature fails a D20 Test
+      (an ability check, attack roll or saving throw), it can roll the die and add the number, possibly
+      turning the failure into a success. A player's character is asked; any other creature uses it
+      when the die could make it succeed. A creature holds one die at a time.
+    pre_conditions:
+    - condition: actor.validation_status == 'validated'
+      error: A quarantined Player Character cannot use Bardic Inspiration.
+    - condition: actor_state.is_alive == true and actor_state.hp >= 1
+      error: A dead or dying bard cannot use Bardic Inspiration.
+    - condition: actor_state.resources != null and actor_state.resources.bardic_inspiration >= 1
+      error: The bard has no Bardic Inspiration use left; uses return on a Long Rest.
+    - condition: not ('incapacitated' in actor_state.conditions or 'paralyzed' in actor_state.conditions
+        or 'petrified' in actor_state.conditions or 'stunned' in actor_state.conditions or 'unconscious'
+        in actor_state.conditions)
+      error: A creature unable to take actions also cannot use Bardic Inspiration.
+    - condition: _actor_state_id != _ally_state_id
+      error: Bardic Inspiration goes to another creature, not the bard.
+    - condition: ally_state.is_alive == true and ally_state.hp >= 1
+      error: The creature receiving Bardic Inspiration must be conscious.
+    - condition: ally_distance <= 60
+      error: The creature must be within 60 feet of the bard.
+    - condition: ally_can_see_or_hear_bard == true
+      error: The creature must be able to see or hear the bard.
+    effects:
+    - set:
+        field: _bard_level
+        value: 0
+    - set:
+        field: _bi_classes
+        value: actor.data.classes
+    - for_each:
+        collection: _bi_classes
+        as: _bi_class
+        do:
+        - set:
+            field: _bard_level
+            value: _bi_class.level
+          condition: _bi_class.id == 'bard'
+    - require:
+        condition: _bard_level >= 1
+        error: Only a bard has Bardic Inspiration.
+    - call: read_srd_rest_clock
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _rest_now: _rest_now
+    - set:
+        field: _bi_held
+        value: ally_state.bardic_inspiration_die
+    - require:
+        condition: _bi_held == null or _rest_now >= _bi_held.expires_tick
+        error: That creature already holds a Bardic Inspiration die.
+    - set:
+        field: _bi_sides
+        value: 6
+    - set:
+        field: _bi_sides
+        value: 8
+      condition: _bard_level >= 5
+    - set:
+        field: _bi_sides
+        value: 10
+      condition: _bard_level >= 10
+    - set:
+        field: _bi_sides
+        value: 12
+      condition: _bard_level >= 15
+    - call: consume_srd_bonus_action
+      params:
+        actor_state: '{_actor_state_id}'
+        bonus_action: bardic_inspiration
+      condition: combat.encounter_active == true
+    - decrement:
+        field: '{_actor_state_id}.resources.bardic_inspiration'
+        amount: 1
+    - set:
+        field: ally_state.bardic_inspiration_die
+        value:
+          sides: _bi_sides
+          source: _actor_state_id
+          expires_tick: _rest_now + 600
+    - set:
+        field: _bi_die_label
+        value: '''d'' + text(_bi_sides)'
+    - set:
+        field: _bi_ally_name
+        value: _ally_state_id
+    - set:
+        field: _bi_ally_name
+        value: ally_state.name
+      condition: ally_state.name != null
+    - set:
+        field: _resource_after
+        value: actor_state.resources.bardic_inspiration
+    - set:
+        field: time_stop_state.time_stop_source.spell_action_active
+        value: false
+      condition: time_stop_state.time_stop_source != null
+    - call: finalize_srd_time_stop
+      condition: time_stop_state.time_stop_source != null and time_stop_state.time_stop_source.ending
+        == true
+    narrative:
+      on_success: The ally holds a Bardic Inspiration die.
+      on_failure: Bardic Inspiration cannot be given.
+    metadata:
+      category: combat
+      model_behavior: resolves_player_intent
+      result_card:
+        version: 1
+        footprint: compact
+        title: Bardic Inspiration
+        summary:
+        - label: Bard
+          value:
+            path: context.actor.data.name
+        - label: Inspired
+          value:
+            path: context._bi_ally_name
+          emphasis: true
+        - label: Die
+          value:
+            path: context._bi_die_label
+        - label: Uses remaining
+          value:
+            path: context._resource_after
+        details_label: Rules
+        details:
+        - label: Lasts
+          value: One hour, or until used on a failed D20 Test
+    parameters:
+    - param_actor_5e96106fc5a7ed88
+    - param_actor_state_b3140a3f561ff573
+    - name: ally_state
+      resolve: entity
+      description: The creature that receives the die.
+    - name: ally_distance
+      type: number
+      minimum: 0
+      description: The distance in feet between the bard and that creature.
+    - name: ally_can_see_or_hear_bard
+      type: boolean
+      description: Whether that creature can see or hear the bard.
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+    - param_time_stop_state_ffde41c75687f2dd
+  resolve_srd_bardic_inspiration_die:
+    description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
+      die is dropped. A player's character is asked whether to roll it; any other creature rolls it when
+      the die could close the gap. The rolled number is added; the die is spent.
+    effects:
+    - set:
+        field: _bardic_inspiration_roll
+        value: 0
+    - call: read_srd_rest_clock
+      params:
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _rest_now: _rest_now
+    - set:
+        field: _bi_die
+        value: holder_state.bardic_inspiration_die
+    - condition: _rest_now >= _bi_die.expires_tick
+      on_true:
+      - set:
+          field: holder_state.bardic_inspiration_die
+          value: null
+      on_false:
+      - set:
+          field: _bi_sides
+          value: _bi_die.sides
+      - set:
+          field: _bi_use
+          value: _bi_sides >= shortfall
+      - condition: holder_state.creature_kind == 'character'
+        on_true:
+        - request_choice:
+            choice_id: srd-bardic-inspiration
+            prompt: The roll missed by {shortfall}. Roll your Bardic Inspiration die (d{_bi_sides}) and add it?
+            options:
+            - id: use
+              label: Roll it
+            - id: keep
+              label: Keep it for later
+          store_as: _bi_choice
+        - set:
+            field: _bi_use
+            value: _bi_choice == 'use'
+      - condition: _bi_use == true
+        on_true:
+        - dice:
+            expression: d{_bi_sides}
+          store_as: _bi_roll
+        - set:
+            field: _bardic_inspiration_roll
+            value: _bi_roll.total
+        - set:
+            field: holder_state.bardic_inspiration_die
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: holder_state
+      resolve: entity
+    - name: shortfall
+      type: integer
+    - name: lasting_state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
   use_srd_second_wind:
     description: Use one Second Wind charge for a living Fighter and restore Hit Points equal to 1d10
       plus Fighter level. In combat this atomically spends the active creature's granted Second Wind Bonus
