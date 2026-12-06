@@ -730,7 +730,7 @@ pub fn continuation(state: &KeptState, history: &[Json], continue_text: &str) ->
     content.extend(extras);
     let mut answer = JsonMap::new();
     answer.insert("content".into(), Json::Array(content));
-    if first_block.get("is_error").is_some_and(crate::pyobj::truthy) {
+    if crate::json_value::flag(first_block.get("is_error")) {
         answer.insert("isError".into(), Json::Bool(true));
     }
     Ok(Delivery::Answer(answer))

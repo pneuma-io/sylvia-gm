@@ -14,8 +14,9 @@
 
 use crate::chat::{ChatError, SdkRequest};
 use crate::error::{ErrorKind, ProviderError};
+use crate::json_value::is_set;
 use crate::json_value::text_of;
-use crate::pyobj::{int_or_zero, truthy, Incidental};
+use crate::pyobj::{int_or_zero, Incidental};
 use crate::sdk_models::{Node, Table};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::sync::OnceLock;
@@ -472,7 +473,7 @@ fn count(value: Option<Node<'_>>, name: &str) -> ResponsesResult<i64> {
 
 /// `str(getattr(item, "call_id", None) or getattr(item, "id", ""))`.
 fn call_identity(item: Node<'_>) -> String {
-    match item.attr("call_id").filter(|node| truthy(node.value)) {
+    match item.attr("call_id").filter(|node| is_set(Some(node.value))) {
         Some(node) => text_of(node.value),
         None => item.attr("id").map_or_else(String::new, |node| text_of(node.value)),
     }
@@ -494,7 +495,7 @@ pub fn parse_response(raw: &Json, model_id: &str) -> ResponsesResult<ProviderRes
         }
         let name = item.attr("name").map_or_else(String::new, |node| text_of(node.value));
         let arguments = match item.attr("arguments") {
-            Some(node) if truthy(node.value) => text_of(node.value),
+            Some(node) if is_set(Some(node.value)) => text_of(node.value),
             _ => "{}".to_string(),
         };
         tool_calls.push(ToolCall::new(call_identity(item), name, arguments));
@@ -554,7 +555,7 @@ fn stream_usage_of(usage: Node<'_>) -> ResponsesResult<(TokenUsage, CacheUsage)>
     let completion_tokens = int_or_zero(either("completion_tokens", "output_tokens"))?;
     let details = usage
         .attr("completion_tokens_details")
-        .filter(|node| truthy(node.value))
+        .filter(|node| is_set(Some(node.value)))
         .or_else(|| usage.attr("output_tokens_details"))
         .filter(|node| !node.is_none());
     let total = match usage.attr("total_tokens") {
@@ -597,7 +598,7 @@ fn parse_event(event: Node<'_>) -> ResponsesResult<Option<ProviderStreamChunk>> 
             }
             let index = int_or_zero(event.attr_or("output_index", &zero))?;
             let arguments = match item.attr("arguments") {
-                Some(node) if truthy(node.value) => text_of(node.value),
+                Some(node) if is_set(Some(node.value)) => text_of(node.value),
                 _ => String::new(),
             };
             let mut function = JsonMap::new();
@@ -698,7 +699,7 @@ impl ResponsesStreamState {
         }
         // `choices = getattr(chunk, "choices", None)`: only an extra field could carry it, and its
         // first item is then a plain value, whose `.delta` raises.
-        if let Some(choices) = event.attr("choices").filter(|node| truthy(node.value)) {
+        if let Some(choices) = event.attr("choices").filter(|node| is_set(Some(node.value))) {
             return Err(match choices.value {
                 Json::Array(items) => Incidental::no_attribute(&items[0], "delta"),
                 Json::String(_) => Incidental("'str' object has no attribute 'delta'".into()),

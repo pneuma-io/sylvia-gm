@@ -277,7 +277,7 @@ impl OpenAICompatProvider {
         options: &JsonMap,
     ) -> ProviderResult<JsonMap> {
         let mut options = options.clone();
-        let stream = options.shift_remove("stream").is_some_and(|value| crate::pyobj::truthy(&value));
+        let stream = crate::json_value::flag(options.shift_remove("stream").as_ref());
         options.shift_remove("timeout");
         options.shift_remove("_retry_attempt");
         self.response_continuation_options(&mut options);
