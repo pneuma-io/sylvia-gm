@@ -135,7 +135,7 @@
     customize_ready_campaign: ['command'],
     character_chat: ['action', 'chatId?', 'operationId?', 'artifactId?', 'expectedContentSha256?', 'providerId?', 'modelId?', 'userName?'],
     send_character_chat_message: ['chatId', 'operationId', 'text', 'expectedMessageCount'],
-    start_guided_campaign: ['operationId', 'campaignId', 'builderSessionId', 'displayName', 'candidateId?', 'premise', 'settingId?', 'planId?', 'playerCharacterId?', 'companionIds?', 'constructionIntent?'],
+    start_guided_campaign: ['operationId', 'campaignId', 'builderSessionId', 'displayName', 'candidateId?', 'premise', 'settingId?', 'planId?', 'playerCharacterId?', 'playerCharacter?', 'companionIds?', 'constructionIntent?'],
     create_guided_campaign_draft: ['operationId', 'displayName', 'providerId', 'modelId'],
     advance_guided_campaign_draft: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'currentStep', 'visibleAnswer', 'answer'],
     navigate_guided_campaign_draft: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'targetStep'],
@@ -333,6 +333,7 @@
    * @property {string | null} [setting_id]
    * @property {string | null} [plan_id]
    * @property {string | null} [player_character_id]
+   * @property {{ name: string, description: string } | null} [player_character] A typed No Ruleset Player Character (#571).
    * @property {string[] | null} [companion_ids]
    * @property {unknown} [construction_intent]
    */
@@ -903,6 +904,7 @@
         settingId: command.setting_id,
         planId: command.plan_id,
         playerCharacterId: command.player_character_id,
+        playerCharacter: command.player_character,
         companionIds: command.companion_ids,
         constructionIntent: command.construction_intent,
       }),
