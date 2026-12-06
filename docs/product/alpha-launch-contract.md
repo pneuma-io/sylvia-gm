@@ -75,9 +75,8 @@ this is the selected Alpha requirement, not a claim that migration has already s
 
 One global default provider/model applies to new Builder and GM sessions. Existing sessions retain
 their exact selection. The configured-model picker and `/model` command may switch the current
-idle session while preserving history; `--once` applies to exactly the next provider turn and is
-consumed after success, failure, or interruption, while `--global` also updates the default. A
-model cannot change during active generation.
+idle session while preserving history, and `--global` also updates the default. A model cannot
+change during active generation.
 
 Reasoning effort is selectable beside the model in GM and Builder. The mode defaults are GPT High
 for GM and X-High for Builder, with documented closest supported native equivalents for other

@@ -732,28 +732,6 @@ pub fn set_session_speed_settings(
     Ok(speed.clone())
 }
 
-/// `set_session_model_once_settings(config_path, session_id=..., provider_id=..., model_id=...)`:
-/// stage one model for only the session's next provider turn.
-pub fn set_session_model_once_settings(
-    sources: ConfigSources<'_>,
-    config_path: &Path,
-    session_id: &Data,
-    provider_id: &Data,
-    model_id: &Data,
-) -> Result<Data, ConfigFailure> {
-    let _guard = CONFIG_LOCK.acquire();
-    let session_id = session_key(session_id)?.to_owned();
-    let selection = require_configured_model(sources, config_path, provider_id, model_id)?;
-    let mut document = read_user_settings(sources.seal, config_path)?;
-    let pending = setdefault_dict(&mut document, "session_model_once");
-    if pending.as_dict().is_none() {
-        return Err(config("Pending session model settings are invalid"));
-    }
-    set(pending, &session_id, selection.clone());
-    write_user_settings(sources.seal, config_path, &document)?;
-    Ok(selection)
-}
-
 /// `raw != {"provider_id": expected_provider_id, "model_id": expected_model_id}`, negated.
 fn is_selection(raw: &Data, provider_id: &Data, model_id: &Data) -> bool {
     let Some(pairs) = raw.as_dict() else { return false };

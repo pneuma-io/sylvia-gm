@@ -148,59 +148,6 @@ pub fn generation_session(method: &str, params: &JsonMap) -> Result<Option<Strin
     required_text(params, "session_id").map(Some)
 }
 
-/// The reasoning a generation command's provider resolution saw: Python's `captured` session's
-/// `reasoning_effort` and `reasoning_effort_once`.
-type CapturedReasoning = Arc<Mutex<Option<(Option<String>, Option<String>)>>>;
-
-/// `_dispatch`'s `resolve`: the provider resolver a generation command uses, which keeps the
-/// session it last resolved (Python's `nonlocal captured`) before resolving it.
-struct CapturingResolver {
-    inner: Arc<dyn crate::services::ProviderResolver>,
-    captured: CapturedReasoning,
-}
-
-impl crate::services::ProviderResolver for CapturingResolver {
-    fn resolve<'a>(
-        &'a self,
-        session: &'a sylvia_domain::session::SessionRecord,
-    ) -> futures_util::future::BoxFuture<
-        'a,
-        sylvia_base::CodedResult<Arc<dyn sylvia_provider::provider::Provider>>,
-    > {
-        let fields = session.fields();
-        *self.captured.lock().expect("captured reasoning lock") =
-            Some((fields.reasoning_effort.clone(), fields.reasoning_effort_once.clone()));
-        self.inner.resolve(session)
-    }
-
-    fn model_choices(&self) -> futures_util::future::BoxFuture<'_, sylvia_base::CodedResult<Vec<Json>>> {
-        self.inner.model_choices()
-    }
-
-    fn reload(&self) -> futures_util::future::BoxFuture<'_, sylvia_base::CodedResult<()>> {
-        self.inner.reload()
-    }
-}
-
-/// `_dispatch`'s `finally`: once a generation command has resolved its provider, a once-only
-/// reasoning effort on the session it resolved is cleared (`update_agent_session_reasoning(
-/// session_id, effort=captured.reasoning_effort, once=None)`), whatever the command's outcome:
-/// a reply, a refusal, a provider failure or a Stop. A failure to clear it replaces the
-/// command's outcome, as an exception raised in Python's `finally` does.
-async fn clear_reasoning_once(
-    store: &sylvia_store::StoreHandle,
-    session_id: &str,
-    captured: &CapturedReasoning,
-    outcome: DispatchResult,
-) -> DispatchResult {
-    let taken = captured.lock().expect("captured reasoning lock").take();
-    let Some((effort, Some(_once))) = taken else { return outcome };
-    match store.update_agent_session_reasoning(session_id, effort.as_deref(), None).await {
-        Ok(_) => outcome,
-        Err(error) => Err(Failure::from(error)),
-    }
-}
-
 /// The fixed reply text of Python's `except Exception` branch.
 const INTERNAL_ERROR_MESSAGE: &str = "Sylvia encountered an internal error, not a confirmed provider failure. \
 Previously saved work is kept. Try the action again; if it repeats, report this error with the action you were taking.";
@@ -921,29 +868,10 @@ async fn execute_request(
                     Fields { operation: Some(&operation), error_code: Some(code), ..Fields::default() },
                 );
             });
-            // `_dispatch`: a generation command resolves its provider through `resolve`, which
-            // keeps the session it resolved, and clears that session's once-only reasoning
-            // effort afterwards (`clear_reasoning_once`).
-            let generation = generation_session(method, params).ok().flatten();
-            let captured = CapturedReasoning::default();
-            if generation.is_some() {
-                if let Some(inner) = context.providers.clone() {
-                    context.providers =
-                        Some(Arc::new(CapturingResolver { inner, captured: Arc::clone(&captured) }));
-                }
-            }
             let (method, params) = (method.to_owned(), params.clone());
-            let outcome =
-                match tokio::spawn(async move { dispatch::dispatch(&context, &method, &params).await }).await
-                {
-                    Ok(outcome) => outcome,
-                    Err(_) => Err(Failure::Internal { error_type: "RuntimeError" }),
-                };
-            match generation {
-                Some(session_id) => {
-                    clear_reasoning_once(&owner.context.store, &session_id, &captured, outcome).await
-                }
-                None => outcome,
+            match tokio::spawn(async move { dispatch::dispatch(&context, &method, &params).await }).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err(Failure::Internal { error_type: "RuntimeError" }),
             }
         }
     };
@@ -1243,17 +1171,27 @@ mod tests {
     use serde_json::json;
     use sylvia_provider::error::{ErrorKind, ProviderError};
 
-    /// A resolver with no provider: the reasoning capture happens before resolution either way.
-    struct NoProvider;
+    /// What a resolver was asked to resolve: the session's model and its two efforts.
+    type Resolved = Arc<Mutex<Vec<(String, String, Option<String>, Option<String>)>>>;
 
-    impl crate::services::ProviderResolver for NoProvider {
+    /// A resolver that records each session it is asked for, then has no provider for it.
+    struct RecordingResolver(Resolved);
+
+    impl crate::services::ProviderResolver for RecordingResolver {
         fn resolve<'a>(
             &'a self,
-            _session: &'a sylvia_domain::session::SessionRecord,
+            session: &'a sylvia_domain::session::SessionRecord,
         ) -> futures_util::future::BoxFuture<
             'a,
             sylvia_base::CodedResult<Arc<dyn sylvia_provider::provider::Provider>>,
         > {
+            let fields = session.fields();
+            self.0.lock().unwrap().push((
+                fields.provider_id.clone(),
+                fields.model_id.clone(),
+                fields.reasoning_effort.clone(),
+                fields.reasoning_effort_once.clone(),
+            ));
             Box::pin(async { Err(sylvia_base::CodedError::rejected("No provider in this test")) })
         }
 
@@ -1269,8 +1207,7 @@ mod tests {
     /// The lifecycle seed's store: a GM session `dm-1` and a Builder chat `builder-1`.
     fn reasoning_store(name: &str) -> (sylvia_store::StoreHandle, sylvia_store::StoreThread, PathBuf) {
         use std::io::Read;
-        let folder =
-            std::env::temp_dir().join(format!("sylvia-reasoning-once-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("sylvia-next-reply-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let mut bytes = Vec::new();
@@ -1299,107 +1236,70 @@ mod tests {
         (session.fields().reasoning_effort.clone(), session.fields().reasoning_effort_once.clone())
     }
 
-    /// #604: Python's `_dispatch` clears a once-only reasoning effort after any generation
-    /// command that resolved its provider, in a `finally`: after a reply, a refusal or a provider
-    /// failure, and a Stop (which ends the command with its outcome) alike, for a GM session and a
-    /// Builder chat. The effort the resolved session saved stays, and the outcome is unchanged.
+    /// #605: a 0.4.1 profile can hold a next-reply model (in `config.yaml`'s
+    /// `session_model_once`) and a next-reply effort (the session row's `reasoning_effort_once`).
+    /// Nothing sets either any more. The next reply uses both, and they are cleared before it runs,
+    /// so the reply after it uses the chat's own model and effort. Each reply here is refused at
+    /// resolution, which also uses the choice up, as a refused reply did in 0.4.1.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_resolved_generation_clears_the_once_only_effort_whatever_its_outcome() {
-        let (store, thread, folder) = reasoning_store("cleared");
-        type Outcome = (&'static str, fn() -> DispatchResult);
-        let outcomes: Vec<Outcome> = vec![
-            ("a reply", || Ok(json!({"ok": true}))),
-            ("a provider failure", || Err(Failure::Provider(ProviderError::connection("refused", None)))),
-            ("a refusal", || Err(sylvia_base::CodedError::rejected("Refused").into())),
-            ("an internal fault", || Err(Failure::Internal { error_type: "RuntimeError" })),
-        ];
-        for session_id in ["dm-1", "builder-1"] {
-            for (label, outcome) in &outcomes {
-                store.update_agent_session_reasoning(session_id, Some("low"), Some("high")).await.unwrap();
-                let captured = CapturedReasoning::default();
-                let resolver =
-                    CapturingResolver { inner: Arc::new(NoProvider), captured: Arc::clone(&captured) };
-                let session = store.session_context(session_id).await.unwrap().session;
-                let _ = crate::services::ProviderResolver::resolve(&resolver, &session).await;
-                let returned = clear_reasoning_once(&store, session_id, &captured, outcome()).await;
-                assert_eq!(
-                    format!("{returned:?}"),
-                    format!("{:?}", outcome()),
-                    "{session_id}, {label}: the outcome"
-                );
-                assert_eq!(
-                    reasoning(&store, session_id).await,
-                    (Some("low".to_owned()), None),
-                    "{session_id}, {label}: the once-only effort is cleared and the saved one kept"
-                );
-            }
-        }
-        drop(store);
-        thread.join();
-        let _ = std::fs::remove_dir_all(&folder);
-    }
+    async fn a_041_next_reply_choice_applies_to_one_more_reply_then_is_cleared() {
+        let (store, thread, folder) = reasoning_store("leftover");
+        let session_id = "builder-1";
+        // The 0.4.1 profile: the chat's own effort `low`, a next-reply effort `high`, and a
+        // next-reply model.
+        store.update_agent_session_reasoning(session_id, Some("low"), Some("high")).await.unwrap();
+        let config = folder.join("config.yaml");
+        std::fs::write(
+            &config,
+            "providers:\n  openai:\n    enabled: true\n    preset_id: openai\n    models:\n    - {id: gpt-next}\n\
+             session_model_once: {builder-1: {provider_id: openai, model_id: openai/gpt-next}}\n",
+        )
+        .unwrap();
+        let saved = store.session_context(session_id).await.unwrap().session.fields().clone();
+        let resolved = Resolved::default();
+        let context = DispatchContext {
+            owner_id: "next-reply-leftover".into(),
+            storage_root: folder.clone(),
+            handshake_verified: true,
+            method: "submit_session_input".into(),
+            gm_system_prompt: None,
+            leases: crate::leases::Leases::with_defaults(store.clone()),
+            store: store.clone(),
+            providers: Some(Arc::new(RecordingResolver(Arc::clone(&resolved)))),
+            session_loop: None,
+            campaign_loop: None,
+            bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
+                sylvia_app::bundled_packages::BundledSources::from_repository_root(
+                    &crate::util::source_root(),
+                ),
+            )),
+            record_provider_warning: Arc::new(|_: &str| {}),
+        };
+        let request = |message_id: &str| {
+            params(
+                json!({"session_id": session_id, "user_text": "Look around.", "message_id": message_id, "turn_id": "t-1"}),
+            )
+        };
+        let (low, high) = (Some("low".to_owned()), Some("high".to_owned()));
 
-    /// The real generation handler resolves through the context's resolver, so the capture sees the
-    /// session it resolves: a Builder message, refused here at resolution. (The seed's GM session
-    /// has no playable turn, so its command is refused before resolution and nothing is captured,
-    /// as in Python.)
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn the_generation_handlers_resolve_through_the_capturing_resolver() {
-        let (store, thread, folder) = reasoning_store("handlers");
-        for session_id in ["builder-1"] {
-            store.update_agent_session_reasoning(session_id, Some("low"), Some("high")).await.unwrap();
-            let captured = CapturedReasoning::default();
-            let context = DispatchContext {
-                owner_id: "reasoning-once".into(),
-                storage_root: folder.clone(),
-                handshake_verified: true,
-                method: "submit_session_input".into(),
-                gm_system_prompt: None,
-                leases: crate::leases::Leases::with_defaults(store.clone()),
-                store: store.clone(),
-                providers: Some(Arc::new(CapturingResolver {
-                    inner: Arc::new(NoProvider),
-                    captured: Arc::clone(&captured),
-                })),
-                session_loop: None,
-                campaign_loop: None,
-                bundled: Arc::new(sylvia_app::bundled_packages::BundledPackages::new(
-                    sylvia_app::bundled_packages::BundledSources::from_repository_root(
-                        &crate::util::source_root(),
-                    ),
-                )),
-                record_provider_warning: Arc::new(|_: &str| {}),
-            };
-            let request = params(
-                json!({"session_id": session_id, "user_text": "Look around.", "message_id": "m-1", "turn_id": "t-1"}),
-            );
-            let reply = dispatch::dispatch(&context, "submit_session_input", &request).await;
-            assert_eq!(
-                *captured.lock().unwrap(),
-                Some((Some("low".to_owned()), Some("high".to_owned()))),
-                "{session_id}: the handler resolved through the capturing resolver ({reply:?})"
-            );
-            let _ = clear_reasoning_once(&store, session_id, &captured, reply).await;
-            assert_eq!(reasoning(&store, session_id).await, (Some("low".to_owned()), None), "{session_id}");
-        }
-        drop(store);
-        thread.join();
-        let _ = std::fs::remove_dir_all(&folder);
-    }
+        let reply = dispatch::dispatch(&context, "submit_session_input", &request("m-1")).await;
+        assert!(reply.is_err(), "refused at resolution: {reply:?}");
+        assert_eq!(
+            resolved.lock().unwrap().clone(),
+            vec![("openai".to_owned(), "openai/gpt-next".to_owned(), low.clone(), high.clone())],
+            "the next reply uses the next-reply model and effort"
+        );
+        assert_eq!(reasoning(&store, session_id).await, (low.clone(), None), "the effort is cleared");
+        let config_text = std::fs::read_to_string(&config).unwrap();
+        assert!(!config_text.contains("session_model_once"), "the model is cleared:\n{config_text}");
 
-    /// Without a provider resolution (Python's `captured is None`), or when the resolved session
-    /// had no once-only effort, nothing is written.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn nothing_is_cleared_without_a_resolution_or_a_once_only_effort() {
-        let (store, thread, folder) = reasoning_store("kept");
-        store.update_agent_session_reasoning("dm-1", Some("low"), Some("high")).await.unwrap();
-        let unresolved = CapturedReasoning::default();
-        let _ = clear_reasoning_once(&store, "dm-1", &unresolved, Ok(json!({}))).await;
-        assert_eq!(reasoning(&store, "dm-1").await, (Some("low".to_owned()), Some("high".to_owned())));
-        // The resolved session had no once-only effort (one was set after it was resolved).
-        let without_once = CapturedReasoning::new(Mutex::new(Some((Some("low".to_owned()), None))));
-        let _ = clear_reasoning_once(&store, "dm-1", &without_once, Ok(json!({}))).await;
-        assert_eq!(reasoning(&store, "dm-1").await, (Some("low".to_owned()), Some("high".to_owned())));
+        let _ = dispatch::dispatch(&context, "submit_session_input", &request("m-2")).await;
+        assert_eq!(
+            resolved.lock().unwrap()[1],
+            (saved.provider_id.clone(), saved.model_id.clone(), low.clone(), None),
+            "the reply after it uses the chat's own model and effort"
+        );
+        drop(context);
         drop(store);
         thread.join();
         let _ = std::fs::remove_dir_all(&folder);
@@ -1418,7 +1318,7 @@ mod tests {
 
     #[test]
     fn model_commands_parse_like_python() {
-        assert_eq!(model_slash_command("/MODEL gpt --once").unwrap(), Some((Some("gpt".into()), "once")));
+        assert_eq!(model_slash_command("/MODEL gpt --global").unwrap(), Some((Some("gpt".into()), "global")));
         assert_eq!(model_slash_command("  /model\u{1c}").unwrap(), Some((None, "current")));
         assert_eq!(model_slash_command("/models x").unwrap(), None);
         assert_eq!(model_slash_command("I look around").unwrap(), None);
@@ -1429,6 +1329,11 @@ mod tests {
         assert_eq!(message(model_slash_command("/model a b").unwrap_err()), "Model command is ambiguous");
         assert_eq!(
             message(model_slash_command("/model --soon").unwrap_err()),
+            "Model command mode is unsupported"
+        );
+        // #605: the next-reply mode is gone.
+        assert_eq!(
+            message(model_slash_command("/model gpt --once").unwrap_err()),
             "Model command mode is unsupported"
         );
     }

@@ -171,7 +171,7 @@ pub async fn preflight_guided_start(
         base,
         WriterRole::Dm.as_str(),
         preflight_session.fields().reasoning_effort.as_deref(),
-        preflight_session.fields().reasoning_effort_once.as_deref(),
+        None,
         None,
     )?;
     let preflight_provider = Arc::new(context_fitted_provider(Arc::new(bound), true));

@@ -1,6 +1,6 @@
 {
   "name": "session-switches",
-  "description": "A Builder chat's reasoning and speed switches and steering with no live run, through the owner (stand-in model, which advertises no efforts or speeds): the reasoning refusals in Python's order (no effort, no session, an empty or unknown scope, a non-text effort, an unknown session, an effort the model does not offer, now and as the next reply), the special values accepted for the chat and the next reply and cleared again; the speed refusals, `standard` and `null` saved; steering's refusals (no text, an empty or over-long text, no session or message id, and the loop's own with no live run), with the chat index showing the saved efforts; then shut down.",
+  "description": "A Builder chat's reasoning and speed switches and steering with no live run, through the owner (stand-in model, which advertises no efforts or speeds): the reasoning refusals in Python's order (no effort, no session, an empty or unknown scope, a non-text effort, an unknown session, an effort the model does not offer, and the next-reply scope, which #605 removed), the special values accepted for the chat and cleared again, and refused for the next reply (#605); the speed refusals, `standard` and `null` saved; steering's refusals (no text, an empty or over-long text, no session or message id, and the loop's own with no live run), with the chat index showing the saved efforts; then shut down.",
   "standin": true,
   "rules": {
     "ignore_keys": [
