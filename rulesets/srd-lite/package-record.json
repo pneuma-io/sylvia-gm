@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "b815314126789e606f6b4428d5f52d2508701682cf1cc9c5e0afa152acedbe00",
+  "content_sha256": "98a041e80db11a118dead8a6ad5df2423a4f6e5fab503df532b51f7d6df59839",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14642821,
+      "bytes": 14646379,
       "path": "runtime/ruleset.yaml",
-      "sha256": "43480b62802896225bd4348b983d35cc028f962e9399f80774c56f238243fe3d"
+      "sha256": "4d9b691f7c8ac6bf83a78d20d9b12e388d5aca4ae1ba903d838a48380f158d19"
     },
     {
       "bytes": 59661,
@@ -45336,7 +45336,11 @@
             "maximum": 5,
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "target_state": {
             "type": "string",
@@ -51450,7 +51454,11 @@
             "maximum": 5,
             "minimum": 0,
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "actor",
+              "to": "target_state"
+            }
           },
           "effect": {
             "enum": [
@@ -52602,7 +52610,11 @@
             "maximum": 5,
             "minimum": 0,
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "actor",
+              "to": "target_state"
+            }
           },
           "effect": {
             "enum": [
@@ -53117,7 +53129,11 @@
             "description": "Current target distance in feet when not supplied by saved combat geometry. Supply the established scene distance; self-targeting is distance zero.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "target_state": {
             "type": "string",
@@ -57203,7 +57219,11 @@
             "description": "The distance in feet between the bard and that creature.",
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "actor",
+              "to": "ally_state"
+            }
           },
           "ally_state": {
             "description": "The creature that receives the die.",

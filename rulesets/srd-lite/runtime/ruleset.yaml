@@ -92024,12 +92024,18 @@ tools:
           rule: solid
         export_context:
           _information_blocked: _information_blocked
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+        export_context:
+          _grid_distance: _grid_distance
       - require:
-          condition: _scene_same_plane == true and _scene_distance <= 5 and _information_blocked != true
+          condition: _scene_same_plane == true and _grid_distance <= 5 and _information_blocked != true
           error: Awakening needs actual same-plane contact within five feet.
       - set:
           field: _symbol_shake_distance
-          value: ceil(_scene_distance)
+          value: _grid_distance
     - set:
         field: _control_sleep_found
         value: false
@@ -105060,6 +105066,72 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
+  measure_srd_grid_distance:
+    description: The distance between two creatures' spaces by the SRD's grid rule (SRD 5.2.1; issue 736). A
+      diagonal square counts as 5 ft, so it is the largest per-axis gap between the two spaces, in
+      whole grid squares.
+    effects:
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+    - set:
+        field: _grid_first
+        value: _info_scene_entity
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_target_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+    - set:
+        field: _grid_second
+        value: _info_scene_entity
+    - set:
+        field: _grid_cell
+        value: lasting_state.spatial_scene.map.grid.cell_size
+    - set:
+        field: _grid_cell
+        value: 5
+      condition: _grid_cell == null or _grid_cell <= 0
+    - set:
+        field: _grid_half_first
+        value:
+        - 0
+        - 0
+    - set:
+        field: _grid_half_first
+        value: _grid_first.footprint.half_extents
+      condition: _grid_first.footprint.kind == 'box'
+    - set:
+        field: _grid_half_second
+        value:
+        - 0
+        - 0
+    - set:
+        field: _grid_half_second
+        value: _grid_second.footprint.half_extents
+      condition: _grid_second.footprint.kind == 'box'
+    - set:
+        field: _grid_gap_0
+        value: max(0, abs(_grid_first.position[0] - _grid_second.position[0]) - _grid_half_first[0] - _grid_half_second[0])
+    - set:
+        field: _grid_gap_1
+        value: max(0, abs(_grid_first.position[1] - _grid_second.position[1]) - _grid_half_first[1] - _grid_half_second[1])
+    - set:
+        field: _grid_gap_2
+        value: max(0, _grid_first.position[2] - (_grid_second.position[2] + _grid_second.height), _grid_second.position[2]
+          - (_grid_first.position[2] + _grid_first.height))
+    - set:
+        field: _grid_distance
+        value: _grid_cell * max(0, ceil(max(_grid_gap_0, _grid_gap_1, _grid_gap_2) * _grid_cell ** -1 - 0.000001))
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
   measure_srd_action_facts:
     effects:
     - set:
@@ -105165,16 +105237,23 @@ tools:
               _scene_can_see: _scene_can_see
               _scene_can_hear: _scene_can_hear
               _scene_exposure: _scene_exposure
+          - call: measure_srd_grid_distance
+            params:
+              actor_state: '{_mf_from}'
+              target_state: '{_mf_to}'
+              lasting_state: '{_lasting_state_id}'
+            export_context:
+              _grid_distance: _grid_distance
           - set:
               field: _mf_reason
               value: null
           - set:
               field: _mf_value
-              value: _scene_distance
+              value: _grid_distance
             condition: _mf_fact == 'distance'
           - set:
               field: _mf_value
-              value: _scene_distance <= 5
+              value: _grid_distance <= 5
             condition: _mf_fact == 'touch'
           - set:
               field: _mf_value
@@ -105220,7 +105299,7 @@ tools:
                     - (_mf_from_body.position[2] + _mf_from_body.height))
               - set:
                   field: _mf_value
-                  value: ceil((_mf_gap_0 ** 2 + _mf_gap_1 ** 2 + _mf_gap_2 ** 2) ** 0.5)
+                  value: _grid_distance
               on_false:
               - set:
                   field: _mf_reason
@@ -105231,6 +105310,7 @@ tools:
               input: _mf_input
               value: _mf_value
               reason: _mf_reason
+              source: '''map'''
     - publish:
         fields:
           facts: _mf_facts
@@ -168050,9 +168130,15 @@ tools:
         field: _created_gap_2
         value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
           _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - set:
         field: _created_attack_distance
-        value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+        value: _grid_distance
     - set:
         field: _created_attack_eye
         value:
@@ -216767,9 +216853,15 @@ tools:
           field: _created_gap_2
           value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
             _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+      - call: measure_srd_grid_distance
+        params:
+          actor_state: '{_actor_state_id}'
+          target_state: '{_target_state_id}'
+        export_context:
+          _grid_distance: _grid_distance
       - set:
           field: _created_attack_distance
-          value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+          value: _grid_distance
       - set:
           field: _created_attack_eye
           value:
@@ -275486,9 +275578,15 @@ tools:
         field: _created_gap_2
         value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
           _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - set:
         field: _created_attack_distance
-        value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+        value: _grid_distance
     - set:
         field: _created_attack_eye
         value:
@@ -278189,9 +278287,15 @@ tools:
         field: _created_gap_2
         value: max(0, _created_attack_origin[2] - (_created_attack_target_origin[2] + _info_scene_entity.height),
           _created_attack_target_origin[2] - (_created_attack_origin[2] + _created_attacker_scene.height))
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - set:
         field: _created_attack_distance
-        value: ceil((_created_gap_0 ** 2 + _created_gap_1 ** 2 + _created_gap_2 ** 2) ** 0.5)
+        value: _grid_distance
     - set:
         field: _created_attack_eye
         value:
@@ -345586,12 +345690,19 @@ tools:
         _scene_can_see: _scene_can_see
         _scene_can_hear: _scene_can_hear
         _scene_exposure: _scene_exposure
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_caster_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
     - require:
-        condition: _scene_same_plane == true and _scene_line_of_sight == true and _scene_distance <= range_feet
+        condition: _scene_same_plane == true and _scene_line_of_sight == true and _grid_distance <= range_feet
         error: The actual combat recipient is beyond range or lacks a clear path on this plane.
     - set:
         field: _coord_fact_target_distance
-        value: _scene_distance
+        value: _grid_distance
     - set:
         field: _coord_fact_caster_can_see_target
         value: _scene_can_see
@@ -345600,7 +345711,7 @@ tools:
         value: _scene_can_hear
     - set:
         field: _coord_fact_caster_can_touch_target
-        value: _scene_distance <= 5
+        value: _grid_distance <= 5
     - set:
         field: _coord_fact_cover
         value: '''none'''
