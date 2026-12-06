@@ -204,6 +204,7 @@
     if (preferences) customizationParts.push(`Preferences: ${preferences}`);
     if (specificRequests) customizationParts.push(`Specific requests: ${specificRequests}`);
     const premise = customizationParts.join('\n');
+    // A No Ruleset party is the Interview's saved party step, which the owner reads itself (#571).
     const playerCharacterId = hasRuleset ? $('rift-archetype').value || null : null;
     const companionIds = hasRuleset ? [...$('rift-companions').querySelectorAll(
       'input[type="checkbox"]:checked'

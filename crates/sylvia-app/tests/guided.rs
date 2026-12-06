@@ -603,3 +603,64 @@ async fn guided_party_matches_python() {
     let differences = sylvia_compare::diff::compare(&dump(&python), &dump(&database), 20);
     assert!(differences.is_empty(), "database differs from Python's: {differences:#?}");
 }
+
+/// One Interview answer on a Draft, returning the step the owner asks next.
+async fn answer_step(handle: &StoreHandle, campaign_id: &str, session_id: &str, revision: i64, step: &str, answer: Json) -> String {
+    let draft = guided::advance_guided_campaign_draft(
+        handle,
+        &bundled(),
+        &guided::AdvanceAnswer {
+            operation_id: &format!("{campaign_id}-{step}-{revision}"),
+            campaign_id,
+            builder_session_id: session_id,
+            expected_construction_revision: revision,
+            current_step: step,
+            visible_answer: step,
+            answer: &answer,
+        },
+    )
+    .await
+    .unwrap_or_else(|error| panic!("{step}: {error:?}"));
+    draft.current_step
+}
+
+/// A No Ruleset answer in the structured shape asks for a Plan and a party (#571); the 0.4.1
+/// shape keeps its five steps; and a 0.4.1 Draft moves onto the structured steps when its Ruleset
+/// step is answered again in the new shape.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_structured_no_ruleset_interview_asks_for_a_plan_and_a_party() {
+    let folder = work_folder("guided-no-ruleset-structured");
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip("seed")).unwrap();
+    let path = database.clone();
+    let (handle, thread) =
+        StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
+    let draft = |operation: &'static str, session: &'static str| {
+        guided::create_guided_campaign_draft(&handle, operation, "Lantern Road", session, "standin", "standin-model")
+    };
+
+    let structured = draft("no-ruleset-structured", "session-structured").await.unwrap();
+    let (id, session) = (structured.campaign_id.as_str(), structured.builder_session_id.as_str());
+    let shape = json!({"candidate_id": null, "setup": "structured"});
+    assert_eq!(answer_step(&handle, id, session, 0, "ruleset", shape.clone()).await, "plan");
+    let open_story = json!({"plan_id": null, "plan_mode": "open_story"});
+    assert_eq!(answer_step(&handle, id, session, 1, "plan", open_story).await, "name");
+    assert_eq!(answer_step(&handle, id, session, 2, "name", json!({"display_name": "Lantern Road"})).await, "participants");
+    let party = json!({"player_character_id": null, "player_character": {"name": "Mara", "description": ""}, "companion_ids": []});
+    assert_eq!(answer_step(&handle, id, session, 3, "participants", party).await, "boundaries_preferences");
+
+    let legacy = draft("no-ruleset-legacy", "session-legacy").await.unwrap();
+    let (id, session) = (legacy.campaign_id.as_str(), legacy.builder_session_id.as_str());
+    assert_eq!(answer_step(&handle, id, session, 0, "ruleset", json!({"candidate_id": null})).await, "name");
+    assert_eq!(
+        answer_step(&handle, id, session, 1, "name", json!({"display_name": "Old Road"})).await,
+        "boundaries_preferences"
+    );
+    // The resumed 0.4.1 Draft: its Ruleset step answered again in the structured shape.
+    assert_eq!(answer_step(&handle, id, session, 2, "ruleset", shape).await, "plan");
+    assert!(guided::is_structured_no_ruleset_draft(&handle, session).await.unwrap());
+
+    drop(draft);
+    drop(handle);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+}

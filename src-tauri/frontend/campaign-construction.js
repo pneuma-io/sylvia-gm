@@ -15,7 +15,7 @@
   const { askInApp } = window.SylviaGamePanels;
   const { openCampaign } = window.SylviaSessionView;
   // Defined in scripts that load after this one: looked up when called.
-  const { selectedIndexEntry } = lateBound('SylviaCampaignActions', ['selectedIndexEntry']);
+  const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', ['selectedIndexEntry', 'startBuilderChat']);
   const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
   // ---- End of imports ----
 
@@ -353,6 +353,8 @@
         `${escapeHtml(item.name)} · ${escapeHtml(item.id.slice(-8))} — Needs adaptation</option>`).join('');
     select.value = profiles.some((item) => item.id === previous) ? previous : '';
     updateCharacterProfileControls();
+    // A card made or imported while the No Ruleset party step is open appears in its lists.
+    if (isNoRuleset()) renderNoRulesetPartyOptions();
   }
   // Match the Companion allowance and keep new-chat launch activity scoped to its Interview.
   function updateCharacterProfileControls() {
@@ -572,6 +574,11 @@
   function renderCampaignPlanBrowser() {
     const container = $('campaign-plan-browser');
     if (!container || !window.SylviaPlanBrowser) return;
+    if (isNoRuleset()) {
+      container.hidden = true;
+      $('construction-template').hidden = false;
+      return;
+    }
     if (!campaignPlanBrowser) {
       campaignPlanBrowser = window.SylviaPlanBrowser.create(container, (planId) => {
         $('construction-template').value = planId;
@@ -589,6 +596,11 @@
     });
   }
   function updateConstructionPlans() {
+    if (isNoRuleset()) {
+      renderNoRulesetPlanChoices();
+      updateConstructionMode();
+      return;
+    }
     const previous = $('construction-template').value;
     const compatiblePlans = resolveCampaignCreationOptions(
       state.campaignCreationCatalog,
@@ -625,8 +637,8 @@
   function constructionSections() {
     return [...$('construction-panel').querySelectorAll('[data-construction-step]')].filter(
       (section) => ($('construction-package').value ||
-        ['ruleset', 'name', 'boundaries_preferences', 'specific_requests', 'review']
-          .includes(section.dataset.stepId)) &&
+        ['ruleset', 'plan', 'plan_contribution', 'name', 'participants', 'boundaries_preferences',
+          'specific_requests', 'review'].includes(section.dataset.stepId)) &&
         (!section.hasAttribute('data-contribution-step') ||
           Boolean(state.constructionContributions[section.dataset.stepId]))
     );
@@ -651,7 +663,14 @@
         `Setting: ${$('construction-setting').selectedOptions[0]?.textContent || ''}`,
         `Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`,
       ] : []),
+      ...(isNoRuleset() ? [
+        `Plan: ${$('construction-template').selectedOptions[0]?.textContent || ''}`,
+      ] : []),
       `Campaign: ${$('construction-name').value.trim()}`,
+      ...(isNoRuleset() ? [
+        `Player Character: ${noRulesetPartyName()}`,
+        `Companions: ${noRulesetPartySelection().companion_ids.length}`,
+      ] : []),
       ...($('construction-package').value ? [
         `Player Character: ${selectedRiftPlayerName()}`,
         `Companions: ${companionCount}`,
@@ -662,6 +681,7 @@
     ].map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
   function showConstructionStep(step) {
+    applyNoRulesetPartyMode();
     const sections = constructionSections();
     $('construction-panel').querySelectorAll('[data-construction-step]').forEach(
       (section) => { section.hidden = true; }
@@ -713,6 +733,11 @@
     if (stepId === 'name') {
       try { requireTextLength($('construction-name').value.trim(), 'Campaign name', 120); }
       catch (error) { setInlineStatus(error.message, 'construction'); return false; }
+    }
+    if (stepId === 'participants' && isNoRuleset()) {
+      const partyProblem = noRulesetPartyProblem();
+      if (partyProblem) setInlineStatus(partyProblem, 'construction');
+      return !partyProblem;
     }
     if (stepId === 'participants') {
       const partyProblem = campaignPartySelectionProblem();
@@ -850,7 +875,9 @@
       const selected = $('construction-package').selectedOptions[0];
       return {
         visible: selected?.textContent || 'No Ruleset — narrative play',
-        value: { candidate_id: $('construction-package').value || null },
+        // A No Ruleset answer asks for the structured Interview: a Plan and a party (#571).
+        value: $('construction-package').value ? { candidate_id: $('construction-package').value }
+          : { candidate_id: null, setup: 'structured' },
       };
     }
     if (stepId === 'setting') {
@@ -863,6 +890,13 @@
             (item) => item.id === $('construction-setting').value
           )?.candidate_id || null,
         },
+      };
+    }
+    if (stepId === 'plan' && isNoRuleset()) {
+      const choice = $('construction-template').value;
+      return {
+        visible: $('construction-template').selectedOptions[0]?.textContent || choice,
+        value: { plan_id: null, plan_mode: NO_RULESET_PLAN_CHOICES[choice] || choice },
       };
     }
     if (stepId === 'plan') {
@@ -878,6 +912,14 @@
     if (stepId === 'name') {
       const name = $('construction-name').value.trim();
       return { visible: name, value: { display_name: name } };
+    }
+    if (stepId === 'participants' && isNoRuleset()) {
+      const party = noRulesetPartySelection();
+      const count = party.companion_ids.length;
+      return {
+        visible: `${noRulesetPartyName(party)}; ${count} companion${count === 1 ? '' : 's'}`,
+        value: party,
+      };
     }
     if (stepId === 'participants') {
       const companionIds = [...$('rift-companions').querySelectorAll(
@@ -1285,6 +1327,139 @@
     );
     return selected?.name || selected?.label || '';
   }
+
+  // ---- No Ruleset Plan and party (#571) ----
+  // A No Ruleset campaign's party comes from character cards used as they are, or a typed
+  // Player Character; the ruleset party controls (rift-*) stay hidden and untouched.
+  const NO_RULESET_MAX_COMPANIONS = 5;
+  const NO_RULESET_PLAN_CHOICES = { 'open-story': 'open_story', 'builder-plan': 'builder' };
+  function isNoRuleset() {
+    return !$('construction-package').value;
+  }
+  function characterCards() {
+    return (state.campaignCreationCatalog || []).filter((item) => item.kind === 'character_profile');
+  }
+  function noRulesetCompanionInputs() {
+    return /** @type {HTMLInputElement[]} */ ([...$('no-ruleset-companions').querySelectorAll('input[type="checkbox"]')]);
+  }
+  /** The party the No Ruleset step shows: the Start's `player_character_id`, `player_character` and `companion_ids`. */
+  function noRulesetPartySelection() {
+    const player = $('no-ruleset-player').value;
+    return {
+      player_character_id: player && player !== 'typed' ? player : null,
+      player_character: player === 'typed' ? {
+        name: $('no-ruleset-player-name').value.trim(),
+        description: $('no-ruleset-player-description').value.trim(),
+      } : null,
+      companion_ids: noRulesetCompanionInputs().filter((input) => input.checked).map((input) => input.value),
+    };
+  }
+  function noRulesetPartyProblem() {
+    const party = noRulesetPartySelection();
+    if (!party.player_character_id && !party.player_character) return 'Choose or describe your Player Character';
+    if (party.player_character && !party.player_character.name) return 'Give your Player Character a name';
+    if (party.companion_ids.length > NO_RULESET_MAX_COMPANIONS) {
+      return `Choose at most ${NO_RULESET_MAX_COMPANIONS} companions`;
+    }
+    return null;
+  }
+  function noRulesetPartyName(party = noRulesetPartySelection()) {
+    if (party.player_character) return party.player_character.name;
+    return characterCards().find((card) => card.id === party.player_character_id)?.name || '';
+  }
+  /** Keep the typed fields, the Player Character's own card and the companion limit in step. */
+  function updateNoRulesetParty() {
+    const player = $('no-ruleset-player').value;
+    $('no-ruleset-typed-player').hidden = player !== 'typed';
+    const inputs = noRulesetCompanionInputs();
+    inputs.forEach((input) => {
+      if (input.value === player) input.checked = false;
+    });
+    const chosen = inputs.filter((input) => input.checked).length;
+    inputs.forEach((input) => {
+      input.disabled = input.value === player || (!input.checked && chosen >= NO_RULESET_MAX_COMPANIONS);
+    });
+    $('no-ruleset-companion-policy').textContent = `(optional, up to ${NO_RULESET_MAX_COMPANIONS})`;
+    const empty = $('no-ruleset-companions-empty');
+    empty.hidden = inputs.length > 0;
+    empty.textContent = empty.hidden ? '' : 'No character cards yet. Create one in Builder, or import a card ' +
+      'into your Library, and it appears here.';
+  }
+  /** Fill the No Ruleset party step from the character cards, keeping `selection` when given. */
+  function renderNoRulesetPartyOptions(selection = null) {
+    const party = selection || noRulesetPartySelection();
+    const cards = characterCards();
+    const wanted = party.player_character ? 'typed' : party.player_character_id || '';
+    $('no-ruleset-player').innerHTML = '<option value="">Choose your Player Character…</option>' +
+      cards.map((card) => `<option value="${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`).join('') +
+      '<option value="typed">Describe a new character here…</option>';
+    $('no-ruleset-player').value = [...$('no-ruleset-player').options].some((option) => option.value === wanted)
+      ? wanted : '';
+    if (party.player_character) {
+      $('no-ruleset-player-name').value = party.player_character.name || '';
+      $('no-ruleset-player-description').value = party.player_character.description || '';
+    }
+    const chosen = new Set(Array.isArray(party.companion_ids) ? party.companion_ids : []);
+    $('no-ruleset-companions').innerHTML = cards.map((card) => `<label class="companion-choice">` +
+      `<input type="checkbox" value="${escapeHtml(card.id)}"${chosen.has(card.id) ? ' checked' : ''}>` +
+      `<strong>${escapeHtml(card.name)}</strong>` +
+      (card.summary ? `<small>${escapeHtml(card.summary)}</small>` : '') + '</label>').join('');
+    updateNoRulesetParty();
+  }
+  /** Show the No Ruleset party block or the ruleset one, whichever the selected Ruleset uses. */
+  function applyNoRulesetPartyMode() {
+    const section = $('construction-panel').querySelector('[data-step-id="participants"]');
+    section?.classList.toggle('no-ruleset-party-mode', isNoRuleset());
+    $('no-ruleset-party').hidden = !isNoRuleset();
+    if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
+  }
+  /** The No Ruleset Plan step's choices: Open story, the Plan made in Builder, or make one. */
+  function renderNoRulesetPlanChoices() {
+    const select = $('construction-template');
+    const previous = select.value;
+    const made = state.constructionAnswers.plan?.value;
+    const hasMade = Boolean(made && (made.plan_mode === 'builder' || made.action === 'use_subflow_result'));
+    select.innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
+      (hasMade ? '<option value="builder-plan">The Campaign Plan made in Builder</option>' : '') +
+      '<option value="open-story">Open story (no prepared Plan)</option>' +
+      '<option value="custom">Create a new Campaign Plan…</option>';
+    select.value = [...select.options].some((option) => option.value === previous) ? previous : '';
+  }
+  function initNoRulesetPartyControls() {
+    $('no-ruleset-player').addEventListener('change', updateNoRulesetParty);
+    $('no-ruleset-companions').addEventListener('change', updateNoRulesetParty);
+    $('no-ruleset-create-card').addEventListener('click', () => {
+      void startBuilderChat({
+        displayName: 'New character card',
+        initialPrompt: 'Help me make a character card for a No Ruleset campaign: no stats, just who they are.',
+      });
+    });
+  }
+  /**
+   * A No Ruleset Draft saved by 0.4.1 answered the Ruleset step in the old shape, which keeps the
+   * five-step Interview with no Plan or party. Answer it again in the structured shape: the owner
+   * accepts a new answer to an answered step and asks for the Plan next. The form keeps the
+   * restored name, boundaries and requests, so nothing typed is lost.
+   */
+  async function upgradeNoRulesetDraft(campaignId, sessionId) {
+    const saved = state.constructionAnswers.ruleset?.value;
+    if (!saved || saved.candidate_id || saved.setup === 'structured') return false;
+    const result = await state.bridge.advance_guided_campaign_draft({
+      operation_id: `guided-answer-${crypto.randomUUID()}`,
+      campaign_id: campaignId,
+      builder_session_id: sessionId,
+      expected_construction_revision: state.constructionRevision,
+      current_step: 'ruleset',
+      visible_answer: 'No Ruleset — narrative play',
+      answer: { candidate_id: null, setup: 'structured' },
+    });
+    state.constructionRevision = result.construction_revision;
+    constructionStepIds.slice(1).forEach((stepId) => { delete state.constructionAnswers[stepId]; });
+    state.constructionAnswers.ruleset = {
+      visible: 'No Ruleset — narrative play', value: { candidate_id: null, setup: 'structured' },
+    };
+    return true;
+  }
   async function showConstructionPanel(mode = null) {
     const generation = ++state.constructionPanelGeneration;
     const campaignId = state.activeCampaignId;
@@ -1403,6 +1578,18 @@
       $('construction-setting').value = value.setting_id || '';
       updateConstructionPlans();
     }
+    if (stepId === 'plan' && isNoRuleset()) {
+      renderNoRulesetPlanChoices();
+      $('construction-template').value = value.plan_mode === 'open_story' ? 'open-story' : 'builder-plan';
+      updateConstructionMode();
+    }
+    if (stepId === 'participants' && isNoRuleset()) {
+      renderNoRulesetPartyOptions({
+        player_character_id: value.player_character_id || null,
+        player_character: value.player_character || null,
+        companion_ids: Array.isArray(value.companion_ids) ? value.companion_ids : [],
+      });
+    }
     if (stepId === 'plan' && value.plan_id) {
       $('construction-template').value = value.plan_id;
       updateConstructionMode();
@@ -1421,7 +1608,7 @@
       state.constructionNameSuggested = false;
       $('construction-name').value = value.display_name || '';
     }
-    if (stepId === 'participants') {
+    if (stepId === 'participants' && !isNoRuleset()) {
       if (value.archetype_id) $('rift-archetype').value = value.archetype_id;
       const selected = new Set(Array.isArray(value.companion_ids) ? value.companion_ids : []);
       $('rift-companions').querySelectorAll('input[type="checkbox"]').forEach((input) => {
@@ -1539,7 +1726,21 @@
       } : pendingParty,
     });
     if (!stillSelected()) return;
-    showConstructionStepId(interviewState.current_step);
+    let resumeStep = interviewState.current_step;
+    if (isNoRuleset()) {
+      try {
+        if (await upgradeNoRulesetDraft(campaignId, sessionId)) {
+          if (!stillSelected()) return;
+          renderNoRulesetPlanChoices();
+          resumeStep = 'plan';
+        }
+      } catch (e) {
+        if (!stillSelected()) return;
+        setInlineStatus(friendlyCommandError('This Draft could not move to the new No Ruleset setup', e),
+          'construction');
+      }
+    }
+    showConstructionStepId(resumeStep);
     $('construction-panel').hidden = false;
     setInlineStatus('Campaign Draft resumed', 'construction');
   }
@@ -1557,7 +1758,8 @@
   // ---- Public API ----
   window.SylviaCampaignConstruction = {
     adaptSelectedCharacterProfile, advanceConstructionInterview, applyStartingPartyPolicy,
-    campaignPartySelectionProblem,
+    campaignPartySelectionProblem, initNoRulesetPartyControls, isNoRuleset, noRulesetPartySelection,
+    renderNoRulesetPartyOptions, upgradeNoRulesetDraft,
     currentConstructionStepId, deleteReusableLibraryEntry, deleteSelectedReusablePlan,
     exportSelectedCampaignPlan, hideConstructionPanel, initStarterCharacterControls,
     latestCampaignInterviewState, persistSelectedPendingParty, renderCharacterProfiles,

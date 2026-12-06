@@ -315,7 +315,25 @@
             </section>
             <section class="construction-fields" id="rift-construction-fields"
                      data-construction-step="7" data-step-id="participants" hidden>
-              <strong>Choose your party</strong>
+              <strong class="no-ruleset-keep">Choose your party</strong>
+              <div class="no-ruleset-keep" id="no-ruleset-party" hidden>
+                <p class="construction-summary">Characters come from your character cards, used as they are. No Ruleset campaigns have no stats.</p>
+                <label for="no-ruleset-player">Player Character</label>
+                <select id="no-ruleset-player"></select>
+                <div id="no-ruleset-typed-player" hidden>
+                  <label for="no-ruleset-player-name">Name</label>
+                  <input id="no-ruleset-player-name" type="text" maxlength="160" autocomplete="off">
+                  <label for="no-ruleset-player-description">Who they are (optional)</label>
+                  <textarea id="no-ruleset-player-description" rows="3" maxlength="4000" autocomplete="off"
+                            placeholder="A sentence or two about your character."></textarea>
+                </div>
+                <fieldset class="companion-picker">
+                  <legend>Companions <span id="no-ruleset-companion-policy"></span></legend>
+                  <div id="no-ruleset-companions"></div>
+                  <p class="construction-summary" id="no-ruleset-companions-empty" hidden></p>
+                </fieldset>
+                <button type="button" class="btn btn-secondary btn-sm" id="no-ruleset-create-card">Create a character card in Builder</button>
+              </div>
               <p class="construction-summary" id="rift-description"></p>
               <label for="rift-archetype" id="campaign-player-label">Player Character archetype</label>
               <select id="rift-archetype"></select>

@@ -1,7 +1,7 @@
 //! Guided campaign creation: the Guided Campaign Draft, its interview steps and creation subflows,
 //! the party options and `start_guided_campaign`. Python: `interfaces/commands/campaigns.py`.
 
-use super::common::{domain_failure, rejected, MAX_CAMPAIGN_PLAN_BYTES};
+use super::common::{campaign_plan_payload, campaign_plan_text, domain_failure, rejected, MAX_CAMPAIGN_PLAN_BYTES};
 use crate::commands::params::{
     optional_bool, optional_text, protocol, required, required_nonnegative_int, store_error,
 };
@@ -246,7 +246,15 @@ pub async fn handle_start_guided_creation_subflow(
     }
     let child_session_id =
         format!("session-subflow-{}", &sylvia_base::hash::sha256_hex(operation_id.as_bytes())[..24]);
-    let builder_launch = INTERVIEW_BUILDER_PURPOSES.contains(&purpose.as_str());
+    // A structured No Ruleset Draft makes its Plan in a linked subflow, in its own workspace (#571).
+    // Any failure reading the parent is left to the launch's own checks, which report it as before.
+    let linked_no_ruleset_plan = match (purpose.as_str(), params.get("parent_session_id").and_then(Json::as_str)) {
+        ("plan", Some(parent)) => sylvia_app::authority::guided::is_structured_no_ruleset_draft(&ctx.store, parent)
+            .await
+            .unwrap_or(false),
+        _ => false,
+    };
+    let builder_launch = INTERVIEW_BUILDER_PURPOSES.contains(&purpose.as_str()) && !linked_no_ruleset_plan;
     let mut references: Option<JsonMap> = None;
     if builder_launch {
         let existing = {
@@ -487,6 +495,9 @@ pub async fn handle_return_guided_creation_subflow(
     let child_session_id = required(params, "child_session_id")?;
     let expected_construction_revision = required_nonnegative_int(params, "expected_construction_revision")?;
     let use_result = optional_bool(params, "use_result")?;
+    if use_result {
+        check_no_ruleset_plan_return(ctx, &parent_session_id, &campaign_id).await?;
+    }
     let subflow = sylvia_app::authority::guided::return_guided_creation_subflow(
         &ctx.store,
         &sylvia_app::authority::guided::CreationSubflowReturn {
@@ -501,6 +512,36 @@ pub async fn handle_return_guided_creation_subflow(
     .await
     .map_err(store_error)?;
     subflow_value(&subflow)
+}
+
+/// Before a structured No Ruleset Draft uses its Plan subflow's result (#571): the Plan Builder
+/// wrote into the Draft's workspace must pass the check the handoff makes, read the way the
+/// handoff reads it, so a Plan that would not start is refused here rather than at Begin. The
+/// folder is the parent Interview's own campaign; a request naming another is left to the
+/// return's own checks.
+async fn check_no_ruleset_plan_return(
+    ctx: &DispatchContext,
+    parent_session_id: &str,
+    campaign_id: &str,
+) -> CodedResult<()> {
+    use sylvia_app::authority::guided as app;
+    let draft = app::returning_no_ruleset_plan_subflow(&ctx.store, parent_session_id).await.map_err(store_error)?;
+    let Some(draft) = draft.filter(|draft| draft == campaign_id) else { return Ok(()) };
+    let root = ctx.storage_root.clone();
+    let (markdown, plan) = tokio::task::spawn_blocking(move || -> CodedResult<_> {
+        Ok((campaign_plan_text(&root, &draft)?, campaign_plan_payload(&root, &draft)?))
+    })
+    .await
+    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))??;
+    let Some(plan) = plan else {
+        return Err(sylvia_base::CodedError::new(
+            "invalid_campaign_plan",
+            "No Ruleset Campaign Plan is invalid: Builder has not written campaign-plan.json",
+        )
+        .with_error_type("CommandRejected"));
+    };
+    let closure = app::no_ruleset_closure_sha256().map_err(store_error)?;
+    app::validate_no_ruleset_plan(&Json::Object(plan), &markdown, &closure).map_err(store_error)
 }
 
 /// `handle_advance_guided_campaign_draft`: one Campaign Interview answer, which must be an
@@ -685,16 +726,13 @@ fn workspace_structured_plan(storage_root: &std::path::Path, campaign_id: &str) 
     }
 }
 
-/// A No Ruleset Start's party (#571): the Player Character (`player_character_id`, a saved
-/// character card, or `player_character`, a typed `{name, description}`) and the companion
-/// cards, resolved into the members saved in the construction basis. `None` when the Start
-/// names no party (the 0.4.1 form, kept as it was).
-fn no_ruleset_party_input(
-    storage_root: &std::path::Path,
-    campaign_id: &str,
-    params: &JsonMap,
-) -> CodedResult<Option<Json>> {
-    use sylvia_app::no_ruleset_party::{resolve_party, PlayerChoice, DEFAULT_MAX_COMPANIONS};
+/// A No Ruleset party as a Start or the Interview's `participants` answer names it (#571): the
+/// Player Character (`player_character_id`, a saved character card, or `player_character`, a
+/// typed `{name, description}`) and the companion cards. `None` when it names no party.
+type PartyChoice = (sylvia_app::no_ruleset_party::PlayerChoice, Vec<String>);
+
+fn party_choice(params: &JsonMap) -> CodedResult<Option<PartyChoice>> {
+    use sylvia_app::no_ruleset_party::PlayerChoice;
     let card = match params.get("player_character_id") {
         None | Some(Json::Null) => None,
         Some(Json::String(id)) if !id.is_empty() => Some(id.clone()),
@@ -723,17 +761,48 @@ fn no_ruleset_party_input(
     };
     let player = match (card, typed) {
         (None, None) if companion_ids.is_empty() => return Ok(None),
-        (None, None) => {
-            return Err(sylvia_base::CodedError::new(
-                "no_ruleset_party_invalid",
-                "A No Ruleset party needs a Player Character",
-            )
-            .with_error_type("CommandRejected"));
-        }
+        (None, None) => return Err(party_refused("A No Ruleset party needs a Player Character")),
         (Some(_), Some(_)) => return Err(protocol("Give player_character_id or player_character, not both")),
         (Some(id), None) => PlayerChoice::Card(id),
         (None, Some(typed)) => typed,
     };
+    Ok(Some((player, companion_ids)))
+}
+
+fn party_refused(message: &str) -> sylvia_base::CodedError {
+    sylvia_base::CodedError::new("no_ruleset_party_invalid", message).with_error_type("CommandRejected")
+}
+
+/// A No Ruleset Start's party, resolved into the members saved in the construction basis (#571).
+/// A structured Interview's saved `participants` answer is the party; a Start that also names
+/// one must name the same. A 0.4.1-shaped Interview has no party step, so its Start names the
+/// party itself, or none (the 0.4.1 form, kept as it was).
+async fn no_ruleset_party_input(
+    ctx: &DispatchContext,
+    campaign_id: &str,
+    builder_session_id: &str,
+    params: &JsonMap,
+) -> CodedResult<Option<Json>> {
+    use sylvia_app::authority::guided as app;
+    use sylvia_app::no_ruleset_party::{resolve_party, DEFAULT_MAX_COMPANIONS};
+    let requested = party_choice(params)?;
+    let choice = if app::is_structured_no_ruleset_draft(&ctx.store, builder_session_id).await.map_err(store_error)? {
+        let saved = app::saved_interview_answer(&ctx.store, builder_session_id, "participants")
+            .await
+            .map_err(store_error)?;
+        let Some(saved) = saved.map(|saved| party_choice(&saved)).transpose()?.flatten() else {
+            return Err(party_refused("Choose the party in the Interview before beginning"));
+        };
+        if requested.as_ref().is_some_and(|requested| requested != &saved) {
+            return Err(party_refused("The Start's party differs from the party saved in the Interview"));
+        }
+        saved
+    } else {
+        let Some(requested) = requested else { return Ok(None) };
+        requested
+    };
+    let (player, companion_ids) = choice;
+    let storage_root = &ctx.storage_root;
     let plan = workspace_structured_plan(storage_root, campaign_id);
     let mut reserved = std::collections::BTreeSet::new();
     let mut max_companions = DEFAULT_MAX_COMPANIONS;
@@ -962,7 +1031,7 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         canonical_input.insert("construction_intent".into(), Json::Object(start.intent.clone()));
     } else if candidate_id.is_null() {
         // A No Ruleset party becomes Campaign State records at the handoff (#571).
-        if let Some(party) = no_ruleset_party_input(&ctx.storage_root, &campaign_id, params)? {
+        if let Some(party) = no_ruleset_party_input(ctx, &campaign_id, &builder_session_id, params).await? {
             canonical_input.insert(sylvia_app::no_ruleset_party::PARTY_INPUT_KEY.into(), party);
         }
     } else if truthy(params.get("player_character_id")) || truthy(params.get("companion_ids")) {
