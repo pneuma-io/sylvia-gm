@@ -277,6 +277,14 @@ runtime, and the build-time check then keeps it complete.
   that can't resolve any more is ended by its abandon exit; one with no abandon exit refuses the
   boundary with its reason, and one that would need a player's choice refuses it too. The
   boundary call's result lists each resolution (`resolved_first`, with its card).
+- **Resolve after (PR 3g).** A boundary call can itself open a turn-bound state: SRD Lite's
+  `end_combat_turn` hands off an Earthquake fissure, a Telekinesis release or a Mirage support
+  loss as a `scene_fall`. The host resolves each such state in the same call, by the same exit,
+  last opened first, so the next turn starts with nothing of the old one open. The result lists
+  them in `resolved_after`. One that needs a player's choice (Feather Fall) or whose exit refuses
+  can't refuse the boundary, since it didn't exist before the call. It stays open, and the result
+  names it in `left_open` (`kind`, `id`, `exit`, `reason`); the package's own guards then ask for
+  it before anything else.
 - A kind's `collection` is a path from a state root, `state.` or `combat.`. Its open entries are a
   mapping's values keyed by their ids, or, with `id_field`, the one object held there, its id in
   that field (`reaction_retreat`).
