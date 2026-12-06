@@ -171,7 +171,6 @@ pub struct FinalizeConstruction<'a> {
     pub dm_model_id: &'a str,
     pub plan_artifact_text: &'a str,
     pub structured_plan: Option<&'a JsonMap>,
-    pub model_guidance_override: bool,
 }
 
 /// The work `_campaign_work(campaign_id)` registers, held while the operation runs.
@@ -221,12 +220,13 @@ pub(super) async fn validate_required_plan_state(
     }
 }
 
-/// `AuthorityOwner._model_guidance_for_lock` against the owner's (empty) registry.
+/// `AuthorityOwner._model_guidance_for_lock` against the owner's (empty) registry: where the
+/// model stands against the primary Ruleset's minimum, recorded with a handoff. It never refuses
+/// a start (#561).
 pub(super) async fn model_guidance_for_lock(
     store: &StoreHandle,
     lock_id: &str,
     model_id: &str,
-    override_accepted: bool,
 ) -> StoreResult<ModelGuidanceDecision> {
     let lock_id = lock_id.to_owned();
     let minimum = store
@@ -235,5 +235,5 @@ pub(super) async fn model_guidance_for_lock(
                 .map(|manifest| manifest.minimum_model_capability_tier))
         })
         .await?;
-    Ok(ModelCapabilityRegistry::empty().assess(model_id, minimum.as_deref(), override_accepted)?)
+    Ok(ModelCapabilityRegistry::empty().assess(model_id, minimum.as_deref())?)
 }

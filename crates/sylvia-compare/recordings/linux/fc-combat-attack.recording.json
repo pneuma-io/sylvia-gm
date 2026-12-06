@@ -61,7 +61,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-11-30T20:33:23.359522+00:00",
+      "configured_context_observed_at": "2026-12-06T04:45:28.634506+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2887,7 +2887,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-450d67fa20ca42a0a829d0a944442ca2",
+        "provider_response_id": "provider-response-620f1244dd4e4f6dbb587b8598fe29e0",
         "result": {
          "success": true,
          "status": "published",
@@ -2931,7 +2931,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-adf9582159d4487fa1cb3678f91d8a94"
+        "provider_response_id": "provider-response-ba402877f85446fbada1be6a4ec04566"
        },
        "canonical_sequence": null
       }
@@ -5945,9 +5945,9 @@
        "placement_evidence_sha256": null,
        "status": "unrated",
        "warning_code": "model_capability_unrated",
-       "override_accepted": true
+       "override_accepted": false
       },
-      "payload_sha256": "81a99b7484b34f5a84ab500d8b30a69238bddc36d2c8363e5bd0511b5012ad6a"
+      "payload_sha256": "c3dc54d6923a6a0c3e97e6c36226832c9f89c1cf46b6b4a81ae80592e4272bf4"
      },
      "chat_start": {
       "provider_id": "standin",
@@ -34555,71 +34555,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "71050"
     ]
    ],
@@ -37282,71 +37238,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "74283"
     ]
    ],
@@ -40028,71 +39940,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "187163"
     ]
    ],
@@ -46486,71 +46354,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "192312"
     ]
    ],
@@ -52968,71 +52792,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "183863"
     ]
    ],
@@ -58192,71 +57972,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "164458"
     ]
    ],
@@ -59536,71 +59272,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:39247"
+     "host",
+     "127.0.0.1:45095"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "251221"
     ]
    ],
@@ -71936,11 +71628,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 12334,
+         "elapsed_ms": 3953,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 11,
+         "quiet_ms": 16,
          "revision": 22
         },
         "attempt_id": "journey-combat",
@@ -76854,7 +76546,7 @@
      {
       "handoff_id": "builder-dm-handoff-507d9c8cae6be4ed5c037c3c",
       "campaign_id": "campaign-draft-f566f910de9711c59f08c7ff",
-      "payload_sha256": "81a99b7484b34f5a84ab500d8b30a69238bddc36d2c8363e5bd0511b5012ad6a",
+      "payload_sha256": "c3dc54d6923a6a0c3e97e6c36226832c9f89c1cf46b6b4a81ae80592e4272bf4",
       "builder_session_id": "session-guided-f566f910de9711c59f08c7ff",
       "dm_session_id": "session-dm-507d9c8cae6be4ed5c037c3c",
       "package_lock_id": "lock-44f0d29bdb77e648bdaabdd051d002c2aef9f3d2",
@@ -76877,7 +76569,7 @@
         "model_guidance": {
          "minimum_tier_id": "sylvia.capability.t06",
          "model_id": "standin/standin-narrator",
-         "override_accepted": true,
+         "override_accepted": false,
          "placement_evidence_sha256": null,
          "placement_tier_id": null,
          "registry_version": "sylvia.capability.registry.v1",
@@ -93444,7 +93136,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-450d67fa20ca42a0a829d0a944442ca2",
+        "provider_response_id": "provider-response-620f1244dd4e4f6dbb587b8598fe29e0",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -93487,7 +93179,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-adf9582159d4487fa1cb3678f91d8a94",
+        "provider_response_id": "provider-response-ba402877f85446fbada1be6a4ec04566",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -93502,11 +93194,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 1019,
+         "elapsed_ms": 148,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 8,
+         "quiet_ms": 15,
          "revision": 63
         },
         "attempt_id": "sparring-build",
@@ -93956,7 +93648,7 @@
   {
    "path": "config.yaml",
    "bytes": 1350,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-11-30T20:33:23.359522+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-06T04:45:28.634506+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -93976,10 +93668,178 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "081fafc01766446a91cf57bc8b85a1c2",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070789.5172052,
-     "last_seen": 1796070789.5172052,
+     "id": "985d9509307d4425b10cf6a5d77615a4",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532326.9864507,
+     "last_seen": 1796532326.9864507,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 156.4,
+     "id": "d735b359702c4b0fa6b4e4c535e72bc2",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532326.9866135,
+     "last_seen": 1796532326.9866135,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 73.3,
+     "id": "5120d77dff374f2183ccd9d738e84e37",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532327.059996,
+     "last_seen": 1796532327.059996,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1464.4,
+     "id": "cd0334a881294812aef62a6857803e70",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.5244462,
+     "last_seen": 1796532328.5244462,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_srd_validation_pinned",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.5,
+     "id": "b2c1a792faa74b78985ba307bb40f1c9",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.5245957,
+     "last_seen": 1796532328.5245957,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 106.8,
+     "id": "be0bff772d89476aaf9138fea3b6a238",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.6313808,
+     "last_seen": 1796532328.6313808,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.2,
+     "id": "199d3990b9c549569106ad59461cba75",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.6326118,
+     "last_seen": 1796532328.6326118,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.0,
+     "id": "c5b8f0caea7a4260902306a6be93344a",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.6337698,
+     "last_seen": 1796532328.6337698,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1805.0,
+     "id": "1fb59ee5cbc548e09fda5dedc2eea698",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.6338418,
+     "last_seen": 1796532328.6338418,
      "count": 1
     },
     {
@@ -93996,11 +93856,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 22.5,
-     "id": "26a7ac04a09c4097aad0ad191574d216",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070803.3789527,
-     "last_seen": 1796070803.3789527,
+     "duration_ms": 3.0,
+     "id": "5426dd0d39aa4d509b252a9e0e8f6630",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.637224,
+     "last_seen": 1796532328.637224,
      "count": 1
     },
     {
@@ -94018,10 +93878,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "57d98c3c4b274c4ebb564b700849e041",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070803.379343,
-     "last_seen": 1796070803.379343,
+     "id": "27ad07138bca4dc7bc9e6f3330c2666f",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.637483,
+     "last_seen": 1796532328.637483,
      "count": 1
     },
     {
@@ -94038,11 +93898,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 525.3,
-     "id": "fe61d987c6384bb782699dd7ea15468b",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070803.904757,
-     "last_seen": 1796070803.904757,
+     "duration_ms": 142.8,
+     "id": "622705f1106d469fa528cc2bffd4796e",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.7804172,
+     "last_seen": 1796532328.7804172,
      "count": 1
     },
     {
@@ -94059,11 +93919,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1585.8,
-     "id": "cc71d3976b35405e9bc735ff19c0561d",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070803.9178905,
-     "last_seen": 1796070818.4656973,
+     "duration_ms": 6326.7,
+     "id": "9af0ef0f435241abb137145adaee8a90",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532328.8060884,
+     "last_seen": 1796532339.6295464,
      "count": 7
     },
     {
@@ -94080,11 +93940,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4888.0,
-     "id": "cef4b3eb15bc4866a7d37d34b686a55f",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070810.4336636,
-     "last_seen": 1796070818.3502781,
+     "duration_ms": 1706.4,
+     "id": "cdf5f8e801d742569ead2e6274ad19cd",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532336.877033,
+     "last_seen": 1796532339.5501146,
      "count": 2
     },
     {
@@ -94101,11 +93961,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5892.2,
-     "id": "1223ef05296c458dac23e65e74514361",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070816.3267975,
-     "last_seen": 1796070816.3267975,
+     "duration_ms": 2308.4,
+     "id": "b8b58c9f482249d6b050d96bd7f5e0dc",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532339.1869946,
+     "last_seen": 1796532339.1869946,
      "count": 1
     },
     {
@@ -94122,11 +93982,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 12440.0,
-     "id": "341a1ebe77e942f6b6cf38c03ac5ca61",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070818.1335974,
-     "last_seen": 1796070835.6415372,
+     "duration_ms": 4040.4,
+     "id": "0be1b9730ae7466c98905ce043e937c4",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532339.4711623,
+     "last_seen": 1796532344.848478,
      "count": 2
     },
     {
@@ -94143,11 +94003,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2589.9,
-     "id": "cb4efea10bf14dbdbf29511c45db83e7",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070821.0558853,
-     "last_seen": 1796070821.0558853,
+     "duration_ms": 629.9,
+     "id": "dd85c90bb68049c0bec944e25c862b3e",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532340.2596765,
+     "last_seen": 1796532340.2596765,
      "count": 1
     },
     {
@@ -94164,11 +94024,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2128.6,
-     "id": "466054657f414bda93238ae55687f3ea",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070823.184785,
-     "last_seen": 1796070823.184785,
+     "duration_ms": 536.4,
+     "id": "ccc10a74fc9140e3a815c9e6cafa4efe",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532340.7964547,
+     "last_seen": 1796532340.7964547,
      "count": 1
     },
     {
@@ -94185,11 +94045,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 22.5,
-     "id": "84891fc86d4e45b79510708193353b30",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070823.200521,
-     "last_seen": 1796070835.6667366,
+     "duration_ms": 22.3,
+     "id": "bc70770ac9fc4d59b1fc13e7b1cf2705",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532340.8074474,
+     "last_seen": 1796532344.8737864,
      "count": 2
     },
     {
@@ -94206,11 +94066,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 77.4,
-     "id": "50dc8de02013479f8aab5260243e2bf4",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070835.7490659,
-     "last_seen": 1796070835.7490659,
+     "duration_ms": 60.4,
+     "id": "2b4dd0fbd26c4e0d8484606a130c09c6",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532344.9397314,
+     "last_seen": 1796532344.9397314,
      "count": 1
     },
     {
@@ -94227,11 +94087,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 47.0,
-     "id": "46f83bb9586342a9a027de505b534c89",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070835.7977676,
-     "last_seen": 1796070835.7977676,
+     "duration_ms": 19.6,
+     "id": "7bba9532658445a8bc4b98110f86c357",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532344.9610744,
+     "last_seen": 1796532344.9610744,
      "count": 1
     },
     {
@@ -94248,11 +94108,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 9.4,
-     "id": "cba546c52e524137afa7dfd8a814cafa",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070835.808796,
-     "last_seen": 1796070835.808796,
+     "duration_ms": 14.3,
+     "id": "a63b5c497d384077afb7d7ef35ac02a4",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532344.9777496,
+     "last_seen": 1796532344.9777496,
      "count": 1
     },
     {
@@ -94270,10 +94130,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "a19151651c9d43ee98caa4108be0aae1",
-     "session": "0dad2c1e620148dfa4d0dc75fcc7f8d6",
-     "first_seen": 1796070835.8094935,
-     "last_seen": 1796070835.8094935,
+     "id": "469b335de41240d6a6f48fac12e73557",
+     "session": "2dd9f1df62264f96bdfd54120a099fa1",
+     "first_seen": 1796532344.9935303,
+     "last_seen": 1796532344.9935303,
      "count": 1
     }
    ]

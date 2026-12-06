@@ -58,7 +58,7 @@
       "effective_context_source": "user_configured",
       "declared_context_observed_at": null,
       "runtime_context_observed_at": null,
-      "configured_context_observed_at": "2026-11-30T14:21:13.997705+00:00",
+      "configured_context_observed_at": "2026-12-06T04:48:34.260470+00:00",
       "context_observed_at": null,
       "configured_runtime_mismatch": false,
       "configured_declared_mismatch": false,
@@ -2884,7 +2884,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-6c187bb7af844fb099fe175fc33b3760",
+        "provider_response_id": "provider-response-9accf00d0f7945968cbb1f6110b4f225",
         "result": {
          "success": true,
          "status": "published",
@@ -2928,7 +2928,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-1261d47329aa48c4bcd2f07d2a071120"
+        "provider_response_id": "provider-response-9e1317fe667c4a3296eb0ee1a1bc3def"
        },
        "canonical_sequence": null
       }
@@ -2990,7 +2990,7 @@
         "tool_name": "publish_participant_artifact",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Companion\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Companion\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
-        "provider_response_id": "provider-response-c3fdea418dce4fbf8455d85def86a004",
+        "provider_response_id": "provider-response-5bcc06c2d78f40b49bed5a4f5f98250e",
         "result": {
          "success": true,
          "status": "published",
@@ -3034,7 +3034,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-ee4a12a449a747908441330bde2fac35"
+        "provider_response_id": "provider-response-ebc939e93a4647edafbb3ed3ba4b3e29"
        },
        "canonical_sequence": null
       }
@@ -6159,9 +6159,9 @@
        "placement_evidence_sha256": null,
        "status": "unrated",
        "warning_code": "model_capability_unrated",
-       "override_accepted": true
+       "override_accepted": false
       },
-      "payload_sha256": "52a01ef3bef7d0b83a722d008c59550a2184c7960871be99247450d656d46301"
+      "payload_sha256": "11488af81db11b68c4bc36342a64e05c0ebba1d5833daf66cc85b1abd9085f82"
      },
      "chat_start": {
       "provider_id": "standin",
@@ -6200,9 +6200,9 @@
        "sequence": 1,
        "event_type": "action_declared",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "writer": "dm"
        },
        "visibility": "internal_safe",
@@ -6213,7 +6213,7 @@
        "sequence": 2,
        "event_type": "tool_call",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "package_id": "sylvia.srd-lite.bg3",
         "package_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
@@ -6246,7 +6246,7 @@
        "sequence": 3,
        "event_type": "tool_result",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "result": {
          "context": {
@@ -6311,7 +6311,7 @@
        "sequence": 4,
        "event_type": "state_mutation",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "key": "entities",
         "namespace": "sylvia.srd-lite.bg3"
@@ -6324,7 +6324,7 @@
        "sequence": 5,
        "event_type": "action_committed",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "resulting_revision": 5,
         "status": "committed"
@@ -6355,7 +6355,7 @@
      "receipts": [
       {
        "campaign_id": "campaign-draft-2ef8dea06436d663e921434a",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "status": "committed",
        "result": {
         "status": "committed",
@@ -6887,7 +6887,7 @@
      ],
      "actions": [
       {
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
        "status": "committed",
        "expected_revision": 4,
@@ -6975,9 +6975,9 @@
        "sequence": 1,
        "event_type": "action_declared",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "writer": "dm"
        },
        "visibility": "internal_safe",
@@ -6988,7 +6988,7 @@
        "sequence": 2,
        "event_type": "tool_call",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "package_id": "sylvia.srd-lite.bg3",
         "package_sha256": "c27f2f272691eb8e49ab4ffeb3d4cbf4fa8a10c667073bd6edf84573367bca90",
@@ -7021,7 +7021,7 @@
        "sequence": 3,
        "event_type": "tool_result",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "result": {
          "context": {
@@ -7086,7 +7086,7 @@
        "sequence": 4,
        "event_type": "state_mutation",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "key": "entities",
         "namespace": "sylvia.srd-lite.bg3"
@@ -7099,7 +7099,7 @@
        "sequence": 5,
        "event_type": "action_committed",
        "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "safe_payload": {
         "resulting_revision": 5,
         "status": "committed"
@@ -7129,7 +7129,7 @@
      ],
      "mutations": [
       {
-       "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+       "action_id": "action-cc1b5796775840538654e2082af55186",
        "ordinal": 0,
        "namespace": "sylvia.srd-lite.bg3",
        "key": "entities",
@@ -7729,7 +7729,7 @@
       {
        "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
        "sequence": 4,
-       "message_id": "inference-e8532c62be3d49568cff9f77c8ff3121-assistant-tools",
+       "message_id": "inference-69045a15efac46b9b6811adccf27c69d-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7752,7 +7752,7 @@
          ]
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-e8532c62be3d49568cff9f77c8ff3121",
+        "inference_id": "inference-69045a15efac46b9b6811adccf27c69d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7768,10 +7768,10 @@
       {
        "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
        "sequence": 5,
-       "message_id": "inference-e8532c62be3d49568cff9f77c8ff3121-standin-mechanic-1-mechanics-contract",
+       "message_id": "inference-69045a15efac46b9b6811adccf27c69d-standin-mechanic-1-mechanics-contract",
        "kind": "evidence",
        "content": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "activity": {
          "attempt_id": "party-practice",
          "basis_message_id": "party-practice",
@@ -7779,7 +7779,7 @@
         },
         "basis_message_id": "party-practice",
         "decision_owner": null,
-        "inference_id": "inference-e8532c62be3d49568cff9f77c8ff3121",
+        "inference_id": "inference-69045a15efac46b9b6811adccf27c69d",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "prepare_srd_creature",
@@ -7790,10 +7790,10 @@
       {
        "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
        "sequence": 6,
-       "message_id": "mechanics-activity-party-practice-action-b1c4b9a845db49c8b1b694686ab2583f",
+       "message_id": "mechanics-activity-party-practice-action-cc1b5796775840538654e2082af55186",
        "kind": "evidence",
        "content": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "activity": {
          "attempt_id": "party-practice",
          "basis_message_id": "party-practice",
@@ -7806,7 +7806,7 @@
       {
        "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
        "sequence": 7,
-       "message_id": "inference-e8532c62be3d49568cff9f77c8ff3121-tool-results",
+       "message_id": "inference-69045a15efac46b9b6811adccf27c69d-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7815,7 +7815,7 @@
          "source_order": 4
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-e8532c62be3d49568cff9f77c8ff3121",
+        "inference_id": "inference-69045a15efac46b9b6811adccf27c69d",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
@@ -7883,7 +7883,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-b1c4b9a845db49c8b1b694686ab2583f\",\"campaign_revision\":5,\"current_entities\":{\"training-guard\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":60,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":60,\"melee_reach\":5,\"multiattack\":[{\"attack\":\"Practice spear\",\"count\":2}],\"name\":\"Training Guard\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{\"dexterity\":1,\"strength\":2},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Training Guard\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"training-guard\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":60}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-cc1b5796775840538654e2082af55186\",\"campaign_revision\":5,\"current_entities\":{\"training-guard\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":60,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":60,\"melee_reach\":5,\"multiattack\":[{\"attack\":\"Practice spear\",\"count\":2}],\"name\":\"Training Guard\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{\"dexterity\":1,\"strength\":2},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Training Guard\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"training-guard\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":60}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_6b241b362634_prepare_srd_creature",
           "role": "tool",
           "tool_call_id": "standin-mechanic-1"
@@ -7896,7 +7896,7 @@
       {
        "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
        "sequence": 8,
-       "message_id": "inference-c518775ac258470fa1145d666b9302b8-assistant-tools",
+       "message_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725-assistant-tools",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7919,7 +7919,7 @@
          ]
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-c518775ac258470fa1145d666b9302b8",
+        "inference_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -7935,7 +7935,7 @@
       {
        "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
        "sequence": 9,
-       "message_id": "inference-c518775ac258470fa1145d666b9302b8-tool-results",
+       "message_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725-tool-results",
        "kind": "evidence",
        "content": {
         "activity": {
@@ -7944,7 +7944,7 @@
          "source_order": 6
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-c518775ac258470fa1145d666b9302b8",
+        "inference_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -7966,11 +7966,11 @@
        "content": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 3253,
+         "elapsed_ms": 1332,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 7,
+         "quiet_ms": 14,
          "revision": 10
         },
         "attempt_id": "party-practice",
@@ -7988,7 +7988,7 @@
        "content": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+         "action_id": "action-cc1b5796775840538654e2082af55186",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -8714,71 +8714,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:36593"
+     "host",
+     "127.0.0.1:46113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "71051"
     ]
    ],
@@ -11441,71 +11397,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:36593"
+     "host",
+     "127.0.0.1:46113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "74284"
     ]
    ],
@@ -14187,71 +14099,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:36593"
+     "host",
+     "127.0.0.1:46113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "66059"
     ]
    ],
@@ -16914,71 +16782,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:36593"
+     "host",
+     "127.0.0.1:46113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "69305"
     ]
    ],
@@ -19660,71 +19484,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:36593"
+     "host",
+     "127.0.0.1:46113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "189586"
     ]
    ],
@@ -26137,71 +25917,27 @@
    "authorised": true,
    "headers": [
     [
-     "Host",
-     "127.0.0.1:36593"
+     "host",
+     "127.0.0.1:46113"
     ],
     [
-     "Accept-Encoding",
-     "gzip, deflate"
-    ],
-    [
-     "Connection",
-     "keep-alive"
-    ],
-    [
-     "Authorization",
+     "authorization",
      null
     ],
     [
-     "Accept",
+     "accept",
      "application/json"
     ],
     [
-     "Content-Type",
+     "content-type",
      "application/json"
     ],
     [
-     "User-Agent",
-     "AsyncOpenAI/Python 2.53.0"
+     "user-agent",
+     "SylviaGM/0.4.2"
     ],
     [
-     "X-Stainless-Lang",
-     "python"
-    ],
-    [
-     "X-Stainless-Package-Version",
-     "2.53.0"
-    ],
-    [
-     "X-Stainless-OS",
-     "Linux"
-    ],
-    [
-     "X-Stainless-Arch",
-     "x64"
-    ],
-    [
-     "X-Stainless-Runtime",
-     "CPython"
-    ],
-    [
-     "X-Stainless-Runtime-Version",
-     "3.12.3"
-    ],
-    [
-     "X-Stainless-Async",
-     "async:asyncio"
-    ],
-    [
-     "x-stainless-retry-count",
-     "0"
-    ],
-    [
-     "x-stainless-read-timeout",
-     "120.0"
-    ],
-    [
-     "Content-Length",
+     "content-length",
      "195381"
     ]
    ],
@@ -26254,7 +25990,7 @@
       "role": "tool",
       "tool_call_id": "standin-mechanic-1",
       "name": "tool_6b241b362634_prepare_srd_creature",
-      "content": "{\"action_id\":\"action-b1c4b9a845db49c8b1b694686ab2583f\",\"campaign_revision\":5,\"current_entities\":{\"training-guard\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":60,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":60,\"melee_reach\":5,\"multiattack\":[{\"attack\":\"Practice spear\",\"count\":2}],\"name\":\"Training Guard\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{\"dexterity\":1,\"strength\":2},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Training Guard\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"training-guard\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":60}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}"
+      "content": "{\"action_id\":\"action-cc1b5796775840538654e2082af55186\",\"campaign_revision\":5,\"current_entities\":{\"training-guard\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":60,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":60,\"melee_reach\":5,\"multiattack\":[{\"attack\":\"Practice spear\",\"count\":2}],\"name\":\"Training Guard\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{\"dexterity\":1,\"strength\":2},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Training Guard\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"training-guard\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":60}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}"
      },
      {
       "role": "system",
@@ -33543,7 +33279,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-2ef8dea06436d663e921434a",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
       "expected_revision": 4,
       "resulting_revision": 5,
@@ -33574,7 +33310,7 @@
         "strength_save": 2
        }
       },
-      "payload_hash": "50a7ddfcbd5c2ef085f9a932ce9aee2d56abd775e7d2ed5ef754572ad1bacb7f",
+      "payload_hash": "08714d85b0d46bdf7a2278eb7bf405136dba61058c61b41fe5d2432afb0bf7e1",
       "result_json": {
        "$encoding": "canonical",
        "$json": {
@@ -34201,7 +33937,7 @@
      {
       "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "sequence": 4,
-      "message_id": "inference-e8532c62be3d49568cff9f77c8ff3121-assistant-tools",
+      "message_id": "inference-69045a15efac46b9b6811adccf27c69d-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -34226,7 +33962,7 @@
          ]
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-e8532c62be3d49568cff9f77c8ff3121",
+        "inference_id": "inference-69045a15efac46b9b6811adccf27c69d",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -34243,12 +33979,12 @@
      {
       "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "sequence": 5,
-      "message_id": "inference-e8532c62be3d49568cff9f77c8ff3121-standin-mechanic-1-mechanics-contract",
+      "message_id": "inference-69045a15efac46b9b6811adccf27c69d-standin-mechanic-1-mechanics-contract",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "activity": {
          "attempt_id": "party-practice",
          "basis_message_id": "party-practice",
@@ -34256,7 +33992,7 @@
         },
         "basis_message_id": "party-practice",
         "decision_owner": null,
-        "inference_id": "inference-e8532c62be3d49568cff9f77c8ff3121",
+        "inference_id": "inference-69045a15efac46b9b6811adccf27c69d",
         "kind": "provider_mechanics_action_contract",
         "model_behavior": "optional",
         "operation": "prepare_srd_creature",
@@ -34268,12 +34004,12 @@
      {
       "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "sequence": 6,
-      "message_id": "mechanics-activity-party-practice-action-b1c4b9a845db49c8b1b694686ab2583f",
+      "message_id": "mechanics-activity-party-practice-action-cc1b5796775840538654e2082af55186",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "activity": {
          "attempt_id": "party-practice",
          "basis_message_id": "party-practice",
@@ -34287,7 +34023,7 @@
      {
       "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "sequence": 7,
-      "message_id": "inference-e8532c62be3d49568cff9f77c8ff3121-tool-results",
+      "message_id": "inference-69045a15efac46b9b6811adccf27c69d-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -34298,7 +34034,7 @@
          "source_order": 4
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-e8532c62be3d49568cff9f77c8ff3121",
+        "inference_id": "inference-69045a15efac46b9b6811adccf27c69d",
         "kind": "provider_tool_results",
         "narration_facts": [
          {
@@ -34366,7 +34102,7 @@
         ],
         "results": [
          {
-          "content": "{\"action_id\":\"action-b1c4b9a845db49c8b1b694686ab2583f\",\"campaign_revision\":5,\"current_entities\":{\"training-guard\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":60,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":60,\"melee_reach\":5,\"multiattack\":[{\"attack\":\"Practice spear\",\"count\":2}],\"name\":\"Training Guard\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{\"dexterity\":1,\"strength\":2},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Training Guard\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"training-guard\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":60}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
+          "content": "{\"action_id\":\"action-cc1b5796775840538654e2082af55186\",\"campaign_revision\":5,\"current_entities\":{\"training-guard\":{\"ability_scores\":null,\"armor_class\":13,\"available_bonus_actions\":[],\"available_reactions\":[\"opportunity_attack\"],\"bloodied\":false,\"challenge_rating_eighths\":null,\"conditions\":[],\"creature_kind\":\"monster\",\"creature_type\":null,\"damage_immunities\":[],\"damage_resistances\":[],\"damage_vulnerabilities\":[],\"death_failures\":0,\"death_successes\":0,\"dodging\":false,\"exhaustion_level\":0,\"flying_speed\":0,\"hp\":60,\"initiative_modifier\":1,\"inventory\":[],\"is_alive\":true,\"max_hp\":60,\"melee_reach\":5,\"multiattack\":[{\"attack\":\"Practice spear\",\"count\":2}],\"name\":\"Training Guard\",\"prepared_spells\":[],\"proficiency_bonus\":null,\"reaction_available\":true,\"resource_maxima\":{},\"resources\":{},\"saving_throw_modifiers\":{\"dexterity\":1,\"strength\":2},\"saving_throw_proficiencies\":null,\"size_rank\":2,\"skill_check_modifiers\":{},\"skill_proficiencies\":null,\"source\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\",\"speed\":30,\"spell_definitions\":{},\"spell_materials\":[],\"spell_uses_remaining\":{},\"spellcasting_profile\":{},\"stable\":false,\"stable_recovery_hours_remaining\":0,\"temp_hp\":0}},\"result\":{\"logs\":[],\"narrative_directives\":[],\"narrative_hooks\":{},\"result_card\":{\"actions\":[],\"details\":[{\"emphasis\":false,\"label\":\"Armor Class\",\"value\":13},{\"emphasis\":false,\"label\":\"Source\",\"value\":\"Agreed practice: AC13, HP60, spear +3, 1d6+1. The veteran has Multiattack: two Practice spear attacks as one action.\"}],\"footprint\":\"inline\",\"summary\":[{\"emphasis\":false,\"label\":\"Creature\",\"value\":\"Training Guard\"},{\"emphasis\":false,\"label\":\"Creature ID\",\"value\":\"training-guard\"},{\"emphasis\":false,\"label\":\"Hit Points\",\"value\":60}],\"title\":\"Creature prepared\",\"version\":1},\"status\":\"committed\",\"tool\":\"prepare_srd_creature\"},\"safe_payload\":{\"resulting_revision\":5,\"status\":\"committed\"},\"status\":\"action_committed\"}",
           "name": "tool_6b241b362634_prepare_srd_creature",
           "role": "tool",
           "tool_call_id": "standin-mechanic-1"
@@ -34380,7 +34116,7 @@
      {
       "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "sequence": 8,
-      "message_id": "inference-c518775ac258470fa1145d666b9302b8-assistant-tools",
+      "message_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725-assistant-tools",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -34405,7 +34141,7 @@
          ]
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-c518775ac258470fa1145d666b9302b8",
+        "inference_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725",
         "kind": "provider_tool_calls",
         "native_continuation": {
          "anthropic_required": false,
@@ -34422,7 +34158,7 @@
      {
       "session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "sequence": 9,
-      "message_id": "inference-c518775ac258470fa1145d666b9302b8-tool-results",
+      "message_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725-tool-results",
       "kind": "evidence",
       "content_json": {
        "$encoding": "canonical",
@@ -34433,7 +34169,7 @@
          "source_order": 6
         },
         "basis_message_id": "party-practice",
-        "inference_id": "inference-c518775ac258470fa1145d666b9302b8",
+        "inference_id": "inference-c8b0c627fd2c43f0a644efcd27d1b725",
         "kind": "provider_tool_results",
         "results": [
          {
@@ -34458,11 +34194,11 @@
        "$json": {
         "activity": "turn_completed",
         "activity_timing": {
-         "elapsed_ms": 3253,
+         "elapsed_ms": 1332,
          "last_operation": "action",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 7,
+         "quiet_ms": 14,
          "revision": 10
         },
         "attempt_id": "party-practice",
@@ -34483,7 +34219,7 @@
        "$json": {
         "event_type": "action_declared",
         "safe_payload": {
-         "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+         "action_id": "action-cc1b5796775840538654e2082af55186",
          "writer": "dm"
         },
         "visibility": "internal_safe"
@@ -34765,7 +34501,7 @@
      {
       "handoff_id": "builder-dm-handoff-7adaf5220d6bcf4d5b7d2c77",
       "campaign_id": "campaign-draft-2ef8dea06436d663e921434a",
-      "payload_sha256": "52a01ef3bef7d0b83a722d008c59550a2184c7960871be99247450d656d46301",
+      "payload_sha256": "11488af81db11b68c4bc36342a64e05c0ebba1d5833daf66cc85b1abd9085f82",
       "builder_session_id": "session-guided-2ef8dea06436d663e921434a",
       "dm_session_id": "session-dm-7adaf5220d6bcf4d5b7d2c77",
       "package_lock_id": "lock-75216af8b1da2fb87f572ca1a321f50d754fd4eb",
@@ -34788,7 +34524,7 @@
         "model_guidance": {
          "minimum_tier_id": "sylvia.capability.t06",
          "model_id": "standin/standin-narrator",
-         "override_accepted": true,
+         "override_accepted": false,
          "placement_evidence_sha256": null,
          "placement_tier_id": null,
          "registry_version": "sylvia.capability.registry.v1",
@@ -36629,7 +36365,7 @@
      {
       "campaign_id": "campaign-draft-2ef8dea06436d663e921434a",
       "revision": 5,
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "activation_id": null,
       "plan_id": null,
       "handoff_id": null,
@@ -36992,11 +36728,11 @@
       "sequence": 1,
       "event_type": "action_declared",
       "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
-        "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+        "action_id": "action-cc1b5796775840538654e2082af55186",
         "writer": "dm"
        }
       },
@@ -37009,7 +36745,7 @@
       "sequence": 2,
       "event_type": "tool_call",
       "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -37046,7 +36782,7 @@
       "sequence": 3,
       "event_type": "tool_result",
       "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -37115,7 +36851,7 @@
       "sequence": 4,
       "event_type": "state_mutation",
       "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -37132,7 +36868,7 @@
       "sequence": 5,
       "event_type": "action_committed",
       "turn_id": "turn-dm-7adaf5220d6bcf4d5b7d2c77",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "safe_payload_json": {
        "$encoding": "canonical",
        "$json": {
@@ -37192,9 +36928,9 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-2ef8dea06436d663e921434a",
-      "idempotency_key": "provider-4e58d85cdaec4f9abc1e30423821ae8e",
-      "payload_hash": "50a7ddfcbd5c2ef085f9a932ce9aee2d56abd775e7d2ed5ef754572ad1bacb7f",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "idempotency_key": "provider-308a20e835db4d6aaedc4429cca29e60",
+      "payload_hash": "08714d85b0d46bdf7a2278eb7bf405136dba61058c61b41fe5d2432afb0bf7e1",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "status": "committed",
       "result_json": {
        "$encoding": "canonical",
@@ -37285,7 +37021,7 @@
     "rows": [
      {
       "campaign_id": "campaign-draft-2ef8dea06436d663e921434a",
-      "action_id": "action-b1c4b9a845db49c8b1b694686ab2583f",
+      "action_id": "action-cc1b5796775840538654e2082af55186",
       "ordinal": 0,
       "namespace": "sylvia.srd-lite.bg3",
       "state_key": "entities",
@@ -40695,7 +40431,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Hero\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Hero\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-6c187bb7af844fb099fe175fc33b3760",
+        "provider_response_id": "provider-response-9accf00d0f7945968cbb1f6110b4f225",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -40738,7 +40474,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-1261d47329aa48c4bcd2f07d2a071120",
+        "provider_response_id": "provider-response-9e1317fe667c4a3296eb0ee1a1bc3def",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -40753,11 +40489,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 605,
+         "elapsed_ms": 159,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 9,
+         "quiet_ms": 17,
          "revision": 63
         },
         "attempt_id": "party-build",
@@ -41190,7 +40926,7 @@
         },
         "arguments": "{\"summary\": \"A level-2 Human Fighter for the selected adventure.\", \"authored_profile\": \"# Journey Companion\\n\\nA fighter seeking honest sparring work.\", \"participant\": {\"abilities\": {\"charisma\": 8, \"constitution\": 14, \"dexterity\": 14, \"intelligence\": 10, \"strength\": 17, \"wisdom\": 12}, \"background\": \"Soldier\", \"classes\": [{\"id\": \"fighter\", \"level\": 2}], \"fighting_styles\": [{\"source\": \"fighter\", \"style\": \"defense\"}], \"level\": 2, \"name\": \"Journey Companion\", \"origin_feats\": [\"savage_attacker\", \"skilled\"], \"saving_throw_proficiencies\": [\"strength\", \"constitution\"], \"size_rank\": 1, \"skill_proficiencies\": [\"perception\", \"insight\", \"athletics\", \"intimidation\", \"survival\", \"acrobatics\", \"stealth\", \"persuasion\"], \"species\": \"Human\", \"speed\": 30, \"tool_proficiencies\": [\"gaming_set_dice\"], \"weapon_masteries\": [\"greatsword\", \"flail\", \"spear\"], \"weapon_proficiencies\": [\"simple_weapons\", \"martial_weapons\"]}, \"entity_state\": \"{\\\"max_hp\\\": 20, \\\"hit_die_size\\\": 10, \\\"worn_armor\\\": {\\\"armor_type\\\": \\\"chain_mail\\\", \\\"inventory_item\\\": \\\"chain_mail\\\", \\\"magic_bonus\\\": 0}, \\\"worn_shield\\\": null, \\\"conditions\\\": [], \\\"prepared_spells\\\": [], \\\"inventory\\\": [\\\"chain_mail\\\", \\\"greatsword\\\", \\\"flail\\\", \\\"javelin\\\", \\\"dungeoneers_pack\\\", \\\"spear\\\", \\\"shortbow\\\", \\\"gaming_set_dice\\\", \\\"healers_kit\\\", \\\"quiver\\\", \\\"travelers_clothes\\\", \\\"18_gp\\\"], \\\"weapon_sets\\\": {\\\"format\\\": 1, \\\"active_set\\\": \\\"melee\\\", \\\"melee\\\": {\\\"main_hand\\\": \\\"spear\\\", \\\"off_hand\\\": null}, \\\"ranged\\\": {\\\"main_hand\\\": null, \\\"off_hand\\\": null}}, \\\"available_bonus_actions\\\": [\\\"second_wind\\\"], \\\"damage_immunities\\\": [], \\\"damage_resistances\\\": [], \\\"damage_vulnerabilities\\\": [], \\\"resources\\\": {\\\"hit_die\\\": 2}, \\\"resource_maxima\\\": {\\\"hit_die\\\": 2}}\", \"setting_data\": \"{}\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-c3fdea418dce4fbf8455d85def86a004",
+        "provider_response_id": "provider-response-5bcc06c2d78f40b49bed5a4f5f98250e",
         "result": {
          "campaign_ready": true,
          "campaign_setting": {
@@ -41233,7 +40969,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-ee4a12a449a747908441330bde2fac35",
+        "provider_response_id": "provider-response-ebc939e93a4647edafbb3ed3ba4b3e29",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -41248,11 +40984,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 256,
+         "elapsed_ms": 129,
          "last_operation": "save",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 11,
+         "quiet_ms": 14,
          "revision": 63
         },
         "attempt_id": "party-build-companion",
@@ -41713,7 +41449,7 @@
   {
    "path": "config.yaml",
    "bytes": 1350,
-   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-11-30T14:21:13.997705+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
+   "text": "providers:\n  standin:\n    enabled: true\n    preset_id: custom\n    mode: custom\n    name: Stand-in\n    base_url: <standin_url>\n    models:\n    - id: standin-narrator\n      name: Stand-in Narrator\n      declared_context_window: null\n      declared_context_source: unknown\n      runtime_context_window: null\n      runtime_context_source: unknown\n      configured_context_window: 1000000\n      effective_context_window: 1000000\n      effective_context_source: user_configured\n      declared_context_observed_at: null\n      runtime_context_observed_at: null\n      configured_context_observed_at: '2026-12-06T04:48:34.260470+00:00'\n      context_observed_at: null\n      configured_runtime_mismatch: false\n      configured_declared_mismatch: false\n      context_window: 1000000\n      context_window_source: user_configured\n      max_output_tokens: 4096\n      declared_max_output_tokens: null\n      configured_output_tokens: 4096\n      output_allowance_source: user_configured\n      documented_source: null\n      documented_at: null\n      builder_output_tokens: 4096\n      transport: chat_completions\n      supports_streaming: null\n      supports_tools: null\n    protected_credentials:\n      version: 1\n      protection: linux-user-key-file\n      data: <protected credential>\n"
   },
   {
    "path": "diagnostics/runtime.jsonl",
@@ -41733,10 +41469,178 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "9cc4ce46cbb248d5b41a6f3fd41547ef",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048462.1086802,
-     "last_seen": 1796048462.1086802,
+     "id": "ad9a3602bb3949cca4515dc5705b7142",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532512.856837,
+     "last_seen": 1796532512.856837,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_open_store",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 129.9,
+     "id": "869ef0ff71664bc98071ec15c46c139d",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532512.8569944,
+     "last_seen": 1796532512.8569944,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_prepare_storage",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 38.1,
+     "id": "0059170f971e45ca8c181958818a9d82",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532512.8952036,
+     "last_seen": 1796532512.8952036,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_srd",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1280.8,
+     "id": "1dcf824357dd4f3f8bd0dc8af7f5a6f5",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.176135,
+     "last_seen": 1796532514.176135,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_srd_validation_pinned",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1.4,
+     "id": "dc34564c4feb4965bf2b311dd830cabf",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.1762538,
+     "last_seen": 1796532514.1762538,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_preinstall_riichi",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 81.9,
+     "id": "230bad2476154faaaeb46ef54ab24362",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.2581887,
+     "last_seen": 1796532514.2581887,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_builder_chats",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.8,
+     "id": "43269d93bf914130a92e3a10a5797053",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.2590067,
+     "last_seen": 1796532514.2590067,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_purge_reconcile",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 0.7,
+     "id": "bbcd149fc76749109ebf19db338b94b6",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.2598588,
+     "last_seen": 1796532514.2598588,
+     "count": 1
+    },
+    {
+     "format": 1,
+     "event": "startup_step",
+     "app_version": "0.4.1",
+     "build_version": "0.4.1",
+     "runtime": "source",
+     "platform": {
+      "os": "linux"
+     },
+     "operation": "startup_total",
+     "outcome": "ok",
+     "severity": "info",
+     "error_code": "none",
+     "error_type": "none",
+     "duration_ms": 1534.0,
+     "id": "cb3ca5769b91433aa188ee7ce367ea36",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.2599242,
+     "last_seen": 1796532514.2599242,
      "count": 1
     },
     {
@@ -41753,11 +41657,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 23.7,
-     "id": "df05b47293fd41baa633f3a65aeac5e4",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048474.0182605,
-     "last_seen": 1796048474.0182605,
+     "duration_ms": 2.6,
+     "id": "714d3098299d4e9f8f078544faea3824",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.262842,
+     "last_seen": 1796532514.262842,
      "count": 1
     },
     {
@@ -41775,10 +41679,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.1,
-     "id": "4ac8ac33416b4d34b0f56e6bac74348d",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048474.0186276,
-     "last_seen": 1796048474.0186276,
+     "id": "8157dca907104a059346517ebf91176d",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.2630355,
+     "last_seen": 1796532514.2630355,
      "count": 1
     },
     {
@@ -41795,11 +41699,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 484.1,
-     "id": "66d0550af6c7452481c149681c17ecfe",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048474.5028648,
-     "last_seen": 1796048474.5028648,
+     "duration_ms": 125.9,
+     "id": "dd06cc4a41a2491d8485bece67f2d5ba",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.3890247,
+     "last_seen": 1796532514.3890247,
      "count": 1
     },
     {
@@ -41816,11 +41720,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1805.4,
-     "id": "2d2e323e8a534350a14b24ea488e733a",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048474.518866,
-     "last_seen": 1796048491.3062727,
+     "duration_ms": 5370.1,
+     "id": "1afd32a43ea94695b4944e8bd2edc501",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532514.4016192,
+     "last_seen": 1796532524.5275738,
      "count": 7
     },
     {
@@ -41837,11 +41741,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4206.7,
-     "id": "b043f7122fd54423872050857856924c",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048480.5775125,
-     "last_seen": 1796048490.9693754,
+     "duration_ms": 1577.7,
+     "id": "50c79935c06d4125927d318e033d11c3",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532521.3821142,
+     "last_seen": 1796532524.4443352,
      "count": 2
     },
     {
@@ -41858,11 +41762,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 5223.8,
-     "id": "c408a61a1d924efeb2cd58b486756bbd",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048485.8024898,
-     "last_seen": 1796048489.749741,
+     "duration_ms": 1829.5,
+     "id": "6b5188736f47428d89f3366410ec77fb",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532523.2128613,
+     "last_seen": 1796532524.0655465,
      "count": 2
     },
     {
@@ -41879,11 +41783,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3306.0,
-     "id": "0c5477ddffb94419b6b26f9b0d3e5086",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048487.351143,
-     "last_seen": 1796048498.6489387,
+     "duration_ms": 1424.5,
+     "id": "41685b09b0374c5390cdea237a86df81",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532523.5240712,
+     "last_seen": 1796532527.280999,
      "count": 3
     },
     {
@@ -41900,11 +41804,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2302.6,
-     "id": "242e2d11920d4c44b8d43412831da8c3",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048493.6091416,
-     "last_seen": 1796048493.6091416,
+     "duration_ms": 767.0,
+     "id": "ae9e4a65fee840919c5a64d6b4e08b8b",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532525.29494,
+     "last_seen": 1796532525.29494,
      "count": 1
     },
     {
@@ -41921,11 +41825,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1733.0,
-     "id": "66a78df2f3d04ae6b7cc49356e745ad4",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048495.3423357,
-     "last_seen": 1796048495.3423357,
+     "duration_ms": 559.6,
+     "id": "b841b4963e77437dba33b0f38e84b1b3",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532525.854873,
+     "last_seen": 1796532525.854873,
      "count": 1
     },
     {
@@ -41942,11 +41846,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 8.8,
-     "id": "2fa045566af54dfeb170ffd1c6d85a05",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048498.657917,
-     "last_seen": 1796048498.657917,
+     "duration_ms": 15.7,
+     "id": "177328f2622b4544aad9e2fc5c2653ac",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532527.2971785,
+     "last_seen": 1796532527.2971785,
      "count": 1
     },
     {
@@ -41963,11 +41867,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 15.4,
-     "id": "18a14a6aad934f069f6c8b3731c5107e",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048498.67378,
-     "last_seen": 1796048498.67378,
+     "duration_ms": 13.5,
+     "id": "f775e5ad63ec407cad5221ecb647c58a",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532527.311791,
+     "last_seen": 1796532527.311791,
      "count": 1
     },
     {
@@ -41984,11 +41888,11 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 7.7,
-     "id": "b94481bf9ab64c148ce36156c960adc7",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048498.6819725,
-     "last_seen": 1796048498.6819725,
+     "duration_ms": 17.0,
+     "id": "253a7c4ca9f1467e85143a11042d9ed1",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532527.3295414,
+     "last_seen": 1796532527.3295414,
      "count": 1
     },
     {
@@ -42006,10 +41910,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "25e080a1e43246abb81686d2599c6d71",
-     "session": "a712adcc73a1410cad1098b86d6c42f4",
-     "first_seen": 1796048498.6823404,
-     "last_seen": 1796048498.6823404,
+     "id": "9d0d22df8d61429ab65147d2b6de8652",
+     "session": "cff033f9a81d4221901f3bf0516c41f5",
+     "first_seen": 1796532527.344662,
+     "last_seen": 1796532527.344662,
      "count": 1
     }
    ]

@@ -145,6 +145,8 @@ pub struct ModelGuidanceFields {
     pub placement_evidence_sha256: Option<String>,
     pub status: ModelGuidanceStatus,
     pub warning_code: Option<String>,
+    /// A player's go-ahead for a model below the Ruleset's minimum or unrated, which 0.4.1
+    /// records can hold. Nothing asks for or records one now (#561): a new decision is `false`.
     pub override_accepted: bool,
 }
 
@@ -214,16 +216,6 @@ impl ModelGuidanceDecision {
     pub fn status(&self) -> ModelGuidanceStatus {
         self.fields.status
     }
-
-    /// `warning_required`.
-    pub fn warning_required(&self) -> bool {
-        matches!(self.fields.status, ModelGuidanceStatus::Below | ModelGuidanceStatus::Unrated)
-    }
-
-    /// `may_continue`.
-    pub fn may_continue(&self) -> bool {
-        !self.warning_required() || self.fields.override_accepted
-    }
 }
 
 /// The exact-model registry behind owner-side guidance (`ModelCapabilityRegistry`).
@@ -258,12 +250,12 @@ impl ModelCapabilityRegistry {
         Ok(self.placements.get(exact))
     }
 
-    /// `assess(model_id=..., minimum_tier_id=..., override_accepted=...)`.
+    /// `assess(model_id=..., minimum_tier_id=...)`: where the model stands against the minimum.
+    /// Nothing is refused or confirmed on it (#561).
     pub fn assess(
         &self,
         model_id: &str,
         minimum_tier_id: Option<&str>,
-        override_accepted: bool,
     ) -> DomainResult<ModelGuidanceDecision> {
         let exact_model_id = validate_authority_identity(model_id, "Model identity", false)?.to_owned();
         let Some(minimum) = minimum_tier_id else {
@@ -295,7 +287,6 @@ impl ModelCapabilityRegistry {
                     Some(placement.evidence_sha256()),
                 ),
             };
-        let warning_required = matches!(status, ModelGuidanceStatus::Below | ModelGuidanceStatus::Unrated);
         ModelGuidanceDecision::new(ModelGuidanceFields {
             registry_version: MODEL_CAPABILITY_REGISTRY_VERSION.into(),
             model_id: exact_model_id,
@@ -304,7 +295,7 @@ impl ModelCapabilityRegistry {
             placement_evidence_sha256,
             status,
             warning_code: warning_code.map(str::to_owned),
-            override_accepted: override_accepted && warning_required,
+            override_accepted: false,
         })
     }
 }

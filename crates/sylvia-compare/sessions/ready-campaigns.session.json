@@ -1,6 +1,6 @@
 {
   "name": "ready-campaigns",
-  "description": "Connect a model, read the prepared campaigns, start each of the four as a local copy (one replayed), refuse a changed and an unknown template (and the same start again behind its fence), stop at a model guidance warning then continue with the override, save editable copies of a prepared party, refuse a changed customization and a start without its name, read the index back, shut down.",
+  "description": "Connect a model, read the prepared campaigns, start each of the four as a local copy (one replayed), refuse a changed and an unknown template (and the same start again behind its fence), start without the model guidance override (no warning since #561) then replay it with the override, save editable copies of a prepared party, refuse a changed customization and a start without its name, read the index back, shut down.",
   "standin": true,
   "summarise_tables": [
     "^package_",

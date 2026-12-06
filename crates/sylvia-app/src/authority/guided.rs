@@ -857,17 +857,7 @@ pub async fn finalize_campaign_construction(
         };
         return super::construction_handoff::finalize_prepared(store, &settled).await;
     }
-    let guidance =
-        model_guidance_for_lock(store, &lock.lock_id, finalize.dm_model_id, finalize.model_guidance_override)
-            .await?;
-    if !guidance.may_continue() {
-        let code = guidance
-            .fields()
-            .warning_code
-            .clone()
-            .unwrap_or_else(|| "model_guidance_confirmation_required".into());
-        return Err(rejected("Selected model capability guidance requires explicit confirmation", &code));
-    }
+    let guidance = model_guidance_for_lock(store, &lock.lock_id, finalize.dm_model_id).await?;
     let mut completion_payload = JsonMap::new();
     completion_payload.insert("operation_id".into(), completion_id.as_str().into());
     completion_payload.insert("operation_kind".into(), "complete_campaign_construction".into());

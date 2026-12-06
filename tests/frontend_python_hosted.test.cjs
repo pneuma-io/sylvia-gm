@@ -357,7 +357,8 @@ test('campaign confirmation and handoff are single flight', () => {
   assert.ok(confirmation.includes('state.campaignConfirmationPending = false;'));
   assert.ok(js.includes('campaignHandoffPending: false'));
   assert.ok(handoff.includes('if (state.campaignHandoffPending) return;'));
-  before(handoff, 'state.campaignHandoffPending = true;', 'await state.bridge.model_guidance');
+  before(handoff, 'state.campaignHandoffPending = true;', 'await state.bridge.finalize_campaign_construction');
+  assert.ok(!handoff.includes('model_guidance'), 'no model guidance go-ahead (#561)');
   assert.ok(handoff.includes('state.campaignHandoffPending = false;'));
   assert.ok(confirmation.includes('control.disabled = true'));
   assert.ok(handoff.includes('control.disabled = true'));

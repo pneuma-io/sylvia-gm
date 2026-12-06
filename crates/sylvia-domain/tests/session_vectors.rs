@@ -79,17 +79,30 @@ fn session(fields: &Json) -> DomainResult<SessionRecord> {
     })
 }
 
+/// Stored decisions, a go-ahead included, still read as Python read them. Python also answered
+/// `warning_required` and `may_continue`, which went with the gate (#561), so only the payload and
+/// its hash are compared.
 #[test]
 fn guidance_decisions_match_python() {
     let vectors = vectors();
-    check("guidance", list(&vectors, "guidance"), "outcome", |case| {
+    let cases: Vec<Json> = list(&vectors, "guidance")
+        .iter()
+        .map(|case| {
+            let mut case = case.clone();
+            if case["outcome"][0] == "ok" {
+                let read = case["outcome"][1].as_array_mut().unwrap();
+                assert_eq!(read.len(), 4, "the hash, the payload, warning_required and may_continue");
+                read.truncate(2);
+            }
+            case
+        })
+        .collect();
+    assert!(cases
+        .iter()
+        .any(|case| case["payload"]["override_accepted"] == true && case["outcome"][0] == "ok"));
+    check("guidance", &cases, "outcome", |case| {
         outcome(model_guidance_from_payload(&case["payload"]), |decision| {
-            json!([
-                model_guidance_payload_sha256(&decision),
-                Json::Object(model_guidance_payload(&decision)),
-                decision.warning_required(),
-                decision.may_continue()
-            ])
+            json!([model_guidance_payload_sha256(&decision), Json::Object(model_guidance_payload(&decision))])
         })
     });
 }
@@ -134,20 +147,16 @@ fn placements_and_registry_match_python() {
         .unwrap(),
     ];
     let registry = ModelCapabilityRegistry::new(placements.clone()).unwrap();
-    check("assess", vectors["assess"]["cases"].as_array().unwrap(), "outcome", |case| {
-        outcome(
-            registry.assess(
-                case["model_id"].as_str().unwrap(),
-                case["minimum"].as_str(),
-                case["override"].as_bool().unwrap(),
-            ),
-            |decision| {
-                json!([
-                    model_guidance_payload_sha256(&decision),
-                    Json::Object(model_guidance_payload(&decision))
-                ])
-            },
-        )
+    // #561: nothing asks for a go-ahead any more, so `assess` matches Python's answers without
+    // one. Python's cases with one name the same models and minimums.
+    let cases = vectors["assess"]["cases"].as_array().unwrap();
+    let without_override: Vec<Json> =
+        cases.iter().filter(|case| case["override"] == false).cloned().collect();
+    assert_eq!(without_override.len() * 2, cases.len());
+    check("assess", &without_override, "outcome", |case| {
+        outcome(registry.assess(case["model_id"].as_str().unwrap(), case["minimum"].as_str()), |decision| {
+            json!([model_guidance_payload_sha256(&decision), Json::Object(model_guidance_payload(&decision))])
+        })
     });
     let duplicate =
         outcome(ModelCapabilityRegistry::new(vec![placements[0].clone(), placements[0].clone()]), |_| {

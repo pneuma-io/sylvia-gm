@@ -326,7 +326,6 @@ async fn finalize_step(
             dm_model_id: text(op, "dm_model_id"),
             plan_artifact_text: text(op, "plan_artifact_text"),
             structured_plan: op["structured_plan"].as_object(),
-            model_guidance_override: op["model_guidance_override"].as_bool().unwrap(),
         },
     )
     .await?;
@@ -474,7 +473,6 @@ async fn ruleset_step(
                     dm_model_id: text(op, "dm_model_id"),
                     plan_artifact_text: text(op, "plan_artifact_text"),
                     structured_plan: op["structured_plan"].as_object(),
-                    model_guidance_override: op["model_guidance_override"].as_bool().unwrap(),
                 },
             )
             .await?;
@@ -500,10 +498,30 @@ async fn guided_ruleset_matches_python() {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
     let mut campaigns = std::collections::HashMap::new();
     let operations = record["operations"].as_array().unwrap();
-    for (index, (op, want)) in operations.iter().zip(record["outcomes"].as_array().unwrap()).enumerate() {
+    let outcomes = record["outcomes"].as_array().unwrap();
+    // #561 (`differences.md` row 66): the Ruleset campaign's finalize without a go-ahead for an
+    // unrated model (16) now starts it, as Python's finalize with one (17) did, and 17 replays it.
+    // Its handoff binds guidance without a go-ahead, so the handoff's payload hash differs.
+    let (without_go_ahead, with_go_ahead) = (16, 17);
+    assert_eq!(operations[without_go_ahead]["model_guidance_override"], false);
+    assert_eq!(operations[with_go_ahead]["model_guidance_override"], true);
+    let old_sha = outcomes[with_go_ahead]["ok"]["handoff_payload_sha256"].as_str().unwrap().to_owned();
+    let mut new_sha = None;
+    for (index, (op, want)) in operations.iter().zip(outcomes).enumerate() {
         let outcome = ruleset_step(&handle, op, &mut campaigns).await;
-        check(&format!("#{index} {} {}", op["op"], op["operation_id"]), outcome, want);
+        let mut want = want.clone();
+        if index == without_go_ahead || index == with_go_ahead {
+            want = outcomes[with_go_ahead].clone();
+            let sha = outcome.as_ref().ok().and_then(|value| value["handoff_payload_sha256"].as_str());
+            let sha = sha.unwrap_or_else(|| panic!("#{index} starts the campaign: {outcome:?}")).to_owned();
+            assert_ne!(sha, old_sha, "#{index}: the hash binds no go-ahead");
+            assert!(new_sha.is_none() || new_sha.as_ref() == Some(&sha), "#{index}: a replay");
+            want["ok"]["handoff_payload_sha256"] = Json::from(sha.as_str());
+            new_sha = Some(sha);
+        }
+        check(&format!("#{index} {} {}", op["op"], op["operation_id"]), outcome, &want);
     }
+    let new_sha = new_sha.unwrap();
     drop(handle);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     let rules = sylvia_compare::diff::Rules::defaults();
@@ -512,7 +530,16 @@ async fn guided_ruleset_matches_python() {
     let dump = |path: &Path| {
         sylvia_compare::diff::normalise(&sylvia_compare::dbdump::dump(path).unwrap(), &rules).unwrap()
     };
-    let differences = sylvia_compare::diff::compare(&dump(&python), &dump(&database), 20);
+    // Python's rows, with that handoff's go-ahead and hash as #561 records them. The dump reads a
+    // JSON column as JSON, so the go-ahead appears both quoted inside text and as a value.
+    let python_text = dump(&python).to_string();
+    let intended = python_text
+        .replace(&old_sha, &new_sha)
+        .replace(r#"override_accepted\":true"#, r#"override_accepted\":false"#)
+        .replace(r#""override_accepted":true"#, r#""override_accepted":false"#);
+    assert_ne!(intended, python_text, "Python's rows hold the go-ahead");
+    let intended: Json = serde_json::from_str(&intended).unwrap();
+    let differences = sylvia_compare::diff::compare(&intended, &dump(&database), 20);
     assert!(differences.is_empty(), "database differs from Python's: {differences:#?}");
 }
 

@@ -303,14 +303,15 @@ test('Ready to Begin asks for the Game Master start before anything is committed
   assert.equal(started.nodes['begin-construction-btn'].disabled, false);
 });
 
-function handoffContext({ answer, guidance = { warning_required: false } }) {
+function handoffContext({ answer }) {
   const calls = [], status = [], asked = [];
   const controls = {};
   const context = {
     calls, status, asked,
     state: { activeCampaignId: 'campaign', activeSessionId: 'interview', activeSessionRole: 'builder',
       modelChoices: [fastModel, plainModel], bridge: {
-        model_guidance: async (...args) => { calls.push({ guidance: args }); return guidance; },
+        // #561: the owner no longer gates a handoff on model guidance, so nothing asks for it.
+        model_guidance: async () => { throw new Error('model guidance must not be asked for'); },
         finalize_campaign_construction: async (...args) => { calls.push({ finalize: args });
           return { handoff: { dm_session_id: 'gm', resulting_campaign_revision: 2 }, dm_attempt_id: 'attempt',
             dm_turn_id: 'turn', plan: { plan_revision: 1 } }; },
@@ -334,10 +335,9 @@ test('the Game Master handoff sends the chosen model, effort and speed, then ope
   await h.finalizeSelectedConstruction();
   assert.equal(h.asked.length, 1);
   assert.equal(h.asked[0].model, plainModel, 'the chat footer model is offered first, as before');
-  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['guidance', 'finalize', 'opening']);
-  assert.deepEqual(h.calls[0].guidance, ['campaign', 'chatgpt/gpt-6.1-sol', false]);
-  assert.deepEqual(h.calls[1].finalize, ['campaign', 'chatgpt', 'chatgpt/gpt-6.1-sol', false, chosen]);
-  assert.deepEqual(h.calls[2].opening, ['campaign', 'gm', 'turn']);
+  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['finalize', 'opening']);
+  assert.deepEqual(h.calls[0].finalize, ['campaign', 'chatgpt', 'chatgpt/gpt-6.1-sol', chosen]);
+  assert.deepEqual(h.calls[1].opening, ['campaign', 'gm', 'turn']);
   assert.equal(h.state.campaignHandoffPending, false);
 });
 
@@ -349,33 +349,23 @@ test('cancelling the Game Master start sends nothing and leaves the handoff avai
   assert.equal(h.state.campaignHandoffPending, false);
   h.chooseChatStart = chooseStub(chosen, h.asked);
   await h.finalizeSelectedConstruction();
-  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['guidance', 'finalize', 'opening']);
+  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['finalize', 'opening']);
 });
 
 test('a start already chosen at Ready to Begin is not asked for twice', async () => {
   const h = handoffContext({ answer: () => { throw new Error('must not ask again'); } });
   await h.finalizeSelectedConstruction(chosen);
   assert.equal(h.asked.length, 0);
-  assert.deepEqual(h.calls[1].finalize.at(-1), chosen);
+  assert.deepEqual(h.calls[0].finalize.at(-1), chosen);
 });
 
-test('an unrated model hands off with the owner go-ahead itself, with no notice to dismiss (#258)', async () => {
-  const h = handoffContext({ answer: chosen, guidance: { warning_required: true, status: 'unrated' } });
+test('a handoff sends no model guidance go-ahead and shows no capability notice (#561)', async () => {
+  const h = handoffContext({ answer: chosen });
   await h.finalizeSelectedConstruction();
   assert.equal(h.asked.length, 1, 'the start is chosen once');
-  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['guidance', 'finalize', 'opening']);
-  assert.deepEqual(h.calls[0].guidance, ['campaign', 'chatgpt/gpt-6.1-sol', false]);
-  assert.deepEqual(h.calls[1].finalize, ['campaign', 'chatgpt', 'chatgpt/gpt-6.1-sol', true, chosen]);
+  assert.deepEqual(h.calls.map(call => Object.keys(call)[0]), ['finalize', 'opening']);
+  assert.equal(h.calls[0].finalize.length, 4, 'campaign, provider, model and the chosen start only');
   assert.doesNotMatch(h.status.join(' '), /capability|unrated|tier/i);
-  assert.equal(h.state.campaignHandoffPending, false);
-});
-
-test('a guidance read that fails starts nothing and says so without a capability notice (#258)', async () => {
-  const h = handoffContext({ answer: chosen });
-  h.state.bridge.model_guidance = async () => { throw new Error('owner unavailable'); };
-  await h.finalizeSelectedConstruction();
-  assert.deepEqual(h.calls, []);
-  assert.match(h.status.at(-1), /The Game Master could not start: owner unavailable/);
   assert.equal(h.state.campaignHandoffPending, false);
 });
 

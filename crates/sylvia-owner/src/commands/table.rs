@@ -128,7 +128,6 @@ pub const REGISTRY: &[Command] = &[
     ported("confirm_new_campaign", "campaigns", true, true),
     ported("begin_campaign_construction", "campaigns", true, true),
     ported("complete_campaign_construction", "campaigns", false, true),
-    ported("model_guidance", "providers", true, true),
     ported("finalize_campaign_construction", "campaigns", true, true),
     ported("start_dm_session", "sessions", true, true),
     ported("catalog", "campaigns", true, true),
@@ -189,13 +188,13 @@ mod tests {
 
     #[test]
     fn table_matches_the_snapshot_registry() {
-        assert_eq!(REGISTRY.len(), 125);
+        assert_eq!(REGISTRY.len(), 124);
         let mut names: Vec<&str> = REGISTRY.iter().map(|command| command.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 125, "command names are unique");
-        assert_eq!(REGISTRY.iter().filter(|c| c.webui).count(), 100);
-        assert_eq!(REGISTRY.iter().filter(|c| c.diagnostics).count(), 116);
+        assert_eq!(names.len(), 124, "command names are unique");
+        assert_eq!(REGISTRY.iter().filter(|c| c.webui).count(), 99);
+        assert_eq!(REGISTRY.iter().filter(|c| c.diagnostics).count(), 115);
     }
 
     /// Every command is ported, so dispatch's `rust_port_pending` answer (kept for a command
