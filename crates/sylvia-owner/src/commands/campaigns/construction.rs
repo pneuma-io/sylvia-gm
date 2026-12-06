@@ -2,9 +2,7 @@
 //! construction. Python: `interfaces/commands/campaigns.py`.
 
 use super::common::{campaign_plan_payload, campaign_plan_text};
-use crate::commands::params::{
-    optional_text, protocol, required, required_nonnegative_int, store_error,
-};
+use crate::commands::params::{optional_text, protocol, required, required_nonnegative_int, store_error};
 use crate::dispatch_types::DispatchContext;
 use sylvia_base::{CodedResult, Json, JsonMap};
 

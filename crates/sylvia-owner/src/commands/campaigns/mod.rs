@@ -17,6 +17,5 @@ pub mod library;
 pub mod opening;
 pub mod ready;
 
-
 #[cfg(test)]
 mod tests;

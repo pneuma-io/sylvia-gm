@@ -182,9 +182,7 @@ pub async fn handoff_builder_to_dm(
     let existing = store.call(move |store| store.handoff_hit(&handoff_id)).await?;
     let guidance = match &existing {
         Some(existing) => existing.fields().model_guidance.clone(),
-        None => {
-            model_guidance_for_lock(store, handoff.expected_package_lock_id, handoff.dm_model_id).await?
-        }
+        None => model_guidance_for_lock(store, handoff.expected_package_lock_id, handoff.dm_model_id).await?,
     };
     let request = BuilderDMHandoffRequest {
         handoff_id: handoff.handoff_id.to_owned(),

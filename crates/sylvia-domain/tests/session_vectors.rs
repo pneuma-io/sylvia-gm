@@ -97,7 +97,9 @@ fn guidance_decisions_match_python() {
             case
         })
         .collect();
-    assert!(cases.iter().any(|case| case["payload"]["override_accepted"] == true && case["outcome"][0] == "ok"));
+    assert!(cases
+        .iter()
+        .any(|case| case["payload"]["override_accepted"] == true && case["outcome"][0] == "ok"));
     check("guidance", &cases, "outcome", |case| {
         outcome(model_guidance_from_payload(&case["payload"]), |decision| {
             json!([model_guidance_payload_sha256(&decision), Json::Object(model_guidance_payload(&decision))])
@@ -148,18 +150,13 @@ fn placements_and_registry_match_python() {
     // #561: nothing asks for a go-ahead any more, so `assess` matches Python's answers without
     // one. Python's cases with one name the same models and minimums.
     let cases = vectors["assess"]["cases"].as_array().unwrap();
-    let without_override: Vec<Json> = cases.iter().filter(|case| case["override"] == false).cloned().collect();
+    let without_override: Vec<Json> =
+        cases.iter().filter(|case| case["override"] == false).cloned().collect();
     assert_eq!(without_override.len() * 2, cases.len());
     check("assess", &without_override, "outcome", |case| {
-        outcome(
-            registry.assess(case["model_id"].as_str().unwrap(), case["minimum"].as_str()),
-            |decision| {
-                json!([
-                    model_guidance_payload_sha256(&decision),
-                    Json::Object(model_guidance_payload(&decision))
-                ])
-            },
-        )
+        outcome(registry.assess(case["model_id"].as_str().unwrap(), case["minimum"].as_str()), |decision| {
+            json!([model_guidance_payload_sha256(&decision), Json::Object(model_guidance_payload(&decision))])
+        })
     });
     let duplicate =
         outcome(ModelCapabilityRegistry::new(vec![placements[0].clone(), placements[0].clone()]), |_| {

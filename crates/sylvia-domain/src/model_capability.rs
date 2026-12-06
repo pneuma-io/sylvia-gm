@@ -252,7 +252,11 @@ impl ModelCapabilityRegistry {
 
     /// `assess(model_id=..., minimum_tier_id=...)`: where the model stands against the minimum.
     /// Nothing is refused or confirmed on it (#561).
-    pub fn assess(&self, model_id: &str, minimum_tier_id: Option<&str>) -> DomainResult<ModelGuidanceDecision> {
+    pub fn assess(
+        &self,
+        model_id: &str,
+        minimum_tier_id: Option<&str>,
+    ) -> DomainResult<ModelGuidanceDecision> {
         let exact_model_id = validate_authority_identity(model_id, "Model identity", false)?.to_owned();
         let Some(minimum) = minimum_tier_id else {
             return ModelGuidanceDecision::new(ModelGuidanceFields {

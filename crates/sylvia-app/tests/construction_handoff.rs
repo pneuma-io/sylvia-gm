@@ -233,8 +233,14 @@ async fn constructions_finish_as_pythons_owner() {
         if index == started_without_go_ahead.0 || index == started_without_go_ahead.1 {
             wanted = runs[started_without_go_ahead.1]["outcome"].clone();
             let sha = got["ok"]["handoff"]["payload_sha256"].clone();
-            assert_ne!(sha, wanted["ok"]["handoff"]["payload_sha256"], "#{index}: the hash binds no go-ahead");
-            assert!(new_handoff_sha.is_none() || new_handoff_sha.as_ref() == Some(&sha), "#{index}: a replay");
+            assert_ne!(
+                sha, wanted["ok"]["handoff"]["payload_sha256"],
+                "#{index}: the hash binds no go-ahead"
+            );
+            assert!(
+                new_handoff_sha.is_none() || new_handoff_sha.as_ref() == Some(&sha),
+                "#{index}: a replay"
+            );
             wanted["ok"]["handoff"]["payload_sha256"] = sha.clone();
             new_handoff_sha = Some(sha);
         }
@@ -247,7 +253,8 @@ async fn constructions_finish_as_pythons_owner() {
         .as_str()
         .unwrap()
         .to_owned();
-    let new_handoff_sha = new_handoff_sha.expect("the prepared campaign started").as_str().unwrap().to_owned();
+    let new_handoff_sha =
+        new_handoff_sha.expect("the prepared campaign started").as_str().unwrap().to_owned();
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     let python = folder.join("python.sqlite3");
