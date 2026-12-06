@@ -790,26 +790,32 @@ pub(crate) fn parse_runtime(
 /// `Arc`, so that allocation stays alive and unchanged while the entry exists: a caller's `Arc`
 /// at the same address is the same bytes. Two different runtimes can never share an entry.
 ///
-/// A miss for bytes another thread is already parsing waits for that parse instead of starting a
-/// second one (#575: the owner warms a runtime in the background, and a campaign opened meanwhile
-/// waits only for the rest of it). The wait ends however that parse ends. When it failed or
-/// panicked, nothing was kept, so the waiter parses for itself and gets its own result, the one
-/// it would have had without the wait.
+/// A miss for bytes another read is already parsing waits for that parse instead of starting a
+/// second one. The wait ends however that parse ends. When it failed or panicked, nothing was
+/// kept, so the waiter parses for itself and gets its own result, the one it would have had
+/// without the wait.
+///
+/// A read never waits for a background warm-up parse ([`warm_execution_parse`], #575): that
+/// parse runs at idle priority, and on a busy machine a read waiting for it would wait far
+/// longer than its own parse takes. The read parses for itself, as it would with no warm-up.
+/// When two parses of one key both finish, the first one kept stays, and both get it.
 fn cached_parse(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
-    cached_parse_with(package_id, runtime_bytes, authoring, || {
+    cached_parse_with(package_id, runtime_bytes, authoring, false, || {
         load_runtime(package_id, runtime_bytes.runtime_bytes(), authoring)
     })
 }
 
-/// [`cached_parse`] with the parse a miss runs, which tests replace to hold a parse in flight.
+/// [`cached_parse`] for a read (`background` false) or a warm-up (`background` true), with the
+/// parse a miss runs, which tests replace to hold a parse in flight.
 fn cached_parse_with(
     package_id: &str,
     runtime_bytes: &(impl RuntimeBytes + ?Sized),
     authoring: bool,
+    background: bool,
     load: impl FnOnce() -> Outcome<RuntimeTables>,
 ) -> Outcome<std::sync::Arc<RuntimeTables>> {
     use std::sync::{Arc, PoisonError};
@@ -819,10 +825,11 @@ fn cached_parse_with(
             return Ok(runtime);
         }
         let parsing = flights.lock().unwrap_or_else(PoisonError::into_inner);
-        if parsing.iter().any(|flight| flight.covers(package_id, runtime_bytes, authoring)) {
-            let waited = finished.wait_while(parsing, |parsing| {
-                parsing.iter().any(|flight| flight.covers(package_id, runtime_bytes, authoring))
-            });
+        let awaited = |flight: &Flight| {
+            (background || !flight.background) && flight.covers(package_id, runtime_bytes, authoring)
+        };
+        if parsing.iter().any(awaited) {
+            let waited = finished.wait_while(parsing, |parsing| parsing.iter().any(awaited));
             drop(waited.unwrap_or_else(PoisonError::into_inner));
             continue;
         }
@@ -840,6 +847,7 @@ fn cached_parse_with(
                 .cloned()
                 .unwrap_or_else(|| Arc::new(runtime_bytes.runtime_bytes().to_vec())),
             authoring,
+            background,
         });
         break id;
     };
@@ -850,7 +858,12 @@ fn cached_parse_with(
     let runtime = Arc::new(load()?);
     let parsed = parsed_runtimes();
     let mut entries = parsed.lock().unwrap_or_else(PoisonError::into_inner);
-    entries.retain(|entry| !entry.is(package_id, runtime_bytes, authoring));
+    // Another parse of this key finished first (a read beside a warm-up): keep its result.
+    if let Some(kept) = kept_in(&mut entries, package_id, runtime_bytes, authoring) {
+        drop(entries);
+        drop(flight);
+        return Ok(kept);
+    }
     entries.push(ParsedRuntime {
         package_id: package_id.to_owned(),
         // The caller's own allocation when it shares one, as Python's key holds the caller's
@@ -880,6 +893,16 @@ fn kept_parse(
     authoring: bool,
 ) -> Option<std::sync::Arc<RuntimeTables>> {
     let mut entries = parsed_runtimes().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    kept_in(&mut entries, package_id, runtime_bytes, authoring)
+}
+
+/// [`kept_parse`] in the locked entries.
+fn kept_in(
+    entries: &mut Vec<ParsedRuntime>,
+    package_id: &str,
+    runtime_bytes: &(impl RuntimeBytes + ?Sized),
+    authoring: bool,
+) -> Option<std::sync::Arc<RuntimeTables>> {
     // Execution accepts legacy files; it cannot attest the stricter authoring checks. Python
     // asks for the admitted key first, then its own: one scan for each finds the same entry.
     let admitted = || entries.iter().position(|entry| entry.is(package_id, runtime_bytes, true));
@@ -903,12 +926,14 @@ fn kept_parse(
     Some(runtime)
 }
 
-/// A parse in progress: whose bytes, and whether it is the authoring parse.
+/// A parse in progress: whose bytes, whether it is the authoring parse, and whether it is a
+/// background warm-up, which only another warm-up waits for.
 struct Flight {
     id: u64,
     package_id: String,
     bytes: std::sync::Arc<Vec<u8>>,
     authoring: bool,
+    background: bool,
 }
 
 impl Flight {
@@ -963,10 +988,13 @@ impl Drop for FlightDone {
 }
 
 /// Warm the execution parse of one package runtime into the process-wide cache, so the first
-/// read that needs it finds it parsed (#575). The result is dropped: a runtime that fails to
-/// parse fails again, with the same error, for the read that needs it.
+/// read that needs it finds it parsed (#575). No read waits for it (see [`cached_parse`]). The
+/// result is dropped: a runtime that fails to parse fails again, with the same error, for the
+/// read that needs it.
 pub fn warm_execution_parse(package_id: &str, runtime_bytes: &std::sync::Arc<Vec<u8>>) {
-    let _ = parse_runtime(package_id, runtime_bytes);
+    let _ = cached_parse_with(package_id, runtime_bytes, false, true, || {
+        load_runtime(package_id, runtime_bytes, false)
+    });
 }
 
 /// One kept parse and its key: the package id, the exact bytes (kept alive here, as Python's key
@@ -1388,9 +1416,20 @@ procedures:
         release: std::sync::mpsc::Receiver<()>,
         finish: fn(&'static str, &[u8]) -> Outcome<RuntimeTables>,
     ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
+        held_parse_as(false, package, bytes, release, finish)
+    }
+
+    /// [`held_parse`] as a read (`background` false) or a background warm-up.
+    fn held_parse_as(
+        background: bool,
+        package: &'static str,
+        bytes: Arc<Vec<u8>>,
+        release: std::sync::mpsc::Receiver<()>,
+        finish: fn(&'static str, &[u8]) -> Outcome<RuntimeTables>,
+    ) -> (std::thread::JoinHandle<Outcome<Arc<RuntimeTables>>>, std::sync::mpsc::Receiver<()>) {
         let (began, began_signal) = std::sync::mpsc::channel();
         let thread = std::thread::spawn(move || {
-            cached_parse_with(package, &bytes, false, || {
+            cached_parse_with(package, &bytes, false, background, || {
                 began.send(()).unwrap();
                 release.recv().unwrap();
                 finish(package, &bytes[..])
@@ -1489,5 +1528,44 @@ procedures:
             &parse_runtime(package, &bytes).unwrap(),
             &parse_runtime(package, &bytes[..]).unwrap()
         ));
+    }
+
+    #[test]
+    fn a_read_never_waits_for_a_background_warm_up() {
+        // The warm-up runs at idle priority: a read waiting for it could wait far longer than
+        // its own parse. The read parses for itself, and the warm-up, finishing later, keeps it.
+        let package = "test.cache.flight.background";
+        let bytes = Arc::new(runtime(package, "Wave in the background."));
+        let (release, released) = std::sync::mpsc::channel();
+        let (warming, began) =
+            held_parse_as(true, package, Arc::clone(&bytes), released, |package, bytes| {
+                load_runtime(package, bytes, false)
+            });
+        began.recv_timeout(NEVER).unwrap();
+        let read = waiting_parse(package, bytes.to_vec()).recv_timeout(NEVER).unwrap().unwrap();
+        release.send(()).unwrap();
+        let warmed = warming.join().unwrap().unwrap();
+        assert!(Arc::ptr_eq(&read, &warmed));
+        assert!(Arc::ptr_eq(&read, &parse_runtime(package, &bytes).unwrap()));
+
+        // A warm-up does wait for a read's parse in flight, and takes its result.
+        let package = "test.cache.flight.read-first";
+        let bytes = Arc::new(runtime(package, "Wave before the warm-up."));
+        let (release, released) = std::sync::mpsc::channel();
+        let (reading, began) = held_parse(package, Arc::clone(&bytes), released, |package, bytes| {
+            load_runtime(package, bytes, false)
+        });
+        began.recv_timeout(NEVER).unwrap();
+        let (done, warmed) = std::sync::mpsc::channel();
+        let warm_bytes = Arc::clone(&bytes);
+        std::thread::spawn(move || {
+            warm_execution_parse(package, &warm_bytes);
+            done.send(()).unwrap();
+        });
+        assert!(warmed.recv_timeout(A_MOMENT).is_err());
+        release.send(()).unwrap();
+        let read = reading.join().unwrap().unwrap();
+        warmed.recv_timeout(NEVER).unwrap();
+        assert!(Arc::ptr_eq(&read, &parse_runtime(package, &bytes).unwrap()));
     }
 }
