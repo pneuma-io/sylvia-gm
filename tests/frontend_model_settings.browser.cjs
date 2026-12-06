@@ -453,7 +453,8 @@ test('character limits count emoji like the owner and preserve oversized input f
     const result = await page.evaluate(() => {
       const api = window.settingsTest;
       document.getElementById('construction-package').value = '';
-      api.state.constructionStep = 1;
+      // The No Ruleset Interview's name step follows its Plan step (#571).
+      api.state.constructionStep = 2;
       const panel = document.getElementById('construction-panel');
       document.getElementById('chronology').append(panel);
       panel.hidden = false;

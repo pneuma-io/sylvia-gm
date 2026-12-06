@@ -48,6 +48,9 @@ test('expired sessions recover active interview and Builder drafts without repla
           await page.locator('#home-new-campaign-btn').click();
           await page.locator('#construction-package').waitFor({ state: 'visible', timeout: 30000 });
           await page.locator('#construction-next-btn').click(); // Commit No Ruleset exactly once.
+          // The structured No Ruleset Interview asks for its Plan before the name (#571).
+          await page.locator('#construction-template').selectOption('open-story');
+          await page.locator('#construction-next-btn').click();
           textField = page.locator('#construction-name');
         } else {
           sessionId = await page.evaluate(async () => {
@@ -111,7 +114,7 @@ test('expired sessions recover active interview and Builder drafts without repla
           .every(request => !request.body.includes(privateText)), 'Login must never carry draft text');
         if (kind === 'interview') {
           await page.locator('#construction-next-btn').click(); // Only this explicit click commits the name.
-          await page.locator('#construction-boundaries').waitFor({ state: 'visible' });
+          await page.locator('#no-ruleset-player').waitFor({ state: 'visible' });
           assert.equal(committed(), committedBefore + 1);
           await page.getByRole('button', { name: 'Sign out', exact: true }).click();
           await page.getByRole('heading', { name: 'Signed out', exact: true }).waitFor();
