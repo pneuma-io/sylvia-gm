@@ -189,10 +189,11 @@ fn every_shipped_and_test_yaml_reads_to_main_values() {
         match recorded.get(content) {
             Some((_, expected)) if expected == entry => {}
             Some((_, expected)) => differences.push(format!("{source}: main {expected}, now {entry}")),
-            None if entry["pure"] == entry["c"] => {}
-            None => {
-                differences.push(format!("{source}: a new text the two loaders read differently ({entry})"))
-            }
+            None if entry["pure"] == entry["c"]
+                && !entry["pure"].as_str().is_some_and(|v| v.starts_with("error: ") || v == "recursive") => {}
+            None => differences.push(format!(
+                "{source}: a new text that does not load, or that the two loaders read differently ({entry})"
+            )),
         }
     }
     for (content, (source, _)) in &recorded {
