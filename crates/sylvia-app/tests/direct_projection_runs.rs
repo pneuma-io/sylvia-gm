@@ -6,8 +6,11 @@
 //! Python). The projections a package mechanic makes are replayed with its whole outcome by
 //! `package_mechanic_runs`.
 
+mod shipped;
+
 use flate2::read::GzDecoder;
 use serde_json::Value as Json;
+use shipped::recorded;
 use std::io::Read;
 use sylvia_app::package_runtime::{validate_package_runtime, PackageRuntimeFailure};
 use sylvia_app::result_card_admission::{validate_activity_label, validate_result_card_declaration};
@@ -34,8 +37,8 @@ fn admission(case: &Json) -> Json {
                     serde_json::from_str(include_str!("vectors/catalog_tool_vectors.json")).unwrap();
                 hex(catalog["riichi"]["runtime_hex"].as_str().unwrap())
             } else {
-                let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-                std::fs::read(root.join(reference["source"].as_str().unwrap())).unwrap()
+                // Python recorded these with 0.4.1's shipped runtimes and their declarations.
+                std::fs::read(recorded(reference["source"].as_str().unwrap())).unwrap()
             }
         }
     };

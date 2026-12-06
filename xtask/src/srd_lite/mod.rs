@@ -67,9 +67,9 @@ const SPELL_CATALOGUE: &str = "rulesets/srd-lite/content/spell-catalogue.json";
 
 /// Tools whose checked-in schema already differs from their runtime parameters in SRD Lite
 /// 0.3.29: the record still shows the model `lasting_state` (the runtime hides it), and one
-/// description is missing. The 0.3.30 bump refreshes them and empties this list.
+/// description is missing. The 0.3.30 bump refreshes them and empties this list (part E1
+/// refreshed `cast_spell` for its typed boxes).
 const KNOWN_DRIFT: &[&str] = &[
-    "cast_spell",
     "end_combat_turn",
     "move_srd_scene_creature",
     "prepare_srd_coordinate_opportunity",
