@@ -1093,6 +1093,11 @@ fn wolf_bites(extra: J) -> J {
 
 /// A fight where the bard ends her turn and the wolf, `wolf_x` ft away, acts.
 fn wolf_turn(id: &str, wolf_x: f64, after: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
+    wolf_turn_at(id, [wolf_x, 0.0, 0.0], after, rolls, expect)
+}
+
+/// `wolf_turn` with the wolf at `at`.
+fn wolf_turn_at(id: &str, at: [f64; 3], after: Vec<J>, rolls: Vec<J>, expect: J) -> JsonMap {
     let (bard, bard_state) = rift_member(0, "neri", None);
     let mut replies = vec![
         wolf(),
@@ -1102,7 +1107,7 @@ fn wolf_turn(id: &str, wolf_x: f64, after: Vec<J>, rolls: Vec<J>, expect: J) -> 
             "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
             "second_surprised": false, "tie_winner": "first",
             "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                         body("wolf-1", [wolf_x, 0.0, 0.0], "beast")])]}),
+                                         body("wolf-1", at, "beast")])]}),
         ),
         tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
         tool("end_combat_turn", json!({})),
@@ -1168,5 +1173,69 @@ fn a_measured_distance_wins_over_the_gm_and_decides_reach() {
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9}
         ]),
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The grid's diagonal (SRD 5.2.1: on a grid, a diagonal square is 5 ft away): the wolf in the
+/// bard's diagonal neighbouring square is within its Bite's 5-ft reach. Before, the gap between
+/// the two spaces measured 6 ft and the Bite was refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_diagonal_neighbour_is_within_a_five_foot_bite() {
+    let result = wolf_turn_at(
+        "diagonal-bite",
+        [5.0, 5.0, 0.0],
+        vec![
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+        ],
+        vec![
+            json!({"sides": 20, "value": 15}),
+            json!({"sides": 20, "value": 14}),
+            json!({"sides": 4, "value": 3}),
+            json!({"sides": 4, "value": 2}),
+        ],
+        json!([
+            {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1, "value"], "equals": 5},
+            {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
+        ]),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The grid's diagonal for touch: the bard casts Cure Wounds on the fighter in her diagonal
+/// neighbouring square, within touch. Before, the centre-to-centre 7.07 ft measured out of touch.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_diagonal_neighbour_is_within_touch() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let result = play(json!({
+        "id": "diagonal-touch",
+        "description": "The bard touches the fighter in her diagonal neighbouring square.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5},
+                  {"sides": 8, "value": 4}, {"sides": 8, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "I lay my hand on Bram's wound.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("bram", [5.0, 5.0, 0.0], "humanoid"),
+                                             body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+            tool("cast_spell", json!({
+                "spell": "cure_wounds", "caster": "neri", "caster_state": "neri", "target": "bram",
+                "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                "somatic_component_available": true})),
+            {"kind": "narration", "text": "Warmth closes Bram's wound."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}
+        ]}]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
