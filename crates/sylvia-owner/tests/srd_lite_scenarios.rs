@@ -1147,9 +1147,9 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
             {"subject": "tool_results", "path": [4, "result", "result", "derived_facts"], "equals": [
-                {"input": "actor_can_see_target", "value": true},
-                {"input": "attack_distance", "value": 5},
-                {"input": "target_can_see_actor", "value": true}]},
+                {"input": "actor_can_see_target", "value": true, "source": "map"},
+                {"input": "attack_distance", "value": 5, "source": "map"},
+                {"input": "target_can_see_actor", "value": true, "source": "map"}]},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
         ]),
     );
@@ -1157,7 +1157,8 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
 }
 
 /// #291: the GM says the wolf is 5 ft away, but on the map it is 30 ft away. The measured
-/// distance wins, so the Bite is refused as out of reach before anything is rolled or saved.
+/// distance wins, so the Bite is refused as out of reach before anything is rolled or saved, and
+/// the refusal says what was measured (PR 3h): 30 ft from the map, where the GM gave 5.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_measured_distance_wins_over_the_gm_and_decides_reach() {
@@ -1170,6 +1171,8 @@ fn a_measured_distance_wins_over_the_gm_and_decides_reach() {
             {"subject": "tool_results", "path": [4, "result", "code"], "equals": "ruleset_precondition_failed"},
             {"subject": "tool_results", "path": [4, "result", "reason"],
              "equals": "The target must be within this attack's declared reach or range."},
+            {"subject": "tool_results", "path": [4, "result", "derived_facts", 1],
+             "equals": {"input": "attack_distance", "value": 30, "given": 5, "source": "map"}},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 9}
         ]),
     );
@@ -1198,7 +1201,8 @@ fn a_diagonal_neighbour_is_within_a_five_foot_bite() {
         ],
         json!([
             {"subject": "tool_results", "path": [4, "result", "status"], "equals": "action_committed"},
-            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1, "value"], "equals": 5},
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 1],
+             "equals": {"input": "attack_distance", "value": 5, "source": "map"}},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
         ]),
     );
