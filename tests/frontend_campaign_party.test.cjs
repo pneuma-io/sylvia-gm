@@ -385,7 +385,6 @@ test('Ready summary preserves saved package labels through materialized selectio
         ruleset, campaign_setting: setting },
     ],
     campaign_party_options: async () => partyOptions('the-rift-awakening', ['pc'], ['chloe', 'daniel']),
-    model_guidance: async () => ({ warning_required: true, status: 'unrated' }),
     // Stop at the handoff request: this test only inspects what it asked for and the labels.
     finalize_campaign_construction: async (...args) => { handoffs.push(args); throw new Error('stop here'); },
   };
@@ -408,9 +407,10 @@ test('Ready summary preserves saved package labels through materialized selectio
     await h.resumeGuidedCampaignDraft('campaign-a', 'interview-a');
     assertLabels(h);
     await h.finalizeSelectedConstruction({ provider_id: 'test', model_id: 'unrated' });
-    // No capability notice: an unrated model's handoff carries the owner's go-ahead itself.
+    // No capability notice and no go-ahead for an unrated model (#561).
     assert.equal(handoffs.length, phase === 'materialized' ? 1 : 2, phase);
-    assert.equal(handoffs.at(-1)[3], true, phase);
+    assert.deepEqual(handoffs.at(-1).slice(0, 3), ['campaign-a', 'test', 'unrated'], phase);
+    assert.equal(handoffs.at(-1).length, 4, phase);
     assertLabels(h);
   }
 });

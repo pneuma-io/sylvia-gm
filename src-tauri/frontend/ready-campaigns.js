@@ -32,8 +32,7 @@
           if (typeof value[field] === 'string' && value[field]) chosen[field] = value[field];
         }
         return { operation_id: value.operation_id, template_id, expected_content_sha256,
-          display_name, provider_id, model_id, ...chosen,
-          model_guidance_override: value.model_guidance_override === true };
+          display_name, provider_id, model_id, ...chosen };
       } catch (_) { return null; }
     };
     const pendingCustomization = value => {
@@ -176,23 +175,13 @@
           if (typeof model[field] === 'string' && model[field]) request[field] = model[field];
         }
       }
-      request.model_guidance_override = request.model_guidance_override === true;
       const command = pendingCommand(request);
       if (!command) { status('The previous start command is invalid.'); return; }
       persist(request);
       lock(true);
       status('Loading the prepared campaign locally.');
       try {
-        let result = await options.start(command);
-        // The owner asks for an explicit go-ahead for a model it has not rated for these rules,
-        // or rates lower. Players are not asked about model ratings (#258): the same start
-        // continues once with it. A second refusal is an ordinary error, never another attempt.
-        if (result.model_guidance && !request.model_guidance_override) {
-          request.model_guidance_override = true;
-          persist(request);
-          result = await options.start(pendingCommand(request));
-        }
-        if (result.model_guidance) throw new Error('The campaign could not start with this model');
+        const result = await options.start(command);
         if (!result.local_ready) throw new Error('Local campaign readiness was not confirmed');
         // Keep the committed receipt separate: an interrupted opening must never create a new copy.
         dialog.close();

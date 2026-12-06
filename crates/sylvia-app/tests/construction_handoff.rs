@@ -4,6 +4,13 @@
 //! admission, the Builder-to-DM handoff, their reads, and the prepared and legacy branch of
 //! `finalize_campaign_construction`. Each answer is compared with `json_difference`, then the
 //! final database row for row. The base holds the campaigns, so every identity is Python's.
+//!
+//! #561 dropped the model guidance gate, so three things differ from the recording on purpose
+//! (`differences.md` row 66): the `model_guidance` read is gone, so its five steps aren't run; a
+//! finalize without a go-ahead for an unrated model (step 38) now starts the campaign, exactly as
+//! Python's finalize with one (step 39) did, and step 39 replays it; and the handoff it records
+//! holds no go-ahead, so its saved guidance says `override_accepted: false` and its payload hash
+//! differs. Everything else must match Python's answers and final rows.
 
 use flate2::read::GzDecoder;
 use serde_json::json;
@@ -15,7 +22,6 @@ use sylvia_app::authority::guided::{finalize_campaign_construction, FinalizeCons
 use sylvia_base::testing::json_difference;
 use sylvia_base::Json;
 use sylvia_domain::authority::WriterRole;
-use sylvia_domain::model_capability::model_guidance_payload;
 use sylvia_domain::session::{
     BuilderDMHandoff, BuilderEvidence, CampaignPlan, EvidenceSourceKind, PlanAcceptanceStatus,
     PlanValidationOutcome,
@@ -155,25 +161,10 @@ async fn run(store: &StoreHandle, step: &Json, campaigns: &Json) -> Result<Json,
                     expected_plan_revision: step["plan_revision"].as_i64().unwrap(),
                     expected_plan_content_sha256: &text("plan_sha"),
                     completed_turn_id: &text("turn"),
-                    model_guidance_override: false,
                 },
             )
             .await?;
             handoff_json(&handed)
-        }
-        "guidance" => {
-            let campaign_id = match step.get("campaign_id") {
-                Some(id) => id.as_str().unwrap().to_owned(),
-                None => campaign("campaign_id"),
-            };
-            let guidance = handoff::model_guidance(
-                store,
-                &campaign_id,
-                &text("model"),
-                step["override"].as_bool().unwrap(),
-            )
-            .await?;
-            json!({"payload": Json::Object(model_guidance_payload(&guidance)), "may_continue": guidance.may_continue()})
         }
         "complete_turn" => {
             sylvia_app::authority::turns::complete_turn(store, &campaign("campaign_id"), &text("turn"))
@@ -189,7 +180,6 @@ async fn run(store: &StoreHandle, step: &Json, campaigns: &Json) -> Result<Json,
                     dm_model_id: "standin/standin-narrator",
                     plan_artifact_text: &text("plan_text"),
                     structured_plan: None,
-                    model_guidance_override: step["override"].as_bool().unwrap(),
                 },
             )
             .await?;
@@ -225,20 +215,59 @@ async fn constructions_finish_as_pythons_owner() {
     let runs = record["runs"].as_array().unwrap();
     assert_eq!(runs.len(), 46);
     let mut failures = Vec::new();
+    // #561: the guided finalize without a go-ahead (38) answers as the one with it (39) did, apart
+    // from the handoff's payload hash, which binds guidance without a go-ahead.
+    let started_without_go_ahead = (38, 39);
+    let mut new_handoff_sha = None;
+    let mut guidance_steps = 0;
     for (index, item) in runs.iter().enumerate() {
+        if item["step"]["op"] == "guidance" {
+            guidance_steps += 1;
+            continue;
+        }
         let got = match run(&store, &item["step"], &record["campaigns"]).await {
             Ok(value) => json!({"ok": value}),
             Err(error) => failure(error),
         };
-        if let Some(difference) = json_difference(&got, &item["outcome"]) {
+        let mut wanted = item["outcome"].clone();
+        if index == started_without_go_ahead.0 || index == started_without_go_ahead.1 {
+            wanted = runs[started_without_go_ahead.1]["outcome"].clone();
+            let sha = got["ok"]["handoff"]["payload_sha256"].clone();
+            assert_ne!(sha, wanted["ok"]["handoff"]["payload_sha256"], "#{index}: the hash binds no go-ahead");
+            assert!(new_handoff_sha.is_none() || new_handoff_sha.as_ref() == Some(&sha), "#{index}: a replay");
+            wanted["ok"]["handoff"]["payload_sha256"] = sha.clone();
+            new_handoff_sha = Some(sha);
+        }
+        if let Some(difference) = json_difference(&got, &wanted) {
             failures.push(format!("#{index} {}: {difference}", item["step"]));
         }
     }
+    assert_eq!(guidance_steps, 5, "the model_guidance steps no longer run");
+    let old_handoff_sha = runs[started_without_go_ahead.1]["outcome"]["ok"]["handoff"]["payload_sha256"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let new_handoff_sha = new_handoff_sha.expect("the prepared campaign started").as_str().unwrap().to_owned();
     drop(store);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     let python = folder.join("python.sqlite3");
     std::fs::write(&python, gunzip(&vectors.join("final.sqlite3.gz"))).unwrap();
-    let (rust_rows, python_rows) = (table_rows(&database), table_rows(&python));
+    let (rust_rows, mut python_rows) = (table_rows(&database), table_rows(&python));
+    // #561: the prepared campaign's handoff records no go-ahead. A row is its values' `Debug`
+    // text, so a saved JSON quote reads `\"`.
+    let mut rewritten = 0;
+    for rows in python_rows.values_mut() {
+        for row in rows.iter_mut() {
+            let now = row
+                .replace(&old_handoff_sha, &new_handoff_sha)
+                .replace(r#"override_accepted\":true"#, r#"override_accepted\":false"#);
+            if now != *row {
+                rewritten += 1;
+                *row = now;
+            }
+        }
+    }
+    assert!(rewritten > 0, "Python's final rows hold the go-ahead");
     if rust_rows.keys().ne(python_rows.keys()) {
         failures.push("the final tables differ from Python's".into());
     }

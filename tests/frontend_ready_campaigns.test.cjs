@@ -67,18 +67,18 @@ test('Start keeps provider setup separate and opens only after the local ready r
   h.options.model = () => ({ provider_id: 'test', model_id: 'test/model' });
   await h.controller.start();
   assert.equal(h.calls[0].expected_content_sha256, entries[0].content_sha256);
-  assert.equal(h.calls[0].model_guidance_override, false);
+  // No model guidance go-ahead: the owner doesn't ask for one (#561).
+  assert.equal('model_guidance_override' in h.calls[0], false);
   assert.deepEqual(h.calls[1], { opened: 'copy' });
   assert.equal(h.node('ready-campaign-dialog').open, false);
   assert.equal(h.values.size, 0);
 });
 
-test('uncertain Start retries and restart use the same operation; the owner go-ahead is sent once by itself (#258)', async () => {
+test('uncertain Start retries and restart use the same operation, with no go-ahead (#561)', async () => {
   let attempt = 0;
   const h = harness({ start: async command => {
     h.calls.push(command);
     if (++attempt === 1) throw new Error('reply lost');
-    if (attempt === 2) return { model_guidance: { status: 'unrated' } };
     return { campaign_id: 'copy', local_ready: true };
   } });
   await h.controller.open();
@@ -87,33 +87,25 @@ test('uncertain Start retries and restart use the same operation; the owner go-a
   await restarted.open();
   await restarted.start();
   assert.equal(h.calls[0].operation_id, h.calls[1].operation_id);
-  assert.equal(h.calls[1].model_guidance_override, false);
-  // No capability notice and no second press: the same start continues with the go-ahead.
-  assert.equal(h.calls[2].operation_id, h.calls[0].operation_id);
-  assert.equal(h.calls[2].model_guidance_override, true);
-  assert.deepEqual(h.calls[3], { opened: 'copy' });
-  assert.notEqual(h.node('ready-campaign-start').textContent, 'Continue with this model');
+  assert.ok(h.calls.slice(0, 2).every(call => !('model_guidance_override' in call)));
+  assert.deepEqual(h.calls[2], { opened: 'copy' });
+  assert.equal(h.calls.length, 3);
   assert.equal(h.node('ready-campaign-dialog').open, false);
   assert.equal(h.values.size, 0);
 });
 
-test('the owner go-ahead is retried exactly once; a second refusal is shown, never looped (#258)', async () => {
-  const h = harness({ start: async command => {
-    h.calls.push(command);
-    return { model_guidance: { status: 'below' } };
-  } });
+test('a start an earlier version saved with a go-ahead resumes its operation without it (#561)', async () => {
+  const h = harness();
+  h.values.set('sylvia-ready-campaign-pending', JSON.stringify({
+    basis: JSON.stringify([entries[0].id, entries[0].content_sha256, 'Last Cart Through', 'test', 'test/model']),
+    operation_id: 'ready-earlier', model_guidance_override: true,
+  }));
   await h.controller.open();
-  h.node('ready-campaign-dialog').showModal();
   await h.controller.start();
-  assert.deepEqual(h.calls.map(call => call.model_guidance_override), [false, true]);
-  assert.equal(h.calls[0].operation_id, h.calls[1].operation_id);
-  assert.match(h.node('ready-campaign-status').textContent, /could not start/);
-  assert.doesNotMatch(h.node('ready-campaign-status').textContent, /capability|tier|unrated/i);
-  assert.equal(h.node('ready-campaign-dialog').open, true);
-  // Retrying resumes the same copy with the go-ahead already given: one more call, no further retry.
-  await h.controller.start();
-  assert.deepEqual(h.calls.map(call => call.model_guidance_override), [false, true, true]);
-  assert.equal(h.calls[2].operation_id, h.calls[0].operation_id);
+  assert.equal(h.calls[0].operation_id, 'ready-earlier');
+  assert.equal('model_guidance_override' in h.calls[0], false);
+  assert.deepEqual(h.calls[1], { opened: 'copy' });
+  assert.equal(h.values.size, 0);
 });
 
 test('lost reply restores the chosen adventure, custom name and original model before retry', async () => {

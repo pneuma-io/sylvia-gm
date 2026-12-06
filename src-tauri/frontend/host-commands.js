@@ -145,9 +145,8 @@
     return_guided_creation_subflow: ['operationId', 'campaignId', 'parentSessionId', 'childSessionId', 'expectedConstructionRevision', 'useResult'],
     confirm_new_campaign: ['operationId', 'displayName', 'candidateId?', 'turnId', 'providerId', 'modelId'],
     begin_campaign_construction: ['operationId', 'campaignId', 'lane', 'expectedRevision', 'canonicalInput'],
-    finalize_campaign_construction: ['campaignId', 'dmProviderId', 'dmModelId', 'modelGuidanceOverride', 'reasoningEffort?', 'speed?'],
+    finalize_campaign_construction: ['campaignId', 'dmProviderId', 'dmModelId', 'reasoningEffort?', 'speed?'],
     start_dm_session: ['campaignId', 'sessionId', 'turnId'],
-    model_guidance: ['campaignId', 'modelId', 'overrideAccepted'],
     catalog: ['campaignId'],
     stop_agent_session: ['sessionId'],
     resume_agent_session: ['sessionId'],
@@ -1296,27 +1295,17 @@
       }),
       /**
        * @param {string} campaignId
-       * @param {string} modelId
-       * @param {boolean} overrideAccepted
-       */
-      model_guidance: (campaignId, modelId, overrideAccepted) => invoke(
-        'model_guidance', { campaignId, modelId, overrideAccepted }
-      ),
-      /**
-       * @param {string} campaignId
        * @param {string} dmProviderId
        * @param {string} dmModelId
-       * @param {boolean} modelGuidanceOverride
        * @param {FinalizeCampaignConstructionStart | null} [start]
        */
       finalize_campaign_construction: (
-        campaignId, dmProviderId, dmModelId, modelGuidanceOverride, start = null
+        campaignId, dmProviderId, dmModelId, start = null
       ) => invoke(
         'finalize_campaign_construction', {
           campaignId,
           dmProviderId,
           dmModelId,
-          modelGuidanceOverride,
           reasoningEffort: start?.reasoning_effort || null,
           speed: start?.speed || null,
         }

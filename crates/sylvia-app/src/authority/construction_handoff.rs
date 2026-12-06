@@ -54,27 +54,12 @@ pub struct HandoffRequest<'a> {
     pub expected_plan_revision: i64,
     pub expected_plan_content_sha256: &'a str,
     pub completed_turn_id: &'a str,
-    pub model_guidance_override: bool,
 }
 
 /// The campaign's current lock identity (`self._store.current_package_lock(campaign_id).lock_id`).
 async fn current_lock_id(store: &StoreHandle, campaign_id: &str) -> StoreResult<String> {
     let campaign_id = campaign_id.to_owned();
     Ok(store.call(move |store| current_lock_record(&store.connect()?, &campaign_id)).await?.lock_id)
-}
-
-/// `AuthorityOwner.model_guidance`: an exact selected model assessed against the campaign's
-/// primary Ruleset (the identity check is a `ValueError` Python does not catch).
-pub async fn model_guidance(
-    store: &StoreHandle,
-    campaign_id: &str,
-    model_id: &str,
-    override_accepted: bool,
-) -> StoreResult<sylvia_domain::model_capability::ModelGuidanceDecision> {
-    let _operation = store.operation()?;
-    validate_authority_identity(campaign_id, "Campaign identity", false)?;
-    let lock_id = current_lock_id(store, campaign_id).await?;
-    model_guidance_for_lock(store, &lock_id, model_id, override_accepted).await
 }
 
 /// `AuthorityOwner.admit_campaign_plan`: admit one exact accepted plan through the campaign's
@@ -198,13 +183,7 @@ pub async fn handoff_builder_to_dm(
     let guidance = match &existing {
         Some(existing) => existing.fields().model_guidance.clone(),
         None => {
-            model_guidance_for_lock(
-                store,
-                handoff.expected_package_lock_id,
-                handoff.dm_model_id,
-                handoff.model_guidance_override,
-            )
-            .await?
+            model_guidance_for_lock(store, handoff.expected_package_lock_id, handoff.dm_model_id).await?
         }
     };
     let request = BuilderDMHandoffRequest {
@@ -233,14 +212,6 @@ pub async fn handoff_builder_to_dm(
             ));
         }
         return Ok(existing);
-    }
-    if !guidance.may_continue() {
-        let code = guidance
-            .fields()
-            .warning_code
-            .clone()
-            .unwrap_or_else(|| "model_guidance_confirmation_required".into());
-        return Err(rejected("Selected model capability guidance requires explicit confirmation", &code));
     }
     let plan = campaign_plan(store, handoff.plan_id).await?;
     let lock_id = current_lock_id(store, handoff.campaign_id).await?;
@@ -301,7 +272,6 @@ fn handoff_request<'a>(
         expected_plan_revision: plan.fields().plan_revision,
         expected_plan_content_sha256: &plan.fields().content_sha256,
         completed_turn_id: &basis.authority_turn_id,
-        model_guidance_override: finalize.model_guidance_override,
     }
 }
 
@@ -352,21 +322,6 @@ pub(super) async fn finalize_prepared(
         )
         .await?;
         return Ok((completed, existing_plan, replayed));
-    }
-    let guidance = model_guidance_for_lock(
-        store,
-        settled.lock_id,
-        finalize.dm_model_id,
-        finalize.model_guidance_override,
-    )
-    .await?;
-    if !guidance.may_continue() {
-        let code = guidance
-            .fields()
-            .warning_code
-            .clone()
-            .unwrap_or_else(|| "model_guidance_confirmation_required".into());
-        return Err(rejected("Selected model capability guidance requires explicit confirmation", &code));
     }
     let completed = complete_campaign_construction(
         store,

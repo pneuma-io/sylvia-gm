@@ -236,10 +236,7 @@ impl AuthorityStore {
             let minimum = primary_manifest_for_lock(connection, &request.expected_package_lock_id)?
                 .map(|manifest| manifest.minimum_model_capability_tier);
             let guidance = commit.model_guidance.fields();
-            if guidance.model_id != request.dm_model_id
-                || guidance.minimum_tier_id != minimum
-                || !commit.model_guidance.may_continue()
-            {
+            if guidance.model_id != request.dm_model_id || guidance.minimum_tier_id != minimum {
                 return Err(rejected(
                     "Builder-to-DM handoff model guidance is not exact or confirmed",
                     "handoff_model_guidance_mismatch",

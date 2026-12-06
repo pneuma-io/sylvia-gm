@@ -568,7 +568,7 @@ fn reconcile(connection: &Connection, present: &[String]) -> Checked<()> {
         let primary = crate::packages::primary_manifest_for_lock(connection, &h.package_lock_id)?;
         let exact_minimum = primary.map(|manifest| manifest.minimum_model_capability_tier);
         let guidance = &h.model_guidance;
-        if guidance.fields().minimum_tier_id != exact_minimum || !guidance.may_continue() {
+        if guidance.fields().minimum_tier_id != exact_minimum {
             return invalid();
         }
         // The opening records its original model, not today's session choice.
