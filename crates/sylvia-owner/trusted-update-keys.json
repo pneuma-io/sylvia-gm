@@ -1,4 +1,6 @@
 {
   "format_version": 1,
-  "keys": []
+  "keys": [
+    {"key_id": "sylvia-update-2754e63ddd8b6f0b", "public_key": "e211a048774c0551146b6ddb449c46e3928707336663efb42596e05eb6c0dc3e", "added_in": "0.4.2"}
+  ]
 }
