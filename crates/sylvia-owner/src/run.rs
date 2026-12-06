@@ -356,7 +356,6 @@ fn update_recovery_refusal() -> Json {
     Json::Object(reply)
 }
 
-/// Run blocking store work (opening, closing) off the runtime's worker threads.
 /// #575: after `ready`, warm the package runtimes a player is likely to open first (the active
 /// campaigns' Rulesets and the bundled SRD Lite), so the first campaign open doesn't wait for a
 /// cold parse. Neither `ready` nor any command waits for it: the store thread only reads the
@@ -387,6 +386,7 @@ fn warm_package_runtimes(
     });
 }
 
+/// Run blocking store work (opening, closing) off the runtime's worker threads.
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
     tokio::task::spawn_blocking(work).await.ok()
 }
