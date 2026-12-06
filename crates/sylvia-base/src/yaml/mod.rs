@@ -25,12 +25,11 @@
 //!
 //! [`Loader`] remains for its callers: both values read the same way. `Loader::Pure` keeps
 //! the composer's wording for an undefined alias or a repeated anchor, which names the anchor.
-//! The old name `pyyaml` stays until the final clean-up sweep (#636).
 //!
 //! ```
-//! use sylvia_base::pyyaml::{self, Hooks, Loader};
-//! let mut composed = pyyaml::compose("a: [1, 2]\n", Loader::Pure).unwrap();
-//! let loaded = pyyaml::construct(&mut composed, Hooks::default()).unwrap();
+//! use sylvia_base::yaml::{self, Hooks, Loader};
+//! let mut composed = yaml::compose("a: [1, 2]\n", Loader::Pure).unwrap();
+//! let loaded = yaml::construct(&mut composed, Hooks::default()).unwrap();
 //! assert_eq!(loaded.to_json().unwrap(), serde_json::json!({"a": [1, 2]}));
 //! ```
 

@@ -7,7 +7,7 @@
 //! C library's on both sides, so the two recordings may differ.
 //!
 //! Larger records are kept as `{key}_sha256`: the SHA-256 of Python's compact JSON in its own
-//! key order, which `pyjson::dumps(.., Dump::WIRE)` reproduces. Every tenth engine case keeps its
+//! key order, which `json::dumps(.., Dump::WIRE)` reproduces. Every tenth engine case keeps its
 //! whole result.
 
 use serde_json::{json, Value as Json};
@@ -24,7 +24,7 @@ fn hashed_like(mut record: Json, wanted: &Json, key: &str) -> Json {
     if wanted.get(&hash_key).is_some() {
         if let Some(fields) = record.as_object_mut() {
             if let Some(value) = fields.shift_remove(key) {
-                let text = sylvia_base::pyjson::dumps(&value, sylvia_base::pyjson::Dump::WIRE);
+                let text = sylvia_base::json::dumps(&value, sylvia_base::json::Dump::WIRE);
                 let digest: String =
                     sylvia_base::hash::sha256(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
                 fields.insert(hash_key, Json::String(digest));

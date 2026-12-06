@@ -8,7 +8,7 @@ mod common;
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::campaign_plan::{
     parse_starting_party_policy, validate_campaign_plan, CampaignPlanExpectations, PackageBinding,
@@ -17,7 +17,7 @@ use sylvia_domain::campaign_plan::{
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/campaign_plan_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/campaign_plan_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// Where a repository path's bytes come from: content 0.4.1 shipped is read from its copy in
@@ -116,14 +116,14 @@ fn project(validated: &ValidatedCampaignPlan) -> Json {
         "title": validated.title,
         "markdown_sha256": sha256_hex(validated.readable_markdown.as_bytes()),
         "paths": validated.referenced_setting_paths,
-        "payload_sha256": sha256_hex(pyjson::dumps(&Json::Object(validated.payload.clone()), Dump::DEFAULT).as_bytes()),
+        "payload_sha256": sha256_hex(json::dumps(&Json::Object(validated.payload.clone()), Dump::DEFAULT).as_bytes()),
     })
 }
 
 fn outcome(result: DomainResult<Json>) -> Json {
     match result {
         Ok(value) => {
-            let text = pyjson::dumps(&value, Dump::DEFAULT);
+            let text = json::dumps(&value, Dump::DEFAULT);
             if text.len() <= 1000 {
                 json!(["ok", text])
             } else {
@@ -143,7 +143,7 @@ fn outcome(result: DomainResult<Json>) -> Json {
 
 fn call(vectors: &Json, case: &Json) -> Json {
     let path = case["plan"].as_str().unwrap();
-    let mut plan = pyjson::loads(&repository_text(path)).unwrap();
+    let mut plan = json::loads(&repository_text(path)).unwrap();
     if case.get("no_ruleset") == Some(&Json::Bool(true)) {
         plan = no_ruleset_plan(&plan, vectors["no_ruleset_fields"].as_object().unwrap());
     }

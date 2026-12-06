@@ -246,7 +246,7 @@ pub fn normalize(value: &J) -> J {
 }
 
 pub fn alias(value: &J) -> J {
-    let text = String::from_utf8(sylvia_base::pyjson::canonical_bytes(value)).unwrap();
+    let text = String::from_utf8(sylvia_base::json::canonical_bytes(value)).unwrap();
     let pattern = regex::Regex::new("[0-9a-f]+").unwrap();
     let mut seen: Vec<String> = Vec::new();
     let replaced = pattern.replace_all(&text, |found: &regex::Captures<'_>| {

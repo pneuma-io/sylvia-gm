@@ -16,7 +16,7 @@ use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::campaign_library_selection::{materialize_library_party, resolve_campaign_library_selection};
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_domain::authority::{PackageRole, Participant, StateValue};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -25,7 +25,7 @@ mod shipped;
 use shipped::SHIPPED_0_4_1;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/audit_party_runs.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/audit_party_runs.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {
@@ -75,7 +75,7 @@ fn card_digest(storage: &Path) -> String {
         })
         .collect();
     listing.sort();
-    let text = pyjson::dumps(&json!(listing), pyjson::Dump::DEFAULT);
+    let text = json::dumps(&json!(listing), json::Dump::DEFAULT);
     sha256_hex(text.as_bytes())
 }
 

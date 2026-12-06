@@ -9,7 +9,6 @@
 //! - [`b64encode`], [`b2a_base64`] and [`encodebytes`] (76-character lines).
 //!
 //! Errors are the `base64` crate's descriptions; every caller replaces them with its own message.
-//! The old name stays until the final clean-up sweep (#636).
 
 use base64::alphabet::STANDARD;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};

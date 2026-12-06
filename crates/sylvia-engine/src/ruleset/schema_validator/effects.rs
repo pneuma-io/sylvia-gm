@@ -2,8 +2,8 @@
 //! procedures.
 
 use crate::error::EngineResult;
-use crate::ruleset::pydata::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
-use sylvia_base::pyyaml::Data;
+use crate::ruleset::data_ops::{contains, declared, has_keys, keys_equal, keys_except, repr, sorted, to_str};
+use sylvia_base::yaml::Data;
 
 use super::common::*;
 use super::spatial::{validate_spatial_mutation_effect, validate_spatial_query_effect};
@@ -258,7 +258,7 @@ pub(super) fn validate_procedures(
                 }
                 if let Some(call @ Data::Str(call_name)) = step.get_str("call") {
                     if declared(call)
-                        && !all_tool_names.iter().any(|known| sylvia_base::pyyaml::data_key_eq(known, call))
+                        && !all_tool_names.iter().any(|known| sylvia_base::yaml::data_key_eq(known, call))
                     {
                         let hint = suggest(call, all_tool_names)?
                             .map_or(String::new(), |near| format!(" Did you mean '{near}'?"));

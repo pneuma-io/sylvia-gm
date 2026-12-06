@@ -132,7 +132,7 @@ pub fn castable_spell_refusal(
 
 /// `_meta_text(meta, name)`: a request identity, present and not padded.
 fn meta_text(value: &str) -> Result<(), AuthorityFailure> {
-    if value.is_empty() || value != sylvia_base::pystr::strip(value) {
+    if value.is_empty() || value != sylvia_base::text::strip(value) {
         return Err(rejected("MCP request identity is invalid", "invalid_mcp_request_identity"));
     }
     Ok(())

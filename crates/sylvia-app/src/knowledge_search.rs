@@ -9,7 +9,7 @@
 //! could ever tell the orders apart.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use sylvia_base::pystr::{casefold, casefold_char, is_alnum};
+use sylvia_base::text::{casefold, casefold_char, is_alnum};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::{DomainError, DomainResult};

@@ -356,7 +356,7 @@ fn sequence_index(idx: &Value, len: usize, message: &str, with_repr: bool) -> Ev
     let int = match idx {
         Value::Float(float) => match ops::float_to_int(*float) {
             Ok(int) => int,
-            Err(error) if error.message == sylvia_base::pystr::INT_RANGE_MESSAGE => return Ok(None),
+            Err(error) if error.message == sylvia_base::text::INT_RANGE_MESSAGE => return Ok(None),
             Err(error) => return Err(error.into()),
         },
         Value::Int(int) => *int,
@@ -702,7 +702,7 @@ fn call(name: &str, args: &[Node], ctx: &EvalContext<'_>) -> EvalResult<Value> {
         // The budget's RuntimeError passes through, as in Python. So does the 64-bit refusal,
         // which is not Python behaviour and so is not dressed as a Python call error.
         Err(error) if error.kind == ErrorKind::RuntimeError => Err(error.into()),
-        Err(error) if error.message == sylvia_base::pystr::INT_RANGE_MESSAGE => Err(error.into()),
+        Err(error) if error.message == sylvia_base::text::INT_RANGE_MESSAGE => Err(error.into()),
         Err(error) => Err(expression_error(format!("Error calling {name}(): {}", error.message))),
     }
 }
@@ -853,7 +853,7 @@ mod tests {
     fn huge_powers_and_literals_are_refused() {
         let mut vars = Dict::new();
         vars.insert("_max".into(), Value::Int(i64::MAX));
-        let refused = |result: EvalResult<Value>| matches!(result, Err(EvalError::Py(error)) if error.message == sylvia_base::pystr::INT_RANGE_MESSAGE);
+        let refused = |result: EvalResult<Value>| matches!(result, Err(EvalError::Py(error)) if error.message == sylvia_base::text::INT_RANGE_MESSAGE);
         assert!(refused(eval_with(vars.clone(), "7 ** _max")));
         assert!(refused(eval_with(vars.clone(), "99999999999999999999 > 1")));
         vars.insert("_pair".into(), Value::list(vec![Value::Int(i64::MAX), Value::Int(1)]));

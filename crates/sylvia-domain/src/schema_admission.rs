@@ -15,10 +15,10 @@
 //! lengths count code points.
 
 use crate::error::{DomainError, DomainResult, MechanicsDetails, MechanicsValidationIssue};
-use crate::pyops::py_number_cmp;
+use crate::value_ops::py_number_cmp;
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 
 const SUPPORTED_SCHEMA_FIELDS: &[&str] = &[
     "$id",
@@ -408,7 +408,7 @@ fn json_type_name(value: &Json) -> &'static str {
 fn python_str(item: &Json) -> String {
     match item {
         Json::String(text) => text.clone(),
-        other => pystr::repr_json(other),
+        other => text::repr_json(other),
     }
 }
 
@@ -444,7 +444,7 @@ fn parameter_issue(
         allowed_values,
         minimum: first_int(["minimum", "minLength", "minItems"]),
         maximum: first_int(["maximum", "maxLength", "maxItems"]),
-        actual_length: actual.and_then(Json::as_str).map(|text| pystr::len(text) as i64),
+        actual_length: actual.and_then(Json::as_str).map(|text| text::len(text) as i64),
     }
 }
 
@@ -519,7 +519,7 @@ fn parameter_value_issues(
                 return Err(rejected(format!("Tool parameter schema for '{path}' has an invalid {name}")));
             }
             if let Json::String(text) = value {
-                if cmp_len(pystr::len(text), bound) == failing {
+                if cmp_len(text::len(text), bound) == failing {
                     issues.push(issue(kind));
                 }
             }
@@ -700,7 +700,7 @@ fn validate_value(name: &str, value: &Json, schema: &JsonMap) -> DomainResult<()
         if !is_int(min_length) || negative(min_length) {
             return Err(rejected(format!("Tool parameter '{name}' has an invalid minimum length schema")));
         }
-        if !value.as_str().is_some_and(|text| cmp_len(pystr::len(text), min_length) != Ordering::Less) {
+        if !value.as_str().is_some_and(|text| cmp_len(text::len(text), min_length) != Ordering::Less) {
             return Err(rejected(format!("Tool parameter '{name}' is shorter than its minimum length")));
         }
     }
@@ -708,7 +708,7 @@ fn validate_value(name: &str, value: &Json, schema: &JsonMap) -> DomainResult<()
         if !is_int(max_length) || negative(max_length) {
             return Err(rejected(format!("Tool parameter '{name}' has an invalid maximum length schema")));
         }
-        if !value.as_str().is_some_and(|text| cmp_len(pystr::len(text), max_length) != Ordering::Greater) {
+        if !value.as_str().is_some_and(|text| cmp_len(text::len(text), max_length) != Ordering::Greater) {
             return Err(rejected(format!("Tool parameter '{name}' is longer than its maximum length")));
         }
     }

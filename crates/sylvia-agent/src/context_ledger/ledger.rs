@@ -35,7 +35,7 @@ use crate::tool_loader::{
 use serde_json::{json, Value as Json};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
-use sylvia_base::{pyjson, JsonMap};
+use sylvia_base::{json, JsonMap};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{is_true, python_text};
@@ -1032,7 +1032,7 @@ impl Planner<'_> {
             }
         } else if record_label == TRANSITION_LABEL && !self.entities.is_empty() {
             if let Some((head, data)) = content.split_once('\n') {
-                let payload = match pyjson::loads(data) {
+                let payload = match json::loads(data) {
                     Ok(Json::Object(payload)) => Some(payload),
                     Ok(_) => None,
                     Err(error) if error.error_type == Some("JSONDecodeError") => None,

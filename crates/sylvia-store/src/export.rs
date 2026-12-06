@@ -21,7 +21,7 @@ use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
-use sylvia_base::pyjson::{self, Dump, HookPolicy};
+use sylvia_base::json::{self, Dump, HookPolicy};
 use sylvia_base::{CodedError, Json, JsonMap};
 
 /// Session evidence a portable export carries only as `{"kind", "omitted_from_export": true}`
@@ -363,7 +363,7 @@ fn read_export_rows(
                     other => json_string(other)?,
                 };
                 let policy = HookPolicy { refuse_duplicates: true, refuse_constants: true };
-                let Ok(read) = pyjson::loads_hooked(&text, policy) else { return Err(read_failed()) };
+                let Ok(read) = json::loads_hooked(&text, policy) else { return Err(read_failed()) };
                 let mut content = read.value;
                 let mut rewritten = false;
                 if let Json::Object(object) = &mut content {
@@ -389,7 +389,7 @@ fn read_export_rows(
                 if rewritten {
                     row.insert(
                         "content_json".into(),
-                        Json::String(pyjson::dumps(&content, Dump::CANONICAL.ascii(false))),
+                        Json::String(json::dumps(&content, Dump::CANONICAL.ascii(false))),
                     );
                 }
             }

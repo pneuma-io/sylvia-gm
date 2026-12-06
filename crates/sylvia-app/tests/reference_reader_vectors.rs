@@ -27,7 +27,7 @@ use sylvia_app::compatible_character_copy::{
 };
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageRole, WriterRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::session::{
@@ -39,7 +39,7 @@ mod shipped;
 use shipped::SHIPPED_0_4_1;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/reference_reader_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/reference_reader_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository() -> PathBuf {
@@ -215,7 +215,7 @@ fn reference_reader_matches_python() {
     sparse.authored_profile = None;
     let mut recast = source.clone();
     recast.role = "companion".into();
-    let home = pyjson::loads(
+    let home = json::loads(
         r#"{"type": "object", "properties": {"home": {"type": "string"}}, "required": ["home"], "additionalProperties": false}"#,
     )
     .unwrap();
@@ -224,7 +224,7 @@ fn reference_reader_matches_python() {
     no_state_schema.initial_state_calculations = Vec::new();
     no_state_schema.initial_state_validation = None;
     let mut narrow = declaration.clone();
-    narrow.schema = pyjson::loads(
+    narrow.schema = json::loads(
         r#"{"type": "object", "properties": {"name": {"type": "integer"}}, "required": ["name"], "additionalProperties": true}"#,
     )
     .unwrap()

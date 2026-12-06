@@ -7,7 +7,7 @@
 
 use crate::error::{value_error, StoreError, StoreResult};
 use rusqlite::types::Value;
-use sylvia_base::pyjson::{dumps, Dump};
+use sylvia_base::json::{dumps, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// `_dump`: the canonical stored text (sorted keys, compact, UTF-8).
@@ -23,7 +23,7 @@ pub(crate) fn load_json(text: &str) -> StoreResult<Json> {
     // own `ValueError`; a number that overflows to infinity fails `owned_json_value`'s
     // `TypeError`; only text it reads that is not the exact canonical form is the
     // canonical-representation error.
-    use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
+    use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy};
     let parsed = match loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(hooked) if hooked.non_finite => {
             return Err(sylvia_domain::DomainError::type_error("Value is not JSON-compatible").into())
@@ -58,7 +58,7 @@ pub(crate) fn load_payload(text: &str) -> StoreResult<JsonMap> {
 
 /// `json.loads(text)`: a `JSONDecodeError` is a `ValueError`.
 pub(crate) fn json_loads(text: &str) -> StoreResult<Json> {
-    sylvia_base::pyjson::loads(text).map_err(crate::error::json_error)
+    sylvia_base::json::loads(text).map_err(crate::error::json_error)
 }
 
 /// A JSON value bound as a SQLite parameter, as `sqlite3` binds the object it parses to.
@@ -89,7 +89,7 @@ pub(crate) fn session_payload(text: &str) -> StoreResult<JsonMap> {
     // `owned_json_value(json.loads(value))`: plain `json.loads` (a repeated member keeps the last,
     // which the canonical check then refuses), and `NaN`, `Infinity` or a number that overflows
     // to infinity fail `owned_json_value`'s `TypeError`.
-    use sylvia_base::pyjson::{loads_hooked, HookFailure, HookPolicy};
+    use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy};
     let parsed = match loads_hooked(text, HookPolicy::default()) {
         Ok(hooked) if hooked.non_finite => {
             return Err(sylvia_domain::DomainError::type_error("Value is not JSON-compatible").into())

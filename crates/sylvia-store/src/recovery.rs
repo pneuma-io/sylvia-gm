@@ -22,7 +22,7 @@ use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::collections::HashSet;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{canonical_payload_is_safe, validate_authority_identity};
 use sylvia_domain::package_library::canonical_json_bytes;
@@ -60,7 +60,7 @@ pub fn result_json(result: &CampaignRecoveryResult) -> String {
     value.insert("captured_revision".into(), result.captured_revision.into());
     value.insert("archive_sha256".into(), result.archive_sha256.as_str().into());
     value.insert("byte_count".into(), result.byte_count.into());
-    pyjson::dumps(&Json::Object(value), Dump::CANONICAL.sorted(false))
+    json::dumps(&Json::Object(value), Dump::CANONICAL.sorted(false))
 }
 
 /// `receipt_result(row, ...)`: the stored result, after the semantic identity is compared.
@@ -82,9 +82,9 @@ pub(crate) fn receipt_result(
     // Read as Python's plain `json.loads` reads: `NaN` and `Infinity` are accepted (held as
     // `null` here, which `int()` refuses as Python refuses `nan`). A value only Python can hold
     // (an integer past 64 bits) can never match the receipt's columns: the verifier's refusal.
-    let value = match pyjson::loads_hooked(&row.text("result_json")?, pyjson::HookPolicy::default()) {
+    let value = match json::loads_hooked(&row.text("result_json")?, json::HookPolicy::default()) {
         Ok(read) => read.value,
-        Err(pyjson::HookFailure::Unsupported(error)) => return Err(StoreError::Other(error.message)),
+        Err(json::HookFailure::Unsupported(error)) => return Err(StoreError::Other(error.message)),
         Err(_) => return Err(corrupt()),
     };
     let field = |key: &str| -> StoreResult<&Json> {
@@ -132,7 +132,7 @@ fn verify_receipt(connection: &Connection, row: &Named<'_>) -> Result<(), Refusa
     let archive_sha256 = identity(get("archive_sha256")?, "Recovery archive SHA-256", true)?;
     let payload_json = stored_text(get("semantic_payload_json")?).map_err(|_| Refusal::Invalid)?;
     let payload_sha256 = identity(get("semantic_payload_sha256")?, "Recovery semantic SHA-256", true)?;
-    let Ok(Json::Object(payload)) = pyjson::loads(&payload_json) else { return Err(Refusal::Invalid) };
+    let Ok(Json::Object(payload)) = json::loads(&payload_json) else { return Err(Refusal::Invalid) };
     let as_json = Json::Object(payload.clone());
     let keys: HashSet<&str> = payload.keys().map(String::as_str).collect();
     if !canonical_payload_is_safe(&as_json)

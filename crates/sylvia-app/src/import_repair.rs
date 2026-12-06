@@ -24,8 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, HookPolicy};
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::json::{self, HookPolicy};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::campaign_plan::ValidatedCampaignPlan;
 use sylvia_domain::error::RulesetDiagnostic;
@@ -111,7 +111,7 @@ fn folded_portable_name(name: &str) -> DomainResult<String> {
     if name.nfc().collect::<String>() != name {
         return Err(DomainError::value("Archive member name is not normalized"));
     }
-    Ok(pystr::casefold(name))
+    Ok(text::casefold(name))
 }
 
 /// `_read_safe_zip(data, source_sha256=...)`: bounded regular members read into memory, never
@@ -165,7 +165,7 @@ fn diagnostic(error: &DomainError, file_name: &str) -> Vec<RulesetDiagnostic> {
     if !diagnostics.is_empty() {
         return diagnostics.iter().take(16).cloned().collect();
     }
-    let message = pystr::strip(error.message());
+    let message = text::strip(error.message());
     let message = if message.is_empty() { "Imported content has invalid format data" } else { message };
     vec![RulesetDiagnostic {
         code: "import_format_invalid".into(),
@@ -182,12 +182,12 @@ pub(crate) fn json_object(value: &[u8], label: &str) -> DomainResult<JsonMap> {
     let invalid = || DomainError::value(format!("{label} JSON is invalid"));
     let text = std::str::from_utf8(value).map_err(|_| invalid())?;
     let parsed =
-        match pyjson::loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: false }) {
+        match json::loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: false }) {
             Ok(hooked) => hooked.value,
-            Err(pyjson::HookFailure::Duplicate(_)) => {
+            Err(json::HookFailure::Duplicate(_)) => {
                 return Err(DomainError::value("JSON object contains a duplicate field"));
             }
-            Err(pyjson::HookFailure::Unsupported(error)) => return Err(DomainError::value(error.message)),
+            Err(json::HookFailure::Unsupported(error)) => return Err(DomainError::value(error.message)),
             Err(_) => return Err(invalid()),
         };
     match parsed {
@@ -489,7 +489,7 @@ fn not_in(identity: Option<&Json>, package_ids: &BTreeSet<String>) -> DomainResu
         Some(Json::String(text)) => Ok(!package_ids.contains(text)),
         Some(value @ (Json::Array(_) | Json::Object(_))) => Err(DomainError::type_error(format!(
             "unhashable type: '{}'",
-            sylvia_domain::pyops::py_type_name(value)
+            sylvia_domain::value_ops::py_type_name(value)
         ))),
         _ => Ok(true),
     }
@@ -675,7 +675,7 @@ fn plan_result(
         setting.insert("content_sha256".into(), setting_sha256.into());
     }
     bindings.insert("package_closure_sha256".into(), packages.closure_sha256.clone().into());
-    let markdown = pystr::utf8_decode(&files["plan.md"]).map_err(crate::reusable_plans::unicode_error)?;
+    let markdown = text::utf8_decode(&files["plan.md"]).map_err(crate::reusable_plans::unicode_error)?;
     let validated = validate_plan_snapshot(&snapshot, &Json::Object(payload), &markdown)?;
     let contribution = match files.get("interview-contribution.json").filter(|bytes| !bytes.is_empty()) {
         None => None,

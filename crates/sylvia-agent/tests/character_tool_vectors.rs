@@ -21,7 +21,7 @@ use sylvia_agent::builder::content_definition::content_definition_tool;
 use sylvia_agent::builder::tools::{tool_spec_to_openai, ToolSpec};
 use sylvia_app::character_profiles::CharacterProfile;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::JsonMap;
 use sylvia_domain::error::MechanicsValidationIssue;
@@ -45,7 +45,7 @@ fn expand(value: &J) -> J {
             J::String(pair[0].as_str().unwrap().repeat(usize::try_from(pair[1].as_u64().unwrap()).unwrap()))
         }
         J::Object(map) if map.len() == 1 && map.contains_key("$json") => {
-            J::String(pyjson::dumps(&expand(&map["$json"]), Dump::DEFAULT))
+            J::String(json::dumps(&expand(&map["$json"]), Dump::DEFAULT))
         }
         J::Object(map) => J::Object(map.iter().map(|(key, item)| (key.clone(), expand(item))).collect()),
         J::Array(items) => J::Array(items.iter().map(expand).collect()),
@@ -210,9 +210,7 @@ impl Workspace {
             let file = path.join(relative);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             let bytes = match content.get("base64") {
-                Some(encoded) => {
-                    sylvia_base::pybase64::b64decode_validate(encoded.as_str().unwrap()).unwrap()
-                }
+                Some(encoded) => sylvia_base::b64::b64decode_validate(encoded.as_str().unwrap()).unwrap(),
                 None => content.as_str().unwrap().as_bytes().to_vec(),
             };
             std::fs::write(file, bytes).unwrap();
@@ -249,7 +247,7 @@ impl Workspace {
             } else {
                 match String::from_utf8(data.clone()) {
                     Ok(text) => J::String(text),
-                    Err(_) => json!({"base64": sylvia_base::pybase64::b64encode(&data)}),
+                    Err(_) => json!({"base64": sylvia_base::b64::b64encode(&data)}),
                 }
             };
             files.insert(relative, value);

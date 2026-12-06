@@ -22,12 +22,12 @@
 //! hash randomisation, so its error order varies between runs. This engine visits them in the
 //! instance's member order, one of the orders Python can produce.
 
-use super::pyregex::PyRegex;
+use super::pattern::ContentPattern;
 use crate::error::{DomainError, DomainResult};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::{HashMap, VecDeque};
-use sylvia_base::pystr::{self, repr, repr_json};
+use sylvia_base::text::{self, repr, repr_json};
 use sylvia_base::{Json, JsonMap};
 
 /// Which `jsonschema` type checker the Python caller uses.
@@ -220,7 +220,7 @@ pub struct Validator<'a> {
     root: &'a Json,
     checker: TypeChecker,
     resources: HashMap<&'a str, &'a Json>,
-    patterns: HashMap<&'a str, PyRegex>,
+    patterns: HashMap<&'a str, ContentPattern>,
 }
 
 const SUBSCHEMA_MAPS: &[&str] = &["properties", "$defs", "dependentSchemas", "patternProperties"];
@@ -260,7 +260,7 @@ impl<'a> Validator<'a> {
                     return Err(DomainError::value("Schema pattern must be text"));
                 };
                 if !self.patterns.contains_key(pattern.as_str()) {
-                    self.patterns.insert(pattern, PyRegex::new(pattern)?);
+                    self.patterns.insert(pattern, ContentPattern::new(pattern)?);
                 }
             }
             if SUBSCHEMA_MAPS.contains(&key.as_str()) {
@@ -573,7 +573,7 @@ impl<'a> Validator<'a> {
             }
             "minLength" | "maxLength" => {
                 if let Json::String(text) = item {
-                    let count = pystr::len(text);
+                    let count = text::len(text);
                     let fails = if keyword == "minLength" {
                         number_gt_len(value, count)
                     } else {

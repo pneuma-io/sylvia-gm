@@ -8,13 +8,13 @@ use crate::json_text::load_payload;
 use crate::rows::{named_rows, stored_text, Named};
 use crate::sessions::{message_from_row, read_messages, read_session};
 use rusqlite::types::Value;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::session::SessionContext;
 
 /// `json.dumps(values)` of a list of strings, Python's default spacing and escaping.
 fn json_list(values: &[&str]) -> String {
-    pyjson::dumps(&Json::Array(values.iter().map(|value| Json::from(*value)).collect()), Dump::DEFAULT)
+    json::dumps(&Json::Array(values.iter().map(|value| Json::from(*value)).collect()), Dump::DEFAULT)
 }
 
 impl AuthorityStore {

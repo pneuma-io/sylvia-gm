@@ -14,14 +14,14 @@
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::{is_true, json_type, member, optional_member, owned_text, same_value};
 
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
-    TEXTS.get_or_init(|| match pyjson::loads(include_str!("tool_loader_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(include_str!("tool_loader_texts.json")) {
         Ok(Json::Object(map)) => map,
         _ => panic!("tool_loader_texts.json is an exported JSON object"),
     })
@@ -127,7 +127,7 @@ pub fn argument_choices_record(fixed: &[Json], offered: Option<&[Json]>) -> Doma
         }
     }
     let preamble = loader_text("choices_preamble").as_str().expect("an exported text");
-    Ok(format!("{preamble}{}", pyjson::dumps(&Json::Object(choices), Dump::CANONICAL)))
+    Ok(format!("{preamble}{}", json::dumps(&Json::Object(choices), Dump::CANONICAL)))
 }
 
 /// `unavailable_values(arguments, current, fixed)`: the current enums the fixed projection
@@ -185,7 +185,7 @@ fn visit(value: &Json, schema: &Json, stable: &Json, path: &str, issues: &mut Ve
 
 /// `compact_schema.dump(value)`.
 fn dump(value: &Json) -> String {
-    pyjson::dumps(value, Dump::CANONICAL)
+    json::dumps(value, Dump::CANONICAL)
 }
 
 /// `compact_schema.eligible(value)`: an exact copy can be factored out unless it scopes a
@@ -235,7 +235,7 @@ pub fn compact_schema(mut schema: JsonMap) -> JsonMap {
         if count * size <= size + count * dump(&reference).len() + key.len() + 16 {
             continue;
         }
-        definitions.insert(key, pyjson::loads(serialized).expect("canonical JSON reloads"));
+        definitions.insert(key, json::loads(serialized).expect("canonical JSON reloads"));
         references.insert(serialized.clone(), reference);
     }
     if !definitions.is_empty() {

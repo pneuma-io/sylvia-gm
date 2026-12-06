@@ -12,7 +12,7 @@ use sylvia_app::package_materialization::{
     materialize_package_archive, snapshot_record, NormalizedPackageDraft,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::package_archive::zipfile::ZipArchive;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_domain::DomainResult;
@@ -21,7 +21,7 @@ mod shipped;
 use shipped::{recorded, SHIPPED_0_4_1};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/bundled_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/bundled_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_root() -> PathBuf {
@@ -105,7 +105,7 @@ fn riichi_base(vectors: &Json) -> Json {
             .unwrap();
         data
     };
-    let manifest = pyjson::loads(&String::from_utf8(read("manifest.json")).unwrap()).unwrap();
+    let manifest = json::loads(&String::from_utf8(read("manifest.json")).unwrap()).unwrap();
     let mut payloads = JsonMap::new();
     for record in manifest["packages"].as_array().unwrap() {
         let id = record["id"].as_str().unwrap();

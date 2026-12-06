@@ -21,11 +21,11 @@ use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, optional_member, python_text};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_type_name;
 use sylvia_domain::session::{
     campaign_plan_payload_sha256, CampaignPlan, CampaignPlanFields, CampaignPlanRequest,
     PlanAcceptanceStatus, PlanValidationOutcome, SessionMessageKind,
 };
+use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 

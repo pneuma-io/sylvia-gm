@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
-use sylvia_base::pyyaml::safe_load;
+use sylvia_base::yaml::safe_load;
 use sylvia_base::Json;
 use sylvia_domain::package_archive::zipfile::ZipArchive;
 

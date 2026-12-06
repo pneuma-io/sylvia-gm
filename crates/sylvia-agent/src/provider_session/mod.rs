@@ -4,7 +4,6 @@
 //! - [`context`]: the adapter's construction and the campaign context it projects.
 //! - [`messages`]: `_messages`, the GM request's legacy assembly.
 //! - [`tagged`]: `Tagged`, a message and its context-ledger tags, as `_messages` returns them.
-//! - [`reads`]: the application-owner reads the request assembly makes ([`reads::OpeningReads`]).
 //! - [`request`]: one provider round's request (`_stream_round` and what it calls).
 //! - [`texts`]: the GM request's fixed texts and the small messages built from them.
 //! - [`control_texts`]: the turn's application-owned control messages.
@@ -20,7 +19,6 @@ pub mod control_texts;
 pub mod ledger_route;
 pub mod messages;
 pub mod narration_facts;
-pub mod reads;
 pub mod request;
 pub mod tagged;
 pub mod texts;

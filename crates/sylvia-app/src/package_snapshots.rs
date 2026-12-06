@@ -8,7 +8,7 @@ use crate::package_materialization::{snapshot_record, NormalizedPackageDraft};
 use crate::package_materializer::{bounded_json_shape, reject_reparse_chain};
 use std::io::Read;
 use std::path::Path;
-use sylvia_base::pyjson::{self, HookFailure, HookPolicy};
+use sylvia_base::json::{self, HookFailure, HookPolicy};
 use sylvia_base::Json;
 use sylvia_domain::authority::PackageRole;
 use sylvia_domain::error::RulesetDiagnostic;
@@ -92,7 +92,7 @@ pub fn retained_package_drafts<O: SelectionOwner>(
         if !include_setting && settings.iter().any(|item| item.package_id() == manifest.package_id) {
             continue;
         }
-        let parsed = pyjson::loads(&manifest.canonical_json).map_err(crate::reusable_plans::json_error)?;
+        let parsed = json::loads(&manifest.canonical_json).map_err(crate::reusable_plans::json_error)?;
         let Json::Object(parsed) = parsed else {
             return Err(DomainError::value("Package manifest is invalid").into());
         };
@@ -151,9 +151,9 @@ fn caught(error: &DomainError) -> Caught {
 /// The selection file's JSON: `json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object,
 /// parse_constant=_reject_constant)` and `_bounded_json_shape`.
 fn selection_json(raw: &[u8]) -> DomainResult<Json> {
-    let text = sylvia_base::pystr::utf8_decode(raw).map_err(crate::reusable_plans::unicode_error)?;
+    let text = sylvia_base::text::utf8_decode(raw).map_err(crate::reusable_plans::unicode_error)?;
     let hooked =
-        match pyjson::loads_hooked(&text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
+        match json::loads_hooked(&text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
             Ok(hooked) => hooked,
             Err(HookFailure::Decode(error)) => {
                 return Err(DomainError::Diagnosed {

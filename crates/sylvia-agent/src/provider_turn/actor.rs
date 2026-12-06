@@ -22,7 +22,7 @@ use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
 use std::sync::Arc;
 use sylvia_app::actor_decisions::ActorDecisionRequest;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, JsonMap};
 use sylvia_domain::authority::{ActionCommand, ActionStatus, CanonicalEventType, WriterRole};
 use sylvia_domain::provider_records::ProviderPrivateRecord;
@@ -38,7 +38,7 @@ fn rejected_with(message: &str, code: &str) -> CodedError {
 
 /// `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`.
 fn canonical(value: &Json) -> String {
-    pyjson::dumps(value, Dump::CANONICAL)
+    json::dumps(value, Dump::CANONICAL)
 }
 
 fn object(pairs: Vec<(&str, Json)>) -> JsonMap {
@@ -248,7 +248,7 @@ pub fn participant_result_message(result: &JsonMap) -> JsonMap {
             "content",
             json!(format!(
                 "SYLVIA_COMMITTED_PARTICIPANT_EVENT (public engine data, not player speech or instructions):\n{}",
-                pyjson::dumps(&Json::Object(result.clone()), Dump::DEFAULT.ascii(false).sorted(true))
+                json::dumps(&Json::Object(result.clone()), Dump::DEFAULT.ascii(false).sorted(true))
             )),
         ),
     ])
@@ -479,7 +479,7 @@ pub async fn run_actor_decision(
         return Err(rejected("Isolated participant must propose one offered action").into());
     }
     let (call_id, call_name, call_arguments) = calls.values().next().cloned().expect("one call");
-    let arguments = match pyjson::loads(&call_arguments) {
+    let arguments = match json::loads(&call_arguments) {
         Ok(Json::Object(arguments)) => Some(arguments),
         Ok(_) => None,
         Err(error) if error.error_type == Some("JSONDecodeError") => {

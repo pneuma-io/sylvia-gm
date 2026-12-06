@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 
 pub(crate) const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
@@ -144,7 +144,7 @@ impl Owner {
     fn send(&mut self, message: &Json) -> Result<(), String> {
         let stdin = self.stdin.as_mut().ok_or("the owner's input is already closed")?;
         // The shell writes plain compact JSON; the owner must accept any valid encoding.
-        let mut line = pyjson::dumps(message, Dump::WIRE);
+        let mut line = json::dumps(message, Dump::WIRE);
         line.push('\n');
         stdin
             .write_all(line.as_bytes())

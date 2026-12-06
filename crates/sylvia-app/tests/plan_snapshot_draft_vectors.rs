@@ -11,7 +11,7 @@ use sylvia_app::plan_snapshot_materializer::{
 };
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::testing::json_difference;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_store::{AuthorityStore, StoreError};
 
 fn repository() -> PathBuf {
@@ -97,7 +97,7 @@ fn write_files(workspace: &Path, files: &Json) {
 
 #[test]
 fn plan_snapshot_drafts_and_checks_match_python() {
-    let record = pyjson::loads(include_str!("vectors/plan_snapshot_drafts/vectors.json"))
+    let record = json::loads(include_str!("vectors/plan_snapshot_drafts/vectors.json"))
         .expect("vector file is valid JSON");
     let root = std::env::temp_dir().join(format!("sgps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

@@ -88,7 +88,7 @@ impl EngineError {
 /// The refusal for an integer beyond the signed 64-bit range, which Python would compute
 /// exactly (`differences.md` row 5).
 pub fn int_range_error() -> EngineError {
-    EngineError::value(sylvia_base::pystr::INT_RANGE_MESSAGE)
+    EngineError::value(sylvia_base::text::INT_RANGE_MESSAGE)
 }
 
 /// `a + b` for engine integers, refused beyond `i64`.

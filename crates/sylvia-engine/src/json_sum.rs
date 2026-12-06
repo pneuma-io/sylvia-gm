@@ -9,7 +9,7 @@
 //! differed between them; Sylvia now gives Linux's result everywhere
 //! (`docs/rust-port/differences.md`, "Text and numbers").
 
-use crate::pyerror::{PyError, PyResult};
+use crate::error::{EngineError, EngineResult};
 use sylvia_base::Json;
 
 /// The largest integer the fast paths add: 64 bits on every platform.
@@ -20,7 +20,7 @@ const COMPACT_LIMIT: i128 = 1 << 30;
 
 /// A Python `int` (within `i128`) or `float`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum PyNumber {
+pub enum JsonNumber {
     /// `int` (and `bool`, which Python adds as an `int`).
     Int(i128),
     /// `float`.
@@ -28,16 +28,16 @@ pub enum PyNumber {
 }
 
 /// A JSON value as Python sees it when adding: a number, or the type name `+` reports.
-fn operand(value: &Json) -> Result<PyNumber, &'static str> {
+fn operand(value: &Json) -> Result<JsonNumber, &'static str> {
     match value {
-        Json::Bool(flag) => Ok(PyNumber::Int(i128::from(*flag))),
+        Json::Bool(flag) => Ok(JsonNumber::Int(i128::from(*flag))),
         Json::Number(number) => {
             if let Some(int) = number.as_i64() {
-                Ok(PyNumber::Int(i128::from(int)))
+                Ok(JsonNumber::Int(i128::from(int)))
             } else if let Some(int) = number.as_u64() {
-                Ok(PyNumber::Int(i128::from(int)))
+                Ok(JsonNumber::Int(i128::from(int)))
             } else {
-                Ok(PyNumber::Float(number.as_f64().expect("a JSON number")))
+                Ok(JsonNumber::Float(number.as_f64().expect("a JSON number")))
             }
         }
         Json::Null => Err("NoneType"),
@@ -47,7 +47,7 @@ fn operand(value: &Json) -> Result<PyNumber, &'static str> {
     }
 }
 
-impl PyNumber {
+impl JsonNumber {
     /// `type(x).__name__`.
     pub fn type_name(self) -> &'static str {
         match self {
@@ -57,7 +57,7 @@ impl PyNumber {
     }
 
     /// `self + value` for a JSON value, with Python's `TypeError` for a non-number.
-    pub fn add_json(self, value: &Json) -> PyResult<Self> {
+    pub fn add_json(self, value: &Json) -> EngineResult<Self> {
         let right = operand(value).map_err(|right| unsupported(self.type_name(), right))?;
         Ok(self.plus(right))
     }
@@ -123,26 +123,28 @@ fn int_le_float(left: i128, right: f64) -> bool {
     left <= floor_int
 }
 
-fn unsupported(left: &str, right: &str) -> PyError {
-    PyError::type_error(format!("unsupported operand type(s) for +: '{left}' and '{right}'"))
+fn unsupported(left: &str, right: &str) -> EngineError {
+    EngineError::type_error(format!("unsupported operand type(s) for +: '{left}' and '{right}'"))
 }
 
 /// `sum(values)` with the default start `0`.
-pub fn py_sum<'a>(values: impl IntoIterator<Item = &'a Json>) -> PyResult<PyNumber> {
+pub fn sum_json<'a>(values: impl IntoIterator<Item = &'a Json>) -> EngineResult<JsonNumber> {
     sum_operands(values.into_iter().map(operand))
 }
 
 /// `sum(values)` over numbers that need not be JSON (a float may be infinite or NaN).
-pub fn py_sum_numbers(values: impl IntoIterator<Item = PyNumber>) -> PyNumber {
+pub fn sum_numbers(values: impl IntoIterator<Item = JsonNumber>) -> JsonNumber {
     sum_operands(values.into_iter().map(Ok)).expect("numbers always add")
 }
 
 /// The phases of `builtin_sum_impl` over operands: a number, or the type name `+` reports.
-fn sum_operands(values: impl IntoIterator<Item = Result<PyNumber, &'static str>>) -> PyResult<PyNumber> {
+fn sum_operands(
+    values: impl IntoIterator<Item = Result<JsonNumber, &'static str>>,
+) -> EngineResult<JsonNumber> {
     enum Phase {
         IntFast(i128),
         FloatFast { sum: f64, compensation: f64 },
-        Generic(PyNumber),
+        Generic(JsonNumber),
     }
     let fits_long =
         |b: i128| (-COMPACT_LIMIT < b && b < COMPACT_LIMIT) || (C_LONG_MIN..=C_LONG_MAX).contains(&b);
@@ -153,19 +155,19 @@ fn sum_operands(values: impl IntoIterator<Item = Result<PyNumber, &'static str>>
                 let right = item.map_err(|right| unsupported("int", right))?;
                 match right {
                     // Py_ssize_t is 64 bits on every supported platform.
-                    PyNumber::Int(b) if fits_long(b) && i64::try_from(total + b).is_ok() => {
+                    JsonNumber::Int(b) if fits_long(b) && i64::try_from(total + b).is_ok() => {
                         Phase::IntFast(total + b)
                     }
-                    PyNumber::Int(_) => Phase::Generic(PyNumber::Int(total).plus(right)),
-                    PyNumber::Float(_) => match PyNumber::Int(total).plus(right) {
-                        PyNumber::Float(sum) => Phase::FloatFast { sum, compensation: 0.0 },
-                        PyNumber::Int(_) => unreachable!("int + float is a float"),
+                    JsonNumber::Int(_) => Phase::Generic(JsonNumber::Int(total).plus(right)),
+                    JsonNumber::Float(_) => match JsonNumber::Int(total).plus(right) {
+                        JsonNumber::Float(sum) => Phase::FloatFast { sum, compensation: 0.0 },
+                        JsonNumber::Int(_) => unreachable!("int + float is a float"),
                     },
                 }
             }
             Phase::FloatFast { sum, compensation } => {
                 match item {
-                    Ok(PyNumber::Float(x)) => {
+                    Ok(JsonNumber::Float(x)) => {
                         // Neumaier's improvement of Kahan-Babuska summation, as CPython has it.
                         let t = sum + x;
                         let compensation = if sum.abs() >= x.abs() {
@@ -176,13 +178,13 @@ fn sum_operands(values: impl IntoIterator<Item = Result<PyNumber, &'static str>>
                         Phase::FloatFast { sum: t, compensation }
                     }
                     #[allow(clippy::cast_precision_loss)]
-                    Ok(PyNumber::Int(value)) if (C_LONG_MIN..=C_LONG_MAX).contains(&value) => {
+                    Ok(JsonNumber::Int(value)) if (C_LONG_MIN..=C_LONG_MAX).contains(&value) => {
                         Phase::FloatFast { sum: sum + value as f64, compensation }
                     }
                     other => {
                         let settled = settle(sum, compensation);
                         let right = other.map_err(|right| unsupported("float", right))?;
-                        Phase::Generic(PyNumber::Float(settled).plus(right))
+                        Phase::Generic(JsonNumber::Float(settled).plus(right))
                     }
                 }
             }
@@ -193,8 +195,8 @@ fn sum_operands(values: impl IntoIterator<Item = Result<PyNumber, &'static str>>
         };
     }
     Ok(match phase {
-        Phase::IntFast(total) => PyNumber::Int(total),
-        Phase::FloatFast { sum, compensation } => PyNumber::Float(settle(sum, compensation)),
+        Phase::IntFast(total) => JsonNumber::Int(total),
+        Phase::FloatFast { sum, compensation } => JsonNumber::Float(settle(sum, compensation)),
         Phase::Generic(total) => total,
     })
 }
@@ -215,16 +217,16 @@ mod tests {
 
     #[test]
     fn integer_sums_stay_integers() {
-        assert_eq!(py_sum(&[json!(1), json!(true), json!(5)]).unwrap(), PyNumber::Int(7));
+        assert_eq!(sum_json(&[json!(1), json!(true), json!(5)]).unwrap(), JsonNumber::Int(7));
         let big = [json!(u64::MAX), json!(u64::MAX)];
-        assert_eq!(py_sum(&big).unwrap(), PyNumber::Int(2 * i128::from(u64::MAX)));
+        assert_eq!(sum_json(&big).unwrap(), JsonNumber::Int(2 * i128::from(u64::MAX)));
     }
 
     #[test]
     fn float_sums_are_compensated() {
         // Plain addition gives 0.9999999999999999; CPython 3.12 gives 1.0.
         let tenths: Vec<Json> = (0..10).map(|_| json!(0.1)).collect();
-        assert_eq!(py_sum(&tenths).unwrap(), PyNumber::Float(1.0));
+        assert_eq!(sum_json(&tenths).unwrap(), JsonNumber::Float(1.0));
     }
 
     /// The case 0.4.1 split by platform: an integer above 32 bits in a compensated float sum. It
@@ -233,24 +235,24 @@ mod tests {
     #[test]
     fn a_float_sum_is_the_same_on_every_platform() {
         let items = [json!(1e16), json!(1.0), json!(3_000_000_000_i64), json!(-1e16)];
-        assert_eq!(py_sum(&items).unwrap(), PyNumber::Float(3_000_000_001.0));
-        let numbers = [1e16, 1.0, -1e16].map(PyNumber::Float);
-        assert_eq!(py_sum_numbers(numbers), PyNumber::Float(1.0));
+        assert_eq!(sum_json(&items).unwrap(), JsonNumber::Float(3_000_000_001.0));
+        let numbers = [1e16, 1.0, -1e16].map(JsonNumber::Float);
+        assert_eq!(sum_numbers(numbers), JsonNumber::Float(1.0));
     }
 
     #[test]
     fn type_errors_name_both_sides() {
-        let error = py_sum(&[json!(1), json!("x")]).unwrap_err();
+        let error = sum_json(&[json!(1), json!("x")]).unwrap_err();
         assert_eq!(error.message, "unsupported operand type(s) for +: 'int' and 'str'");
-        let error = py_sum(&[json!(1.5), json!(null)]).unwrap_err();
+        let error = sum_json(&[json!(1.5), json!(null)]).unwrap_err();
         assert_eq!(error.message, "unsupported operand type(s) for +: 'float' and 'NoneType'");
     }
 
     #[test]
     fn int_float_comparison_is_exact() {
-        assert!(PyNumber::Float(2.5).int_at_most(2));
-        assert!(!PyNumber::Float(2.5).int_at_most(3));
-        assert!(PyNumber::Float(-0.0).int_at_most(0));
-        assert!(!PyNumber::Float(-0.5).int_at_most(0));
+        assert!(JsonNumber::Float(2.5).int_at_most(2));
+        assert!(!JsonNumber::Float(2.5).int_at_most(3));
+        assert!(JsonNumber::Float(-0.0).int_at_most(0));
+        assert!(!JsonNumber::Float(-0.5).int_at_most(0));
     }
 }

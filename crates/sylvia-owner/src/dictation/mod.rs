@@ -400,10 +400,10 @@ impl Recognizer {
             // `float(...)` never fails on the engine's numbers; NaN compares false, as in Python.
             let silence = segment.no_speech_prob > 0.6 && segment.avg_logprob < -1.0;
             if !silence {
-                text.push(sylvia_base::pystr::strip(&segment.text).to_string());
+                text.push(sylvia_base::text::strip(&segment.text).to_string());
             }
         }
-        let result = sylvia_base::pystr::strip(&text.join(" ")).to_string();
+        let result = sylvia_base::text::strip(&text.join(" ")).to_string();
         if result.is_empty() {
             return speech("empty");
         }
@@ -521,7 +521,7 @@ fn python_number_text(number: &serde_json::Number) -> String {
     if number.is_i64() || number.is_u64() {
         number.to_string()
     } else {
-        sylvia_base::pyjson::float_repr(number.as_f64().unwrap_or(f64::NAN))
+        sylvia_base::json::float_repr(number.as_f64().unwrap_or(f64::NAN))
     }
 }
 

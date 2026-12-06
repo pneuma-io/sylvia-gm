@@ -47,7 +47,7 @@ tools:
 struct Counted(Arc<AtomicUsize>);
 
 impl sylvia_engine::dice::RollSource for Counted {
-    fn randint(&mut self, a: i128, _b: i128) -> sylvia_engine::PyResult<i128> {
+    fn randint(&mut self, a: i128, _b: i128) -> sylvia_engine::EngineResult<i128> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Ok(a)
     }

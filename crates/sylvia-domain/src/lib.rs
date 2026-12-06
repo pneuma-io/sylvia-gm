@@ -5,7 +5,7 @@
 //! This crate does no I/O beyond reading bytes it is handed, opens no database and starts no
 //! async runtime, so the owner, the Builder, content tools and SylviaBench can all call it.
 //!
-//! Hashed or stored JSON goes through `sylvia_base::pyjson`. See `docs/rust-port/README.md`.
+//! Hashed or stored JSON goes through `sylvia_base::json`. See `docs/rust-port/README.md`.
 //!
 //! - [`authority`]: `domain/authority.py`, identities, roles, package locks and campaign records.
 //! - [`package_library`]: `domain/package_library.py`, canonical bytes, closure and content
@@ -21,7 +21,7 @@
 //! - [`schema_admission`]: `application/schema_admission.py`, the admitted JSON-schema subset.
 //! - [`player_actions`] (lane 2): the owner marker checks of `application/player_actions.py`,
 //!   which the stored-authority verifier uses.
-//! - [`pyops`]: Python `==`, `in`, `set()` and subscripting on JSON values, for untrusted records.
+//! - [`value_ops`]: comparing and probing JSON values in parsers of untrusted records.
 //! - [`yaml_bounds`]: `application/_yaml_bounds.py`, the composed-YAML size check the bounded
 //!   loaders run before construction.
 //! - [`campaign_plan`]: `domain/campaign_plan.py`, the structured Campaign Plan validator.
@@ -47,12 +47,12 @@ pub mod package_library;
 pub mod panel_layout;
 pub mod player_actions;
 pub mod provider_records;
-pub mod pyops;
 pub mod ruleset_tests;
 pub mod schema_admission;
 pub mod session;
 pub mod starting_state;
 pub mod state_ownership;
+pub mod value_ops;
 pub mod yaml_bounds;
 
 pub use error::{DomainError, DomainResult};

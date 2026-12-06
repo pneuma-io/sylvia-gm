@@ -8,7 +8,7 @@
 //! declared limit.
 
 use serde_json::Value;
-use sylvia_base::json::{self as pyjson, Dump, HookFailure, HookPolicy};
+use sylvia_base::json::{self as json, Dump, HookFailure, HookPolicy};
 
 #[test]
 fn hooked_reads_keep_their_values_and_refusals() {
@@ -22,7 +22,7 @@ fn hooked_reads_keep_their_values_and_refusals() {
         for (key, want) in case["outcomes"].as_object().unwrap() {
             let policy =
                 HookPolicy { refuse_duplicates: &key[..1] == "1", refuse_constants: &key[1..] == "1" };
-            let got = pyjson::loads_hooked(text, policy);
+            let got = json::loads_hooked(text, policy);
             checked += 1;
             let agrees = match (&got, want) {
                 (Err(HookFailure::Decode(error)), want) if want.get("decode").is_some() => {
@@ -36,14 +36,14 @@ fn hooked_reads_keep_their_values_and_refusals() {
                 (Err(HookFailure::Duplicate(found)), want) if want.get("duplicate").is_some() => {
                     let encoded = want["duplicate"].as_str().unwrap_or_default();
                     // A key holding a lone surrogate cannot be a Rust string (declared row 3).
-                    encoded == pyjson::dumps(&Value::String(found.clone()), Dump::DEFAULT)
+                    encoded == json::dumps(&Value::String(found.clone()), Dump::DEFAULT)
                         || (found.contains('\u{fffd}')
                             && (encoded.contains("\\ud8") || encoded.contains("\\udc")))
                 }
                 (Err(_), want) if want.get("other").is_some() => true,
                 (Ok(hooked), want) if want.get("ok").is_some() => {
                     want["ok"].as_str()
-                        == Some(pyjson::dumps(&hooked.value, Dump::DEFAULT.sorted(true)).as_str())
+                        == Some(json::dumps(&hooked.value, Dump::DEFAULT.sorted(true)).as_str())
                         && want["non_finite"].as_bool() == Some(hooked.non_finite)
                 }
                 // Python reads it; Rust may only refuse it for a declared limit.

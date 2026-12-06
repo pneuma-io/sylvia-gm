@@ -106,8 +106,8 @@ fn shipped_runtimes_validate_as_python() {
 /// non-JSON value"; the loader now refuses it first, as invalid YAML.
 fn holds_refused_yaml_type(bytes: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(bytes) else { return false };
-    let hooks = sylvia_base::pyyaml::Hooks::default();
-    sylvia_base::pyyaml::load(text, sylvia_base::pyyaml::Loader::C, hooks)
+    let hooks = sylvia_base::yaml::Hooks::default();
+    sylvia_base::yaml::load(text, sylvia_base::yaml::Loader::C, hooks)
         .is_err_and(|error| error.to_string().contains("quote the value to keep it as text"))
 }
 
@@ -273,15 +273,12 @@ fn permanently_refused_tools_match_python() {
     let vectors = vectors();
     for case in vectors["tables"].as_array().unwrap() {
         let text = serde_json::to_string(&case["document"]).unwrap();
-        let data = sylvia_base::pyyaml::load(
-            &text,
-            sylvia_base::pyyaml::Loader::C,
-            sylvia_base::pyyaml::Hooks::default(),
-        )
-        .unwrap()
-        .to_data()
-        .unwrap()
-        .unwrap();
+        let data =
+            sylvia_base::yaml::load(&text, sylvia_base::yaml::Loader::C, sylvia_base::yaml::Hooks::default())
+                .unwrap()
+                .to_data()
+                .unwrap()
+                .unwrap();
         let tables = load_runtime_tables(data.as_dict().unwrap()).unwrap();
         let mut refused: Vec<String> =
             tables.permanently_refused.iter().map(|name| name.as_str().unwrap().to_owned()).collect();

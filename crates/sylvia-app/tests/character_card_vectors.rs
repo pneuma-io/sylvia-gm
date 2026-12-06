@@ -11,16 +11,15 @@ use sylvia_app::character_card_import::{
 };
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::testing::json_difference;
-use sylvia_base::{pybase64, pyjson, Json};
+use sylvia_base::{b64, json, Json};
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/character_card/card_vectors.json"))
-        .expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/character_card/card_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn decode(text: &Json) -> Vec<u8> {
-    pybase64::a2b_base64(text.as_str().unwrap().as_bytes(), true).unwrap()
+    b64::a2b_base64(text.as_str().unwrap().as_bytes(), true).unwrap()
 }
 
 /// The generator's `outcome`: an `OSError` by its class only.

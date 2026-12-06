@@ -442,7 +442,7 @@ fn extract_pdf_on_this_thread(payload: &[u8]) -> Result<(String, usize), PdfRefu
         pages.push(text);
     }
     let extracted = pages.join("\n\n");
-    if sylvia_base::pystr::strip(&extracted).is_empty() {
+    if sylvia_base::text::strip(&extracted).is_empty() {
         return Err(PdfRefusal::NoTextLayer);
     }
     Ok((extracted, page_count))
@@ -467,7 +467,7 @@ fn suffix(path: &Path) -> String {
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let trimmed = name.trim_start_matches('.');
     match trimmed.rfind('.') {
-        Some(at) if at + 1 < trimmed.len() => sylvia_base::pystr::casefold(&trimmed[at..]),
+        Some(at) if at + 1 < trimmed.len() => sylvia_base::text::casefold(&trimmed[at..]),
         _ => String::new(),
     }
 }
@@ -478,7 +478,7 @@ fn extract_source(path: &Path, payload: &[u8]) -> StoreResult<(String, &'static 
     if TEXT_EXTENSIONS.contains(&extension.as_str()) {
         let text = String::from_utf8(payload.to_vec())
             .map_err(|_| rejected("Text Builder source is not valid UTF-8"))?;
-        if sylvia_base::pystr::strip(&text).is_empty() {
+        if sylvia_base::text::strip(&text).is_empty() {
             return Err(rejected("Text Builder source is empty or unusable"));
         }
         return Ok((text, "text/plain; charset=utf-8", None));
@@ -539,7 +539,7 @@ pub fn ingest_builder_sources(
             return Err(rejected("Selected Builder source cannot be a link or reparse point"));
         }
         let resolved = resolve(&selected);
-        if !seen_inputs.insert(sylvia_base::pystr::casefold(&resolved.to_string_lossy())) {
+        if !seen_inputs.insert(sylvia_base::text::casefold(&resolved.to_string_lossy())) {
             return Err(rejected("Builder source selection contains a duplicate path"));
         }
         resolved_inputs.push(resolved);

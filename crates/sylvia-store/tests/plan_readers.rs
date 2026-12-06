@@ -98,7 +98,7 @@ fn check(label: &str, connection: &Connection, got: StoreResult<Json>, want: &Js
                 error.rejection().unwrap_or_else(|| panic!("{label}: Rust fault {error:?}, Python {want}"));
             assert_eq!((coded.error_type, coded.message.as_str()), (Some("ValueError"), message), "{label}");
         }
-        // `json.JSONDecodeError`, a `ValueError`, with CPython's text (`sylvia_base::pyjson`).
+        // `json.JSONDecodeError`, a `ValueError`, with CPython's text (`sylvia_base::json`).
         "JSONDecodeError" => {
             let coded =
                 error.rejection().unwrap_or_else(|| panic!("{label}: Rust fault {error:?}, Python {want}"));

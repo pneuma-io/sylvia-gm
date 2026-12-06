@@ -15,7 +15,7 @@ use serde_json::json;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, pystr, Json, JsonMap};
+use sylvia_base::{json, text, Json, JsonMap};
 use sylvia_domain::campaign_plan::{PackageBinding, ValidatedCampaignPlan};
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::{parse_interview_contribution_bytes, InterviewContribution};
@@ -68,7 +68,7 @@ fn read_json(path: &Path) -> DomainResult<Json> {
     let bytes = read(path)?;
     let text =
         String::from_utf8(bytes).map_err(|_| DomainError::value("A bundled package file is not UTF-8"))?;
-    pyjson::loads(&text).map_err(|error| DomainError::value(error.to_string()))
+    json::loads(&text).map_err(|error| DomainError::value(error.to_string()))
 }
 
 /// `Path.read_text(encoding="utf-8")`: a strict decode with universal newlines.
@@ -155,7 +155,7 @@ fn package_payload(root: &Path) -> DomainResult<Vec<(String, Vec<u8>)>> {
     for (relative, path) in paths {
         let mut value = read(&path)?;
         let name = relative.rsplit('/').next().unwrap_or_default();
-        if TEXT_PACKAGE_SUFFIXES.contains(&pystr::casefold(suffix(name)).as_str()) {
+        if TEXT_PACKAGE_SUFFIXES.contains(&text::casefold(suffix(name)).as_str()) {
             value = crlf_to_lf(&value);
         }
         payload.push((relative, value));
@@ -305,7 +305,7 @@ impl BundledPackages {
             .ok_or_else(|| DomainError::uncaught("KeyError", "'content/content-declarations.json'"))?;
         let text = String::from_utf8(payloads[at].1.clone())
             .map_err(|_| DomainError::value("Declarations are not UTF-8"))?;
-        let mut declarations = pyjson::loads(&text).map_err(|error| DomainError::value(error.to_string()))?;
+        let mut declarations = json::loads(&text).map_err(|error| DomainError::value(error.to_string()))?;
         let inclusion = json!({
             "id": "severed-lands-authored-setting-03",
             "kind": "campaign_setting",
@@ -461,7 +461,7 @@ impl BundledPackages {
     pub fn bundled_rift_campaign_plan(&self) -> DomainResult<ValidatedCampaignPlan> {
         let root = self.rift_plan_root()?;
         let snapshot = read(&root.join(PLAN_SNAPSHOT_FILENAME))?;
-        let plan = pyjson::loads(&read_text(&root.join("plan.json"))?)
+        let plan = json::loads(&read_text(&root.join("plan.json"))?)
             .map_err(|error| DomainError::value(error.to_string()))?;
         validate_plan_snapshot(&snapshot, &plan, &read_text(&root.join("plan.md"))?)
     }
@@ -501,10 +501,10 @@ impl BundledPackages {
                 .map(String::from)
                 .to_vec();
         values.extend(authority.setting_paths.iter().map(|path| format!("setting/{path}")));
-        let needle = pystr::casefold(pystr::strip(query));
+        let needle = text::casefold(text::strip(query));
         Ok(values
             .into_iter()
-            .filter(|path| needle.is_empty() || pystr::casefold(path).contains(&needle))
+            .filter(|path| needle.is_empty() || text::casefold(path).contains(&needle))
             .take(512)
             .collect())
     }
@@ -541,7 +541,7 @@ impl BundledPackages {
         let bytes = payload(&setting, relative).expect("a listed Setting path");
         let value =
             String::from_utf8(bytes.clone()).map_err(|error| DomainError::value(error.to_string()))?;
-        if pystr::len(&value) > 64 * 1024 {
+        if text::len(&value) > 64 * 1024 {
             return Err(DomainError::value("Campaign source is too large for one Builder read"));
         }
         Ok(value)

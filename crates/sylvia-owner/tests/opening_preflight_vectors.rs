@@ -13,7 +13,7 @@ use futures_util::FutureExt;
 use serde_json::{json, Value as J};
 use std::sync::{Arc, Mutex};
 use sylvia_agent::campaign_memory::KnowledgeReference;
-use sylvia_agent::provider_session::reads::OpeningReads;
+use sylvia_agent::owner_port::OpeningReads;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_base::{CodedResult, JsonMap};
 use sylvia_domain::authority::{

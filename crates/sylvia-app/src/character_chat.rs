@@ -24,8 +24,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Mutex, OnceLock, PoisonError};
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::pystr;
+use sylvia_base::json::{self, Dump};
+use sylvia_base::text;
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
@@ -194,10 +194,10 @@ fn chat_path(storage_root: &Path, chat_id: &str) -> DomainResult<PathBuf> {
 fn checked_text(value: Option<&Json>, limit: usize, allow_empty: bool) -> DomainResult<String> {
     let invalid = || DomainError::value("Character chat text is invalid");
     let Some(Json::String(text)) = value else { return Err(invalid()) };
-    if pystr::len(text) > limit || text.contains('\0') {
+    if text::len(text) > limit || text.contains('\0') {
         return Err(invalid());
     }
-    if !allow_empty && pystr::strip(text).is_empty() {
+    if !allow_empty && text::strip(text).is_empty() {
         return Err(invalid());
     }
     Ok(text.clone())
@@ -299,8 +299,8 @@ fn decode_value(value: &Json) -> DomainResult<CharacterChat> {
 /// `_decode(data)`: decoding or JSON failures are Python's `UnicodeError` and
 /// `JSONDecodeError`, which [`read`] reports as an invalid record.
 fn decode(data: &[u8]) -> Result<DomainResult<CharacterChat>, ()> {
-    let text = pystr::utf8_decode(data).map_err(|_| ())?;
-    let value = pyjson::loads(&text).map_err(|_| ())?;
+    let text = text::utf8_decode(data).map_err(|_| ())?;
+    let value = json::loads(&text).map_err(|_| ())?;
     Ok(decode_value(&value))
 }
 
@@ -344,7 +344,7 @@ fn encode(chat: &CharacterChat) -> Vec<u8> {
         key_separator: ": ",
         indent: Some(1),
     };
-    pyjson::dumps(&value, dump).into_bytes()
+    json::dumps(&value, dump).into_bytes()
 }
 
 /// `_read(path)`.
@@ -573,9 +573,8 @@ pub fn chat_catalog(storage_root: &Path) -> DomainResult<Json> {
     let mut unreadable = 0usize;
     let profiles = character_profile_catalog(storage_root, &mut |_, _| unreadable += 1)?;
     let mut cards: Vec<Json> = profiles.iter().map(card_projection).collect();
-    cards.sort_by_key(|card| {
-        (pystr::casefold(&python_text(&card["name"])), python_text(&card["artifact_id"]))
-    });
+    cards
+        .sort_by_key(|card| (text::casefold(&python_text(&card["name"])), python_text(&card["artifact_id"])));
     let mut chats = Vec::new();
     let root = root(storage_root)?;
     if root.exists() {
@@ -631,7 +630,7 @@ fn greeting(profile: &Json) -> String {
         return String::new();
     }
     match greetings.get("default") {
-        Some(Json::String(value)) => pystr::strip(value).to_owned(),
+        Some(Json::String(value)) => text::strip(value).to_owned(),
         _ => String::new(),
     }
 }
@@ -639,8 +638,8 @@ fn greeting(profile: &Json) -> String {
 /// `_user_name(value)`.
 fn user_name(value: Option<&str>) -> DomainResult<String> {
     let Some(value) = value else { return Ok(DEFAULT_USER_NAME.to_owned()) };
-    let stripped = pystr::strip(value);
-    if stripped.is_empty() || pystr::len(stripped) > MAX_USER_NAME || value.chars().any(|c| (c as u32) < 32) {
+    let stripped = text::strip(value);
+    if stripped.is_empty() || text::len(stripped) > MAX_USER_NAME || value.chars().any(|c| (c as u32) < 32) {
         return Err(rejected(
             format!("Use a name of 1 to {MAX_USER_NAME} characters"),
             "character_chat_user_name",
@@ -650,7 +649,7 @@ fn user_name(value: Option<&str>) -> DomainResult<String> {
 }
 
 fn valid_operation(operation_id: &str) -> bool {
-    (1..=200).contains(&pystr::len(operation_id))
+    (1..=200).contains(&text::len(operation_id))
 }
 
 /// `create_chat(storage_root, operation_id=..., artifact_id=..., expected_content_sha256=...,
@@ -724,8 +723,8 @@ pub fn create_chat(storage_root: &Path, request: &CreateChat<'_>) -> DomainResul
 /// `_section(title, value)`.
 fn section(title: &str, value: Option<&Json>) -> String {
     match value {
-        Some(Json::String(text)) if !pystr::strip(text).is_empty() => {
-            format!("## {title}\n{}", pystr::strip(text))
+        Some(Json::String(text)) if !text::strip(text).is_empty() => {
+            format!("## {title}\n{}", text::strip(text))
         }
         _ => String::new(),
     }
@@ -769,8 +768,8 @@ pub fn persona_prompt(profile: &Json, user_name: &str) -> String {
                     ["name", "relationship", "description"]
                         .iter()
                         .filter_map(|key| match field(item, key) {
-                            Some(Json::String(text)) if !pystr::strip(text).is_empty() => {
-                                Some(pystr::strip(text).to_owned())
+                            Some(Json::String(text)) if !text::strip(text).is_empty() => {
+                                Some(text::strip(text).to_owned())
                             }
                             _ => None,
                         })
@@ -798,8 +797,8 @@ pub fn persona_prompt(profile: &Json, user_name: &str) -> String {
             Some(Json::Array(items)) => items
                 .iter()
                 .filter_map(|item| match field(item, "text") {
-                    Some(Json::String(text)) if !pystr::strip(text).is_empty() => {
-                        Some(pystr::strip(text).to_owned())
+                    Some(Json::String(text)) if !text::strip(text).is_empty() => {
+                        Some(text::strip(text).to_owned())
                     }
                     _ => None,
                 })
@@ -847,9 +846,9 @@ pub fn persona_prompt(profile: &Json, user_name: &str) -> String {
 /// bracketed note stands in for the missing first user turn.
 pub fn request_messages(chat: &CharacterChat, profile: &Json, user_text: &str) -> Vec<JsonMap> {
     let mut kept: Vec<&ChatMessage> = Vec::new();
-    let mut used = pystr::len(user_text);
+    let mut used = text::len(user_text);
     for message in chat.messages.iter().rev() {
-        let length = pystr::len(&message.text);
+        let length = text::len(&message.text);
         if !kept.is_empty() && used + length > HISTORY_BUDGET_CHARS {
             break;
         }
@@ -883,12 +882,12 @@ pub fn request_messages(chat: &CharacterChat, profile: &Json, user_text: &str) -
 /// NUL characters are removed (a Rust string holds no unpaired surrogate to replace).
 pub fn clean_reply(text: &str, character_name: &str) -> String {
     let without_nul = text.replace('\0', "");
-    let reply = pystr::strip(&without_nul);
+    let reply = text::strip(&without_nul);
     let prefix = format!("{character_name}:");
-    if pystr::casefold(reply).starts_with(&pystr::casefold(&prefix)) {
+    if text::casefold(reply).starts_with(&text::casefold(&prefix)) {
         // `reply[len(prefix):]`: by code points of the prefix as written.
-        let skipped: String = reply.chars().skip(pystr::len(&prefix)).collect();
-        return pystr::lstrip(&skipped).to_owned();
+        let skipped: String = reply.chars().skip(text::len(&prefix)).collect();
+        return text::lstrip(&skipped).to_owned();
     }
     reply.to_owned()
 }
@@ -940,7 +939,7 @@ pub async fn send_message_at<E>(
         )
     };
     let Some(Json::String(text)) = request.text else { return Err(invalid_text().into()) };
-    if pystr::strip(text).is_empty() || pystr::len(text) > MAX_USER_TEXT {
+    if text::strip(text).is_empty() || text::len(text) > MAX_USER_TEXT {
         return Err(invalid_text().into());
     }
     if text.contains('\0') {
@@ -981,7 +980,7 @@ pub async fn send_message_at<E>(
         )
         .into());
     };
-    let message = pystr::strip(text).to_owned();
+    let message = text::strip(text).to_owned();
     let messages = request_messages(&chat, &profile.profile, &message);
     let generated = generate(&chat, &profile, messages).await.map_err(ChatFailure::Reply)?;
     let reply = clean_reply(&generated, &chat.character_name);
@@ -992,7 +991,7 @@ pub async fn send_message_at<E>(
         )
         .into());
     }
-    if pystr::len(&reply) > MAX_REPLY_TEXT {
+    if text::len(&reply) > MAX_REPLY_TEXT {
         return Err(rejected(
             "The model's reply was too long to save. Try sending again",
             "character_chat_reply_too_long",

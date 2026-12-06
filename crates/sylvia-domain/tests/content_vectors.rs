@@ -3,14 +3,14 @@
 //! Regenerate with `tests/vectors/generate_content_vectors.py` (needs the snapshot's Python).
 
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 use sylvia_domain::content::catalog::definition;
-use sylvia_domain::content::pyregex::PyRegex;
+use sylvia_domain::content::pattern::ContentPattern;
 use sylvia_domain::content::{get_content_definition, list_content_definitions, validate_content_shape};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/content_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/content_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn step<'v>(node: &'v mut Json, part: &Json) -> &'v mut Json {
@@ -108,7 +108,7 @@ fn patterns_search_like_python() {
     assert_eq!(patterns.len(), 25);
     for case in patterns {
         let source = case["pattern"].as_str().unwrap();
-        let pattern = PyRegex::new(source).unwrap();
+        let pattern = ContentPattern::new(source).unwrap();
         for (text, expected) in strings.iter().zip(case["matches"].as_array().unwrap()) {
             assert_eq!(pattern.search(text), expected.as_bool().unwrap(), "{source:?} on {text:?}");
         }
@@ -120,7 +120,7 @@ fn catalogue_matches_python_bytes() {
     let vectors = vectors();
     let catalogue = &vectors["catalogue"];
     let listed = Json::Array(list_content_definitions().into_iter().map(Json::Object).collect());
-    assert_eq!(sha256_hex(pyjson::dumps(&listed, Dump::DEFAULT)), catalogue["list_sha256"].as_str().unwrap());
+    assert_eq!(sha256_hex(json::dumps(&listed, Dump::DEFAULT)), catalogue["list_sha256"].as_str().unwrap());
     let hashes = catalogue["definition_sha256"].as_object().unwrap();
     assert_eq!(hashes.len(), 24);
     // Definitions changed on purpose since Python recorded them (docs/rust-port/differences.md).
@@ -135,7 +135,7 @@ fn catalogue_matches_python_bytes() {
             .iter()
             .find(|(changed, _, _)| changed == name)
             .map_or_else(|| expected.as_str().unwrap(), |(_, now, _)| *now);
-        assert_eq!(sha256_hex(pyjson::dumps(&full, Dump::DEFAULT)), expected, "{name}");
+        assert_eq!(sha256_hex(json::dumps(&full, Dump::DEFAULT)), expected, "{name}");
     }
     assert_eq!(get_content_definition("nope").unwrap_err().to_string(), "Unknown content definition");
 }

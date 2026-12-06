@@ -6,7 +6,7 @@
 //! encoding's name, for example `'utf-16-le' codec can't decode bytes in position 4-5: truncated
 //! data`. Surrogates do not decode in any of them.
 
-use crate::{pystr, CodedError, Json};
+use crate::{text, CodedError, Json};
 
 /// The encoding of JSON `data`: `utf-32`, `utf-16` or `utf-8-sig` after a byte-order mark;
 /// otherwise `utf-16-be`, `utf-16-le`, `utf-32-be` or `utf-32-le` from where the zero bytes are,
@@ -108,9 +108,9 @@ fn utf32(data: &[u8], start: usize, little: bool, name: &str) -> Result<String, 
 /// callers' shape: no lone surrogate is ever let through), or the decode error.
 pub fn decode_detected(data: &[u8]) -> Result<(String, bool), String> {
     let text = match detect_encoding(data) {
-        "utf-8" => pystr::utf8_decode(data),
+        "utf-8" => text::utf8_decode(data),
         // Positions are after the byte-order mark.
-        "utf-8-sig" => pystr::utf8_decode(&data[3..]),
+        "utf-8-sig" => text::utf8_decode(&data[3..]),
         // After its byte-order mark, the byte order read is named.
         "utf-16" if data[0] == 0xFF => utf16(data, 2, true, "utf-16-le"),
         "utf-16" => utf16(data, 2, false, "utf-16-be"),

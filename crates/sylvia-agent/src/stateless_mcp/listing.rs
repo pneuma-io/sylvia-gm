@@ -50,7 +50,7 @@ pub const REFERENCE_PACKAGE_ID: &str = "sylvia.application";
 fn texts() -> &'static Json {
     static TEXTS: OnceLock<Json> = OnceLock::new();
     TEXTS.get_or_init(|| {
-        sylvia_base::pyjson::loads(include_str!("listing_texts.json")).expect("the exported listing texts")
+        sylvia_base::json::loads(include_str!("listing_texts.json")).expect("the exported listing texts")
     })
 }
 

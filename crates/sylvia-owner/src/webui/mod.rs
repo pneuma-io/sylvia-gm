@@ -15,7 +15,7 @@ use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::OnceLock;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 
 /// `MAX_BYTES`: the largest command request or owner reply line.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -269,7 +269,7 @@ pub fn is_reserved_name(name: &str) -> bool {
     }
     let stem = name.split('.').next().unwrap_or("");
     let stem = stem.split(':').next().unwrap_or("").trim_end_matches(' ');
-    let upper = pystr::upper(stem);
+    let upper = text::upper(stem);
     matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
         || ["COM", "LPT"].iter().any(|prefix| {
             upper.strip_prefix(prefix).is_some_and(|rest| {

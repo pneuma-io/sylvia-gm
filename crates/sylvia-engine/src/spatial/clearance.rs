@@ -1,7 +1,7 @@
 //! `spatial/_clearance.py`: exact planar clearance for an axis-aligned box or circular moving
 //! footprint.
 
-use crate::pymath::{max_first, min_first, sum_floats};
+use crate::float_math::{max_first, min_first, sum_floats};
 
 const EPSILON: f64 = 1e-12;
 

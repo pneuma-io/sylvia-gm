@@ -8,7 +8,7 @@
 
 use serde_json::{json, Value as Json};
 use std::collections::HashSet;
-use sylvia_base::{pyjson, pystr, CodedResult, JsonMap};
+use sylvia_base::{json, text, CodedResult, JsonMap};
 
 /// `rank_references(query, references)`: the matched references' `result`s in rank order.
 pub type RankReferences = dyn Fn(&str, &[KnowledgeReference]) -> CodedResult<Vec<JsonMap>> + Sync;
@@ -38,7 +38,7 @@ fn revision(record: &JsonMap) -> i64 {
 fn python_text(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
-        other => pystr::repr_json(other),
+        other => text::repr_json(other),
     }
 }
 
@@ -75,13 +75,13 @@ pub fn select_with(
             KnowledgeReference {
                 result,
                 identity: text_or(item, "record_id", &Json::String(String::new())),
-                body: String::from_utf8(pyjson::canonical_bytes(&Json::Object(item.clone())))
+                body: String::from_utf8(json::canonical_bytes(&Json::Object(item.clone())))
                     .expect("UTF-8 JSON"),
             }
         })
         .collect();
     let mut rankings: Vec<Vec<usize>> = Vec::new();
-    for query in queries.iter().filter(|query| !pystr::strip(query).is_empty()) {
+    for query in queries.iter().filter(|query| !text::strip(query).is_empty()) {
         let bounded: String = query.chars().take(2000).collect();
         rankings.push(
             rank(&bounded, &references)?
@@ -111,7 +111,7 @@ pub fn select_with(
         }
         let record = &records[index];
         let size =
-            pyjson::canonical_bytes(&Json::Object(record.clone())).len() + usize::from(!selected.is_empty());
+            json::canonical_bytes(&Json::Object(record.clone())).len() + usize::from(!selected.is_empty());
         if selected.len() < MAX_MEMORY_RECORDS && used_bytes + size <= MAX_MEMORY_BYTES {
             selected.push(record.clone());
             used_bytes += size;

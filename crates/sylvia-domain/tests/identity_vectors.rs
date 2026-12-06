@@ -5,8 +5,8 @@
 //! where the generator read them too.
 
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, is_reserved_canonical_channel, mechanic_outcome_is_safe, response_blocks_text,
     validate_authority_identity_value, validate_response_blocks, MechanicOutcome, MechanicsChoiceOption,
@@ -22,7 +22,7 @@ use sylvia_domain::package_library::{
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/identity_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/identity_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn list<'a>(vectors: &'a Json, name: &str) -> &'a Vec<Json> {
@@ -137,7 +137,7 @@ fn shipped_closures_hash_like_python_and_the_recording() {
 fn shipped_manifest_records_hash_like_python_and_the_recording() {
     let path =
         concat!(env!("CARGO_MANIFEST_DIR"), "/../sylvia-compare/recordings/windows/startup.recording.json");
-    let recording = pyjson::loads(&std::fs::read_to_string(path).expect("startup recording")).unwrap();
+    let recording = json::loads(&std::fs::read_to_string(path).expect("startup recording")).unwrap();
     let rows = recording["database"]["tables"]["package_manifests"]["rows"].as_array().unwrap();
     let vectors = vectors();
     let records = list(&vectors, "records");
@@ -286,7 +286,7 @@ fn strict_json_reads_like_python() {
             let expected = &case[name];
             let actual = match parse(&raw, "Label", limits) {
                 Ok(value) => {
-                    Json::Array(vec![Json::from("ok"), Json::from(pyjson::dumps(&value, Dump::DEFAULT))])
+                    Json::Array(vec![Json::from("ok"), Json::from(json::dumps(&value, Dump::DEFAULT))])
                 }
                 Err(error) => Json::Array(vec![Json::from(kind(&error)), Json::from(error.message())]),
             };
@@ -390,9 +390,9 @@ fn python_text_behaviour_matches() {
     let vectors = vectors();
     for case in list(&vectors, "text") {
         let value = case["text"].as_str().unwrap();
-        assert_eq!(pystr::strip(value), case["strip"].as_str().unwrap(), "strip {value:?}");
-        assert_eq!(pystr::casefold(value), case["casefold"].as_str().unwrap(), "casefold {value:?}");
-        assert_eq!(pystr::upper(value), case["upper"].as_str().unwrap(), "upper {value:?}");
-        assert_eq!(pystr::len(value) as u64, case["len"].as_u64().unwrap(), "len {value:?}");
+        assert_eq!(text::strip(value), case["strip"].as_str().unwrap(), "strip {value:?}");
+        assert_eq!(text::casefold(value), case["casefold"].as_str().unwrap(), "casefold {value:?}");
+        assert_eq!(text::upper(value), case["upper"].as_str().unwrap(), "upper {value:?}");
+        assert_eq!(text::len(value) as u64, case["len"].as_u64().unwrap(), "len {value:?}");
     }
 }

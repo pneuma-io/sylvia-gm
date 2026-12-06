@@ -9,7 +9,7 @@ mod common;
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::inventory::{self, HoldingTransfer};
 use sylvia_domain::{
@@ -17,7 +17,7 @@ use sylvia_domain::{
 };
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/domain_records_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/domain_records_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// Where a repository path's bytes come from: content 0.4.1 shipped is read from its copy in
@@ -42,7 +42,7 @@ fn recorded_path(path: &str) -> String {
 fn repository_json(path: &str) -> Json {
     let full = recorded_path(path);
     let text = std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"));
-    pyjson::loads(&text).expect("a repository JSON file")
+    json::loads(&text).expect("a repository JSON file")
 }
 
 /// The generator's `apply(document, edits)`.
@@ -118,7 +118,7 @@ fn object(value: Json) -> JsonMap {
 fn outcome(result: DomainResult<Json>) -> Json {
     match result {
         Ok(value) => {
-            let text = pyjson::dumps(&value, Dump::DEFAULT);
+            let text = json::dumps(&value, Dump::DEFAULT);
             if text.len() <= 1000 {
                 json!(["ok", text])
             } else {

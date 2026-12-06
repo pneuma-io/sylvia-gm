@@ -1,5 +1,8 @@
-//! CPython 3.12's `math.hypot` and `math.dist` (`Modules/mathmodule.c`, `vector_norm`).
+//! Distances and the float helpers the spatial engine and Ruleset expressions use, rounded as
+//! 0.4.1 rounded them. Kept as Sylvia's own: the rounding decides results such as whether a
+//! target is exactly 30 ft away.
 //!
+//! `hypot` and `dist` are CPython 3.12's (`Modules/mathmodule.c`, `vector_norm`).
 //! Both are almost always correctly rounded, which a naive `sqrt` of a sum of squares (or
 //! Rust's two-argument `f64::hypot`) is not: CPython scales by a power of two, squares exactly
 //! with `fma`, sums with Neumaier compensation and corrects the square root by one Newton step.
@@ -133,9 +136,9 @@ pub fn round_digits(x: f64, digits: u32) -> f64 {
 
 /// `sum(values)` over floats (CPython 3.12's compensated float path).
 pub fn sum_floats(values: impl IntoIterator<Item = f64>) -> f64 {
-    match crate::pynum::py_sum_numbers(values.into_iter().map(crate::pynum::PyNumber::Float)) {
-        crate::pynum::PyNumber::Float(total) => total,
-        crate::pynum::PyNumber::Int(total) => total as f64,
+    match crate::json_sum::sum_numbers(values.into_iter().map(crate::json_sum::JsonNumber::Float)) {
+        crate::json_sum::JsonNumber::Float(total) => total,
+        crate::json_sum::JsonNumber::Int(total) => total as f64,
     }
 }
 

@@ -9,14 +9,14 @@ use std::io::Read;
 use std::path::Path;
 use sylvia_app::library_sources::LibrarySourceReader;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_store::{AuthorityStore, StoreError};
 
 mod shipped;
 use shipped::recorded;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/library_store_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/library_store_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// The generator's `shrink`: strings over 256 characters as their length and SHA-256.

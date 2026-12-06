@@ -2,13 +2,13 @@
 //!
 //! Each resolver takes an admitted query's payload and returns Python's result payload, in its
 //! key order. Floats follow Python exactly: `sum()` is CPython's compensated float sum,
-//! `math.hypot`/`math.dist`/`round` are `crate::pymath`, and `math.cos`/`sin`/`atan2` are the
+//! `math.hypot`/`math.dist`/`round` are `crate::float_math`, and `math.cos`/`sin`/`atan2` are the
 //! platform C library's, so a few results are recorded per platform.
 
 use super::clearance::swept_footprint_hits_box;
 use super::convex::{convex_overlap, V3};
 use super::{AdmittedSpatialScene, SpatialValidationError, SPATIAL_ALGORITHM_VERSION};
-use crate::pymath::{
+use crate::float_math::{
     atan2, cos, dist, float_mod, hypot, max_first, min_first, remainder, round_digits, sin, sum_floats,
 };
 use serde_json::json;

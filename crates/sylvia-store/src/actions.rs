@@ -139,7 +139,7 @@ pub(crate) fn package_uses_content_declarations(
     let Some(row) = row else {
         return Err(rejected("Action package is unavailable", "command_rejected"));
     };
-    let manifest = sylvia_base::pyjson::loads(&stored_text(&row[0])?)
+    let manifest = sylvia_base::json::loads(&stored_text(&row[0])?)
         .map_err(|_| crate::error::schema_identity("Package manifest identity is invalid"))?;
     Ok(matches!(manifest.get("content_declarations"), Some(Json::String(_))))
 }

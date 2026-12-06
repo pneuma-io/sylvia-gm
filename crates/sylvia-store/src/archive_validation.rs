@@ -30,7 +30,7 @@ use crate::json_text::json_int;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, HookPolicy};
+use sylvia_base::json::{self, HookPolicy};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::package_archive::zipfile::{ReadError, ZipArchive, ZipInfo, ZIP_STORED};
 use sylvia_domain::package_library::{
@@ -257,7 +257,7 @@ fn decode_json(data: &[u8], code: &str) -> Checked<Json> {
         return Err(fail(code));
     }
     let Ok(text) = std::str::from_utf8(data) else { return Err(fail(code)) };
-    match pyjson::loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
+    match json::loads_hooked(text, HookPolicy { refuse_duplicates: true, refuse_constants: true }) {
         Ok(read) if !read.non_finite => Ok(read.value),
         _ => Err(fail(code)),
     }
@@ -695,7 +695,7 @@ fn manifest_relation_rows(manifest: &PackageManifest) -> Vec<(&'static str, Json
 fn record_manifest_summary(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     let graph_failure = || fail("portable_export_invalid_package_graph");
     let canonical = json_text(&row["canonical_json"])?;
-    let decoded = match pyjson::loads_hooked(
+    let decoded = match json::loads_hooked(
         &canonical,
         HookPolicy { refuse_duplicates: true, refuse_constants: true },
     ) {
@@ -1000,7 +1000,7 @@ fn record_staging(summary: &mut Summary, row: &JsonMap) -> Checked<()> {
     else {
         return Err(graph_failure());
     };
-    let manifest_value = match pyjson::loads_hooked(
+    let manifest_value = match json::loads_hooked(
         manifest_json,
         HookPolicy { refuse_duplicates: true, refuse_constants: true },
     ) {
@@ -1419,9 +1419,9 @@ fn validate_open_archive(archive: &ZipArchive<'_>, expected_campaign_id: &str) -
     if names.iter().collect::<HashSet<_>>().len() != names.len() {
         return Err(fail("portable_export_invalid_duplicate_member"));
     }
-    let casefolded: HashSet<String> = names.iter().map(|name| sylvia_base::pystr::casefold(name)).collect();
+    let casefolded: HashSet<String> = names.iter().map(|name| sylvia_base::text::casefold(name)).collect();
     let normalized: HashSet<String> =
-        names.iter().map(|name| sylvia_base::pystr::casefold(&name.nfc().collect::<String>())).collect();
+        names.iter().map(|name| sylvia_base::text::casefold(&name.nfc().collect::<String>())).collect();
     if casefolded.len() != names.len() || normalized.len() != names.len() {
         return Err(fail("portable_export_invalid_member_alias"));
     }

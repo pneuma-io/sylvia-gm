@@ -11,7 +11,7 @@ use serde_json::json;
 use std::io::Read;
 use std::path::Path;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{dumps, Dump};
+use sylvia_base::json::{dumps, Dump};
 use sylvia_base::Json;
 use sylvia_store::package_reads::{DEFAULT_MAXIMUM_BYTES, DEFAULT_MAXIMUM_FILES};
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};

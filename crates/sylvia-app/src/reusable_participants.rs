@@ -20,8 +20,8 @@ use crate::workspace_files::os_error;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{loads_hooked, HookPolicy};
-use sylvia_base::{pyjson, pystr, Json, JsonMap};
+use sylvia_base::json::{loads_hooked, HookPolicy};
+use sylvia_base::{json, text, Json, JsonMap};
 use sylvia_domain::authority::PackageLockEntry;
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::content::validate_content_shape;
@@ -87,7 +87,7 @@ fn object(value: Json) -> JsonMap {
 /// `json.loads(canonical_json_bytes(value))`.
 fn canonical(value: &Json) -> Json {
     let text = String::from_utf8(canonical_json_bytes(value)).expect("canonical JSON is UTF-8");
-    pyjson::loads(&text).expect("canonical JSON reads back")
+    json::loads(&text).expect("canonical JSON reads back")
 }
 
 fn binding(id: &str, version: &str, sha256: &str) -> Json {
@@ -273,7 +273,7 @@ fn validated_authored_profile(value: Option<&Json>) -> DomainResult<String> {
     else {
         return Err(invalid("authored_profile must be a non-empty text string; Markdown is allowed"));
     };
-    if text != pystr::strip(text) || text.contains('\0') || text.len() > MAX_PARTICIPANT_BYTES {
+    if text != text::strip(text) || text.contains('\0') || text.len() > MAX_PARTICIPANT_BYTES {
         return Err(invalid("Reusable participant authored profile is invalid"));
     }
     Ok(text.clone())
@@ -294,8 +294,8 @@ fn too_deep(value: &Json, depth: usize, limit: usize) -> bool {
 /// `summary` checks shared by Character Files and drafts.
 fn valid_summary(summary: &str) -> bool {
     !summary.is_empty()
-        && summary == pystr::strip(summary)
-        && pystr::len(summary) <= 500
+        && summary == text::strip(summary)
+        && text::len(summary) <= 500
         && !summary.contains('\0')
 }
 
@@ -321,7 +321,7 @@ pub fn parse_setting_character(
         || source.contains('\0')
         || source.len() > MAX_PARTICIPANT_BYTES
         || character_id.is_empty()
-        || pystr::len(character_id) > 160
+        || text::len(character_id) > 160
     {
         return Err(invalid("Setting Character File input is invalid"));
     }
@@ -429,7 +429,7 @@ pub fn parse_setting_character(
     )?;
     let name = match participant.get("name") {
         Some(Json::String(name))
-            if !name.is_empty() && name == pystr::strip(name) && pystr::len(name) <= 160 =>
+            if !name.is_empty() && name == text::strip(name) && text::len(name) <= 160 =>
         {
             name.clone()
         }
@@ -507,7 +507,7 @@ pub fn validate_reusable_participant_draft(
     let (participant_value, state_value) =
         validated_payload(role, participant, entity_state, declaration, true, Some(&setting))?;
     let name_ok = matches!(participant_value.get("name"),
-        Some(Json::String(name)) if name == pystr::strip(name) && !name.is_empty() && pystr::len(name) <= 160);
+        Some(Json::String(name)) if name == text::strip(name) && !name.is_empty() && text::len(name) <= 160);
     if !name_ok {
         return Err(invalid("Reusable participant name is invalid"));
     }
@@ -790,7 +790,7 @@ pub fn load_reusable_participant(
         Some(&setting_data),
     )?;
     let authored_profile = if format_version >= 3 {
-        let text = pystr::utf8_decode(&read_bytes(&root.join("profile.md"))?).map_err(unicode_error)?;
+        let text = text::utf8_decode(&read_bytes(&root.join("profile.md"))?).map_err(unicode_error)?;
         Some(validated_authored_profile(Some(&Json::from(text)))?)
     } else {
         None
@@ -823,9 +823,9 @@ pub fn load_reusable_participant(
     let consistent = text_eq(&record["content_sha256"], &content_sha256)
         && name.as_deref().is_some_and(|name| text_eq(&record["name"], name))
         && record["summary"].is_string()
-        && !pystr::strip(&summary_text).is_empty()
-        && summary_text == pystr::strip(&summary_text)
-        && pystr::len(&summary_text) <= 500;
+        && !text::strip(&summary_text).is_empty()
+        && summary_text == text::strip(&summary_text)
+        && text::len(&summary_text) <= 500;
     if !consistent {
         return Err(invalid("Reusable participant content hash is invalid"));
     }

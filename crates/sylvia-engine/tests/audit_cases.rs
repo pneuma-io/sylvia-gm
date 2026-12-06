@@ -2,7 +2,7 @@
 //! directly, where a recorded vector does not fit: each test names the Python test it answers,
 //! and asserts what that test asserts.
 
-use sylvia_base::pyyaml::{self, Data};
+use sylvia_base::yaml::{self, Data};
 use sylvia_engine::ruleset::runtime_tables::load_runtime_tables;
 
 fn text(value: &str) -> Data {
@@ -10,7 +10,7 @@ fn text(value: &str) -> Data {
 }
 
 fn loaded(yaml: &str) -> Vec<(Data, Data)> {
-    match pyyaml::load(yaml, pyyaml::Loader::C, pyyaml::Hooks::default()).unwrap().to_data().unwrap() {
+    match yaml::load(yaml, yaml::Loader::C, yaml::Hooks::default()).unwrap().to_data().unwrap() {
         Some(Data::Dict(pairs)) => pairs,
         other => panic!("not a mapping: {other:?}"),
     }

@@ -941,7 +941,7 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         },
     };
     let premise = start_premise(params)?;
-    let premise = sylvia_base::pystr::strip(&premise).to_owned();
+    let premise = sylvia_base::text::strip(&premise).to_owned();
     let mut canonical_input = JsonMap::new();
     if !premise.is_empty() {
         canonical_input.insert("premise".into(), premise.as_str().into());

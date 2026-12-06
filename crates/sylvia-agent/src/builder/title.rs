@@ -1,7 +1,7 @@
 //! `agent/_builder_title.py`: optional first-reply title metadata, never a separate provider
 //! request.
 
-use sylvia_base::pystr::{is_space, lstrip};
+use sylvia_base::text::{is_space, lstrip};
 
 /// `TITLE_LIMIT`, in characters.
 pub const TITLE_LIMIT: usize = 56;

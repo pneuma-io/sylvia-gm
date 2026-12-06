@@ -10,7 +10,7 @@ use futures_util::stream;
 use indexmap::IndexMap;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::json_read::python_text;
 use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue};
@@ -235,7 +235,7 @@ impl RulesetTestProvider {
                 "index": 0,
                 "id": format!("scenario-call-{position}"),
                 "type": "function",
-                "function": {"name": name, "arguments": pyjson::dumps(&arguments, Dump::DEFAULT)},
+                "function": {"name": name, "arguments": json::dumps(&arguments, Dump::DEFAULT)},
             })),
             finish_reason: Some(PyValue::Text("tool_calls".into())),
             ..ProviderStreamChunk::default()
@@ -324,7 +324,7 @@ impl Observing<'_> {
                 CodedError::new("internal_error", "the JSON object must be str, bytes or bytearray")
                     .with_error_type("TypeError")
             })?;
-            let parsed = pyjson::loads(content)?;
+            let parsed = json::loads(content)?;
             let mut state = self.provider.state();
             let tool = name
                 .as_str()

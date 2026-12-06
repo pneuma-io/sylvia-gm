@@ -6,7 +6,7 @@
 
 use crate::commands::params::store_error;
 use crate::owner_reads::OwnerReads;
-use sylvia_agent::provider_session::reads::{
+use sylvia_agent::owner_port::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
     TurnOwner,
 };

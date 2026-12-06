@@ -1,8 +1,8 @@
 //! The spatial effects: map mutations and spatial queries.
 
 use crate::error::EngineResult;
-use crate::ruleset::pydata::{contains, in_str_keys, in_str_set, keys_equal, keys_except};
-use sylvia_base::pyyaml::Data;
+use crate::ruleset::data_ops::{contains, in_str_keys, in_str_set, keys_equal, keys_except};
+use sylvia_base::yaml::Data;
 
 use super::common::*;
 

@@ -9,7 +9,7 @@ use sylvia_base::Json;
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::holds;
 use sylvia_domain::json_read::{is_set, list_items, optional_member, python_text};
-use sylvia_domain::pyops::py_type_name;
+use sylvia_domain::value_ops::py_type_name;
 
 // Generated; kept exactly as the generator writes it.
 #[rustfmt::skip]

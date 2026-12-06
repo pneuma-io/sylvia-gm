@@ -465,7 +465,7 @@ pub async fn advance_guided_campaign_draft(
     let answerable = &GUIDED_CAMPAIGN_STEPS[..GUIDED_CAMPAIGN_STEPS.len() - 1];
     if !answerable.contains(&advance.current_step)
         || advance.expected_construction_revision < 0
-        || sylvia_base::pystr::strip(advance.visible_answer).is_empty()
+        || sylvia_base::text::strip(advance.visible_answer).is_empty()
         || advance.visible_answer.chars().count() > MAX_GUIDED_VISIBLE_ANSWER_CHARS
     {
         return Err(invalid());
@@ -762,7 +762,7 @@ pub async fn finalize_campaign_construction(
     } else if basis.package_candidate_id.is_some() {
         return Err(rejected("No-rules construction cannot bind a package candidate", "command_rejected"));
     }
-    if sylvia_base::pystr::strip(finalize.plan_artifact_text).is_empty() {
+    if sylvia_base::text::strip(finalize.plan_artifact_text).is_empty() {
         return Err(rejected("Campaign plan file is empty or unusable", "command_rejected"));
     }
     let plan_content = match finalize.structured_plan {
@@ -1058,7 +1058,7 @@ pub async fn start_interview_builder_chat(
     if !INTERVIEW_BUILDER_PURPOSES.contains(&launch.purpose)
         || launch.trigger_message_id.is_some()
         || launch.expected_construction_revision < 0
-        || sylvia_base::pystr::strip(launch.visible_answer).is_empty()
+        || sylvia_base::text::strip(launch.visible_answer).is_empty()
         || launch.visible_answer.chars().count() > MAX_GUIDED_VISIBLE_ANSWER_CHARS
     {
         return Err(rejected("Builder launch context is invalid", "command_rejected"));
@@ -1103,7 +1103,7 @@ pub async fn start_interview_builder_chat(
         expected_step = "participants";
     }
     let (provider, model) = (parent.fields().provider_id.clone(), parent.fields().model_id.clone());
-    let visible = sylvia_base::pystr::strip(launch.visible_answer).to_owned();
+    let visible = sylvia_base::text::strip(launch.visible_answer).to_owned();
     let (operation, campaign, parent_session, purpose, child) = (
         launch.operation_id.to_owned(),
         launch.campaign_id.to_owned(),
@@ -1208,7 +1208,7 @@ pub async fn start_guided_creation_subflow(
         if start.expected_construction_revision < 0 {
             return Err(value("Construction revision is invalid"));
         }
-        if sylvia_base::pystr::strip(start.visible_answer).is_empty()
+        if sylvia_base::text::strip(start.visible_answer).is_empty()
             || start.visible_answer.chars().count() > MAX_GUIDED_VISIBLE_ANSWER_CHARS
         {
             return Err(value("Creation Subflow trigger is invalid"));
@@ -1305,7 +1305,7 @@ pub async fn start_guided_creation_subflow(
         selected_skill: Some(guided_subflow_skill(start.purpose).to_owned()),
         ..SessionRecordFields::default()
     })?;
-    let visible = sylvia_base::pystr::strip(start.visible_answer).to_owned();
+    let visible = sylvia_base::text::strip(start.visible_answer).to_owned();
     let (operation, campaign, parent_session, purpose, trigger) = (
         start.operation_id.to_owned(),
         start.campaign_id.to_owned(),

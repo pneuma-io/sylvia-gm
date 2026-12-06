@@ -617,7 +617,7 @@ pub fn adapter(
     provider: &Arc<Scripted>,
     ids: &Arc<Mutex<Vec<String>>>,
 ) -> Arc<sylvia_agent::provider_session::context::ProviderSessionAdapter> {
-    use sylvia_agent::provider_session::reads::{OpeningReads, TurnOwner};
+    use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
     let args = &case["adapter"];
     let draw = Arc::clone(ids);
     Arc::new(

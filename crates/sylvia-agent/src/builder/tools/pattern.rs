@@ -13,7 +13,7 @@
 //! references above `\99`.
 
 use std::sync::OnceLock;
-use sylvia_base::pystr::{is_alnum, is_space};
+use sylvia_base::text::{is_alnum, is_space};
 
 /// Why a pattern cannot be searched with.
 #[derive(Debug, Clone, PartialEq, Eq)]

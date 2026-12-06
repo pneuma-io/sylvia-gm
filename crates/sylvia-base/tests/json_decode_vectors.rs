@@ -9,7 +9,7 @@
 //! (very deep nesting) must be refused.
 
 use serde_json::Value;
-use sylvia_base::json::{self as pyjson, Dump};
+use sylvia_base::json::{self as json, Dump};
 
 #[test]
 fn refusals_keep_their_reason_and_position() {
@@ -20,7 +20,7 @@ fn refusals_keep_their_reason_and_position() {
     let mut declared = 0;
     for case in cases {
         let text = case["text"].as_str().unwrap();
-        let got = pyjson::loads(text);
+        let got = json::loads(text);
         match (case.get("error").and_then(Value::as_str), got) {
             (Some("JSONDecodeError"), Err(error)) => {
                 let want = case["message"].as_str().unwrap();
@@ -35,7 +35,7 @@ fn refusals_keep_their_reason_and_position() {
             (Some(kind), Ok(value)) => failures.push(format!("{text:?}: python {kind}, rust read {value}")),
             (None, Ok(value)) => {
                 let want = &case["ok"];
-                let dumped = pyjson::dumps(&value, Dump::DEFAULT.sorted(true));
+                let dumped = json::dumps(&value, Dump::DEFAULT.sorted(true));
                 if want.as_str() != Some(dumped.as_str()) {
                     failures.push(format!("{text:?}: python {want}, rust {dumped}"));
                 }

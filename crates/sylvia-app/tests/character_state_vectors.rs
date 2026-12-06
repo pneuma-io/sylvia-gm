@@ -12,18 +12,18 @@ use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state, verify_initial_character_state,
     verify_placed_character,
 };
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::package_library::{manifest_from_record, ParticipantArtifactDeclaration};
 use sylvia_domain::schema_admission::validate_parameters;
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/character_state_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/character_state_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_json(path: &str) -> Json {
     let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-    pyjson::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"))).unwrap()
+    json::loads(&std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"))).unwrap()
 }
 
 /// The generator's `apply(document, edits)`.

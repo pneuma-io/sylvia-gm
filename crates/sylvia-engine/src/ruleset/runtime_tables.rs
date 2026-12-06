@@ -4,11 +4,11 @@
 //! Python keeps whatever values the Ruleset holds (the dataclasses do no validation), so the
 //! fields here are the loaded [`Data`] as is. Execution comes later in the port.
 
+use super::data_ops::{self, declared};
 use super::parameter_declarations::resolve_parameter_declarations;
-use super::pydata::{self, declared};
 use super::schema_validator::validate_parameter_declarations;
 use crate::error::{EngineError, EngineResult};
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 
 /// `ToolParameter`: one declared tool parameter, its fields as authored.
 #[derive(Debug, Clone, PartialEq)]
@@ -96,7 +96,7 @@ fn parameter_items(value: &Data) -> EngineResult<Vec<&Data>> {
         }
         Data::Dict(_) | Data::Str(_) | Data::Bytes(_) => Ok(Vec::new()),
         other => {
-            Err(EngineError::type_error(format!("'{}' object is not iterable", pydata::type_name(other))))
+            Err(EngineError::type_error(format!("'{}' object is not iterable", data_ops::type_name(other))))
         }
     }
 }
@@ -148,7 +148,7 @@ pub fn load_runtime_tables(data: &[(Data, Data)]) -> EngineResult<RuntimeTables>
             // A later duplicate key replaces the earlier tool in place, as a dict assignment does.
             match tools
                 .iter_mut()
-                .find(|(key, _): &&mut (Data, ToolDef)| sylvia_base::pyyaml::data_key_eq(key, name))
+                .find(|(key, _): &&mut (Data, ToolDef)| sylvia_base::yaml::data_key_eq(key, name))
             {
                 Some(slot) => slot.1 = tool,
                 None => tools.push((name.clone(), tool)),
@@ -201,14 +201,14 @@ fn refused_from_the_start(effects: &Data) -> EngineResult<bool> {
         other => {
             return Err(EngineError::type_error(format!(
                 "'{}' object is not subscriptable",
-                pydata::type_name(other)
+                data_ops::type_name(other)
             )))
         }
     };
     let Data::Dict(_) = first else {
         return Err(EngineError::of(
             crate::error::ErrorKind::AttributeError,
-            format!("'{}' object has no attribute 'get'", pydata::type_name(first)),
+            format!("'{}' object has no attribute 'get'", data_ops::type_name(first)),
         ));
     };
     let Some(require @ Data::Dict(_)) = first.get_str("require") else {

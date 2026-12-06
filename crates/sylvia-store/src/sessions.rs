@@ -22,7 +22,7 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, LifecycleState, WriterRole};
 use sylvia_domain::session::{
     agent_session_payload_sha256, builder_chat_payload_sha256, BuilderChatRecord, BuilderDMHandoff,
@@ -586,7 +586,7 @@ fn is_reserved_windows_name(session_id: &str) -> bool {
         return false;
     }
     let name = session_id.split('.').next().unwrap_or_default().trim_end_matches(' ');
-    RESERVED.contains(&pystr::upper(name).as_str())
+    RESERVED.contains(&text::upper(name).as_str())
 }
 
 /// `builder_workspace_migration._builder_workspace_path`.

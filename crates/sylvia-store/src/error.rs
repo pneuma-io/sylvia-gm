@@ -66,8 +66,8 @@ impl From<std::io::Error> for StoreError {
     }
 }
 
-/// A failed `json.loads`: Python's `JSONDecodeError` (a `ValueError`) as `pyjson::loads`
-/// reports it, with its class and text, or a `ValueError` with `pyjson`'s own message for a
+/// A failed `json.loads`: Python's `JSONDecodeError` (a `ValueError`) as `json::loads`
+/// reports it, with its class and text, or a `ValueError` with `json`'s own message for a
 /// declared limit.
 pub(crate) fn json_error(error: sylvia_base::CodedError) -> StoreError {
     if error.error_type == Some("JSONDecodeError") {

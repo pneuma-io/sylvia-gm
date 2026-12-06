@@ -8,7 +8,7 @@ mod common;
 
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{PackageLock, PackageRole};
 use sylvia_domain::package_library::{
@@ -22,13 +22,13 @@ use sylvia_domain::package_library::{
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/manifest_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/manifest_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn shipped() -> JsonMap {
     let path =
         concat!(env!("CARGO_MANIFEST_DIR"), "/../sylvia-compare/recordings/windows/startup.recording.json");
-    let recording = pyjson::loads(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let recording = json::loads(&std::fs::read_to_string(path).unwrap()).unwrap();
     recording["database"]["tables"]["package_manifests"]["rows"]
         .as_array()
         .unwrap()
@@ -40,7 +40,7 @@ fn shipped() -> JsonMap {
 }
 
 fn digest(value: &Json) -> String {
-    sha256_hex(pyjson::dumps(value, Dump::DEFAULT))
+    sha256_hex(json::dumps(value, Dump::DEFAULT))
 }
 
 fn strings(values: &[String]) -> Json {
@@ -264,8 +264,8 @@ fn declaration_documents_match_python() {
         } else if case["edits"].as_array().unwrap().is_empty() {
             item["text"].as_str().unwrap().as_bytes().to_vec()
         } else {
-            let parsed = pyjson::loads(item["text"].as_str().unwrap()).unwrap();
-            pyjson::canonical_bytes(&apply(&parsed, case["edits"].as_array().unwrap()))
+            let parsed = json::loads(item["text"].as_str().unwrap()).unwrap();
+            json::canonical_bytes(&apply(&parsed, case["edits"].as_array().unwrap()))
         };
         let actual = match item["kind"].as_str().unwrap() {
             "declarations" => outcome(parse_content_declarations_bytes(&bytes), declarations),

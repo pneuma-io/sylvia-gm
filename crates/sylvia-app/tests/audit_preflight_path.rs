@@ -9,11 +9,10 @@
 //! reaches `project_preflight_path` as what the owner would hold for it: no number (`null`).
 
 use sylvia_app::spatial_preview::project_preflight_path;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/audit_preflight_path_vectors.json"))
-        .expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/audit_preflight_path_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn rust_value(value: &Json) -> Json {

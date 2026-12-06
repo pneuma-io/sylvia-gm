@@ -81,8 +81,8 @@ pub fn segment_preview(
             message: "A map preview cannot combine different maps or revisions".into(),
         })
     })?;
-    let distance = sylvia_engine::pymath::dist(&point(&actor["position"]), &point(endpoint));
-    let distance = sylvia_base::pyjson::float_repr(sylvia_engine::pymath::round_digits(distance, 2));
+    let distance = sylvia_engine::float_math::dist(&point(&actor["position"]), &point(endpoint));
+    let distance = sylvia_base::json::float_repr(sylvia_engine::float_math::round_digits(distance, 2));
     let unit = projected["map"]["grid"]["unit"].as_str().expect("an admitted unit");
     let contacts = result["intersections"].as_array().expect("admitted intersections").len();
     let mut presentation = JsonMap::new();

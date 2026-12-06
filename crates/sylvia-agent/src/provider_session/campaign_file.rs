@@ -8,8 +8,8 @@ use super::tools::CAMPAIGN_FILE_REVISED_NARRATION_ARGUMENT;
 use crate::argument_contracts::python_text;
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet};
-use sylvia_base::pystr::repr;
-use sylvia_base::{pystr, CodedError, CodedResult, JsonMap};
+use sylvia_base::text::repr;
+use sylvia_base::{text, CodedError, CodedResult, JsonMap};
 use sylvia_domain::authority::{
     response_blocks_text, validate_authority_identity, validate_response_blocks, CampaignContinuityView,
     Participant,
@@ -78,10 +78,10 @@ pub fn validated_speaker_name(value: &Json) -> CodedResult<String> {
     let Json::String(text) = value else {
         return Err(value_error("speaker_name must be a string"));
     };
-    let name = text.split(pystr::is_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ");
+    let name = text.split(text::is_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ");
     if name.is_empty()
-        || pystr::len(&name) > SPEAKER_NAME_MAX_LENGTH
-        || text.chars().any(|character| character != ' ' && !pystr::is_printable(character))
+        || text::len(&name) > SPEAKER_NAME_MAX_LENGTH
+        || text.chars().any(|character| character != ' ' && !text::is_printable(character))
         || contains_serialized_tool_call(&name)
     {
         return Err(value_error("speaker_name must be a short single-line name"));
@@ -121,7 +121,7 @@ pub fn validated_raw_response_blocks(
         }
         let text = item.get(text_key).and_then(Json::as_str);
         let valid_kind = matches!(kind_text, Some("narration" | "npc_dialogue" | "ooc"));
-        let Some(text) = text.filter(|text| valid_kind && !pystr::strip(text).is_empty()) else {
+        let Some(text) = text.filter(|text| valid_kind && !text::strip(text).is_empty()) else {
             return Err(value_error(format!("response block kind and {text_key} are invalid")));
         };
         let mut allowed: BTreeSet<&str> =
@@ -195,7 +195,7 @@ pub fn unsupported_response_speaker_ids(
         })
         .map(|block| match block.get("speaker_id") {
             Some(Json::String(id)) => id.clone(),
-            Some(other) => sylvia_base::pystr::repr_json(other),
+            Some(other) => sylvia_base::text::repr_json(other),
             None => "None".to_owned(),
         })
         .collect();
@@ -204,12 +204,12 @@ pub fn unsupported_response_speaker_ids(
 
 /// `" ".join(name.casefold().split())`.
 fn speaker_key(name: &str) -> String {
-    pystr::casefold(name).split(pystr::is_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
+    text::casefold(name).split(text::is_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// Python's `\w` for a `str` pattern: `str.isalnum()` or `_`.
 fn is_word(character: char) -> bool {
-    character == '_' || pystr::is_alnum(character)
+    character == '_' || text::is_alnum(character)
 }
 
 /// `re.search(rf"(?<!\w){re.escape(inner)}(?!\w)", outer) is not None`: `inner` occurs in
@@ -261,7 +261,7 @@ pub fn project_response_blocks(
             || (participant.kind() == "player_character" && role != Some("companion"));
         let visible = data.get("visibility").and_then(Json::as_str) != Some("gm_private");
         if let Some(name) =
-            data.get("name").and_then(Json::as_str).filter(|name| !pystr::strip(name).is_empty())
+            data.get("name").and_then(Json::as_str).filter(|name| !text::strip(name).is_empty())
         {
             if !player_controlled && visible {
                 names.insert(participant_id.to_owned(), name.to_owned());
@@ -284,7 +284,7 @@ pub fn project_response_blocks(
             if !known {
                 withheld.push(name.to_owned());
             }
-            if record.status == "active" && known && !pystr::strip(name).is_empty() {
+            if record.status == "active" && known && !text::strip(name).is_empty() {
                 names.insert(entity_id, name.to_owned());
             }
         }

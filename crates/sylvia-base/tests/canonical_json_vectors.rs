@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::json::{self as pyjson, Dump};
+use sylvia_base::json::{self as json, Dump};
 
 fn vectors() -> Value {
     let text = include_str!("vectors/canonical_json_vectors.json");
@@ -36,8 +36,8 @@ fn floats_are_spelled_as_canonical_json_v1() {
     for pair in floats {
         let input = pair[0].as_str().unwrap();
         let expected = pair[1].as_str().unwrap();
-        let value = pyjson::loads(input).unwrap();
-        let actual = pyjson::dumps(&value, Dump::DEFAULT);
+        let value = json::loads(input).unwrap();
+        let actual = json::dumps(&value, Dump::DEFAULT);
         if actual != expected {
             failures.push(format!("{input}: python {expected}, rust {actual}"));
         }
@@ -56,14 +56,14 @@ fn every_style_keeps_its_bytes() {
     let mut checked = 0;
     for case in vectors["cases"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
-        let value = pyjson::loads(text).unwrap();
+        let value = json::loads(text).unwrap();
         for (name, expected) in case["outputs"].as_object().unwrap() {
-            let actual = pyjson::dumps(&value, encoding(name));
+            let actual = json::dumps(&value, encoding(name));
             assert_eq!(actual, expected.as_str().unwrap(), "input {text}, encoding {name}");
             checked += 1;
         }
         assert_eq!(
-            sha256_hex(pyjson::canonical_bytes(&value)),
+            sha256_hex(json::canonical_bytes(&value)),
             case["canonical_sha256"].as_str().unwrap(),
             "canonical hash of {text}"
         );

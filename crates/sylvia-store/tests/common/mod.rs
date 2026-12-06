@@ -6,7 +6,7 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{dumps, Dump};
+use sylvia_base::json::{dumps, Dump};
 use sylvia_base::{Json, JsonMap};
 
 /// A fresh, empty folder under Cargo's per-test temporary root.
@@ -217,5 +217,5 @@ pub fn intended(test: &str, case: &str) -> Option<Json> {
     INTENDED
         .iter()
         .find(|(t, c, _)| *t == test && *c == case)
-        .map(|(_, _, outcome)| sylvia_base::pyjson::loads(outcome).expect("an intended outcome is JSON"))
+        .map(|(_, _, outcome)| sylvia_base::json::loads(outcome).expect("an intended outcome is JSON"))
 }

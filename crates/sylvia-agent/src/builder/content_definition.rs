@@ -9,7 +9,7 @@ use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use std::sync::Arc;
 use sylvia_app::initial_character_state::initial_character_input_schema;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, pystr, CodedResult, Json, JsonMap};
+use sylvia_base::{json, text, CodedResult, Json, JsonMap};
 use sylvia_domain::content::catalog::{get_content_definition, list_content_definitions};
 use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration};
 
@@ -24,7 +24,7 @@ fn refused(code: &str) -> Json {
 /// `json.loads(canonical_json_bytes(value))`: the value with every object's keys sorted.
 fn canonical(value: &Json) -> Json {
     let bytes = canonical_json_bytes(value);
-    pyjson::loads(&String::from_utf8_lossy(&bytes)).unwrap_or(Json::Null)
+    json::loads(&String::from_utf8_lossy(&bytes)).unwrap_or(Json::Null)
 }
 
 /// The `character_creation` definition of `declarations`.
@@ -127,11 +127,11 @@ fn read_full(
 
 /// `int(token)` for a token `str.isdecimal()` accepts (any Unicode decimal digits), as an index.
 fn decimal_index(token: &str) -> Option<usize> {
-    if token.is_empty() || !token.chars().all(|c| pystr::decimal(c).is_some()) {
+    if token.is_empty() || !token.chars().all(|c| text::decimal(c).is_some()) {
         return None;
     }
     // Out of `i64` is Python's `IndexError` too: the index cannot exist.
-    pystr::parse_int(token).ok().and_then(|index| usize::try_from(index).ok())
+    text::parse_int(token).ok().and_then(|index| usize::try_from(index).ok())
 }
 
 /// One JSON Pointer `section` of `definition`, or `None` where Python raises `KeyError`,

@@ -7,15 +7,14 @@
 //! order, so SQLite stores the same `sqlite_master` text.
 
 use crate::error::StoreResult;
-use crate::pytext::{normalized_casefold, py_strip};
 use crate::rows::stored_text;
 use crate::sql;
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use std::sync::OnceLock;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::Dump;
-use sylvia_base::Json;
+use sylvia_base::json::Dump;
+use sylvia_base::{text, Json};
 
 /// `_SCHEMA_VERSION`.
 pub const SCHEMA_VERSION: i64 = 3;
@@ -93,7 +92,7 @@ pub struct Digests {
 pub fn digests() -> &'static Digests {
     static DIGESTS: OnceLock<Digests> = OnceLock::new();
     DIGESTS.get_or_init(|| {
-        let stripped = |text: &str| sha256_hex(py_strip(text).as_bytes());
+        let stripped = |text: &str| sha256_hex(text::strip(text).as_bytes());
         let raw = |text: &str| sha256_hex(text.as_bytes());
         Digests {
             migrations: [
@@ -224,7 +223,7 @@ pub fn record_migration(connection: &Connection, version: i64) -> StoreResult<()
 /// `for statement in sql.split(";"): if statement.strip(): connection.execute(statement)`.
 pub fn execute_statements(connection: &Connection, sql: &str) -> StoreResult<()> {
     for statement in sql.split(';') {
-        if !py_strip(statement).is_empty() {
+        if !text::strip(statement).is_empty() {
             connection.execute(statement, [])?;
         }
     }
@@ -346,7 +345,7 @@ fn integrity_ok(connection: &Connection) -> StoreResult<bool> {
 
 /// `str(text).casefold() == ascii`, as Python compares `PRAGMA journal_mode`.
 pub(crate) fn casefold_equals(text: &str, ascii: &str) -> bool {
-    sylvia_base::pystr::casefold(text) == ascii
+    sylvia_base::text::casefold(text) == ascii
 }
 
 /// `sqlite_state_ownership._TRIGGER_NAMES`.
@@ -654,5 +653,25 @@ pub fn identity_digest(identity: &SchemaIdentity) -> (usize, String) {
             .map(|(name, sql)| Json::Array(vec![Json::String(name.clone()), Json::String(sql.clone())]))
             .collect(),
     );
-    (identity.len(), sha256_hex(sylvia_base::pyjson::dumps(&value, Dump::DEFAULT).as_bytes()))
+    (identity.len(), sha256_hex(sylvia_base::json::dumps(&value, Dump::DEFAULT).as_bytes()))
+}
+
+/// The schema identity's form of SQL text: words split on whitespace, joined by one space, then
+/// case folded.
+fn normalized_casefold(sql: &str) -> String {
+    let words: Vec<&str> = sql.split(text::is_space).filter(|word| !word.is_empty()).collect();
+    text::casefold(&words.join(" "))
+}
+
+#[cfg(test)]
+mod normalized_casefold_tests {
+    use super::*;
+
+    #[test]
+    fn schema_text_is_stripped_split_and_folded() {
+        assert_eq!(text::strip("\u{1c} x \u{85}"), "x");
+        assert_eq!(normalized_casefold("CREATE\u{1f}TABLE  T (\n A )"), "create table t ( a )");
+        assert_eq!(normalized_casefold("Stra\u{df}e \u{212a}"), "strasse k");
+        assert_eq!(normalized_casefold("\u{c9}"), "\u{e9}");
+    }
 }

@@ -4,7 +4,7 @@
 //! Python). The shipped schemas are read from the Python owner's startup recording.
 
 use serde_json::json;
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::schema_admission::{
     validate_json_schema, validate_json_value, validate_parameters, validate_references,
@@ -12,14 +12,14 @@ use sylvia_domain::schema_admission::{
 use sylvia_domain::{DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/schema_admission_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/schema_admission_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// The generator's `shipped_schemas()` followed by its synthetic list.
 fn sources(vectors: &Json) -> Vec<Json> {
     let path =
         concat!(env!("CARGO_MANIFEST_DIR"), "/../sylvia-compare/recordings/windows/startup.recording.json");
-    let recording = pyjson::loads(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let recording = json::loads(&std::fs::read_to_string(path).unwrap()).unwrap();
     let tables = &recording["database"]["tables"];
     let mut schemas: Vec<Json> = tables["package_tools"]["rows"]
         .as_array()

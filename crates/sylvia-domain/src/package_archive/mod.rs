@@ -33,7 +33,7 @@ use crate::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAY
 use crate::schema_admission::validate_json_schema;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use sylvia_base::{pystr, Json};
+use sylvia_base::{text, Json};
 use unicode_normalization::UnicodeNormalization;
 use zipfile::{ReadError, ZipArchive, ZipError, ZipInfo};
 
@@ -71,7 +71,7 @@ impl AdmittedPackageArchive {
             archive.infos().iter().rev().find(|info| info.filename == file.member_name).ok_or_else(|| {
                 DomainError::uncaught(
                     "KeyError",
-                    format!("There is no item named {} in the archive", pystr::repr(&file.member_name)),
+                    format!("There is no item named {} in the archive", text::repr(&file.member_name)),
                 )
             })?;
         let mut bytes = Vec::new();
@@ -135,7 +135,7 @@ fn normalized_name(name: &str) -> DomainResult<String> {
     if normalized != name {
         return Err(DomainError::value("Archive member name is not normalized"));
     }
-    Ok(pystr::casefold(&normalized))
+    Ok(text::casefold(&normalized))
 }
 
 /// `_read_member(archive, name, maximum=...)`.
@@ -400,7 +400,7 @@ fn admit(source: &[u8]) -> Result<AdmittedPackageArchive, Fault> {
 mod tests {
     use super::*;
     use serde_json::json;
-    use sylvia_base::pyjson;
+    use sylvia_base::json;
 
     /// The fault Rust raises where Python raises `class(message)`.
     fn fault(class: &str, message: &str) -> Fault {
@@ -433,8 +433,7 @@ mod tests {
     /// fault through `classify` reaches the same handler with the same text.
     #[test]
     fn each_exception_class_reaches_pythons_handler() {
-        let vectors =
-            pyjson::loads(include_str!("../../tests/vectors/archive_handler_vectors.json")).unwrap();
+        let vectors = json::loads(include_str!("../../tests/vectors/archive_handler_vectors.json")).unwrap();
         let cases = vectors["cases"].as_array().unwrap();
         assert_eq!(cases.len(), 16);
         for case in cases {

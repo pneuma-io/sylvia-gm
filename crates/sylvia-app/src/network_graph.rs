@@ -13,7 +13,7 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::{list_items, member, optional_member, python_text, scalar};
 use sylvia_domain::package_library::NETWORK_UI_DYNAMIC_SELECTIONS;
-use sylvia_domain::pyops::{py_set, py_type_name};
+use sylvia_domain::value_ops::{py_set, py_type_name};
 
 /// `NETWORK_SELECTION_BINDINGS`.
 pub const NETWORK_SELECTION_BINDINGS: &[&str] = NETWORK_UI_DYNAMIC_SELECTIONS;
@@ -53,7 +53,7 @@ fn graph_error(message: impl Into<String>) -> DomainError {
 fn small_text(value: Option<&Json>, label: &str, maximum: usize) -> DomainResult<String> {
     match value {
         Some(Json::String(text))
-            if !text.is_empty() && text == sylvia_base::pystr::strip(text) && text.len() <= maximum =>
+            if !text.is_empty() && text == sylvia_base::text::strip(text) && text.len() <= maximum =>
         {
             Ok(text.clone())
         }

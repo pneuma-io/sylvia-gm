@@ -19,7 +19,7 @@ use sylvia_agent::builder::turn::{exported_tool, stream_builder_turn, BuilderTur
 use sylvia_agent::provider_turn::TurnFailure;
 use sylvia_agent::session_loop::provider::{SessionEvents, SessionFailure, SessionProviderError};
 use sylvia_agent::session_loop::{ProviderControl, ProviderEvent};
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::WriterRole;
 use sylvia_domain::package_library::ParticipantArtifactDeclaration;
 use sylvia_domain::session::{
@@ -29,7 +29,7 @@ use sylvia_provider::types::{ModelInfo, ProviderResponse, ProviderStreamChunk, P
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest, ProviderResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/builder_turn_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/builder_turn_vectors.json")).expect("vector file is valid JSON")
 }
 
 struct Scripted {
@@ -159,7 +159,7 @@ fn mask(value: &Json, roots: &[String]) -> Json {
             text = text.replace(&form, "<ROOT>");
         }
     }
-    pyjson::loads(&text).unwrap()
+    json::loads(&text).unwrap()
 }
 
 fn outcome(error: &SessionProviderError) -> Json {

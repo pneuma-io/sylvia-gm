@@ -12,7 +12,7 @@ use super::{
 };
 use serde_json::Value as Json;
 use std::collections::HashSet;
-use sylvia_base::pyjson::{self, HookFailure};
+use sylvia_base::json::{self, HookFailure};
 use sylvia_base::JsonMap;
 use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::json_read::same_value;
@@ -181,7 +181,7 @@ pub fn split_narration_facts(content: &str) -> DomainResult<Option<NarrationFact
         let Some(rest) = content.strip_prefix(header) else {
             continue;
         };
-        let (value, end) = match pyjson::raw_decode(rest) {
+        let (value, end) = match json::raw_decode(rest) {
             Ok((decoded, _)) if decoded.non_finite => return Err(non_finite()),
             Ok((decoded, end)) => (decoded.value, end),
             Err(HookFailure::Unsupported(error)) => {
@@ -240,7 +240,7 @@ pub fn narration_facts_given(messages: &[JsonMap], seal: &str) -> DomainResult<V
 /// `_parse_state(content)`: the JSON object after a state record's first line, else `None`.
 pub fn parse_state(content: &str) -> Option<JsonMap> {
     let body = content.split_once('\n').map_or("", |(_, body)| body);
-    match pyjson::loads(body) {
+    match json::loads(body) {
         Ok(Json::Object(value)) => Some(value),
         _ => None,
     }

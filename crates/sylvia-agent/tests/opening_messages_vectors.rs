@@ -15,10 +15,10 @@ use futures_util::FutureExt;
 use serde_json::Value as J;
 use std::sync::Arc;
 use sylvia_agent::campaign_memory::KnowledgeReference;
+use sylvia_agent::owner_port::OpeningReads;
 use sylvia_agent::provider_session::context::{
     ProviderSessionAdapter, SessionProviderInput, LEDGER_MODE, MODE_ENV,
 };
-use sylvia_agent::provider_session::reads::OpeningReads;
 use sylvia_agent::session_loop::ProviderControl;
 use sylvia_base::{CodedResult, JsonMap};
 use sylvia_provider::config::env::Environment;

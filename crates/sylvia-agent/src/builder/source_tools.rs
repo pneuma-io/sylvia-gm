@@ -16,8 +16,8 @@ use std::path::Path;
 use std::sync::Arc;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::workspace_files::write_text;
-use sylvia_base::pyjson::{self, Dump};
-use sylvia_base::{pystr, CodedResult, Json, JsonMap};
+use sylvia_base::json::{self, Dump};
+use sylvia_base::{text, CodedResult, Json, JsonMap};
 use sylvia_domain::DomainError;
 
 /// `BuilderSourceSelection`: binds this chat to an exact discovered Ruleset or Setting.
@@ -117,7 +117,7 @@ fn next_offset(end: usize, total: usize) -> Json {
 
 /// `str.casefold()`.
 fn casefold(text: &str) -> String {
-    pystr::casefold(text)
+    text::casefold(text)
 }
 
 /// `str.find(needle, start)` in code points: the first index at or after `start`.
@@ -176,10 +176,10 @@ pub fn builder_setting_source_tool(selection: Arc<dyn SourceSelection>) -> Coded
             let keys =
                 params.len() == 2 && params.contains_key("candidate_id") && params.contains_key("setting_id");
             let setting_id =
-                params.get("setting_id").and_then(Json::as_str).filter(|id| !pystr::strip(id).is_empty());
+                params.get("setting_id").and_then(Json::as_str).filter(|id| !text::strip(id).is_empty());
             let candidate = match params.get("candidate_id") {
                 Some(Json::Null) | None => Some(None),
-                Some(Json::String(id)) if !pystr::strip(id).is_empty() => Some(Some(id.as_str())),
+                Some(Json::String(id)) if !text::strip(id).is_empty() => Some(Some(id.as_str())),
                 Some(_) => None,
             };
             let (true, Some(setting_id), Some(candidate_id)) = (keys, setting_id, candidate) else {
@@ -223,7 +223,7 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
     if action == Some("list") {
         let query = match params.get("query") {
             None => String::new(),
-            Some(Json::String(query)) if pystr::len(query) <= 120 => query.clone(),
+            Some(Json::String(query)) if text::len(query) <= 120 => query.clone(),
             Some(_) => return Ok(failure("reference_query_invalid")),
         };
         let folded = casefold(&query);
@@ -246,7 +246,7 @@ fn inspect_page(params: &JsonMap, references: &References) -> Result<Json, Strin
     };
     let query = params.get("query");
     if action == "find"
-        && !matches!(query, Some(Json::String(text)) if !text.is_empty() && pystr::len(text) <= 120)
+        && !matches!(query, Some(Json::String(text)) if !text.is_empty() && text::len(text) <= 120)
     {
         return Ok(failure("reference_query_invalid"));
     }
@@ -383,7 +383,7 @@ pub fn builder_reference_copy_tool(source: ReferenceSource, workspace: &Path) ->
             let destination = params
                 .get("destination_path")
                 .and_then(Json::as_str)
-                .filter(|path| !pystr::strip(path).is_empty());
+                .filter(|path| !text::strip(path).is_empty());
             let expected = params.get("expected_version");
             let expected_ok = expected.is_none_or(|value| value.is_null() || value.is_string());
             let (true, Some(source_path), Some(destination), true) =
@@ -445,7 +445,7 @@ fn inspect_library(
     if action == Some("candidates") {
         let query = match params.get("query") {
             None => String::new(),
-            Some(Json::String(query)) if pystr::len(query) <= 120 => query.clone(),
+            Some(Json::String(query)) if text::len(query) <= 120 => query.clone(),
             Some(_) => return Ok(Ok(failure("library_source_query_invalid"))),
         };
         let candidates = match reader.candidates(&query) {
@@ -583,7 +583,7 @@ pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Pat
             let destination = params
                 .get("destination_path")
                 .and_then(Json::as_str)
-                .filter(|path| !pystr::strip(path).is_empty());
+                .filter(|path| !text::strip(path).is_empty());
             let expected = params.get("expected_version");
             let ok = params.keys().all(|key| declared.contains(&key.as_str()))
                 && expected.is_none_or(|value| value.is_null() || value.is_string());
@@ -634,8 +634,8 @@ pub fn library_source_copy_tool(reader: Arc<dyn LibrarySources>, workspace: &Pat
             };
             let content = if source_type == "editable_record" {
                 // Local search and read tools address lines: keep record data in an editable layout.
-                let Ok(parsed) = pyjson::loads(content) else { return unavailable() };
-                let mut text = pyjson::dumps(&parsed, Dump::INDENT2.ascii(false));
+                let Ok(parsed) = json::loads(content) else { return unavailable() };
+                let mut text = json::dumps(&parsed, Dump::INDENT2.ascii(false));
                 text.push('\n');
                 text
             } else {
@@ -694,7 +694,7 @@ pub fn campaign_setting_tool(publisher: SettingPublisher, checking: bool) -> Cod
                 return invalid();
             }
             let field = |key: &str| {
-                params.get(key).and_then(Json::as_str).map(pystr::strip).filter(|value| !value.is_empty())
+                params.get(key).and_then(Json::as_str).map(text::strip).filter(|value| !value.is_empty())
             };
             let (Some(package_id), Some(version), Some(title)) =
                 (field("package_id"), field("version"), field("title"))
@@ -764,17 +764,17 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
             }
             let query = match params.get("query") {
                 None => String::new(),
-                Some(Json::String(query)) if pystr::len(query) <= 160 => query.clone(),
+                Some(Json::String(query)) if text::len(query) <= 160 => query.clone(),
                 Some(_) => return rejected(),
             };
             // `query.casefold().split()`: runs of Unicode whitespace separate the terms.
             let folded = casefold(&query);
-            let terms: Vec<&str> = folded.split(pystr::is_space).filter(|term| !term.is_empty()).collect();
+            let terms: Vec<&str> = folded.split(text::is_space).filter(|term| !term.is_empty()).collect();
             let items = discover_authority.current_items().map_err(|error| error.message().to_owned())?;
             let matches: Vec<Json> = items
                 .into_iter()
                 .filter(|item| {
-                    let searchable = casefold(&pyjson::dumps(
+                    let searchable = casefold(&json::dumps(
                         &Json::Object(item.clone()),
                         Dump::DEFAULT.ascii(false).sorted(true),
                     ));
@@ -785,7 +785,7 @@ pub fn campaign_content_tools(authority: CampaignContent) -> CodedResult<Vec<Too
             Ok(Json::Object(object(vec![
                 ("success", Json::Bool(true)),
                 ("status", if matches.is_empty() { "no_matches" } else { "available" }.into()),
-                ("query", pystr::strip(&query).into()),
+                ("query", text::strip(&query).into()),
                 ("items", Json::Array(matches)),
             ])))
         }),

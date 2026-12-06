@@ -1,11 +1,11 @@
 //! `application/result_card_admission.py`: authoring-time result-card and activity-label
 //! checks, with field-level diagnostics that never copy the rejected value.
 
-use sylvia_base::pystr::strip;
+use sylvia_base::text::strip;
 use sylvia_base::Json;
 use sylvia_domain::content::{validate_content_shape, ContentShapeError};
 use sylvia_domain::error::RulesetDiagnostic;
-use sylvia_engine::ruleset::pydata::str_is_alnum;
+use sylvia_engine::ruleset::data_ops::str_is_alnum;
 
 const FILE: &str = "runtime/ruleset.yaml";
 

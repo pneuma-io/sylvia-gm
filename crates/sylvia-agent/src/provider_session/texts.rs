@@ -5,14 +5,14 @@
 
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::JsonMap;
 use sylvia_provider::model_facts::uses_gm_narration_hint;
 use sylvia_provider::Provider;
 
 fn texts() -> &'static JsonMap {
     static TEXTS: OnceLock<JsonMap> = OnceLock::new();
-    TEXTS.get_or_init(|| match pyjson::loads(include_str!("gm_texts.json")) {
+    TEXTS.get_or_init(|| match json::loads(include_str!("gm_texts.json")) {
         Ok(Json::Object(map)) => map,
         _ => panic!("gm_texts.json is an exported JSON object"),
     })
@@ -78,7 +78,7 @@ pub fn context_contract_update_message() -> JsonMap {
 /// `_campaign_opening_task_message(opening_footing)`: the one-time opening task, with the
 /// footing last.
 pub fn campaign_opening_task_message(opening_footing: &Json) -> JsonMap {
-    system(format!("{}{}", text("opening_task_prefix"), pyjson::dumps(opening_footing, Dump::CANONICAL)))
+    system(format!("{}{}", text("opening_task_prefix"), json::dumps(opening_footing, Dump::CANONICAL)))
 }
 
 /// `_player_turn_text(content)`: in-character text alone, or an explicit IC/OOC record when the
@@ -94,5 +94,5 @@ pub fn player_turn_text(content: &JsonMap) -> String {
         "in_character": if in_character.is_empty() { Json::Null } else { in_character.into() },
         "out_of_character": out_of_character,
     });
-    format!("SYLVIA_PLAYER_TURN\n{}", pyjson::dumps(&record, Dump::WIRE.ascii(false)))
+    format!("SYLVIA_PLAYER_TURN\n{}", json::dumps(&record, Dump::WIRE.ascii(false)))
 }

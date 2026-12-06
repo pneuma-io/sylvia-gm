@@ -229,7 +229,7 @@ fn detach_legacy_chat(
             // authority.
             Some(canonical) => {
                 let reference =
-                    sylvia_base::pyjson::loads(&content).map_err(|error| value_error(format!("{error}")))?;
+                    sylvia_base::json::loads(&content).map_err(|error| value_error(format!("{error}")))?;
                 let mut retained = JsonMap::new();
                 retained.insert("kind".into(), Json::String("retained_campaign_reference".into()));
                 retained.insert("campaign_id".into(), campaign.clone());
@@ -424,7 +424,7 @@ pub fn retain_legacy_workspace(
             let parsed = std::fs::read(&marker)
                 .ok()
                 .and_then(|bytes| String::from_utf8(bytes).ok())
-                .and_then(|text| sylvia_base::pyjson::loads(&text).ok());
+                .and_then(|text| sylvia_base::json::loads(&text).ok());
             if parsed.is_some_and(|parsed| parsed == receipt) {
                 return Ok(target);
             }

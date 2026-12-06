@@ -10,8 +10,8 @@ mod common;
 use common::{session_context, session_record, turn_state, Recorded};
 use serde_json::Value as J;
 use std::sync::Arc;
+use sylvia_agent::owner_port::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_session::context::ProviderSessionAdapter;
-use sylvia_agent::provider_session::reads::{OpeningReads, TurnOwner};
 use sylvia_agent::provider_turn::tool_checks::{
     prepare_campaign_file_revision, record_unchanged_campaign_file, reject_ruleless_mechanics,
     settle_campaign_file_narration, validate_revision_speakers,

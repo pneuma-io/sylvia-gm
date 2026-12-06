@@ -73,7 +73,7 @@ pub async fn ruleset_gm_operating_guide(
             let Ok(guide) = String::from_utf8(value) else {
                 return Err(rejected("Ruleset GM operating guide is not valid UTF-8"));
             };
-            if sylvia_store::pytext::py_strip(&guide).is_empty() {
+            if sylvia_base::text::strip(&guide).is_empty() {
                 return Err(rejected("Ruleset GM operating guide is empty"));
             }
             Ok(Some(guide))

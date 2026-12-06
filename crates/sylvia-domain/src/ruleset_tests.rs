@@ -15,7 +15,7 @@
 use crate::content::{validate_content_shape, ContentShapeError};
 use crate::error::{DomainResult, RulesetDiagnostic};
 use crate::package_library::{parse_content_json_bytes, JsonShapeLimits};
-use crate::pyops::py_number_cmp;
+use crate::value_ops::py_number_cmp;
 use std::cmp::Ordering;
 use sylvia_base::{Json, JsonMap};
 
@@ -240,8 +240,7 @@ pub fn parse_ruleset_tests(data: &[u8]) -> DomainResult<JsonMap> {
         .map(|k| format!("\u{0}non-finite-{k}"))
         .find(|s| !strings.contains(s.as_str()))
         .expect("a free name");
-    let literal =
-        sylvia_base::pyjson::dumps(&Json::String(sentinel.clone()), sylvia_base::pyjson::Dump::DEFAULT);
+    let literal = sylvia_base::json::dumps(&Json::String(sentinel.clone()), sylvia_base::json::Dump::DEFAULT);
     let (marked, _) = replace_non_finite(text, &literal);
     let value = read(marked.as_bytes()).map_err(|_| ambiguous())?;
     walk(&value, Some(&sentinel))?;

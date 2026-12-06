@@ -42,7 +42,7 @@ pub fn runtime_target() -> String {
 /// `main()`: `print(json.dumps(runtime_identity(), separators=(",", ":")))`. Python's
 /// standard output writes `\r\n` for the newline on Windows.
 pub fn identity_line() -> String {
-    let mut line = sylvia_base::pyjson::dumps(&runtime_identity(), sylvia_base::pyjson::Dump::WIRE);
+    let mut line = sylvia_base::json::dumps(&runtime_identity(), sylvia_base::json::Dump::WIRE);
     line.push_str(if cfg!(windows) { "\r\n" } else { "\n" });
     line
 }

@@ -19,9 +19,9 @@
 //! turns `\` into `/`, and `is_dir` also accepts a trailing `\`.
 
 use super::cp437_table::CP437_HIGH;
-use crate::pyops::{py_bytes_repr, py_utf8_decode};
+use crate::value_ops::{py_bytes_repr, py_utf8_decode};
 use flate2::{Crc, Decompress, FlushDecompress, Status};
-use sylvia_base::pystr::repr;
+use sylvia_base::text::repr;
 
 /// The exception a `zipfile` read raises: its class decides whether package admission
 /// reports it (`archive_invalid`) or lets it escape as an internal error.

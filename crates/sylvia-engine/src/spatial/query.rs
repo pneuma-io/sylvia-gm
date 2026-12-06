@@ -7,7 +7,7 @@ use super::scene::{
     POSITIVE,
 };
 use super::{AdmittedSpatialScene, SpatialError};
-use crate::pymath::{dist, hypot};
+use crate::float_math::{dist, hypot};
 use serde_json::json;
 use sylvia_base::{Json, JsonMap};
 

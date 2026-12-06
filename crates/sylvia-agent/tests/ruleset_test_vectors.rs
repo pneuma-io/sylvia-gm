@@ -323,7 +323,7 @@ fn set_list(value: &J) -> Vec<String> {
 // ── run_scenario ──────────────────────────────────────────────────────────────────────────
 
 fn archive(key: &str) -> Vec<u8> {
-    sylvia_base::pybase64::b64decode_validate(vectors()["archives"][key].as_str().unwrap()).unwrap()
+    sylvia_base::b64::b64decode_validate(vectors()["archives"][key].as_str().unwrap()).unwrap()
 }
 
 // ── run_ruleset_tests with this executable as the worker ──────────────────────────────────
@@ -388,9 +388,7 @@ fn run_ruleset_tests_matches_python() {
             text.resize(width, b' ');
             Some(text)
         } else {
-            case["payload_base64"]
-                .as_str()
-                .map(|text| sylvia_base::pybase64::b64decode_validate(text).unwrap())
+            case["payload_base64"].as_str().map(|text| sylvia_base::b64::b64decode_validate(text).unwrap())
         };
         if let Some(payload) = payload {
             let path = scratch.0.join(format!("{name}.payload"));

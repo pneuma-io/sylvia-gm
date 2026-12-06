@@ -4,7 +4,7 @@
 //! Inputs are rebuilt from the repository's package archives and from the synthetic recipes.
 
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_domain::package_archive::zipfile::{ReadError, ZipArchive, ZIP_DEFLATED, ZIP_STORED};
 use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
 
@@ -12,7 +12,7 @@ use sylvia_domain::package_archive::zipfile_write::{ZipMember, ZipWriter};
 type Members = Vec<(String, Vec<u8>)>;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/zip_write_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/zip_write_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// Where a repository path's bytes come from: content 0.4.1 shipped is read from its copy in

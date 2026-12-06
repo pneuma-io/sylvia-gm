@@ -1,10 +1,10 @@
-//! Sylvia's geometry helpers (`sylvia_engine::pymath`: correctly rounded `hypot` and `dist`, and
+//! Sylvia's geometry helpers (`sylvia_engine::float_math`: correctly rounded `hypot` and `dist`, and
 //! rounding to 12 digits), bit for bit. Correct rounding decides boundary cases such as a target
 //! exactly 30 feet away. The cases are a sample of those 0.4.1 computed: the first 50 of each
 //! kind (zeros, signed zeros, infinities, NaN, extremes) and every 100th of the rest.
 
 use serde_json::Value as Json;
-use sylvia_engine::pymath::{dist, hypot, round_digits};
+use sylvia_engine::float_math::{dist, hypot, round_digits};
 
 fn floats(value: &Json) -> Vec<f64> {
     value.as_array().unwrap().iter().map(|bits| f64::from_bits(bits.as_u64().unwrap())).collect()
@@ -19,7 +19,7 @@ fn same(actual: f64, wanted: u64) -> bool {
 #[test]
 fn hypot_dist_and_rounding_keep_their_bits() {
     let vectors: Json =
-        serde_json::from_str(include_str!("vectors/pymath_vectors.json")).expect("valid JSON");
+        serde_json::from_str(include_str!("vectors/float_math_vectors.json")).expect("valid JSON");
     let mut failures = Vec::new();
     for case in vectors["hypot"].as_array().unwrap() {
         let input = floats(&case["input"]);

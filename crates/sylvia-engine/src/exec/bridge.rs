@@ -428,7 +428,7 @@ impl StateBridge for MemoryStateBridge {
         let replacement = match current {
             Value::Int(current) => match current.checked_add(delta) {
                 Some(sum) => Value::Int(sum),
-                None => return Err(ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE)),
+                None => return Err(ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE)),
             },
             Value::Float(current) => Value::Float(current + delta as f64),
             _ => return Err(ExecError::package_runtime("Runtime numeric mutation targeted a non-number")),

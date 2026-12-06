@@ -17,7 +17,7 @@ use crate::result_cards::{project_activity_label, project_result_card};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use sylvia_base::pyyaml::Data;
+use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome};
 use sylvia_domain::error::DomainError;
@@ -422,7 +422,7 @@ impl PackageMechanic {
         };
         let executed = if isolated {
             // A source of the run's own takes precedence over an installed one.
-            dice.use_roll_source(Box::new(sylvia_engine::pyrandom::PyRandom::from_u64(seed)), execute).0
+            dice.use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), execute).0
         } else {
             execute(&mut dice)
         };
@@ -475,7 +475,9 @@ impl PackageMechanic {
         let isolated = inner.runtime.ruleset.iter().any(|(key, value)| {
             matches!(key, Data::Str(key) if key == "model_decision_boundary")
                 && matches!(value, Data::Dict(_))
-                && value.get_str("isolated_participant").is_some_and(sylvia_engine::ruleset::pydata::declared)
+                && value
+                    .get_str("isolated_participant")
+                    .is_some_and(sylvia_engine::ruleset::data_ops::declared)
         });
         if isolated && result.public_context.is_none() {
             return Err(MechanicFailure::package_runtime(
@@ -713,7 +715,7 @@ impl StateBridge for PlayerViewBridge {
         let replacement = match current {
             Value::Int(current) => match current.checked_add(delta) {
                 Some(sum) => Value::Int(sum),
-                None => return Err(ExecError::value_error(sylvia_base::pystr::INT_RANGE_MESSAGE)),
+                None => return Err(ExecError::value_error(sylvia_base::text::INT_RANGE_MESSAGE)),
             },
             Value::Float(current) => Value::Float(current + delta as f64),
             _ => return Err(ExecError::package_runtime("Runtime numeric mutation targeted a non-number")),

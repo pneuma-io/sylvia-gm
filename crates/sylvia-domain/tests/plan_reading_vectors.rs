@@ -7,18 +7,18 @@ mod common;
 
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::{campaign_ending, no_ruleset_plan, DomainError, DomainResult};
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/plan_reading_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/plan_reading_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn repository_json(path: &str) -> Json {
     let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{full}: {error}"));
-    pyjson::loads(&text).expect("a repository JSON file")
+    json::loads(&text).expect("a repository JSON file")
 }
 
 /// The generator's `apply(document, edits)`.
@@ -69,7 +69,7 @@ fn argument(vectors: &Json, spec: &Json) -> Json {
 fn outcome(result: DomainResult<Json>) -> Json {
     match result {
         Ok(value) => {
-            let text = pyjson::dumps(&value, Dump::DEFAULT);
+            let text = json::dumps(&value, Dump::DEFAULT);
             if text.len() <= 1000 {
                 json!(["ok", text])
             } else {

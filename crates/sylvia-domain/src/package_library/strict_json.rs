@@ -5,14 +5,14 @@
 //! parse_constant=<refuse NaN/Infinity>)`, optionally bounds the tree's shape, then captures
 //! it. Every failure inside becomes one message, `"{label} is not strict JSON"`.
 //!
-//! Here the value comes from `sylvia_base::pyjson::loads` (Python's integer rules) and a second
+//! Here the value comes from `sylvia_base::json::loads` (Python's integer rules) and a second
 //! pass over the same text refuses a repeated member name at any depth, because
 //! `serde_json::Value` silently keeps the last value of a duplicate.
 
 use crate::error::{DomainError, DomainResult};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::collections::HashSet;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 
 /// The optional shape budgets of one strict read. Python requires depth and nodes together
 /// whenever any budget is given.
@@ -70,7 +70,7 @@ pub fn parse_canonical_json_bytes(value: &[u8], label: &str, limits: JsonShapeLi
 
 fn read(value: &[u8], limits: JsonShapeLimits) -> Result<Json, ()> {
     let text = std::str::from_utf8(value).map_err(drop)?;
-    let parsed = pyjson::loads(text).map_err(drop)?;
+    let parsed = json::loads(text).map_err(drop)?;
     serde_json::from_str::<UniqueMembers>(text).map_err(drop)?;
     if limits.any() {
         let (Some(maximum_depth), Some(maximum_nodes)) = (limits.maximum_depth, limits.maximum_nodes) else {

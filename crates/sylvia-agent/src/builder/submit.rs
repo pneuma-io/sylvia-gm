@@ -44,7 +44,7 @@ use sylvia_app::campaign_plan_sources::{
 use sylvia_app::library_sources::{LibraryOwner, LibrarySourceReader};
 use sylvia_app::reusable_participants::ReusableParticipant;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pystr, CodedError, Json, JsonMap};
+use sylvia_base::{text, CodedError, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_library::{
@@ -143,7 +143,7 @@ pub fn builder_workspace(storage_root: &Path, context: &SessionContext) -> Resul
 
 /// `f"{name} · {label}"[:120].strip()`: a chat name from a publication.
 fn chat_name(text: &str) -> String {
-    pystr::strip(&text.chars().take(120).collect::<String>()).to_owned()
+    text::strip(&text.chars().take(120).collect::<String>()).to_owned()
 }
 
 /// The turn's owner, shared by every callback: the store as `AuthorityOwner`, the runtime that
@@ -1181,7 +1181,7 @@ fn resolve_profile(
         let mut same = true;
         for (key, value) in requested {
             let Some(known) = provenance.get(key) else {
-                return Err(DomainError::uncaught("KeyError", pystr::repr(key)));
+                return Err(DomainError::uncaught("KeyError", text::repr(key)));
             };
             if value != known {
                 same = false;

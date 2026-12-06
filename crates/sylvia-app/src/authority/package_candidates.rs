@@ -6,8 +6,8 @@ use crate::package_runtime::{
     load_bounded_runtime_yaml, PackageRuntimeFailure, PACKAGE_RUNTIME_BYTE_LIMIT, PACKAGE_RUNTIME_PATH,
 };
 use std::collections::BTreeSet;
-use sylvia_base::pyyaml::Data;
-use sylvia_base::{pystr, Json, JsonMap};
+use sylvia_base::yaml::Data;
+use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::package_library::{parse_gameplay_support_bytes, GAMEPLAY_SUPPORT_PATH};
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
@@ -260,8 +260,8 @@ pub async fn package_candidate_text(
     package_id: &str,
     portable_path: &str,
 ) -> StoreResult<JsonMap> {
-    let notice_name = pystr::casefold(portable_path.rsplit('/').next().unwrap_or(portable_path));
-    let folded = pystr::casefold(portable_path);
+    let notice_name = text::casefold(portable_path.rsplit('/').next().unwrap_or(portable_path));
+    let folded = text::casefold(portable_path);
     if !matches!(notice_name.as_str(), "license" | "copyright")
         && ![".yaml", ".yml", ".json", ".md", ".txt"].iter().any(|suffix| folded.ends_with(suffix))
     {

@@ -6,14 +6,14 @@
 
 use serde_json::json;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::closure_sha256;
 use sylvia_domain::DomainError;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/archive_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/archive_vectors.json")).expect("vector file is valid JSON")
 }
 
 /// Where a repository path's bytes come from: content 0.4.1 shipped is read from its copy in
@@ -99,7 +99,7 @@ fn outcome(data: &[u8]) -> Json {
                 "closure": closure_sha256(&admitted.package_lock),
                 "first_file": first_file,
             });
-            json!(["ok", sha256_hex(pyjson::dumps(&projection, Dump::DEFAULT))])
+            json!(["ok", sha256_hex(json::dumps(&projection, Dump::DEFAULT))])
         }
         Err(DomainError::Uncaught { error_type, .. }) => json!(["uncaught", error_type]),
         Err(error @ DomainError::Rejected { .. }) => json!([

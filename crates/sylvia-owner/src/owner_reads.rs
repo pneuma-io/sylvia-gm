@@ -1,12 +1,12 @@
 //! The application owner's reads, as lane 4's GM request assembly and preflight call them:
-//! `sylvia_agent::provider_session::reads::OpeningReads` over the store handle, with the further
+//! `sylvia_agent::owner_port::OpeningReads` over the store handle, with the further
 //! reads the guided-start preflight makes (`campaign_index`, the admin full audit state,
 //! `campaign_knowledge_catalog_for_plan`, `catalog`).
 //!
 //! It lives here because `sylvia-app` (the reads) and `sylvia-agent` (the traits) do not depend
 //! on each other. A store failure is the owner's coded error, as a handler's is.
 
-use sylvia_agent::provider_session::reads::OpeningReads;
+use sylvia_agent::owner_port::OpeningReads;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_app::authority::{content_reads, guided, player_reads, snapshots};
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};

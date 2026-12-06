@@ -166,7 +166,7 @@ fn pin_bytes(root: &Path) -> Result<Vec<u8>> {
 /// descriptors (`resolve_parameter_declarations`).
 pub fn runtime_tools(root: &Path) -> Result<Map<String, Value>> {
     let text = read_text(&root.join(RUNTIME))?;
-    let loaded = sylvia_base::pyyaml::safe_load(&text).map_err(|e| error(format!("{RUNTIME}: {e}")))?;
+    let loaded = sylvia_base::yaml::safe_load(&text).map_err(|e| error(format!("{RUNTIME}: {e}")))?;
     let runtime = loaded.to_json().map_err(|e| error(format!("{RUNTIME}: {e:?}")))?;
     let pool = runtime.get("parameter_declarations").and_then(Value::as_object).cloned().unwrap_or_default();
     let mut tools = runtime.get("tools").and_then(Value::as_object).cloned().unwrap_or_default();

@@ -20,13 +20,13 @@ use crate::reference_text::{
 };
 use std::collections::BTreeMap;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pystr;
+use sylvia_base::text;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{validate_authority_identity, PackageLockEntry};
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::package_archive::{PACKAGE_MEMBER_BYTE_LIMIT, PACKAGE_MEMBER_COUNT_LIMIT};
 use sylvia_domain::package_library::canonical_json_bytes;
-use sylvia_domain::pyops::py_type_name;
+use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::work::CampaignWork;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
@@ -126,14 +126,14 @@ fn rstrip_s(value: &str) -> &str {
 
 /// Whether a heading names private preparation (`heading.casefold().rstrip("s")` in the set).
 fn private_heading(heading: &str) -> bool {
-    PRIVATE_HEADING_KEYS.contains(&rstrip_s(&pystr::casefold(heading)))
+    PRIVATE_HEADING_KEYS.contains(&rstrip_s(&text::casefold(heading)))
 }
 
 /// `re.sub(r"[^a-z0-9]+", "-", value.casefold()).strip("-")`.
 fn slug(value: &str) -> String {
     let mut out = String::new();
     let mut run = false;
-    for character in pystr::casefold(value).chars() {
+    for character in text::casefold(value).chars() {
         if character.is_ascii_lowercase() || character.is_ascii_digit() {
             out.push(character);
             run = false;
@@ -162,7 +162,7 @@ fn stem_label(path: &str) -> String {
 /// `_markdown_sections(value)`: each `#`..`######` heading's text, slug and section (its line
 /// to the next heading at its level or above), stripped.
 pub(crate) fn markdown_sections(value: &str) -> Vec<(String, String, String)> {
-    let lines = pystr::splitlines(value);
+    let lines = text::splitlines(value);
     let mut headings: Vec<(usize, usize, String)> = Vec::new();
     for (index, line) in lines.iter().enumerate() {
         // `re.match(r"^(#{1,6})\s+(.+?)\s*$", line)`.
@@ -172,10 +172,10 @@ pub(crate) fn markdown_sections(value: &str) -> Vec<(String, String, String)> {
         }
         let rest = &line[level..];
         let Some(first) = rest.chars().next() else { continue };
-        if !pystr::is_space(first) {
+        if !text::is_space(first) {
             continue;
         }
-        let stripped = pystr::strip(rest);
+        let stripped = text::strip(rest);
         if stripped.is_empty() && rest.chars().count() < 2 {
             continue;
         }
@@ -198,7 +198,7 @@ pub(crate) fn markdown_sections(value: &str) -> Vec<(String, String, String)> {
         .zip(ends)
         .map(|((start, _, heading), end)| {
             let content = lines[*start..end].join("\n");
-            (heading.clone(), slug(heading), pystr::strip(&content).to_owned())
+            (heading.clone(), slug(heading), text::strip(&content).to_owned())
         })
         .collect()
 }
@@ -231,7 +231,7 @@ fn select_markdown_section(value: &str, fragment: &str) -> Answer<(String, Strin
 fn markdown_section_references(value: &str, path: &str, document_private: bool) -> (Vec<Json>, i64) {
     let sections = markdown_sections(value);
     let counts = slug_counts(&sections);
-    let whole = pystr::strip(value);
+    let whole = text::strip(value);
     let mut references: Vec<Json> = Vec::new();
     let mut total = 0;
     for (heading, slug, content) in &sections {
@@ -239,7 +239,7 @@ fn markdown_section_references(value: &str, path: &str, document_private: bool) 
             continue;
         }
         total += 1;
-        if references.len() >= 100 || pystr::len(slug) > 200 || counts[slug.as_str()] != 1 {
+        if references.len() >= 100 || text::len(slug) > 200 || counts[slug.as_str()] != 1 {
             continue;
         }
         let private = document_private || private_heading(heading);
@@ -444,7 +444,7 @@ pub async fn search_campaign_knowledge(
         || rejected_with("Campaign knowledge search is invalid", "campaign_knowledge_search_invalid");
     let query = request.query.as_str().ok_or_else(invalid)?.to_owned();
     validate_authority_identity(&query, "Campaign knowledge query", false).map_err(|_| invalid())?;
-    if pystr::len(&query) > 500 {
+    if text::len(&query) > 500 {
         return Err(invalid());
     }
     let sources = requested_sources(request.sources.as_ref()).ok_or_else(invalid)?;
@@ -479,13 +479,13 @@ impl Found {
         identity: Option<&str>,
     ) {
         if let Some(Json::String(heading)) = provenance.get("heading") {
-            if pystr::len(heading) > 200 {
+            if text::len(heading) > 200 {
                 let short: String = heading.chars().take(200).collect();
                 provenance.insert("heading".into(), short.into());
                 provenance.insert("heading_truncated".into(), true.into());
             }
         }
-        let long = pystr::len(label) > 200;
+        let long = text::len(label) > 200;
         let mut result = object(vec![
             ("source", source.into()),
             ("path", path.into()),
@@ -636,7 +636,7 @@ fn search_on(
         if let Some(Json::String(readable)) = accepted.content().get("campaign_plan_markdown") {
             let sections = markdown_sections(readable);
             let counts = slug_counts(&sections);
-            let whole = pystr::strip(readable);
+            let whole = text::strip(readable);
             for (heading, slug, content) in &sections {
                 if counts[slug.as_str()] != 1 || (sections.len() > 1 && content == whole) {
                     continue;
@@ -702,7 +702,7 @@ fn search_on(
                 PACKAGE_MEMBER_COUNT_LIMIT as i64,
             )?;
             for path in &paths {
-                let suffix = pystr::casefold(name_parts(path).1);
+                let suffix = text::casefold(name_parts(path).1);
                 if ![".json", ".md", ".txt", ".yaml", ".yml"].contains(&suffix.as_str()) {
                     continue;
                 }
@@ -752,7 +752,7 @@ fn search_on(
                     if small && path.ends_with(".md") { markdown_sections(text) } else { Vec::new() };
                 let long_heading = sections
                     .iter()
-                    .any(|(heading, slug, _)| pystr::len(heading) > 200 || pystr::len(slug) > 200);
+                    .any(|(heading, slug, _)| text::len(heading) > 200 || text::len(slug) > 200);
                 if !small || long_heading {
                     let visibility = if source == "campaign_setting" {
                         "gm_private_preparation"
@@ -789,7 +789,7 @@ fn search_on(
                 }
                 let path_terms = knowledge_terms(&name_parts(path).0.replace('-', " "));
                 let counts = slug_counts(&sections);
-                let whole = pystr::strip(text);
+                let whole = text::strip(text);
                 for (heading, slug, content) in &sections {
                     if counts[slug.as_str()] != 1 || (sections.len() > 1 && content == whole) {
                         continue;

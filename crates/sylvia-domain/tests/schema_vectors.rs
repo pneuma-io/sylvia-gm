@@ -4,18 +4,18 @@
 //! `relative_schema_path` and, recursively, the union `context`. Regenerate with
 //! `tests/vectors/generate_content_vectors.py` (needs the snapshot's Python).
 
-use sylvia_base::pyjson;
+use sylvia_base::json;
 use sylvia_base::Json;
 use sylvia_domain::content::schema::{PathPart, SchemaError, SchemaPart, TypeChecker, Validator};
 use sylvia_domain::content::shape_diagnostics;
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/schema_vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/schema_vectors.json")).expect("vector file is valid JSON")
 }
 
 fn read(path: &str) -> Json {
     let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-    pyjson::loads(&std::fs::read_to_string(&full).unwrap_or_else(|_| panic!("{full}"))).unwrap()
+    json::loads(&std::fs::read_to_string(&full).unwrap_or_else(|_| panic!("{full}"))).unwrap()
 }
 
 fn path_json(parts: &[PathPart]) -> Json {

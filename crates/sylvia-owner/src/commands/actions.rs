@@ -5,7 +5,7 @@
 use crate::commands::params::{required, required_nonnegative_int, store_error};
 use crate::dispatch_types::DispatchContext;
 use sylvia_app::authority::actions::{ActionError, ActionExecution};
-use sylvia_base::{pystr, CodedError, CodedResult, Json, JsonMap};
+use sylvia_base::{text, CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionCommand, MechanicsExecutionReceipt, ResolveMechanicsChoiceCommand, WriterRole,
 };
@@ -26,7 +26,7 @@ fn optional_required(params: &JsonMap, key: &str) -> CodedResult<Option<String>>
 /// `WriterRole(text)`: Python's `ValueError` for an unknown role.
 fn writer_role(text: &str) -> CodedResult<WriterRole> {
     WriterRole::parse(text).ok_or_else(|| {
-        CodedError::rejected(format!("{} is not a valid WriterRole", pystr::repr(text)))
+        CodedError::rejected(format!("{} is not a valid WriterRole", text::repr(text)))
             .with_error_type("ValueError")
     })
 }

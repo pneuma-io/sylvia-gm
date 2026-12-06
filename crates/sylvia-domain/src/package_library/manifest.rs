@@ -16,7 +16,7 @@ use crate::starting_state::{
     STARTING_STATE_FEATURE,
 };
 use serde_json::json;
-use sylvia_base::pystr::{casefold, repr};
+use sylvia_base::text::{casefold, repr};
 use sylvia_base::{Json, JsonMap};
 
 /// `PACKAGE_HOST_CONTRACT`.

@@ -322,7 +322,7 @@ fn launch_from_interview(
             launch.child_session_id,
             launch.child_provider_id,
             launch.child_model_id,
-            sylvia_base::pystr::strip(&display),
+            sylvia_base::text::strip(&display),
         )?;
         let transcript: Vec<Json> = messages
             .iter()

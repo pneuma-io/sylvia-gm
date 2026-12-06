@@ -16,7 +16,7 @@ use sylvia_app::library_sources::LibraryOwner;
 use sylvia_app::reusable_participants::save_reusable_participant;
 use sylvia_app::reusable_plans::save_reusable_rift_plan;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::authority::{PackageLock, PackageRole};
 use sylvia_domain::campaign_plan::PackageBinding;
 use sylvia_domain::package_archive::admit_package_archive;
@@ -89,9 +89,7 @@ impl Archive {
             records: admitted
                 .manifests
                 .iter()
-                .map(|m| {
-                    (identity(m), pyjson::loads(&m.canonical_json).unwrap().as_object().unwrap().clone())
-                })
+                .map(|m| (identity(m), json::loads(&m.canonical_json).unwrap().as_object().unwrap().clone()))
                 .collect(),
             files,
             declarations: admitted
@@ -309,7 +307,7 @@ pub fn storage(
     )
     .unwrap();
     let rows =
-        pyjson::loads(&std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap())
+        json::loads(&std::fs::read_to_string(root.join("app-data/campaign/srd-starters.json")).unwrap())
             .unwrap();
     let fighter = rows.as_array().unwrap().iter().find(|row| row["id"] == "fighter").unwrap().clone();
     let primary =

@@ -9,7 +9,7 @@
 mod installed_base;
 
 use std::path::Path;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::{json, Json};
 use sylvia_store::{AuthorityStore, StoreError};
 
 /// The generator's `failure`: class, message, code and diagnostics.
@@ -27,7 +27,7 @@ fn failure(error: &StoreError) -> Json {
 
 #[test]
 fn builder_publication_matches_python() {
-    let record = pyjson::loads(include_str!("vectors/builder_publication/vectors.json"))
+    let record = json::loads(include_str!("vectors/builder_publication/vectors.json"))
         .expect("vector file is valid JSON");
     let folder = std::env::temp_dir().join(format!("sgbp-{}", std::process::id()));
     if let Err(error) = std::fs::remove_dir_all(&folder) {

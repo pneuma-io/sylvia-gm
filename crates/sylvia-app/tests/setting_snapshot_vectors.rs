@@ -12,7 +12,7 @@ use sylvia_app::package_snapshots::{retained_package_drafts, ruleset_copy, selec
 use sylvia_app::setting_materializer::{check_setting_draft, materialize_setting_draft};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::testing::json_difference;
-use sylvia_base::{pyjson, Json, JsonMap};
+use sylvia_base::{json, Json, JsonMap};
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_store::{AuthorityStore, StoreError};
 
@@ -24,7 +24,7 @@ fn repository() -> PathBuf {
 }
 
 fn vectors() -> Json {
-    pyjson::loads(include_str!("vectors/setting_snapshots/vectors.json")).expect("vector file is valid JSON")
+    json::loads(include_str!("vectors/setting_snapshots/vectors.json")).expect("vector file is valid JSON")
 }
 
 /// The generator's `failure`: class, message, code and diagnostics (a `ValueError` has no code).

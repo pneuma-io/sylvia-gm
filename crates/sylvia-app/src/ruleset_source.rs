@@ -13,9 +13,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::float_repr;
-use sylvia_base::pystr;
-use sylvia_base::pyyaml::{
+use sylvia_base::json::float_repr;
+use sylvia_base::text;
+use sylvia_base::yaml::{
     self, Constructor, Hooks, Loaded, Loader, NodeId, Object, ObjectId, Value, YamlError,
 };
 use sylvia_base::Json;
@@ -425,7 +425,7 @@ fn read_source(source_bytes: &[u8]) -> DomainResult<Py> {
         construct_mapping: Some(unique_text_mapping),
         ..Hooks::default()
     };
-    let loaded = match pyyaml::load(text, Loader::Pure, hooks) {
+    let loaded = match yaml::load(text, Loader::Pure, hooks) {
         Ok(loaded) => loaded,
         Err(error) if caught(&error) => return Err(refused()),
         Err(error) => return Err(DomainError::uncaught(error.class_name(), error.to_string())),
@@ -979,7 +979,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     };
     let package = package_id.as_str();
     for field in ["version", "label", "publisher"] {
-        if !source.item(field).as_str().is_some_and(|value| !pystr::strip(value).is_empty()) {
+        if !source.item(field).as_str().is_some_and(|value| !text::strip(value).is_empty()) {
             return Err(diagnostic(
                 &format!("Ruleset {field} is required."),
                 "ruleset_source_identity_missing",
@@ -1138,7 +1138,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
         ("format_version".into(), Py::Int(1)),
         ("records".into(), list(support_records)),
     ]);
-    let dumped = pyyaml::safe_dump(&to_loaded(&runtime))
+    let dumped = yaml::safe_dump(&to_loaded(&runtime))
         .map_err(|error| DomainError::uncaught(error.class_name(), error.to_string()))?;
     let mut payloads: Payloads = vec![
         ("runtime/ruleset.yaml".into(), dumped.into_bytes()),
@@ -1153,7 +1153,7 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     let mut prompt_fragments = Vec::new();
     let guide = source.item("operating_guide");
     if !matches!(guide, Py::None) {
-        let Some(guide) = guide.as_str().filter(|guide| !pystr::strip(guide).is_empty()) else {
+        let Some(guide) = guide.as_str().filter(|guide| !text::strip(guide).is_empty()) else {
             return Err(diagnostic(
                 "Operating guide must be non-empty text or null.",
                 "ruleset_source_operating_guide_invalid",

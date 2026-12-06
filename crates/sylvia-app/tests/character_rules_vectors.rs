@@ -10,8 +10,8 @@ use serde_json::json;
 use std::path::PathBuf;
 use sylvia_app::character_rules::{campaign_character_state, validate_character_rules};
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pystr::INT_RANGE_MESSAGE;
-use sylvia_base::{pyjson, Json};
+use sylvia_base::text::INT_RANGE_MESSAGE;
+use sylvia_base::{json, Json};
 use sylvia_domain::error::DomainError;
 use sylvia_domain::package_library::canonical_json_bytes;
 
@@ -23,7 +23,7 @@ fn repository() -> PathBuf {
 
 fn read_json(relative: &str) -> Json {
     let text = std::fs::read_to_string(repository().join(relative)).unwrap();
-    pyjson::loads(&text).unwrap()
+    json::loads(&text).unwrap()
 }
 
 /// `{"$repeat": [text, n]}` as the text repeated.
@@ -106,7 +106,7 @@ fn error_outcome(error: &DomainError, with_details: bool) -> Json {
 
 #[test]
 fn character_rules_match_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let record = read_json(vectors["srd"].as_str().unwrap());
     let base = &record["participant_artifacts"][0]["initial_state_validation"];
     let mut failures = Vec::new();

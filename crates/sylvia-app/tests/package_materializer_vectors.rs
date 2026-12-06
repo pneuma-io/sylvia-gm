@@ -12,7 +12,7 @@ use sylvia_app::package_materializer::{
     export_ruleset_candidate, materialize_ruleset_draft, ruleset_install_id,
 };
 use sylvia_base::hash::sha256_hex;
-use sylvia_base::pyjson::{self, Dump};
+use sylvia_base::json::{self, Dump};
 use sylvia_base::Json;
 use sylvia_domain::error::DomainError;
 
@@ -54,7 +54,7 @@ fn content(spec: &Json, vectors: &Json) -> Vec<u8> {
         return text.as_str().unwrap().as_bytes().to_vec();
     }
     if let Some(edits) = spec.get("descriptor") {
-        return pyjson::dumps(&apply(&vectors["descriptor"], edits), Dump::DEFAULT).into_bytes();
+        return json::dumps(&apply(&vectors["descriptor"], edits), Dump::DEFAULT).into_bytes();
     }
     if let Some(name) = spec.get("payload") {
         return vectors["payloads"][name.as_str().unwrap()].as_str().unwrap().as_bytes().to_vec();
@@ -63,7 +63,7 @@ fn content(spec: &Json, vectors: &Json) -> Vec<u8> {
         return std::fs::read(recorded(vectors["riichi"].as_str().unwrap())).unwrap();
     }
     if let Some(edits) = spec.get("small") {
-        return pyjson::dumps(&apply(&vectors["small"], edits), Dump::DEFAULT).into_bytes();
+        return json::dumps(&apply(&vectors["small"], edits), Dump::DEFAULT).into_bytes();
     }
     if let Some(text) = spec.get("latin1") {
         return text.as_str().unwrap().chars().map(|c| u8::try_from(u32::from(c)).unwrap()).collect();
@@ -186,7 +186,7 @@ fn run(base: &Path, steps: &[Json], vectors: &Json, failures: &mut Vec<String>, 
 
 #[test]
 fn package_materializer_matches_python() {
-    let vectors = pyjson::loads(VECTORS).unwrap();
+    let vectors = json::loads(VECTORS).unwrap();
     let mut failures = Vec::new();
     let mut steps = 0;
     for (name, script) in vectors["scripts"].as_object().unwrap() {

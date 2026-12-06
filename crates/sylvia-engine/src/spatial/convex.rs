@@ -1,7 +1,7 @@
 //! `spatial/_convex.py`: bounded convex intersection (GJK) for query volumes and bodies.
 
 use super::SpatialValidationError;
-use crate::pymath::{hypot, sum_floats};
+use crate::float_math::{hypot, sum_floats};
 
 pub(crate) type V3 = [f64; 3];
 
