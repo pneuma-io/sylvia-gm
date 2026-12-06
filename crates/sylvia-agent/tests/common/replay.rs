@@ -162,6 +162,7 @@ pub fn writer_failure(row: &J) -> AuthorityFailure {
         validation_issues: issues.iter().map(issue).collect(),
         state_changed: raised["state_changed"].as_bool().unwrap_or(false),
         refusal_reasons: text_list(&raised["refusal_reasons"]),
+        derived_facts: Vec::new(),
     };
     assert_eq!(raised["class"], "MechanicsRejected", "the writer's refusal class");
     AuthorityFailure::Domain(

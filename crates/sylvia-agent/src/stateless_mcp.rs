@@ -186,6 +186,10 @@ pub fn safe_error(error: AuthorityRefusal<'_>) -> JsonMap {
     }
     payload.insert("validation".into(), Json::Object(validation));
     payload.insert("state_changed".into(), Json::Bool(details.is_some_and(|details| details.state_changed)));
+    // The facts Sylvia measured for the call (#291), when it measured any.
+    if let Some(details) = details.filter(|details| !details.derived_facts.is_empty()) {
+        payload.insert("derived_facts".into(), Json::Array(details.derived_facts.clone()));
+    }
     payload
 }
 
@@ -342,5 +346,29 @@ fn schema_string(value: Json) -> Result<String, AuthorityFailure> {
     match value {
         Json::String(text) => Ok(text),
         _ => Err(CodedError::new("internal_error", "").with_error_type("AssertionError").into()),
+    }
+}
+
+#[cfg(test)]
+mod derived_fact_tests {
+    use super::safe_error;
+    use crate::owner_port::AuthorityRefusal;
+    use serde_json::json;
+    use sylvia_domain::error::MechanicsDetails;
+
+    /// #291: a mechanics refusal's MCP payload carries what Sylvia measured, and only when it
+    /// measured.
+    #[test]
+    fn a_refusal_payload_carries_its_measured_facts() {
+        let fact = json!({"input": "attack_distance", "value": 30, "given": 5, "source": "map"});
+        let details = MechanicsDetails { derived_facts: vec![fact.clone()], ..Default::default() };
+        let refusal = |mechanics| AuthorityRefusal {
+            error_type: "RulesetPreconditionRejected",
+            code: "ruleset_precondition_failed",
+            message: "Out of reach.",
+            mechanics,
+        };
+        assert_eq!(safe_error(refusal(Some(&details)))["derived_facts"], json!([fact]));
+        assert!(safe_error(refusal(Some(&MechanicsDetails::default()))).get("derived_facts").is_none());
     }
 }
