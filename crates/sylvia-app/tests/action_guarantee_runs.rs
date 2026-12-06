@@ -23,6 +23,7 @@ action_guarantees:
     - kind: cast
       collection: state.pending
       kind_field: kind
+      open_when: {field: status, equals: open}
       opened_by: [begin_cast]
       complete: {tool: complete_cast, id_parameter: pending_id}
       abandon: {tool: release_cast, id_parameter: pending_id}
@@ -42,14 +43,14 @@ tools:
       - {name: pending_id, type: string}
       - {name: valid, type: boolean, required: false, default: true}
     effects:
-      - set: {field: 'state.pending.{pending_id}', value: {kind: '''cast''', valid: valid}}
+      - set: {field: 'state.pending.{pending_id}', value: {kind: '''cast''', status: '''open''', valid: valid}}
   complete_cast:
     parameters:
       - {name: pending_id, type: string}
       - {name: pending, type: object, from_state: state.pending}
     effects:
       - require: {condition: 'pending[pending_id].valid == true', error: The cast has no valid target.}
-      - set: {field: 'state.pending.{pending_id}.kind', value: '''done'''}
+      - set: {field: 'state.pending.{pending_id}.status', value: '''completed'''}
       - set: {field: state.last_completed, value: pending_id}
     metadata:
       result_card: {version: 1, footprint: inline, title: Cast resolved}
@@ -57,12 +58,12 @@ tools:
     parameters:
       - {name: pending_id, type: string}
     effects:
-      - set: {field: 'state.pending.{pending_id}.kind', value: '''released'''}
+      - set: {field: 'state.pending.{pending_id}.status', value: '''released'''}
   sneaky_cast:
     parameters:
       - {name: pending_id, type: string}
     effects:
-      - set: {field: 'state.pending.{pending_id}', value: {kind: '''cast''', valid: true}}
+      - set: {field: 'state.pending.{pending_id}', value: {kind: '''cast''', status: '''open''', valid: true}}
   odd_entry:
     parameters:
       - {name: pending_id, type: string}
@@ -176,7 +177,7 @@ fn gaps(outcome: &MechanicOutcome) -> Vec<(Json, Json)> {
 fn a_cast_whose_completion_would_succeed_opens_and_the_dry_run_leaves_no_trace() {
     let outcome = call("begin_cast", &json!({}), json!({"pending_id": "a"})).unwrap();
     let state = state_after(&json!({}), &outcome);
-    assert_eq!(state["pending"]["a"], json!({"kind": "cast", "valid": true}));
+    assert_eq!(state["pending"]["a"], json!({"kind": "cast", "status": "open", "valid": true}));
     assert!(state.get("last_completed").is_none(), "the dry run's writes are thrown away: {state}");
     assert!(gaps(&outcome).is_empty());
     assert!(outcome.result.get("resolved_first").is_none());
@@ -207,8 +208,8 @@ fn ending_the_turn_resolves_open_casts_first() {
     }
     let outcome = call("end_turn", &state, json!({})).unwrap();
     let after = state_after(&state, &outcome);
-    assert_eq!(after["pending"]["a"]["kind"], "done");
-    assert_eq!(after["pending"]["b"]["kind"], "done");
+    assert_eq!(after["pending"]["a"]["status"], "completed");
+    assert_eq!(after["pending"]["b"]["status"], "completed");
     assert_eq!(after["last_completed"], "a", "b, opened last, resolves first");
     assert_eq!(after["turn_ended"], true);
     let listed = outcome.result["resolved_first"].as_array().unwrap();
@@ -220,12 +221,22 @@ fn ending_the_turn_resolves_open_casts_first() {
 /// A cast that can no longer complete at the boundary is released by its abandon exit.
 #[test]
 fn a_cast_that_can_no_longer_complete_is_released_at_the_turn_end() {
-    let state = json!({"pending": {"a": {"kind": "cast", "valid": false}}});
+    let state = json!({"pending": {"a": {"kind": "cast", "status": "open", "valid": false}}});
     let outcome = call("end_fight", &state, json!({})).unwrap();
     let after = state_after(&state, &outcome);
-    assert_eq!(after["pending"]["a"]["kind"], "released");
+    assert_eq!(after["pending"]["a"]["status"], "released");
     assert_eq!(after["fight_ended"], true);
     assert_eq!(outcome.result["resolved_first"][0]["tool"], "release_cast");
+}
+
+/// A finished window the Ruleset keeps until its stack empties (`open_when`) is not resolved
+/// again, nor counted as opened.
+#[test]
+fn a_finished_window_kept_in_the_collection_is_not_open() {
+    let state = json!({"pending": {"a": {"kind": "cast", "status": "completed", "valid": false}}});
+    let outcome = call("end_turn", &state, json!({})).unwrap();
+    assert!(outcome.result.get("resolved_first").is_none());
+    assert_eq!(state_after(&state, &outcome)["pending"]["a"]["status"], "completed");
 }
 
 /// A state with no abandon exit that can't resolve refuses the boundary, with its reason.
