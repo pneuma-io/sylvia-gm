@@ -8,6 +8,8 @@
 //! `auth` action in `fake-calls.txt` there, waits to be stopped for `auth login`, and exits for
 //! `auth logout`.
 
+mod py_literal;
+
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -115,7 +117,8 @@ fn continuations() {
                 assert_eq!(mismatch.reason, reason.as_str().unwrap(), "{name}")
             }
             (Err(ContinuationError::Raw(message)), None, None, Some(raw)) => {
-                assert_eq!(message, raw[1].as_str().unwrap(), "{name}")
+                // Differences row VPR9 (#628).
+                assert!(py_literal::fault_matches(&message, raw[1].as_str().unwrap()), "{name}: {message}")
             }
             (ours, ..) => panic!("{name}: Rust {ours:?}, Python {case}"),
         }

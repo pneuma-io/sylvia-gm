@@ -467,7 +467,7 @@ fn url_repr(url: &Url, raw: &str) -> String {
     if url.path() == "/" && !after_scheme.contains('/') && url.query().is_none() && url.fragment().is_none() {
         shown.pop();
     }
-    format!("URL({})", crate::pyobj::py_repr_str(&shown))
+    format!("URL({})", sylvia_base::pystr::repr(&shown))
 }
 
 /// `%XX` escapes decoded as UTF-8 (invalid bytes replaced), anything else kept.

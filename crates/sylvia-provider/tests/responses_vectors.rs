@@ -284,7 +284,9 @@ fn check_error(error: Option<&ProviderError>, expected: &Value, name: &str) {
             // Differences row VPR4 (#628): an error body is shown as JSON.
             let recorded = expected["message"].as_str().unwrap();
             assert!(
-                error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
+                error.message == recorded
+                    || error.message == py_literal::as_sylvia_text(recorded)
+                    || py_literal::fault_matches(&error.message, recorded),
                 "error text for {name}: {}",
                 error.message
             );
@@ -329,7 +331,9 @@ fn format_request_matches_python() {
                 // Differences row VPR4 (#628): an error body is shown as JSON.
                 let recorded = expected["message"].as_str().unwrap();
                 assert!(
-                    error.message == recorded || error.message == py_literal::as_sylvia_text(recorded),
+                    error.message == recorded
+                        || error.message == py_literal::as_sylvia_text(recorded)
+                        || py_literal::fault_matches(&error.message, recorded),
                     "{name}: {}",
                     error.message
                 );

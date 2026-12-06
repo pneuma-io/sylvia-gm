@@ -60,6 +60,19 @@ pub fn list_items(value: Option<&Json>) -> Result<&[Json], &'static str> {
     }
 }
 
+/// A value without the shape its reader needs: a provider reply, or one of Sylvia's own messages,
+/// that is not what the code reading it expects (#628). It never reaches players: every caller
+/// turns it into one of the fixed provider sentences. The text names the JSON types involved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Malformed(pub String);
+
+impl Malformed {
+    /// A field read from a value that is not an object (or lacks it).
+    pub fn no_field(value: &Json, name: &str) -> Self {
+        Self(format!("a JSON {} has no field {name:?}", json_type(value)))
+    }
+}
+
 /// The JSON type of a value, for messages.
 pub fn json_type(value: &Json) -> &'static str {
     match value {

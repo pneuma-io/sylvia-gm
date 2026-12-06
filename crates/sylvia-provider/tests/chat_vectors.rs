@@ -174,7 +174,7 @@ fn holds_bool_or_float(value: &Value) -> bool {
 fn error_json(error: &ChatError) -> (String, String) {
     match error {
         ChatError::Provider(error) => (kind_name(error).to_owned(), error.message.clone()),
-        ChatError::Incidental(incidental) => ("Incidental".to_owned(), incidental.0.clone()),
+        ChatError::Malformed(incidental) => ("Malformed".to_owned(), incidental.0.clone()),
     }
 }
 
@@ -319,7 +319,9 @@ fn streams_match_python() {
                     let recorded = expected["message"].as_str().unwrap();
                     let sylvia = py_literal::as_sylvia_text(recorded);
                     assert!(
-                        error.message == recorded || error.message == sylvia,
+                        error.message == recorded
+                            || error.message == sylvia
+                            || py_literal::fault_matches(&error.message, recorded),
                         "error text for {name}: {}",
                         error.message
                     );
@@ -403,7 +405,13 @@ fn completions_match_python() {
                 // Differences row VPR4 (#628).
                 let recorded = expected["message"].as_str().unwrap();
                 let sylvia = py_literal::as_sylvia_text(recorded);
-                assert!(error.message == recorded || error.message == sylvia, "{name}: {}", error.message);
+                assert!(
+                    error.message == recorded
+                        || error.message == sylvia
+                        || py_literal::fault_matches(&error.message, recorded),
+                    "{name}: {}",
+                    error.message
+                );
                 assert_eq!(error.retry_after, expected["retry_after"].as_f64(), "{name}");
             }
             (expected, actual) => panic!("{name}: Python {expected}, Rust {actual:?}"),

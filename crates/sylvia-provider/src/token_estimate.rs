@@ -30,10 +30,7 @@ fn prompt_tokens(value: &Json) -> Result<f64, String> {
     match value {
         Json::Bool(flag) => Ok(f64::from(u8::from(*flag))),
         Json::Number(number) => Ok(number.as_f64().unwrap_or(0.0)),
-        other => Err(format!(
-            "'<=' not supported between instances of '{}' and 'int'",
-            crate::pyobj::type_name(other)
-        )),
+        other => Err(format!("a JSON {} is not a number", crate::json_value::json_type(other))),
     }
 }
 

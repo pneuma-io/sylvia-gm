@@ -9,13 +9,14 @@
 //! Raw provider JSON is read as the OpenAI SDK's models hold it ([`crate::chat_models`]): every
 //! value is kept as received and a declared field the JSON lacks reads as `null`. Flags, values
 //! and lists are read by type ([`crate::json_value`]); a value of the wrong shape is refused
-//! ([`Incidental`]).
+//! ([`Malformed`]).
 
 use crate::chat_models::{field, field_or_null, models};
 use crate::error::{is_context_rejection, ErrorKind, ProviderError};
 use crate::json_value::is_set;
 use crate::json_value::text_of;
-use crate::pyobj::{int_or_zero, observed_count, Incidental};
+use crate::json_value::Malformed;
+use crate::pyobj::{int_or_zero, observed_count};
 use crate::types::{CacheUsage, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall};
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
@@ -26,7 +27,7 @@ use sylvia_base::{Json, JsonMap};
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatError {
     Provider(ProviderError),
-    Incidental(Incidental),
+    Malformed(Malformed),
 }
 
 impl From<ProviderError> for ChatError {
@@ -35,9 +36,9 @@ impl From<ProviderError> for ChatError {
     }
 }
 
-impl From<Incidental> for ChatError {
-    fn from(error: Incidental) -> Self {
-        Self::Incidental(error)
+impl From<Malformed> for ChatError {
+    fn from(error: Malformed) -> Self {
+        Self::Malformed(error)
     }
 }
 
@@ -47,7 +48,7 @@ impl ChatError {
     pub fn into_provider_error(self) -> ProviderError {
         match self {
             Self::Provider(error) => error,
-            Self::Incidental(Incidental(message)) => ProviderError::connection(message, None),
+            Self::Malformed(Malformed(message)) => ProviderError::connection(message, None),
         }
     }
 }
@@ -169,9 +170,9 @@ impl SdkRequest {
 
 /// `create(**request)`: sort the keywords into the body, the SDK's options and an error.
 ///
-/// An unknown keyword is Python's `TypeError`, an [`Incidental`] failure: Python lets it escape
+/// An unknown keyword is Python's `TypeError`, an [`Malformed`] failure: Python lets it escape
 /// the provider unconverted, so the owner reports an internal error.
-pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
+pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Malformed> {
     let mut extra_headers = None;
     let mut extra_query = None;
     let mut extra_body = None;
@@ -184,7 +185,7 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             "timeout" => timeout = Some(value.clone()),
             other if CREATE_PARAMETERS.contains(&other) => {}
             other => {
-                return Err(Incidental(format!(
+                return Err(Malformed(format!(
                     "AsyncCompletions.create() got an unexpected keyword argument '{other}'"
                 )))
             }
@@ -204,7 +205,10 @@ pub fn sdk_request(request: &JsonMap) -> Result<SdkRequest, Incidental> {
             }
         }
         Some(other) => {
-            return Err(Incidental(format!("'{}' object is not a mapping", crate::pyobj::type_name(&other))));
+            return Err(Malformed(format!(
+                "a JSON {} is not an object",
+                crate::json_value::json_type(&other)
+            )));
         }
     }
     Ok(SdkRequest { body, extra_headers, extra_query, timeout })
@@ -582,7 +586,7 @@ impl ChatCompletionMetadata {
             let mut thinking = false;
             for block in &self.content {
                 let Some(block) = block.as_object() else {
-                    return Err(ChatError::Incidental(Incidental::no_attribute(block, "get")));
+                    return Err(ChatError::Malformed(Malformed::no_field(block, "get")));
                 };
                 thinking |= block.get("type").and_then(Json::as_str) == Some("thinking");
             }
@@ -649,7 +653,7 @@ fn cache_field<'a>(held: Held<'a>, key: &str) -> Option<&'a Json> {
 }
 
 /// `_reported_cache_usage(raw_usage, prompt_tokens)`.
-pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<CacheUsage, Incidental> {
+pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<CacheUsage, Malformed> {
     let usage: Held = (raw_usage, model_or(raw_usage, models::USAGE));
     let first = cache_field(usage, "prompt_tokens_details").unwrap_or(&Json::Null);
     let second = cache_field(usage, "input_tokens_details").unwrap_or(&Json::Null);
@@ -664,7 +668,7 @@ pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<Cach
         Some(read) => Some(
             prompt_tokens
                 .checked_sub(read)
-                .ok_or_else(|| Incidental(crate::pyobj::COUNT_OVERFLOW.into()))?
+                .ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()))?
                 .max(0),
         ),
     };
@@ -677,7 +681,7 @@ pub fn reported_cache_usage(raw_usage: &Json, prompt_tokens: i64) -> Result<Cach
 }
 
 /// `_stream_usage(raw_usage)`: usage from a delta-bearing or usage-only chunk.
-pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Incidental> {
+pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Malformed> {
     let get = |name: &str| field(raw_usage, models::USAGE, name);
     let zero = Json::from(0);
     let prompt = int_or_zero(get("prompt_tokens").or_else(|| get("input_tokens")).unwrap_or(&zero))?;
@@ -687,7 +691,7 @@ pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Incide
     let total = match get("total_tokens") {
         Some(value) => int_or_zero(value)?,
         None => {
-            prompt.checked_add(completion).ok_or_else(|| Incidental(crate::pyobj::COUNT_OVERFLOW.into()))?
+            prompt.checked_add(completion).ok_or_else(|| Malformed(crate::pyobj::COUNT_OVERFLOW.into()))?
         }
     };
     let first = get("completion_tokens_details").unwrap_or(&Json::Null);
@@ -709,30 +713,30 @@ pub fn stream_usage(raw_usage: &Json) -> Result<(TokenUsage, CacheUsage), Incide
 // ── Stream chunks ─────────────────────────────────────────────────────────────────────────
 
 /// `choices[0]` of a value Python holds as it arrived.
-fn first_choice(choices: &Json) -> Result<Json, Incidental> {
+fn first_choice(choices: &Json) -> Result<Json, Malformed> {
     match choices {
         Json::Array(items) => {
-            items.first().cloned().ok_or_else(|| Incidental("list index out of range".into()))
+            items.first().cloned().ok_or_else(|| Malformed("list index out of range".into()))
         }
-        Json::Object(_) => Err(Incidental("0".into())),
+        Json::Object(_) => Err(Malformed("0".into())),
         Json::String(text) => text
             .chars()
             .next()
             .map(|c| Json::String(c.to_string()))
-            .ok_or_else(|| Incidental("string index out of range".into())),
-        other => Err(Incidental(format!("'{}' object is not subscriptable", crate::pyobj::type_name(other)))),
+            .ok_or_else(|| Malformed("string index out of range".into())),
+        other => Err(Malformed(format!("a JSON {} cannot be indexed", crate::json_value::json_type(other)))),
     }
 }
 
 /// `choice.<name>` (a direct attribute read) on a choice model.
-fn choice_field(choice: &Json, declared: &[&str], name: &str) -> Result<Json, Incidental> {
-    field(choice, declared, name).cloned().ok_or_else(|| Incidental::no_attribute(choice, name))
+fn choice_field(choice: &Json, declared: &[&str], name: &str) -> Result<Json, Malformed> {
+    field(choice, declared, name).cloned().ok_or_else(|| Malformed::no_field(choice, name))
 }
 
 /// The delta of a chunk: `chunk.choices[0].delta if chunk.choices else None`.
-fn chunk_delta(raw_chunk: &Json) -> Result<(Json, Json), Incidental> {
+fn chunk_delta(raw_chunk: &Json) -> Result<(Json, Json), Malformed> {
     let choices = field(raw_chunk, models::CHUNK, "choices")
-        .ok_or_else(|| Incidental::no_attribute(raw_chunk, "choices"))?;
+        .ok_or_else(|| Malformed::no_field(raw_chunk, "choices"))?;
     if !is_set(Some(choices)) {
         return Ok((Json::Null, Json::Null));
     }
@@ -905,15 +909,15 @@ pub fn parse_completion(
 ) -> ChatResult<ProviderResponse> {
     let failed = |message: String| invalid(&format!("Failed to parse completion: {message}"));
     let choices = field(completion, models::COMPLETION, "choices")
-        .ok_or_else(|| failed(Incidental::no_attribute(completion, "choices").0))?;
+        .ok_or_else(|| failed(Malformed::no_field(completion, "choices").0))?;
     let choice = match choices {
-        Json::Null => return Err(failed("'NoneType' object is not subscriptable".into())),
-        Json::Object(_) => return Err(ChatError::Incidental(Incidental("0".into()))),
+        Json::Null => return Err(failed("a JSON null cannot be indexed".into())),
+        Json::Object(_) => return Err(ChatError::Malformed(Malformed("0".into()))),
         other => first_choice(other).map_err(|error| failed(error.0))?,
     };
     let message = field(&choice, models::COMPLETION_CHOICE, "message")
         .cloned()
-        .ok_or_else(|| failed(Incidental::no_attribute(&choice, "message").0))?;
+        .ok_or_else(|| failed(Malformed::no_field(&choice, "message").0))?;
 
     let content_value = field_or_null(&message, models::MESSAGE, "content").clone();
     let (content, block_reasoning) = split_chat_content(&content_value)?;

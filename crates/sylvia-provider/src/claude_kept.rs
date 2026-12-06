@@ -504,8 +504,8 @@ impl From<ContinuationMismatch> for ContinuationError {
     }
 }
 
-impl From<crate::pyobj::Incidental> for ContinuationError {
-    fn from(error: crate::pyobj::Incidental) -> Self {
+impl From<crate::json_value::Malformed> for ContinuationError {
+    fn from(error: crate::json_value::Malformed) -> Self {
         Self::Raw(error.0)
     }
 }
@@ -546,7 +546,7 @@ pub fn extends(history: &[Json], held: &[Json]) -> bool {
 fn get<'a>(value: &'a Json, key: &str) -> Continued<Option<&'a Json>> {
     match value {
         Json::Object(map) => Ok(map.get(key)),
-        other => Err(crate::pyobj::Incidental::no_attribute(other, "get").into()),
+        other => Err(crate::json_value::Malformed::no_field(other, "get").into()),
     }
 }
 
@@ -572,8 +572,8 @@ fn text_of(blocks: &[Json]) -> Continued<String> {
             Some(Json::String(text)) => out.push_str(text),
             Some(other) => {
                 return Err(ContinuationError::Raw(format!(
-                    "sequence item {index}: expected str instance, {} found",
-                    crate::pyobj::type_name(other)
+                    "item {index} is a JSON {}, not text",
+                    crate::json_value::json_type(other)
                 )))
             }
         }
@@ -602,7 +602,7 @@ fn text_block(text: Json) -> Json {
 fn starts_with(text: &Json, prefix: &str) -> Continued<bool> {
     match text {
         Json::String(text) => Ok(text.starts_with(prefix)),
-        other => Err(crate::pyobj::Incidental::no_attribute(other, "startswith").into()),
+        other => Err(crate::json_value::Malformed::no_field(other, "startswith").into()),
     }
 }
 
