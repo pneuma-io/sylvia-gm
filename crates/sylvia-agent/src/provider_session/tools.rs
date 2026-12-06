@@ -9,6 +9,7 @@
 use crate::argument_contracts::{
     argument_contract, arguments_tool, envelope_schema, python_text, value_error, CONTRACT_KEY,
 };
+use crate::stateless_mcp::listing::model_guarantee_annotations;
 use crate::stateless_mcp::{ModelMechanicsTool, ModelToolBehavior};
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
@@ -134,6 +135,7 @@ fn default_description(schema: &mut JsonMap, text: String) {
 /// without it, the full projection a selected contract is read from.
 pub fn model_tool_schema(tool: &ModelMechanicsTool, envelope: bool) -> CodedResult<JsonMap> {
     let mut projected = tool.input_schema.clone();
+    let mut measured = Vec::new();
     if let Some(Json::Object(properties)) = projected.get_mut("properties") {
         if tool.model_behavior == ModelToolBehavior::LeavesPlayerIntentPending {
             if properties.contains_key(PREPARATION_INTENT_ARGUMENT) {
@@ -151,6 +153,11 @@ pub fn model_tool_schema(tool: &ModelMechanicsTool, envelope: bool) -> CodedResu
         }
         for (argument, schema) in properties.iter_mut() {
             let Json::Object(schema) = schema else { continue };
+            // As the MCP listing does: the model never sees the action-guarantee annotations,
+            // and a measured fact is never required of it.
+            if model_guarantee_annotations(schema) {
+                measured.push(argument.clone());
+            }
             let reference = schema.get("x-sylvia-gm-reference").and_then(Json::as_str);
             let kind = schema.get("type").and_then(Json::as_str);
             if reference == Some("participant") {
@@ -186,6 +193,9 @@ pub fn model_tool_schema(tool: &ModelMechanicsTool, envelope: bool) -> CodedResu
                 );
             }
         }
+    }
+    if let Some(Json::Array(required)) = projected.get_mut("required") {
+        required.retain(|name| !name.as_str().is_some_and(|name| measured.iter().any(|m| m == name)));
     }
     if envelope {
         if let Some(contract) = argument_contract(&projected)? {
@@ -225,4 +235,42 @@ pub fn provider_tools(catalog: &[ModelMechanicsTool]) -> CodedResult<(Vec<Json>,
         tools.push(arguments_tool());
     }
     Ok((tools, aliases))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::model_tool_schema;
+    use crate::stateless_mcp::listing::MEASURED_FACT_SENTENCE;
+    use crate::stateless_mcp::ModelMechanicsTool;
+    use serde_json::json;
+
+    /// #291: the provider tool list projects inputs as the MCP listing does. Roles never reach
+    /// the model, and a measured fact leaves the required list and says when to give it.
+    #[test]
+    fn provider_schemas_drop_guarantee_annotations() {
+        let schema = json!({"type": "object", "required": ["target", "target_distance"],
+            "properties": {
+                "target": {"type": "string", "x-sylvia-gm-role": "choice"},
+                "target_distance": {"type": "number", "description": "Feet to the target.",
+                                    "x-sylvia-gm-fact": {"fact": "distance", "from": "caster", "to": "target"}}}});
+        let tool = ModelMechanicsTool::new(
+            "pkg",
+            "1",
+            "0".repeat(64),
+            "shoot",
+            "Shoot",
+            schema.as_object().unwrap().clone(),
+        );
+        for envelope in [false, true] {
+            let projected = model_tool_schema(&tool, envelope).unwrap();
+            assert_eq!(projected["required"], json!(["target"]));
+            assert!(projected["properties"]["target"].get("x-sylvia-gm-role").is_none());
+            let distance = &projected["properties"]["target_distance"];
+            assert!(distance.get("x-sylvia-gm-fact").is_none());
+            assert_eq!(
+                distance["description"],
+                json!(format!("Feet to the target. {MEASURED_FACT_SENTENCE}"))
+            );
+        }
+    }
 }
