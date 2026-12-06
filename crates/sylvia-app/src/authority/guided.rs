@@ -28,6 +28,7 @@ use super::common::{
 };
 use crate::bundled_packages::BundledPackages;
 use crate::interview_content::resolve_interview_content;
+use crate::no_ruleset_party::{party_records, PARTY_INPUT_KEY};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::hash::sha256_hex;
@@ -907,6 +908,22 @@ pub async fn finalize_campaign_construction(
     }
     .validated()?;
     let dm_turn_id = format!("turn-dm-{suffix}");
+    // A No Ruleset party saved at the Start becomes Campaign State records at the handoff (#571).
+    let initial_records: Vec<sylvia_store::continuity::InitialRecord> =
+        match basis.canonical_input.get(PARTY_INPUT_KEY) {
+            Some(members) if lock.package_lock.entries().is_empty() => party_records(members)?
+                .into_iter()
+                .map(|record| sylvia_store::continuity::InitialRecord {
+                    record_id: record.record_id,
+                    kind: record.kind,
+                    payload: record.payload,
+                })
+                .collect(),
+            Some(_) => {
+                return Err(rejected("A Ruleset campaign cannot seed a No Ruleset party", "command_rejected"))
+            }
+            None => Vec::new(),
+        };
     let (dm_provider_id, dm_model_id) = (finalize.dm_provider_id.to_owned(), finalize.dm_model_id.to_owned());
     let candidate_id = basis.package_candidate_id.clone();
     let begin_revision = basis.begin_revision;
@@ -932,6 +949,7 @@ pub async fn finalize_campaign_construction(
                 model_guidance: &guidance,
                 handoff_payload_sha256: &handoff_payload_sha256,
                 dm_turn_id: &dm_turn_id,
+                initial_records: &initial_records,
             })
         })
         .await?;

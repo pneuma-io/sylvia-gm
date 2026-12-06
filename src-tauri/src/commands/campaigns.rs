@@ -246,27 +246,28 @@ pub async fn start_guided_campaign(
     setting_id: Option<String>,
     plan_id: Option<String>,
     player_character_id: Option<String>,
+    player_character: Option<Value>,
     companion_ids: Option<Vec<String>>,
     construction_intent: Option<Value>,
 ) -> Result<Value, String> {
-    owner_call_async(
-        window,
-        "start_guided_campaign",
-        json!({
-            "operation_id": operation_id,
-            "campaign_id": campaign_id,
-            "builder_session_id": builder_session_id,
-            "display_name": display_name,
-            "candidate_id": candidate_id,
-            "premise": premise,
-            "setting_id": setting_id,
-            "plan_id": plan_id,
-            "player_character_id": player_character_id,
-            "companion_ids": companion_ids,
-            "construction_intent": construction_intent,
-        }),
-    )
-    .await
+    let mut command = json!({
+        "operation_id": operation_id,
+        "campaign_id": campaign_id,
+        "builder_session_id": builder_session_id,
+        "display_name": display_name,
+        "candidate_id": candidate_id,
+        "premise": premise,
+        "setting_id": setting_id,
+        "plan_id": plan_id,
+        "player_character_id": player_character_id,
+        "companion_ids": companion_ids,
+        "construction_intent": construction_intent,
+    });
+    // A typed No Ruleset Player Character (#571); absent otherwise, as before.
+    if let Some(player_character) = player_character {
+        command["player_character"] = player_character;
+    }
+    owner_call_async(window, "start_guided_campaign", command).await
 }
 
 #[tauri::command]
