@@ -1884,6 +1884,25 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
   font-size: 0.69rem;
   line-height: 1.35;
 }
+/* The No Ruleset Party and World panels (campaign-records.js). */
+.records-summary { display: grid; gap: 2px; cursor: pointer; list-style: none; }
+.records-summary::-webkit-details-marker { display: none; }
+.records-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.records-name::before { content: '\25B8'; color: var(--text-muted); }
+.records-record[open] .records-name::before { content: '\25BE'; }
+.records-name > strong { color: var(--text-bright); overflow-wrap: anywhere; }
+.records-name > span { margin-left: auto; color: var(--text-muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.records-line { padding-left: 14px; }
+.records-detail { display: grid; gap: 3px; padding: 4px 0 2px 12px; font-size: 0.69rem; }
+.records-attribute { display: grid; grid-template-columns: minmax(70px, 30%) 1fr; gap: 6px; }
+.records-attribute > span:first-child { color: var(--text-muted); }
+.records-attribute > span:last-child { color: var(--text-bright); white-space: pre-wrap; overflow-wrap: anywhere; }
+.records-notes { margin: 2px 0 0; padding-left: 14px; color: var(--text-narration); font-size: 0.69rem; }
+.records-notes li + li { margin-top: 2px; }
+.records-note-category { color: var(--text-muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.records-section > h4 { margin: 8px 0 2px; color: var(--text-muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.records-filter { width: 100%; box-sizing: border-box; margin: 2px 0 4px; padding: 3px 6px; font: inherit; font-size: 0.72rem;
+  color: var(--text-bright); background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 4px; }
 .panel-hp-bar {
   height: 5px;
   overflow: hidden;
