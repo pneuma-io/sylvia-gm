@@ -274,6 +274,7 @@ fn refusal(message: &str, code: &str, issues: Vec<MechanicsValidationIssue>) -> 
         validation_issues: issues,
         state_changed: false,
         refusal_reasons: Vec::new(),
+        derived_facts: Vec::new(),
     };
     DomainError::mechanics_rejected(message, code, details).expect("no refusal reasons").into()
 }
@@ -585,6 +586,7 @@ pub async fn commit_campaign_file(
             validation_issues: issues,
             state_changed: false,
             refusal_reasons,
+            derived_facts: Vec::new(),
         };
         // Constructing it raises `ValueError` when a reason is not model-safe.
         let (Ok(error) | Err(error)) = DomainError::mechanics_rejected(message, code, details);

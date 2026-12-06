@@ -143,7 +143,10 @@ required fact is measured, not refused) and `run_mechanic`
 1. It collects the call's fact inputs and asks the measuring tool once for all of them.
 2. **The measured value wins.** If the GM also gave a value, Sylvia uses the measurement. The
    result's `derived_facts` lists every fact the engine supplied, and any GM value it overrode,
-   so the narration can match the map (for example "measured 35 ft; you gave 30").
+   so the narration can match the map (for example "measured 35 ft; you gave 30"). A refusal
+   after measuring carries the same `derived_facts` (PR 3h), so a GM told "out of reach" sees the
+   measured 30 ft that decided it. Each entry names its `source`: the measuring tool's word
+   ("map", "record"), or "measured".
 3. If a fact can't be worked out (no map, a body without a position, nothing recorded) and the
    tool needs it, the call is refused before execution. The refusal is
    `ruleset_precondition_failed`, with `field_paths: ["target_distance"]` and a reason saying

@@ -478,6 +478,14 @@ pub fn measure_facts(
                 if let Some(given) = given.filter(|given| given != value) {
                     entry.insert("given".into(), given);
                 }
+                // Where the value came from: the measuring tool's own word ("map", "record"),
+                // or "measured".
+                let source = answer
+                    .and_then(|answer| answer.get("source"))
+                    .and_then(Json::as_str)
+                    .filter(|source| !source.trim().is_empty())
+                    .unwrap_or("measured");
+                entry.insert("source".into(), source.into());
                 derived.push(Json::Object(entry));
                 parameters.insert((*name).clone(), value.clone());
             }
