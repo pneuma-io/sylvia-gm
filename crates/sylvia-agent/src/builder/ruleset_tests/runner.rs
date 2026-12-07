@@ -28,12 +28,18 @@ use sylvia_app::action_sequences::{
 };
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
+use sylvia_app::authority::campaign_rules_update::{
+    adopt_campaign_rules_update, campaign_rules_update_options, preview_campaign_rules_update,
+    RulesUpdateAdoption,
+};
 use sylvia_app::authority::owner_close::close_owner;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
+use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, Participant, ParticipantFields, StateValue, WriterRole};
+use sylvia_domain::session::SessionStatus;
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
 use sylvia_engine::error::{EngineError, EngineResult};
@@ -353,6 +359,18 @@ pub async fn run_scenario(
     directory: &Path,
     owner: &OwnerFactory,
 ) -> JsonMap {
+    run_scenario_with(archive, scenario, directory, owner, None).await
+}
+
+/// [`run_scenario`] with the bundled packages a `rules_update` step updates the campaign to
+/// (Sylvia's own scenarios: a saved campaign taking a new Ruleset version mid-play).
+pub async fn run_scenario_with(
+    archive: &[u8],
+    scenario: &JsonMap,
+    directory: &Path,
+    owner: &OwnerFactory,
+    update: Option<&Arc<BundledPackages>>,
+) -> JsonMap {
     let rolls = ScenarioDice::new(scenario.get("rolls").and_then(Json::as_array).map_or(&[], Vec::as_slice));
     let mut steps = Vec::new();
     // `with dice.use_roll_source(rolls), AuthorityOwner.open(...)`: every roll in the worker,
@@ -369,7 +387,7 @@ pub async fn run_scenario(
     .await;
     let outcome = match opened {
         Ok(Ok((store, thread))) => {
-            let played = play(archive, scenario, &store, owner, &rolls, &mut steps).await;
+            let played = play(archive, scenario, &store, owner, update, &rolls, &mut steps).await;
             // `with AuthorityOwner.open(...)`: the owner closes before the result is returned. Its
             // `close()` interrupts every live narration attempt, releasing what the turn's work
             // still holds; an exception from it replaces the scenario's own result.
@@ -397,6 +415,7 @@ async fn play(
     scenario: &JsonMap,
     store: &StoreHandle,
     owner: &OwnerFactory,
+    update: Option<&Arc<BundledPackages>>,
     rolls: &ScenarioDice,
     steps: &mut Vec<Json>,
 ) -> Result<&'static str, ScenarioError> {
@@ -417,7 +436,7 @@ async fn play(
     .await?;
     let turn_owner = owner(store.clone(), OWNER_ID);
     let session_loop = CampaignSessionLoop::new(Arc::clone(&turn_owner), LoopHooks::default());
-    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop };
+    let context = StepContext { store, turn_owner: &turn_owner, session_loop: &session_loop, update };
     let mut played = Played { receipt: None, tool_results: Vec::new() };
     for (index, step) in items(required(scenario, "steps")?)?.iter().enumerate() {
         let mut provider: Option<Arc<RulesetTestProvider>> = None;
@@ -466,6 +485,8 @@ struct StepContext<'a> {
     store: &'a StoreHandle,
     turn_owner: &'a Arc<dyn TurnOwner>,
     session_loop: &'a CampaignSessionLoop,
+    /// What a `rules_update` step updates the campaign to.
+    update: Option<&'a Arc<BundledPackages>>,
 }
 
 /// The step's entry: its index, status, assertion failures and coverage.
@@ -565,7 +586,11 @@ async fn play_turn(
         .iter()
         .map(|reply| reply.as_object().cloned().ok_or_else(|| ScenarioError::raised("AttributeError")))
         .collect::<Result<_, _>>()?;
-    let scripted = RulesetTestProvider::new(&replies, decision_owner);
+    // `stopped` (Sylvia's own scenarios, not the Ruleset test format): where the script ends,
+    // the model is still working and the player presses Stop Session, as a 0.4.1 player may leave
+    // a campaign mid-fight. What the turn committed stays; nothing else happens in it.
+    let stop = flag(step, "stopped").then(|| Arc::new(tokio::sync::Notify::new()));
+    let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone());
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
         ProviderSessionAdapter::new(
@@ -598,6 +623,28 @@ async fn play_turn(
     request.player_action_id = player_action_id;
     request.automatic_response = automatic;
     let observed = Arc::new(scripted.observe(adapter.for_turn(&turn_id))) as Arc<dyn SessionProvider>;
+    if let Some(stop) = stop {
+        let finished = tokio::sync::Notify::new();
+        let run = async {
+            let result = context.session_loop.run(request, observed).await;
+            finished.notify_one();
+            result
+        };
+        let stopper = async {
+            tokio::select! {
+                () = stop.notified() => stop_session(context).await.map(|()| true),
+                () = finished.notified() => Ok(false),
+            }
+        };
+        let (result, stopped) = tokio::join!(run, stopper);
+        if !stopped? {
+            result?;
+            return Err(ScenarioError::Script("The turn ended before the saved script did.".into()));
+        }
+        played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
+        played.receipt = None;
+        return Ok(());
+    }
     let result = context.session_loop.run(request, observed).await?;
     scripted.assert_finished()?;
     played.tool_results = plain::with_engine_results(scripted.tool_results(), &result.receipts);
@@ -693,6 +740,77 @@ async fn play_sequence(
     Ok(())
 }
 
+/// The owner's Stop Session (`handle_stop_agent_session`): the loop stops the session's provider
+/// work, then the DM session's open TURN is completed.
+async fn stop_session(context: &StepContext<'_>) -> Result<(), ScenarioError> {
+    context.session_loop.stop_agent_session(SESSION_ID).await?;
+    if let Some(open_turn) = turns::current_open_turn(context.store, CAMPAIGN_ID).await? {
+        turns::complete_turn(context.store, CAMPAIGN_ID, &open_turn).await?;
+    }
+    Ok(())
+}
+
+/// One `rules_update` step (Sylvia's own scenarios, not the Ruleset test format): the campaign
+/// takes the bundled Ruleset given to [`run_scenario_with`] through the owner's own commands, as
+/// the player does: Stop Session unless a `stopped` turn already pressed it (an update needs a
+/// completed turn), the offered candidate, its
+/// preview, then the adoption the preview confirms, then Resume Session. The receipt is `{preview, adoption}`, the adoption as
+/// `{status, resolution}` or `{refused}`.
+async fn play_rules_update(
+    context: &StepContext<'_>,
+    index: usize,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let store = context.store;
+    let Some(bundled) = context.update else { return Err(ScenarioError::raised("RulesUpdateUnavailable")) };
+    if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
+        stop_session(context).await?;
+    }
+    let options = campaign_rules_update_options(store, bundled, CAMPAIGN_ID).await?;
+    let candidate = options
+        .get("candidates")
+        .and_then(Json::as_array)
+        .and_then(|candidates| candidates.first())
+        .and_then(|candidate| candidate.get("candidate_id"))
+        .and_then(Json::as_str)
+        .ok_or_else(|| ScenarioError::raised("RulesUpdateUnavailable"))?
+        .to_owned();
+    let preview = preview_campaign_rules_update(store, CAMPAIGN_ID, &candidate).await?;
+    let text = |key: &str| preview.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
+    let (lock, confirmation) = (text("expected_lock_id"), text("confirmation"));
+    let activation = format!("scenario-update-{index}");
+    let adopted = adopt_campaign_rules_update(
+        store,
+        &RulesUpdateAdoption {
+            campaign_id: CAMPAIGN_ID,
+            candidate_id: &candidate,
+            activation_id: &activation,
+            expected_revision: preview.get("expected_revision").and_then(Json::as_i64).unwrap_or_default(),
+            expected_lock_id: &lock,
+            confirmation: &confirmation,
+        },
+    )
+    .await;
+    // The player's Resume Session: the stopped session is active again, with an open TURN.
+    store.call(|store| store.resume_agent_session(SESSION_ID)).await?;
+    let mut adoption = JsonMap::new();
+    match adopted {
+        Ok(result) => {
+            adoption.insert("status".into(), format!("{:?}", result.status).to_lowercase().into());
+            adoption.insert("resolution".into(), result.resolution.into());
+        }
+        Err(error) => {
+            adoption.insert("refused".into(), format!("{error:?}").into());
+        }
+    }
+    let mut receipt = JsonMap::new();
+    receipt.insert("preview".into(), Json::Object(preview));
+    receipt.insert("adoption".into(), Json::Object(adoption));
+    played.receipt = Some(receipt);
+    Ok(())
+}
+
 /// One saved step, then its observations against the step's expectations. `provider` keeps a
 /// turn's scripted provider for the failure message.
 async fn play_step(
@@ -709,6 +827,7 @@ async fn play_step(
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await?,
         Some("player_action") => play_action(store, index, step, played).await?,
         Some("action_sequence") => play_sequence(store, index, step, played).await?,
+        Some("rules_update") => play_rules_update(context, index, played).await?,
         _ => {}
     }
     let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;

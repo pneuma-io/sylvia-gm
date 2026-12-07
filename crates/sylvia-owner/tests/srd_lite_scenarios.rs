@@ -9,7 +9,7 @@
 
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
-use sylvia_agent::builder::ruleset_tests::run_scenario;
+use sylvia_agent::builder::ruleset_tests::{run_scenario, run_scenario_with};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
 use sylvia_app::initial_character_state::verify_initial_character_state;
 use sylvia_base::JsonMap;
@@ -1817,6 +1817,98 @@ fn a_confirmed_combat_map_attack_commits() {
              "confirm": true,
              "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
                         {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 6}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// `play`, starting from SRD Lite 0.3.29 as 0.4.1 shipped it (`tests/fixtures/shipped-0.4.1`), with
+/// the live SRD Lite as the update a `rules_update` step takes.
+fn play_from_041(scenario: J) -> JsonMap {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let shipped = BundledPackages::new(BundledSources::from_repository_root(
+        &repository().join("tests").join("fixtures").join("shipped-0.4.1"),
+    ));
+    let archive = shipped.bundled_srd_archive().unwrap();
+    let update =
+        std::sync::Arc::new(BundledPackages::new(BundledSources::from_repository_root(&repository())));
+    let scenario = scenario.as_object().unwrap().clone();
+    let name = scenario["id"].as_str().unwrap().to_owned();
+    let scratch = Scratch::new(&name);
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
+    let result = runtime.block_on(async {
+        tokio::time::timeout(
+            std::time::Duration::from_secs(300),
+            run_scenario_with(&archive, &scenario, &scratch.0, &scenario_owner, Some(&update)),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("{name}: no result after 300 s"))
+    });
+    runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+    for line in trace(&scratch.0) {
+        println!("{line}");
+    }
+    result
+}
+
+/// The starting SRD Lite state 0.4.1's Rift Awakening Plan gives a new campaign (its advancement),
+/// so the scenario's campaign is shaped like a real 0.4.1 save.
+fn rift_041_state() -> J {
+    let plan = read_json("tests/fixtures/shipped-0.4.1/campaign-plans/rift-awakening/plan.json");
+    fn find(value: &J) -> Option<J> {
+        match value {
+            J::Object(map) if map.get("key") == Some(&json!("state")) && map.get("namespace").is_some() => {
+                map.get("value").cloned()
+            }
+            J::Object(map) => map.values().find_map(find),
+            J::Array(items) => items.iter().find_map(find),
+            _ => None,
+        }
+    }
+    find(&plan).expect("the Plan's starting state")
+}
+
+/// Design 11.3, the real-save test: a campaign on SRD Lite 0.3.29 (0.4.1's shipped package) is
+/// stopped mid-fight with the companion bard's Vicious Mockery window open, then takes the 0.3.30
+/// rules update through the owner's preview and adoption. The window is still open afterwards,
+/// with its parameters. (Completing, releasing and ending the turn after it wait on #779: once
+/// Stop Session has completed the turn, neither new input nor Retry can carry on.)
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_open_cast_from_0_4_1_survives_the_rules_update() {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let pending = |path: &[&str]| {
+        let mut full = vec![json!(LASTING), json!("pending_srd_actions"), json!("action-1")];
+        full.extend(path.iter().map(|key| json!(key)));
+        J::Array(full)
+    };
+    let result = play_from_041(json!({
+        "id": "update-mid-cast", "description": "A 0.4.1 campaign takes the 0.3.30 update with a cast open.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                          {"key": "state", "value": rift_041_state()}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "Neri starts a cutting verse at the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                tool("begin_srd_spell_action", json!({
+                    "spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+                    "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"}))
+            ], "stopped": true, "expect": [
+                {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}]},
+            {"kind": "rules_update", "expect": [
+                {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+                {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+                {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+                {"subject": "state", "path": pending(&["kind"]), "equals": "spell_cast"},
+                {"subject": "state", "path": pending(&["actor_state_id"]), "equals": "neri"},
+                {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 11}]}
         ]
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());

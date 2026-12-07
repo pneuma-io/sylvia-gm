@@ -117729,6 +117729,7 @@ tools:
         - label: Body part
           value:
             path: parameters.part_name
+        details:
         - label: Creature
           value:
             path: context._card_creature_name
