@@ -14,6 +14,7 @@ pub mod context;
 pub mod evidence;
 pub mod history;
 pub mod mode;
+pub mod no_ruleset_tools;
 pub mod plan_tools;
 pub mod prompt;
 pub mod question_answers;

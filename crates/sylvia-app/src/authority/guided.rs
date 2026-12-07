@@ -1088,6 +1088,9 @@ pub struct InterviewBuilderLaunch<'a> {
     pub child_session_id: &'a str,
     pub trigger_message_id: Option<&'a str>,
     pub references: Option<&'a JsonMap>,
+    /// A one-prompt build (#722), `{text, research}`: only for a structured No Ruleset Draft's
+    /// Plan chat.
+    pub one_prompt: Option<&'a JsonMap>,
 }
 
 /// `AuthorityOwner.start_interview_builder_chat`: launch reusable-content work as an independent
@@ -1168,6 +1171,13 @@ pub async fn start_interview_builder_chat(
     // A structured No Ruleset Draft's Plan is made in this independent chat (#571).
     let no_ruleset_plan =
         launch.purpose == "plan" && is_structured_no_ruleset_draft(store, launch.parent_session_id).await?;
+    if launch.one_prompt.is_some() && !no_ruleset_plan {
+        return Err(rejected(
+            "A one-prompt build makes the Plan of a No Ruleset campaign Interview",
+            "command_rejected",
+        ));
+    }
+    let one_prompt = launch.one_prompt.cloned();
     store
         .call(move |store| {
             store.start_interview_builder_chat(&sylvia_store::interview_navigation::InterviewLaunch {
@@ -1183,6 +1193,7 @@ pub async fn start_interview_builder_chat(
                 child_model_id: &model,
                 references: references.as_ref(),
                 no_ruleset_plan,
+                one_prompt: one_prompt.as_ref(),
             })
         })
         .await

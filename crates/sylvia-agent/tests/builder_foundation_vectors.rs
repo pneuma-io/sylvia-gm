@@ -33,8 +33,8 @@ fn vectors() -> Json {
 }
 
 /// `SYLVIA_RERECORD_VECTORS=1`: the tracked skills follow the shipped content (the Builder's worked
-/// examples are byte copies of shipped Plans), so their expected loads are re-recorded from Rust
-/// when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
+/// examples are byte copies of shipped Plans), so their expected loads, and the hashes of the
+/// prompts that embed them, are re-recorded from Rust when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
 /// behaviour vector"). Everything else in this file stays Python's.
 fn rerecording() -> bool {
     std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| value == "1")
@@ -160,6 +160,16 @@ fn builder_foundations_match_python() {
             recorded["skills"][index]["loads"][reference.as_str()] = rust.clone();
             failures.check(format!("skill {name} load {reference}"), python, rust);
         }
+    }
+    // A prompt with a tracked skill embeds that skill's shipped text, so its hash follows the
+    // skill too (#722 added a Campaign Plan reference and paragraph).
+    for (index, case) in vectors["prompts"].as_array().unwrap().iter().enumerate() {
+        if case["skill"].is_null() {
+            continue;
+        }
+        let prompt = builder_prompt(&context(&case["context"])).unwrap();
+        recorded["prompts"][index]["sha256"] = json!(sha256_hex(prompt.as_bytes()));
+        recorded["prompts"][index]["length"] = json!(prompt.chars().count());
     }
     if rerecording() {
         rerecord(&vectors, &recorded);

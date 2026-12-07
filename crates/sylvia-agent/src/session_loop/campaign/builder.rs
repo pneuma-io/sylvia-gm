@@ -247,8 +247,16 @@ impl CampaignSessionLoop {
                 if !request.user_text.is_empty() || !launched {
                     return Err(failure(rejected("Builder start requires its saved launch context")));
                 }
+                // A one-prompt Plan chat's launch wrote the player's prompt as its first message
+                // (#722): the start answers it.
                 if context.messages.iter().any(|message| {
-                    message.kind() == SessionMessageKind::User || content_is(message, "kind", "builder_start")
+                    (message.kind() == SessionMessageKind::User
+                        && !content_is(
+                            message,
+                            "kind",
+                            sylvia_store::interview_navigation::ONE_PROMPT_MESSAGE_KIND,
+                        ))
+                        || content_is(message, "kind", "builder_start")
                 }) {
                     return Err(failure(rejected(
                         "Builder chat has already started; send a message to continue",

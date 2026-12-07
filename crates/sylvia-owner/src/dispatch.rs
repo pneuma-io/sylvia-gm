@@ -213,6 +213,12 @@ pub async fn dispatch(context: &DispatchContext, method: &str, params: &JsonMap)
         "return_guided_creation_subflow" => {
             commands::campaigns::guided::handle_return_guided_creation_subflow(context, params).await
         }
+        "one_prompt_build_status" => {
+            commands::campaigns::one_prompt::handle_one_prompt_build_status(context, params).await
+        }
+        "adopt_proposed_characters" => {
+            commands::campaigns::one_prompt::handle_adopt_proposed_characters(context, params).await
+        }
         "delete_reusable_library_entry" => {
             commands::campaigns::library::handle_delete_reusable_library_entry(context, params).await
         }
