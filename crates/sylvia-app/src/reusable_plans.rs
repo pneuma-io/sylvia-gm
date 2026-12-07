@@ -653,7 +653,12 @@ pub fn load_reusable_campaign_plan(
         }
         setup_id
     } else if version(NO_RULESET_WORLD_FORMAT_VERSION) {
-        if !has_fields(&record, &["setup_id", "world", "world_sha256"]) || !record["setup_id"].is_null() {
+        // A record that says format 4 without its world fields is not one this version knows, as
+        // 0.4.1 reported for any format 4 record.
+        if !has_fields(&record, &["setup_id", "world", "world_sha256"]) {
+            return Err(invalid("Reusable Campaign Plan record is unsupported"));
+        }
+        if !record["setup_id"].is_null() {
             return Err(invalid("Reusable Campaign Plan record is invalid"));
         }
         if !same_value(&record["world"], &Json::from(WORLD_FILE)) {
