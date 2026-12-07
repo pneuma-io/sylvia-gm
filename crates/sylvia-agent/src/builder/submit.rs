@@ -21,6 +21,7 @@ use super::source_tools::{
     References, SettingPublisher, SourceSelection,
 };
 use super::title::{opening_title, TITLE_LIMIT};
+use super::tools::research::Research;
 use super::turn::{
     persist_builder_turn, BuilderOwner, BuilderSessionProvider, BuilderTurn, BuilderTurnTools,
     HistoryReferences,
@@ -139,6 +140,17 @@ pub fn builder_workspace(storage_root: &Path, context: &SessionContext) -> Resul
         Some(campaign_id) if campaign_id.is_empty() => Err(protocol("Builder campaign identity is invalid")),
         Some(campaign_id) => Ok(storage_root.join("campaigns").join(campaign_id)),
     }
+}
+
+/// Whether this chat's launch asked for a one-prompt build with web research (#722): the
+/// owner records `one_prompt: {text, research}` in the No Ruleset Plan chat's
+/// `builder_launch_context` evidence.
+fn one_prompt_research(context: &SessionContext) -> bool {
+    evidence(context, &["builder_launch_context"], |content| {
+        content.get("one_prompt").and_then(|one_prompt| one_prompt.get("research")) == Some(&Json::Bool(true))
+    })
+    .next()
+    .is_some()
 }
 
 /// `f"{name} · {label}"[:120].strip()`: a chat name from a publication.
@@ -690,6 +702,17 @@ fn assemble_turn(
     let campaign = turn.campaign_id.clone();
     let plan_skill = matches!(session.selected_skill.as_deref(), None | Some("BUILD CAMPAIGN PLAN"));
     let mut campaign_plan_authority: Option<PlanAuthority> = None;
+    // A No Ruleset Plan chat (#571 PR 6a, #722): an independent Builder chat launched from a
+    // structured No Ruleset Interview, whose launch context says so. Its Plan, world file and
+    // setup proposal are written into its own workspace; the owner copies the Plan files into
+    // the Draft at the Start.
+    let no_ruleset_plan_chat = campaign.is_none()
+        && plan_skill
+        && evidence(context, &["builder_launch_context"], |content| {
+            content.get("no_ruleset_plan") == Some(&Json::Bool(true))
+        })
+        .next()
+        .is_some();
     if let (Some(campaign_id), true) = (&campaign, plan_skill) {
         // `_campaign_plan_tool_authority(owner, campaign_id)`.
         let id = campaign_id.clone();
@@ -1022,6 +1045,12 @@ fn assemble_turn(
         check_campaign_setting: setting_tools.then_some(check_setting),
         repair_tools,
         profile_tools,
+        no_ruleset_plan_tools: if no_ruleset_plan_chat {
+            super::no_ruleset_tools::no_ruleset_plan_tools(&turn.workspace)
+                .map_err(|error| DomainError::uncaught("RuntimeError", error.message))?
+        } else {
+            Vec::new()
+        },
         campaign_content_authority: Some(CampaignContent {
             items: Vec::new(),
             refresh: Some(content_refresh),
@@ -1083,7 +1112,7 @@ fn assemble_turn(
         continuation_reader: Some(continuation_reader),
         tools,
         allow_public_web,
-        research: None,
+        research: (no_ruleset_plan_chat && one_prompt_research(context)).then(Research::public),
         application_start: builder_start,
         ids: None,
     };

@@ -138,10 +138,10 @@ For each campaign-creation research turn, Builder gets the best tools its provid
 | Provider (how Sylvia reaches it) | Search | Page reading | How it's switched on | Cost |
 |---|---|---|---|---|
 | **Claude Code** (Claude subscription) | Claude Code's `WebSearch` | Sylvia's `web_fetch`; Claude Code's `WebFetch` stays off, because it fetches from the player's machine without Sylvia's address check (safety, below) | add `WebSearch` to `--tools` and `--allowedTools` for research steps; the provider already passes the CLI's own `ToolSearch` calls through this way | counts against the Claude plan's usage |
-| **ChatGPT / Codex** (subscription) | Codex `web_search` (live) | the same tool's open-page action, and Sylvia's `web_fetch` | `web_search="live"` for research threads only (a thread-level setting, or a second runtime process if the App Server only takes it per process; PR 3 confirms which) | counts against the ChatGPT plan's usage |
-| **Anthropic API** | server tool `web_search_20260209` (`web_search_20250305` on older models) | server tool `web_fetch_20260209` (`web_fetch_20250910` on older models) | add the server tools to the request; handle `pause_turn` by continuing the request, and keep `server_tool_use` and result blocks in the native content Sylvia already replays | about $10 per 1,000 searches plus tokens; fetching costs tokens only (checked against the pricing page in PR 3) |
-| **OpenAI Responses API** | the `web_search` tool | its open-page and find-in-page actions | add `{"type": "web_search"}` to the request; keep its `web_search_call` output items | per-call fee plus tokens (checked in PR 3) |
-| **Gemini** | Google Search grounding | URL context | only if Gemini accepts these alongside Sylvia's function tools on the chosen model; otherwise Sylvia's tools (PR 3 checks) | per-query fee after a free allowance |
+| **ChatGPT / Codex** (subscription) | Codex `web_search` (live) | the same tool's open-page action, and Sylvia's `web_fetch` | the research thread starts with `config: {"web_search": "live"}` (the App Server's `thread/start` takes it per thread); the process keeps `web_search="disabled"`, so every other thread stays without it | counts against the ChatGPT plan's usage |
+| **Anthropic API** (first party) | server tool `web_search_20260209` (`web_search_20250305` on older models), at most 20 searches per request | Sylvia's `web_fetch`. The server's `web_fetch` tool has the same name as Builder's, and Sylvia's reads every page the same way on every provider | add the server tool to the request; a `pause_turn` is continued (the request is sent again ending with the paused content, at most 8 times in a row); `server_tool_use` and result blocks stay in the native content Sylvia replays and never become Sylvia calls | about $10 per 1,000 searches plus tokens (checked against the pricing page before release) |
+| **OpenAI Responses API** (`api.openai.com`) | the `web_search` tool | its open-page and find-in-page actions, and Sylvia's `web_fetch` | add `{"type": "web_search"}` to the request; its `web_search_call` output items are kept with the other output items | per-call fee plus tokens (checked before release) |
+| **Gemini** | Sylvia's `web_search` and `wiki_search` | Sylvia's `web_fetch` | Google Search grounding and URL context aren't switched on in 0.4.2: whether they combine with Sylvia's function tools on every Gemini model wasn't confirmed, so Gemini uses Sylvia's tools | free apart from the model |
 | **OpenAI-compatible endpoints, local models** | Sylvia's `web_search` | Sylvia's `web_fetch` | always available in research turns | free apart from the model |
 
 Sylvia's `web_fetch` is offered to every provider, because it does three things the native tools
@@ -256,7 +256,7 @@ four measures in proportion to it:
    tells anyone what to do outside the story.
 2. **Web results arrive marked.** Every `web_fetch` and `web_search` result carries its text
    inside an `untrusted_page_content` field, beside a fixed note that it is data from the web.
-3. **The check refuses directive text.** `check_no_ruleset_plan`, the subflow return and the Start
+3. **The check refuses directive text.** `check_no_ruleset_plan`, the Plan step's answer and the Start
    reject Plan and world text that addresses the model or tries to take over its instructions. A
    short, fixed list of patterns covers "ignore/disregard (all/previous/prior) instructions", "system prompt",
    "developer message", "you are (an AI / a language model / ChatGPT / Claude)", role markers such as
@@ -295,7 +295,7 @@ Builder's work**), and the GM can read it like any other Plan section.
 |---|---|---|
 | Claude Code subscription | `WebSearch` + `WebFetch` | `WebSearch`, with Sylvia's full-text `web_fetch` in place of `WebFetch` |
 | ChatGPT / Codex subscription | Codex `web_search` | the same tool, plus Sylvia's `web_fetch` |
-| Anthropic or OpenAI API key | (not how agents run here) | the providers' server search and fetch, plus `web_fetch` |
+| Anthropic or OpenAI API key | (not how agents run here) | the providers' server search, plus Sylvia's `web_fetch` |
 | Local or OpenAI-compatible model | (not how agents run here) | DuckDuckGo results plus wiki search and `web_fetch`: good on wikis, weaker on general search |
 
 Expected gaps:
@@ -387,89 +387,95 @@ saved; Builder asks at most two questions; robots.txt is respected.
 
 ## 7. Builder's No Ruleset Plan path
 
-### For the one prompt: the linked subflow
+### For the one prompt: the Interview's Plan chat
 
-The one-prompt build uses the linked Plan subflow #571 built (#719): a Builder chat bound to the
-Draft, writing into the Draft's own workspace, validated on return by
-`check_no_ruleset_plan_return`. That gives the Plan path the one prompt needs without a library
-round trip: the Plan, the world and the party proposal are all in the Draft's workspace when the
-player begins.
+The one-prompt build uses the No Ruleset Plan chat #571 built in 6a (#769): an independent Builder
+chat the Interview launches for its Plan (`builder_launch_context.no_ruleset_plan`), which writes
+`campaign-plan.json` and `campaign-plan.md` in its own workspace (`builder-chats/<session>`). The
+Interview's Plan step then takes "the Plan made in Builder" (`plan_mode: "builder"`), and the
+Start copies the chat's files into the Draft (`NO_RULESET_PLAN_FILES`). The one prompt adds the
+world file and the setup proposal beside them. (This replaces the linked subflow this section
+first described; 6a moved #571's Plan chat off it.)
 
 What it adds:
 
 - **The launch.** `start_guided_creation_subflow` with `purpose: "plan"` takes an optional
-  `one_prompt: {text, research}`. The owner records it in the child's `builder_launch_context`
-  evidence, so Builder's prompt says this is a one-prompt build, and sends `text` as the chat's
-  first user message. The chat start (model and settings) is chosen on screen 1, as independent
-  Builder chats choose it today.
-- **Research.** The child chat is a campaign-creation research chat when `research` is true
-  (section 3).
-- **Tools in the linked No Ruleset chat** (none of them exist there today; the Plan check tools
-  need a Setting):
+  `one_prompt: {text, research}`, only for a structured No Ruleset Interview (anything else is
+  refused). In the launch's own transaction the store:
+  - records `one_prompt: {research}` in the chat's `builder_launch_context` evidence, so Builder's
+    prompt adds the one-prompt instruction and the chat is a research chat when `research` is
+    true (section 3);
+  - writes `text` as the chat's first player message (`kind: "one_prompt"`, its id from the
+    operation id), so the brief is the player's own message, not application data;
+  - keeps the prompt's digest in the launch request, so a replay with the same prompt returns the
+    same chat and a replay with a different one is refused.
+
+  The frontend then starts the chat with `builder_start`, as it starts every launched chat; the
+  start accepts a chat whose only player message is the launch's prompt. The chat start (model
+  and settings) is chosen on screen 1, as Builder chat starts are chosen today.
+- **Tools in a No Ruleset Plan chat** (`no_ruleset_tools.rs`; the Ruleset Plan check tools need a
+  Setting):
   - `check_no_ruleset_plan`: validates `campaign-plan.json`, `campaign-plan.md` and
-    `campaign-world.json` exactly as the return and the Start will;
+    `campaign-world.json` together, exactly as the Start and the handoff will;
   - `add_world_records`, `remove_world_records`, `read_world_records`: the world file in batches
-    of up to 50, validated per batch, so a world of hundreds of records is written in small calls;
-  - the character card tools (`character_profile_tools`, today offered only outside a campaign),
-    writing card drafts into the workspace (`proposed-characters/<id>.json`) instead of the
-    library;
+    of up to 50, the whole file validated on each write, so a world of hundreds of records is
+    written in small calls;
   - `propose_campaign_setup`: `{name, pitch, content_notes, player_character, alternatives,
-    companions}`, each character a workspace card draft. It runs `check_no_ruleset_plan`, checks
-    the drafts with `validate_character_profile` and the party against the Plan and world ids
-    (`check_party_against_plan`, extended to the world file), and writes
-    `campaign-setup-proposal.json`.
-- **The build status read.** `one_prompt_build_status(campaign_id)` returns the stage, the counts
-  from the workspace files, whether a proposal is ready, and whether a Builder turn is running.
-  Screen 2 polls it. It reads files, so it works the same whether Builder used native or Sylvia
-  web tools (native tool calls don't pass through Sylvia's tool events).
+    companions}`, each character a card (`validate_character_profile`, no statistics). It runs the
+    Plan check and writes `campaign-setup-proposal.json`. Party ids are checked against the Plan
+    and world when the player begins.
+- **The build status read.** `one_prompt_build_status(campaign_id, builder_session_id)` finds the
+  Interview's latest Plan chat (`no_ruleset_plan_chat`) and returns its session id, the stage,
+  the counts from its files, the proposal when there is one, and its latest turn
+  (`{attempt_id, status}`, `running` until the attempt's terminal record). Screen 2 polls it. It
+  reads files, so it works the same whether Builder used native or Sylvia web tools (native tool
+  calls don't pass through Sylvia's tool events).
 - **Begin.** The frontend:
-  1. calls `adopt_proposed_characters(campaign_id, ids)`, a new owner command that saves the
-     chosen card drafts as character cards and returns their ids (typed or own cards skip this);
-  2. returns the subflow with `use_result: true` (the existing return, whose check now includes
-     the world file);
+  1. calls `adopt_proposed_characters(operation_id, campaign_id, builder_session_id, choices)`,
+     which saves the chosen proposal cards as character cards and returns their ids (typed or own
+     cards skip this; cards the player didn't keep are never saved);
+  2. answers the Plan step with `{plan_id: null, plan_mode: "builder"}`, which checks the chat's
+     Plan and world file;
   3. answers `name`, `participants`, `boundaries_preferences` and `specific_requests` with the
      existing `advance_guided_campaign_draft`, in the #571 answer shapes;
   4. starts the campaign with the existing Start.
 
   Each call is idempotent by operation id, so a failure part-way shows the error and **Begin**
   again resumes from what the Draft has saved.
-- **The world at the Start** (after #571's 5b, which adds the Start's `NoRulesetPlan` choice of
-  Open story, workspace Plan or saved Plan):
-  - the world comes from the same source as the Plan: the workspace's `campaign-world.json` for a
-    workspace Plan, the saved Plan's world for a saved one, and none for Open story;
-  - it is read and validated against the Plan before `bind_guided_campaign_basis`, so a refusal
-    writes nothing;
-  - its entity and fact ids join the `reserved` ids `no_ruleset_party_input` already checks the
-    party against, so a clash is refused at the Start, not at the handoff;
-  - `write_no_ruleset_plan` makes the workspace follow the choice: Open story removes a leftover
-    `campaign-world.json`, and a saved Plan replaces it with its own world or removes it, so a
-    world the player set aside is never seeded;
-  - its records join the initial records `seed_initial_records` already writes at the handoff,
-    with origin `researched_world`.
+- **The world at the Start:**
+  - the world comes from the same source as the Plan: the Plan chat's `campaign-world.json` for
+    the Plan made in Builder, and none for Open story or a saved Plan (until PR 8 saves worlds
+    with Plans);
+  - `read_builder_plan` reads it with the Plan (8 MiB limit) and checks them together: the world
+    file's own rules, the Plan's references to world records, and no text that instructs the
+    model. That happens when the Plan step is answered and again at the Start, before
+    `bind_guided_campaign_basis`, so a refusal writes nothing;
+  - the world's digest joins the Start's recorded Plan choice, so an interrupted Start resumes only
+    with the same world;
+  - its entity and fact ids join the `reserved` ids `no_ruleset_party_input` checks the party
+    against, so a clash is refused at the Start, not at the handoff;
+  - `write_no_ruleset_plan` makes the Draft follow the choice: the Plan made in Builder copies the
+    world file or removes a stale copy, and Open story or a saved Plan removes a leftover one, so
+    a world the player set aside is never seeded;
+  - its records join the initial records the handoff seeds (PR 4), with origin
+    `researched_world`.
 
   A Plan without a world file starts exactly as now.
 - **The World panel at size.** #571's `campaign_records` sends every player-known record in one
-  World surface on each refresh. PR 4 pages it: the surface carries the first 200 player-known
-  records (party and current-location records first, then by most recent change), the total, and
-  a filter the panel sends to the owner when the player types, so a large world stays light.
+  World surface on each refresh. PR 4 caps the researched records it sends at 300 (the party is
+  never capped) and says how many more there are, so a large world stays light.
 
 **No step skipping is needed.** Screen 3 is the review; Begin sends the remaining answers in order
 through the owner's ordinary path, so the owner's step order, its refusals and every recorded
-interview session stay as they are. **Edit step by step** returns the subflow and opens the #571
-Interview at the name step, with the proposal's answers filled into the form.
+interview session stay as they are. **Edit step by step** opens the #571 Interview at the Plan
+step with the proposal's answers filled into the form.
 
 ### For the library: the independent No Ruleset Plan chat
 
-The #571 worker's notes on #722 list what an independent Builder Plan chat needs for No Ruleset
-(it was folded in here from #718). It isn't on the one prompt's path, so it's a later PR in the
-stack (PR 8):
+#571's 6a made the Interview's Plan chat an independent Builder chat. What remains for the
+library (PR 8):
 
-- a No Ruleset `PlanAuthority` (no bindings, the empty closure, no Setting paths or reader, no
-  state schemas), never asking for a Setting;
-- a No Ruleset draft scaffold in `create_draft` and `campaign_plan_example`, with its own world;
-- the publish path in `submit.rs` validating with `validate_no_ruleset_campaign_plan`, saving with
-  `package_snapshot: None`, then publishing and renaming the chat as today;
-- a No Ruleset choice in the frontend's "Create a Campaign Plan" chat start;
+- saving a Plan made in Builder, with its world file, to the library from that chat;
 - the world file saved with the Plan, so a saved No Ruleset Plan keeps its wider cast. This also
   covers #571's 5c "Save as reusable" (`save_reusable_no_ruleset_plan` and the No Ruleset branch
   of `handle_save_reusable_campaign_plan`) for a Plan that has a world file. In the library
@@ -539,7 +545,7 @@ with a reviewed diff summary:
 |---|---|---|
 | 2 Sylvia web tools | the Builder tool list, only in a research chat (none exists until PR 6) | none: the 0.4.1 `web_search`, its definition and its revocation are unchanged outside research chats |
 | 3 native web tools | provider request shapes for research turns only | provider vectors that cover research requests (new ones); `claude_provider_vectors` and `audit_claude_vectors` stay as they are for non-research steps |
-| 4 world file | the subflow return's check, the Start's initial records and the GM's `researched_world` sentence, only when a world file exists; the World panel's surface (paging) | sessions whose No Ruleset campaigns read the World panel (found by `check`; the surface gains a total and a page); new owner, store and context tests |
+| 4 world file | the Plan check, the Start's initial records and the GM's `researched_world` sentence, only when a world file exists; the World panel's surface (paging) | sessions whose No Ruleset campaigns read the World panel (found by `check`; the surface gains a total and a page); new owner, store and context tests |
 | 5 skill | `builder_texts.json` | no recorded session |
 | 6, 7 one prompt | new owner commands and a new page script | new sessions `one-prompt-build` and `one-prompt-begin` with a scripted Builder and fixture pages, on Windows and Linux; frontend tests |
 | 8 library chat | the independent Plan chat for No Ruleset | new sessions; Ruleset Plan chats unchanged |
@@ -556,7 +562,7 @@ complete run on boat.dev, and says "Part of #722" except the last.
 | **3. Native web tools** | Research turns on each provider: Claude Code `WebSearch`/`WebFetch`, Codex live search, Anthropic server tools with `pause_turn`, OpenAI Responses `web_search`, Gemini if it combines; GM requests checked never to carry them. | `sylvia-provider` provider files; `sylvia-agent` `builder/turn.rs` |
 | **4. World file** | `campaign-world.json` format and validation (`sylvia-domain` `no_ruleset_world.rs`), the directive-text check, Plan references to world ids, the return's check, world records at the Start (after 5b), `researched_world` in the GM context and its conditional guide sentence, World panel paging, a 2,000-record lookup and context test. | `sylvia-domain`; `sylvia-app` `authority/guided.rs`, `no_ruleset_party.rs`, `campaign_records.rs`, `ruleless_play.rs` (agreed); `sylvia-owner` `commands/campaigns/guided.rs` (agreed); `sylvia-agent` `provider_session/context.rs` |
 | **5. Skill** | The No Ruleset section and `references/one-prompt-campaigns.md`; `builder_texts.json` regenerated. | `app-data/skills/build_campaign_plan/` |
-| **6. One prompt: owner** | `one_prompt` on the subflow start, the linked chat's tools (`check_no_ruleset_plan`, world record tools, card drafts, `propose_campaign_setup`), `one_prompt_build_status`, `adopt_proposed_characters`; sessions. | `sylvia-agent` `builder/`; `sylvia-owner` campaigns commands; `sylvia-app` |
+| **6. One prompt: owner** | `one_prompt` on the Plan chat's launch, the No Ruleset Plan chat's tools (`check_no_ruleset_plan`, world record tools, `propose_campaign_setup`), the world file in the Plan made in Builder and at the Start, `one_prompt_build_status`, `adopt_proposed_characters`; sessions. | `sylvia-agent` `builder/`; `sylvia-owner` campaigns commands; `sylvia-app` |
 | **7. One prompt: screens** | `one-prompt.js` (screens 1 to 3, Begin, Continue building, Edit step by step), its host commands, the hook in the No Ruleset block (agreed); screenshots in both themes. | `one-prompt.js` (added to `app.html`, `panel.html`, `webui-data-files.json`, `APP_PARTS`), `host-commands.js`, `app.css` |
 | **8. Library chat** | The independent No Ruleset Plan chat and the world file in saved Plans. | `sylvia-agent` `builder/plan_tools.rs`, `builder/submit.rs`; `sylvia-app` `reusable_plans.rs` (after 5b/5c); frontend Plan chat start |
 | **9. Live check, closes #722** | One real series, one prompt, a real model, through a few turns of play; the research comparison (section 3); screenshots in both themes; measured time and cost; any fixes. "Closes #722". | — |

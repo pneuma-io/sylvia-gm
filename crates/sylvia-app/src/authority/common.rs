@@ -171,6 +171,9 @@ pub struct FinalizeConstruction<'a> {
     pub dm_model_id: &'a str,
     pub plan_artifact_text: &'a str,
     pub structured_plan: Option<&'a JsonMap>,
+    /// A No Ruleset Plan's world file (#722), read beside the Plan; its records are seeded with
+    /// the Plan's world and the party.
+    pub world: Option<&'a JsonMap>,
 }
 
 /// The work `_campaign_work(campaign_id)` registers, held while the operation runs.

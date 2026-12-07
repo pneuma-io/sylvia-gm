@@ -784,6 +784,12 @@ pub async fn finalize_campaign_construction(
     if sylvia_base::text::strip(finalize.plan_artifact_text).is_empty() {
         return Err(rejected("Campaign plan file is empty or unusable", "command_rejected"));
     }
+    if finalize.world.is_some() && finalize.structured_plan.is_none() {
+        return Err(rejected(
+            "A world file needs the structured Campaign Plan beside it",
+            "command_rejected",
+        ));
+    }
     let plan_content = match finalize.structured_plan {
         None => {
             let mut content = JsonMap::new();
@@ -816,11 +822,30 @@ pub async fn finalize_campaign_construction(
                 ));
             }
             if primary.is_none() {
-                validate_no_ruleset_plan(
-                    &Json::Object(captured.clone()),
-                    finalize.plan_artifact_text,
-                    &lock.closure_sha256,
-                )?;
+                match finalize.world {
+                    // The Plan, its readable copy and its world file, checked together (#722).
+                    Some(world) => {
+                        let files = crate::no_ruleset_workspace::NoRulesetWorkspace {
+                            plan: captured.clone(),
+                            markdown: finalize.plan_artifact_text.to_owned(),
+                            world: Some(world.clone()),
+                        };
+                        crate::no_ruleset_workspace::check_no_ruleset_workspace(&files, &lock.closure_sha256)
+                            .map_err(|error| {
+                                rejected(
+                                    &format!("No Ruleset Campaign Plan is invalid: {}", error.message()),
+                                    "invalid_campaign_plan",
+                                )
+                            })?;
+                    }
+                    None => validate_no_ruleset_plan(
+                        &Json::Object(captured.clone()),
+                        finalize.plan_artifact_text,
+                        &lock.closure_sha256,
+                    )?,
+                }
+            } else if finalize.world.is_some() {
+                return Err(rejected("A Ruleset campaign has no world file", "command_rejected"));
             }
             let mut content = JsonMap::new();
             content.insert(
@@ -914,12 +939,22 @@ pub async fn finalize_campaign_construction(
     .validated()?;
     let dm_turn_id = format!("turn-dm-{suffix}");
     // A No Ruleset party saved at the Start becomes Campaign State records at the handoff (#571).
-    let initial_records: Vec<sylvia_store::continuity::InitialRecord> =
+    // A world file's ids, checked against the party here as the Plan's are (#722).
+    let world_ids = match (finalize.world, plan_content.get("campaign_plan")) {
+        (Some(world), Some(Json::Object(plan))) => {
+            Some(sylvia_domain::no_ruleset_world::validate_world(world, plan)?)
+        }
+        _ => None,
+    };
+    let mut initial_records: Vec<sylvia_store::continuity::InitialRecord> =
         match basis.canonical_input.get(PARTY_INPUT_KEY) {
             Some(members) if lock.package_lock.entries().is_empty() => {
                 let records = party_records(members)?;
                 if let Some(Json::Object(plan)) = plan_content.get("campaign_plan") {
                     check_party_against_plan(&records, plan)?;
+                }
+                if let Some(ids) = &world_ids {
+                    crate::no_ruleset_workspace::check_party_against_world(&records, ids)?;
                 }
                 records
                     .into_iter()
@@ -935,6 +970,12 @@ pub async fn finalize_campaign_construction(
             }
             None => Vec::new(),
         };
+    // The world file's records, seeded in the same handoff as the Plan's world and the party.
+    if let (Some(world), Some(_)) = (finalize.world, &world_ids) {
+        initial_records.extend(sylvia_domain::no_ruleset_world::world_records(world).into_iter().map(
+            |(record_id, kind, payload)| sylvia_store::continuity::InitialRecord { record_id, kind, payload },
+        ));
+    }
     let (dm_provider_id, dm_model_id) = (finalize.dm_provider_id.to_owned(), finalize.dm_model_id.to_owned());
     let candidate_id = basis.package_candidate_id.clone();
     let begin_revision = basis.begin_revision;
@@ -1047,6 +1088,9 @@ pub struct InterviewBuilderLaunch<'a> {
     pub child_session_id: &'a str,
     pub trigger_message_id: Option<&'a str>,
     pub references: Option<&'a JsonMap>,
+    /// A one-prompt build (#722), `{text, research}`: only for a structured No Ruleset Draft's
+    /// Plan chat.
+    pub one_prompt: Option<&'a JsonMap>,
 }
 
 /// `AuthorityOwner.start_interview_builder_chat`: launch reusable-content work as an independent
@@ -1127,6 +1171,13 @@ pub async fn start_interview_builder_chat(
     // A structured No Ruleset Draft's Plan is made in this independent chat (#571).
     let no_ruleset_plan =
         launch.purpose == "plan" && is_structured_no_ruleset_draft(store, launch.parent_session_id).await?;
+    if launch.one_prompt.is_some() && !no_ruleset_plan {
+        return Err(rejected(
+            "A one-prompt build makes the Plan of a No Ruleset campaign Interview",
+            "command_rejected",
+        ));
+    }
+    let one_prompt = launch.one_prompt.cloned();
     store
         .call(move |store| {
             store.start_interview_builder_chat(&sylvia_store::interview_navigation::InterviewLaunch {
@@ -1142,6 +1193,7 @@ pub async fn start_interview_builder_chat(
                 child_model_id: &model,
                 references: references.as_ref(),
                 no_ruleset_plan,
+                one_prompt: one_prompt.as_ref(),
             })
         })
         .await

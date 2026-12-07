@@ -466,3 +466,108 @@ fn the_runner_offers_research_tools_only_in_a_research_chat() {
     assert!(has(&research, "web_fetch") && has(&research, "wiki_search"));
     let _ = std::fs::remove_dir_all(&workspace);
 }
+
+/// A provider with its own web search that pauses its first response, then finishes.
+struct Searching {
+    requests: Mutex<Vec<sylvia_provider::ProviderRequest>>,
+}
+
+impl sylvia_provider::Provider for Searching {
+    fn model_info(&self) -> Option<&sylvia_provider::types::ModelInfo> {
+        None
+    }
+    fn native_web_search(&self) -> bool {
+        true
+    }
+    fn generate(
+        &self,
+        _request: sylvia_provider::ProviderRequest,
+    ) -> sylvia_provider::BoxFuture<
+        '_,
+        sylvia_provider::ProviderResult<sylvia_provider::types::ProviderResponse>,
+    > {
+        unreachable!("the Builder streams")
+    }
+    fn generate_stream(&self, request: sylvia_provider::ProviderRequest) -> sylvia_provider::ChunkStream<'_> {
+        use sylvia_provider::types::{ProviderStreamChunk, PyValue};
+        let mut requests = self.requests.lock().unwrap();
+        requests.push(request);
+        let chunks = if requests.len() == 1 {
+            vec![
+                ProviderStreamChunk::content("Looking that up. "),
+                ProviderStreamChunk {
+                    anthropic_content: Some(vec![
+                        json!({"type": "text", "text": "Looking that up. "}),
+                        json!({"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {"query": "ash coast"}}),
+                    ]),
+                    ..ProviderStreamChunk::default()
+                },
+                ProviderStreamChunk {
+                    finish_reason: Some(PyValue::Text("pause_turn".into())),
+                    ..ProviderStreamChunk::default()
+                },
+            ]
+        } else {
+            vec![
+                ProviderStreamChunk::content("Found it."),
+                ProviderStreamChunk {
+                    finish_reason: Some(PyValue::Text("stop".into())),
+                    ..ProviderStreamChunk::default()
+                },
+            ]
+        };
+        Box::pin(futures_util::stream::iter(chunks.into_iter().map(Ok)))
+    }
+    fn close(&self) -> sylvia_provider::BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+}
+
+/// With a provider's own search (#722 PR 3): Sylvia's DuckDuckGo search is not offered,
+/// `web_fetch` carries the marker that switches the provider's search on, and a paused server
+/// loop is sent again ending with the paused native content.
+#[tokio::test]
+async fn a_provider_search_replaces_sylvias_and_a_pause_is_continued() {
+    use sylvia_agent::builder::mode::AgentMode;
+    use sylvia_agent::builder::runner::{AgentRunner, RunnerOptions, StreamEventKind};
+    use sylvia_provider::provider::NATIVE_WEB_SEARCH;
+    let workspace = std::env::temp_dir().join(format!("research-native-{}", std::process::id()));
+    std::fs::create_dir_all(&workspace).unwrap();
+    let provider = Arc::new(Searching { requests: Mutex::new(Vec::new()) });
+    let mut runner = AgentRunner::new(
+        AgentMode::BuilderFreeform,
+        Arc::clone(&provider) as Arc<dyn sylvia_provider::Provider>,
+        Vec::new(),
+        &workspace,
+        RunnerOptions { research: Some(Research::public()), ..RunnerOptions::default() },
+    )
+    .unwrap();
+    assert!(runner.registry().get_tool("web_search").is_none(), "the provider's search takes its place");
+    assert!(
+        runner.registry().get_tool("web_fetch").is_some()
+            && runner.registry().get_tool("wiki_search").is_some()
+    );
+    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+    runner.turn_stream("Research the Ash Coast.", &sender, None, None).await.unwrap();
+    drop(sender);
+    let mut done = false;
+    while let Some(event) = receiver.recv().await {
+        done |= event.kind == StreamEventKind::Done;
+    }
+    assert!(done);
+    let requests = provider.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2, "the paused response is continued once");
+    for request in requests.iter() {
+        let tools = request.tools.as_ref().unwrap();
+        let marked: Vec<&str> = tools
+            .iter()
+            .filter(|tool| tool.get(NATIVE_WEB_SEARCH) == Some(&Json::Bool(true)))
+            .map(|tool| tool["function"]["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(marked, ["web_fetch"]);
+    }
+    let last = requests[1].messages.last().unwrap();
+    assert_eq!(last["role"], "assistant");
+    assert_eq!(last["anthropic_content"][1]["type"], "server_tool_use");
+    let _ = std::fs::remove_dir_all(&workspace);
+}

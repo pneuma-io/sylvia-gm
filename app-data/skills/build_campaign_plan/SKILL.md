@@ -235,6 +235,13 @@ it). Use those `entities/<id>` paths for `starting_location`, `setting_reference
 companions out, keep secrets as inline `fact` records, and plan no combat, rolls or checks.
 Sylvia validates the Plan when the campaign starts and seeds those entities as Campaign State.
 
+When the player started from one prompt (the chat's launch says so), follow
+`references/one-prompt-campaigns.md`, retrieved with `load_builder_skill`: research the source,
+write the whole Plan with three acts by default, put the wider cast in `campaign-world.json` with
+`add_world_records`, check with `check_no_ruleset_plan`, then call `propose_campaign_setup`. The
+same tools work in any No Ruleset Plan chat: a large world belongs in the world file, not in the
+Plan's own `initial_state`.
+
 ## Fixed draft layout
 
 Keep these persistent workspace files:

@@ -116,6 +116,7 @@ async fn run(
                     child_session_id: &child,
                     trigger_message_id: trigger,
                     references: step["references"].as_object(),
+                    one_prompt: None,
                 },
             )
             .await?;

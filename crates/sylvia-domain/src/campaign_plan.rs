@@ -566,7 +566,11 @@ pub fn validate_campaign_plan(
             if !is_no_ruleset_plan(plan) {
                 return Err(value_error("Campaign Plan package bindings do not match the admitted closure"));
             }
-            no_ruleset_paths = validate_no_ruleset_world(plan)?;
+            // The Plan's own world, plus any its world file adds (#722): a No Ruleset caller's
+            // `setting_paths` are those extra `entities/<id>` paths, empty without a world file.
+            let mut paths = validate_no_ruleset_world(plan)?;
+            paths.extend(expected.setting_paths.iter().cloned());
+            no_ruleset_paths = paths;
             (&no_ruleset_paths, String::new())
         } else {
             let ruleset = package_binding(&bindings["ruleset"], "Ruleset binding")?;

@@ -74,6 +74,6 @@ fn text(path: &Path) -> Result<String> {
 mod tests {
     #[test]
     fn the_tracked_skills_match_the_compiled_in_texts() {
-        assert_eq!(super::check(&crate::util::root()).unwrap(), 9);
+        assert_eq!(super::check(&crate::util::root()).unwrap(), 10);
     }
 }

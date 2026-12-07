@@ -13,7 +13,7 @@
 
 use crate::claude::{
     check_still_waiting, failure_code, invalid_reason, measured_usage, model_usage, prepare_request,
-    random_uuid4, reported_window, runtime_failure, tool_search, RecordIds, PREFIX, TOOL_SEARCH,
+    random_uuid4, reported_window, runtime_failure, tool_search, RecordIds, PREFIX, TOOL_SEARCH, WEB_SEARCH,
 };
 use crate::claude_kept::{
     continuation, kept_processes, process_setting, ContinuationError, Delivery, KeptProcess, KeptState,
@@ -856,6 +856,7 @@ impl ClaudeProvider {
         std::fs::create_dir(&step_folder).map_err(|error| local(error.to_string()))?;
         let prepared = self.prepare(messages, tools, route)?;
         let searching = tool_search(&prepared.native_tools);
+        let builtins = crate::claude::builtin_tools(&prepared.native_tools);
         if searching {
             // Deferred tool list (#204): Claude Code's own tool search loads deferred tools.
             let value = OsString::from("true");
@@ -882,7 +883,7 @@ impl ClaudeProvider {
             "--safe-mode",
             "--restricted",
             "--tools",
-            if searching { TOOL_SEARCH } else { "" },
+            &builtins.join(","),
             "--disable-slash-commands",
             "--setting-sources",
             "",
@@ -926,7 +927,7 @@ impl ClaudeProvider {
         if prepared.native_tools.is_empty() {
             arguments.extend(["--mcp-config".into(), r#"{"mcpServers":{}}"#.into()]);
         } else {
-            let mut allowed: Vec<String> = if searching { vec![TOOL_SEARCH.into()] } else { Vec::new() };
+            let mut allowed: Vec<String> = builtins.iter().map(|name| (*name).to_owned()).collect();
             allowed.extend(
                 prepared.native_tools.iter().map(|tool| format!("{PREFIX}{}", text_of(&tool["name"]))),
             );
@@ -963,7 +964,7 @@ impl ClaudeProvider {
                     "controls",
                     Json::Object(object(vec![
                         ("safe_mode", Json::Bool(true)),
-                        ("builtin_tools", Json::Array(if searching { vec![text(TOOL_SEARCH)] } else { Vec::new() })),
+                        ("builtin_tools", Json::Array(builtins.iter().map(|name| text(name)).collect())),
                         ("persist_session", persist),
                         ("output_allowance", text("runtime_managed")),
                         ("tool_choice", text("runtime_managed")),
@@ -1116,6 +1117,8 @@ impl ClaudeProvider {
         // Deferred tool list (#204): a step may hold several model requests, each ToolSearch
         // call answered by Claude Code itself before the model calls a Sylvia tool or narrates.
         let searching = tool_search(&step.tools);
+        // Builder research (#722): Claude Code answers its own WebSearch calls inside the step.
+        let web = crate::claude::web_search(&step.tools);
         let mut searched_here = false;
         let mut said_here = false;
         loop {
@@ -1214,6 +1217,11 @@ impl ClaudeProvider {
                             // ones. Close it here, as a per-step process is.
                             step.keepable = false;
                             step.not_kept = Some("parallel_calls");
+                        } else if keep && web {
+                            // A research step's own searches live only in the process's
+                            // journal, so its process is not kept (#722).
+                            step.keepable = false;
+                            step.not_kept = Some("web_research");
                         } else if keep && searched_here {
                             // A ToolSearch call beside this one stays in the process's own
                             // message, which the journal does not keep (it holds the call).
@@ -1300,6 +1308,9 @@ impl ClaudeProvider {
                     if searching {
                         expected.insert(TOOL_SEARCH.into());
                     }
+                    if web {
+                        expected.insert(WEB_SEARCH.into());
+                    }
                     let names = match exposed {
                         Some(Json::Array(names)) if names.iter().all(Json::is_string) => Some(
                             names
@@ -1334,7 +1345,7 @@ impl ClaudeProvider {
                     let subtype = get(&native, "type")?.cloned();
                     let subtype = subtype.as_ref().and_then(Json::as_str).map(str::to_owned);
                     has_native_stream = true;
-                    if searching && subtype.as_deref() == Some("message_start") {
+                    if (searching || web) && subtype.as_deref() == Some("message_start") {
                         // Each model request of the step is its own native message; only the
                         // last one is the step's reply.
                         native_state = NativeContent::default();
@@ -1457,6 +1468,9 @@ impl ClaudeProvider {
                                         step.searches.push(round);
                                     }
                                     searched_here = true;
+                                } else if web && is_text(block.get("name"), WEB_SEARCH) {
+                                    // Claude Code's own web search (#722): answered inside the
+                                    // step, never a Sylvia call.
                                 } else {
                                     step.pending.push(Json::Object(block));
                                 }
@@ -1515,6 +1529,9 @@ impl ClaudeProvider {
                         .to_vec()
                     {
                         if searching && is_text(get(&block, "name")?, TOOL_SEARCH) {
+                            continue;
+                        }
+                        if web && is_text(get(&block, "name")?, WEB_SEARCH) {
                             continue;
                         }
                         if is_text(get(&block, "type")?, "tool_use") {
@@ -1900,6 +1917,11 @@ async fn await_flush(session: &Session<'_>, prompt: Option<&JsonMap>, searches: 
 impl Provider for ClaudeProvider {
     fn model_info(&self) -> Option<&ModelInfo> {
         Some(&self.model)
+    }
+
+    /// Claude Code's own `WebSearch` runs on Anthropic's servers (#722).
+    fn native_web_search(&self) -> bool {
+        true
     }
 
     fn hooks(&self) -> Option<&HookManager> {

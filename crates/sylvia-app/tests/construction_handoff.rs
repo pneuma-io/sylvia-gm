@@ -180,6 +180,7 @@ async fn run(store: &StoreHandle, step: &Json, campaigns: &Json) -> Result<Json,
                     dm_model_id: "standin/standin-narrator",
                     plan_artifact_text: &text("plan_text"),
                     structured_plan: None,
+                    world: None,
                 },
             )
             .await?;

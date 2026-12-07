@@ -148,10 +148,26 @@ pub struct BuilderTurnTools {
     pub check_campaign_plan: Option<OwnerCheck>,
     pub repair_tools: Vec<ToolSpec>,
     pub profile_tools: Vec<ToolSpec>,
+    /// A linked No Ruleset Plan chat's tools (#722): the Plan and world check, the world
+    /// file's records and the setup proposal.
+    pub no_ruleset_plan_tools: Vec<ToolSpec>,
     pub campaign_content_authority: Option<CampaignContent>,
     pub references: Option<ReferenceSource>,
     pub source_tools: Vec<ToolSpec>,
     pub library_sources: Option<Arc<dyn LibrarySources>>,
+}
+
+/// A one-prompt Plan chat's brief (#722), as its message id and text: the player message its
+/// launch wrote (`kind: "one_prompt"`), while it is the chat's only player message.
+fn one_prompt_brief(context: &SessionContext) -> Option<(String, String)> {
+    use sylvia_domain::session::SessionMessageKind;
+    let mut players = context.messages.iter().filter(|message| message.kind() == SessionMessageKind::User);
+    let brief = players.next()?;
+    let content = brief.content();
+    let marked = content.get("kind").and_then(Json::as_str)
+        == Some(sylvia_store::interview_navigation::ONE_PROMPT_MESSAGE_KIND);
+    let text = content.get("text").and_then(Json::as_str)?;
+    (marked && players.next().is_none()).then(|| (brief.message_id().to_owned(), text.to_owned()))
 }
 
 /// One canonical Builder turn's inputs (`stream_builder_turn`'s keyword arguments).
@@ -260,6 +276,9 @@ pub fn application_tools(
     if let (Some(library), None, false) = (&tools.library_sources, context.session.campaign_id(), character) {
         specs.push(library_source_tool(Arc::clone(library))?);
         specs.push(library_source_copy_tool(Arc::clone(library), workspace)?);
+    }
+    if matches!(skill.as_deref(), None | Some("BUILD CAMPAIGN PLAN")) && !character {
+        specs.extend(tools.no_ruleset_plan_tools.iter().cloned());
     }
     if let (true, false, Some(authority)) = (
         matches!(skill.as_deref(), None | Some("BUILD CAMPAIGN PLAN")),
@@ -685,10 +704,22 @@ pub async fn stream_builder_turn(
     if turn.request_title {
         prompt.push_str(title_instruction());
     }
+    // A one-prompt Plan chat's start (#722) is a player turn on the brief its launch wrote: the
+    // brief is the turn's input, not history followed by the application's start signal.
+    let brief = turn.application_start.then(|| one_prompt_brief(context)).flatten();
+    let history = match &brief {
+        Some((brief_id, _)) => {
+            let mut without = context.clone();
+            without.messages.retain(|message| message.message_id() != brief_id);
+            provider_history(&without, Some(&turn.message_id))?
+        }
+        None => provider_history(context, Some(&turn.message_id))?,
+    };
+    let application_start = turn.application_start && brief.is_none();
     let mut runner = AgentRunner::new(
         AgentMode::BuilderFreeform,
         Arc::clone(&working) as Arc<dyn Provider>,
-        provider_history(context, Some(&turn.message_id))?,
+        history,
         workspace,
         RunnerOptions {
             ruleset_name: Some("campaign".into()),
@@ -712,7 +743,7 @@ pub async fn stream_builder_turn(
         runner.set_response_ids(Box::new(move || ids()));
     }
     let mut cursor = runner.history_snapshot().len();
-    let mut next_input = turn.user_text.clone();
+    let mut next_input = brief.map_or_else(|| turn.user_text.clone(), |(_, text)| text);
     let mut tool_calls_made = Vec::new();
     let mut first_pass = true;
     loop {
@@ -722,7 +753,7 @@ pub async fn stream_builder_turn(
             control,
             &turn.message_id,
             &mut cursor,
-            turn.application_start && first_pass,
+            application_start && first_pass,
             &checkpoints,
             title.as_mut(),
             &rejection,

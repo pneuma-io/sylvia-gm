@@ -159,6 +159,9 @@ pub const REGISTRY: &[Command] = &[
     ported("renderer", "", false, true),
     ported("save_desktop_drafts", "", true, false),
     ported("save_local_report", "", false, true),
+    // One-prompt No Ruleset campaigns (#722): added after the port.
+    ported("one_prompt_build_status", "campaigns", true, false),
+    ported("adopt_proposed_characters", "campaigns", true, true),
 ];
 
 /// Methods `owner_process.run` answers itself before consulting the registry.
@@ -188,13 +191,13 @@ mod tests {
 
     #[test]
     fn table_matches_the_snapshot_registry() {
-        assert_eq!(REGISTRY.len(), 124);
+        assert_eq!(REGISTRY.len(), 126);
         let mut names: Vec<&str> = REGISTRY.iter().map(|command| command.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 124, "command names are unique");
-        assert_eq!(REGISTRY.iter().filter(|c| c.webui).count(), 99);
-        assert_eq!(REGISTRY.iter().filter(|c| c.diagnostics).count(), 115);
+        assert_eq!(names.len(), 126, "command names are unique");
+        assert_eq!(REGISTRY.iter().filter(|c| c.webui).count(), 101);
+        assert_eq!(REGISTRY.iter().filter(|c| c.diagnostics).count(), 116);
     }
 
     /// Every command is ported, so dispatch's `rust_port_pending` answer (kept for a command

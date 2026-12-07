@@ -303,8 +303,18 @@ pub fn validate_no_ruleset_campaign_plan(
     payload: &Json,
     readable_markdown: &str,
 ) -> DomainResult<ValidatedCampaignPlan> {
+    validate_no_ruleset_campaign_plan_with_world(payload, readable_markdown, &BTreeSet::new())
+}
+
+/// [`validate_no_ruleset_campaign_plan`] for a Plan with a world file beside it (#722): the
+/// Plan may also refer to the world file's records, `world_paths` (`entities/<id>`).
+pub fn validate_no_ruleset_campaign_plan_with_world(
+    payload: &Json,
+    readable_markdown: &str,
+    world_paths: &BTreeSet<String>,
+) -> DomainResult<ValidatedCampaignPlan> {
     let closure = no_ruleset_closure_sha256()?;
-    let (paths, knowledge) = (BTreeSet::new(), BTreeSet::new());
+    let (paths, knowledge) = (world_paths.clone(), BTreeSet::new());
     validate_campaign_plan(
         payload,
         readable_markdown,

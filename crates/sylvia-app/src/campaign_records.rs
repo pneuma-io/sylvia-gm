@@ -23,6 +23,16 @@ const WORLD_SECTIONS: [(&str, &str, &[&str]); 4] = [
 const PARTY_KINDS: [&str; 2] = ["player_character", "companion"];
 /// Internal attributes the panels never show.
 const HIDDEN_ATTRIBUTES: [&str; 1] = ["source_card"];
+/// The most researched records (#722) the World panel lists: those Builder gathered for a
+/// one-prompt campaign's world file, origin `researched_world`. Party records and records the
+/// Game Master wrote are never capped; the count left out is the World surface's `omitted`.
+pub const MAX_RESEARCHED_RECORDS: usize = 300;
+const RESEARCHED_WORLD: &str = "researched_world";
+
+/// `admitted_revision`, the record's latest change, or 0.
+fn changed(item: &JsonMap) -> i64 {
+    item.get("admitted_revision").filter(|value| !value.is_boolean()).and_then(Json::as_i64).unwrap_or(0)
+}
 
 fn text<'a>(item: &'a JsonMap, key: &str) -> Option<&'a str> {
     item.get(key).and_then(Json::as_str)
@@ -93,11 +103,32 @@ fn surface(id: &str, title: &str, icon: &str, order: i64, size: i64, data: Json)
 /// `record_surfaces(records)`: the Party and World panels over a campaign's current continuity
 /// records (entities and facts together, as `CampaignContinuityView::facts` holds them).
 pub fn record_surfaces(records: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
-    let entities: Vec<&JsonMap> = records
+    let mut entities: Vec<&JsonMap> = records
         .iter()
         .filter(|item| item.contains_key("entity_kind") && player_known(item))
         .filter(|item| text(item, "record_id") != Some(INVENTORY_RECORD_ID))
         .collect();
+    // A researched world can hold hundreds of records (#722): list at most
+    // MAX_RESEARCHED_RECORDS of them, the most recently changed. The rest are left out entirely,
+    // so their notes go under Notes (or under another record they name) and never reveal them.
+    let researched = |entity: &&JsonMap| {
+        text(entity, "origin") == Some(RESEARCHED_WORLD)
+            && !PARTY_KINDS.contains(&text(entity, "entity_kind").unwrap_or("").to_lowercase().as_str())
+    };
+    let mut by_change: Vec<&JsonMap> = entities.iter().copied().filter(researched).collect();
+    let omitted = by_change.len().saturating_sub(MAX_RESEARCHED_RECORDS);
+    if omitted > 0 {
+        // A world file's records share the revision they were seeded at, so ties fall back to
+        // the record id, never to the store's row order.
+        by_change.sort_by_key(|entity| {
+            (std::cmp::Reverse(changed(entity)), text(entity, "record_id").unwrap_or(""))
+        });
+        let dropped: std::collections::HashSet<&str> = by_change[MAX_RESEARCHED_RECORDS..]
+            .iter()
+            .filter_map(|entity| text(entity, "record_id"))
+            .collect();
+        entities.retain(|entity| !text(entity, "record_id").is_some_and(|id| dropped.contains(id)));
+    }
     let facts: Vec<&JsonMap> = records
         .iter()
         .filter(|item| !item.contains_key("entity_kind") && item.get("text").is_some_and(Json::is_string))
@@ -159,18 +190,18 @@ pub fn record_surfaces(records: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
                 "empty": "Your party will appear here once the Game Master records it.",
             }),
         )?,
-        surface(
-            "sylvia-world",
-            "World",
-            "\u{25ce}",
-            20,
-            420,
-            serde_json::json!({
+        surface("sylvia-world", "World", "\u{25ce}", 20, 420, {
+            let mut data = serde_json::json!({
                 "view": "world",
                 "sections": sections,
                 "empty": "People, places and items appear here as the story records them.",
-            }),
-        )?,
+            });
+            // Present only when the cap left records out, so existing panels read as before.
+            if omitted > 0 {
+                data["omitted"] = Json::from(omitted);
+            }
+            data
+        })?,
     ])
 }
 
@@ -232,6 +263,96 @@ mod tests {
         let notes: Vec<&Json> =
             section("notes")["notes"].as_array().unwrap().iter().map(|note| &note["id"]).collect();
         assert_eq!(notes, vec![&json!("rumour"), &json!("secret-ref")]);
+    }
+
+    /// A researched world past the cap (#722): the most recently changed researched records are
+    /// listed in name order, the count left out is `omitted`, the party and the GM's own
+    /// records are never capped, and a note about a left-out record doesn't reveal it.
+    #[test]
+    fn a_large_researched_world_is_capped_without_revealing_what_is_left_out() {
+        let mut records = sample();
+        for n in 0..(MAX_RESEARCHED_RECORDS + 5) {
+            records.push(item(json!({"record_id": format!("r{n:03}"), "entity_kind": "person",
+                "name": format!("Researched {:03}", (MAX_RESEARCHED_RECORDS + 5) - n), "visibility": "player_known",
+                "origin": "researched_world", "admitted_revision": n, "attributes": {}})));
+        }
+        records
+            .push(item(json!({"record_id": "rumour-r000", "category": "lore", "visibility": "player_known",
+            "text": "Researched 305 once sailed with Carmine.", "subjects": ["r000", "carmine"]})));
+        records
+            .push(item(json!({"record_id": "lone-r001", "category": "lore", "visibility": "player_known",
+            "text": "The oldest record knows a secret.", "subjects": ["r001"]})));
+        let surfaces = record_surfaces(&records).unwrap();
+        let world = &surfaces[1]["data"];
+        assert_eq!(world["omitted"], 5);
+        let people: Vec<&str> = world["sections"][0]["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|record| record["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(people.len(), MAX_RESEARCHED_RECORDS + 1, "300 researched plus Carmine");
+        for left_out in ["r000", "r001", "r002", "r003", "r004"] {
+            assert!(!people.contains(&left_out), "{left_out} is among the oldest five");
+        }
+        let names: Vec<&str> = world["sections"][0]["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|record| record["name"].as_str().unwrap())
+            .collect();
+        let mut sorted = names.clone();
+        sorted.sort_by_key(|name| name.to_lowercase());
+        assert_eq!(names, sorted, "listed in name order, not by change");
+        assert_eq!(surfaces[0]["data"]["records"].as_array().unwrap().len(), 2, "the party is never capped");
+        let carmine = world["sections"][0]["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == "carmine")
+            .unwrap();
+        assert!(carmine["notes"].as_array().unwrap().iter().any(|note| note["id"] == "rumour-r000"));
+        let loose: Vec<&str> = world["sections"][5]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|note| note["id"].as_str().unwrap())
+            .collect();
+        assert!(loose.contains(&"lone-r001"), "a note about a left-out record goes under Notes");
+        let text = serde_json::to_string(world).unwrap();
+        assert!(!text.contains("\"r000\"") && !text.contains("\"r001\""), "left-out records are not named");
+        // Under the cap nothing is omitted, and the key is absent.
+        assert!(record_surfaces(&sample()).unwrap()[1]["data"].get("omitted").is_none());
+    }
+
+    /// Records seeded together share one revision: the ones kept are chosen by record id, so the
+    /// panel is the same whatever order the store returns them in.
+    #[test]
+    fn records_with_one_revision_are_capped_by_id_not_row_order() {
+        let researched = |n: usize| {
+            item(
+                json!({"record_id": format!("w{n:03}"), "entity_kind": "place", "name": format!("Place {n:03}"),
+                "visibility": "player_known", "origin": "researched_world", "admitted_revision": 7, "attributes": {}}),
+            )
+        };
+        let total = MAX_RESEARCHED_RECORDS + 3;
+        let forward: Vec<JsonMap> = (0..total).map(researched).collect();
+        let backward: Vec<JsonMap> = (0..total).rev().map(researched).collect();
+        let kept = |records: &[JsonMap]| -> Vec<String> {
+            let surfaces = record_surfaces(records).unwrap();
+            assert_eq!(surfaces[1]["data"]["omitted"], 3);
+            surfaces[1]["data"]["sections"][1]["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|record| record["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let kept_forward = kept(&forward);
+        assert_eq!(kept_forward, kept(&backward));
+        assert_eq!(kept_forward.len(), MAX_RESEARCHED_RECORDS);
+        assert_eq!(kept_forward.first().map(String::as_str), Some("w000"));
+        assert!(!kept_forward.iter().any(|id| ["w300", "w301", "w302"].contains(&id.as_str())));
     }
 
     #[test]
