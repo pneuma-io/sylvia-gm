@@ -258,11 +258,14 @@ impl OpenAICompatProvider {
                 options,
             ));
         }
-        let mut request = responses::format_request(self.model_info.wire_model_id(), &messages, tools, stream, options)
-            .map_err(|error| match error {
-                ChatError::Provider(error) => error,
-                ChatError::Malformed(Malformed(message)) => ProviderError::new(ErrorKind::Internal, message),
-            })?;
+        let mut request =
+            responses::format_request(self.model_info.wire_model_id(), &messages, tools, stream, options)
+                .map_err(|error| match error {
+                    ChatError::Provider(error) => error,
+                    ChatError::Malformed(Malformed(message)) => {
+                        ProviderError::new(ErrorKind::Internal, message)
+                    }
+                })?;
         // Builder research (#722): OpenAI's own web search, when the request asks for it.
         if self.native_web_search() && crate::provider::wants_native_web_search(tools) {
             let web_search = serde_json::json!({"type": "web_search"});

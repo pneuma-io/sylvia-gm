@@ -7,7 +7,9 @@ use futures_util::StreamExt;
 use serde_json::json;
 use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::anthropic::{server_web_search_tool, AnthropicEnvironment, AnthropicProvider, PAUSE_TURN};
+use sylvia_provider::anthropic::{
+    server_web_search_tool, AnthropicEnvironment, AnthropicProvider, PAUSE_TURN,
+};
 use sylvia_provider::claude::{builtin_tools, prepare_request, RecordIds, TOOL_SEARCH, WEB_SEARCH};
 use sylvia_provider::http::{ScriptedReply, ScriptedTransport};
 use sylvia_provider::openai_compat::{OpenAICompatProvider, SdkEnvironment};
@@ -29,7 +31,12 @@ fn research_tools(marked: bool) -> Vec<Json> {
     vec![tool("read_file", false), tool("web_fetch", marked), tool("wiki_search", false)]
 }
 
-fn anthropic(provider_key: &str, base_url: &str, model_id: &str, transport: Arc<ScriptedTransport>) -> AnthropicProvider {
+fn anthropic(
+    provider_key: &str,
+    base_url: &str,
+    model_id: &str,
+    transport: Arc<ScriptedTransport>,
+) -> AnthropicProvider {
     let mut info = ModelInfo::new(model_id, "Model", "Anthropic", provider_key, "byok");
     info.context_window = Some(200_000);
     info.transport = "anthropic_messages".into();
@@ -69,9 +76,12 @@ fn the_marker_is_read_from_the_tools() {
 #[test]
 fn first_party_anthropic_adds_its_server_search_only_when_asked() {
     let transport = Arc::new(ScriptedTransport::new(Vec::new()));
-    let provider = anthropic("anthropic", "https://api.anthropic.com", "claude-opus-5-5", Arc::clone(&transport));
+    let provider =
+        anthropic("anthropic", "https://api.anthropic.com", "claude-opus-5-5", Arc::clone(&transport));
     assert!(provider.native_web_search());
-    let asked = provider.provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new()).unwrap();
+    let asked = provider
+        .provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new())
+        .unwrap();
     let tools = sent_tools(&asked);
     assert!(no_marker(&tools));
     // Sylvia's cache breakpoint goes on the last tool, which is now the server's.
@@ -79,14 +89,21 @@ fn first_party_anthropic_adds_its_server_search_only_when_asked() {
     server.as_object_mut().unwrap().remove("cache_control");
     assert_eq!(server, json!({"type": "web_search_20260209", "name": "web_search", "max_uses": 20}));
     assert_eq!(tools.len(), 4);
-    let plain = provider.provider_request_representation(&messages(), Some(&research_tools(false)), &JsonMap::new()).unwrap();
-    assert!(sent_tools(&plain).iter().all(|tool| tool.get("type").is_none()), "a GM or ordinary request gets no server tool");
+    let plain = provider
+        .provider_request_representation(&messages(), Some(&research_tools(false)), &JsonMap::new())
+        .unwrap();
+    assert!(
+        sent_tools(&plain).iter().all(|tool| tool.get("type").is_none()),
+        "a GM or ordinary request gets no server tool"
+    );
     assert_eq!(sent_tools(&plain).len(), 3);
 
     // A compatible endpoint has no server search: the marker is removed, nothing is added.
     let other = anthropic("custom", "http://127.0.0.1:58333/v1", "claude-opus-5-5", transport);
     assert!(!other.native_web_search());
-    let request = other.provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new()).unwrap();
+    let request = other
+        .provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new())
+        .unwrap();
     assert!(no_marker(&sent_tools(&request)));
     assert_eq!(sent_tools(&request).len(), 3);
 }
@@ -128,8 +145,10 @@ async fn server_search_blocks_stay_native_and_a_pause_is_continued() {
         json!({"type": "message_delta", "delta": {"stop_reason": "pause_turn"}, "usage": {"output_tokens": 20}}),
         json!({"type": "message_stop"}),
     ];
-    let transport = Arc::new(ScriptedTransport::new(vec![ScriptedReply::ok("text/event-stream", vec![sse(&events)])]));
-    let provider = anthropic("anthropic", "https://api.anthropic.com", "claude-opus-5-5", Arc::clone(&transport));
+    let transport =
+        Arc::new(ScriptedTransport::new(vec![ScriptedReply::ok("text/event-stream", vec![sse(&events)])]));
+    let provider =
+        anthropic("anthropic", "https://api.anthropic.com", "claude-opus-5-5", Arc::clone(&transport));
     let request = ProviderRequest {
         messages: messages(),
         tools: Some(research_tools(true)),
@@ -172,7 +191,8 @@ async fn a_pause_without_server_search_is_still_refused() {
         json!({"type": "message_delta", "delta": {"stop_reason": "pause_turn"}, "usage": {"output_tokens": 1}}),
         json!({"type": "message_stop"}),
     ];
-    let transport = Arc::new(ScriptedTransport::new(vec![ScriptedReply::ok("text/event-stream", vec![sse(&events)])]));
+    let transport =
+        Arc::new(ScriptedTransport::new(vec![ScriptedReply::ok("text/event-stream", vec![sse(&events)])]));
     let provider = anthropic("anthropic", "https://api.anthropic.com", "claude-opus-5-5", transport);
     let request = ProviderRequest {
         messages: messages(),
@@ -209,18 +229,24 @@ fn openai(base_url: &str, transport_name: &str) -> OpenAICompatProvider {
 fn openai_responses_adds_its_hosted_search_only_when_asked() {
     let provider = openai("https://api.openai.com/v1", "responses");
     assert!(provider.native_web_search());
-    let asked = provider.provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new()).unwrap();
+    let asked = provider
+        .provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new())
+        .unwrap();
     let tools = sent_tools(&asked);
     assert!(no_marker(&tools));
     assert_eq!(tools.last().unwrap(), &json!({"type": "web_search"}));
-    let plain = provider.provider_request_representation(&messages(), Some(&research_tools(false)), &JsonMap::new()).unwrap();
+    let plain = provider
+        .provider_request_representation(&messages(), Some(&research_tools(false)), &JsonMap::new())
+        .unwrap();
     assert!(!sent_tools(&plain).iter().any(|tool| tool["type"] == "web_search"));
 
     // Chat Completions and other Responses endpoints have no hosted search here.
     assert!(!openai("https://api.openai.com/v1", "chat_completions").native_web_search());
     let other = openai("https://llm.example.org/v1", "responses");
     assert!(!other.native_web_search());
-    let request = other.provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new()).unwrap();
+    let request = other
+        .provider_request_representation(&messages(), Some(&research_tools(true)), &JsonMap::new())
+        .unwrap();
     assert!(!sent_tools(&request).iter().any(|tool| tool["type"] == "web_search"));
     assert!(no_marker(&sent_tools(&request)));
 }
@@ -231,8 +257,15 @@ fn claude_code_gets_web_search_but_never_web_fetch() {
     let clock = || "2026-12-07T00:00:00.000Z".to_owned();
     let mut prepare = |tools: &[Json]| {
         let mut ids = RecordIds { uuid4: &mut uuid4, now: &clock };
-        prepare_request(&messages(), Some(tools), "claude-opus-5-5", std::path::Path::new("."), None, &mut ids)
-            .expect("prepares")
+        prepare_request(
+            &messages(),
+            Some(tools),
+            "claude-opus-5-5",
+            std::path::Path::new("."),
+            None,
+            &mut ids,
+        )
+        .expect("prepares")
     };
     let research = prepare(&research_tools(true));
     assert_eq!(builtin_tools(&research.native_tools), [WEB_SEARCH]);

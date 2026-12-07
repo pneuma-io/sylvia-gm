@@ -664,7 +664,8 @@ impl AgentRunner {
             for definition in &mut definitions {
                 if definition["function"]["name"] == "web_fetch" {
                     if let Json::Object(definition) = definition {
-                        definition.insert(sylvia_provider::provider::NATIVE_WEB_SEARCH.into(), Json::Bool(true));
+                        definition
+                            .insert(sylvia_provider::provider::NATIVE_WEB_SEARCH.into(), Json::Bool(true));
                     }
                 }
             }

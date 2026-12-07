@@ -482,7 +482,10 @@ impl sylvia_provider::Provider for Searching {
     fn generate(
         &self,
         _request: sylvia_provider::ProviderRequest,
-    ) -> sylvia_provider::BoxFuture<'_, sylvia_provider::ProviderResult<sylvia_provider::types::ProviderResponse>> {
+    ) -> sylvia_provider::BoxFuture<
+        '_,
+        sylvia_provider::ProviderResult<sylvia_provider::types::ProviderResponse>,
+    > {
         unreachable!("the Builder streams")
     }
     fn generate_stream(&self, request: sylvia_provider::ProviderRequest) -> sylvia_provider::ChunkStream<'_> {
@@ -499,12 +502,18 @@ impl sylvia_provider::Provider for Searching {
                     ]),
                     ..ProviderStreamChunk::default()
                 },
-                ProviderStreamChunk { finish_reason: Some(PyValue::Text("pause_turn".into())), ..ProviderStreamChunk::default() },
+                ProviderStreamChunk {
+                    finish_reason: Some(PyValue::Text("pause_turn".into())),
+                    ..ProviderStreamChunk::default()
+                },
             ]
         } else {
             vec![
                 ProviderStreamChunk::content("Found it."),
-                ProviderStreamChunk { finish_reason: Some(PyValue::Text("stop".into())), ..ProviderStreamChunk::default() },
+                ProviderStreamChunk {
+                    finish_reason: Some(PyValue::Text("stop".into())),
+                    ..ProviderStreamChunk::default()
+                },
             ]
         };
         Box::pin(futures_util::stream::iter(chunks.into_iter().map(Ok)))
@@ -534,7 +543,10 @@ async fn a_provider_search_replaces_sylvias_and_a_pause_is_continued() {
     )
     .unwrap();
     assert!(runner.registry().get_tool("web_search").is_none(), "the provider's search takes its place");
-    assert!(runner.registry().get_tool("web_fetch").is_some() && runner.registry().get_tool("wiki_search").is_some());
+    assert!(
+        runner.registry().get_tool("web_fetch").is_some()
+            && runner.registry().get_tool("wiki_search").is_some()
+    );
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
     runner.turn_stream("Research the Ash Coast.", &sender, None, None).await.unwrap();
     drop(sender);

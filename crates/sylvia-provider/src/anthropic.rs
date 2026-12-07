@@ -1745,8 +1745,8 @@ struct StreamRun<'a> {
 
 impl<'a> StreamRun<'a> {
     fn new(provider: &'a AnthropicProvider, request: ProviderRequest) -> Self {
-        let server_search =
-            provider.native_web_search() && crate::provider::wants_native_web_search(request.tools.as_deref());
+        let server_search = provider.native_web_search()
+            && crate::provider::wants_native_web_search(request.tools.as_deref());
         Self {
             server_search,
             provider,

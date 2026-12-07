@@ -13,8 +13,7 @@
 
 use crate::claude::{
     check_still_waiting, failure_code, invalid_reason, measured_usage, model_usage, prepare_request,
-    random_uuid4, reported_window, runtime_failure, tool_search, RecordIds, PREFIX, TOOL_SEARCH,
-    WEB_SEARCH,
+    random_uuid4, reported_window, runtime_failure, tool_search, RecordIds, PREFIX, TOOL_SEARCH, WEB_SEARCH,
 };
 use crate::claude_kept::{
     continuation, kept_processes, process_setting, ContinuationError, Delivery, KeptProcess, KeptState,
