@@ -285,3 +285,46 @@ async fn claude_code_replays_saved_thinking() {
     assert!(!replayed(&owner, 0).await[1].contains_key("anthropic_content"));
     owner.check("another model context");
 }
+
+/// #117: a connection whose model chose the Classic Game Master context gets 0.4.1's request
+/// assembly with the tool list of each round, whatever the route's default; the engineering
+/// settings still win when they name a mode or a list.
+#[test]
+fn a_classic_connection_uses_the_legacy_assembly_and_round_lists() {
+    let adapter_for = |transport: &str, gm_context: Option<&str>, env: &[(&str, &str)]| {
+        let mut model = common::model(&serde_json::json!({
+            "id": "prov/mod", "name": "mod", "provider_name": "prov", "provider_key": "anthropic",
+            "provider_mode": "byok", "transport": transport, "provider_model_id": "claude-opus-5-5",
+            "context_window": null, "max_output_tokens": 4096,
+        }));
+        model.gm_context = gm_context.map(str::to_owned);
+        ProviderSessionAdapter::new(
+            Arc::new(Recorded::new(&[])) as Arc<dyn OpeningReads>,
+            Arc::new(ModelOnly(model)),
+            "owner",
+            None,
+            120.0,
+            None,
+            None,
+            None,
+            &Environment::of(env),
+        )
+        .unwrap()
+    };
+    // The Claude API ships the ledger with native deferral.
+    let standard = adapter_for("anthropic_messages", None, &[]);
+    assert_eq!(standard.context_mode(), "ledger");
+    assert_eq!(standard.deferred_tool_list(), Some("native"));
+    let classic = adapter_for("anthropic_messages", Some("classic"), &[]);
+    assert_eq!(classic.context_mode(), "legacy");
+    assert_eq!(classic.deferred_tool_list(), None);
+    assert!(!classic.fixed_tool_list() && !classic.one_tool_list());
+    // Named engineering settings win over the connection's choice.
+    let named = adapter_for(
+        "anthropic_messages",
+        Some("classic"),
+        &[("SYLVIA_GM_CONTEXT_MODE", "ledger"), ("SYLVIA_GM_TOOL_LIST", "fixed")],
+    );
+    assert_eq!(named.context_mode(), "ledger");
+    assert!(named.fixed_tool_list() && named.one_tool_list());
+}
