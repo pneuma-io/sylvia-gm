@@ -76,7 +76,12 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
 ```
 
 - `standin` starts the stand-in model service and defines `${standin_url}`, `${standin_key}`
-  and `${standin_model}`.
+  and `${standin_model}`. It speaks Chat Completions, OpenAI Responses, Anthropic Messages and
+  Gemini `generateContent`, telling them apart by the request path, so a session picks the wire
+  with the connection's `transport`. Each request is read as a Chat Completions exchange and
+  answered by the same script (the markers below) in its own wire format
+  (`crates/sylvia-compare/src/standin_wires.rs`). The `loader-turn-*` sessions play the tool
+  loader on each of the other three (#117).
 - `save` keeps a value from a reply (a JSON pointer into the whole reply) under a name.
   `${name}` in later params is replaced by it. A string that is exactly one placeholder takes
   the saved value's own type.
