@@ -118,12 +118,16 @@ pub fn record_surfaces(records: &[JsonMap]) -> DomainResult<Vec<JsonMap>> {
     let mut by_change: Vec<&JsonMap> = entities.iter().copied().filter(researched).collect();
     let omitted = by_change.len().saturating_sub(MAX_RESEARCHED_RECORDS);
     if omitted > 0 {
-        by_change.sort_by_key(|entity| std::cmp::Reverse(changed(entity)));
-        let dropped: Vec<&str> = by_change[MAX_RESEARCHED_RECORDS..]
+        // A world file's records share the revision they were seeded at, so ties fall back to
+        // the record id, never to the store's row order.
+        by_change.sort_by_key(|entity| {
+            (std::cmp::Reverse(changed(entity)), text(entity, "record_id").unwrap_or(""))
+        });
+        let dropped: std::collections::HashSet<&str> = by_change[MAX_RESEARCHED_RECORDS..]
             .iter()
             .filter_map(|entity| text(entity, "record_id"))
             .collect();
-        entities.retain(|entity| !text(entity, "record_id").is_some_and(|id| dropped.contains(&id)));
+        entities.retain(|entity| !text(entity, "record_id").is_some_and(|id| dropped.contains(id)));
     }
     let facts: Vec<&JsonMap> = records
         .iter()
@@ -319,6 +323,36 @@ mod tests {
         assert!(!text.contains("\"r000\"") && !text.contains("\"r001\""), "left-out records are not named");
         // Under the cap nothing is omitted, and the key is absent.
         assert!(record_surfaces(&sample()).unwrap()[1]["data"].get("omitted").is_none());
+    }
+
+    /// Records seeded together share one revision: the ones kept are chosen by record id, so the
+    /// panel is the same whatever order the store returns them in.
+    #[test]
+    fn records_with_one_revision_are_capped_by_id_not_row_order() {
+        let researched = |n: usize| {
+            item(
+                json!({"record_id": format!("w{n:03}"), "entity_kind": "place", "name": format!("Place {n:03}"),
+                "visibility": "player_known", "origin": "researched_world", "admitted_revision": 7, "attributes": {}}),
+            )
+        };
+        let total = MAX_RESEARCHED_RECORDS + 3;
+        let forward: Vec<JsonMap> = (0..total).map(researched).collect();
+        let backward: Vec<JsonMap> = (0..total).rev().map(researched).collect();
+        let kept = |records: &[JsonMap]| -> Vec<String> {
+            let surfaces = record_surfaces(records).unwrap();
+            assert_eq!(surfaces[1]["data"]["omitted"], 3);
+            surfaces[1]["data"]["sections"][1]["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|record| record["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let kept_forward = kept(&forward);
+        assert_eq!(kept_forward, kept(&backward));
+        assert_eq!(kept_forward.len(), MAX_RESEARCHED_RECORDS);
+        assert_eq!(kept_forward.first().map(String::as_str), Some("w000"));
+        assert!(!kept_forward.iter().any(|id| ["w300", "w301", "w302"].contains(&id.as_str())));
     }
 
     #[test]
