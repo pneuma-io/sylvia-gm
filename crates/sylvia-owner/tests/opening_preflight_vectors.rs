@@ -476,7 +476,9 @@ fn opening_preflights_match_python() {
             &resolver,
             preflight,
             &no_facts,
-            &Environment::default(),
+            // The recorded openings are Python's per-round requests; the default since #776 is
+            // the ledger, whose planned opening (#382) these recordings do not hold.
+            &Environment::of(&[("SYLVIA_GM_CONTEXT_MODE", "legacy"), ("SYLVIA_GM_TOOL_LIST", "rounds")]),
         )
         .now_or_never()
         .expect("every recorded read is ready");
