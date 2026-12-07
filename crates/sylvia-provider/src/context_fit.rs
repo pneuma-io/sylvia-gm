@@ -111,8 +111,8 @@ pub fn larger_window_advice(model: &ModelInfo) -> &'static str {
     }
 }
 
-/// `f"{value:,}"`.
-fn grouped(value: i64) -> String {
+/// `f"{value:,}"`: the value with its thousands grouped by commas.
+pub fn grouped(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {

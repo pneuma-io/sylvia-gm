@@ -34,7 +34,7 @@ use sylvia_domain::session::{
 use sylvia_provider::admin_audit::{AdminAuditedProvider, AuditSink};
 use sylvia_provider::catalog::output_allowance;
 use sylvia_provider::config::env::Environment;
-use sylvia_provider::context_fit::{context_fitted_provider, larger_window_advice, window_source};
+use sylvia_provider::context_fit::{context_fitted_provider, grouped, larger_window_advice, window_source};
 use sylvia_provider::error::{ErrorKind, ProviderError};
 use sylvia_provider::reasoning::bind_session_reasoning;
 use sylvia_provider::Provider;
@@ -269,23 +269,6 @@ pub async fn preflight_guided_start(
         }
     }
     Ok(())
-}
-
-/// `12,345`.
-fn grouped(value: i64) -> String {
-    let digits = value.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    if value < 0 {
-        format!("-{out}")
-    } else {
-        out
-    }
 }
 
 /// The owner's reads, as the preflight takes them: lane 3's [`OwnerReads`] already answers
