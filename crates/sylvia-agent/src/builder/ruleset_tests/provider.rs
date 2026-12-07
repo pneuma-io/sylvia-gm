@@ -49,6 +49,9 @@ pub struct RulesetTestProvider {
     replies: Vec<JsonMap>,
     decision_owner: DecisionOwner,
     state: Mutex<State>,
+    /// A `stopped` step's signal (Sylvia's own scenarios): where the script ends, the provider
+    /// says so here and keeps the turn waiting, as a model still working when the player stops.
+    stop_at_end: Option<Arc<tokio::sync::Notify>>,
 }
 
 /// The plain exception a scripted reply raises out of the stream (`ScenarioScriptError`, or
@@ -71,7 +74,22 @@ impl RulesetTestProvider {
     /// `RulesetTestProvider(replies, decision_owner=decision_owner)`: the step's saved replies,
     /// copied.
     pub fn new(replies: &[JsonMap], decision_owner: DecisionOwner) -> Arc<Self> {
-        Arc::new(Self { replies: replies.to_vec(), decision_owner, state: Mutex::new(State::default()) })
+        Self::stopping(replies, decision_owner, None)
+    }
+
+    /// [`Self::new`], with a `stopped` step's signal: a request past the script's end notifies
+    /// `stop_at_end` and then waits for the turn to be stopped.
+    pub fn stopping(
+        replies: &[JsonMap],
+        decision_owner: DecisionOwner,
+        stop_at_end: Option<Arc<tokio::sync::Notify>>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            replies: replies.to_vec(),
+            decision_owner,
+            state: Mutex::new(State::default()),
+            stop_at_end,
+        })
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -175,12 +193,19 @@ impl RulesetTestProvider {
         let position = {
             let mut state = self.state();
             state.requests.push(record_request);
-            if state.position >= self.replies.len() {
-                drop(state);
-                return Err(self.fail("The game loop requested a reply after the saved script ended."));
+            if state.position < self.replies.len() {
+                state.position += 1;
+                Some(state.position)
+            } else {
+                None
             }
-            state.position += 1;
-            state.position
+        };
+        let Some(position) = position else {
+            if let Some(stop) = &self.stop_at_end {
+                stop.notify_one();
+                return std::future::pending().await;
+            }
+            return Err(self.fail("The game loop requested a reply after the saved script ended."));
         };
         let reply = &self.replies[position - 1];
         let empty = JsonMap::new();

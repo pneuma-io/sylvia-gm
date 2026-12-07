@@ -47,7 +47,8 @@ test('Plan browsing keeps selection across filters and separates exact same-titl
       assert.equal(await page.locator('[data-plan-format]').inputValue(), '');
       await page.locator('[data-plan-search]').fill('Same title');
       assert.equal(await page.locator('[data-plan-choice]').count(), 2);
-      await page.getByRole('button', { name: /Saved copy bbbbbbbbbbbb/ }).press('Enter');
+      assert.doesNotMatch(await page.locator('[data-plan-list]').innerText(), /aaaaaaaaaaaa|bbbbbbbbbbbb/);
+      await page.getByRole('button', { name: /Saved copy 2/ }).press('Enter');
       assert.equal(await page.locator('#selection').innerText(), 'copy-b');
       await page.locator('[data-plan-search]').fill('no such adventure');
       assert.match(await page.locator('[data-plan-list]').innerText(), /No matching plans/);

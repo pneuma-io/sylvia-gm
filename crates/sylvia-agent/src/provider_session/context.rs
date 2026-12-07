@@ -41,6 +41,9 @@ pub struct ProviderSessionAdapter {
     pub(crate) deferred_tool_list: Option<&'static str>,
     /// `self._fixed_tool_list`: the full catalog, opted in or implied by deferral.
     pub(crate) fixed_tool_list: bool,
+    /// Whether the loader came from the shipped default, so a session whose catalog has room
+    /// gets the whole catalog instead ([`crate::context_ledger::tools::loader_for_room`]).
+    pub(crate) loader_by_room: bool,
     /// `self._one_tool_list`: one tool list for the session.
     pub(crate) one_tool_list: bool,
     /// The owner a GM turn calls ([`ProviderSessionAdapter::with_turn_owner`]); the opening
@@ -122,7 +125,15 @@ impl ProviderSessionAdapter {
         let model = provider.model_info();
         let (transport, provider_key) =
             (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
-        let context_mode = context_mode(environment, transport, provider_key);
+        // A connection whose model chose the Classic Game Master context (#117): 0.4.1's request
+        // assembly with the tool list of each round, unless the engineering settings
+        // (`SYLVIA_GM_CONTEXT_MODE`, `SYLVIA_GM_TOOL_LIST`) name a mode or a list.
+        let classic = model.and_then(|model| model.gm_context.as_deref()) == Some("classic");
+        let context_mode = match sylvia_provider::context_mode::context_mode_setting(environment) {
+            None if classic => LEGACY_MODE.to_owned(),
+            _ => context_mode(environment, transport, provider_key),
+        };
+        let classic_list = classic && !crate::context_ledger::tool_list_named(environment);
         // `deferred` declares the fixed catalog once with Ruleset mechanics deferred: `native`
         // where the route's provider defers tools itself, else Sylvia's `loader`.
         let deferred_tool_list = crate::context_ledger::deferred_tool_list(
@@ -130,10 +141,14 @@ impl ProviderSessionAdapter {
             transport,
             provider_key,
             model.map(|model| model.wire_model_id()),
-        );
-        let fixed_tool_list =
-            crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some();
-        let one_tool_list = crate::context_ledger::stable_tool_list(environment, transport, provider_key);
+        )
+        .filter(|_| !classic_list);
+        let fixed_tool_list = !classic_list
+            && (crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some());
+        let one_tool_list =
+            !classic_list && crate::context_ledger::stable_tool_list(environment, transport, provider_key);
+        let loader_by_room = deferred_tool_list == Some(crate::context_ledger::LOADER_DEFERRAL)
+            && !crate::context_ledger::tool_list_named(environment);
         if let Some(plan_text) = &campaign_plan_text {
             if text::strip(plan_text).is_empty() || plan_text.len() > MAX_CAMPAIGN_PLAN_BYTES {
                 return Err(value_error("Provider campaign plan is empty or exceeds the usability limit"));
@@ -149,6 +164,7 @@ impl ProviderSessionAdapter {
             context_mode,
             deferred_tool_list,
             fixed_tool_list,
+            loader_by_room,
             one_tool_list,
             turn: None,
             rank: None,
@@ -277,6 +293,11 @@ impl ProviderSessionAdapter {
     /// `self._fixed_tool_list`.
     pub fn fixed_tool_list(&self) -> bool {
         self.fixed_tool_list
+    }
+
+    /// Whether a session's room may replace the shipped loader with the whole catalog.
+    pub fn loader_by_room(&self) -> bool {
+        self.loader_by_room
     }
 
     /// `self._one_tool_list`.

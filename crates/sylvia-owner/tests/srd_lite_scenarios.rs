@@ -211,6 +211,11 @@ fn in_this_shard(id: &str) -> bool {
 /// Run one scenario on the bundled SRD Lite; the runner's whole result. A scenario in another
 /// share passes without playing.
 fn play(scenario: J) -> JsonMap {
+    play_then(scenario, |_| {})
+}
+
+/// [`play`], then `saved` reads the scenario's campaign database before it is deleted.
+fn play_then(scenario: J, saved: impl FnOnce(&Path)) -> JsonMap {
     let id = scenario["id"].as_str().unwrap();
     if !in_this_shard(id) {
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
@@ -235,7 +240,14 @@ fn play(scenario: J) -> JsonMap {
     for line in trace(&scratch.0) {
         println!("{line}");
     }
+    saved(&scratch.0);
     result
+}
+
+/// The startup integrity check of the scenario's saved campaign, as the owner runs it on open.
+fn passes_startup_check(directory: &Path) {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    sylvia_store::stored::verify_stored_authority(&connection).expect("the saved campaign opens");
 }
 
 fn passed(result: &JsonMap) -> bool {
@@ -1819,5 +1831,92 @@ fn a_confirmed_combat_map_attack_commits() {
                         {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 6}]}
         ]
     }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A GM turn that opens the companion bard's Vicious Mockery window (`action-1`) at the wolf and
+/// is stopped there (`stopped`: true, or "0.4.1" for owners before #779), then `after`.
+fn stopped_mid_cast(id: &str, stopped: J, after: Vec<J>) -> J {
+    let (bard, bard_state) = rift_member(0, "neri", Some("companion"));
+    let mut steps =
+        vec![json!({"kind": "gm_turn", "message": "Neri starts a cutting verse at the wolf.", "replies": [
+        wolf(),
+        tool("start_combat_encounter_entities", json!({
+            "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+        tool("begin_srd_spell_action", json!({
+            "spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+            "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"}))
+    ], "stopped": stopped, "expect": [
+        {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},
+        {"subject": "receipt", "path": ["retry_offered"], "equals": false}]})];
+    steps.extend(after);
+    json!({
+        "id": id, "description": "A GM turn is stopped with a cast window open, then play goes on.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5},
+                  {"sides": 20, "value": 3}, {"sides": 6, "value": 4}],
+        "steps": steps
+    })
+}
+
+/// The GM's next turn settles the stopped cast (the wolf fails its save and takes 4), then ends
+/// the fight.
+fn the_cast_settles() -> J {
+    json!({"kind": "gm_turn", "message": "Neri finishes the verse.", "replies": [
+        tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+        tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
+        {"kind": "narration", "text": "The mockery lands, and the wolf slinks away."}
+    ], "expect": [
+        {"subject": "receipt", "path": ["status"], "equals": "committed"},
+        {"subject": "tool_results", "path": [0, "result", "status"], "equals": "action_committed"},
+        {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 7}]})
+}
+
+/// #779: Stop Session after the GM's turn committed a cast leaves no Retry for the stopped turn,
+/// which Stop Session completed. After Resume a stale Retry is refused and changes nothing, and
+/// the player's new message starts the resumed turn, where the GM settles the open window.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_stop_after_a_committed_cast_plays_on() {
+    let result = play_then(
+        stopped_mid_cast(
+            "stop-after-cast",
+            json!(true),
+            vec![
+                json!({"kind": "resume", "expect": [
+            {"subject": "receipt", "path": ["retry_offered"], "equals": false}]}),
+                json!({"kind": "gm_turn", "retry": true, "replies": [
+            {"kind": "narration", "text": "Neri's verse hangs in the air."}
+        ], "expect": [{"subject": "receipt", "path": ["refused"], "equals": "Interruption already has a different retry identity"},
+                      {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 11}]}),
+                the_cast_settles(),
+            ],
+        ),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #779: a campaign an older owner stopped after a committed cast still offers Retry for its
+/// completed turn, which nothing could carry on. Resume settles it, and play goes on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn resume_rescues_a_campaign_stopped_after_a_committed_cast() {
+    let mut scenario = stopped_mid_cast(
+        "resume-rescues-stop",
+        json!("0.4.1"),
+        vec![
+            json!({"kind": "resume", "expect": [
+            {"subject": "receipt", "path": ["retry_offered"], "equals": false}]}),
+            the_cast_settles(),
+        ],
+    );
+    scenario["steps"][0]["expect"][1]["equals"] = json!(true);
+    let result = play_then(scenario, passes_startup_check);
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }

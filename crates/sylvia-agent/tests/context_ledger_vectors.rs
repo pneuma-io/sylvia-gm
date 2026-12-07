@@ -190,7 +190,12 @@ fn run(
             let canonical: Vec<Tagged> = arg(1, "canonical").as_array().unwrap().iter().map(tagged).collect();
             let offered = tools(&arg(99, "tools"));
             let check = kwargs.get("check_saved_tip").and_then(Json::as_bool).unwrap_or(true);
-            let thinking = kwargs.get("thinking_enforced").and_then(Json::as_bool).unwrap_or(false);
+            // Differences row 72 (#220): Python's ledger never moved a `claude_code` journal's
+            // thinking floor, whatever it was told; Rust does when the route enforces it. The
+            // traced calls replay as Python ran them.
+            let claude_code = context.transport.as_deref() == Some("claude_code");
+            let thinking =
+                kwargs.get("thinking_enforced").and_then(Json::as_bool).unwrap_or(false) && !claude_code;
             let planned = context
                 .plan(
                     &canonical,
