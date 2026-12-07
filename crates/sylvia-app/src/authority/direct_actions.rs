@@ -265,10 +265,12 @@ fn prepare(
     policy.insert("confirmation".into(), controls.confirmation.as_str().into());
     policy.insert("response".into(), controls.response.as_str().into());
     // Confirm the same visible intent; execution keeps the independently bound full-scene route.
+    // The confirmed identity is the player's own selection, never the measured facts: the preview
+    // and the execution must bind the same parameters, and a measured fact is filled on each.
     let confirmation_parameters = if !request.preview_only && controls.confirmation == "required" && panel {
         resolve_panel_control(store, &snapshot, &request.source, &request.selection, true)?.parameters
     } else {
-        control.parameters.clone()
+        shown_parameters.clone()
     };
     let mut identity = JsonMap::new();
     identity.insert("operation_id".into(), request.operation_id.as_str().into());
@@ -421,6 +423,16 @@ pub(super) fn with_measured_facts(
     mut control: crate::action_sequences::ResolvedControl,
     campaign: &sylvia_domain::authority::CampaignState,
 ) -> Result<crate::action_sequences::ResolvedControl, Failure> {
+    control.parameters = measured_parameters(&control.tool, &control.parameters, campaign)?;
+    Ok(control)
+}
+
+/// [`with_measured_facts`] for a tool's parameters alone.
+pub(super) fn measured_parameters(
+    tool: &super::content_reads::CatalogTool,
+    parameters: &JsonMap,
+    campaign: &sylvia_domain::authority::CampaignState,
+) -> Result<JsonMap, Failure> {
     let participants: JsonMap = campaign
         .participants
         .iter()
@@ -433,17 +445,15 @@ pub(super) fn with_measured_facts(
         turn_id: String::new(),
         action_id: String::new(),
         state: campaign.state.clone(),
-        parameters: control.parameters.clone(),
+        parameters: parameters.clone(),
         participants,
         choice_resolution: None,
     };
-    match crate::action_guarantees::measure_facts(&control.tool.execute, &control.tool.input_schema, &context)
-    {
-        Ok((parameters, _)) => control.parameters = parameters,
-        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => return Err(error.into()),
-        Err(_) => {}
+    match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &context) {
+        Ok((measured, _)) => Ok(measured),
+        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => Err(error.into()),
+        Err(_) => Ok(parameters.clone()),
     }
-    Ok(control)
 }
 
 /// `_check_player_action(tool, parameters, snapshot, player_view=...)`: the package's own checks,
