@@ -1403,3 +1403,85 @@ fn witnesses_are_every_other_creature_that_sees_the_target() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The bard's dagger attack on the wolf's body `wolf_body`, its distance and sight measured from
+/// the map.
+fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], wolf_body: J, mode: &str, rolls: Vec<J>) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The bard attacks the wolf with her dagger.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I go for the wolf with my dagger.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", bard_at, "humanoid"), wolf_body])]})),
+            tool("resolve_combat_attack", json!({
+                "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+                "attack_mode": mode, "attack_ability": "dexterity", "mounted": false,
+                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                "target_is_charmer": false, "fear_source_in_sight": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The dagger flashes."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}
+        ]}]
+    }))
+}
+
+/// #736: a diagonal neighbour is within a 5-ft reach on the grid. The weapon attack checks reach
+/// with the relation node's distance: 5 ft on the grid, where the straight line (7.07 ft) refused
+/// it ("The actual weapon target is beyond range or lacks a clear path on this plane.").
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dagger_reaches_a_diagonal_neighbour() {
+    let result = bard_attacks_wolf_at(
+        "dagger-diagonal",
+        [0.0, 0.0, 0.0],
+        body("wolf-1", [5.0, 5.0, 0.0], "beast"),
+        "melee",
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #736: a circle footprint's radius bounds its space. The wolf's body is a 5-ft circle (radius
+/// 2.5 ft) centred 7.5 ft from the bard, so its space's edge is 5 ft away on the grid and the
+/// dagger reaches it. Measured from the circle's centre (10 ft on the grid) it was refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dagger_reaches_the_edge_of_a_circle_footprint() {
+    let mut wolf_body = body("wolf-1", [7.5, 0.0, 0.0], "beast");
+    wolf_body["footprint"] = json!({"kind": "circle", "radius": 2.5});
+    let result = bard_attacks_wolf_at(
+        "dagger-circle",
+        [0.0, 0.0, 0.0],
+        wolf_body,
+        "melee",
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #736 near a range limit: a dagger thrown at the wolf 12 squares away diagonally is 60 ft on the
+/// grid, exactly its long range (at Disadvantage); the straight line (84.9 ft) refused it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_thrown_dagger_reaches_its_long_range_diagonally() {
+    let result = bard_attacks_wolf_at(
+        "dagger-long-diagonal",
+        [-30.0, -30.0, 0.0],
+        body("wolf-1", [30.0, 30.0, 0.0], "beast"),
+        "thrown",
+        vec![
+            json!({"sides": 20, "value": 18}),
+            json!({"sides": 20, "value": 17}),
+            json!({"sides": 4, "value": 3}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

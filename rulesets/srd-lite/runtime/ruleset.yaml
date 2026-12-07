@@ -105079,9 +105079,7 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
   measure_srd_grid_distance:
-    description: The distance between two creatures' spaces by the SRD's grid rule (SRD 5.2.1; issue 736). A
-      diagonal square counts as 5 ft, so it is the largest per-axis gap between the two spaces, in
-      whole grid squares.
+    description: The distance between two creatures' spaces by the SRD's grid rule (SRD 5.2.1; issue 736).
     effects:
     - call: srd_information_scene_entity
       params:
@@ -105097,8 +105095,33 @@ tools:
       export_context:
         _info_scene_entity: _info_scene_entity
     - set:
+        field: _grid_bodies
+        value:
+        - _grid_first
+        - _info_scene_entity
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_f791c68f01bb49c8
+  measure_srd_body_grid_distance:
+    description: The distance between two scene bodies' spaces by the SRD's grid rule (SRD 5.2.1; issue
+      736). A diagonal square counts as 5 ft, so it is the largest per-axis gap between the two spaces, in
+      whole grid squares. A box footprint's half-extents and a circle footprint's radius bound each space.
+    effects:
+    - set:
+        field: _grid_first
+        value: bodies[0]
+    - set:
         field: _grid_second
-        value: _info_scene_entity
+        value: bodies[1]
     - set:
         field: _grid_cell
         value: lasting_state.spatial_scene.map.grid.cell_size
@@ -105116,6 +105139,12 @@ tools:
         value: _grid_first.footprint.half_extents
       condition: _grid_first.footprint.kind == 'box'
     - set:
+        field: _grid_half_first
+        value:
+        - _grid_first.footprint.radius
+        - _grid_first.footprint.radius
+      condition: _grid_first.footprint.kind == 'circle'
+    - set:
         field: _grid_half_second
         value:
         - 0
@@ -105124,6 +105153,12 @@ tools:
         field: _grid_half_second
         value: _grid_second.footprint.half_extents
       condition: _grid_second.footprint.kind == 'box'
+    - set:
+        field: _grid_half_second
+        value:
+        - _grid_second.footprint.radius
+        - _grid_second.footprint.radius
+      condition: _grid_second.footprint.kind == 'circle'
     - set:
         field: _grid_gap_0
         value: max(0, abs(_grid_first.position[0] - _grid_second.position[0]) - _grid_half_first[0] - _grid_half_second[0])
@@ -105141,8 +105176,13 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
-    - param_actor_state_d3c054b169a46c77
-    - param_target_state_cb03a83d0b3e524f
+    - name: bodies
+      type: array
+      min_items: 2
+      max_items: 2
+      items:
+        type: object
+      description: The two scene bodies, each with a position, a height and a footprint.
     - param_lasting_state_f791c68f01bb49c8
   measure_srd_action_fact_pair:
     description: One fact between two creatures on the map, measured as the package's own checks measure
@@ -105317,15 +105357,16 @@ tools:
           field: _mf_value
           value: _mf_cover == 'three_quarters'
         condition: pair_fact == 'three_quarters_cover'
-      - condition: pair_fact == 'space_distance' and (_mf_from_body.footprint.kind != 'box' or _mf_to_body.footprint.kind
-          != 'box' or _scene_same_plane != true)
+      - condition: pair_fact == 'space_distance' and ((_mf_from_body.footprint.kind != 'box' and _mf_from_body.footprint.kind
+          != 'circle') or (_mf_to_body.footprint.kind != 'box' and _mf_to_body.footprint.kind != 'circle') or
+          _scene_same_plane != true)
         on_true:
         - set:
             field: _mf_value
             value: null
         - set:
             field: _mf_reason
-            value: '''The two bodies are not boxes on the same plane; give it from the fiction.'''
+            value: '''The two bodies are not on the same plane; give it from the fiction.'''
     metadata:
       category: internal
       visible_to_player: false
@@ -111571,6 +111612,9 @@ tools:
         field: _remote_origin
         value: _info_position
     - set:
+        field: _remote_origin_body
+        value: _info_scene_entity
+    - set:
         field: _remote_plane
         value: _info_scene_entity.metadata.plane
     - set:
@@ -111651,6 +111695,19 @@ tools:
               export_context:
                 _scene_distance: _scene_distance
                 _scene_direction: _scene_direction
+            - set:
+                field: _grid_bodies
+                value:
+                - _remote_origin_body
+                - _remote_entity
+            - call: measure_srd_body_grid_distance
+              params:
+                bodies: '{_grid_bodies}'
+              export_context:
+                _grid_distance: _grid_distance
+            - set:
+                field: _scene_distance
+                value: _grid_distance
             - require:
                 condition: _remote_entity.metadata.lighting != null
                 error: Remote sight needs actual light at its subject.
@@ -120453,6 +120510,9 @@ tools:
         field: _message_origin
         value: _info_position
     - set:
+        field: _message_origin_body
+        value: _info_scene_entity
+    - set:
         field: _message_source_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -120481,6 +120541,19 @@ tools:
           end: '{_info_position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _message_origin_body
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 120 and _message_source_plane == _message_target_plane
           error: Message requires its actual 120-foot same-plane range.
@@ -121149,6 +121222,9 @@ tools:
         field: _thought_origin
         value: _info_position
     - set:
+        field: _thought_origin_body
+        value: _info_scene_entity
+    - set:
         field: _thought_plane
         value: _info_scene_entity.metadata.plane
     - condition: mode == 'sense'
@@ -121175,6 +121251,19 @@ tools:
                 end: '{_thought_candidate.position}'
               export_context:
                 _scene_distance: _scene_distance
+            - set:
+                field: _grid_bodies
+                value:
+                - _thought_origin_body
+                - _thought_candidate
+            - call: measure_srd_body_grid_distance
+              params:
+                bodies: '{_grid_bodies}'
+              export_context:
+                _grid_distance: _grid_distance
+            - set:
+                field: _scene_distance
+                value: _grid_distance
             - condition: _scene_distance <= 30
               on_true:
               - call: check_srd_detect_thoughts_eligible
@@ -151374,6 +151463,9 @@ tools:
         field: _hound_caster_origin
         value: _info_position
     - set:
+        field: _hound_caster_origin_body
+        value: _info_scene_entity
+    - set:
         field: _hound_caster_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -151385,6 +151477,9 @@ tools:
     - set:
         field: _hound_anchor_origin
         value: _info_position
+    - set:
+        field: _hound_anchor_origin_body
+        value: _info_scene_entity
     - require:
         condition: _hound_caster_plane == _info_scene_entity.metadata.plane
         error: Cross-plane Hound separation is not yet supported.
@@ -151395,6 +151490,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _hound_caster_origin_body
+        - _hound_anchor_origin_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - call: remove_srd_spell_force
       params:
         force_id: '{force_id}'
@@ -151500,6 +151608,19 @@ tools:
         end: '{_lit_target_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _info_scene_entity
+        - _illumination_target_entity
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - condition: _illumination_point_plane == 'ethereal' and observer_state.travel_ethereal != null and
         observer_state.travel_ethereal.spell == 'etherealness' and observer_state.travel_ethereal.return_plane
         == _illumination_target_plane and _scene_distance <= 60
@@ -175717,6 +175838,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _awaken_caster_scene
+        - _awaken_subject_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 5
         error: The actual subject is beyond touch reach.
@@ -210421,6 +210555,19 @@ tools:
         export_context:
           _scene_distance: _scene_distance
       - set:
+          field: _grid_bodies
+          value:
+          - _bond_caster_scene
+          - _bond_target_scene
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
+      - set:
           field: _ward_source_active
           value: caster_state.hp > 0 and _bond_caster_scene.metadata.plane == _bond_target_scene.metadata.plane
             and _scene_distance <= 60
@@ -210963,6 +211110,19 @@ tools:
           end: '{_ward_bond_target.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _ward_origin
+          - _ward_bond_target
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 5
           error: The actual Warding Bond target is outside touch.
@@ -213883,6 +214043,9 @@ tools:
         field: _animated_renew_caster_origin
         value: _info_position
     - set:
+        field: _animated_renew_caster_origin_body
+        value: _info_scene_entity
+    - set:
         field: _animated_renew_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -213894,6 +214057,9 @@ tools:
     - set:
         field: _animated_renew_origin
         value: _info_position
+    - set:
+        field: _animated_renew_origin_body
+        value: _info_scene_entity
     - require:
         condition: _animated_renew_plane != null and _info_scene_entity.metadata.plane == _animated_renew_plane
         error: Reassert control only within the same actual plane.
@@ -213904,6 +214070,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _animated_renew_caster_origin_body
+        - _animated_renew_origin_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: Reassert control only within Animate Dead's range.
@@ -214968,6 +215147,9 @@ tools:
         field: _animated_renew_caster_origin
         value: _info_position
     - set:
+        field: _animated_renew_caster_origin_body
+        value: _info_scene_entity
+    - set:
         field: _animated_renew_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -214979,6 +215161,9 @@ tools:
     - set:
         field: _animated_renew_origin
         value: _info_position
+    - set:
+        field: _animated_renew_origin_body
+        value: _info_scene_entity
     - require:
         condition: _animated_renew_plane != null and _info_scene_entity.metadata.plane == _animated_renew_plane
         error: Reassert control only within the same actual plane.
@@ -214989,6 +215174,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _animated_renew_caster_origin_body
+        - _animated_renew_origin_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: Reassert control only within Animate Dead's range.
@@ -224548,6 +224746,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
     - set:
+        field: _grid_bodies
+        value:
+        - _jar_end_origin
+        - _jar_end_body_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
+    - set:
         field: _jar_return_eligible
         value: _scene_distance <= 100 and _jar_end_origin.metadata.plane == _jar_end_body_scene.metadata.plane
     - call: read_srd_magic_jar_original_body
@@ -224985,6 +225196,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
     - set:
+        field: _grid_bodies
+        value:
+        - _jar_container
+        - _jar_host_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
+    - set:
         field: _jar_host_dies
         value: caster_state.is_alive != true or _scene_distance > 100 or _jar_container.metadata.plane
           != _jar_host_scene.metadata.plane
@@ -225041,6 +225265,19 @@ tools:
         end: '{_jar_container.position}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _jar_dead_host_scene
+        - _jar_container
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - set:
         field: _jar_container_reachable
         value: _scene_distance <= 100 and _jar_dead_host_scene.metadata.plane == _jar_container.metadata.plane
@@ -227687,6 +227924,19 @@ tools:
           end: '{_info_scene_entity.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _force_scene
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - call: retire_srd_mage_hand
         params:
           caster_state: '{_caster_state_id}'
@@ -251780,6 +252030,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _sim_caster_scene
+        - _sim_original_scene
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 10
         error: The original must remain within ten feet while casting.
@@ -251832,6 +252095,19 @@ tools:
         export_context:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
+      - set:
+          field: _grid_bodies
+          value:
+          - _sim_caster_scene
+          - _sim_pile_scene
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 5
           error: Finish by touching the real ice/snow pile.
@@ -252001,6 +252277,9 @@ tools:
         field: _lifetime_dispel_point
         value: _info_position
     - set:
+        field: _lifetime_dispel_point_body
+        value: _info_scene_entity
+    - set:
         field: _lifetime_dispel_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -252012,6 +252291,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -252021,6 +252303,19 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _lifetime_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252308,6 +252603,9 @@ tools:
     - set:
         field: _lifetime_dispel_point
         value: _info_position
+    - set:
+        field: _lifetime_dispel_point_body
+        value: _info_scene_entity
     - call: srd_information_scene_entity
       params:
         subject: '{_caster_state_id}'
@@ -252317,6 +252615,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -252326,6 +252627,19 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _lifetime_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -252897,6 +253211,9 @@ tools:
     - set:
         field: _lifetime_dispel_point
         value: _info_position
+    - set:
+        field: _lifetime_dispel_point_body
+        value: _info_scene_entity
     - call: srd_information_scene_entity
       params:
         subject: '{_caster_state_id}'
@@ -252906,6 +253223,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _lifetime_dispel_plane
         error: The selected spell effect is on another plane.
@@ -252915,6 +253235,19 @@ tools:
         end: '{_lifetime_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _lifetime_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -254084,6 +254417,9 @@ tools:
           field: _blink_dispel_point
           value: _info_position
       - set:
+          field: _blink_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _blink_dispel_plane
           value: _info_scene_entity.metadata.plane
       - call: srd_information_scene_entity
@@ -254095,6 +254431,9 @@ tools:
       - set:
           field: _adoption_caster_position
           value: _info_position
+      - set:
+          field: _adoption_caster_position_body
+          value: _info_scene_entity
       - require:
           condition: _info_scene_entity.metadata.plane == _blink_dispel_plane
           error: The selected spell effect is on another plane.
@@ -254104,6 +254443,19 @@ tools:
           end: '{_blink_dispel_point}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _adoption_caster_position_body
+          - _blink_dispel_point_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The selected spell effect is beyond Dispel range.
@@ -254279,6 +254631,9 @@ tools:
         field: _contingency_dispel_point
         value: _info_position
     - set:
+        field: _contingency_dispel_point_body
+        value: _info_scene_entity
+    - set:
         field: _contingency_dispel_plane
         value: _info_scene_entity.metadata.plane
     - call: srd_information_scene_entity
@@ -254290,6 +254645,9 @@ tools:
     - set:
         field: _adoption_caster_position
         value: _info_position
+    - set:
+        field: _adoption_caster_position_body
+        value: _info_scene_entity
     - require:
         condition: _info_scene_entity.metadata.plane == _contingency_dispel_plane
         error: The selected spell effect is on another plane.
@@ -254299,6 +254657,19 @@ tools:
         end: '{_contingency_dispel_point}'
       export_context:
         _scene_distance: _scene_distance
+    - set:
+        field: _grid_bodies
+        value:
+        - _adoption_caster_position_body
+        - _contingency_dispel_point_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 120
         error: The selected spell effect is beyond Dispel range.
@@ -263962,6 +264333,9 @@ tools:
           field: _tp_dispel_point
           value: _info_position
       - set:
+          field: _tp_dispel_point_body
+          value: _info_scene_entity
+      - set:
           field: _tp_dispel_plane
           value: _info_scene_entity.metadata.plane
       - call: srd_information_scene_entity
@@ -263976,12 +264350,28 @@ tools:
       - set:
           field: _tp_dispel_caster
           value: _info_position
+      - set:
+          field: _tp_dispel_caster_body
+          value: _info_scene_entity
       - call: measure_srd_information_distance
         params:
           start: '{_tp_dispel_caster}'
           end: '{_tp_dispel_point}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _tp_dispel_caster_body
+          - _tp_dispel_point_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The actual Source is beyond Dispel range.
@@ -264872,6 +265262,19 @@ tools:
           _scene_distance: _scene_distance
           _scene_direction: _scene_direction
       - set:
+          field: _grid_bodies
+          value:
+          - _sim_channel_caster
+          - _sim_channel_original
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
+      - set:
           field: caster_state.extended_casting.simulacrum_proximity_broken
           value: true
         condition: _scene_distance > 10 or _sim_channel_caster.metadata.plane != _sim_channel_original.metadata.plane
@@ -264955,6 +265358,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _sim_repair_caster
+        - _sim_repair_body
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - set:
         field: _sim_repair_near
         value: _scene_distance <= 5 and _sim_repair_caster.metadata.plane == _sim_repair_body.metadata.plane
@@ -265114,6 +265530,19 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - set:
+        field: _grid_bodies
+        value:
+        - _sim_dispel_caster
+        - _sim_dispel_target
+    - call: measure_srd_body_grid_distance
+      params:
+        bodies: '{_grid_bodies}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - require:
         condition: _scene_distance <= 120 and _sim_dispel_caster.metadata.plane != null and _sim_dispel_caster.metadata.plane
           == _sim_dispel_target.metadata.plane
@@ -313595,6 +314024,9 @@ tools:
           field: _srd65_dispel_origin
           value: _info_position
       - set:
+          field: _srd65_dispel_origin_body
+          value: _info_scene_entity
+      - set:
           field: _srd65_dispel_plane
           value: _info_scene_entity.metadata.plane
       - require:
@@ -313615,6 +314047,19 @@ tools:
           end: '{_info_position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _srd65_dispel_origin_body
+          - _info_scene_entity
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 120
           error: The actual Dispel target is outside 120 feet.
@@ -320896,6 +321341,19 @@ tools:
           end: '{_bond_target_scene.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _bond_caster_scene
+          - _bond_target_scene
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - set:
           field: _ward_source_active
           value: caster_state.hp > 0 and _bond_caster_scene.metadata.plane == _bond_target_scene.metadata.plane
@@ -349964,6 +350422,19 @@ tools:
           end: '{_hand_incoming_force.position}'
         export_context:
           _scene_distance: _scene_distance
+      - set:
+          field: _grid_bodies
+          value:
+          - _info_scene_entity
+          - _hand_incoming_force
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_grid_bodies}'
+        export_context:
+          _grid_distance: _grid_distance
+      - set:
+          field: _scene_distance
+          value: _grid_distance
       - require:
           condition: _scene_distance <= 30 and _object_now < _utility_record.expires_tick
           error: Place this live hand within its native thirty-foot caster range.
