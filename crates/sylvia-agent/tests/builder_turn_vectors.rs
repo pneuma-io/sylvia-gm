@@ -262,9 +262,69 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
     Arc::new(|_: &str, _: &str, _: Option<&str>| Ok(JsonMap::new()))
 }
 
+/// Differences row 74 (#117): the Ruleset skill's scenario paragraph says scenarios run on the
+/// Classic Game Master context and don't exercise the tool loader. Python's recorded skill text
+/// gets that sentence, and its hash the new text's hash, wherever they appear.
+fn with_row_74_skill_note(vectors: &mut Json) {
+    const OLD: &str = concat!(
+        "storage; they do not call an external model or evaluate prose quality. Use request expectations to\n",
+        "check when narration is withheld or control returns to the player.\n",
+    );
+    const NEW: &str = concat!(
+        "storage; they do not call an external model or evaluate prose quality. Scripted replies call tools\n",
+        "directly, so scenarios run on the Classic Game Master context, where every offered tool can be\n",
+        "called at once; they do not exercise the tool loader that live play may use. Use request\n",
+        "expectations to check when narration is withheld or control returns to the player.\n",
+    );
+    fn hashes(value: &Json, found: &mut Vec<(String, String)>) {
+        match value {
+            Json::Object(map) => {
+                if let (Some(Json::String(text)), Some(Json::String(hash))) =
+                    (map.get("instructions"), map.get("sha256"))
+                {
+                    if text.contains(OLD) && *hash == sylvia_base::hash::sha256_hex(text.as_bytes()) {
+                        let new = sylvia_base::hash::sha256_hex(text.replace(OLD, NEW).as_bytes());
+                        found.push((hash.clone(), new));
+                    }
+                }
+                map.values().for_each(|item| hashes(item, found));
+            }
+            Json::Array(items) => items.iter().for_each(|item| hashes(item, found)),
+            _ => {}
+        }
+    }
+    fn rewrite(value: &mut Json, hashes: &[(String, String)]) {
+        match value {
+            Json::String(text) => {
+                // The text itself, and as it reads inside a tool result's JSON text.
+                for (old, new) in
+                    [(OLD.to_owned(), NEW.to_owned()), (OLD.replace('\n', "\\n"), NEW.replace('\n', "\\n"))]
+                {
+                    if text.contains(old.as_str()) {
+                        *text = text.replace(old.as_str(), &new);
+                    }
+                }
+                for (old, new) in hashes {
+                    if text.contains(old.as_str()) {
+                        *text = text.replace(old.as_str(), new);
+                    }
+                }
+            }
+            Json::Object(map) => map.values_mut().for_each(|item| rewrite(item, hashes)),
+            Json::Array(items) => items.iter_mut().for_each(|item| rewrite(item, hashes)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    hashes(vectors, &mut found);
+    assert!(!found.is_empty(), "Python's recorded Ruleset skill read");
+    rewrite(vectors, &found);
+}
+
 #[test]
 fn builder_turn_matches_python() {
-    let vectors = vectors();
+    let mut vectors = vectors();
+    with_row_74_skill_note(&mut vectors);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let profile_names: Vec<String> = vectors["profile_tool_names"]
         .as_array()

@@ -35,7 +35,7 @@ pub use crate::provider_session::tagged::{
 };
 pub use sylvia_provider::context_mode::{
     context_mode, context_mode_setting, gm_route, ANTHROPIC_API_ROUTE, CONTINUE_LABEL, CONTINUE_RECORD_TEXT,
-    DEFAULT_CONTEXT_MODE, DEFAULT_CONTEXT_MODE_BY_TRANSPORT, LEDGER_MODE, LEGACY_MODE, MODE_ENV,
+    DEFAULT_CONTEXT_MODE, LEDGER_MODE, LEGACY_MODE, MODE_ENV,
 };
 
 /// `JOURNAL_KIND`: the session evidence the journal is saved as.
@@ -140,14 +140,11 @@ pub const TOOL_CHANGE_LABEL: &str = "SYLVIA_GM_TOOL_ADDITION";
 pub const TOOL_CHANGE_BLOCKS: [&str; 2] = ["tool_addition", "tool_removal"];
 const TOOL_LISTS: [&str; 4] = [STABLE_TOOL_LIST, ROUND_TOOL_LISTS, FIXED_TOOL_LIST, DEFERRED_TOOL_LIST];
 
-/// `DEFAULT_TOOL_LIST`: a route ships with per-round lists unless it is named below.
-pub const DEFAULT_TOOL_LIST: &str = ROUND_TOOL_LISTS;
-/// `DEFAULT_TOOL_LIST_BY_TRANSPORT`: the routes moved to one list, by route name.
-pub const DEFAULT_TOOL_LIST_BY_TRANSPORT: [(&str, &str); 3] = [
-    ("claude_code", DEFERRED_TOOL_LIST),
-    ("codex_app_server", DEFERRED_TOOL_LIST),
-    (ANTHROPIC_API_ROUTE, DEFERRED_TOOL_LIST),
-];
+/// `DEFAULT_TOOL_LIST`: every route ships with one list for the session, the catalog declared
+/// once with Ruleset mechanics deferred (#117, differences row 74; Python shipped it on Claude
+/// Code, the ChatGPT subscription and the Claude API, and per-round lists elsewhere). Where
+/// Sylvia's loader would serve it, [`loader_for_room`] may send the whole catalog instead.
+pub const DEFAULT_TOOL_LIST: &str = DEFERRED_TOOL_LIST;
 
 /// `NATIVE_DEFERRED_ROUTES`: routes whose provider takes deferred tools itself, and whether a
 /// wire model does. The Claude API defers on models with `tool_changes` (`_claude_api_defers`).
@@ -169,21 +166,14 @@ fn tool_list_value(environment: &Environment) -> String {
 }
 
 /// `tool_list_setting(environ, transport=..., provider_key=...)`: `SYLVIA_GM_TOOL_LIST` when it
-/// names a list, else the route's shipped default.
+/// names a list, else [`DEFAULT_TOOL_LIST`]. The route no longer chooses (differences row 74).
 pub fn tool_list_setting(
     environment: &Environment,
-    transport: Option<&str>,
-    provider_key: Option<&str>,
+    _transport: Option<&str>,
+    _provider_key: Option<&str>,
 ) -> &'static str {
     let setting = tool_list_value(environment);
-    if let Some(named) = TOOL_LISTS.iter().find(|name| **name == setting) {
-        return named;
-    }
-    let route = gm_route(transport, provider_key);
-    DEFAULT_TOOL_LIST_BY_TRANSPORT
-        .iter()
-        .find(|(name, _)| *name == route)
-        .map_or(DEFAULT_TOOL_LIST, |(_, list)| list)
+    TOOL_LISTS.iter().find(|name| **name == setting).copied().unwrap_or(DEFAULT_TOOL_LIST)
 }
 
 /// `stable_tool_list(environ, transport=..., provider_key=...)`: whether ledger mode sends one
@@ -206,6 +196,20 @@ pub fn tool_list_named(environment: &Environment) -> bool {
     TOOL_LISTS.contains(&tool_list_value(environment).as_str())
 }
 
+/// `environment` with the Classic Game Master context (0.4.1's `legacy` assembly with the tool
+/// list of each round) wherever it names no mode or no list: for scripted Game Master replies,
+/// which call any offered tool directly (differences row 74).
+pub fn with_classic_defaults(environment: Environment) -> Environment {
+    let mut defaults = Vec::new();
+    if context_mode_setting(&environment).is_none() {
+        defaults.push((MODE_ENV, LEGACY_MODE));
+    }
+    if !tool_list_named(&environment) {
+        defaults.push((TOOL_LIST_ENV, ROUND_TOOL_LISTS));
+    }
+    environment.with(&defaults)
+}
+
 /// `fixed_tool_list(environ)`: the full, state-independent catalog is opt-in; route defaults
 /// stay unchanged.
 pub fn fixed_tool_list(environment: &Environment) -> bool {
@@ -213,8 +217,9 @@ pub fn fixed_tool_list(environment: &Environment) -> bool {
 }
 
 /// `deferred_tool_list(environ, transport=..., provider_key=..., model_id=...)`: how this route
-/// defers tools (`native`, `provider` or `loader`), or `None` without `deferred` and on a
-/// registered route whose model cannot defer there.
+/// defers tools (`native`, `provider` or `loader`), or `None` without `deferred`. A registered
+/// route whose model cannot defer there uses the loader (differences row 74; Python gave that
+/// model the `stable` list, without a fixed catalog).
 pub fn deferred_tool_list(
     environment: &Environment,
     transport: Option<&str>,
@@ -225,15 +230,16 @@ pub fn deferred_tool_list(
         return None;
     }
     let route = gm_route(transport, provider_key);
-    for (kind, supports) in [
+    let own = [
         (PROVIDER_DEFERRAL, provider_deferred_route(&route)),
         (NATIVE_DEFERRAL, native_deferred_route(&route)),
-    ] {
-        if let Some(supports) = supports {
-            return supports(model_id.unwrap_or("")).then_some(kind);
-        }
+    ]
+    .into_iter()
+    .find_map(|(kind, supports)| Some((kind, supports?)));
+    match own {
+        Some((kind, supports)) if supports(model_id.unwrap_or("")) => Some(kind),
+        _ => Some(LOADER_DEFERRAL),
     }
-    Some(LOADER_DEFERRAL)
 }
 
 // ── seal and contract ──────────────────────────────────────────────────────────────────────

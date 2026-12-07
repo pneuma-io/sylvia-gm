@@ -41,6 +41,9 @@ pub struct ProviderSessionAdapter {
     pub(crate) deferred_tool_list: Option<&'static str>,
     /// `self._fixed_tool_list`: the full catalog, opted in or implied by deferral.
     pub(crate) fixed_tool_list: bool,
+    /// Whether the loader came from the shipped default, so a session whose catalog has room
+    /// gets the whole catalog instead ([`crate::context_ledger::tools::loader_for_room`]).
+    pub(crate) loader_by_room: bool,
     /// `self._one_tool_list`: one tool list for the session.
     pub(crate) one_tool_list: bool,
     /// The owner a GM turn calls ([`ProviderSessionAdapter::with_turn_owner`]); the opening
@@ -144,6 +147,8 @@ impl ProviderSessionAdapter {
             && (crate::context_ledger::fixed_tool_list(environment) || deferred_tool_list.is_some());
         let one_tool_list =
             !classic_list && crate::context_ledger::stable_tool_list(environment, transport, provider_key);
+        let loader_by_room = deferred_tool_list == Some(crate::context_ledger::LOADER_DEFERRAL)
+            && !crate::context_ledger::tool_list_named(environment);
         if let Some(plan_text) = &campaign_plan_text {
             if text::strip(plan_text).is_empty() || plan_text.len() > MAX_CAMPAIGN_PLAN_BYTES {
                 return Err(value_error("Provider campaign plan is empty or exceeds the usability limit"));
@@ -159,6 +164,7 @@ impl ProviderSessionAdapter {
             context_mode,
             deferred_tool_list,
             fixed_tool_list,
+            loader_by_room,
             one_tool_list,
             turn: None,
             rank: None,
@@ -287,6 +293,11 @@ impl ProviderSessionAdapter {
     /// `self._fixed_tool_list`.
     pub fn fixed_tool_list(&self) -> bool {
         self.fixed_tool_list
+    }
+
+    /// Whether a session's room may replace the shipped loader with the whole catalog.
+    pub fn loader_by_room(&self) -> bool {
+        self.loader_by_room
     }
 
     /// `self._one_tool_list`.

@@ -328,3 +328,79 @@ fn a_classic_connection_uses_the_legacy_assembly_and_round_lists() {
     assert_eq!(named.context_mode(), "ledger");
     assert!(named.fixed_tool_list() && named.one_tool_list());
 }
+
+/// #117 (differences row 74): every route ships the context ledger and one tool list. A route
+/// whose provider defers tools itself does so; any other, or a model there that cannot, gets
+/// Sylvia's loader, which a session with room replaces with the whole catalog. A list the
+/// engineering setting names is used as named.
+#[test]
+fn every_route_ships_the_ledger_and_one_list() {
+    let adapter_for = |transport: &str, provider_key: &str, model_id: &str, env: &[(&str, &str)]| {
+        let model = common::model(&serde_json::json!({
+            "id": "prov/mod", "name": "mod", "provider_name": "prov", "provider_key": provider_key,
+            "provider_mode": "byok", "transport": transport, "provider_model_id": model_id,
+            "context_window": 200000, "max_output_tokens": 4096,
+        }));
+        ProviderSessionAdapter::new(
+            Arc::new(Recorded::new(&[])) as Arc<dyn OpeningReads>,
+            Arc::new(ModelOnly(model)),
+            "owner",
+            None,
+            120.0,
+            None,
+            None,
+            None,
+            &Environment::of(env),
+        )
+        .unwrap()
+    };
+    for (transport, provider_key, model_id, deferral, by_room) in [
+        ("chat_completions", "openai", "gpt-6", "loader", true),
+        ("responses", "custom", "hosted/model-a", "loader", true),
+        ("gemini", "google", "gemini-3-pro", "loader", true),
+        ("anthropic_messages", "openrouter", "anthropic/claude-opus-5-5", "loader", true),
+        ("anthropic_messages", "anthropic", "claude-opus-5-5", "native", false),
+        ("anthropic_messages", "anthropic", "claude-2.1", "loader", true),
+        ("claude_code", "claude_code", "claude-opus-5-5", "provider", false),
+        ("codex_app_server", "chatgpt", "gpt-6.2-sol", "loader", true),
+    ] {
+        let adapter = adapter_for(transport, provider_key, model_id, &[]);
+        let name = format!("{transport} {provider_key} {model_id}");
+        assert_eq!(adapter.context_mode(), "ledger", "{name}");
+        assert_eq!(adapter.deferred_tool_list(), Some(deferral), "{name}");
+        assert_eq!(adapter.loader_by_room(), by_room, "{name}");
+        assert!(adapter.fixed_tool_list() && adapter.one_tool_list(), "{name}");
+    }
+    // Named settings: the loader asked for is kept whatever the room; rounds and the legacy
+    // assembly come back.
+    let named = adapter_for("responses", "custom", "hosted/model-a", &[("SYLVIA_GM_TOOL_LIST", "deferred")]);
+    assert_eq!((named.deferred_tool_list(), named.loader_by_room()), (Some("loader"), false));
+    let rounds = adapter_for(
+        "responses",
+        "custom",
+        "hosted/model-a",
+        &[("SYLVIA_GM_CONTEXT_MODE", "legacy"), ("SYLVIA_GM_TOOL_LIST", "rounds")],
+    );
+    assert_eq!(rounds.context_mode(), "legacy");
+    assert_eq!(rounds.deferred_tool_list(), None);
+    assert!(!rounds.fixed_tool_list() && !rounds.one_tool_list() && !rounds.loader_by_room());
+}
+
+/// Ruleset scenarios' scripted replies run on the Classic Game Master context unless the
+/// environment names a mode or a list (differences row 74).
+#[test]
+fn classic_defaults_fill_only_what_is_not_named() {
+    use sylvia_agent::context_ledger::{
+        context_mode, deferred_tool_list, fixed_tool_list, tool_list_setting, with_classic_defaults,
+    };
+    let unnamed = with_classic_defaults(Environment::of(&[("SYLVIA_GM_TOOL_LIST", "something else")]));
+    assert_eq!(context_mode(&unnamed, None, None), "legacy");
+    assert_eq!(tool_list_setting(&unnamed, None, None), "rounds");
+    assert_eq!(deferred_tool_list(&unnamed, None, None, None), None);
+    let named = with_classic_defaults(Environment::of(&[
+        ("SYLVIA_GM_CONTEXT_MODE", "ledger"),
+        ("SYLVIA_GM_TOOL_LIST", "fixed"),
+    ]));
+    assert_eq!(context_mode(&named, None, None), "ledger");
+    assert!(fixed_tool_list(&named));
+}

@@ -347,6 +347,34 @@ pub fn lock_record(value: &J) -> PackageLockRecord {
     }
 }
 
+/// The environment a traced Python case ran with, the Game Master context included (differences
+/// row 74, #117). Python chose the context mode and tool list by route when the environment named
+/// none: the ledger and the `deferred` list on Claude Code, the ChatGPT subscription and the Claude
+/// API, and the `legacy` assembly with the tool list of each round elsewhere. 0.4.2 ships the
+/// ledger and `deferred` everywhere, so a variable the case left unset is named here as Python's
+/// default for the model's route gave it; one the case named is kept.
+pub fn traced_environment(
+    pairs: Vec<(String, Option<String>)>,
+    model: Option<&ModelInfo>,
+) -> sylvia_provider::config::env::Environment {
+    let (transport, provider_key) =
+        (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
+    let route = sylvia_provider::context_mode::gm_route(transport, provider_key);
+    let shipped_ledger =
+        ["claude_code", "codex_app_server", sylvia_provider::context_mode::ANTHROPIC_API_ROUTE]
+            .contains(&route.as_str());
+    let defaults = if shipped_ledger { ["ledger", "deferred"] } else { ["legacy", "rounds"] };
+    let mut pairs = pairs;
+    for (variable, value) in ["SYLVIA_GM_CONTEXT_MODE", "SYLVIA_GM_TOOL_LIST"].into_iter().zip(defaults) {
+        match pairs.iter_mut().find(|(key, _)| key == variable) {
+            Some((_, slot @ None)) => *slot = Some(value.to_owned()),
+            Some(_) => {}
+            None => pairs.push((variable.to_owned(), Some(value.to_owned()))),
+        }
+    }
+    sylvia_provider::config::env::Environment::from_vars(pairs, cfg!(windows))
+}
+
 pub fn model(value: &J) -> ModelInfo {
     let get = |key: &str| value[key].as_str().unwrap();
     let mut model = ModelInfo::new(
