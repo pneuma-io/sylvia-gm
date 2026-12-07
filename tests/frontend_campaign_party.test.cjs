@@ -575,6 +575,27 @@ test('a No Ruleset Draft header says No rules and No campaign setting, not Not s
     'the answers of another Draft do not count');
 });
 
+test('the No Ruleset Plan step offers the Plan made in Builder once this Draft launched a Plan chat (#571)', () => {
+  const saved = new Map();
+  const storage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: (key) => saved.delete(key) };
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review'], storage);
+  h.state.constructionDraftId = 'campaign-a';
+  h.node('construction-package').value = '';
+  h.showConstructionStepId('plan');
+  h.updateConstructionPlans();
+  const values = () => h.node('construction-template').options.map((option) => option.value);
+  assert.ok(!values().includes('builder-plan'), 'nothing has been made yet');
+  saved.set('sylvia-gm-no-ruleset-plan-chats-v1', JSON.stringify({ 'campaign-a': true }));
+  h.updateConstructionPlans();
+  assert.ok(values().includes('builder-plan'));
+  h.node('construction-template').value = 'builder-plan';
+  assert.deepEqual(JSON.parse(JSON.stringify(h.constructionStepAnswer().value)), { plan_id: null, plan_mode: 'builder' });
+  h.state.constructionDraftId = 'campaign-b';
+  h.updateConstructionPlans();
+  assert.ok(!values().includes('builder-plan'), 'another Draft did not launch one');
+});
+
 test('the No Ruleset Plan step offers saved No Ruleset Plans and names one by saved_plan_id (#718)', async () => {
   const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
   const saved = { kind: 'campaign_plan', id: 'campaign-plan-reusable-harbour', title: 'Harbour Lights',

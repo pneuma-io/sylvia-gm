@@ -511,6 +511,12 @@ impl ModelInfo {
         self.context_figures().configured_runtime_mismatch
     }
 
+    /// Whether the model runs on a local server (Ollama, LM Studio or another local
+    /// connection) rather than a hosted service.
+    pub fn local_server(&self) -> bool {
+        matches!(self.provider_mode.as_str(), "local" | "ollama")
+    }
+
     /// `wire_model_id`: the upstream identifier, without changing the canonical id.
     pub fn wire_model_id(&self) -> &str {
         if !self.provider_model_id.is_empty() {

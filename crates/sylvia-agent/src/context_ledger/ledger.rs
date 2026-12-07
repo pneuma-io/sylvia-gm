@@ -65,6 +65,10 @@ pub struct ContextLedger {
     pub session_id: String,
     pub context_owner: Option<JsonMap>,
     pub transport: Option<String>,
+    /// The server moves system messages out of conversation order whatever the transport, as
+    /// a local server's chat template can (Ollama joins them into the opening system block), so
+    /// host records go as sealed user records.
+    pub lifts_system: bool,
     pub seal: String,
     /// Send every tool sent so far instead of the list offered this round.
     pub one_tool_list: bool,
@@ -165,6 +169,7 @@ impl ContextLedger {
             session_id: session_id.to_owned(),
             context_owner,
             transport,
+            lifts_system: false,
             one_tool_list: one_tool_list || fixed_tools.is_some(),
             fixed_tools,
             core_tools,
@@ -299,6 +304,7 @@ impl ContextLedger {
         let system_role = message.get("role").and_then(Json::as_str) == Some("system")
             && !is_data_record(message)
             && !self.transport.as_deref().is_some_and(|transport| LIFTING_TRANSPORTS.contains(&transport))
+            && !self.lifts_system
             && self.deferral.as_deref() != Some(LOADER_DEFERRAL);
         if system_role {
             object(vec![("role", json!("system")), ("content", json!(content))])
@@ -1079,5 +1085,43 @@ impl Planner<'_> {
             ("h", json!(digest)),
         ]));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ledger(transport: &str) -> ContextLedger {
+        ContextLedger::new(
+            "session-1",
+            None,
+            Some(transport.to_owned()),
+            false,
+            None,
+            None,
+            None,
+            Arc::new(String::new),
+        )
+    }
+
+    fn role(message: &JsonMap) -> &str {
+        message["role"].as_str().unwrap()
+    }
+
+    #[test]
+    fn a_local_server_gets_host_records_as_sealed_user_records() {
+        let record =
+            object(vec![("role", json!("system")), ("content", json!("SYLVIA_GM_TOOL_CORRECTION x"))]);
+        let hosted = ledger("chat_completions");
+        assert_eq!(role(&hosted.host_message(&record, "SYLVIA_GM_TOOL_CORRECTION x")), "system");
+        let mut local = ledger("chat_completions");
+        local.lifts_system = true;
+        let message = local.host_message(&record, "SYLVIA_GM_TOOL_CORRECTION x");
+        assert_eq!(role(&message), "user");
+        assert_eq!(
+            message["content"],
+            json!(format!("{}SYLVIA_GM_TOOL_CORRECTION x", seal_prefix(&local.seal)))
+        );
     }
 }
