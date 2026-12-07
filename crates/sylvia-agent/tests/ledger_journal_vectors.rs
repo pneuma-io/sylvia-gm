@@ -122,7 +122,7 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap, record_id: &str) -> Resu
         "native_record" => {
             let owner = arg(1, "context_owner");
             let answer = arg(7, "answer");
-            Json::Object(native_record(
+            let mut record = native_record(
                 &journal(&args[0]),
                 record_id,
                 (!owner.is_null()).then_some(&owner),
@@ -131,7 +131,15 @@ fn run(function: &str, args: &[Json], kwargs: &JsonMap, record_id: &str) -> Resu
                 arg(4, "reason").as_str(),
                 arg(5, "records").as_array().unwrap(),
                 answer.as_object(),
-            ))
+            );
+            // Differences row 72 (#220): Rust also keeps the records and answer in their own
+            // key order; each copy must read back as exactly the value Python saved.
+            for (key, copy) in [("records", "records_text"), ("answer", "answer_text")] {
+                if let Some(Json::String(ordered)) = record.shift_remove(copy) {
+                    assert_eq!(serde_json::from_str::<Json>(&ordered).unwrap(), record[key], "{copy}");
+                }
+            }
+            Json::Object(record)
         }
         other => panic!("no Rust function for {other}"),
     })
