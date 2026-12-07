@@ -12,10 +12,12 @@ use sylvia_app::package_runtime::{
 };
 use sylvia_app::player_actions::parse_player_controls;
 use sylvia_base::testing::{assert_same_json, json_difference};
+use sylvia_base::yaml::{self, Data};
 use sylvia_domain::package_library::ToolDeclaration;
 use sylvia_engine::ruleset::model::{
     check_ruleset_file, coerce_bool, coerce_int, coerce_int_or_float_or_none, coerce_str, ModelRefusal,
 };
+use sylvia_engine::ruleset::parameter_declarations::resolve_parameter_declarations;
 use sylvia_engine::ruleset::runtime_tables::load_runtime_tables;
 
 const SRD_LITE: &[u8] = include_bytes!("../../../rulesets/srd-lite/runtime/ruleset.yaml");
@@ -294,5 +296,55 @@ fn oversized_runtime_is_refused_before_parsing() {
     assert_eq!(
         outcome("x", &[], &bytes),
         json!({"raise": "PackageRuntimeError", "message": "Package runtime exceeds the byte limit", "diagnostics": []})
+    );
+}
+
+/// The package runtime's node cap (`differences.md` D34, `ledger/port-differences.md` row 76):
+/// admission counts the nodes of the runtime with its parameter declarations resolved, and
+/// admits at most 600,000 (0.4.1 admitted at most 501,000). The signal-and-static fixture is
+/// padded with a `narrative` list to exactly the cap, then to one node more.
+#[test]
+fn a_runtime_at_the_node_cap_is_admitted_and_one_node_more_is_refused() {
+    const CAP: usize = 600_000;
+    let vectors = vectors();
+    let fixture = vectors["shipped"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["source"] == "tests/fixtures/rulesets/signal-and-static/runtime/ruleset.yaml")
+        .expect("the fixture's recorded declarations");
+    let package_id = fixture["package_id"].as_str().unwrap();
+    let set = declarations(&fixture["declarations"]);
+    let text = std::str::from_utf8(FIXTURE).unwrap();
+    assert_eq!(text.matches("\nnarrative: {}\n").count(), 1, "the fixture's empty narrative");
+    let padded = |items: usize| {
+        let list = vec!["1"; items].join(", ");
+        text.replace("\nnarrative: {}\n", &format!("\nnarrative:\n  filler: [{list}]\n")).into_bytes()
+    };
+    // Counted as admission counts: every value once, mapping keys not at all.
+    fn count(value: &Data) -> usize {
+        1 + match value {
+            Data::Dict(pairs) => pairs.iter().map(|(_, child)| count(child)).sum(),
+            Data::List(items) | Data::Tuple(items) => items.iter().map(count).sum(),
+            _ => 0,
+        }
+    }
+    let resolved_nodes = |bytes: &[u8]| {
+        let text = std::str::from_utf8(bytes).unwrap();
+        let loaded = yaml::load(text, yaml::Loader::C, yaml::Hooks::default()).expect("valid YAML");
+        let Some(Data::Dict(pairs)) = loaded.to_data().expect("a tree") else { panic!("a mapping") };
+        count(&Data::Dict(resolve_parameter_declarations(&pairs).expect("valid declarations")))
+    };
+    let empty = resolved_nodes(&padded(0));
+    let at_cap = padded(CAP - empty);
+    assert_eq!(resolved_nodes(&at_cap), CAP);
+    assert_eq!(outcome(package_id, &set, &at_cap), json!({"ok": true}));
+    // The fixture declares no parameters, so its source graph has as many nodes as the resolved
+    // runtime, and the source graph check (the same cap, before construction) refuses it first.
+    let over = padded(CAP - empty + 1);
+    assert_eq!(resolved_nodes(&over), CAP + 1);
+    assert_eq!(
+        outcome(package_id, &set, &over),
+        json!({"raise": "PackageRuntimeError", "message": "YAML expansion exceeds the supported node limit", "diagnostics": []})
     );
 }
