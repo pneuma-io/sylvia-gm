@@ -26,6 +26,7 @@ its test, and its detail to the record if it needs more than a line.
 | D7 | **Sylvia starts with its data folder on overlayfs** (a live USB session, a container). | 0.4.1 refused to start there (#612). | 57 |
 | D8 | **HTTPS works behind antivirus that scans it.** Model connections, updates and the dictation model download trust the roots installed on the machine (Windows checks them itself; Linux uses the system store). `SSL_CERT_FILE` and `SSL_CERT_DIR` still apply to model connections. | Antivirus with its own root (Avast, AVG, Kaspersky, ESET, Bitdefender and others) broke every model call in 0.4.1 (#673). | U4, U12 |
 | D9 | **Microphones are listed once each, by their Windows name.** A microphone chosen under 0.4.1's MME, DirectSound or WASAPI entries stays chosen; one chosen under a WDM-KS entry has to be chosen again. | The Rust build reads microphones through Windows' own audio mixer (WASAPI), without PortAudio. | 38 |
+| D26 | **ChatGPT keeps its conversation going after a plain-text reply.** When the Game Master answers in prose on the ChatGPT subscription and Sylvia carries on in the same turn (a correction asking for a tool call, for example), the next request continues the same ChatGPT thread instead of starting a new one, so it reuses the cached conversation: quicker, and lighter on the subscription's usage. | 0.4.1 dropped the thread after every prose reply, so the next request sent the whole conversation again uncached (#228). | 67 |
 
 ## Rulesets, packages and other content
 

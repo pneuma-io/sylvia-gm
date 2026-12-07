@@ -249,6 +249,32 @@ pub fn call_tail<'a>(
     Ok((call, output, &tail[index + 2..]))
 }
 
+/// What follows a kept thread's prose reply in the request that continues it (#228), and whether
+/// the request dropped that prose. A request continues a thread whose last turn ended in prose
+/// when it appends exactly that prose (`spoken`), or no assistant text at all (Sylvia discarded
+/// the prose, as a required-tool-call correction does), and then something new.
+pub fn prose_tail<'a>(tail: &'a [Json], spoken: &str) -> Result<(&'a [Json], bool), KeptThreadMismatch> {
+    let fail = |reason, message| KeptThreadMismatch { reason, message, in_place: false };
+    let mut index = 0;
+    let mut text = String::new();
+    while index < tail.len()
+        && (is(&tail[index], "type", "reasoning")
+            || (is(&tail[index], "type", "message") && is(&tail[index], "role", "assistant")))
+    {
+        if is(&tail[index], "type", "message") {
+            text.push_str(&item_text(&tail[index]));
+        }
+        index += 1;
+    }
+    if !text.is_empty() && text != spoken {
+        return Err(fail("model_text_differs", "The request does not hold the model's own text."));
+    }
+    if index == tail.len() {
+        return Err(fail("no_new_input", "The request adds nothing after the model's own text."));
+    }
+    Ok((&tail[index..], text.is_empty()))
+}
+
 /// `_in_place_answer(tail, call_id, spoken, dropped_draft_ok)`: the pending call's result and
 /// the user-role texts that follow it. An assistant message after the result is accepted (and
 /// not sent) only when it is exactly one text value of the result or the call's arguments.
@@ -358,7 +384,8 @@ impl PendingCall {
 pub struct ThreadState {
     pub items: Vec<Json>,
     pub generation: u64,
-    /// The call the thread's last response made, and the text it streamed before it.
+    /// The call the thread's last response made (empty when it ended in prose), and the text it
+    /// streamed.
     pub call_id: String,
     pub spoken: String,
     /// The reasoning effort and speed tier the thread's current turn was started with.
@@ -369,9 +396,9 @@ pub struct ThreadState {
     pub ordinal: u64,
 }
 
-/// `_KeptThread`: an idle runtime thread a later request may continue. Its last turn either
-/// ended in an interrupted Sylvia tool call, or (`pending`) is still open, waiting for that
-/// call's result.
+/// `_KeptThread`: an idle runtime thread a later request may continue. Its last turn ended in
+/// an interrupted Sylvia tool call, or in prose (no `call_id`, #228), or (`pending`) is still
+/// open, waiting for that call's result.
 pub struct KeptThread {
     pub connection: CodexConnection,
     pub home: PathBuf,

@@ -235,8 +235,65 @@ fn configure(model: &mut ModelInfo, fields: &Value) {
         }
     }
 }
+/// Differences row 67 (#228): on a kept-thread mode, a request whose turn ended in prose keeps
+/// its runtime thread, where 0.4.1 closed it. Python's expectations brought up to that rule:
+/// such a request's `kept` count is one more, its reuse receipts (`sylvia/thread_reuse` and the
+/// lifecycle receipt's copy) say `kept: true`, and its lifecycle receipt has no closing
+/// `shutdown` spans.
+fn prose_keeps_thread(case: &Value) -> Value {
+    let mut case = case.clone();
+    if case["thread"] == json!("fresh") {
+        return case;
+    }
+    let marked: Vec<bool> =
+        case["requests"].as_array().unwrap().iter().map(|request| !request["marked"].is_null()).collect();
+    let mut prose = Vec::new();
+    for (index, result) in case["results"].as_array_mut().unwrap().iter_mut().enumerate() {
+        if !marked[index] {
+            continue;
+        }
+        let last_chunk = result["chunks"].as_array().and_then(|chunks| chunks.last()).cloned();
+        let finish = result["response"]["finish_reason"]
+            .as_str()
+            .map(str::to_owned)
+            .or_else(|| last_chunk.and_then(|chunk| chunk["finish_reason"].as_str().map(str::to_owned)));
+        let ended_in_prose = result["error"].is_null() && finish.as_deref() == Some("stop");
+        if ended_in_prose {
+            result["kept"] = json!(result["kept"].as_u64().unwrap() + 1);
+        }
+        prose.push(ended_in_prose);
+    }
+    let (mut receipts, mut lifecycles) = (0, 0);
+    for audit in case["audits"].as_array_mut().unwrap() {
+        // Read with `pointer`: indexing a value mutably would add the keys it looks for.
+        let method = audit.pointer("/request/method").and_then(Value::as_str).map(str::to_owned);
+        match method.as_deref() {
+            Some("sylvia/thread_reuse") => {
+                if prose.get(receipts) == Some(&true) {
+                    audit["request"]["params"]["kept"] = json!(true);
+                }
+                receipts += 1;
+            }
+            Some("sylvia/provider_lifecycle") if audit.pointer("/request/params/thread_reuse").is_some() => {
+                if prose.get(lifecycles) == Some(&true) {
+                    audit["request"]["params"]["thread_reuse"]["kept"] = json!(true);
+                    // The kept runtime is not shut down, so its timing ends at the turn.
+                    if let Some(spans) = audit["request"]["params"]["spans"].as_array_mut() {
+                        while spans.last().is_some_and(|span| span["name"] == json!("shutdown")) {
+                            spans.pop();
+                        }
+                    }
+                }
+                lifecycles += 1;
+            }
+            _ => {}
+        }
+    }
+    case
+}
 
 async fn run_case(case: &Value, now: &str) -> Result<(), String> {
+    let case = &prose_keeps_thread(case);
     let name = case["name"].as_str().unwrap();
     let home = folder(name).join("chatgpt-runtime");
     std::fs::create_dir_all(home.join("workspace")).unwrap();

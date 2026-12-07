@@ -179,8 +179,72 @@ fn dumps(value: &Value) -> String {
 fn sorted(value: &Value) -> String {
     json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
 }
+/// Differences row 67 (#228): on a kept-thread mode, a request whose turn ended in prose keeps
+/// its runtime thread, where 0.4.1 closed it. Python's expectations brought up to that rule:
+/// such a request's `kept` count is one more, its reuse receipts (`sylvia/thread_reuse` and the
+/// lifecycle receipt's copy) say `kept: true`, and its lifecycle receipt has no closing
+/// `shutdown` spans.
+fn prose_keeps_thread(case: &Value) -> Value {
+    let mut case = case.clone();
+    if case["thread"] == json!("fresh") {
+        return case;
+    }
+    let marked: Vec<bool> =
+        case["requests"].as_array().unwrap().iter().map(|request| !request["marked"].is_null()).collect();
+    let mut prose = Vec::new();
+    for (index, result) in case["results"].as_array_mut().unwrap().iter_mut().enumerate() {
+        if !marked[index] {
+            continue;
+        }
+        let last_chunk = result["chunks"].as_array().and_then(|chunks| chunks.last()).cloned();
+        let finish = result["response"]["finish_reason"]
+            .as_str()
+            .map(str::to_owned)
+            .or_else(|| last_chunk.and_then(|chunk| chunk["finish_reason"].as_str().map(str::to_owned)));
+        let ended_in_prose = result["error"].is_null() && finish.as_deref() == Some("stop");
+        if ended_in_prose {
+            result["kept"] = json!(result["kept"].as_u64().unwrap() + 1);
+        }
+        prose.push(ended_in_prose);
+    }
+    let (mut receipts, mut lifecycles) = (0, 0);
+    for audit in case["audits"].as_array_mut().unwrap() {
+        // Read with `pointer`: indexing a value mutably would add the keys it looks for.
+        let method = audit.pointer("/request/method").and_then(Value::as_str).map(str::to_owned);
+        match method.as_deref() {
+            Some("sylvia/thread_reuse") => {
+                if prose.get(receipts) == Some(&true) {
+                    audit["request"]["params"]["kept"] = json!(true);
+                }
+                receipts += 1;
+            }
+            Some("sylvia/provider_lifecycle") if audit.pointer("/request/params/thread_reuse").is_some() => {
+                if prose.get(lifecycles) == Some(&true) {
+                    audit["request"]["params"]["thread_reuse"]["kept"] = json!(true);
+                    // The kept runtime is not shut down, so its timing ends at the turn.
+                    if let Some(spans) = audit["request"]["params"]["spans"].as_array_mut() {
+                        while spans.last().is_some_and(|span| span["name"] == json!("shutdown")) {
+                            spans.pop();
+                        }
+                    }
+                }
+                lifecycles += 1;
+            }
+            _ => {}
+        }
+    }
+    case
+}
 
-async fn run_case(case: &Value, now: &str) {
+/// One case's run: each request's result, the normalised audit events and the stand-in's log.
+struct Played {
+    results: Vec<Value>,
+    audits: Value,
+    log: Vec<Value>,
+}
+
+/// Play `case`'s requests on a `ChatGPTProvider` against its scripted app-server.
+async fn play(case: &Value, now: &str) -> Played {
     let name = case["name"].as_str().unwrap();
     let home = folder(name).join("chatgpt-runtime");
     std::fs::create_dir_all(home.join("workspace")).unwrap();
@@ -255,12 +319,20 @@ async fn run_case(case: &Value, now: &str) {
     close_all_kept_threads();
     let text = std::fs::read_to_string(home.join("standin-log.jsonl")).unwrap_or_default();
     let log: Vec<Value> = text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let audits = normalise(&Value::Array(recorder.events.lock().unwrap().clone()));
+    let _ = std::fs::remove_dir_all(home.parent().unwrap());
+    Played { results, audits, log }
+}
+
+async fn run_case(case: &Value, now: &str) {
+    let case = &prose_keeps_thread(case);
+    let name = case["name"].as_str().unwrap();
+    let Played { results, audits, log } = play(case, now).await;
     for (index, (ours, theirs)) in results.iter().zip(case["results"].as_array().unwrap()).enumerate() {
         for key in ["error", "chunks", "kept", "figures"] {
             assert_eq!(dumps(&ours[key]), dumps(&theirs[key]), "{name}: request {index} {key}");
         }
     }
-    let audits = normalise(&Value::Array(recorder.events.lock().unwrap().clone()));
     let (ours, theirs) = (audits.as_array().unwrap(), case["audits"].as_array().unwrap());
     for (index, (a, b)) in ours.iter().zip(theirs).enumerate() {
         assert_eq!(dumps(a), dumps(b), "{name}: audit {index}");
@@ -271,8 +343,112 @@ async fn run_case(case: &Value, now: &str) {
         assert_eq!(sorted(a), sorted(b), "{name}: log line {index}");
     }
     assert_eq!(log.len(), theirs_log.len(), "{name}: log");
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
     println!("case {name} ... ok");
+}
+
+/// The scripted app-server steps of one turn that streams `text` and completes, reporting
+/// `cached` of 100 input tokens.
+fn prose_turn(turn: &str, text: &str, cached: u64) -> Value {
+    json!({"method": "turn/start", "result": {"turn": {"id": turn}}, "after": [
+        {"method": "item/agentMessage/delta", "params": {"threadId": "th1", "turnId": turn, "delta": text}},
+        {"method": "thread/tokenUsage/updated", "params": {"threadId": "th1", "turnId": turn, "tokenUsage": {
+            "last": {"inputTokens": 100, "outputTokens": 5, "totalTokens": 105, "cachedInputTokens": cached},
+            "total": {"inputTokens": 999}}}},
+        {"method": "turn/completed", "params": {"threadId": "th1", "turn": {"id": turn, "status": "completed"}}},
+    ]})
+}
+
+/// `sylvia/thread_reuse`'s parameters for each request, in order.
+fn reuse_receipts(audits: &Value) -> Vec<Value> {
+    audits
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|audit| audit["request"]["method"] == json!("sylvia/thread_reuse"))
+        .map(|audit| audit["request"]["params"].clone())
+        .collect()
+}
+
+/// #228, beyond Python's cases: a thread whose turn ended in prose is continued by the next
+/// request that holds that prose, with only what follows it injected, or that dropped it; a
+/// request holding other assistant text starts a fresh thread instead.
+async fn prose_cases(now: &str) {
+    let account =
+        json!({"method": "account/read", "result": {"account": {"type": "chatgpt", "planType": "plus"}}});
+    let start = json!({"method": "thread/start", "result": {"thread": {"id": "th1"}, "model": "gpt-6-sol"}});
+    let inject = json!({"method": "thread/inject_items", "result": {}});
+    let system = json!({"role": "system", "content": "You are the GM."});
+    let opening = json!({"role": "user", "content": "I open the door."});
+    let request = |messages: Value, mark: &str| json!({"messages": messages, "marked": mark, "timeout": 20, "options": {}});
+
+    let continued = json!({
+        "name": "prose-continues-thread", "thread": "answer",
+        "steps": [account.clone(), start.clone(), inject.clone(), prose_turn("tu1", "The door creaks open.", 0),
+                  account.clone(), inject.clone(), prose_turn("tu2", "Inside, dust.", 90)],
+        "requests": [
+            request(json!([system.clone(), opening.clone()]), "ex-1"),
+            request(json!([system.clone(), opening.clone(), {"role": "assistant", "content": "The door creaks open."},
+                           {"role": "user", "content": "I go in."}]), "ex-2"),
+        ],
+    });
+    let played = play(&continued, now).await;
+    assert_eq!(played.results[0]["kept"], json!(1), "a turn that ended in prose keeps its thread");
+    assert_eq!(played.results[1]["error"], Value::Null);
+    let receipts = reuse_receipts(&played.audits);
+    assert_eq!(receipts[1]["continued"], json!(true), "{}", receipts[1]);
+    assert_eq!(receipts[1]["retried_fresh"], json!(false), "{}", receipts[1]);
+    assert_eq!(receipts[1]["kept"], json!(true), "{}", receipts[1]);
+    let starts = played.log.iter().filter(|line| line["method"] == json!("thread/start")).count();
+    assert_eq!(starts, 1, "one runtime thread for both requests");
+    let injected: Vec<&Value> =
+        played.log.iter().filter(|line| line["method"] == json!("thread/inject_items")).collect();
+    let second = injected[1]["params"]["items"].as_array().unwrap();
+    assert_eq!(second.len(), 1, "only what follows the prose is injected: {second:?}");
+    assert_eq!(second[0]["role"], json!("user"));
+    close_all_kept_threads();
+    println!("case prose-continues-thread ... ok");
+
+    // A required-tool-call correction discards the prose: the thread goes on, holding it.
+    let dropped = json!({
+        "name": "prose-dropped-continues", "thread": "answer",
+        "steps": [account.clone(), start.clone(), inject.clone(), prose_turn("tu1", "The door creaks open.", 0),
+                  account.clone(), inject.clone(), prose_turn("tu2", "You knock.", 90)],
+        "requests": [
+            request(json!([system.clone(), opening.clone()]), "ex-1"),
+            request(json!([system.clone(), opening.clone(),
+                           {"role": "user", "content": "Correction: call a tool this round."}]), "ex-2"),
+        ],
+    });
+    let played = play(&dropped, now).await;
+    assert_eq!(played.results[1]["error"], Value::Null);
+    let receipts = reuse_receipts(&played.audits);
+    assert_eq!(receipts[1]["continued"], json!(true), "{}", receipts[1]);
+    assert_eq!(receipts[1]["prose_dropped"], json!(true), "{}", receipts[1]);
+    assert!(receipts[0].get("prose_dropped").is_none(), "{}", receipts[0]);
+    let starts = played.log.iter().filter(|line| line["method"] == json!("thread/start")).count();
+    assert_eq!(starts, 1, "the thread goes on");
+    close_all_kept_threads();
+    println!("case prose-dropped-continues ... ok");
+
+    // Other assistant text than the thread's own prose cannot continue it.
+    let differs = json!({
+        "name": "prose-differs-is-fresh", "thread": "answer",
+        "steps": [account.clone(), start.clone(), inject.clone(), prose_turn("tu1", "The door creaks open.", 0),
+                  account.clone(), account.clone(), start.clone(), inject.clone(), prose_turn("tu2", "Inside.", 0)],
+        "requests": [
+            request(json!([system.clone(), opening.clone()]), "ex-1"),
+            request(json!([system.clone(), opening.clone(), {"role": "assistant", "content": "The door is locked."},
+                           {"role": "user", "content": "I knock."}]), "ex-2"),
+        ],
+    });
+    let played = play(&differs, now).await;
+    assert_eq!(played.results[1]["error"], Value::Null);
+    let receipts = reuse_receipts(&played.audits);
+    assert_eq!(receipts[1]["continued"], json!(false), "{}", receipts[1]);
+    assert_eq!(receipts[1]["retried_fresh"], json!(true), "{}", receipts[1]);
+    assert_eq!(receipts[1]["fresh_reason"], json!("model_text_differs"), "{}", receipts[1]);
+    close_all_kept_threads();
+    println!("case prose-differs-is-fresh ... ok");
 }
 
 fn main() {
@@ -290,5 +466,6 @@ fn main() {
     for case in vectors["cases"].as_array().unwrap() {
         runtime.block_on(run_case(case, &now));
     }
+    runtime.block_on(prose_cases(&now));
     println!("\ntest result: ok. ChatGPTProvider matches Python");
 }
