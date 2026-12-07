@@ -145,6 +145,22 @@ pub async fn prepare_round_catalog(
     Ok(())
 }
 
+/// A required round's whole reply written as one call in JSON text (`{"name": ...,
+/// "arguments": {...}}`, optionally in a ```json fence) naming a tool offered this round, as
+/// that call (#231). Small local models often write a call this way instead of in their
+/// tool-call format. The call is then checked and admitted like any other; a reply that is
+/// anything else, or names a tool not offered now, stays prose.
+fn offered_text_call(
+    state: &ProviderTurnState,
+    text: &str,
+    call_id: impl FnOnce() -> String,
+) -> CodedResult<Option<ToolCallAssembly>> {
+    let aliases = state.locals.aliases.get()?;
+    let offered: Vec<&str> = aliases.keys().map(String::as_str).collect();
+    let Some((name, arguments)) = crate::tool_loader::text_call(text, &offered)? else { return Ok(None) };
+    Ok(Some(ToolCallAssembly { call_id: format!("call-{}", call_id()), name, arguments }))
+}
+
 /// The provider tools for `catalog`, assigned to the round (`state.tools, state.aliases = ...`).
 fn assign_tools(state: &mut ProviderTurnState, catalog: &[ModelMechanicsTool]) -> CodedResult<()> {
     let (tools, aliases) = provider_tools(catalog)?;
@@ -544,8 +560,17 @@ pub async fn stream_provider_round(
     }
     if state.locals.assemblies.get()?.is_empty() && *state.locals.provider_tool_call_required.get()? {
         let encoded = state.locals.assistant_text.get()?.concat();
-        let mut normalized =
-            forced_single_tool_call_from_json(&encoded, state.locals.aliases.get()?, || adapter.uuid_hex());
+        // A call that names its tool first, so a one-tool round does not read the whole
+        // `{"name": ..., "arguments": ...}` object as that tool's arguments.
+        let mut normalized = None;
+        if state.locals.native_assistant_content.get()?.is_none() {
+            normalized = offered_text_call(state, &encoded, || adapter.uuid_hex())?;
+        }
+        if normalized.is_none() {
+            normalized = forced_single_tool_call_from_json(&encoded, state.locals.aliases.get()?, || {
+                adapter.uuid_hex()
+            });
+        }
         if normalized.is_none() && state.locals.native_assistant_content.get()?.is_none() {
             normalized = super::loader::loader_text_call(adapter, state, input, &encoded)?;
         }
