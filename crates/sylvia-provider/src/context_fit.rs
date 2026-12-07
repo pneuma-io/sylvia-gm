@@ -397,7 +397,6 @@ impl Provider for ContextFittingProvider {
 /// request-fit wrapper every live Builder and GM call path uses. A local GM model must load at
 /// least [`GM_MODE_MINIMUM_CONTEXT_TOKENS`].
 pub fn context_fitted_provider(provider: Arc<dyn Provider>, gm_mode: bool) -> ContextFittingProvider {
-    let local =
-        provider.model_info().is_some_and(|model| matches!(model.provider_mode.as_str(), "local" | "ollama"));
+    let local = provider.model_info().is_some_and(ModelInfo::local_server);
     ContextFittingProvider::new(provider, (gm_mode && local).then_some(GM_MODE_MINIMUM_CONTEXT_TOKENS))
 }
