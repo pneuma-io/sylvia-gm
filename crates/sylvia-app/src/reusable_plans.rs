@@ -6,6 +6,7 @@
 //! passes the [`BundledPackages`] it reads from.
 
 use crate::bundled_packages::BundledPackages;
+use crate::campaign_plan_sources::{is_no_ruleset_plan, validate_no_ruleset_campaign_plan};
 use crate::plan_snapshot::{validate_plan_snapshot, PLAN_SNAPSHOT_BYTE_LIMIT, PLAN_SNAPSHOT_FILENAME};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, validate_owned_files, validated_library_entry,
@@ -603,6 +604,8 @@ pub fn load_reusable_campaign_plan(
     } else {
         let payload = loads_bytes(&plan_bytes)?;
         match validate_plan {
+            // A No Ruleset Plan (#718) has no packages, so it is saved with no snapshot.
+            None if is_no_ruleset_plan(&payload) => validate_no_ruleset_campaign_plan(&payload, &markdown)?,
             None => validate_rift_plan(bundled, &payload, &markdown)?,
             Some(validate_plan) => validate_plan(&payload, &markdown)?,
         }

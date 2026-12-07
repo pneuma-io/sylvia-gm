@@ -1,0 +1,259 @@
+{
+  "format_id": "sylvia-gm-campaign-plan",
+  "format_version": 2,
+  "id": "harbour-lights",
+  "revision": 1,
+  "title": "Harbour Lights",
+  "premise": "The lighthouse at Gull Point went dark the night the Marigold failed to come home.",
+  "tone": "Quiet, salt-worn mystery with warm people and cold water.",
+  "intended_player_experience": "Ask questions, follow small clues and decide who to trust in a harbour town.",
+  "bindings": {
+    "ruleset": null,
+    "campaign_setting": null,
+    "package_closure_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "boundaries": [],
+  "starting_party": {
+    "player_character": {
+      "mode": "compatible"
+    },
+    "required_companions": [],
+    "custom_companions": {
+      "minimum": 0,
+      "maximum": 5
+    }
+  },
+  "starting_location": {
+    "id": "gull-point",
+    "path": "entities/gull-point"
+  },
+  "setting_references": {
+    "locations": [
+      {
+        "id": "gull-point",
+        "path": "entities/gull-point"
+      },
+      {
+        "id": "saltmarket",
+        "path": "entities/saltmarket"
+      }
+    ],
+    "npcs": [
+      {
+        "id": "harbourmaster-ida",
+        "path": "entities/harbourmaster-ida"
+      },
+      {
+        "id": "old-fen",
+        "path": "entities/old-fen"
+      }
+    ],
+    "items": [
+      {
+        "id": "brass-lens",
+        "path": "entities/brass-lens"
+      }
+    ],
+    "factions": [
+      {
+        "id": "net-menders",
+        "path": "entities/net-menders"
+      }
+    ],
+    "creatures": [],
+    "lore": []
+  },
+  "initial_state": {
+    "entities": [
+      {
+        "id": "gull-point",
+        "kind": "place",
+        "source_ref": {
+          "id": "gull-point",
+          "path": "entities/gull-point"
+        },
+        "state": {
+          "name": "Gull Point Lighthouse",
+          "visibility": "player_known",
+          "description": "A white tower on the headland. Its lamp has been dark for three nights.",
+          "status": "Dark",
+          "region": "North headland"
+        }
+      },
+      {
+        "id": "saltmarket",
+        "kind": "place",
+        "source_ref": {
+          "id": "saltmarket",
+          "path": "entities/saltmarket"
+        },
+        "state": {
+          "name": "The Saltmarket",
+          "visibility": "player_known",
+          "description": "Fish stalls, rope sellers and gossip under canvas awnings.",
+          "region": "Harbour"
+        }
+      },
+      {
+        "id": "harbourmaster-ida",
+        "kind": "person",
+        "source_ref": {
+          "id": "harbourmaster-ida",
+          "path": "entities/harbourmaster-ida"
+        },
+        "state": {
+          "name": "Harbourmaster Ida Brandt",
+          "visibility": "player_known",
+          "description": "Keeps the tide book and every rumour in town.",
+          "location": "Harbour office",
+          "allegiance": "The town"
+        }
+      },
+      {
+        "id": "old-fen",
+        "kind": "person",
+        "source_ref": {
+          "id": "old-fen",
+          "path": "entities/old-fen"
+        },
+        "state": {
+          "name": "Old Fen",
+          "visibility": "player_known",
+          "description": "The last keeper before the light was automated.",
+          "location": "The Saltmarket"
+        }
+      },
+      {
+        "id": "brass-lens",
+        "kind": "object",
+        "source_ref": {
+          "id": "brass-lens",
+          "path": "entities/brass-lens"
+        },
+        "state": {
+          "name": "Brass lens",
+          "visibility": "player_known",
+          "description": "A palm-sized lens from the lighthouse lamp, scratched on one side.",
+          "purpose": "Shows faint writing on the lighthouse glass when held to the light.",
+          "location": "Gull Point Lighthouse"
+        }
+      },
+      {
+        "id": "net-menders",
+        "kind": "group",
+        "source_ref": {
+          "id": "net-menders",
+          "path": "entities/net-menders"
+        },
+        "state": {
+          "name": "The Net-Menders",
+          "visibility": "player_known",
+          "description": "A guild of fishers who mend nets and keep old harbour customs.",
+          "goals": [
+            "Bring the Marigold home",
+            "Keep the light burning"
+          ]
+        }
+      },
+      {
+        "id": "captain-vane",
+        "kind": "person",
+        "source_ref": {
+          "id": "captain-vane",
+          "path": "entities/captain-vane"
+        },
+        "state": {
+          "name": "Captain Vane",
+          "visibility": "gm_private",
+          "description": "Owner of the Marigold, alive and hiding.",
+          "location": "Sealed cellar"
+        }
+      }
+    ],
+    "facts": [
+      {
+        "id": "marigold-missing",
+        "fact": "The fishing boat Marigold has not returned for three nights.",
+        "known_by": [
+          "player"
+        ]
+      },
+      {
+        "id": "light-dark",
+        "fact": "Gull Point Lighthouse went dark the same night.",
+        "known_by": [
+          "player"
+        ]
+      }
+    ],
+    "mechanics": []
+  },
+  "structure": [
+    {
+      "id": "act-1",
+      "title": "The dark tower",
+      "summary": "Find out why the light went out.",
+      "situations": [
+        "The party arrives at Gull Point at dusk as the town gathers on the quay."
+      ],
+      "branches": [
+        "Ask the Harbourmaster, or climb the tower first."
+      ],
+      "consequences": [
+        "What the party learns changes who in town will talk to them."
+      ],
+      "dynamic_encounter_guidance": [
+        "Use the recorded people and places; record new ones as they appear."
+      ],
+      "planned_encounters": [],
+      "objectives": [
+        "relight"
+      ],
+      "setting_refs": [
+        "entities/gull-point",
+        "entities/harbourmaster-ida"
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "relight",
+      "title": "Relight Gull Point",
+      "description": "Learn why the lamp failed and light it again.",
+      "completion_conditions": [
+        "The lamp at Gull Point is lit again in play."
+      ]
+    }
+  ],
+  "ending": {
+    "mode": "finite",
+    "outcomes": [
+      {
+        "id": "light-restored",
+        "outcome": "The light burns again over the harbour.",
+        "conditions": [
+          "The lamp at Gull Point is lit again in play."
+        ],
+        "immediate_aftermath": [
+          "The town gathers on the quay."
+        ],
+        "after_story": null,
+        "open_world": false
+      }
+    ]
+  },
+  "gm_guidance": {
+    "instructions": "Play the mystery from the recorded world. No mechanics.",
+    "player_freedom": "The player chooses where to go and whom to trust.",
+    "preparation_detail": "This short Plan is enough.",
+    "railroading": "Light; let clues lead."
+  },
+  "secrets": [],
+  "side_content": [],
+  "completion_conditions": [
+    "The lamp at Gull Point is lit again in play."
+  ],
+  "continuation_conditions": [],
+  "failure_conditions": [],
+  "unsupported_mechanics": []
+}

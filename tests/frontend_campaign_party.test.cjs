@@ -219,7 +219,8 @@ function harness(stepIds = ['participants'], storage = null) {
     'startCampaignBuilder', 'refreshCampaignIndex', 'showHome',
     'renderCharacterProfiles', 'updateCharacterProfileControls', 'adaptSelectedCharacterProfile',
     'applyStartingPartyPolicy', 'renderNoRulesetPartyOptions', 'updateNoRulesetParty',
-    'noRulesetPartyProblem', 'noRulesetPartySelection',
+    'noRulesetPartyProblem', 'noRulesetPartySelection', 'updateReusableLibraryDeleteControls',
+    'renderSidebarState',
   ] } });
   const api = context.window.partyTest;
   api.state.view = 'session';
@@ -554,6 +555,56 @@ test('a No Ruleset Draft saved by 0.4.1 moves onto the structured Interview when
   assert.equal(h.currentConstructionStepId(), 'specific_requests');
 });
 
+test('a No Ruleset Draft header says No rules and No campaign setting, not Not selected (#571)', () => {
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
+  h.state.view = 'session';
+  h.state.activeCampaignId = 'campaign-a';
+  h.state.campaigns = [{ campaign_id: 'campaign-a', availability: 'draft', display_name: 'Harbour Lights',
+    ruleset_label: 'Not selected', campaign_setting_label: 'Not selected', sessions: [] }];
+  h.state.constructionDraftId = 'campaign-a';
+  h.state.constructionAnswers = {};
+  h.renderSidebarState();
+  assert.equal(h.node('session-subtitle').textContent, 'Not selected · Not selected',
+    'before the Ruleset step nothing is chosen');
+  h.state.constructionAnswers = { ruleset: { visible: 'No Ruleset', value: { candidate_id: null, setup: 'structured' } } };
+  h.renderSidebarState();
+  assert.equal(h.node('session-subtitle').textContent, 'No rules · No campaign setting');
+  h.state.constructionDraftId = 'campaign-b';
+  h.renderSidebarState();
+  assert.equal(h.node('session-subtitle').textContent, 'Not selected · Not selected',
+    'the answers of another Draft do not count');
+});
+
+test('the No Ruleset Plan step offers saved No Ruleset Plans and names one by saved_plan_id (#718)', async () => {
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
+  const saved = { kind: 'campaign_plan', id: 'campaign-plan-reusable-harbour', title: 'Harbour Lights',
+    reusable: true, content_sha256: 'a'.repeat(64), ruleset: null, campaign_setting: null };
+  const rift = { kind: 'campaign_plan', id: 'campaign-plan-reusable-rift', title: 'The Rift',
+    reusable: true, content_sha256: 'b'.repeat(64), ruleset: { id: 'sylvia.srd-lite.bg3' },
+    campaign_setting: { id: 'pneuma.severed-lands' } };
+  h.state.campaignCreationCatalog = [saved, rift];
+  h.state.reusableCampaignPlans = [saved, rift];
+  h.node('construction-package').value = '';
+  h.showConstructionStepId('plan');
+  h.updateConstructionPlans();
+  const values = h.node('construction-template').options.map((option) => option.value);
+  assert.deepEqual(values, ['', 'campaign-plan-reusable-harbour', 'open-story', 'custom'],
+    'a saved Plan of a Ruleset is not offered to a No Ruleset campaign');
+  h.node('construction-template').value = 'campaign-plan-reusable-harbour';
+  const answer = h.constructionStepAnswer();
+  assert.deepEqual(JSON.parse(JSON.stringify(answer.value)),
+    { plan_id: null, plan_mode: 'saved', saved_plan_id: 'campaign-plan-reusable-harbour' });
+  assert.match(answer.visible, /^Harbour Lights · Saved copy a{12}$/);
+  h.updateReusableLibraryDeleteControls();
+  assert.equal(h.node('delete-reusable-plan-btn').hidden, false, 'a saved No Ruleset Plan can be deleted');
+  assert.equal(h.node('export-campaign-plan-btn').hidden, true, 'a No Ruleset Plan has no Plan file yet');
+
+  // A resumed Interview shows the saved Plan it chose.
+  h.node('construction-template').value = 'open-story';
+  h.restoreConstructionAnswer('plan', { text: 'Harbour Lights', interview_value: answer.value });
+  assert.equal(h.node('construction-template').value, 'campaign-plan-reusable-harbour');
+});
+
 test('the No Ruleset party offers character cards, keeps the Player Character out of the companions, and caps them (#571)', async () => {
   const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
   h.state.campaignCreationCatalog = ['vela', 'steve', 'mara', 'iris', 'oren', 'pell', 'quin'].map((id) => ({
@@ -570,6 +621,8 @@ test('the No Ruleset party offers character cards, keeps the Player Character ou
   const vela = inputs.find((input) => input.value === 'character-profile-vela');
   assert.equal(vela.checked, false, 'the Player Character is not also a companion');
   assert.equal(vela.disabled, true);
+  assert.equal(vela.closest('.companion-choice').hidden, true, 'it is hidden, as the Rift starter is (#703)');
+  assert.equal(inputs.find((input) => input.value === 'character-profile-steve').closest('.companion-choice').hidden, false);
   assert.equal(h.noRulesetPartyProblem(), 'Choose at most 5 companions');
   inputs.find((input) => input.value === 'character-profile-quin').checked = false;
   h.updateNoRulesetParty();

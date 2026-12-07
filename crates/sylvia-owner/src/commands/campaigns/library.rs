@@ -453,6 +453,14 @@ pub async fn handle_export_campaign_plan_file(ctx: &DispatchContext, params: &Js
                         ))
                     }
                 };
+                if selected.get("ruleset") == Some(&Json::Null)
+                    && selected.get("campaign_setting") == Some(&Json::Null)
+                {
+                    // A Plan file carries the Plan's package snapshot; a No Ruleset Plan has none.
+                    return Err(sylvia_base::CodedError::rejected(
+                        "No Ruleset Campaign Plans can't be exported as a Plan file yet",
+                    ));
+                }
                 let exports = storage_root.join("exports");
                 let target = exports.join(format!("{export_id}.sylvia-gm-plan"));
                 std::fs::create_dir_all(&exports).map_err(|error| os_failure(&error))?;
