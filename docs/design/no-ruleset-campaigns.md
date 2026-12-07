@@ -72,11 +72,18 @@ library, and gives the player nothing the Plan's world doesn't, so this design d
 (decision D1).
 
 **Plan step.** The list offers:
-- **Create a new Campaign Plan…** opens a **linked** Builder subflow for this Draft. Builder writes
-  a No Ruleset Plan with its world into the Draft's own workspace (`campaign-plan.json` and
-  `campaign-plan.md`), as the Plan skill's "No Ruleset Plans" section already describes. On
-  **Use in Campaign & Return**, the owner validates that Plan with the existing No Ruleset Plan
-  validator, so a Plan that wouldn't start is refused there and not at Begin.
+- **Create New Campaign Plan** opens an **independent** Builder chat, as a Ruleset Interview's
+  Plan button does. Its launch evidence says `no_ruleset_plan: true`, and Builder's prompt then
+  tells it to write a No Ruleset Plan with its world in the chat's own workspace
+  (`campaign-plan.json` and `campaign-plan.md`), as the Plan skill's "No Ruleset Plans" section
+  describes, rather than publishing a Ruleset Plan. The player then returns to the Interview and
+  chooses **The Campaign Plan made in Builder** (`{"plan_id": null, "plan_mode": "builder"}`).
+  The owner finds the Interview's latest such chat and validates its Plan with the No Ruleset
+  Plan validator before accepting the answer, so a Plan that wouldn't start is refused there and
+  not at Begin.
+  (#719 first made this a Builder subflow linked to the Draft. The live check found that Builder
+  can't take a turn there: a campaign-bound Builder turn needs the campaign's turn and package
+  lock, which a Draft doesn't have before Begin.)
 - **Open story (no prepared Plan)** lets the GM improvise from the requests, as today, but with
   the party saved and no out-of-character setup questions. It keeps a quick start possible
   without a Builder chat (decision D2).
@@ -125,8 +132,11 @@ so nothing typed is lost.
 ### Ready to Begin and the handoff
 
 The Start reads the Plan choice and the party from the Interview's saved answers:
-- **A Plan made in the interview** is already the Draft's workspace Plan. The Start never
-  overwrites it; the handoff validates it again and seeds its world as records (existing code).
+- **A Plan made in Builder** is read from its chat's workspace again, validated again, and its
+  files (`campaign-plan.json`, `campaign-plan.md`) are copied into the Draft's workspace; a
+  name the chat lacks is removed from the Draft. The latest edit in the chat is what starts. The
+  basis records the chat and the Plan's content hash (`no_ruleset_builder_plan`). The handoff
+  validates it a third time and seeds its world as records (existing code).
 - **A saved No Ruleset Plan** (#718) is loaded from the library and checked again as a No
   Ruleset Plan, then copied into the Draft's workspace at the Start and handled the same way.
   The construction basis records its artifact id and content hash
@@ -238,6 +248,12 @@ exactly as they are):
    their record and notes. Read `<record id>/card` for a member's full character card.
 2. **Notes:** record reminders about people, places and items as notes with `subjects`, one note
    per lasting truth, and rewrite the same note when it changes.
+2a. **What the player knows** (added by PR 6 after the live check): the Plan's people, places and
+   items start GM-private. When the Player Character meets or learns of one, record it again as
+   `player_known`, so it appears in the World panel and its speech carries its name; keep what
+   they haven't learned in GM-private notes. In the live check, without this, the GM never
+   revealed a Plan record: a named harbourmaster stayed "Unknown speaker" and the World panel
+   listed no people.
 3. **Out-of-character comments:** when the player comments out of character to change direction,
    tone or a decided outcome, acknowledge it briefly, adjust, and update the affected records.
 4. **The opening:** open a scene from the Plan and the party records. Don't ask the player to set
@@ -318,12 +334,13 @@ and the Linux complete run on boat.dev), and says "Part of #571" except the last
 | PR | Contents | Owns |
 |---|---|---|
 | **1. Design** (this) | This document and its index row. | `docs/design/no-ruleset-campaigns.md`, `docs/INDEX.md` |
-| **2. Interview steps** | Owner: the structured No Ruleset step order (`plan`, `participants`) and its required steps; a linked `plan` subflow for a No Ruleset Draft, with the workspace Plan validated on return. Frontend: the No Ruleset Plan step (Create new, Open story), the party step from cards (choose, create in Builder, type), the review lines, and moving a 0.4.1 Draft onto the structured flow. | `sylvia-app` `authority/guided.rs`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js`, `campaign-actions.js`, `app.html` |
+| **2. Interview steps** | Owner: the structured No Ruleset step order (`plan`, `participants`) and its required steps; a `plan` Builder chat for a No Ruleset Draft (made independent in PR 6a), its Plan validated when chosen and at the Start. Frontend: the No Ruleset Plan step (Create new, Open story), the party step from cards (choose, create in Builder, type), the review lines, and moving a 0.4.1 Draft onto the structured flow. | `sylvia-app` `authority/guided.rs`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js`, `campaign-actions.js`, `app.html` |
 | **3. Start, party records and opening** | Owner: the No Ruleset Start with a Plan choice and party (cards resolved into record payloads in the construction basis); the rewritten Open story Plan; party seeding at the handoff beside `seed_initial_state`; the `/card` read. | `sylvia-owner` `commands/campaigns/guided.rs`; `sylvia-store` `guided_finalize.rs`, `continuity.rs`; `sylvia-domain` `no_ruleset_plan.rs` |
 | **4. GM guide and context** | Guide paragraphs 1–5 (5 conditional), the `party` context block; re-recordings. | `sylvia-app` `ruleless_play.rs`; `sylvia-agent` `provider_session/context.rs` |
 | **5. Panels** | `campaign_records` projection (player-known records and notes) and renderer; Party and World panels; screenshots. | `sylvia-app` `authority/campaign_panels.rs`, a new `campaign_records.rs`; `game-panels.js`, a new `campaign-records.js` (added to `app.html`, `panel.html`, `webui-data-files.json`, `APP_PARTS`) |
 | **5b. Saved No Ruleset Plans: the library** (#718) | A reusable-Plan variant for null bindings (no package snapshot); the catalogue lists No Ruleset Plans; the Start copies a chosen one into the Draft's workspace. | `sylvia-app` `reusable_plans.rs`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js` |
 | **5c. Saved No Ruleset Plans: saving** (#718) | "Save as reusable Plan" from a No Ruleset Draft whose Plan subflow made a Plan: a retitled copy, its world and GM-only secrets kept and the player boundary lines removed, saved with no snapshot. The independent Builder Plan chat with no Ruleset or Setting moved to [#722](https://github.com/pneuma-io/sylvia-gm/issues/722) (the one-prompt Builder flow needs it). | `sylvia-app` `reusable_plans.rs`; `sylvia-owner` `commands/campaigns/library.rs`; `campaign-construction.js` |
+| **6a. The Plan chat, independent** | Found by the live check: Builder could not take a turn in the Draft-bound Plan subflow. The Plan chat becomes an independent Builder chat (`builder_launch_context.no_ruleset_plan`); the Plan step takes its workspace Plan when the player chooses it, validated then and at the Start, which copies it into the Draft. Session `no-ruleset-plan-chat` drives the chat with the stand-in model. | `sylvia-store` `interview_navigation.rs`; `sylvia-app` `authority/guided.rs`; `sylvia-agent` `builder/prompt.rs`, `builder_texts.json`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js` |
 | **6. Live check, closes #571** | A No Ruleset campaign through the real interview, a few turns with a real model, screenshots of the panels and of the GM using records and notes, in both themes. Any fixes it finds. "Closes #571". | — |
 
 Order: 2 and 3 can be reviewed apart but land in order; 4 and 5 are independent of each other; 5b and 5c follow 5 and come before the live check.

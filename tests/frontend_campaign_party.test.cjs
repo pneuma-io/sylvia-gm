@@ -575,6 +575,33 @@ test('a No Ruleset Draft header says No rules and No campaign setting, not Not s
     'the answers of another Draft do not count');
 });
 
+test('the No Ruleset Plan step always offers the Plan made in Builder; the owner checks it (#571)', () => {
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
+  h.node('construction-package').value = '';
+  h.showConstructionStepId('plan');
+  h.updateConstructionPlans();
+  const values = h.node('construction-template').options.map((option) => option.value);
+  assert.deepEqual(values, ['', 'builder-plan', 'open-story'], 'offered on any device, before or after a Builder chat');
+  h.node('construction-template').value = 'builder-plan';
+  assert.deepEqual(JSON.parse(JSON.stringify(h.constructionStepAnswer().value)), { plan_id: null, plan_mode: 'builder' });
+});
+
+test('a saved No Ruleset Plan does not hold the party step for Ruleset party options (#718)', () => {
+  const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
+  const saved = { kind: 'campaign_plan', id: 'campaign-plan-reusable-harbour', title: 'Harbour Lights',
+    reusable: true, content_sha256: 'a'.repeat(64), ruleset: null, campaign_setting: null };
+  h.state.campaignCreationCatalog = [saved];
+  h.state.reusableCampaignPlans = [saved];
+  h.node('construction-package').value = '';
+  h.showConstructionStepId('plan');
+  h.updateConstructionPlans();
+  h.node('construction-template').value = saved.id;
+  h.showConstructionStepId('participants');
+  h.updateCampaignPartyActionAvailability();
+  assert.equal(h.campaignPartySelectionProblem(), null);
+  assert.equal(h.node('construction-next-btn').disabled, false, 'the party step can continue');
+});
+
 test('the No Ruleset Plan step offers saved No Ruleset Plans and names one by saved_plan_id (#718)', async () => {
   const h = harness(['ruleset', 'plan', 'name', 'participants', 'boundaries_preferences', 'specific_requests', 'review']);
   const saved = { kind: 'campaign_plan', id: 'campaign-plan-reusable-harbour', title: 'Harbour Lights',
@@ -588,13 +615,13 @@ test('the No Ruleset Plan step offers saved No Ruleset Plans and names one by sa
   h.showConstructionStepId('plan');
   h.updateConstructionPlans();
   const values = h.node('construction-template').options.map((option) => option.value);
-  assert.deepEqual(values, ['', 'campaign-plan-reusable-harbour', 'open-story', 'custom'],
+  assert.deepEqual(values, ['', 'builder-plan', 'campaign-plan-reusable-harbour', 'open-story'],
     'a saved Plan of a Ruleset is not offered to a No Ruleset campaign');
   h.node('construction-template').value = 'campaign-plan-reusable-harbour';
   const answer = h.constructionStepAnswer();
   assert.deepEqual(JSON.parse(JSON.stringify(answer.value)),
     { plan_id: null, plan_mode: 'saved', saved_plan_id: 'campaign-plan-reusable-harbour' });
-  assert.match(answer.visible, /^Harbour Lights · Saved copy a{12}$/);
+  assert.equal(answer.visible, 'Harbour Lights · Saved', 'players never see a content hash');
   h.updateReusableLibraryDeleteControls();
   assert.equal(h.node('delete-reusable-plan-btn').hidden, false, 'a saved No Ruleset Plan can be deleted');
   assert.equal(h.node('export-campaign-plan-btn').hidden, true, 'a No Ruleset Plan has no Plan file yet');
@@ -1523,13 +1550,14 @@ test('same-title saved Plans have copy labels matching their Builder receipts', 
   ] };
   await h.showConstructionPanel('plan-a');
   const choices = h.node('construction-template').innerHTML;
-  for (const plan of plans) {
-    const label = `Saved copy ${plan.content_sha256.slice(0, 12)}`;
-    assert.ok(choices.includes(label));
+  assert.ok(!choices.includes('a'.repeat(12)) && !choices.includes('b'.repeat(12)), 'no content hash is shown');
+  for (const [index, plan] of plans.entries()) {
+    const label = index === 0 ? 'Saved' : 'Saved copy 2';
+    assert.ok(choices.includes(`Greyhaven Gate Alert · ${label}<`), `${plan.id} is labelled ${label}`);
     const receipt = h.toolPresentation({ tool_name: 'publish_campaign_plan', result: {
       success: true, status: 'ready', title: plan.title, library_artifact: plan,
     } });
-    assert.ok(receipt.summary.includes(label));
+    assert.ok(receipt.summary.endsWith(` · ${label}`), `the receipt says ${label}: ${receipt.summary}`);
   }
   assert.equal(h.node('construction-template').value, 'plan-a');
 });
@@ -1934,7 +1962,7 @@ test('New Campaign selecting No Rules creates an isolated usable interview witho
   assert.equal(answers.length, 1);
 
   assert.deepEqual(h.node('construction-template').options.map((option) => option.value),
-    ['', 'open-story', 'custom']);
+    ['', 'builder-plan', 'open-story']);
   h.node('construction-template').value = 'open-story';
   h.node('construction-next-btn').dispatchEvent({ type: 'click' });
   await h.flush();

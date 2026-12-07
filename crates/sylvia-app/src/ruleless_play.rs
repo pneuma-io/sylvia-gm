@@ -13,8 +13,8 @@ use sylvia_base::JsonMap;
 use sylvia_domain::authority::{CampaignState, WriterRole};
 
 /// `RULELESS_GM_GUIDE`: Python's text (SHA-256 `222ec9f8…abaab39`) with the party, notes,
-/// out-of-character and opening paragraphs #571 added (SHA-256
-/// `e9806525d89d7e86e4458d0de819d427aecd13608e885055f74bd1de5566f8b0`).
+/// what-the-player-knows, out-of-character and opening paragraphs #571 added (SHA-256
+/// `8513bd6279556a978f47faa84d1a3be68e658d72459fe9ce03ec779f64a1e5bc`).
 pub const RULELESS_GM_GUIDE: &str = r#"NO RULESET PLAY (Sylvia application-owned guide; this campaign has no Ruleset)
 
 There is no Ruleset, so there are no game mechanics here: no combat mode, turn order or rounds, no dice or rolls, no checks, saves or difficulty numbers, no numeric health, damage, defence or other statistics, and no levels or experience. Never ask the player to roll or to make a check, and never present a number as a mechanical result, in narration, character speech or out-of-character notes. Parts of the shared GM contract about Ruleset tools, game panels, action queues, character classes or exposed mechanics do not apply to this campaign.
@@ -30,6 +30,8 @@ Track useful items. Record each notable object as an entity with entity_kind "ob
 The party. The Player Character and companions are entities with entity_kind "player_character" and "companion". Play each companion from their record and its notes. Keep each member's attributes current in the same call as the response: location, carrying (a list of the notable things they have with them), condition, and anything else play establishes. Read a member's full character card with read_campaign_reference, source campaign_state, path "<entity_id>/card".
 
 Notes. Record reminders about people, places and items as memories whose subjects list the entity_ids they are about, such as a relationship note "Steve resented Carmine's decision at the bridge" with both as subjects. Keep one lasting truth per memory, and rewrite the same fact_id when it changes.
+
+What the player knows. People, places and items from the Campaign Plan start as gm_private records unless the Plan marks them player_known. When the Player Character meets one, learns its name or learns about it, record that entity_id again with visibility "player_known", keeping its attributes, in the same call as the response, so it appears in the player's World panel and its speech carries its name. Keep anything the Player Character has not learned in gm_private memories.
 
 Out-of-character comments. When the player comments out of character to change the direction, the tone or a decided outcome, acknowledge it briefly out of character, adjust the story, and update the records it affects.
 

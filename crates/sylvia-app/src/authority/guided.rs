@@ -1165,6 +1165,9 @@ pub async fn start_interview_builder_chat(
     );
     let references = launch.references.cloned();
     let revision = launch.expected_construction_revision;
+    // A structured No Ruleset Draft's Plan is made in this independent chat (#571).
+    let no_ruleset_plan =
+        launch.purpose == "plan" && is_structured_no_ruleset_draft(store, launch.parent_session_id).await?;
     store
         .call(move |store| {
             store.start_interview_builder_chat(&sylvia_store::interview_navigation::InterviewLaunch {
@@ -1179,6 +1182,7 @@ pub async fn start_interview_builder_chat(
                 child_provider_id: &provider,
                 child_model_id: &model,
                 references: references.as_ref(),
+                no_ruleset_plan,
             })
         })
         .await
@@ -1402,8 +1406,8 @@ pub async fn is_structured_no_ruleset_draft(store: &StoreHandle, session_id: &st
 }
 
 /// `validate_no_ruleset_plan`: the check a No Ruleset Campaign Plan must pass to start, against
-/// the campaign's package closure (the empty one for a No Ruleset Draft). The handoff and the
-/// return of a No Ruleset Plan subflow (#571) both use it.
+/// the campaign's package closure (the empty one for a No Ruleset Draft). The handoff uses it;
+/// the Plan step and the Start check a Plan made in Builder the same way (#571).
 pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &str) -> StoreResult<()> {
     let (paths, knowledge) = (BTreeSet::new(), BTreeSet::new());
     validate_campaign_plan(
@@ -1429,36 +1433,6 @@ pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &st
 /// The package closure of a No Ruleset campaign: the empty lock's.
 pub fn no_ruleset_closure_sha256() -> StoreResult<String> {
     Ok(crate::campaign_plan_sources::no_ruleset_closure_sha256()?)
-}
-
-/// `returning_no_ruleset_plan_subflow`: the Draft's campaign identity when the Interview's active
-/// Creation Subflow is a structured No Ruleset Draft's Plan subflow (#571), whose workspace Plan
-/// must pass [`validate_no_ruleset_plan`] before the Interview uses it; otherwise `None`.
-pub async fn returning_no_ruleset_plan_subflow(
-    store: &StoreHandle,
-    parent_session_id: &str,
-) -> StoreResult<Option<String>> {
-    if !is_structured_no_ruleset_draft(store, parent_session_id).await? {
-        return Ok(None);
-    }
-    let parent = parent_session_id.to_owned();
-    let context = store.call(move |store| store.session_context(&parent)).await?;
-    let active_purpose = context
-        .messages
-        .iter()
-        .rev()
-        .find(|message| {
-            message.kind() == SessionMessageKind::Evidence
-                && message.content().get("kind") == Some(&Json::from("campaign_interview_state"))
-        })
-        .and_then(|message| message.content().get("active_subflow"))
-        .and_then(|active| active.get("purpose"))
-        .cloned();
-    Ok(context
-        .session
-        .campaign_id()
-        .filter(|_| active_purpose == Some(Json::from("plan")))
-        .map(str::to_owned))
 }
 
 /// `AuthorityOwner.return_guided_creation_subflow(...)`'s keywords.

@@ -683,6 +683,34 @@ impl AuthorityStore {
         })
     }
 
+    /// The newest standalone Builder chat a structured No Ruleset Interview launched for its Plan
+    /// (#571): the chat whose `builder_launch_context` says `no_ruleset_plan` and names this
+    /// campaign and parent Interview, found from that evidence alone, without reading any chat.
+    pub fn latest_no_ruleset_plan_chat(
+        &self,
+        campaign_id: &str,
+        parent_session_id: &str,
+    ) -> StoreResult<Option<String>> {
+        self.in_immediate(|connection| {
+            self.ensure_campaign_schema(connection)?;
+            let mut statement = connection.prepare(
+                "SELECT chat.session_id FROM standalone_builder_chats AS chat \
+                 WHERE EXISTS (SELECT 1 FROM standalone_builder_chat_messages AS message \
+                 WHERE message.session_id = chat.session_id AND message.kind = 'evidence' \
+                 AND json_extract(message.content_json, '$.kind') = 'builder_launch_context' \
+                 AND json_extract(message.content_json, '$.no_ruleset_plan') = 1 \
+                 AND json_extract(message.content_json, '$.launch_request.campaign_id') = ?1 \
+                 AND json_extract(message.content_json, '$.launch_request.parent_session_id') = ?2) \
+                 ORDER BY chat.created_ordinal DESC LIMIT 1",
+            )?;
+            let mut rows = statement.query([campaign_id, parent_session_id])?;
+            match rows.next()? {
+                Some(row) => Ok(Some(row.get::<_, String>(0)?)),
+                None => Ok(None),
+            }
+        })
+    }
+
     /// `rename_builder_chat`.
     pub fn rename_builder_chat(
         &self,

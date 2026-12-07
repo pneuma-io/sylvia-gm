@@ -58,6 +58,19 @@ impl Environment {
         })
     }
 
+    /// This snapshot with `pairs` set, replacing a variable of the same name.
+    #[must_use]
+    pub fn with(mut self, pairs: &[(&str, &str)]) -> Self {
+        for (name, value) in pairs {
+            let name = if self.case_insensitive { text::upper(name) } else { (*name).to_owned() };
+            match self.vars.iter_mut().find(|(existing, _)| *existing == name) {
+                Some(slot) => slot.1 = Some((*value).to_owned()),
+                None => self.vars.push((name, Some((*value).to_owned()))),
+            }
+        }
+        self
+    }
+
     /// `os.environ.items()`.
     pub fn items(&self) -> impl Iterator<Item = (&str, Result<&str, ConfigFailure>)> {
         self.vars.iter().map(|(name, value)| (name.as_str(), value.as_deref().ok_or_else(surrogate_refusal)))

@@ -603,12 +603,12 @@ pub fn uuids(events: &[J]) -> Arc<Mutex<Vec<String>>> {
 
 /// The environment the adapter was built in (`__env__`: the context mode and tool list a test
 /// set), or none recorded.
-pub fn environment(adapter: &J) -> sylvia_provider::config::env::Environment {
+pub fn environment(adapter: &J, model: Option<&ModelInfo>) -> sylvia_provider::config::env::Environment {
     let pairs: Vec<(String, Option<String>)> = adapter["__env__"]
         .as_object()
         .map(|env| env.iter().map(|(key, value)| (key.clone(), value.as_str().map(str::to_owned))).collect())
         .unwrap_or_default();
-    sylvia_provider::config::env::Environment::from_vars(pairs, cfg!(windows))
+    super::traced_environment(pairs, model)
 }
 
 /// The adapter Python's turn ran with: its recorded arguments, owner, provider and identities.
@@ -631,7 +631,7 @@ pub fn adapter(
             opt(&args["campaign_plan_text"]),
             args["campaign_plan"].as_object().cloned(),
             args["campaign_knowledge"].as_object().cloned(),
-            &environment(args),
+            &environment(args, provider.model_info()),
         )
         .expect("the recorded adapter inputs are valid")
         .with_turn_owner(Arc::clone(owner) as Arc<dyn TurnOwner>, Arc::new(rank))

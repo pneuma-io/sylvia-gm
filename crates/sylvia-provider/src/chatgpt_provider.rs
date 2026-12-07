@@ -5,6 +5,8 @@
 //! a request the context ledger built, on a thread kept from the last request: continued with a
 //! further turn (`stable`), or (`answer`) with the call its open turn waits on answered in
 //! place. At the first Sylvia tool call the turn stops; Codex never runs a Sylvia operation.
+//! A turn that ends in prose keeps its thread too, and the next request that repeats the prose
+//! continues it with a further turn (#228; 0.4.1 started a fresh thread there).
 //!
 //! Python's `generate_stream` and `_attempt` are async generators whose `finally` blocks keep
 //! or close the thread and write the reuse and lifecycle audits. Here they are [`generator`]
@@ -13,8 +15,8 @@
 //! (differences row 45's rule, for this provider).
 
 use crate::chatgpt::{
-    app_server_request, call_tail, continuation_failed, in_place_answer, kept_threads, reported_usage,
-    thread_setting, usage_figures, KeptThread, KeptThreadMismatch, PendingCall, ThreadState,
+    app_server_request, call_tail, continuation_failed, in_place_answer, kept_threads, prose_tail,
+    reported_usage, thread_setting, usage_figures, KeptThread, KeptThreadMismatch, PendingCall, ThreadState,
     DRAFT_KEEPING_VALUE, THREAD_MODES, TURN_MOVED_ON, USAGE_REPORT_SECONDS, USAGE_SETTLE_SECONDS,
 };
 use crate::codex_rpc::{perf_counter_ns, python_resolve, CodexConnection, CodexError};
@@ -150,6 +152,8 @@ struct Request {
     status: Option<&'static str>,
     keep: Option<Arc<KeptThread>>,
     kept_dropped_draft: bool,
+    /// This attempt continued a prose-ended thread whose prose the request dropped (#228).
+    prose_dropped: bool,
     usage_reports: Vec<JsonMap>,
 }
 
@@ -518,7 +522,7 @@ impl ChatGPTProvider {
         &self,
         connection: &CodexConnection,
         kept: &KeptThread,
-        request: &Request,
+        request: &mut Request,
         timing: &LifecycleTiming,
     ) -> Result<(), Fault> {
         let (held, call_id, spoken) = {
@@ -526,6 +530,15 @@ impl ChatGPTProvider {
             (state.items.len(), state.call_id.clone(), state.spoken.clone())
         };
         let tail = &request.items[held.min(request.items.len())..];
+        if call_id.is_empty() {
+            // The last turn ended in prose (#228): only what follows the prose is new. Prose the
+            // request dropped stays in the runtime's thread, before Sylvia's word on why.
+            let (rest, dropped) = prose_tail(tail, &spoken)?;
+            let rest = rest.to_vec();
+            request.prose_dropped = dropped;
+            connection.notifications()?;
+            return self.inject(connection, &Json::String(kept.thread_id.clone()), &rest, timing).await;
+        }
         call_tail(tail, &call_id, &spoken, false, false)?;
         // Events of the finished turn must not be read as events of the next one.
         connection.notifications()?;
@@ -705,6 +718,7 @@ impl ChatGPTProvider {
             status: None,
             keep: None,
             kept_dropped_draft: false,
+            prose_dropped: false,
             usage_reports: Vec::new(),
         };
         let mode = request.thread_mode;
@@ -769,6 +783,9 @@ impl ChatGPTProvider {
                     reports.extend(request.usage_reports.iter().cloned().map(Json::Object));
                     reuse.insert("usage_reports".into(), Json::Array(reports));
                 }
+                if request.prose_dropped {
+                    reuse.insert("prose_dropped".into(), Json::Bool(true));
+                }
                 if self.keeps_dropped_draft {
                     let answered = crate::json_value::flag(reuse.get("answered_in_place"));
                     reuse.insert(
@@ -785,8 +802,8 @@ impl ChatGPTProvider {
     }
 
     /// `_attempt`: one turn on a fresh runtime thread, or on the kept thread it continues. The
-    /// child is closed when the attempt ends, unless the turn ended in a tool call with a
-    /// kept-thread mode on; `request.keep` then names the thread for the caller to keep.
+    /// child is closed when the attempt ends, unless a kept-thread mode is on and the turn ended
+    /// in a tool call or in prose; `request.keep` then names the thread for the caller to keep.
     async fn attempt(
         &self,
         request: &mut Request,
@@ -796,6 +813,7 @@ impl ChatGPTProvider {
         yielded: &mut bool,
     ) -> Result<(), Failure> {
         request.status = None;
+        request.prose_dropped = false;
         let connection = match &kept {
             None => CodexConnection::new(&self.home, self.executable.as_deref(), request.allowed.clone()),
             Some(kept) => kept.connection.clone(),
@@ -916,7 +934,7 @@ impl ChatGPTProvider {
             ..Default::default()
         };
         let mut text_parts: Vec<String> = Vec::new();
-        let mut keep = false;
+        let mut keep: bool;
         let mut open_call: Option<PendingCall> = None;
         if kept.is_none() {
             Self::measured(timing, "runtime_start", async {
@@ -1148,6 +1166,9 @@ impl ChatGPTProvider {
                         }
                         .into());
                     }
+                    // A turn that ended in prose leaves its thread idle, like an interrupted
+                    // call's: the next request continues it when it appends that prose (#228).
+                    keep = request.thread_mode.is_some();
                     break;
                 }
                 _ => {}
@@ -1211,7 +1232,10 @@ impl ChatGPTProvider {
                     ThreadState {
                         items: request.items.clone(),
                         generation: request.generation,
-                        call_id: text_of(&response.tool_calls[0].id.to_json()),
+                        call_id: response
+                            .tool_calls
+                            .first()
+                            .map_or_else(String::new, |call| text_of(&call.id.to_json())),
                         spoken,
                         effort,
                         tier,

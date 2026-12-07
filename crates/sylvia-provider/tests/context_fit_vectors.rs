@@ -494,17 +494,11 @@ fn the_context_mode_matches_python() {
     let vectors = vectors();
     let section = &vectors["context_mode"];
     assert_eq!(CONTINUE_RECORD_TEXT, section["continue_record_text"].as_str().unwrap());
-    let defaults: Vec<(String, String)> = section["defaults"]
-        .as_object()
-        .unwrap()
-        .iter()
-        .map(|(route, mode)| (route.clone(), mode.as_str().unwrap().to_owned()))
-        .collect();
-    let ours: Vec<(String, String)> = DEFAULT_CONTEXT_MODE_BY_TRANSPORT
-        .iter()
-        .map(|(route, mode)| ((*route).to_owned(), (*mode).to_owned()))
-        .collect();
-    assert_eq!(ours, defaults);
+    // Differences row 74 (#117): Python shipped the ledger on the routes of its `defaults` and
+    // the legacy assembly elsewhere; every route now ships the ledger, so only a case with no
+    // setting departs, and to the ledger.
+    assert!(section["defaults"].as_object().unwrap().values().all(|mode| mode == LEDGER_MODE));
+    assert_eq!(DEFAULT_CONTEXT_MODE, LEDGER_MODE);
     for case in section["cases"].as_array().unwrap() {
         let environment = match case["setting"].as_str() {
             Some(setting) => Environment::of(&[(MODE_ENV, setting)]),
@@ -512,11 +506,11 @@ fn the_context_mode_matches_python() {
         };
         let (transport, provider_key) = (case["transport"].as_str(), case["provider_key"].as_str());
         assert_eq!(gm_route(transport, provider_key), case["route"].as_str().unwrap(), "{case}");
-        assert_eq!(
-            context_mode(&environment, transport, provider_key),
-            case["mode"].as_str().unwrap(),
-            "{case}"
-        );
+        let expected = match case["setting_mode"].as_str() {
+            None => LEDGER_MODE,
+            Some(_) => case["mode"].as_str().unwrap(),
+        };
+        assert_eq!(context_mode(&environment, transport, provider_key), expected, "{case}");
         assert_eq!(context_mode_setting(&environment).as_deref(), case["setting_mode"].as_str(), "{case}");
     }
 }

@@ -6,7 +6,6 @@
 use super::state::{ProviderTurnState, ToolCallAssembly};
 use super::tool_checks::{instruction, record_fixed_tool_refusal};
 use crate::argument_contracts::{argument_contract, selected_schema};
-use crate::context_ledger::LOADER_DEFERRAL;
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_session::tools::model_tool_schema;
 use crate::session_loop::SessionProviderInput;
@@ -39,12 +38,13 @@ fn tool_name_of(tool: &JsonMap) -> String {
 }
 
 /// `loader_mechanic_names(self, provider_input)`: the session ledger's mechanic names when
-/// Sylvia's tool loader serves this request.
+/// Sylvia's tool loader serves this request. The session's ledger decides, not the adapter: a
+/// catalog with room is sent whole where the loader is only the default (differences row 74).
 pub fn loader_mechanic_names(
     adapter: &ProviderSessionAdapter,
     input: &SessionProviderInput,
 ) -> Option<MechanicNames> {
-    if adapter.deferred_tool_list() != Some(LOADER_DEFERRAL) || !adapter.ledger_active(input) {
+    if adapter.deferred_tool_list().is_none() || !adapter.ledger_active(input) {
         return None;
     }
     let ledger = adapter.session_ledger(input.session.session_id())?;
