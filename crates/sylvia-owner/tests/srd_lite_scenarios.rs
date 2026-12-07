@@ -1365,3 +1365,41 @@ fn after_a_fight_the_old_map_is_not_measured() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// #291: `witness_state_ids` lists every placed creature, other than the target, that can see the
+/// target: here the fighter and the attacking wolf itself. Its one use, Calm Emotions ending when
+/// the calm creature witnesses damage to an ally, means "saw the damage happen", which the
+/// attacker does.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn witnesses_are_every_other_creature_that_sees_the_target() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let result = play(json!({
+        "id": "witnesses", "description": "The fighter and the wolf both see the wolf bite the bard.",
+        "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 20, "value": 14}, {"sides": 4, "value": 3}, {"sides": 4, "value": 2}],
+        "steps": [{"kind": "gm_turn", "message": "I wait for the wolf.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("bram", [0.0, 10.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+            tool("end_combat_turn", json!({})),
+            wolf_bites(json!({})),
+            tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The wolf bites while Bram watches."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 3],
+             "equals": {"input": "witness_state_ids", "value": ["bram", "wolf-1"], "source": "map"}}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

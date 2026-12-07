@@ -104950,6 +104950,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -108999,6 +109009,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -334457,6 +334477,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
@@ -334538,6 +334568,16 @@ tools:
       export_context:
         _scene_distance: _scene_distance
         _scene_direction: _scene_direction
+    - call: measure_srd_grid_distance
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _grid_distance: _grid_distance
+    - set:
+        field: _scene_distance
+        value: _grid_distance
     - spatial_query:
         scene: state.spatial_scene
         operation: exposure
