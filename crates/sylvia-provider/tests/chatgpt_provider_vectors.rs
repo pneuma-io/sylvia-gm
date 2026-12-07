@@ -179,7 +179,7 @@ fn dumps(value: &Value) -> String {
 fn sorted(value: &Value) -> String {
     json::dumps(value, Dump { sort_keys: true, ..Dump::DEFAULT })
 }
-/// Differences row 67 (#228): on a kept-thread mode, a request whose turn ended in prose keeps
+/// Differences row 71 (#228): on a kept-thread mode, a request whose turn ended in prose keeps
 /// its runtime thread, where 0.4.1 closed it. Python's expectations brought up to that rule:
 /// such a request's `kept` count is one more, its reuse receipts (`sylvia/thread_reuse` and the
 /// lifecycle receipt's copy) say `kept: true`, and its lifecycle receipt has no closing
