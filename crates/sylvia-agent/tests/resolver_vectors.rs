@@ -309,3 +309,83 @@ fn resolver_matches_python() {
         failures[..failures.len().min(5)].join("\n")
     );
 }
+
+/// A provider that reports the model it was built for, as every real provider does.
+struct Reporting(ModelInfo);
+
+impl Provider for Reporting {
+    fn model_info(&self) -> Option<&ModelInfo> {
+        Some(&self.0)
+    }
+    fn generate(
+        &self,
+        _request: sylvia_provider::ProviderRequest,
+    ) -> sylvia_provider::BoxFuture<'_, sylvia_provider::ProviderResult<sylvia_provider::ProviderResponse>>
+    {
+        Box::pin(async { Ok(sylvia_provider::ProviderResponse::default()) })
+    }
+    fn generate_stream(
+        &self,
+        _request: sylvia_provider::ProviderRequest,
+    ) -> sylvia_provider::ChunkStream<'_> {
+        Box::pin(futures_util::stream::empty())
+    }
+    fn close(&self) -> sylvia_provider::BoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+}
+
+#[derive(Default)]
+struct ReportingFactory {
+    built: Mutex<Vec<ModelInfo>>,
+}
+
+impl ProviderFactory for ReportingFactory {
+    fn create(&self, config: ProviderConfig) -> Result<Arc<dyn Provider>, CodedError> {
+        let model = config.models[0].clone();
+        self.built.lock().unwrap().push(model.clone());
+        Ok(Arc::new(Reporting(model)))
+    }
+}
+
+/// What a local GM model's server reports it can do (#229: `/api/show` capabilities) reaches the
+/// session's provider, though the registry cached that provider before the refresh read it.
+#[test]
+fn a_local_gm_session_uses_the_capabilities_its_server_reports() {
+    let folder = temporary_folder();
+    let root = folder.join("owner-root");
+    std::fs::create_dir(&root).unwrap();
+    let path = root.join("config.yaml");
+    std::fs::write(
+        &path,
+        "providers:\n  ollama:\n    enabled: true\n    mode: local\n    name: Ollama\n    \
+         base_url: http://127.0.0.1:11434/v1\n    models:\n    - {id: 'qwen3:4b', declared_context_window: 40960}\n",
+    )
+    .unwrap();
+    let sources = ResolverSources {
+        default_config: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../config/config.yaml"),
+        seal: Arc::new(FakeSeal),
+        env: Environment::default(),
+    };
+    let hooks = Arc::new(Hooks {
+        refresh: false,
+        discovery: json!({"models": [{"id": "qwen3:4b", "supports_tools": true, "supports_thinking": true}]}),
+        refresh_calls: Mutex::new(Vec::new()),
+        discovery_calls: Mutex::new(Vec::new()),
+    });
+    let factory = Arc::new(ReportingFactory::default());
+    let resolver =
+        ConfiguredProviderResolver::new(&sources, Some(&path), None, factory.clone(), hooks.clone()).unwrap();
+    let gm = session(&json!(["s", "dm", "ollama", "ollama/qwen3:4b"]));
+    let provider = resolver.resolve(&gm).now_or_never().expect("ready").unwrap();
+    let model = provider.model_info().unwrap();
+    assert_eq!(model.supports_tools, Some(true));
+    assert_eq!(model.supported_reasoning_efforts, Some(vec!["none".to_owned(), "high".to_owned()]));
+    // Built once from the catalogue entry, once more from the refreshed one; a later session
+    // reuses that provider.
+    assert_eq!(factory.built.lock().unwrap().len(), 2);
+    let again = resolver.resolve(&gm).now_or_never().expect("ready").unwrap();
+    assert!(Arc::ptr_eq(&provider, &again));
+    assert_eq!(factory.built.lock().unwrap().len(), 2);
+    let _ = std::fs::remove_dir_all(&folder);
+}

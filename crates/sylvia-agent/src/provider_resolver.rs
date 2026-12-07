@@ -857,8 +857,26 @@ impl ConfiguredProviderResolver {
             return Err(rejected("Agent session provider/model identity mismatch"));
         }
         let definition = self.definition(&model.provider_key);
+        let mut provider = provider;
         if session.role().as_str() == "dm" && LOCAL_PROVIDER_MODES.contains(&model.provider_mode.as_str()) {
             self.refresh_local_runtime_capacity(&model, definition).await?;
+            // The provider is cached from its model's first resolve, built from the entry as it
+            // was then; what the server reports it can do (tool calls, thinking) reaches the
+            // session only through a provider built from the refreshed entry (#229).
+            let mut state = self.lock();
+            let refreshed = state
+                .registry
+                .model_mut(&model.id)
+                .map(|entry| (entry.supports_tools, entry.supported_reasoning_efforts.clone()));
+            let built = provider
+                .model_info()
+                .map(|built| (built.supports_tools, built.supported_reasoning_efforts.clone()));
+            if refreshed.is_some() && built.is_some() && refreshed != built {
+                state.registry.forget_provider(&model.id);
+                if let Ok((fresh, _)) = state.registry.resolve(&fields.model_id) {
+                    provider = fresh;
+                }
+            }
         }
         let preset =
             if definition.preset_id.is_empty() { model.provider_key.as_str() } else { &definition.preset_id };
