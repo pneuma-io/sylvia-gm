@@ -215,7 +215,17 @@ pub struct InterviewLaunch<'a> {
     /// A structured No Ruleset Draft's Plan chat (#571): Builder writes the Plan into its own
     /// workspace, and the Interview takes it from there. Recorded in the launch evidence.
     pub no_ruleset_plan: bool,
+    /// A one-prompt build of that Plan (#722): `{text, research}`, the player's prompt and
+    /// whether Builder may research online. The prompt becomes the chat's first player message
+    /// ([`ONE_PROMPT_MESSAGE_KIND`]), written with the launch, and `research` goes in the launch
+    /// evidence. The launch request keeps the pair's digest, so a replay with a different prompt
+    /// is refused.
+    pub one_prompt: Option<&'a JsonMap>,
 }
+
+/// The `one_prompt` marker on a one-prompt Plan chat's first player message (#722): the message
+/// the launch wrote, which Builder's start then answers.
+pub const ONE_PROMPT_MESSAGE_KIND: &str = "one_prompt";
 
 /// `sqlite_builder_launch.launch_from_interview`: capture a launch snapshot without suspending or
 /// changing the Interview's answers.
@@ -233,6 +243,14 @@ fn launch_from_interview(
         ("purpose", launch.purpose.into()),
         ("button_label", launch.visible_answer.into()),
     ]);
+    let mut launch_request = launch_request;
+    if let Some(one_prompt) = launch.one_prompt {
+        let canonical = sylvia_base::json::dumps(
+            &Json::Object(one_prompt.clone()),
+            sylvia_base::json::Dump::DEFAULT.sorted(true).separators(",", ":").ascii(false),
+        );
+        launch_request.insert("one_prompt_sha256".into(), sha256_hex(canonical.as_bytes()).into());
+    }
     let (columns, rows) = named_rows(
         connection,
         "SELECT * FROM standalone_builder_chat_messages WHERE message_id = ?",
@@ -356,6 +374,11 @@ fn launch_from_interview(
         if launch.no_ruleset_plan {
             content.insert("no_ruleset_plan".into(), Json::Bool(true));
         }
+        let research =
+            launch.one_prompt.map(|one_prompt| one_prompt.get("research") == Some(&Json::Bool(true)));
+        if let Some(research) = research {
+            content.insert("one_prompt".into(), Json::Object(object(vec![("research", research.into())])));
+        }
         append_message(
             connection,
             launch.child_session_id,
@@ -364,6 +387,18 @@ fn launch_from_interview(
             &owned_payload(&Json::Object(content))?,
             None,
         )?;
+        if let Some(text) = launch.one_prompt.and_then(|one_prompt| one_prompt.get("text")) {
+            // The player's prompt, as the chat's first player message (#722).
+            let message = object(vec![("text", text.clone()), ("kind", ONE_PROMPT_MESSAGE_KIND.into())]);
+            append_message(
+                connection,
+                launch.child_session_id,
+                &format!("one-prompt-{}", &sha256_hex(launch.operation_id.as_bytes())[..24]),
+                SessionMessageKind::User,
+                &owned_payload(&Json::Object(message))?,
+                None,
+            )?;
+        }
     }
     Ok(GuidedCreationSubflow {
         campaign_id: launch.campaign_id.to_owned(),
