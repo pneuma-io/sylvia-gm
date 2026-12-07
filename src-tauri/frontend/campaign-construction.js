@@ -1083,6 +1083,7 @@
       });
       if (state.activeSessionId === parentSessionId) state.constructionRevision = result.construction_revision;
       if (result.status === 'independent') {
+        if (purpose === 'plan' && isNoRuleset()) rememberNoRulesetPlanChat(result.campaign_id);
         await refreshBuilderChats();
         if (state.activeSessionId === parentSessionId) {
           state.activeCreationSubflow = null;
@@ -1443,11 +1444,29 @@
       (plan) => plan.ruleset == null && plan.campaign_setting == null
     );
   }
+  // A No Ruleset Draft's Plan is made in an independent Builder chat (#571); the Plan step then
+  // offers it. Which Drafts launched one is a per-device convenience; the owner checks the Plan.
+  const NO_RULESET_PLAN_CHATS_KEY = 'sylvia-gm-no-ruleset-plan-chats-v1';
+  /** @returns {Record<string, boolean>} */
+  function noRulesetPlanChats() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(NO_RULESET_PLAN_CHATS_KEY) || '{}');
+      return saved && typeof saved === 'object' ? saved : {};
+    } catch (_) { return {}; }
+  }
+  /** @param {string} campaignId */
+  function rememberNoRulesetPlanChat(campaignId) {
+    try {
+      localStorage.setItem(NO_RULESET_PLAN_CHATS_KEY,
+        JSON.stringify({ ...noRulesetPlanChats(), [campaignId]: true }));
+    } catch (_) { /* the owner still finds the chat; only the choice's visibility is lost */ }
+  }
   function renderNoRulesetPlanChoices() {
     const select = $('construction-template');
     const previous = select.value;
     const made = state.constructionAnswers.plan?.value;
-    const hasMade = Boolean(made && (made.plan_mode === 'builder' || made.action === 'use_subflow_result'));
+    const hasMade = Boolean(made && (made.plan_mode === 'builder' || made.action === 'use_subflow_result')) ||
+      Boolean(state.constructionDraftId && noRulesetPlanChats()[state.constructionDraftId]);
     const saved = savedNoRulesetPlans();
     select.innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
       (hasMade ? '<option value="builder-plan">The Campaign Plan made in Builder</option>' : '') +
