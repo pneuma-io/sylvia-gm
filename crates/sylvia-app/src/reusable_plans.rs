@@ -490,6 +490,46 @@ pub fn save_reusable_rift_plan(
     )
 }
 
+/// A made No Ruleset Plan (#718) saved as a reusable copy under `title`: the Interview's player
+/// overlays are removed as a Rift sibling's are, and it is saved with no package snapshot, since
+/// it has no packages. Its world, party policy and GM-only secrets are kept.
+pub fn save_reusable_no_ruleset_plan(
+    storage_root: &Path,
+    bundled: &BundledPackages,
+    operation_id: &str,
+    title: &str,
+    source_payload: &JsonMap,
+    source_markdown: &str,
+) -> DomainResult<ReusableCampaignPlan> {
+    if title != text::strip(title) || title.is_empty() || text::len(title) > 160 || title.contains('\0') {
+        return Err(DomainError::value("Reusable Campaign Plan title is invalid"));
+    }
+    if !is_no_ruleset_plan(&Json::Object(source_payload.clone())) {
+        return Err(DomainError::value("Only a No Ruleset Campaign Plan is saved this way"));
+    }
+    let plan_id = format!("reusable-{}", operation_suffix(operation_id));
+    let payload = generalized_rift_payload(source_payload, title, &plan_id)?;
+    let mut markdown = source_markdown.replace("\r\n", "\n").replace('\r', "\n");
+    if text::lstrip(&markdown).starts_with("# ") {
+        markdown = retitle(&markdown, title);
+    }
+    let validate = |value: &Json, text: &str| validate_no_ruleset_campaign_plan(value, text);
+    let validated = validate(&Json::Object(payload), &markdown)?;
+    save_validated(
+        storage_root,
+        bundled,
+        Save {
+            operation_id,
+            source_payload: &Json::Object(source_payload.clone()),
+            validated,
+            validate_plan: &validate,
+            setup_id: None,
+            contribution_bytes: Vec::new(),
+            package_snapshot: None,
+        },
+    )
+}
+
 fn invalid(message: &str) -> DomainError {
     DomainError::value(message)
 }

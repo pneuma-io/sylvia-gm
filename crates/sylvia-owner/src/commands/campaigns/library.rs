@@ -104,6 +104,34 @@ pub async fn handle_save_reusable_campaign_plan(
         Ok(title) => title,
         Err(_) => return Err(plan_generalization_failed()),
     };
+    if sylvia_app::campaign_plan_sources::is_no_ruleset_plan(&Json::Object(payload.clone())) {
+        // A No Ruleset Plan (#718) has no packages to snapshot.
+        let (root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
+        let saved = tokio::task::spawn_blocking(move || {
+            sylvia_app::reusable_plans::save_reusable_no_ruleset_plan(
+                &root,
+                &bundled,
+                &operation_id,
+                &title,
+                &payload,
+                &markdown,
+            )
+        })
+        .await
+        .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?;
+        return match saved {
+            Ok(plan) => crate::owner_json::json_value(&Json::Object(plan.catalog_payload())),
+            Err(error)
+                if error.is_value_error() || plan_generalization_caught(Some(error.python_class())) =>
+            {
+                Err(plan_generalization_failed())
+            }
+            Err(error) => Err(error.rejection().unwrap_or_else(|| {
+                sylvia_base::CodedError::new("internal_error", error.message())
+                    .with_error_type(error.python_class())
+            })),
+        };
+    }
     let snapshot = {
         let _operation = ctx.store.operation().map_err(store_error)?;
         let (bundled, payload) = (std::sync::Arc::clone(&ctx.bundled), Json::Object(payload.clone()));
