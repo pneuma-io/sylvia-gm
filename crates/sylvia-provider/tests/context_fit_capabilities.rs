@@ -110,3 +110,35 @@ fn a_request_too_large_is_refused_with_what_it_needs_and_what_to_change() {
     let fits = vec![json!({"role": "user", "content": "x".repeat(3_000)})];
     assert!(fitting(model("ollama", window), true).admit_request(&fits, None, &options(512)).is_ok());
 }
+
+/// A server that reports far fewer prompt tokens than its request could hold (the stand-in's
+/// fixed 10, or a broken count) teaches at most eight bytes per token, so it cannot switch the
+/// fit check off; a report that fills the window teaches that the request was at least that large.
+#[tokio::test]
+async fn implausible_usage_is_clamped_and_a_filled_window_tightens_the_estimate() {
+    use sylvia_provider::hooks::{HookContext, ProviderHook};
+    use sylvia_provider::token_estimate::{TokenEstimateHook, MAX_BYTES_PER_TOKEN};
+    use sylvia_provider::types::TokenUsage;
+    let model = model("ollama", 40_000);
+    let request = json!({"messages": [{"role": "user", "content": "x".repeat(80_000)}]});
+    let report = |prompt_tokens: i64| HookContext {
+        provider_key: model.provider_key.clone(),
+        model_id: model.id.clone(),
+        request_json: request.as_object().cloned(),
+        response: Some(ProviderResponse {
+            usage: TokenUsage::from_ints(prompt_tokens, 1, prompt_tokens + 1, None),
+            usage_reported: Some(true),
+            ..ProviderResponse::default()
+        }),
+        ..HookContext::default()
+    };
+    let hook = TokenEstimateHook::new();
+    hook.on_response(&report(10)).await.unwrap();
+    // 80 KB at no more than 8 bytes per token, less a quarter: at least 12,500 tokens.
+    let clamped = hook.estimate(&request, Some(&model));
+    assert!(clamped >= (80_000.0 / (MAX_BYTES_PER_TOKEN / 1.25)) as i64, "{clamped}");
+    // The same request reported as filling the 40,000-token window: Retry plans it larger
+    // than the window, so compaction makes room.
+    hook.record_filled_window(&request, 40_000, &model);
+    assert!(hook.estimate(&request, Some(&model)) > 40_000);
+}

@@ -95,6 +95,7 @@ A session is a JSON file in `crates/sylvia-compare/sessions`:
 - `standin_narration` (session): `fixed` (default) narrates as below; `journey` answers
   "The Game Master answers: " and the player's message without its markers, as the Stop and
   resume fixtures do, so a recording shows which message each reply answered.
+- `standin_usage` (session): `measured` makes the stand-in report about one prompt token per four request bytes, as a real server would, so Sylvia's learned token estimate (and so its fit check and compaction) behaves as in play. Unset, every answer reports 10 prompt tokens. A player message carrying `[full-context:<n>]` makes the first request answering it report `n` prompt tokens, as a server that cut the prompt to fit an `n`-token window does.
 - `{"standin": "wait_held"}` waits until the stand-in holds one more request than earlier
   `wait_held` steps waited for: the owner is then inside that model stream. Use it between a
   background `[hold]` or `[late]` message and the Stop or read that needs it running, instead
