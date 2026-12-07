@@ -1,7 +1,9 @@
 //! A stand-in model service that records every request the owner sends.
 //!
 //! It answers the OpenAI-compatible chat API the way `cargo xtask standin` (xtask/src/installed)
-//! does: one model, fixed narration, and a Campaign File tool call when that tool is offered
+//! does, and the same script on OpenAI Responses, Anthropic Messages and Gemini
+//! `generateContent` (`standin_wires.rs`), so a session can play any hosted transport: one
+//! model, fixed narration, and a Campaign File tool call when that tool is offered
 //! and the last message is not a tool result. Unlike that script it keeps the whole request,
 //! headers and body, because what the model is sent is one of the things the port must
 //! reproduce. No real model, credential or network is involved.
@@ -44,6 +46,9 @@
 //!
 //! The server is a small HTTP/1.1 implementation on `std::net`, because holding a stream open
 //! and dropping one mid-body need control over the socket that an HTTP library hides.
+
+#[path = "standin_wires.rs"]
+mod wires;
 
 use regex::Regex;
 use serde::Deserialize;
@@ -298,8 +303,10 @@ fn record(request: &Request, authorised: bool) -> Json {
         .headers
         .iter()
         .map(|(name, value)| {
-            let value =
-                if name.eq_ignore_ascii_case("Authorization") { Json::Null } else { value.clone().into() };
+            let credential = ["Authorization", "x-api-key", "x-goog-api-key"]
+                .iter()
+                .any(|header| name.eq_ignore_ascii_case(header));
+            let value = if credential { Json::Null } else { value.clone().into() };
             Json::Array(vec![name.clone().into(), value])
         })
         .collect();
@@ -325,7 +332,11 @@ fn record(request: &Request, authorised: bool) -> Json {
 
 /// Answer one request. Returns whether the connection may carry another.
 fn respond(stream: &TcpStream, request: &Request, state: &State) -> bool {
-    let authorised = request.header("Authorization") == Some(format!("Bearer {KEY}").as_str());
+    // Chat Completions and Responses send a bearer token, Messages `x-api-key`, Gemini
+    // `x-goog-api-key`.
+    let authorised = request.header("Authorization") == Some(format!("Bearer {KEY}").as_str())
+        || request.header("x-api-key") == Some(KEY)
+        || request.header("x-goog-api-key") == Some(KEY);
     state.requests.lock().expect("request log lock").push(record(request, authorised));
     let body: Json = std::str::from_utf8(&request.body)
         .ok()
@@ -345,8 +356,12 @@ fn respond(stream: &TcpStream, request: &Request, state: &State) -> bool {
             ]}),
         );
     }
-    if !(request.method == "POST" && trimmed.ends_with("/chat/completions")) {
-        return write_json(stream, 404, &json!({"error": {"message": "stand-in: unknown path"}}));
+    let wire = match wires::wire_of(&request.path) {
+        Some(wire) if request.method == "POST" => wire,
+        _ => return write_json(stream, 404, &json!({"error": {"message": "stand-in: unknown path"}})),
+    };
+    if wire != wires::Wire::Chat {
+        return respond_wire(stream, wire, &body, state);
     }
 
     let streaming = body.get("stream").and_then(Json::as_bool).unwrap_or(false);
@@ -375,6 +390,50 @@ fn respond(stream: &TcpStream, request: &Request, state: &State) -> bool {
             }
         }
         Script::Answer => answer(stream, &body, &player, state, streaming),
+    }
+}
+
+/// The same script on another wire: the request read as Chat Completions, the reply written in
+/// the request's own format.
+fn respond_wire(stream: &TcpStream, wire: wires::Wire, body: &Json, state: &State) -> bool {
+    let view = wires::chat_view(wire, body);
+    let streaming = view.get("stream").and_then(Json::as_bool).unwrap_or(false);
+    let model = body.get("model").and_then(Json::as_str).unwrap_or(MODEL).to_owned();
+    let player = latest_player_message(&view);
+    let partial = |stream: &TcpStream| {
+        if streaming {
+            start_wire_stream(stream, &wires::partial_events(wire, PARTIAL, &model));
+        }
+    };
+    let reply = |stream: &TcpStream| {
+        if !state.delay.is_zero() {
+            std::thread::sleep(state.delay);
+        }
+        let planned = plan_reply(&view, &player, state.narration);
+        let out = match &planned {
+            Reply::ToolCall { tool, arguments, id } => wires::Out::Call { tool, arguments, id },
+            Reply::Text(text) => wires::Out::Text(text),
+        };
+        if streaming {
+            write_event_body(stream, &wires::event_text(&wires::reply_events(wire, &out, &model)));
+            false
+        } else {
+            write_json(stream, 200, &wires::reply_body(wire, &out, &model))
+        }
+    };
+    match opening_script(&view, state).unwrap_or_else(|| script(&player, state)) {
+        Script::Hold => {
+            partial(stream);
+            hold(stream, state, false);
+            false
+        }
+        Script::Fail => {
+            partial(stream);
+            let _ = stream.shutdown(Shutdown::Both);
+            false
+        }
+        Script::Late => hold(stream, state, true) && reply(stream),
+        Script::Answer => reply(stream),
     }
 }
 
@@ -790,6 +849,11 @@ fn write_json(stream: &TcpStream, status: u16, payload: &Json) -> bool {
 fn write_stream(stream: &TcpStream, reply: &Reply) {
     let mut body = event_text(&stream_events(reply));
     body.push_str("data: [DONE]\n\n");
+    write_event_body(stream, &body);
+}
+
+/// A whole event stream's text with a length, then the connection closes.
+fn write_event_body(stream: &TcpStream, body: &str) {
     let head = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n\
          Connection: close\r\nContent-Length: {}\r\n\r\n",
@@ -800,9 +864,18 @@ fn write_stream(stream: &TcpStream, reply: &Reply) {
 
 /// The head of an event stream of unknown length and its first events, as one chunk.
 fn start_chunked_stream(stream: &TcpStream, events: &[Json]) {
+    start_chunked_text(stream, &event_text(events));
+}
+
+/// [`start_chunked_stream`] for another wire's events.
+fn start_wire_stream(stream: &TcpStream, events: &[wires::Event]) {
+    start_chunked_text(stream, &wires::event_text(events));
+}
+
+/// The head of an event stream of unknown length and `text`, its first chunk.
+fn start_chunked_text(stream: &TcpStream, text: &str) {
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n\
                 Connection: close\r\nTransfer-Encoding: chunked\r\n\r\n";
-    let text = event_text(events);
     let framed = format!("{:x}\r\n{text}\r\n", text.len());
     let _ = write_all(stream, head.as_bytes()) && write_all(stream, framed.as_bytes());
 }
