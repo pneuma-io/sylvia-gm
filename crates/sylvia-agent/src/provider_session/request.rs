@@ -724,7 +724,8 @@ impl ProviderSessionAdapter {
     /// history_allowed=...)`: one round's request through the session's working context.
     ///
     /// In ledger mode the session's context ledger plans, journals and sends the request
-    /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history.
+    /// ([`Self::ledger_hooks`]); otherwise the legacy assembly adopts saved history. With
+    /// `more_room`, the reply may use twice the model's allowance (a thinking model's retry).
     pub(crate) async fn stream_round(
         self: &Arc<Self>,
         messages: Vec<Tagged>,
@@ -732,6 +733,7 @@ impl ProviderSessionAdapter {
         input: &SessionProviderInput,
         tool_choice: Option<&str>,
         history_allowed: bool,
+        more_room: bool,
     ) -> TurnResult<RoundStream> {
         let session_id = input.session.session_id().to_owned();
         let previous =
@@ -814,7 +816,7 @@ impl ProviderSessionAdapter {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(session_id.clone(), Arc::clone(&working));
-        let request = self.round_request(messages, tools, tool_choice);
+        let request = self.round_request(messages, tools, tool_choice, more_room);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(&control);
         let task = control.admit(move || {
@@ -868,7 +870,7 @@ impl ProviderSessionAdapter {
         session_id: &str,
         tool_choice: Option<&str>,
     ) -> TurnResult<RoundStream> {
-        let request = self.round_request(messages, tools, tool_choice);
+        let request = self.round_request(messages, tools, tool_choice, false);
         let (sender, chunks) = mpsc::unbounded_channel();
         let progress = Arc::clone(control);
         let task = control.admit(move || {
@@ -908,6 +910,7 @@ impl ProviderSessionAdapter {
         messages: Vec<JsonMap>,
         tools: Vec<JsonMap>,
         tool_choice: Option<&str>,
+        more_room: bool,
     ) -> ProviderRequest {
         let model = self.provider.model_info();
         let transport = model.map(|model| model.transport.as_str());
@@ -915,6 +918,7 @@ impl ProviderSessionAdapter {
             Some(model) => output_allowance(model, false),
             None => Some(sylvia_provider::catalog::DEFAULT_OUTPUT_ALLOWANCE),
         };
+        let limit = limit.map(|limit| if more_room { limit.saturating_mul(2) } else { limit });
         let mut budget = JsonMap::new();
         if let Some(limit) = limit {
             let key = if transport.unwrap_or("chat_completions") == "responses" {
