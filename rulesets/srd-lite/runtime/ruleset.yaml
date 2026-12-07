@@ -39188,6 +39188,26 @@ tools:
         == 'sylvia.srd-lite.bg3')
       error: Rest recovery needs this creature's own validated Character File.
     effects:
+    - set:
+        field: _rest_bard_level
+        value: 0
+    - set:
+        field: _rest_bard_level
+        value: target_state.bard_level
+      condition: target_state.bard_level != null
+    - condition: target_character != null
+      on_true:
+      - set:
+          field: _rest_bard_classes
+          value: target_character.data.classes
+      - for_each:
+          collection: _rest_bard_classes
+          as: _rest_bard_class
+          do:
+          - set:
+              field: _rest_bard_level
+              value: _rest_bard_class.level
+            condition: _rest_bard_class.id == 'bard'
     - call: check_srd_dream_rest_benefit
       params:
         target_state: '{_target_state_id}'
@@ -39304,8 +39324,8 @@ tools:
                 field: _restore_amount
                 value: max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource])
               condition: kind == 'long' or _resource == 'action_surge' or _resource == 'focus_point' or
-                (_resource == 'bardic_inspiration' and target_state.bard_level != null and target_state.bard_level
-                >= 5) or (kind == 'short' and _resource == _rest_pact_resource)
+                (_resource == 'bardic_inspiration' and _rest_bard_level >= 5) or (kind == 'short' and _resource
+                == _rest_pact_resource)
             - set:
                 field: _restore_amount
                 value: min(1, max(0, target_state.resource_maxima[_resource] - target_state.resources[_resource]))
@@ -40686,9 +40706,6 @@ tools:
         - label: Creature
           value:
             path: parameters.name
-        - label: Creature ID
-          value:
-            path: parameters.creature_id
         - label: Hit Points
           value:
             path: parameters.hit_points
@@ -62841,6 +62858,41 @@ tools:
         == true)
       error: Finish Time Stop turns before ordinary initiative or time advances.
     effects:
+    - set:
+        field: _time_passed_seconds
+        value: elapsed_rounds * 6
+    - set:
+        field: _time_passed_hours
+        value: _time_passed_seconds // 3600
+    - set:
+        field: _time_passed_minutes
+        value: _time_passed_seconds % 3600 // 60
+    - set:
+        field: _time_passed_rest
+        value: _time_passed_seconds % 60
+    - set:
+        field: _time_passed
+        value: ''''''
+    - set:
+        field: _time_passed
+        value: text(_time_passed_hours) + ' h'
+      condition: _time_passed_hours > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + ' '
+      condition: _time_passed != '' and _time_passed_minutes > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + text(_time_passed_minutes) + ' min'
+      condition: _time_passed_minutes > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + ' '
+      condition: _time_passed != '' and _time_passed_rest > 0
+    - set:
+        field: _time_passed
+        value: _time_passed + text(_time_passed_rest) + ' s'
+      condition: _time_passed_rest > 0 or _time_passed == ''
     - call: initialize_srd_lite_constants_de6de29def47
       export_context: '*'
     - require:
@@ -63003,9 +63055,9 @@ tools:
         footprint: inline
         title: Time passed
         summary:
-        - label: Elapsed rounds
+        - label: Duration
           value:
-            path: parameters.elapsed_rounds
+            path: context._time_passed
         - label: Delayed spell effects
           value:
             path: context._turn_effect_count
@@ -107759,6 +107811,12 @@ tools:
   record_srd_creature_relationship:
     description: Record the scene's creature relationship used by hostility and witnessed-ally consequences.
     effects:
+    - set:
+        field: _card_creature_name
+        value: actor_state.name
+    - set:
+        field: _card_toward_name
+        value: toward_state.name
     - require:
         condition: _actor_state_id != _toward_state_id
         error: Record a relationship toward another creature.
@@ -107815,12 +107873,12 @@ tools:
           value:
             path: parameters.is_ally
         details:
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.actor_state
-        - label: Toward creature ID
+            path: context._card_creature_name
+        - label: Toward
           value:
-            path: parameters.toward_state
+            path: context._card_toward_name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_toward_state_0a12ca7c909a8762
@@ -107850,6 +107908,12 @@ tools:
     description: Read effective attitude, preserving the underlying relationship during Calm Emotions.
     effects:
     - set:
+        field: _card_creature_name
+        value: actor_state.name
+    - set:
+        field: _card_toward_name
+        value: toward_state.name
+    - set:
         field: _creature_attitude
         value: '''indifferent'''
     - set:
@@ -107878,12 +107942,12 @@ tools:
           value:
             path: context._creature_attitude
         details:
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.actor_state
-        - label: Toward creature ID
+            path: context._card_creature_name
+        - label: Toward
           value:
-            path: parameters.toward_state
+            path: context._card_toward_name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_toward_state_0a12ca7c909a8762
@@ -113563,10 +113627,10 @@ tools:
           value:
             path: context._scene_movement_actor_name
           optional: true
-        - label: Distance
+        - label: Distance (feet)
           value:
             path: context._scene_movement_distance
-        - label: Movement spent
+        - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
         - label: Position
@@ -117612,6 +117676,9 @@ tools:
   record_srd_severed_body_part:
     description: Record a severed body part as an explicit creature fact for later regrowth.
     effects:
+    - set:
+        field: _card_creature_name
+        value: target_state.name
     - require:
         condition: len(part_id) > 0 and len(part_id) <= 80 and '.' not in part_id and len(part_name) >
           0 and len(part_name) <= 120
@@ -117662,13 +117729,9 @@ tools:
         - label: Body part
           value:
             path: parameters.part_name
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.target_state
-        details:
-        - label: Part ID
-          value:
-            path: parameters.part_id
+            path: context._card_creature_name
     parameters:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_f791c68f01bb49c8
@@ -118061,6 +118124,24 @@ tools:
         condition: lasting_state.has_mirage_pending_support_losses != true and (lasting_state.mirage_pending_support_losses
           == null or len(lasting_state.mirage_pending_support_losses) == 0)
         error: Settle the queued Mirage support loss before another ordinary action or time advance.
+    - set:
+        field: _window_fall_open
+        value: false
+    - condition: lasting_state.pending_srd_action_stack != null and len(lasting_state.pending_srd_action_stack)
+        > 0
+      on_true:
+      - set:
+          field: _window_top_id
+          value: lasting_state.pending_srd_action_stack[len(lasting_state.pending_srd_action_stack) - 1]
+      - set:
+          field: _window_fall_open
+          value: lasting_state.pending_srd_actions[_window_top_id].owner_kind == 'scene_fall' and lasting_state.pending_srd_actions[_window_top_id].status
+            == 'open'
+        condition: lasting_state.pending_srd_actions != null and _window_top_id in lasting_state.pending_srd_actions
+    - require:
+        condition: _window_fall_open != true
+        error: A creature is still falling. Land the fall first with complete_srd_pending_action and its pending
+          action ID, then act.
     - require:
         condition: lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
           == 0 or (len(lasting_state.pending_srd_action_stack) == 1 and lasting_state.srd_resolving_cast_id
@@ -118723,8 +118804,12 @@ tools:
             - condition: _slow_repeat_outcome != 'success'
               on_true:
               - set:
+                  field: _slow_save_turn_patch
+                  value:
+                    last_slow_save_turn: target_state.turns_started
+              - set:
                   field: _slow_repeat_record_updated
-                  value: 'merge(_slow_repeat_record, {"last_slow_save_turn": target_state.turns_started})'
+                  value: merge(_slow_repeat_record, _slow_save_turn_patch)
               - list_push:
                   list: _slow_repeat_retained
                   value: _slow_repeat_record_updated
@@ -118781,6 +118866,9 @@ tools:
     description: Read a carried item's size category adjustment from its actual resizing source.
     effects:
     - set:
+        field: _card_creature_name
+        value: actor_state.name
+    - set:
         field: _carried_item_size_adjustment
         value: 0
     - set:
@@ -118809,9 +118897,9 @@ tools:
           value:
             path: context._carried_item_size_adjustment
         details:
-        - label: Creature ID
+        - label: Creature
           value:
-            path: parameters.actor_state
+            path: context._card_creature_name
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_item_7213cea508c49e6c
@@ -188568,7 +188656,7 @@ tools:
     - set:
         field: _xd_source
         value:
-          id: _caster_state_id + ':secret_chest:' + str(_sc_serial)
+          id: _caster_state_id + ':secret_chest:' + text(_sc_serial)
           spell: '''secret_chest'''
           caster: _caster_state_id
           slot_level: slot_level
