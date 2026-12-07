@@ -14,7 +14,7 @@ use super::tagged::Tagged;
 use crate::context_ledger::journal::{native_answers, native_inputs, native_record};
 use crate::context_ledger::ledger::{ContextLedger, WireFrame};
 use crate::context_ledger::{JOURNAL_KIND, NATIVE_KIND};
-use crate::stateless_mcp::{action_sequence_model_tools, listing};
+use crate::stateless_mcp::{action_sequence_model_tools, listing, ModelMechanicsTool};
 use crate::working_context::{history_tool, CheckpointBridge, LedgerHooks, WorkingContextProvider};
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -151,25 +151,10 @@ impl ProviderSessionAdapter {
         if !owner.snapshot(campaign_id).await?.state.package_lock.entries().is_empty() {
             catalog.extend(action_sequence_model_tools());
         }
-        let (tools, aliases) = super::tools::provider_tools(&catalog)?;
-        let mut tools: Vec<JsonMap> =
-            tools.into_iter().filter_map(|tool| tool.as_object().cloned()).collect();
-        let history = history_tool().as_object().cloned().unwrap_or_default();
-        tools.push(history);
-        let name = |tool: &JsonMap| -> String {
-            tool.get("function")
-                .and_then(|function| function.get("name"))
-                .map_or_else(String::new, sylvia_domain::json_read::python_text)
-        };
+        let (tools, names) = session_catalog(&catalog)?;
         if let Some(core) = core {
-            let mechanics: BTreeSet<&String> = aliases
-                .iter()
-                .filter(|(_, tool)| tool.category == "mechanic")
-                .map(|(alias, _)| alias)
-                .collect();
-            core.extend(tools.iter().map(name).filter(|tool| !mechanics.contains(tool)));
+            core.extend(names);
         }
-        tools.sort_by_key(name);
         Ok(tools)
     }
 
@@ -199,7 +184,8 @@ impl ProviderSessionAdapter {
                 && shared.ledger.transport == transport
                 && shared.ledger.lifts_system == lifts_system
                 && shared.ledger.fixed_tools.is_some() == self.fixed_tool_list
-                && shared.ledger.deferral.as_deref() == self.deferred_tool_list
+                && (shared.ledger.deferral.as_deref() == self.deferred_tool_list
+                    || self.loader_by_room && shared.ledger.deferral.is_none())
         });
         let ledger = match current {
             Some(ledger) => ledger,
@@ -210,6 +196,17 @@ impl ProviderSessionAdapter {
                 } else {
                     None
                 };
+                let mut deferral = self.deferred_tool_list;
+                if let (true, Some(fixed), Some(names)) = (self.loader_by_room, &fixed_tools, &core) {
+                    // The offline estimate (three bytes a token), never one learned from usage,
+                    // so every process and every reopen of the session chooses alike.
+                    let offline = sylvia_provider::token_estimate::TokenEstimateHook::new();
+                    let window = model.and_then(sylvia_provider::types::ModelInfo::context_window);
+                    let estimate = |value: &Json| offline.estimate(value, model);
+                    if !crate::context_ledger::tools::loader_for_room(fixed, names, window, estimate) {
+                        (deferral, core) = (None, None);
+                    }
+                }
                 let mut ledger = ContextLedger::new(
                     &session_id,
                     Some(owner.clone()),
@@ -217,7 +214,7 @@ impl ProviderSessionAdapter {
                     self.one_tool_list,
                     fixed_tools,
                     core,
-                    self.deferred_tool_list,
+                    deferral,
                     Arc::clone(&self.ids),
                 );
                 ledger.lifts_system = lifts_system;
@@ -497,4 +494,24 @@ fn claude_native_route(
         native_answers: answers,
         on_collected: Some(on_collected),
     })
+}
+
+/// A session's whole tool catalog from its listing (`catalog`, the action-sequence tools
+/// included where the campaign has packages): the provider definitions with the history tool,
+/// sorted by name, and the names that are not Ruleset mechanics, which a deferred list declares
+/// in full.
+pub fn session_catalog(catalog: &[ModelMechanicsTool]) -> CodedResult<(Vec<JsonMap>, BTreeSet<String>)> {
+    let (tools, aliases) = super::tools::provider_tools(catalog)?;
+    let mut tools: Vec<JsonMap> = tools.into_iter().filter_map(|tool| tool.as_object().cloned()).collect();
+    tools.push(history_tool().as_object().cloned().unwrap_or_default());
+    let name = |tool: &JsonMap| -> String {
+        tool.get("function")
+            .and_then(|function| function.get("name"))
+            .map_or_else(String::new, sylvia_domain::json_read::python_text)
+    };
+    let mechanics: BTreeSet<&String> =
+        aliases.iter().filter(|(_, tool)| tool.category == "mechanic").map(|(alias, _)| alias).collect();
+    let core = tools.iter().map(name).filter(|tool| !mechanics.contains(tool)).collect();
+    tools.sort_by_key(name);
+    Ok((tools, core))
 }

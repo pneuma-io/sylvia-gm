@@ -20,7 +20,6 @@ use sylvia_agent::provider_session::context::ProviderSessionAdapter;
 use sylvia_agent::provider_turn::round::stream_provider_round;
 use sylvia_agent::provider_turn::{TurnEvents, TurnFailure, TurnResult};
 use sylvia_agent::session_loop::{ProviderControl, ProviderEvent, SessionProviderInput};
-use sylvia_provider::config::env::Environment;
 use sylvia_provider::{BoxFuture, Provider};
 
 fn vectors() -> J {
@@ -62,7 +61,7 @@ async fn stream_round_matches_python() {
                 common::opt(&args["campaign_plan_text"]),
                 args["campaign_plan"].as_object().cloned(),
                 args["campaign_knowledge"].as_object().cloned(),
-                &Environment::default(),
+                &common::traced_environment(Vec::new(), provider.model_info()), // differences row 74
             )
             .expect("the recorded adapter inputs are valid")
             .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(no_facts))

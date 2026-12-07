@@ -573,7 +573,9 @@ async fn play_turn(
             None,
             None,
             None,
-            &Environment::current(),
+            // A scenario's scripted replies call mechanics directly, as Python's legacy default
+            // let them; they run on the Classic Game Master context (differences row 74).
+            &crate::context_ledger::with_classic_defaults(Environment::current()),
         )?
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );
