@@ -591,6 +591,8 @@ fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + 
         commands::campaigns::save_reusable_campaign_plan,
         commands::builder::start_guided_creation_subflow,
         commands::builder::return_guided_creation_subflow,
+        commands::builder::one_prompt_build_status,
+        commands::builder::adopt_proposed_characters,
         commands::campaigns::confirm_new_campaign,
         commands::campaigns::begin_campaign_construction,
         commands::campaigns::finalize_campaign_construction,

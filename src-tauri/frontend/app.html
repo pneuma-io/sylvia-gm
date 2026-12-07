@@ -269,6 +269,19 @@
               </select>
               <button type="button" class="btn btn-secondary btn-sm"
                       data-start-creation-subflow="ruleset">Create New Ruleset</button>
+              <div class="one-prompt-start" id="one-prompt-start" hidden>
+                <strong>Build from one prompt</strong>
+                <label for="one-prompt-text">What campaign do you want?</label>
+                <textarea id="one-prompt-text" rows="4" maxlength="20000" autocomplete="off"
+                          placeholder="Make me a campaign based on a series I like. I don't know the lore, so research it online."></textarea>
+                <label class="companion-choice" for="one-prompt-research">
+                  <input id="one-prompt-research" type="checkbox" checked>
+                  <span>Let Builder research online</span>
+                </label>
+                <p class="construction-summary">Builder writes the whole campaign, then shows you the setup to confirm. This can take a while.</p>
+                <button type="button" class="btn btn-primary btn-sm" id="one-prompt-build-btn">Build my campaign</button>
+                <p class="construction-summary">Or choose Continue to set it up step by step.</p>
+              </div>
             </section>
             <section class="construction-fields" data-construction-step="1" data-step-id="setting" hidden>
               <strong>Choose a Campaign Setting</strong>
@@ -403,6 +416,66 @@
                       data-start-creation-subflow="campaign_customization">Keep Building</button>
               <button type="button" class="btn btn-secondary btn-sm"
                       id="save-reusable-plan-btn" hidden>Save as New Campaign Plan</button>
+            </section>
+            <section class="one-prompt-panel" id="one-prompt-panel" hidden>
+              <div id="one-prompt-building">
+                <strong id="one-prompt-stage">Builder is starting…</strong>
+                <p class="construction-summary" id="one-prompt-counts"></p>
+                <p class="construction-summary" id="one-prompt-elapsed"></p>
+                <p class="construction-summary" id="one-prompt-note" hidden></p>
+                <div class="one-prompt-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="one-prompt-show-work">Show Builder's work</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="one-prompt-stop" hidden>Stop</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="one-prompt-continue" hidden>Continue building</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="one-prompt-stepwise">Set it up step by step</button>
+                </div>
+              </div>
+              <div id="one-prompt-review" hidden>
+                <p class="one-prompt-intro">Builder has proposed your campaign. Change anything you like, then Begin.</p>
+                <label for="one-prompt-name">Name</label>
+                <input id="one-prompt-name" type="text" maxlength="120" autocomplete="off">
+                <p class="one-prompt-pitch" id="one-prompt-pitch"></p>
+                <fieldset class="companion-picker">
+                  <legend>Your character</legend>
+                  <div id="one-prompt-player"></div>
+                  <div id="one-prompt-typed-player" hidden>
+                    <label for="one-prompt-player-name">Name</label>
+                    <input id="one-prompt-player-name" type="text" maxlength="160" autocomplete="off">
+                    <label for="one-prompt-player-description">Who they are (optional)</label>
+                    <textarea id="one-prompt-player-description" rows="2" maxlength="4000" autocomplete="off"></textarea>
+                  </div>
+                </fieldset>
+                <fieldset class="companion-picker">
+                  <legend>Companions <span id="one-prompt-companion-policy"></span></legend>
+                  <div id="one-prompt-companions"></div>
+                </fieldset>
+                <div class="one-prompt-content">
+                  <div id="one-prompt-notes-block" hidden>
+                    <strong>Content notes</strong>
+                    <p class="construction-summary">Heads-up: this story includes</p>
+                    <ul class="one-prompt-notes" id="one-prompt-notes"></ul>
+                  </div>
+                  <label for="one-prompt-boundaries">Hard boundaries</label>
+                  <textarea id="one-prompt-boundaries" rows="2" autocomplete="off"
+                            placeholder="Anything that must not appear? (optional)"></textarea>
+                </div>
+                <label for="one-prompt-preferences">Preferences</label>
+                <textarea id="one-prompt-preferences" rows="2" autocomplete="off"
+                          placeholder="Tone, themes, pacing, romance, difficulty… (optional)"></textarea>
+                <label for="one-prompt-requests">Specific requests (optional)</label>
+                <textarea id="one-prompt-requests" rows="2" autocomplete="off"
+                          placeholder="Anything the Game Master should know before play?"></textarea>
+                <details class="one-prompt-changes">
+                  <summary>Ask Builder for changes</summary>
+                  <textarea id="one-prompt-change-text" rows="2" autocomplete="off"
+                            placeholder="For example: make the companions less canon-heavy."></textarea>
+                  <button type="button" class="btn btn-secondary btn-sm" id="one-prompt-change-btn">Send to Builder</button>
+                </details>
+                <div class="one-prompt-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="one-prompt-edit">Edit step by step</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="one-prompt-begin">Begin</button>
+                </div>
+              </div>
             </section>
             <div class="construction-actions">
               <button class="btn btn-secondary btn-sm" id="construction-back-btn" hidden>Back</button>
@@ -1534,6 +1607,7 @@
 <script src="result-cards.js"></script>
 <script src="session-render.js"></script>
 <script src="campaign-construction.js"></script>
+<script src="one-prompt.js"></script>
 <script src="campaign-actions.js"></script>
 <script src="play-loop.js"></script>
 <script src="shell.js"></script>

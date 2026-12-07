@@ -2386,6 +2386,46 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
 .construction-panel textarea { width: 100%; }
 .construction-fields { display: grid; gap: 7px; }
 .construction-fields[hidden] { display: none; }
+/* One-prompt campaigns (#722): the prompt box on the Ruleset step, then the build and setup screens. */
+.one-prompt-start {
+  display: grid;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+.one-prompt-start[hidden], .one-prompt-panel[hidden], .one-prompt-panel [hidden] { display: none; }
+/* The Interview's own buttons and progress wait behind the build and setup screens. */
+.construction-panel .construction-actions[hidden], #construction-progress[hidden] { display: none; }
+.one-prompt-start > strong { color: var(--text-bright); }
+.one-prompt-panel, .one-prompt-panel > div { display: grid; gap: 10px; }
+.construction-panel.guided-construction .one-prompt-panel strong#one-prompt-stage {
+  color: var(--text-bright);
+  font-size: 1.05rem;
+}
+.one-prompt-intro { margin: 0; color: var(--text-dim); font-size: 0.76rem; line-height: 1.4; }
+/* Content notes sit with Hard boundaries, so the player reads them together. */
+.one-prompt-content {
+  display: grid;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+.one-prompt-content strong { color: var(--text-bright); }
+/* The screen's main action (Build my campaign, Continue building, Begin) in the app's primary style. */
+.one-prompt-start .btn-primary, .one-prompt-panel .btn-primary {
+  background: var(--brand); border-color: var(--brand); color: #15121f; font-weight: 600;
+}
+.one-prompt-start .btn-primary:not(:disabled):hover, .one-prompt-panel .btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--brand) 82%, white);
+}
+.one-prompt-pitch { margin: 0; color: var(--text-bright); font-size: 0.8rem; line-height: 1.45; }
+.one-prompt-notes { margin: 4px 0 0; padding-left: 18px; color: var(--text-dim); font-size: 0.72rem; }
+.one-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.one-prompt-changes summary { cursor: pointer; color: var(--text-dim); font-size: 0.72rem; }
+.one-prompt-changes[open] { display: grid; gap: 7px; }
 .construction-summary {
   margin: 0;
   color: var(--text-dim);
