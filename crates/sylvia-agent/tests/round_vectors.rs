@@ -20,7 +20,6 @@ use sylvia_agent::provider_turn::round::{prepare_provider_round, prepare_round_c
 use sylvia_agent::session_loop::{ProviderControl, SessionProviderInput};
 use sylvia_base::testing::assert_same_json;
 use sylvia_base::{CodedResult, JsonMap};
-use sylvia_provider::config::env::Environment;
 use sylvia_provider::types::{ModelInfo, ProviderResponse};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest, ProviderResult};
 
@@ -86,7 +85,7 @@ async fn round_preparation_matches_python() {
             common::opt(&adapter_args["campaign_plan_text"]),
             adapter_args["campaign_plan"].as_object().cloned(),
             adapter_args["campaign_knowledge"].as_object().cloned(),
-            &Environment::default(),
+            &common::traced_environment(Vec::new(), provider.model_info()), // differences row 74
         )
         .expect("the recorded adapter inputs are valid")
         .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(no_facts))

@@ -20,6 +20,13 @@
     return plan.browsing?.protagonist ? `Play as ${plan.browsing.protagonist}` : 'Fixed protagonist';
   }
 
+  /** "Saved", or "Saved copy N" when other saved Plans in the list share the title (the Interview's rule). */
+  function savedLabel(plan, plans) {
+    const sameTitle = plans.filter(item => item.reusable && item.title === plan.title);
+    const index = sameTitle.findIndex(item => item.id === plan.id);
+    return sameTitle.length > 1 && index > 0 ? `Saved copy ${index + 1}` : 'Saved';
+  }
+
   function create(root, onSelect) {
     root.classList.add('plan-browser');
     root.innerHTML = `<div class="plan-browser-filters">
@@ -63,8 +70,8 @@
         text(choice, 'span', [plan.browsing?.format, characterLabel(plan)].filter(Boolean).join(' · '),
           'plan-browser-meta');
         if (plan.summary) text(choice, 'span', plan.summary, 'plan-browser-pitch');
-        if (plan.reusable && plan.content_sha256) {
-          text(choice, 'span', `Saved copy ${plan.content_sha256.slice(0, 12)}`, 'plan-browser-meta');
+        if (plan.reusable) {
+          text(choice, 'span', savedLabel(plan, current.plans), 'plan-browser-meta');
         }
         choice.addEventListener('click', () => onSelect(plan.id));
         if (focused === plan.id) choice.focus();

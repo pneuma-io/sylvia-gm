@@ -152,8 +152,10 @@ Retrieve the `ruleset_tests` content definition before writing tests. Save scena
 source's `tests` field. For the advanced descriptor format, use `files/tests/scenarios.json` and
 include that path in content declarations. Author initial state, scripted GM tool/narration replies,
 individual die faces, and expected outcomes. Scenarios use the real campaign loop in disposable
-storage; they do not call an external model or evaluate prose quality. Use request expectations to
-check when narration is withheld or control returns to the player.
+storage; they do not call an external model or evaluate prose quality. Scripted replies call tools
+directly, so scenarios run on the Classic Game Master context, where every offered tool can be
+called at once; they do not exercise the tool loader that live play may use. Use request
+expectations to check when narration is withheld or control returns to the player.
 After a direct `player_action` step, use `player_action_response` to test the normal GM response
 to its saved result. That step takes replies and expectations, without a player message.
 

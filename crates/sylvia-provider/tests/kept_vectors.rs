@@ -302,6 +302,59 @@ fn native() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+/// #220 (differences row 72), beyond Python's cases: a ToolSearch round is kept as Claude Code
+/// sent it, so a fresh process replays it byte for byte: its text, its signature-only thinking
+/// and redacted thinking stay; thinking whose text can be read is still left out of the journal.
+fn native_signed_rounds() {
+    let vectors = vectors();
+    let prompt = &vectors["prompt"];
+    let root = folder("native-signed-rounds");
+    let file = root.join("session.jsonl");
+    let rows = [
+        json!({"type": "user", "message": {"role": "user", "content": prompt}}),
+        json!({"type": "assistant", "message": {"id": "msg_round", "role": "assistant", "content": [
+            {"type": "thinking", "thinking": "", "signature": "sig-1"},
+            {"type": "text", "text": "Loading the attack."},
+            {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:x"}},
+        ]}}),
+        json!({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "ts"}]}}),
+        json!({"type": "assistant", "message": {"id": "msg_round_2", "role": "assistant", "content": [
+            {"type": "thinking", "thinking": "Readable reasoning.", "signature": "sig-2"},
+            {"type": "redacted_thinking", "data": "opaque"},
+            {"type": "tool_use", "id": "ts2", "name": "ToolSearch", "input": {"query": "select:y"}},
+        ]}}),
+        json!({"type": "assistant", "message": {"id": "msg_final", "content": [{"type": "text", "text": "done"}]}}),
+    ];
+    let text: String = rows
+        .iter()
+        .map(|row| {
+            format!(
+                "{row}
+"
+            )
+        })
+        .collect();
+    std::fs::write(&file, text).unwrap();
+    let found = claude_native::collect(Some(file.as_path()), prompt, Some("msg_final"));
+    assert_eq!(found.status, "collected");
+    let contents: Vec<Value> = found
+        .records
+        .iter()
+        .filter(|record| record["type"] == "assistant")
+        .map(|record| record["message"]["content"].clone())
+        .collect();
+    assert_eq!(
+        contents,
+        vec![
+            json!([{"type": "thinking", "thinking": "", "signature": "sig-1"},
+                   {"type": "text", "text": "Loading the attack."},
+                   {"type": "tool_use", "id": "ts", "name": "ToolSearch", "input": {"query": "select:x"}}]),
+            json!([{"type": "redacted_thinking", "data": "opaque"},
+                   {"type": "tool_use", "id": "ts2", "name": "ToolSearch", "input": {"query": "select:y"}}]),
+        ]
+    );
+    assert!(!format!("{:?}", found.records).contains("Readable reasoning"));
+}
 
 fn files_under(root: &Path) -> Vec<String> {
     let mut out = Vec::new();
@@ -506,6 +559,7 @@ fn main() {
         ("pools", pools),
         ("expiry", expiry),
         ("native", native),
+        ("native_signed_rounds", native_signed_rounds),
         ("cleanup", cleanup),
         ("settings", settings),
     ];

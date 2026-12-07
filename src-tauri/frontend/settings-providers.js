@@ -556,6 +556,7 @@
     $('provider-builder-output-limit').value = model && model.builder_output_tokens || '';
     $('provider-transport').value = model && model.transport || preset.default_transport ||
       'chat_completions';
+    $('provider-gm-context').value = model && model.gm_context === 'classic' ? 'classic' : 'standard';
     $('provider-headers').value = '';
     state.providerDiscovery = { offset: 0, total: 0, hasMore: false, models: [] };
     renderDiscoveredProviderModels();
@@ -1025,6 +1026,7 @@
       declared_max_output_tokens: state.providerModelMetadata?.declared_max_output_tokens || null,
       builder_output_tokens: positiveIntegerOrNull($('provider-builder-output-limit').value),
       transport: $('provider-transport').value,
+      gm_context: $('provider-gm-context').value,
       headers: privateProviderHeaders(),
       supports_streaming: state.providerModelMetadata?.supports_streaming ?? null,
       supports_tools: state.providerModelMetadata?.supports_tools ?? null,

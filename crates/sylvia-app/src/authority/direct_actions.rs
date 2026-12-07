@@ -230,6 +230,7 @@ fn prepare(
     } else {
         resolve_card_control(store, &snapshot, &request.source, &request.selection)?
     };
+    let control = with_measured_facts(control, &snapshot.state)?;
     let Some(turn_id) = store.current_open_turn(campaign_id)? else {
         return Err(rejected_with("Panel action requires an open turn", "turn_unavailable").into());
     };
@@ -410,6 +411,40 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
 
 /// `_check_player_action(tool, parameters, snapshot, player_view=...)`: the package's own checks,
 /// at projection and right before execution; a player's view sees only known geometry.
+/// The facts the Ruleset measures, filled into a player control's inputs before they are checked,
+/// as execution fills them (#291). A panel action can then leave a measured input out, such as the
+/// Combat map attacks' distance and sight (#750), and the player's checks and preview see the value
+/// the action will use. A required fact Sylvia can't measure is refused by name; any other failed
+/// measuring run leaves the inputs as they are, and execution measures again.
+pub(super) fn with_measured_facts(
+    mut control: crate::action_sequences::ResolvedControl,
+    campaign: &sylvia_domain::authority::CampaignState,
+) -> Result<crate::action_sequences::ResolvedControl, Failure> {
+    let participants: JsonMap = campaign
+        .participants
+        .iter()
+        .map(|participant| {
+            (participant.fields().participant_id.clone(), super::actions::participant_context(participant))
+        })
+        .collect();
+    let context = sylvia_domain::authority::MechanicContext {
+        campaign_id: campaign.campaign_id.clone(),
+        turn_id: String::new(),
+        action_id: String::new(),
+        state: campaign.state.clone(),
+        parameters: control.parameters.clone(),
+        participants,
+        choice_resolution: None,
+    };
+    match crate::action_guarantees::measure_facts(&control.tool.execute, &control.tool.input_schema, &context)
+    {
+        Ok((parameters, _)) => control.parameters = parameters,
+        Err(crate::package_mechanic::MechanicFailure::Rejected(error)) => return Err(error.into()),
+        Err(_) => {}
+    }
+    Ok(control)
+}
+
 pub(super) fn check_player_action(
     tool: &super::content_reads::CatalogTool,
     parameters: &JsonMap,
@@ -919,6 +954,7 @@ fn check_one(
     } else {
         resolve_card_control(store, snapshot, source, selection)?
     };
+    let control = with_measured_facts(control, &snapshot.state)?;
     let controls = &control.tool.player_controls;
     if !controls.available {
         return Err(rejected("This Ruleset's player controls are unavailable").into());

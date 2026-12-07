@@ -353,8 +353,22 @@ fn requests_after(rows: &[Json], start: usize) -> usize {
 /// `_ROUND_MESSAGE_KEYS`.
 const ROUND_MESSAGE_KEYS: [&str; 7] =
     ["id", "type", "role", "model", "content", "stop_reason", "stop_sequence"];
-/// `_DROPPED_BLOCKS`: private reasoning, and text the journal holds already.
-const DROPPED_BLOCKS: [&str; 3] = ["thinking", "redacted_thinking", "text"];
+/// A ToolSearch round's block kept for replay (#220, differences row 72): everything Claude
+/// Code sent, so a fresh process sends the round as a kept one did, except reasoning that can
+/// be read, which never goes into the journal. Claude Code's thinking arrives as a signature
+/// with empty text, so that is kept, as is redacted thinking (opaque); thinking with text, or
+/// without a signature, is not.
+fn replayed_block(block: &Json) -> bool {
+    match get(block, "type").and_then(Json::as_str) {
+        Some("thinking") => {
+            get(block, "thinking").and_then(Json::as_str).is_none_or(str::is_empty)
+                && get(block, "signature")
+                    .and_then(Json::as_str)
+                    .is_some_and(|signature| !signature.is_empty())
+        }
+        _ => true,
+    }
+}
 
 /// `_round_row(row)`: a ToolSearch round message, for replay; `None` when nothing is kept.
 fn round_row(row: &Json) -> Option<Json> {
@@ -363,13 +377,7 @@ fn round_row(row: &Json) -> Option<Json> {
     let mut out = JsonMap::new();
     if kind == "assistant" {
         let Some(Json::Array(content)) = get(message, "content") else { return None };
-        let kept: Vec<Json> = content
-            .iter()
-            .filter(|block| {
-                !get(block, "type").and_then(Json::as_str).is_some_and(|kind| DROPPED_BLOCKS.contains(&kind))
-            })
-            .cloned()
-            .collect();
+        let kept: Vec<Json> = content.iter().filter(|block| replayed_block(block)).cloned().collect();
         if kept.is_empty() {
             return None;
         }

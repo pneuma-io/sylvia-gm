@@ -121,8 +121,12 @@ pub async fn prepare_tool_batch(
         }
         set_assembly(state, keys[position], position, assembly)?;
     }
+    // On the loader, the calls as the model sent them: the in-turn exchange carries these with
+    // the provider's native output, which a Responses or Gemini route checks against them (#117).
+    let mut sent_calls = None;
     // `unwrap_loader_calls(...)`: on the loader, a `call_mechanic` call as the mechanic it names.
     if let Some(names) = loader_mechanic_names(adapter, input) {
+        sent_calls = Some(state.locals.ordered.value()?);
         for (position, key) in keys.iter().enumerate() {
             let assembly = state.locals.ordered.get()?[position].clone();
             let unwrapped = unwrap_loader_call(&names, state, &assembly)?;
@@ -143,18 +147,21 @@ pub async fn prepare_tool_batch(
             .is_none_or(|(_, tool)| tool.category != "narrative_state")
     });
     state.locals.round_has_non_narrative_call.set(non_narrative);
-    let raw_calls: Vec<Json> = ordered
-        .iter()
-        .map(|assembly| {
-            json!({
-                "id": assembly.call_id, "type": "function",
-                "function": {
-                    "name": if assembly.name.is_empty() { "unavailable_tool" } else { assembly.name.as_str() },
-                    "arguments": if assembly.arguments.is_empty() { "{}" } else { assembly.arguments.as_str() },
-                },
+    let call_list = |assemblies: &[ToolCallAssembly]| -> Vec<Json> {
+        assemblies
+            .iter()
+            .map(|assembly| {
+                json!({
+                    "id": assembly.call_id, "type": "function",
+                    "function": {
+                        "name": if assembly.name.is_empty() { "unavailable_tool" } else { assembly.name.as_str() },
+                        "arguments": if assembly.arguments.is_empty() { "{}" } else { assembly.arguments.as_str() },
+                    },
+                })
             })
-        })
-        .collect();
+            .collect()
+    };
+    let raw_calls = call_list(&ordered);
     let text: String = state.locals.assistant_text.get()?.concat();
     let content = if non_narrative || text.is_empty() { Json::Null } else { Json::String(text) };
     let assistant_message = object(vec![
@@ -175,6 +182,11 @@ pub async fn prepare_tool_batch(
     // Signed native blocks belong only to this in-memory provider exchange. The separate
     // evidence message below stays player-safe and must never persist private thinking.
     let mut in_turn = assistant_message.clone();
+    // On the loader a `call_mechanic` call is saved as the mechanic it names; the provider's
+    // own output still holds the `call_mechanic` call, so the in-turn exchange keeps that.
+    if let Some(sent) = &sent_calls {
+        in_turn.insert("tool_calls".into(), Json::Array(call_list(sent)));
+    }
     if let Some(blocks) = &native_content {
         in_turn.insert(
             "anthropic_content".into(),

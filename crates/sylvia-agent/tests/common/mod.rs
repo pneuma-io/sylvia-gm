@@ -347,6 +347,34 @@ pub fn lock_record(value: &J) -> PackageLockRecord {
     }
 }
 
+/// The environment a traced Python case ran with, the Game Master context included (differences
+/// row 74, #117). Python chose the context mode and tool list by route when the environment named
+/// none: the ledger and the `deferred` list on Claude Code, the ChatGPT subscription and the Claude
+/// API, and the `legacy` assembly with the tool list of each round elsewhere. 0.4.2 ships the
+/// ledger and `deferred` everywhere, so a variable the case left unset is named here as Python's
+/// default for the model's route gave it; one the case named is kept.
+pub fn traced_environment(
+    pairs: Vec<(String, Option<String>)>,
+    model: Option<&ModelInfo>,
+) -> sylvia_provider::config::env::Environment {
+    let (transport, provider_key) =
+        (model.map(|model| model.transport.as_str()), model.map(|model| model.provider_key.as_str()));
+    let route = sylvia_provider::context_mode::gm_route(transport, provider_key);
+    let shipped_ledger =
+        ["claude_code", "codex_app_server", sylvia_provider::context_mode::ANTHROPIC_API_ROUTE]
+            .contains(&route.as_str());
+    let defaults = if shipped_ledger { ["ledger", "deferred"] } else { ["legacy", "rounds"] };
+    let mut pairs = pairs;
+    for (variable, value) in ["SYLVIA_GM_CONTEXT_MODE", "SYLVIA_GM_TOOL_LIST"].into_iter().zip(defaults) {
+        match pairs.iter_mut().find(|(key, _)| key == variable) {
+            Some((_, slot @ None)) => *slot = Some(value.to_owned()),
+            Some(_) => {}
+            None => pairs.push((variable.to_owned(), Some(value.to_owned()))),
+        }
+    }
+    sylvia_provider::config::env::Environment::from_vars(pairs, cfg!(windows))
+}
+
 pub fn model(value: &J) -> ModelInfo {
     let get = |key: &str| value[key].as_str().unwrap();
     let mut model = ModelInfo::new(
@@ -387,6 +415,9 @@ pub struct Recorded {
     /// The probed owner methods the test's stand-in owner lacked (`owner_lacks`): Python took
     /// its path without them, so Rust's call is answered that way and consumes no read.
     pub lacks: Vec<String>,
+    /// Sessions whose Claude Code journal moved its thinking floor where Python's did not
+    /// (differences row 72).
+    pub claude_floors: Mutex<Vec<J>>,
 }
 
 impl Recorded {
@@ -408,6 +439,7 @@ impl Recorded {
             sessions_read: Mutex::default(),
             session_answers: Mutex::default(),
             lacks: Vec::new(),
+            claude_floors: Mutex::default(),
         }
     }
 
@@ -452,6 +484,19 @@ impl Recorded {
         // Python's next read of that session; with none pending, the session's last recorded
         // read answers it (its records are then unused); Python's repeated reads of a session
         // Rust has read are passed over.
+        // Differences row 72 (#220): on Claude Code a fresh start reads each tool-call
+        // exchange's saved native content to replay its thinking; Python never read it there. A
+        // read Python did not make is answered as nothing saved, which is Python's state, so the
+        // rest of the turn replays unchanged.
+        if name == "provider_continuation" && args[2] == "claude_runtime" {
+            let traced = reads
+                .iter()
+                .position(&mine)
+                .is_some_and(|at| reads[at]["name"] == name && reads[at]["args"] == args);
+            if !traced {
+                return serde_json::json!({"name": name, "args": args, "result": null});
+            }
+        }
         let session_read = |read: &J| read["name"] == "session_context";
         if name == "session_context" {
             let pending =
@@ -511,6 +556,9 @@ impl Recorded {
         self.trail.lock().unwrap().push(name.to_owned());
         let mut recorded = read["args"].as_array().cloned().unwrap_or_default();
         recorded.extend(read["kwargs"].as_object().into_iter().flat_map(|kwargs| kwargs.values().cloned()));
+        if name == "append_agent_message" {
+            self.claude_floor_departure(&args, &mut recorded);
+        }
         // The tracer's `__class__` markers are its own metadata; the values are compared.
         if read["name"].as_str() != Some(name)
             || json_difference(&unmarked(&args), &unmarked(&J::Array(recorded.clone()))).is_some()
@@ -547,6 +595,50 @@ impl Recorded {
             )
             .with_error_type("CommandRejected")),
             None => Ok(result),
+        }
+    }
+
+    /// Differences row 72 (#220): Python's ledger never moved a Claude Code journal's thinking
+    /// floor; Rust's does when a journal record holds a Claude Code exchange with saved native
+    /// content (a new generation, a changed prefix or tool set), and that session's later
+    /// records carry the moved floor. Only then is Rust's floor taken into Python's record.
+    /// Rust's native records also carry `records_text` and `answer_text`.
+    fn claude_floor_departure(&self, args: &J, recorded: &mut [J]) {
+        let (ours, theirs) = (&args[3], recorded.get(3).cloned().unwrap_or(J::Null));
+        if ours["kind"] == "gm_native_records" && theirs["kind"] == "gm_native_records" {
+            // Rust also saves the records and answer in Claude Code's key order; Python's
+            // record is taken to hold them when they are its own values.
+            for (key, text) in [("records", "records_text"), ("answer", "answer_text")] {
+                let ordered = ours[text].as_str().and_then(|text| serde_json::from_str::<J>(text).ok());
+                if theirs.get(text).is_none() && ordered.is_some_and(|ordered| ordered == theirs[key]) {
+                    recorded[3][text] = ours[text].clone();
+                }
+            }
+            return;
+        }
+        if ours["kind"] != "gm_wire_journal" || theirs["kind"] != "gm_wire_journal" {
+            return;
+        }
+        let python_floor_unmoved =
+            theirs["thinking_floor"] == 0 && theirs.get("thinking_strip").is_none_or(J::is_null);
+        if !python_floor_unmoved || ours["thinking_floor"] == theirs["thinking_floor"] {
+            return;
+        }
+        let session = args[0].clone();
+        let mut flagged = self.claude_floors.lock().unwrap();
+        let claude_exchange =
+            ours["entries"].as_array().into_iter().flatten().any(|entry| {
+                entry["m"]["_native_reference"]["requirement"]["provider_id"] == "claude_runtime"
+            });
+        if !(claude_exchange && ours["thinking_strip"].is_string()) && !flagged.contains(&session) {
+            return;
+        }
+        if !flagged.contains(&session) {
+            flagged.push(session);
+        }
+        recorded[3]["thinking_floor"] = ours["thinking_floor"].clone();
+        if let Some(strip) = ours.get("thinking_strip") {
+            recorded[3]["thinking_strip"] = strip.clone();
         }
     }
 

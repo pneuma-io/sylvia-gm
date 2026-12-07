@@ -239,7 +239,7 @@ fn recorded_adapter(start: &J, owner: &Arc<Recorded>, provider: &Arc<ModelOnly>)
         opt(&args["campaign_plan_text"]),
         args["campaign_plan"].as_object().cloned(),
         args["campaign_knowledge"].as_object().cloned(),
-        &replay::environment(args),
+        &replay::environment(args, provider.model_info()),
     )
     .expect("the recorded adapter inputs are valid")
     .with_turn_owner(Arc::clone(owner) as Arc<dyn TurnOwner>, Arc::new(replay::rank))
