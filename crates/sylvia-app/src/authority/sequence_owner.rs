@@ -256,8 +256,13 @@ impl SequenceOwner for AuthoritySequences<'_> {
         parameters: &'a JsonMap,
         snapshot: &'a CampaignSnapshot,
     ) -> SequenceFuture<'a, ()> {
+        // The checks see the facts the step will measure when it runs; the queue's preview doesn't.
         Box::pin(async move {
-            direct_actions::check_player_action(tool, parameters, &snapshot.state, false).map_err(failure)
+            direct_actions::measured_parameters(tool, parameters, &snapshot.state)
+                .and_then(|measured| {
+                    direct_actions::check_player_action(tool, &measured, &snapshot.state, false)
+                })
+                .map_err(failure)
         })
     }
 

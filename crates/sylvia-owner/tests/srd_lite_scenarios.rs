@@ -1739,3 +1739,47 @@ fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// #750 through the queue: the player queues a Combat map attack that sends no distance or sight,
+/// and runs the queue. Composing it doesn't check required inputs (it binds the step without
+/// simulating it) and its warning check sees the measured facts; the step's run measures them as a
+/// direct panel action does, previews, confirms and commits. Before, the run's preview and
+/// execution bound different parameters ("Preview and confirm the current action first").
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_queued_combat_map_attack_measures_when_it_runs() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "map-attack-queued", "description": "The player queues a Combat map attack.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 3}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("end_combat_turn", json!({})),
+                tool("end_combat_turn", json!({})),
+                {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
+            ], "expect": []},
+            {"kind": "action_sequence",
+             "steps": [{"step_id": "attack",
+                        "source": {"kind": "panel", "surface_id": "srd-coordinate-map",
+                                   "action_id": "attack-melee-dexterity"},
+                        "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"}}],
+             "expect": [
+                 {"subject": "receipt", "path": ["status"], "equals": "completed"},
+                 {"subject": "receipt", "path": ["steps", 0, "status"], "equals": "committed"},
+                 {"subject": "receipt", "path": ["steps", 0, "warning"], "equals": null},
+                 {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 6}
+             ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
