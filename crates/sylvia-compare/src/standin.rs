@@ -739,7 +739,8 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
 fn journey_reply(player: &str) -> String {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
     let markers = MARKERS.get_or_init(|| {
-        Regex::new(r"\[(hold|fail|late|file-as-text|think-only|full-context:[0-9]+)\]").expect("static pattern")
+        Regex::new(r"\[(hold|fail|late|file-as-text|think-only|full-context:[0-9]+)\]")
+            .expect("static pattern")
     });
     let player = without_call_markers(player);
     let without = markers.replace_all(&player, "");
