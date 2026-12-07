@@ -680,7 +680,8 @@ pub async fn handle_start_dm_session(
 }
 
 /// `handle_stop_agent_session`: stop the session's live provider work through the loop; a DM
-/// session's open TURN is then completed.
+/// session's open TURN is then completed, settling any stopped attempt that follows a committed
+/// action on it (#779).
 pub async fn handle_stop_agent_session(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     use sylvia_domain::authority::WriterRole;
     let session_id = crate::commands::params::required(params, "session_id")?;
@@ -695,7 +696,7 @@ pub async fn handle_stop_agent_session(ctx: &DispatchContext, params: &JsonMap) 
             .await
             .map_err(crate::commands::params::store_error)?;
         if let Some(open_turn) = open_turn {
-            sylvia_app::authority::turns::complete_turn(&ctx.store, campaign_id, &open_turn)
+            sylvia_app::authority::turns::stop_turn(&ctx.store, campaign_id, &open_turn)
                 .await
                 .map_err(crate::commands::params::store_error)?;
         }

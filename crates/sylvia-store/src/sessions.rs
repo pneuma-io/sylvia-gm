@@ -766,7 +766,8 @@ impl AuthorityStore {
     }
 
     /// `resume_agent_session`: reactivate the exact stopped top-level writer session; a DM
-    /// session gets an open TURN, and retryable interruptions move to it.
+    /// session gets an open TURN, and retryable interruptions with no committed action move to
+    /// it. One that follows a committed action on a completed TURN is settled (#779).
     pub fn resume_agent_session(&self, session_id: &str) -> StoreResult<SessionRecord> {
         self.ensure_session_schema()?;
         self.in_immediate(|connection| {
@@ -793,6 +794,15 @@ impl AuthorityStore {
             }
             let result = restore_stopped_session(connection, session_id)?;
             if fields.role == WriterRole::Dm {
+                // A campaign stopped by an owner before #779 kept a stopped attempt after a
+                // committed action on its completed TURN, and nothing could carry it on: settle it
+                // as Stop Session now does.
+                crate::stopped_attempts::settle_stopped_interruptions(
+                    connection,
+                    &campaign_id,
+                    "status != 'open'",
+                    &[],
+                )?;
                 let open = first(connection, "SELECT turn_id FROM turns WHERE campaign_id = ? AND status = 'open'", &[&campaign_id])?;
                 let active_turn_id = match open {
                     Some((columns, values)) => Named { columns: &columns, values }.text("turn_id")?,

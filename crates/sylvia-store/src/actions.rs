@@ -731,31 +731,21 @@ impl AuthorityStore {
 
     /// `complete_turn`.
     pub fn complete_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
+        self.in_immediate(|connection| complete_open_turn(connection, campaign_id, turn_id))
+    }
+
+    /// Stop Session's end of the DM's open TURN (#779): settle each stopped attempt on it that
+    /// follows a committed action (`settle_stopped_interruptions`), then complete it as
+    /// [`Self::complete_turn`] does, in one transaction.
+    pub fn stop_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
         self.in_immediate(|connection| {
-            require_active_campaign(connection, campaign_id)?;
-            let has_pending_table = one_row(
+            crate::stopped_attempts::settle_stopped_interruptions(
                 connection,
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_mechanics_actions'",
-                &[],
-            )?
-            .is_some();
-            if has_pending_table
-                && one_row(connection, "SELECT 1 FROM pending_mechanics_actions WHERE campaign_id = ?", &[&campaign_id])?
-                    .is_some()
-            {
-                return Err(rejected(
-                    "TURN cannot complete while a mechanics choice is pending",
-                    "mechanics_choice_pending",
-                ));
-            }
-            let updated = connection.execute(
-                "UPDATE turns SET status = 'completed' WHERE campaign_id = ? AND turn_id = ? AND status = 'open'",
-                params![campaign_id, turn_id],
+                campaign_id,
+                "turn_id = ? AND status = 'open'",
+                &[&turn_id],
             )?;
-            if updated != 1 {
-                return Err(rejected("TURN cannot be completed", "command_rejected"));
-            }
-            Ok(())
+            complete_open_turn(connection, campaign_id, turn_id)
         })
     }
 
@@ -826,6 +816,38 @@ impl AuthorityStore {
         }
         result
     }
+}
+
+/// `complete_turn`'s transaction body: no pending mechanics choice, then the open TURN completed.
+fn complete_open_turn(connection: &Connection, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
+    require_active_campaign(connection, campaign_id)?;
+    let has_pending_table = one_row(
+        connection,
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pending_mechanics_actions'",
+        &[],
+    )?
+    .is_some();
+    if has_pending_table
+        && one_row(
+            connection,
+            "SELECT 1 FROM pending_mechanics_actions WHERE campaign_id = ?",
+            &[&campaign_id],
+        )?
+        .is_some()
+    {
+        return Err(rejected(
+            "TURN cannot complete while a mechanics choice is pending",
+            "mechanics_choice_pending",
+        ));
+    }
+    let updated = connection.execute(
+        "UPDATE turns SET status = 'completed' WHERE campaign_id = ? AND turn_id = ? AND status = 'open'",
+        params![campaign_id, turn_id],
+    )?;
+    if updated != 1 {
+        return Err(rejected("TURN cannot be completed", "command_rejected"));
+    }
+    Ok(())
 }
 
 /// `_validate_participant_mutations(connection, campaign_id, package_id, package_version,
