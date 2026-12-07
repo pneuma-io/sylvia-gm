@@ -301,6 +301,9 @@ pub struct RunnerOptions {
     pub available_companions: Json,
     pub builder_application_tools: Vec<ToolSpec>,
     pub allow_public_web: bool,
+    /// A campaign-creation research chat's tools (#722): `web_search`, `web_fetch` and
+    /// `wiki_search` for the whole turn, in place of the per-message public web search.
+    pub research: Option<super::tools::research::Research>,
     pub activity_progress: Option<ActivityProgress>,
     /// Told of every message the turn appends to its outgoing list after sending it. Python's
     /// provider keeps that very list, so its view of the conversation grows with it.
@@ -325,6 +328,7 @@ impl Default for RunnerOptions {
             available_companions: Json::Null,
             builder_application_tools: Vec::new(),
             allow_public_web: false,
+            research: None,
             activity_progress: None,
             outgoing: None,
         }
@@ -501,8 +505,14 @@ impl AgentRunner {
         )
         .map_err(|error| CodedError::rejected(error.message()).with_error_type(error.python_class()))?;
         let mut registry = ToolRegistry::new();
-        for spec in builder_workspace_tools(&workspace, options.allow_public_web)? {
+        let research = options.research.as_ref();
+        for spec in builder_workspace_tools(&workspace, options.allow_public_web && research.is_none())? {
             registry.register(spec);
+        }
+        if let Some(research) = research {
+            for spec in research.tools()? {
+                registry.register(spec);
+            }
         }
         for spec in options.builder_application_tools {
             if registry.get_tool(&spec.name).is_some() {

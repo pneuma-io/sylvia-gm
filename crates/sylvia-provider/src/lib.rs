@@ -64,6 +64,7 @@ pub mod net;
 pub mod openai_compat;
 pub mod provider;
 pub mod proxy;
+pub mod public_web;
 pub mod reasoning;
 pub mod registry;
 pub mod request_metadata;

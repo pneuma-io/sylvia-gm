@@ -356,6 +356,7 @@ fn builder_turn_matches_python() {
             }),
             tools,
             allow_public_web: spec["allow_public_web"].as_bool().unwrap_or(false),
+            research: None,
             application_start: spec["application_start"].as_bool().unwrap_or(false),
             ids: Some({
                 let counter = Arc::new(std::sync::atomic::AtomicU32::new(0));

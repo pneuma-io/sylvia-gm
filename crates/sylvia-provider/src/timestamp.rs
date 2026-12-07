@@ -58,6 +58,13 @@ pub fn now_utc_micros() -> i128 {
     OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000
 }
 
+/// Now, in the stored form (`2026-12-07T18:04:05.123456+00:00`).
+pub fn now_utc_text() -> String {
+    let now = OffsetDateTime::now_utc();
+    let micros = now.nanosecond() / 1_000 * 1_000;
+    Timestamp(now.replace_nanosecond(micros).unwrap_or(now)).stored_text()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
