@@ -732,6 +732,129 @@ fn workspace_structured_plan(storage_root: &std::path::Path, campaign_id: &str) 
     }
 }
 
+/// The Plan a structured No Ruleset Start uses (#571, #718), as the Interview's saved Plan
+/// answer chose it.
+enum NoRulesetPlan {
+    /// "Open story (no prepared Plan)". A Plan Builder wrote earlier and the player then set
+    /// aside is not used.
+    OpenStory,
+    /// The Plan Builder made in the Draft's workspace, checked when its subflow returned, or none.
+    Workspace(Option<JsonMap>),
+    /// A saved No Ruleset Plan from the library, copied into the Draft's workspace at the Start.
+    Saved(Box<sylvia_app::reusable_plans::ReusableCampaignPlan>),
+}
+
+impl NoRulesetPlan {
+    /// The structured Plan whose world the party must not collide with.
+    fn payload(&self) -> Option<&JsonMap> {
+        match self {
+            Self::OpenStory => None,
+            Self::Workspace(plan) => plan.as_ref(),
+            Self::Saved(saved) => Some(&saved.plan.payload),
+        }
+    }
+}
+
+/// The Interview's Plan answer key naming a saved No Ruleset Plan (#718). It is not `plan_id`,
+/// which names a Ruleset's Plan and requires its Ruleset.
+const SAVED_PLAN_KEY: &str = "saved_plan_id";
+
+/// The construction basis key recording the saved No Ruleset Plan a Start copied (#718).
+const SAVED_PLAN_INPUT_KEY: &str = "no_ruleset_saved_plan";
+
+/// A structured No Ruleset Draft's Plan, from its saved Plan answer (#718); `None` for any other
+/// Start. A saved Plan is loaded and checked again here, as a No Ruleset Plan.
+async fn no_ruleset_plan_choice(
+    ctx: &DispatchContext,
+    campaign_id: &str,
+    builder_session_id: &str,
+) -> CodedResult<Option<NoRulesetPlan>> {
+    use sylvia_app::authority::guided as app;
+    if !app::is_structured_no_ruleset_draft(&ctx.store, builder_session_id).await.map_err(store_error)? {
+        return Ok(None);
+    }
+    let answer =
+        app::saved_interview_answer(&ctx.store, builder_session_id, "plan").await.map_err(store_error)?;
+    let answer = answer.unwrap_or_default();
+    let (root, bundled, campaign) =
+        (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled), campaign_id.to_owned());
+    let saved_id = match answer.get(SAVED_PLAN_KEY) {
+        None | Some(Json::Null) => None,
+        Some(Json::String(id)) if !id.is_empty() => Some(id.clone()),
+        Some(_) => return Err(protocol("saved_plan_id must be a nonempty string or null")),
+    };
+    if let Some(saved_id) = saved_id {
+        let saved = tokio::task::spawn_blocking(move || {
+            use sylvia_app::campaign_plan_sources::validate_no_ruleset_campaign_plan;
+            let validate = |payload: &Json, text: &str| validate_no_ruleset_campaign_plan(payload, text);
+            sylvia_app::reusable_plans::load_reusable_campaign_plan(
+                &root,
+                &saved_id,
+                Some(&validate),
+                &bundled,
+            )
+        })
+        .await
+        .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+        .map_err(|error| {
+            sylvia_base::CodedError::new(
+                "invalid_campaign_plan",
+                format!("The saved No Ruleset Campaign Plan is unavailable: {}", error.message()),
+            )
+            .with_error_type("CommandRejected")
+        })?;
+        return Ok(Some(NoRulesetPlan::Saved(Box::new(saved))));
+    }
+    if answer.get("plan_mode") == Some(&Json::from("open_story")) {
+        return Ok(Some(NoRulesetPlan::OpenStory));
+    }
+    let plan = tokio::task::spawn_blocking(move || workspace_structured_plan(&root, &campaign))
+        .await
+        .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?;
+    Ok(Some(NoRulesetPlan::Workspace(plan)))
+}
+
+/// Put a structured No Ruleset Start's chosen Plan in the Draft's workspace, where the handoff
+/// reads it (#718): a saved Plan's copy, or for Open story the Open story Plan in place of any
+/// Plan Builder wrote and the player set aside. A Plan Builder wrote and the player chose is
+/// already there.
+fn write_no_ruleset_plan(
+    storage_root: &std::path::Path,
+    campaign_id: &str,
+    plan: &NoRulesetPlan,
+    open_story: &str,
+) -> CodedResult<()> {
+    let folder = storage_root.join("campaigns").join(campaign_id);
+    let (markdown, payload) = match plan {
+        NoRulesetPlan::Workspace(_) => return Ok(()),
+        NoRulesetPlan::OpenStory => (open_story, None),
+        NoRulesetPlan::Saved(saved) => (saved.plan.readable_markdown.as_str(), Some(&saved.plan.payload)),
+    };
+    std::fs::create_dir_all(&folder).map_err(|error| {
+        sylvia_base::CodedError::new("internal_error", error.to_string()).with_error_type("OSError")
+    })?;
+    let structured = folder.join("campaign-plan.json");
+    match payload {
+        Some(payload) => {
+            let bytes = sylvia_domain::package_library::canonical_json_bytes(&Json::Object(payload.clone()));
+            if bytes.len() > MAX_CAMPAIGN_PLAN_BYTES {
+                return Err(rejected("Structured Campaign Plan exceeds the usability limit"));
+            }
+            write_new_plan(&folder, &structured, &bytes)?;
+        }
+        None if structured.is_file() => {
+            std::fs::remove_file(&structured)
+                .map_err(|_| rejected("Campaign plan file could not be replaced"))?;
+        }
+        None => {}
+    }
+    let encoded = markdown.as_bytes();
+    if encoded.is_empty() || encoded.len() > MAX_CAMPAIGN_PLAN_BYTES {
+        return Err(rejected("Campaign plan file exceeds the usability limit"));
+    }
+    write_new_plan(&folder, &folder.join("campaign-plan.md"), encoded)
+}
+
 /// A No Ruleset party as a Start or the Interview's `participants` answer names it (#571): the
 /// Player Character (`player_character_id`, a saved character card, or `player_character`, a
 /// typed `{name, description}`) and the companion cards. `None` when it names no party.
@@ -785,7 +908,7 @@ fn party_refused(message: &str) -> sylvia_base::CodedError {
 /// party itself, or none (the 0.4.1 form, kept as it was).
 async fn no_ruleset_party_input(
     ctx: &DispatchContext,
-    campaign_id: &str,
+    plan: Option<&JsonMap>,
     builder_session_id: &str,
     params: &JsonMap,
 ) -> CodedResult<Option<Json>> {
@@ -810,10 +933,9 @@ async fn no_ruleset_party_input(
         };
     let (player, companion_ids) = choice;
     let storage_root = &ctx.storage_root;
-    let plan = workspace_structured_plan(storage_root, campaign_id);
     let mut reserved = std::collections::BTreeSet::new();
     let mut max_companions = DEFAULT_MAX_COMPANIONS;
-    if let Some(plan) = &plan {
+    if let Some(plan) = plan {
         // The Plan's world is seeded in the same handoff: its entity and fact ids are taken.
         let (entities, facts) = sylvia_app::no_ruleset_party::plan_record_ids(plan);
         reserved.extend(entities);
@@ -1021,6 +1143,7 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
     if !premise.is_empty() {
         canonical_input.insert("premise".into(), premise.as_str().into());
     }
+    let mut chosen_plan = None;
     if let Some(start) = &saved {
         let mut player_character = JsonMap::new();
         player_character.insert("archetype_id".into(), params["player_character_id"].clone());
@@ -1036,8 +1159,26 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         canonical_input.insert("selected_party".into(), Json::Array(start.selected_party.clone()));
         canonical_input.insert("construction_intent".into(), Json::Object(start.intent.clone()));
     } else if candidate_id.is_null() {
+        chosen_plan = no_ruleset_plan_choice(ctx, &campaign_id, &builder_session_id).await?;
+        if let Some(NoRulesetPlan::Saved(saved)) = &chosen_plan {
+            // A saved Plan is part of the Start's selections, so an interrupted Start resumes
+            // only with the same one (#718).
+            let mut selected = JsonMap::new();
+            selected.insert("plan_id".into(), saved.artifact_id.as_str().into());
+            selected.insert("content_sha256".into(), saved.content_sha256.as_str().into());
+            canonical_input.insert(SAVED_PLAN_INPUT_KEY.into(), Json::Object(selected));
+        }
         // A No Ruleset party becomes Campaign State records at the handoff (#571).
-        if let Some(party) = no_ruleset_party_input(ctx, &campaign_id, &builder_session_id, params).await? {
+        let plan = match &chosen_plan {
+            Some(plan) => plan.payload().cloned(),
+            None => {
+                let (root, campaign) = (ctx.storage_root.clone(), campaign_id.clone());
+                tokio::task::spawn_blocking(move || workspace_structured_plan(&root, &campaign))
+                    .await
+                    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))?
+            }
+        };
+        if let Some(party) = no_ruleset_party_input(ctx, plan.as_ref(), &builder_session_id, params).await? {
             canonical_input.insert(sylvia_app::no_ruleset_party::PARTY_INPUT_KEY.into(), party);
         }
     } else if truthy(params.get("player_character_id")) || truthy(params.get("companion_ids")) {
@@ -1113,7 +1254,15 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         } else {
             no_ruleset_plan(&display_name, &premise)
         };
-        seed_campaign_plan(&ctx.storage_root, &campaign_id, &text, None)?;
+        match chosen_plan {
+            Some(plan @ (NoRulesetPlan::OpenStory | NoRulesetPlan::Saved(_))) => {
+                let (root, campaign) = (ctx.storage_root.clone(), campaign_id.clone());
+                tokio::task::spawn_blocking(move || write_no_ruleset_plan(&root, &campaign, &plan, &text))
+                    .await
+                    .map_err(|error| sylvia_base::CodedError::new("internal_error", error.to_string()))??;
+            }
+            _ => seed_campaign_plan(&ctx.storage_root, &campaign_id, &text, None)?,
+        }
     }
     let begun = sylvia_app::authority::guided::begin_campaign_construction(
         &ctx.store,
@@ -1163,4 +1312,72 @@ pub async fn handle_campaign_creation_catalog(ctx: &DispatchContext, params: &Js
         .await
         .map_err(store_error)?;
     Ok(Json::Array(catalog.into_iter().map(Json::Object).collect()))
+}
+
+#[cfg(test)]
+mod no_ruleset_plan_tests {
+    use super::{write_no_ruleset_plan, NoRulesetPlan};
+    use sylvia_base::Json;
+
+    fn harbour_lights() -> sylvia_app::reusable_plans::ReusableCampaignPlan {
+        let folder = crate::util::source_root().join("crates/sylvia-app/tests/vectors/no_ruleset_saved_plan");
+        let payload = sylvia_base::json::loads(
+            &std::fs::read_to_string(folder.join("harbour-lights.plan.json")).unwrap(),
+        )
+        .unwrap();
+        let markdown = std::fs::read_to_string(folder.join("harbour-lights.plan.md")).unwrap();
+        let plan = sylvia_app::campaign_plan_sources::validate_no_ruleset_campaign_plan(&payload, &markdown)
+            .unwrap();
+        sylvia_app::reusable_plans::ReusableCampaignPlan {
+            artifact_id: "campaign-plan-reusable-test".into(),
+            title: plan.title.clone(),
+            summary: String::new(),
+            content_sha256: "0".repeat(64),
+            plan,
+            interview_contribution: None,
+            setup_id: None,
+            package_snapshot: None,
+        }
+    }
+
+    /// A Draft whose workspace holds a Plan Builder wrote (`made`), at `name` under the temp folder.
+    fn draft(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!("sylvia-no-ruleset-plan-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("campaigns").join("draft");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("campaign-plan.md"), "# Made in Builder\n").unwrap();
+        std::fs::write(folder.join("campaign-plan.json"), "{\"made\":true}").unwrap();
+        (root, folder)
+    }
+
+    /// #718: the Start puts the chosen Plan in the workspace. Open story replaces a Plan Builder
+    /// wrote that the player then set aside, so its world is not seeded; a saved Plan's copy
+    /// replaces it; a Plan Builder wrote and the player chose is left as it is.
+    #[test]
+    fn the_start_writes_the_chosen_no_ruleset_plan() {
+        let (root, folder) = draft("open");
+        write_no_ruleset_plan(&root, "draft", &NoRulesetPlan::OpenStory, "# Open story\n").unwrap();
+        assert_eq!(std::fs::read_to_string(folder.join("campaign-plan.md")).unwrap(), "# Open story\n");
+        assert!(!folder.join("campaign-plan.json").exists(), "the set-aside Plan's world must not be seeded");
+        let _ = std::fs::remove_dir_all(&root);
+
+        let (root, folder) = draft("saved");
+        let saved = harbour_lights();
+        let expected_markdown = saved.plan.readable_markdown.clone();
+        let expected_payload = Json::Object(saved.plan.payload.clone());
+        write_no_ruleset_plan(&root, "draft", &NoRulesetPlan::Saved(Box::new(saved)), "# Open story\n")
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(folder.join("campaign-plan.md")).unwrap(), expected_markdown);
+        let copied =
+            sylvia_base::json::loads(&std::fs::read_to_string(folder.join("campaign-plan.json")).unwrap());
+        assert_eq!(copied.unwrap(), expected_payload);
+        let _ = std::fs::remove_dir_all(&root);
+
+        let (root, folder) = draft("made");
+        write_no_ruleset_plan(&root, "draft", &NoRulesetPlan::Workspace(None), "# Open story\n").unwrap();
+        assert_eq!(std::fs::read_to_string(folder.join("campaign-plan.md")).unwrap(), "# Made in Builder\n");
+        assert_eq!(std::fs::read_to_string(folder.join("campaign-plan.json")).unwrap(), "{\"made\":true}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

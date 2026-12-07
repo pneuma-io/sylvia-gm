@@ -33,7 +33,10 @@ pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
 pub const PACKAGE_RUNTIME_BYTE_LIMIT: usize = 16 * 1024 * 1024;
 const RUNTIME_FORMAT: i64 = 1;
 const MAX_RUNTIME_DEPTH: usize = 64;
-const MAX_RUNTIME_NODES: usize = 501_000;
+/// The most nodes a runtime may hold, before and after its parameter declarations are expanded.
+/// Python's limit was 501,000; SRD Lite outgrew it (`ledger/port-differences.md` row 76). The
+/// engine's cap on a new entity's state (`sylvia_engine::exec::shape`) is separate.
+const MAX_RUNTIME_NODES: usize = 600_000;
 const MAX_OBJECT_MEMBERS: usize = 25_000;
 const MERGE_TAG: &str = "tag:yaml.org,2002:merge";
 

@@ -1083,6 +1083,7 @@ fn assemble_turn(
         continuation_reader: Some(continuation_reader),
         tools,
         allow_public_web,
+        research: None,
         application_start: builder_start,
         ids: None,
     };

@@ -81,12 +81,22 @@ library, and gives the player nothing the Plan's world doesn't, so this design d
   the party saved and no out-of-character setup questions. It keeps a quick start possible
   without a Builder chat (decision D2).
 
-**Saved No Ruleset Plans ([#718](https://github.com/pneuma-io/sylvia-gm/issues/718), also
-0.4.2).** Choosing a previously saved No Ruleset Plan, and saving a made one as a reusable copy,
-follow as PRs 5b and 5c (section 9). The reusable-Plan path is Ruleset-bound today: the reusable
-format requires a package snapshot, and the independent Builder Plan chat publishes with a
-`PlanAuthority` that requires a Ruleset and a Setting. #718 adds a variant for null bindings.
-Until it lands, the Plan step offers the two choices above.
+- **A saved No Ruleset Plan** ([#718](https://github.com/pneuma-io/sylvia-gm/issues/718), PR 5b):
+  each reusable Plan in the library whose Ruleset and Setting bindings are both null, labelled
+  "Saved copy …" as ruleset campaigns label theirs. Its answer is
+  `{"plan_id": null, "plan_mode": "saved", "saved_plan_id": "<artifact id>"}`: `plan_id` names
+  a Ruleset's Plan, and the owner refuses one without its Ruleset. It can be deleted from the
+  step like any saved Plan.
+
+**Saved No Ruleset Plans in the library (#718).** A No Ruleset Plan has no packages, so it is
+saved in the reusable library's snapshot-free record format (format 2, no setup). The library
+validates it as a No Ruleset Plan: null bindings, the empty package closure, and its own world.
+That holds wherever a saved Plan is read: the creation catalogue, the Start, and the library's
+own reads with no validator. A Plan file (`.sylvia-gm-plan`) carries the Plan's package snapshot,
+so a No Ruleset Plan isn't exported as one yet ([#740](https://github.com/pneuma-io/sylvia-gm/issues/740)):
+Export is hidden for it, and the owner refuses it with a clear message. Saving a made No Ruleset
+Plan as a reusable copy follows in PR 5c; an independent Builder Plan chat with no Ruleset or
+Setting is part of #722.
 
 **Party step.**
 - **Player Character** (required): choose a character card, create one in Builder, or type a name
@@ -114,13 +124,17 @@ so nothing typed is lost.
 
 ### Ready to Begin and the handoff
 
-Ready to Begin sends the Plan choice and the party with the Start, as ruleset Starts already do:
+The Start reads the Plan choice and the party from the Interview's saved answers:
 - **A Plan made in the interview** is already the Draft's workspace Plan. The Start never
   overwrites it; the handoff validates it again and seeds its world as records (existing code).
-- **A saved No Ruleset Plan** (#718) is copied into the Draft's workspace at the Start, then
-  handled the same way.
+- **A saved No Ruleset Plan** (#718) is loaded from the library and checked again as a No
+  Ruleset Plan, then copied into the Draft's workspace at the Start and handled the same way.
+  The construction basis records its artifact id and content hash
+  (`no_ruleset_saved_plan`), so an interrupted Start resumes only with the same Plan.
 - **Open story** seeds the Markdown sandbox Plan, rewritten so it no longer tells the GM to ask
-  for the character or the opening.
+  for the character or the opening. If Builder wrote a Plan into the workspace and the player
+  then chose Open story instead, that Plan is replaced, so its world is not seeded.
+- The party is checked against the Plan the player chose, whichever it is.
 - **The party** is resolved at the Start from the selected cards into record payloads, saved in
   the Draft's construction basis (so the handoff reads exactly what the player confirmed, even if
   a card is later edited or deleted), and seeded as records at the handoff in the same
@@ -309,7 +323,7 @@ and the Linux complete run on boat.dev), and says "Part of #571" except the last
 | **4. GM guide and context** | Guide paragraphs 1–5 (5 conditional), the `party` context block; re-recordings. | `sylvia-app` `ruleless_play.rs`; `sylvia-agent` `provider_session/context.rs` |
 | **5. Panels** | `campaign_records` projection (player-known records and notes) and renderer; Party and World panels; screenshots. | `sylvia-app` `authority/campaign_panels.rs`, a new `campaign_records.rs`; `game-panels.js`, a new `campaign-records.js` (added to `app.html`, `panel.html`, `webui-data-files.json`, `APP_PARTS`) |
 | **5b. Saved No Ruleset Plans: the library** (#718) | A reusable-Plan variant for null bindings (no package snapshot); the catalogue lists No Ruleset Plans; the Start copies a chosen one into the Draft's workspace. | `sylvia-app` `reusable_plans.rs`; `sylvia-owner` `commands/campaigns/guided.rs`; `campaign-construction.js` |
-| **5c. Saved No Ruleset Plans: saving** (#718) | Saving a made No Ruleset Plan as a reusable copy, and an independent Builder Plan chat with no Ruleset or Setting. | `sylvia-agent` `builder/plan_tools.rs`, `builder/submit.rs`; `sylvia-app` |
+| **5c. Saved No Ruleset Plans: saving** (#718) | "Save as reusable Plan" from a No Ruleset Draft whose Plan subflow made a Plan: a retitled copy, its world and GM-only secrets kept and the player boundary lines removed, saved with no snapshot. The independent Builder Plan chat with no Ruleset or Setting moved to [#722](https://github.com/pneuma-io/sylvia-gm/issues/722) (the one-prompt Builder flow needs it). | `sylvia-app` `reusable_plans.rs`; `sylvia-owner` `commands/campaigns/library.rs`; `campaign-construction.js` |
 | **6. Live check, closes #571** | A No Ruleset campaign through the real interview, a few turns with a real model, screenshots of the panels and of the GM using records and notes, in both themes. Any fixes it finds. "Closes #571". | — |
 
 Order: 2 and 3 can be reviewed apart but land in order; 4 and 5 are independent of each other; 5b and 5c follow 5 and come before the live check.

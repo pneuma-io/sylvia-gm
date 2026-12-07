@@ -29,6 +29,9 @@ fancy-regex.workspace = true
 # NFKC for `urlsplit`'s netloc check in the Builder's `web_search` result links. Added by lane 1.
 unicode-normalization.workspace = true
 futures-util.workspace = true
+# Builder research (#722): page URLs and the readable text of fetched pages.
+url.workspace = true
+scraper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
