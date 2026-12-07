@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "dd611858af353ef54fd3b9cec251cd6ed2e2e7ce6c2228222c3c71bdc6ea391c",
+  "content_sha256": "f1bd56c008eef56daf9516fdf50a8f8a9c0636c7abfb6f0b323a7c038714d36b",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14650362,
+      "bytes": 14653760,
       "path": "runtime/ruleset.yaml",
-      "sha256": "8e62bc2c369cb52552edc342691cd62ce2244758c73fa50964e0d47a600c3c77"
+      "sha256": "84511c8310b1629f42b525bc6f754b9a8496fd53a0cd68452aaed53d5809e6a3"
     },
     {
       "bytes": 59661,
@@ -16473,7 +16473,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target_state"
+            }
           }
         },
         "required": [
@@ -16602,7 +16605,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target_state"
+            }
           }
         },
         "required": [
@@ -21111,7 +21117,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -21349,7 +21358,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -21547,7 +21559,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -26791,7 +26806,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -33090,7 +33108,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -37583,7 +37604,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -43274,7 +43298,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -48161,7 +48188,11 @@
           "distance": {
             "minimum": 0,
             "type": "number",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "distance",
+              "from": "observer_state",
+              "to": "target_state"
+            }
           },
           "lasting_state": {
             "type": "string",
@@ -51023,7 +51054,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -51292,7 +51326,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -51560,7 +51597,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -51793,7 +51833,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target_state"
+            }
           }
         },
         "required": [
@@ -52254,7 +52297,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target_state"
+            }
           }
         },
         "required": [
@@ -52926,7 +52972,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target_state"
+            }
           }
         },
         "required": [
@@ -56390,7 +56439,10 @@
               "type": "string"
             },
             "type": "array",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "witnesses",
+              "to": "target"
+            }
           }
         },
         "required": [
@@ -57413,7 +57465,11 @@
           "ally_can_see_or_hear_bard": {
             "description": "Whether that creature can see or hear the bard.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "seen_or_heard_by",
+              "from": "actor",
+              "to": "ally_state"
+            }
           },
           "ally_distance": {
             "description": "The distance in feet between the bard and that creature.",

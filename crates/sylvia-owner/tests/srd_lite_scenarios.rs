@@ -1149,7 +1149,8 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
             {"subject": "tool_results", "path": [4, "result", "result", "derived_facts"], "equals": [
                 {"input": "actor_can_see_target", "value": true, "source": "map"},
                 {"input": "attack_distance", "value": 5, "source": "map"},
-                {"input": "target_can_see_actor", "value": true, "source": "map"}]},
+                {"input": "target_can_see_actor", "value": true, "source": "map"},
+                {"input": "witness_state_ids", "value": ["wolf-1"], "source": "map"}]},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
         ]),
     );
@@ -1325,5 +1326,42 @@ fn bless_measures_its_target_list_on_the_map() {
                 {"input": "three_quarters_cover_targets", "value": [], "source": "map"}]}
         ]),
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #291 part E2b4: after a fight the map isn't kept current, so Sylvia doesn't measure from it.
+/// The fighter stood 30 ft away when the fight ended; the bard's Cure Wounds outside the fight
+/// goes by the GM's "within touch". Measured from the old map, it would be out of touch and
+/// refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn after_a_fight_the_old_map_is_not_measured() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let result = play(json!({
+        "id": "after-the-fight", "description": "The bard heals the fighter after the fight.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state, "bram": fighter_state}}],
+        "participants": [bard, fighter],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5},
+                  {"sides": 8, "value": 4}, {"sides": 8, "value": 3}],
+        "steps": [{"kind": "gm_turn", "message": "After the fight I tend to Bram.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("bram", [30.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [50.0, 0.0, 0.0], "beast")])]})),
+            ends_the_fight(),
+            tool("cast_spell_outside_combat", json!({
+                "spell": "cure_wounds", "caster": "neri", "caster_state": "neri", "target": "bram",
+                "slot_resource": "spell_slot_1", "verbal_component_available": true,
+                "somatic_component_available": true, "caster_can_touch_target": true,
+                "target_distance": 5})),
+            {"kind": "narration", "text": "Bram's wound closes."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"}
+        ]}]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
