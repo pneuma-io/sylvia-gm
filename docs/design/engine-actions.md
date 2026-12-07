@@ -163,8 +163,10 @@ required fact is measured, not refused) and `run_mechanic`
 `requests`: a list of `{input, fact, from, to, aggregate}`, where `from` and `to` are the call's
 values for the named inputs. It answers by publishing `facts` (`publish: {fields: {facts: ...}}`,
 since spatial results are private otherwise): a list of `{input, value, reason}`, with `value`
-null and a `reason` when it can't tell. Its writes are thrown away. A measuring tool that fails
-leaves every fact unmeasured.
+null and a `reason` when it can't tell. Its writes are thrown away. A measuring tool that fails measures nothing, but never
+silently (PR 3j): each fact it was asked for is listed in `derived_facts` as
+`not_measured: measurement_failed` with the tool's reason, the GM's values stand, and a required fact the
+GM didn't give is refused naming it.
 
 ### 4.3 The rules for each kind of scene
 
@@ -350,8 +352,9 @@ the package record, which the engine never sees. It fails a package whose Rulese
 `action_guarantees` when:
 1. a model-visible input of a public tool has no role (`x-sylvia-gm-fact`, or `x-sylvia-gm-role`
    `choice` or `ruling`). The inventory is generated from these annotations.
-2. a fact input names a fact the measuring tool doesn't list in `supports`, or a `from`/`to` that
-   isn't an input of the same tool.
+2. a fact input names a fact the measuring tool doesn't list in `supports`, a `from`/`to` that
+   isn't an input of the same tool, or an `aggregate` other than `max`, `min`, `all`, `any` or
+   `filter` (PR 3j).
 3. an exit tool of a pending kind isn't a public tool.
 4. a model-visible input is a bare `{"type": "object"}` or an array of them.
 
