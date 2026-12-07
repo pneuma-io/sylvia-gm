@@ -457,6 +457,10 @@ pub fn configured_provider_models(
         model.provider_model_id = upstream_id;
         model.supports_streaming = supports_streaming;
         model.supports_tools = supports_tools;
+        model.gm_context = match field(row, "gm_context") {
+            Some(Data::Str(choice)) if choice == "classic" => Some(choice.clone()),
+            _ => None,
+        };
         let mut model = model.post_init();
         let (supported, suggested) = reasoning_values(
             &Advertised::from_data(field(row, "supported_reasoning_efforts")),

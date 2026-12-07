@@ -53,6 +53,7 @@ its test, and its detail to the record if it needs more than a line.
 | D20 | **Unusual URLs are refused where they could reach another host:** a provider base URL with spaces, backslashes, percent-escaped or non-ASCII host names, or a port that isn't a number; a character asset reference with a backslash or look-alike characters; a ChatGPT sign-in link with spaces or user information. Non-ASCII provider hosts are refused when the provider is built; their `xn--` form works. | The URL checked must be the URL requested (#627). | 12, U2 to U4, U6 to U11 |
 | D21 | **A hand-edited `config.yaml` with YAML anchors** reads each alias as its own copy, and one that contains itself is refused at once. | Settings are edited as plain trees; Sylvia writes none. | 13 |
 | D22 | **`sylvia-gm-owner claude-settings`** replaces `python -m sylvia_gm.config.claude_settings`: same options, output and exit codes, under the new name. | The Rust owner is one program. | 51 |
+| D31 | **A connection's model can choose its Game Master context.** Settings → the connection editor → Advanced model settings has "Game Master context: Standard (recommended) / Classic". Classic gives that model's sessions the request assembly of Sylvia 0.4.1's hosted connections: the whole conversation again with each request, and only the tools usable at that moment. | A way back for a model that copes badly with the Game Master's tools in the standard context, without an engineering setting (#117). | 73 |
 
 ## Builder
 
