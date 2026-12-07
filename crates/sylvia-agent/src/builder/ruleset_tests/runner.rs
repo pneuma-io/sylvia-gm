@@ -22,10 +22,13 @@ use crate::session_loop::campaign::{CampaignSessionLoop, LoopHooks};
 use crate::session_loop::{SessionFailure, SessionInputKind, SessionProvider, SessionRunRequest};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
-use sylvia_app::action_sequences::PlayerActionRequest;
+use sylvia_app::action_sequences::{
+    compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest, PlayerActionRequest,
+};
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
 use sylvia_app::authority::owner_close::close_owner;
+use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -635,6 +638,50 @@ async fn play_action(
     Ok(())
 }
 
+/// One `action_sequence` step: the player's queue of panel or card actions, composed and then run
+/// through the owner's sequence commands at the campaign's current revision, as the player
+/// confirms it. The receipt is the queue as the run leaves it. Sylvia's own scenarios use it
+/// (`crates/sylvia-owner/tests`); it isn't in the Ruleset test format, so a package's tests,
+/// which are checked against that format when admitted, can't.
+async fn play_sequence(
+    store: &StoreHandle,
+    index: usize,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let owner = AuthoritySequences::new(store, OWNER_ID);
+    let sequence_id = format!("scenario-sequence-{index}");
+    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
+    let composed = compose_action_sequence(
+        &owner,
+        &ComposeRequest {
+            campaign_id: CAMPAIGN_ID.into(),
+            session_id: SESSION_ID.into(),
+            sequence_id: sequence_id.clone(),
+            expected_revision: Json::from(expected_revision),
+            steps: Json::Array(required(step, "steps")?.as_array().cloned().unwrap_or_default()),
+            expected_version: Json::from(0),
+        },
+        false,
+    )
+    .await?;
+    let ran = execute_action_sequence(
+        &owner,
+        &ExecuteRequest {
+            campaign_id: CAMPAIGN_ID.into(),
+            session_id: SESSION_ID.into(),
+            sequence_id,
+            expected_version: composed.get("version").cloned().unwrap_or(Json::Null),
+            confirmation: composed.get("confirmation").and_then(Json::as_str).map(str::to_owned),
+        },
+        false,
+    )
+    .await?;
+    played.receipt = Some(ran);
+    Ok(())
+}
+
 /// One saved step, then its observations against the step's expectations. `provider` keeps a
 /// turn's scripted provider for the failure message.
 async fn play_step(
@@ -650,6 +697,7 @@ async fn play_step(
         Some("gm_turn") => play_turn(context, index, step, false, provider, played).await?,
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await?,
         Some("player_action") => play_action(store, index, step, played).await?,
+        Some("action_sequence") => play_sequence(store, index, step, played).await?,
         _ => {}
     }
     let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;
