@@ -88,17 +88,33 @@ pub async fn handle_save_reusable_campaign_plan(
                 .is_some_and(|revision| revision == &Json::from(expected_revision))
             && state.get("active_subflow").is_none_or(Json::is_null)
     });
-    if !reviewable || !derived {
+    // A structured No Ruleset Draft's Plan made in Builder (#571, #718) is in its independent Plan
+    // chat, not in a used subflow: it is read and validated from there.
+    let made_in_builder = !derived
+        && reviewable
+        && sylvia_app::authority::guided::is_structured_no_ruleset_draft(&ctx.store, &builder_session_id)
+            .await
+            .map_err(store_error)?
+        && sylvia_app::authority::guided::saved_interview_answer(&ctx.store, &builder_session_id, "plan")
+            .await
+            .map_err(store_error)?
+            .is_some_and(|answer| answer.get("plan_mode") == Some(&Json::from("builder")));
+    if !reviewable || !(derived || made_in_builder) {
         return Err(sylvia_base::CodedError::new(
             "reusable_campaign_plan_source_unavailable",
             "Only a current reviewed campaign-local Derived Plan can be saved for reuse",
         )
         .with_error_type("CommandRejected"));
     }
-    let Some(payload) = campaign_plan_payload(&ctx.storage_root, &campaign_id)? else {
-        return Err(rejected("Derived structured Campaign Plan is unavailable"));
+    let (payload, markdown) = if made_in_builder {
+        let made = super::guided::made_no_ruleset_plan(ctx, &campaign_id, &builder_session_id).await?;
+        (made.plan.payload, made.plan.readable_markdown)
+    } else {
+        let Some(payload) = campaign_plan_payload(&ctx.storage_root, &campaign_id)? else {
+            return Err(rejected("Derived structured Campaign Plan is unavailable"));
+        };
+        (payload, campaign_plan_text(&ctx.storage_root, &campaign_id)?)
     };
-    let markdown = campaign_plan_text(&ctx.storage_root, &campaign_id)?;
     // `try:` from here: the title, the retained snapshot and the generalization.
     let title = match required(params, "title") {
         Ok(title) => title,
