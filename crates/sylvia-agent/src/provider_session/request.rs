@@ -49,6 +49,28 @@ fn key_error(key: &str) -> CodedError {
     CodedError::new("internal_error", format!("'{key}'")).with_error_type("KeyError")
 }
 
+/// The ids of the `tool_use` blocks in saved native Claude content, as JSON text.
+fn native_tool_ids(blocks: &Json) -> HashSet<String> {
+    blocks
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|block| block.get("type").and_then(Json::as_str) == Some("tool_use"))
+        .map(|block| json::dumps(block.get("id").unwrap_or(&Json::Null), Dump::WIRE))
+        .collect()
+}
+
+/// The ids of a saved assistant message's tool calls, as JSON text.
+fn saved_tool_ids(message: &JsonMap) -> HashSet<String> {
+    message
+        .get("tool_calls")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+        .map(|call| json::dumps(call.get("id").unwrap_or(&Json::Null), Dump::WIRE))
+        .collect()
+}
+
 /// `_contains_serialized_tool_call(text)`: provider-private tool syntax kept out of
 /// player-visible prose.
 pub fn contains_serialized_tool_call(text: &str) -> bool {
@@ -441,6 +463,48 @@ impl ProviderSessionAdapter {
             };
             let chat_metadata_required = chat_transport && required("chat_completion_required");
             let tool_calls = message.get("tool_calls").is_some_and(truthy);
+            if tool_calls && transport == Some("claude_code") {
+                // #220: a fresh Claude Code process replays this exchange as a kept process sent
+                // it, thinking included, so its request still reads the kept process's cache.
+                // Here the blocks only save cost: missing, foreign or mismatched ones leave the
+                // saved message as it is.
+                let response_id = reference.get("response_id").ok_or_else(|| key_error("response_id"))?;
+                let native = self
+                    .turn_owner()?
+                    .provider_continuation(
+                        input.session.session_id(),
+                        &python_text(response_id),
+                        &session.provider_id,
+                        &session.model_id,
+                    )
+                    .await?;
+                let mut blocks = native
+                    .as_ref()
+                    .and_then(|native| native.get("anthropic_content"))
+                    .filter(|blocks| native_tool_ids(blocks) == saved_tool_ids(&message));
+                if let (Some(native), Some(_)) = (&native, &blocks) {
+                    let context_owner = self.gm_context_owner(input).await?;
+                    if context_owner
+                        .is_some_and(|owner| native.get("context_owner") != Some(&Json::Object(owner)))
+                    {
+                        blocks = None;
+                    }
+                }
+                if let Some(blocks) = blocks {
+                    let mut blocks = blocks.clone();
+                    if let (true, Json::Array(items)) = (position < thinking_before, &mut blocks) {
+                        items.retain(|block| {
+                            !matches!(
+                                block.get("type").and_then(Json::as_str),
+                                Some("thinking" | "redacted_thinking")
+                            )
+                        });
+                    }
+                    message.insert("anthropic_content".into(), blocks);
+                }
+                prepared.push(message);
+                continue;
+            }
             if resend_reasoning
                 || chat_metadata_required
                 || (tool_calls && transport == Some("anthropic_messages"))
@@ -502,21 +566,10 @@ impl ProviderSessionAdapter {
                     ));
                 }
                 if let Some(blocks) = anthropic {
-                    let native_ids: HashSet<String> = blocks
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter(|block| block.get("type").and_then(Json::as_str) == Some("tool_use"))
-                        .map(|block| json::dumps(block.get("id").unwrap_or(&Json::Null), Dump::WIRE))
-                        .collect();
-                    let saved_ids: HashSet<String> = message
-                        .get("tool_calls")
-                        .and_then(Json::as_array)
-                        .ok_or_else(|| key_error("tool_calls"))?
-                        .iter()
-                        .map(|call| json::dumps(call.get("id").unwrap_or(&Json::Null), Dump::WIRE))
-                        .collect();
-                    if native_ids != saved_ids {
+                    if !message.get("tool_calls").is_some_and(Json::is_array) {
+                        return Err(key_error("tool_calls"));
+                    }
+                    if native_tool_ids(blocks) != saved_tool_ids(&message) {
                         return Err(coded(
                             "provider_native_continuation_mismatch",
                             "Saved native tool continuation does not match this exchange",

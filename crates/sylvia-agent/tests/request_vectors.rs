@@ -213,3 +213,75 @@ async fn legacy_adoption_matches_python() {
         owner.check(name);
     }
 }
+
+/// #220 (differences row 72), beyond Python's cases: on Claude Code a tool-call exchange is
+/// replayed with its saved native content, thinking included, so a fresh process sends what a
+/// kept one sent. Below the journal's thinking floor the thinking is left out. The content only
+/// saves cost: when it is missing, foreign or for other calls the message stays as saved, and
+/// no refusal is raised even though the exchange recorded it as required.
+#[tokio::test]
+async fn claude_code_replays_saved_thinking() {
+    let model = serde_json::json!({
+        "id": "claude-runtime/opus", "name": "Claude Opus", "provider_name": "Claude",
+        "provider_key": "claude_runtime", "provider_mode": "subscription", "transport": "claude_code",
+        "provider_model_id": "opus", "context_window": null, "max_output_tokens": null,
+    });
+    let owner_of_context =
+        serde_json::json!({"kind": "gm", "campaign_id": "campaign-1", "session_id": "session-1"});
+    let thinking = serde_json::json!({"type": "thinking", "thinking": "Roll first.", "signature": "sig"});
+    let call_block = serde_json::json!({"type": "tool_use", "id": "c1", "name": "roll", "input": {}});
+    let messages = serde_json::json!([
+        {"role": "system", "content": "S"},
+        {"role": "assistant", "content": null,
+         "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "roll", "arguments": "{}"}}],
+         "_native_reference": {"response_id": "resp-1", "requirement": {
+             "anthropic_required": true, "provider_id": "prov", "model_id": "mod"}}},
+        {"role": "tool", "tool_call_id": "c1", "content": "{}"},
+    ]);
+    let continuation = |stored: J| {
+        serde_json::json!({"event": "call", "name": "provider_continuation", "args": ["session-1", "resp-1"],
+                           "kwargs": {"provider_id": "prov", "model_id": "mod"}, "result": stored})
+    };
+    let context_owner = serde_json::json!({"event": "call", "name": "model_context_owner", "args": ["campaign-1"],
+                                           "kwargs": {}, "result": {"kind": "gm", "campaign_id": "campaign-1"}});
+    let stored =
+        serde_json::json!({"context_owner": owner_of_context, "anthropic_content": [thinking, call_block]});
+    let replayed = |owner: &Arc<Recorded>, floor: usize| {
+        let adapter = adapter(&model, Arc::clone(owner));
+        let messages = maps(&messages);
+        async move {
+            adapter.attach_native_continuation_before(messages, &provider_input(), true, floor).await.unwrap()
+        }
+    };
+
+    // Saved content with thinking: replayed whole.
+    let owner = Arc::new(Recorded::new(&[continuation(stored.clone()), context_owner.clone()]));
+    let sent = replayed(&owner, 0).await;
+    assert_eq!(J::Object(sent[1].clone())["anthropic_content"], serde_json::json!([thinking, call_block]));
+    assert!(!sent[1].contains_key("_native_reference"));
+    owner.check("saved thinking");
+
+    // Below the thinking floor: the call without its thinking.
+    let owner = Arc::new(Recorded::new(&[continuation(stored.clone()), context_owner.clone()]));
+    let sent = replayed(&owner, 2).await;
+    assert_eq!(J::Object(sent[1].clone())["anthropic_content"], serde_json::json!([call_block]));
+    owner.check("below the floor");
+
+    // Nothing saved (a backup without Thinking): the message as saved, and no refusal.
+    let owner = Arc::new(Recorded::new(&[continuation(J::Null)]));
+    let sent = replayed(&owner, 0).await;
+    assert!(!sent[1].contains_key("anthropic_content"));
+    owner.check("nothing saved");
+
+    // Saved content for another call, or another model context: the message as saved.
+    let other_call = serde_json::json!({"context_owner": owner_of_context,
+                                        "anthropic_content": [thinking, {"type": "tool_use", "id": "c2"}]});
+    let owner = Arc::new(Recorded::new(&[continuation(other_call)]));
+    assert!(!replayed(&owner, 0).await[1].contains_key("anthropic_content"));
+    owner.check("another call");
+    let foreign = serde_json::json!({"context_owner": {"kind": "gm", "campaign_id": "other"},
+                                     "anthropic_content": [thinking, call_block]});
+    let owner = Arc::new(Recorded::new(&[continuation(foreign), context_owner]));
+    assert!(!replayed(&owner, 0).await[1].contains_key("anthropic_content"));
+    owner.check("another model context");
+}
