@@ -313,7 +313,11 @@ Expected gaps:
 
 1. by me, as an agent here, with my own `WebSearch` and `WebFetch`, for a fixed time, writing a
    list of the core cast, places, factions, story arcs and key lore with sources;
-2. by Builder, from one prompt, on a Claude Code subscription model and on one fallback model.
+2. by Builder, from one prompt, on a Claude Code subscription model twice: with its own search,
+   and with native search switched off, so Builder uses Sylvia's `web_search`, `wiki_search` and
+   `web_fetch` on the same model. That isolates the tools from the model. The switch is the
+   test-only environment variable `SYLVIA_NATIVE_WEB_SEARCH=off`
+   (`builder::runner::NATIVE_WEB_SEARCH_SWITCH`). It is not a setting, and players never see it.
 
 The report compares coverage (how many of my core facts Builder's Plan and world have), accuracy
 (facts Builder got wrong), sources used, time and cost, and names the gap. It goes with the live

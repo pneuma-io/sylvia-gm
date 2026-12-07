@@ -571,3 +571,16 @@ async fn a_provider_search_replaces_sylvias_and_a_pause_is_continued() {
     assert_eq!(last["anthropic_content"][1]["type"], "server_tool_use");
     let _ = std::fs::remove_dir_all(&workspace);
 }
+
+/// The test-only switch (#722's live check): only `SYLVIA_NATIVE_WEB_SEARCH=off` turns a
+/// provider's own search off, so a research chat uses Sylvia's tools on the same model.
+#[test]
+fn only_off_turns_native_search_off() {
+    use sylvia_agent::builder::runner::{native_web_search_allowed, NATIVE_WEB_SEARCH_SWITCH};
+    assert_eq!(NATIVE_WEB_SEARCH_SWITCH, "SYLVIA_NATIVE_WEB_SEARCH");
+    assert!(native_web_search_allowed(None));
+    assert!(native_web_search_allowed(Some("on")));
+    assert!(native_web_search_allowed(Some("")));
+    assert!(!native_web_search_allowed(Some("off")));
+    assert!(!native_web_search_allowed(Some(" off\n")));
+}
