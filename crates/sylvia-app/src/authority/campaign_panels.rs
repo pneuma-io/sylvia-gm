@@ -410,6 +410,15 @@ fn panels_on(
             state_target.as_ref(),
         )?);
     }
+    // A No Ruleset campaign's Party and World panels (#571).
+    // The display snapshot above leaves continuity out, so the records are read here.
+    if lock.entries().is_empty() {
+        let records = store.display_snapshot(
+            campaign_id,
+            &DisplayQuery { include_continuity: true, ..DisplayQuery::default() },
+        )?;
+        linked_surfaces.extend(crate::campaign_records::record_surfaces(&records.continuity.facts)?);
+    }
     let mut layout = Json::Null;
     if let Some(primary) = primary {
         let bytes = store.package_file_bytes(

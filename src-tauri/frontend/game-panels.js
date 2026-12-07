@@ -50,6 +50,7 @@
     'wireSequence',
   ]);
   const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
+  const { renderCampaignRecordsPanel } = lateBound('SylviaCampaignRecords', ['renderCampaignRecordsPanel']);
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const {
@@ -1109,6 +1110,7 @@
     if (surface.renderer === 'encounter') return renderEncounterPanel(surface.data);
     if (surface.renderer === 'inventory') return renderInventoryPanel(surface.data, surface);
     if (surface.renderer === 'generic_inventory') return renderGenericInventoryPanel(surface);
+    if (surface.renderer === 'campaign_records') return renderCampaignRecordsPanel(surface);
     if (surface.renderer === 'objectives') return renderObjectivesPanel(surface.data);
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) {
       return renderTacticalGridPanel(surface.data, surface.id);

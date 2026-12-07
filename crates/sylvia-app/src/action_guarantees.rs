@@ -466,18 +466,24 @@ pub fn measure_facts(
     let mut asked = JsonMap::new();
     asked.insert("requests".into(), Json::Array(requests));
     let measuring = MechanicContext { parameters: asked, choice_resolution: None, ..context.clone() };
-    // A measuring tool that can't answer leaves every fact unmeasured; the call goes on with what
-    // the model gave.
-    let answers: Vec<Json> = match mechanic.run(&tool, &measuring, Some("facts"), true) {
-        Ok(outcome) => outcome
-            .result
-            .get("context")
-            .and_then(|context| context.get("facts"))
-            .and_then(Json::as_array)
-            .cloned()
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
-    };
+    // A measuring tool that fails measures nothing, but never silently: each fact it was asked
+    // for says so (`measurement_failed`, with a model-safe reason), the GM's values stand, and a
+    // required fact the GM didn't give is refused.
+    let (answers, failed): (Vec<Json>, Option<String>) =
+        match mechanic.run(&tool, &measuring, Some("facts"), true) {
+            Ok(outcome) => (
+                outcome
+                    .result
+                    .get("context")
+                    .and_then(|context| context.get("facts"))
+                    .and_then(Json::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+                None,
+            ),
+            Err(MechanicFailure::Rejected(error)) => (Vec::new(), Some(error.message().to_owned())),
+            Err(_) => (Vec::new(), Some("the Ruleset's measuring tool failed".to_owned())),
+        };
     let required: Vec<&str> = match schema.get("required") {
         Some(Json::Array(names)) => names.iter().filter_map(Json::as_str).collect(),
         _ => Vec::new(),
@@ -495,6 +501,21 @@ pub fn measure_facts(
                 return Err(rejected(&format!(
                     "Sylvia can't measure input '{name}' (the call gives more than one of {}); give it.",
                     given.join(", ")
+                )));
+            }
+            continue;
+        }
+        if let Some(reason) = &failed {
+            let mut entry = JsonMap::new();
+            entry.insert("input".into(), name.as_str().into());
+            entry.insert("not_measured".into(), "measurement_failed".into());
+            entry.insert("reason".into(), reason.as_str().into());
+            derived.push(Json::Object(entry));
+            let supplied = parameters.get(name.as_str()).is_some_and(|value| !value.is_null());
+            if !supplied && required.contains(&name.as_str()) {
+                return Err(rejected(&format!(
+                    "Sylvia can't measure input '{name}' ({}); give it.",
+                    reason.trim().trim_end_matches('.')
                 )));
             }
             continue;
@@ -587,6 +608,13 @@ pub fn package_problems(
                             ));
                         }
                         Some(_) => {}
+                    }
+                    if let Some(aggregate) = fact.get("aggregate").filter(|value| !value.is_null()) {
+                        if !matches!(aggregate.as_str(), Some("max" | "min" | "all" | "any" | "filter")) {
+                            problems.push(format!(
+                                "{label}'s fact aggregate {aggregate} isn't max, min, all, any or filter"
+                            ));
+                        }
                     }
                     for side in ["from", "to"] {
                         // A side names one input, or several of which a call gives one.
