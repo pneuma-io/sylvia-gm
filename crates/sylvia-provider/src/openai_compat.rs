@@ -680,11 +680,36 @@ impl<'a> StreamRun<'a> {
                         ..self.context.clone()
                     };
                     self.provider.hooks.fire_on_response(&finished).await;
-                    return None;
+                    return self.filled_context().map(Err);
                 }
                 Phase::Finished => return None,
             }
         }
+    }
+
+    /// A reply whose server reported a prompt as large as the model's whole window: a server that
+    /// shortens a prompt to fit (Ollama's context shift) cut its oldest part, the instructions and
+    /// tools, so the reply is not trusted and nothing it asked for runs (#229). The token
+    /// estimate learns the request was at least that large, so a Retry compacts and fits.
+    fn filled_context(&self) -> Option<ProviderError> {
+        let model = self.provider.model_info()?;
+        let window = model.context_figures().context_window.filter(|&window| window > 0)?;
+        let (usage, _) = self.state.usage().as_ref()?;
+        let prompt = usage.prompt_tokens.to_json().as_i64()?;
+        if prompt < window {
+            return None;
+        }
+        if let Some(request) = self.context.request_json.as_ref() {
+            crate::token_estimate::token_estimator(self.provider).hook().record_filled_window(
+                &Json::Object(request.clone()),
+                window,
+                model,
+            );
+        }
+        Some(ProviderError::new(
+            ErrorKind::TokenLimit,
+            format!("{} Saved work is intact; Retry will make room.", crate::reply::FILLED_CONTEXT),
+        ))
     }
 
     /// Everything up to the response headers: hooks, the request, and the initial failures.

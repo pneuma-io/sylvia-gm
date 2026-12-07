@@ -36,6 +36,13 @@
 //! - `[file-as-text]` makes the stand-in write its Campaign File update as JSON text,
 //!   `{"name": <tool>, "arguments": {...}}`, instead of a tool call, as small local models
 //!   often do (#231). The marker is left out of the echoed narration.
+//! - `[full-context:<n>]` makes the first request answering that player message report `n`
+//!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports (#229).
+//!   The marker is left out of the echoed narration.
+//!
+//! A session can make the stand-in report usage as a real server would (`standin_usage:
+//! "measured"`, off by default): about one prompt token per four request bytes, so Sylvia's token
+//! estimate learns a real ratio. Otherwise every answer reports 10 prompt tokens.
 //!
 //! A session can also delay every answer (`standin_delay_ms`, off by default): the stand-in waits
 //! that long before the first byte of each completion it answers, after a `[late]` release too,
@@ -117,6 +124,8 @@ struct Holds {
 
 struct State {
     narration: Narration,
+    /// `standin_usage: "measured"`: report prompt tokens from the request's size.
+    measured_usage: AtomicBool,
     /// `standin_delay_ms`: the wait before each answer.
     delay: Duration,
     requests: Mutex<Vec<Json>>,
@@ -146,6 +155,7 @@ impl Standin {
         let address = listener.local_addr().map_err(|error| format!("stand-in has no address: {error}"))?;
         let state = Arc::new(State {
             narration,
+            measured_usage: AtomicBool::new(false),
             delay,
             requests: Mutex::new(Vec::new()),
             failed: Mutex::new(HashSet::new()),
@@ -164,6 +174,11 @@ impl Standin {
             acceptor: Some(acceptor),
             url: format!("http://127.0.0.1:{}/v1", address.port()),
         })
+    }
+
+    /// `standin_usage: "measured"`: report about one prompt token per four request bytes.
+    pub fn measure_usage(&self) {
+        self.state.measured_usage.store(true, Ordering::SeqCst);
     }
 
     /// Wait until one more request is being held than earlier calls waited for.
@@ -517,12 +532,28 @@ fn answer(stream: &TcpStream, body: &Json, player: &str, state: &State, streamin
         std::thread::sleep(state.delay);
     }
     let reply = plan_reply(body, player, state.narration);
+    let measured =
+        state.measured_usage.load(Ordering::SeqCst).then(|| (body.to_string().len() as i64 + 3) / 4);
+    let prompt_tokens = full_context(player, state).or(measured).unwrap_or(PROMPT_TOKENS);
     if streaming {
-        write_stream(stream, &reply);
+        write_stream(stream, &reply, prompt_tokens);
         false
     } else {
-        write_json(stream, 200, &completion_body(&reply))
+        write_json(stream, 200, &completion_body(&reply, prompt_tokens))
     }
+}
+
+/// The prompt tokens every answer reports, unless the session measures usage or a player
+/// message says `[full-context:<n>]`.
+const PROMPT_TOKENS: i64 = 10;
+
+/// `[full-context:<n>]` in the player's message: `n`, for the first request answering it.
+fn full_context(player: &str, state: &State) -> Option<i64> {
+    static MARKER: OnceLock<Regex> = OnceLock::new();
+    let marker = MARKER.get_or_init(|| Regex::new(r"\[full-context:([0-9]+)\]").expect("static pattern"));
+    let captures = marker.captures(player)?;
+    let first = state.failed.lock().expect("failed lock").insert(captures[0].to_owned());
+    first.then(|| captures[1].parse().ok()).flatten()
 }
 
 /// The player's text: the newest user message the application did not seal as its own
@@ -670,8 +701,9 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
 /// `scripted_reply`: Python's `str.strip()` also strips `\x1c`-`\x1f`.
 fn journey_reply(player: &str) -> String {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
-    let markers =
-        MARKERS.get_or_init(|| Regex::new(r"\[(hold|fail|late|file-as-text)\]").expect("static pattern"));
+    let markers = MARKERS.get_or_init(|| {
+        Regex::new(r"\[(hold|fail|late|file-as-text|full-context:[0-9]+)\]").expect("static pattern")
+    });
     let player = without_call_markers(player);
     let without = markers.replace_all(&player, "");
     let stripped = without.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c));
@@ -755,11 +787,11 @@ fn file_reply(request: &Json, player: &str, narration: Narration) -> Reply {
     }
 }
 
-fn usage() -> Json {
-    json!({"prompt_tokens": 10, "completion_tokens": 30, "total_tokens": 40})
+fn usage(prompt_tokens: i64) -> Json {
+    json!({"prompt_tokens": prompt_tokens, "completion_tokens": 30, "total_tokens": prompt_tokens + 30})
 }
 
-fn completion_body(reply: &Reply) -> Json {
+fn completion_body(reply: &Reply, prompt_tokens: i64) -> Json {
     let (message, finish) = match reply {
         Reply::ToolCall { tool, arguments, id } => (
             json!({"role": "assistant", "content": null, "tool_calls": [{
@@ -773,7 +805,7 @@ fn completion_body(reply: &Reply) -> Json {
     json!({
         "id": "standin-1", "object": "chat.completion", "created": CREATED, "model": MODEL,
         "choices": [{"index": 0, "finish_reason": finish, "message": message}],
-        "usage": usage(),
+        "usage": usage(prompt_tokens),
     })
 }
 
@@ -792,7 +824,7 @@ fn content_chunk(text: &str) -> Json {
     chunk(json!({"content": text}), None)
 }
 
-fn stream_events(reply: &Reply) -> Vec<Json> {
+fn stream_events(reply: &Reply, prompt_tokens: i64) -> Vec<Json> {
     let mut events = vec![role_chunk()];
     match reply {
         Reply::ToolCall { tool, arguments, id } => {
@@ -825,7 +857,7 @@ fn stream_events(reply: &Reply) -> Vec<Json> {
     }
     events.push(json!({
         "id": "standin-1", "object": "chat.completion.chunk", "created": CREATED, "model": MODEL,
-        "choices": [], "usage": usage(),
+        "choices": [], "usage": usage(prompt_tokens),
     }));
     events
 }
@@ -864,8 +896,8 @@ fn write_json(stream: &TcpStream, status: u16, payload: &Json) -> bool {
 }
 
 /// A whole event stream with a length, then the connection closes.
-fn write_stream(stream: &TcpStream, reply: &Reply) {
-    let mut body = event_text(&stream_events(reply));
+fn write_stream(stream: &TcpStream, reply: &Reply, prompt_tokens: i64) {
+    let mut body = event_text(&stream_events(reply, prompt_tokens));
     body.push_str("data: [DONE]\n\n");
     write_event_body(stream, &body);
 }
@@ -945,6 +977,7 @@ mod tests {
     fn state(narration: Narration) -> State {
         State {
             narration,
+            measured_usage: AtomicBool::new(false),
             delay: Duration::ZERO,
             requests: Mutex::new(Vec::new()),
             failed: Mutex::new(HashSet::new()),
@@ -1084,7 +1117,7 @@ mod tests {
 
     #[test]
     fn stream_ends_with_usage() {
-        let events = stream_events(&Reply::Text(NARRATION.into()));
+        let events = stream_events(&Reply::Text(NARRATION.into()), PROMPT_TOKENS);
         assert_eq!(events.last().unwrap()["usage"]["total_tokens"], 40);
         let text: String =
             events.iter().filter_map(|event| event["choices"][0]["delta"]["content"].as_str()).collect();

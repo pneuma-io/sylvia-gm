@@ -1,0 +1,289 @@
+{
+  "name": "context-filled",
+  "description": "A No Ruleset campaign on a 64,000-token model: after a long player turn, the server reports a prompt that fills the whole window (as a server that cuts prompts to fit does); the round fails as a context overflow with nothing committed (#229), and Manual Retry compacts the earlier turn and is answered.",
+  "standin": true,
+  "summarise_tables": [
+    "^package_",
+    "^packages$"
+  ],
+  "steps": [
+    {
+      "method": "save_provider_settings",
+      "expect_ok": true,
+      "params": {
+        "provider_id": "standin",
+        "preset_id": "custom",
+        "display_name": "Stand-in",
+        "base_url": "${standin_url}",
+        "credential": "${standin_key}",
+        "model_id": "${standin_model}",
+        "model_name": "Stand-in Narrator",
+        "context_window": 64000,
+        "max_output_tokens": 4096,
+        "transport": "chat_completions",
+        "configured_context_window": 64000
+      }
+    },
+    {
+      "method": "provider_settings"
+    },
+    {
+      "method": "model_choices",
+      "expect_ok": true,
+      "save": {
+        "provider_id": "/result/0/provider_id",
+        "model_id": "/result/0/model_id"
+      }
+    },
+    {
+      "method": "create_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "storm-draft",
+        "display_name": "Storm Courier",
+        "provider_id": "${provider_id}",
+        "model_id": "${model_id}"
+      },
+      "save": {
+        "campaign_id": "/result/campaign_id",
+        "builder_session_id": "/result/builder_session_id"
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "storm-ruleset",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 0,
+        "current_step": "ruleset",
+        "visible_answer": "No Ruleset",
+        "answer": {
+          "candidate_id": null
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "storm-name",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 1,
+        "current_step": "name",
+        "visible_answer": "Storm Courier",
+        "answer": {
+          "display_name": "Storm Courier"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "storm-boundaries",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 2,
+        "current_step": "boundaries_preferences",
+        "visible_answer": "None; Mystery",
+        "answer": {
+          "boundaries": "None",
+          "preferences": "Mystery"
+        }
+      }
+    },
+    {
+      "method": "advance_guided_campaign_draft",
+      "expect_ok": true,
+      "params": {
+        "operation_id": "storm-requests",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "expected_construction_revision": 3,
+        "current_step": "specific_requests",
+        "visible_answer": "No additional requests",
+        "answer": {
+          "no_additional_requests": true,
+          "requests": ""
+        }
+      }
+    },
+    {
+      "method": "start_guided_campaign",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "operation_id": "storm-start",
+        "campaign_id": "${campaign_id}",
+        "builder_session_id": "${builder_session_id}",
+        "display_name": "Storm Courier",
+        "candidate_id": null,
+        "setting_id": null,
+        "plan_id": null,
+        "player_character_id": null,
+        "companion_ids": [],
+        "premise": "A courier shelters from a storm."
+      }
+    },
+    {
+      "method": "finalize_campaign_construction",
+      "expect_ok": true,
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "dm_provider_id": "${provider_id}",
+        "dm_model_id": "${model_id}"
+      },
+      "save": {
+        "session_id": "/result/handoff/dm_session_id",
+        "turn_id": "/result/dm_turn_id"
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true
+    },
+    {
+      "method": "start_dm_session",
+      "timeout_s": 600,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "session_id": "${session_id}",
+        "turn_id": "${turn_id}"
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true,
+      "save": {
+        "turn_id": "/result/0/turn_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${session_id}",
+        "turn_id": "${turn_id}",
+        "attempt_id": "attempt-filled-1",
+        "message_id": "message-filled-1",
+        "user_text": "I tell the keeper the whole story of the road so far. At mile 0 the rain turned and the courier counted the lanterns. At mile 1 the rain turned and the courier counted the lanterns. At mile 2 the rain turned and the courier counted the lanterns. At mile 3 the rain turned and the courier counted the lanterns. At mile 4 the rain turned and the courier counted the lanterns. At mile 5 the rain turned and the courier counted the lanterns. At mile 6 the rain turned and the courier counted the lanterns. At mile 7 the rain turned and the courier counted the lanterns. At mile 8 the rain turned and the courier counted the lanterns. At mile 9 the rain turned and the courier counted the lanterns. At mile 10 the rain turned and the courier counted the lanterns. At mile 11 the rain turned and the courier counted the lanterns. At mile 12 the rain turned and the courier counted the lanterns. At mile 13 the rain turned and the courier counted the lanterns. At mile 14 the rain turned and the courier counted the lanterns. At mile 15 the rain turned and the courier counted the lanterns. At mile 16 the rain turned and the courier counted the lanterns. At mile 17 the rain turned and the courier counted the lanterns. At mile 18 the rain turned and the courier counted the lanterns. At mile 19 the rain turned and the courier counted the lanterns. At mile 20 the rain turned and the courier counted the lanterns. At mile 21 the rain turned and the courier counted the lanterns. At mile 22 the rain turned and the courier counted the lanterns. At mile 23 the rain turned and the courier counted the lanterns. At mile 24 the rain turned and the courier counted the lanterns. At mile 25 the rain turned and the courier counted the lanterns. At mile 26 the rain turned and the courier counted the lanterns. At mile 27 the rain turned and the courier counted the lanterns. At mile 28 the rain turned and the courier counted the lanterns. At mile 29 the rain turned and the courier counted the lanterns. At mile 30 the rain turned and the courier counted the lanterns. At mile 31 the rain turned and the courier counted the lanterns. At mile 32 the rain turned and the courier counted the lanterns. At mile 33 the rain turned and the courier counted the lanterns. At mile 34 the rain turned and the courier counted the lanterns. At mile 35 the rain turned and the courier counted the lanterns. At mile 36 the rain turned and the courier counted the lanterns. At mile 37 the rain turned and the courier counted the lanterns. At mile 38 the rain turned and the courier counted the lanterns. At mile 39 the rain turned and the courier counted the lanterns. At mile 40 the rain turned and the courier counted the lanterns. At mile 41 the rain turned and the courier counted the lanterns. At mile 42 the rain turned and the courier counted the lanterns. At mile 43 the rain turned and the courier counted the lanterns. At mile 44 the rain turned and the courier counted the lanterns. At mile 45 the rain turned and the courier counted the lanterns. At mile 46 the rain turned and the courier counted the lanterns. At mile 47 the rain turned and the courier counted the lanterns. At mile 48 the rain turned and the courier counted the lanterns. At mile 49 the rain turned and the courier counted the lanterns. At mile 50 the rain turned and the courier counted the lanterns. At mile 51 the rain turned and the courier counted the lanterns. At mile 52 the rain turned and the courier counted the lanterns. At mile 53 the rain turned and the courier counted the lanterns. At mile 54 the rain turned and the courier counted the lanterns. At mile 55 the rain turned and the courier counted the lanterns. At mile 56 the rain turned and the courier counted the lanterns. At mile 57 the rain turned and the courier counted the lanterns. At mile 58 the rain turned and the courier counted the lanterns. At mile 59 the rain turned and the courier counted the lanterns. At mile 60 the rain turned and the courier counted the lanterns. At mile 61 the rain turned and the courier counted the lanterns. At mile 62 the rain turned and the courier counted the lanterns. At mile 63 the rain turned and the courier counted the lanterns. At mile 64 the rain turned and the courier counted the lanterns. At mile 65 the rain turned and the courier counted the lanterns. At mile 66 the rain turned and the courier counted the lanterns. At mile 67 the rain turned and the courier counted the lanterns. At mile 68 the rain turned and the courier counted the lanterns. At mile 69 the rain turned and the courier counted the lanterns. At mile 70 the rain turned and the courier counted the lanterns. At mile 71 the rain turned and the courier counted the lanterns. At mile 72 the rain turned and the courier counted the lanterns. At mile 73 the rain turned and the courier counted the lanterns. At mile 74 the rain turned and the courier counted the lanterns. At mile 75 the rain turned and the courier counted the lanterns. At mile 76 the rain turned and the courier counted the lanterns. At mile 77 the rain turned and the courier counted the lanterns. At mile 78 the rain turned and the courier counted the lanterns. At mile 79 the rain turned and the courier counted the lanterns. At mile 80 the rain turned and the courier counted the lanterns. At mile 81 the rain turned and the courier counted the lanterns. At mile 82 the rain turned and the courier counted the lanterns. At mile 83 the rain turned and the courier counted the lanterns. At mile 84 the rain turned and the courier counted the lanterns. At mile 85 the rain turned and the courier counted the lanterns. At mile 86 the rain turned and the courier counted the lanterns. At mile 87 the rain turned and the courier counted the lanterns. At mile 88 the rain turned and the courier counted the lanterns. At mile 89 the rain turned and the courier counted the lanterns. At mile 90 the rain turned and the courier counted the lanterns. At mile 91 the rain turned and the courier counted the lanterns. At mile 92 the rain turned and the courier counted the lanterns. At mile 93 the rain turned and the courier counted the lanterns. At mile 94 the rain turned and the courier counted the lanterns. At mile 95 the rain turned and the courier counted the lanterns. At mile 96 the rain turned and the courier counted the lanterns. At mile 97 the rain turned and the courier counted the lanterns. At mile 98 the rain turned and the courier counted the lanterns. At mile 99 the rain turned and the courier counted the lanterns. At mile 100 the rain turned and the courier counted the lanterns. At mile 101 the rain turned and the courier counted the lanterns. At mile 102 the rain turned and the courier counted the lanterns. At mile 103 the rain turned and the courier counted the lanterns. At mile 104 the rain turned and the courier counted the lanterns. At mile 105 the rain turned and the courier counted the lanterns. At mile 106 the rain turned and the courier counted the lanterns. At mile 107 the rain turned and the courier counted the lanterns. At mile 108 the rain turned and the courier counted the lanterns. At mile 109 the rain turned and the courier counted the lanterns. At mile 110 the rain turned and the courier counted the lanterns. At mile 111 the rain turned and the courier counted the lanterns. At mile 112 the rain turned and the courier counted the lanterns. At mile 113 the rain turned and the courier counted the lanterns. At mile 114 the rain turned and the courier counted the lanterns. At mile 115 the rain turned and the courier counted the lanterns. At mile 116 the rain turned and the courier counted the lanterns. At mile 117 the rain turned and the courier counted the lanterns. At mile 118 the rain turned and the courier counted the lanterns. At mile 119 the rain turned and the courier counted the lanterns. At mile 120 the rain turned and the courier counted the lanterns. At mile 121 the rain turned and the courier counted the lanterns. At mile 122 the rain turned and the courier counted the lanterns. At mile 123 the rain turned and the courier counted the lanterns. At mile 124 the rain turned and the courier counted the lanterns. At mile 125 the rain turned and the courier counted the lanterns. At mile 126 the rain turned and the courier counted the lanterns. At mile 127 the rain turned and the courier counted the lanterns. At mile 128 the rain turned and the courier counted the lanterns. At mile 129 the rain turned and the courier counted the lanterns. At mile 130 the rain turned and the courier counted the lanterns. At mile 131 the rain turned and the courier counted the lanterns. At mile 132 the rain turned and the courier counted the lanterns. At mile 133 the rain turned and the courier counted the lanterns. At mile 134 the rain turned and the courier counted the lanterns. At mile 135 the rain turned and the courier counted the lanterns. At mile 136 the rain turned and the courier counted the lanterns. At mile 137 the rain turned and the courier counted the lanterns. At mile 138 the rain turned and the courier counted the lanterns. At mile 139 the rain turned and the courier counted the lanterns. At mile 140 the rain turned and the courier counted the lanterns. At mile 141 the rain turned and the courier counted the lanterns. At mile 142 the rain turned and the courier counted the lanterns. At mile 143 the rain turned and the courier counted the lanterns. At mile 144 the rain turned and the courier counted the lanterns. At mile 145 the rain turned and the courier counted the lanterns. At mile 146 the rain turned and the courier counted the lanterns. At mile 147 the rain turned and the courier counted the lanterns. At mile 148 the rain turned and the courier counted the lanterns. At mile 149 the rain turned and the courier counted the lanterns. At mile 150 the rain turned and the courier counted the lanterns. At mile 151 the rain turned and the courier counted the lanterns. At mile 152 the rain turned and the courier counted the lanterns. At mile 153 the rain turned and the courier counted the lanterns. At mile 154 the rain turned and the courier counted the lanterns. At mile 155 the rain turned and the courier counted the lanterns. At mile 156 the rain turned and the courier counted the lanterns. At mile 157 the rain turned and the courier counted the lanterns. At mile 158 the rain turned and the courier counted the lanterns. At mile 159 the rain turned and the courier counted the lanterns. At mile 160 the rain turned and the courier counted the lanterns. At mile 161 the rain turned and the courier counted the lanterns. At mile 162 the rain turned and the courier counted the lanterns. At mile 163 the rain turned and the courier counted the lanterns. At mile 164 the rain turned and the courier counted the lanterns. At mile 165 the rain turned and the courier counted the lanterns. At mile 166 the rain turned and the courier counted the lanterns. At mile 167 the rain turned and the courier counted the lanterns. At mile 168 the rain turned and the courier counted the lanterns. At mile 169 the rain turned and the courier counted the lanterns. At mile 170 the rain turned and the courier counted the lanterns. At mile 171 the rain turned and the courier counted the lanterns. At mile 172 the rain turned and the courier counted the lanterns. At mile 173 the rain turned and the courier counted the lanterns. At mile 174 the rain turned and the courier counted the lanterns. At mile 175 the rain turned and the courier counted the lanterns. At mile 176 the rain turned and the courier counted the lanterns. At mile 177 the rain turned and the courier counted the lanterns. At mile 178 the rain turned and the courier counted the lanterns. At mile 179 the rain turned and the courier counted the lanterns. At mile 180 the rain turned and the courier counted the lanterns. At mile 181 the rain turned and the courier counted the lanterns. At mile 182 the rain turned and the courier counted the lanterns. At mile 183 the rain turned and the courier counted the lanterns. At mile 184 the rain turned and the courier counted the lanterns. At mile 185 the rain turned and the courier counted the lanterns. At mile 186 the rain turned and the courier counted the lanterns. At mile 187 the rain turned and the courier counted the lanterns. At mile 188 the rain turned and the courier counted the lanterns. At mile 189 the rain turned and the courier counted the lanterns. At mile 190 the rain turned and the courier counted the lanterns. At mile 191 the rain turned and the courier counted the lanterns. At mile 192 the rain turned and the courier counted the lanterns. At mile 193 the rain turned and the courier counted the lanterns. At mile 194 the rain turned and the courier counted the lanterns. At mile 195 the rain turned and the courier counted the lanterns. At mile 196 the rain turned and the courier counted the lanterns. At mile 197 the rain turned and the courier counted the lanterns. At mile 198 the rain turned and the courier counted the lanterns. At mile 199 the rain turned and the courier counted the lanterns. At mile 200 the rain turned and the courier counted the lanterns. At mile 201 the rain turned and the courier counted the lanterns. At mile 202 the rain turned and the courier counted the lanterns. At mile 203 the rain turned and the courier counted the lanterns. At mile 204 the rain turned and the courier counted the lanterns. At mile 205 the rain turned and the courier counted the lanterns. At mile 206 the rain turned and the courier counted the lanterns. At mile 207 the rain turned and the courier counted the lanterns. At mile 208 the rain turned and the courier counted the lanterns. At mile 209 the rain turned and the courier counted the lanterns. At mile 210 the rain turned and the courier counted the lanterns. At mile 211 the rain turned and the courier counted the lanterns. At mile 212 the rain turned and the courier counted the lanterns. At mile 213 the rain turned and the courier counted the lanterns. At mile 214 the rain turned and the courier counted the lanterns. At mile 215 the rain turned and the courier counted the lanterns. At mile 216 the rain turned and the courier counted the lanterns. At mile 217 the rain turned and the courier counted the lanterns. At mile 218 the rain turned and the courier counted the lanterns. At mile 219 the rain turned and the courier counted the lanterns. At mile 220 the rain turned and the courier counted the lanterns. At mile 221 the rain turned and the courier counted the lanterns. At mile 222 the rain turned and the courier counted the lanterns. At mile 223 the rain turned and the courier counted the lanterns. At mile 224 the rain turned and the courier counted the lanterns. At mile 225 the rain turned and the courier counted the lanterns. At mile 226 the rain turned and the courier counted the lanterns. At mile 227 the rain turned and the courier counted the lanterns. At mile 228 the rain turned and the courier counted the lanterns. At mile 229 the rain turned and the courier counted the lanterns. At mile 230 the rain turned and the courier counted the lanterns. At mile 231 the rain turned and the courier counted the lanterns. At mile 232 the rain turned and the courier counted the lanterns. At mile 233 the rain turned and the courier counted the lanterns. At mile 234 the rain turned and the courier counted the lanterns. At mile 235 the rain turned and the courier counted the lanterns. At mile 236 the rain turned and the courier counted the lanterns. At mile 237 the rain turned and the courier counted the lanterns. At mile 238 the rain turned and the courier counted the lanterns. At mile 239 the rain turned and the courier counted the lanterns. At mile 240 the rain turned and the courier counted the lanterns. At mile 241 the rain turned and the courier counted the lanterns. At mile 242 the rain turned and the courier counted the lanterns. At mile 243 the rain turned and the courier counted the lanterns. At mile 244 the rain turned and the courier counted the lanterns. At mile 245 the rain turned and the courier counted the lanterns. At mile 246 the rain turned and the courier counted the lanterns. At mile 247 the rain turned and the courier counted the lanterns. At mile 248 the rain turned and the courier counted the lanterns. At mile 249 the rain turned and the courier counted the lanterns. At mile 250 the rain turned and the courier counted the lanterns. At mile 251 the rain turned and the courier counted the lanterns. At mile 252 the rain turned and the courier counted the lanterns. At mile 253 the rain turned and the courier counted the lanterns. At mile 254 the rain turned and the courier counted the lanterns. At mile 255 the rain turned and the courier counted the lanterns. At mile 256 the rain turned and the courier counted the lanterns. At mile 257 the rain turned and the courier counted the lanterns. At mile 258 the rain turned and the courier counted the lanterns. At mile 259 the rain turned and the courier counted the lanterns. At mile 260 the rain turned and the courier counted the lanterns. At mile 261 the rain turned and the courier counted the lanterns. At mile 262 the rain turned and the courier counted the lanterns. At mile 263 the rain turned and the courier counted the lanterns. At mile 264 the rain turned and the courier counted the lanterns. At mile 265 the rain turned and the courier counted the lanterns. At mile 266 the rain turned and the courier counted the lanterns. At mile 267 the rain turned and the courier counted the lanterns. At mile 268 the rain turned and the courier counted the lanterns. At mile 269 the rain turned and the courier counted the lanterns. At mile 270 the rain turned and the courier counted the lanterns. At mile 271 the rain turned and the courier counted the lanterns. At mile 272 the rain turned and the courier counted the lanterns. At mile 273 the rain turned and the courier counted the lanterns. At mile 274 the rain turned and the courier counted the lanterns. At mile 275 the rain turned and the courier counted the lanterns. At mile 276 the rain turned and the courier counted the lanterns. At mile 277 the rain turned and the courier counted the lanterns. At mile 278 the rain turned and the courier counted the lanterns. At mile 279 the rain turned and the courier counted the lanterns. At mile 280 the rain turned and the courier counted the lanterns. At mile 281 the rain turned and the courier counted the lanterns. At mile 282 the rain turned and the courier counted the lanterns. At mile 283 the rain turned and the courier counted the lanterns. At mile 284 the rain turned and the courier counted the lanterns. At mile 285 the rain turned and the courier counted the lanterns. At mile 286 the rain turned and the courier counted the lanterns. At mile 287 the rain turned and the courier counted the lanterns. At mile 288 the rain turned and the courier counted the lanterns. At mile 289 the rain turned and the courier counted the lanterns. At mile 290 the rain turned and the courier counted the lanterns. At mile 291 the rain turned and the courier counted the lanterns. At mile 292 the rain turned and the courier counted the lanterns. At mile 293 the rain turned and the courier counted the lanterns. At mile 294 the rain turned and the courier counted the lanterns. At mile 295 the rain turned and the courier counted the lanterns. At mile 296 the rain turned and the courier counted the lanterns. At mile 297 the rain turned and the courier counted the lanterns. At mile 298 the rain turned and the courier counted the lanterns. At mile 299 the rain turned and the courier counted the lanterns. At mile 300 the rain turned and the courier counted the lanterns. At mile 301 the rain turned and the courier counted the lanterns. At mile 302 the rain turned and the courier counted the lanterns. At mile 303 the rain turned and the courier counted the lanterns. At mile 304 the rain turned and the courier counted the lanterns. At mile 305 the rain turned and the courier counted the lanterns. At mile 306 the rain turned and the courier counted the lanterns. At mile 307 the rain turned and the courier counted the lanterns. At mile 308 the rain turned and the courier counted the lanterns. At mile 309 the rain turned and the courier counted the lanterns. At mile 310 the rain turned and the courier counted the lanterns. At mile 311 the rain turned and the courier counted the lanterns. At mile 312 the rain turned and the courier counted the lanterns. At mile 313 the rain turned and the courier counted the lanterns. At mile 314 the rain turned and the courier counted the lanterns. At mile 315 the rain turned and the courier counted the lanterns. At mile 316 the rain turned and the courier counted the lanterns. At mile 317 the rain turned and the courier counted the lanterns. At mile 318 the rain turned and the courier counted the lanterns. At mile 319 the rain turned and the courier counted the lanterns. At mile 320 the rain turned and the courier counted the lanterns. At mile 321 the rain turned and the courier counted the lanterns. At mile 322 the rain turned and the courier counted the lanterns. At mile 323 the rain turned and the courier counted the lanterns. At mile 324 the rain turned and the courier counted the lanterns. At mile 325 the rain turned and the courier counted the lanterns. At mile 326 the rain turned and the courier counted the lanterns. At mile 327 the rain turned and the courier counted the lanterns. At mile 328 the rain turned and the courier counted the lanterns. At mile 329 the rain turned and the courier counted the lanterns. At mile 330 the rain turned and the courier counted the lanterns. At mile 331 the rain turned and the courier counted the lanterns. At mile 332 the rain turned and the courier counted the lanterns. At mile 333 the rain turned and the courier counted the lanterns. At mile 334 the rain turned and the courier counted the lanterns. At mile 335 the rain turned and the courier counted the lanterns. At mile 336 the rain turned and the courier counted the lanterns. At mile 337 the rain turned and the courier counted the lanterns. At mile 338 the rain turned and the courier counted the lanterns. At mile 339 the rain turned and the courier counted the lanterns. At mile 340 the rain turned and the courier counted the lanterns. At mile 341 the rain turned and the courier counted the lanterns. At mile 342 the rain turned and the courier counted the lanterns. At mile 343 the rain turned and the courier counted the lanterns. At mile 344 the rain turned and the courier counted the lanterns. At mile 345 the rain turned and the courier counted the lanterns. At mile 346 the rain turned and the courier counted the lanterns. At mile 347 the rain turned and the courier counted the lanterns. At mile 348 the rain turned and the courier counted the lanterns. At mile 349 the rain turned and the courier counted the lanterns. At mile 350 the rain turned and the courier counted the lanterns. At mile 351 the rain turned and the courier counted the lanterns. At mile 352 the rain turned and the courier counted the lanterns. At mile 353 the rain turned and the courier counted the lanterns. At mile 354 the rain turned and the courier counted the lanterns. At mile 355 the rain turned and the courier counted the lanterns. At mile 356 the rain turned and the courier counted the lanterns. At mile 357 the rain turned and the courier counted the lanterns. At mile 358 the rain turned and the courier counted the lanterns. At mile 359 the rain turned and the courier counted the lanterns. At mile 360 the rain turned and the courier counted the lanterns. At mile 361 the rain turned and the courier counted the lanterns. At mile 362 the rain turned and the courier counted the lanterns. At mile 363 the rain turned and the courier counted the lanterns. At mile 364 the rain turned and the courier counted the lanterns. At mile 365 the rain turned and the courier counted the lanterns. At mile 366 the rain turned and the courier counted the lanterns. At mile 367 the rain turned and the courier counted the lanterns. At mile 368 the rain turned and the courier counted the lanterns. At mile 369 the rain turned and the courier counted the lanterns. At mile 370 the rain turned and the courier counted the lanterns. At mile 371 the rain turned and the courier counted the lanterns. At mile 372 the rain turned and the courier counted the lanterns. At mile 373 the rain turned and the courier counted the lanterns. At mile 374 the rain turned and the courier counted the lanterns. At mile 375 the rain turned and the courier counted the lanterns. At mile 376 the rain turned and the courier counted the lanterns. At mile 377 the rain turned and the courier counted the lanterns. At mile 378 the rain turned and the courier counted the lanterns. At mile 379 the rain turned and the courier counted the lanterns. At mile 380 the rain turned and the courier counted the lanterns. At mile 381 the rain turned and the courier counted the lanterns. At mile 382 the rain turned and the courier counted the lanterns. At mile 383 the rain turned and the courier counted the lanterns. At mile 384 the rain turned and the courier counted the lanterns. At mile 385 the rain turned and the courier counted the lanterns. At mile 386 the rain turned and the courier counted the lanterns. At mile 387 the rain turned and the courier counted the lanterns. At mile 388 the rain turned and the courier counted the lanterns. At mile 389 the rain turned and the courier counted the lanterns. At mile 390 the rain turned and the courier counted the lanterns. At mile 391 the rain turned and the courier counted the lanterns. At mile 392 the rain turned and the courier counted the lanterns. At mile 393 the rain turned and the courier counted the lanterns. At mile 394 the rain turned and the courier counted the lanterns. At mile 395 the rain turned and the courier counted the lanterns. At mile 396 the rain turned and the courier counted the lanterns. At mile 397 the rain turned and the courier counted the lanterns. At mile 398 the rain turned and the courier counted the lanterns. At mile 399 the rain turned and the courier counted the lanterns.",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false,
+        "player_action_id": null,
+        "automatic_response": false,
+        "redirect_interruption_id": null,
+        "campaign_ending_choice": null
+      }
+    },
+    {
+      "method": "campaign_index",
+      "expect_ok": true,
+      "save": {
+        "turn_id": "/result/0/turn_id"
+      }
+    },
+    {
+      "method": "submit_session_input",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${session_id}",
+        "turn_id": "${turn_id}",
+        "attempt_id": "attempt-filled-2",
+        "message_id": "message-filled-2",
+        "user_text": "[full-context:64000] I ask the keeper for a room.",
+        "ooc_text": null,
+        "allow_public_web": false,
+        "builder_start": false,
+        "player_action_id": null,
+        "automatic_response": false,
+        "redirect_interruption_id": null,
+        "campaign_ending_choice": null
+      }
+    },
+    {
+      "method": "retryable_interruption",
+      "expect_ok": true,
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "failed_attempt_id": "attempt-filled-2"
+      },
+      "save": {
+        "interruption_id": "/result/interruption_id"
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${session_id}",
+        "before_sequence": null,
+        "limit": 80
+      }
+    },
+    {
+      "method": "manual_retry_session",
+      "timeout_s": 600,
+      "params": {
+        "session_id": "${session_id}",
+        "interruption_id": "${interruption_id}",
+        "retry_id": "retry-filled-1"
+      }
+    },
+    {
+      "method": "player_projection_page",
+      "params": {
+        "campaign_id": "${campaign_id}",
+        "after_sequence": 0,
+        "load_id": null
+      }
+    },
+    {
+      "method": "session_history_page",
+      "params": {
+        "session_id": "${session_id}",
+        "before_sequence": null,
+        "limit": 80
+      }
+    },
+    {
+      "method": "shutdown"
+    }
+  ],
+  "rules": {
+    "ignore_keys": [
+      "elapsed_ms",
+      "quiet_ms"
+    ],
+    "alias": [
+      {
+        "name": "inference",
+        "pattern": "inference-[0-9a-f]{32}",
+        "keys": [
+          "message_id",
+          "inference_id"
+        ]
+      }
+    ],
+    "scrub": [
+      {
+        "pattern": "data: [A-Za-z0-9+/=]{40,}",
+        "with": "data: <protected credential>"
+      }
+    ],
+    "volatile_files": [
+      "^diagnostics/"
+    ],
+    "ignore_headers_row_8": [
+      "User-Agent",
+      "Accept-Encoding",
+      "Connection",
+      "X-Stainless-*"
+    ],
+    "header_name_case_row_40": true
+  },
+  "standin_usage": "measured"
+}

@@ -54,6 +54,10 @@ pub struct Session {
     /// Milliseconds the stand-in waits before each answer (0, the default, answers at once).
     #[serde(default)]
     pub standin_delay_ms: u64,
+    /// `measured`: the stand-in reports about one prompt token per four request bytes, as a real
+    /// server would, so Sylvia's learned token estimate is realistic. Unset: 10 tokens each.
+    #[serde(default)]
+    pub standin_usage: Option<String>,
     /// Seconds to wait for the owner to report ready. A first start installs the bundled
     /// packages, which takes the Python owner well over a minute.
     #[serde(default = "default_ready_timeout")]
@@ -349,7 +353,14 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
     let command = &command;
 
     let standin = if session.standin {
-        Some(Standin::start(session.standin_narration, Duration::from_millis(session.standin_delay_ms))?)
+        let standin =
+            Standin::start(session.standin_narration, Duration::from_millis(session.standin_delay_ms))?;
+        match session.standin_usage.as_deref() {
+            None => {}
+            Some("measured") => standin.measure_usage(),
+            Some(other) => return Err(format!("unknown standin_usage '{other}'")),
+        }
+        Some(standin)
     } else {
         None
     };
