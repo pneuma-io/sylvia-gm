@@ -230,6 +230,9 @@ fn prepare(
     } else {
         resolve_card_control(store, &snapshot, &request.source, &request.selection)?
     };
+    // What the player's own selection gives: a preview shows this, never a value measured from the
+    // full scene (cover from an undiscovered wall, sight of an unseen creature).
+    let shown_parameters = control.parameters.clone();
     let control = with_measured_facts(control, &snapshot.state)?;
     let Some(turn_id) = store.current_open_turn(campaign_id)? else {
         return Err(rejected_with("Panel action requires an open turn", "turn_unavailable").into());
@@ -279,7 +282,7 @@ fn prepare(
         let presentation = player_action_preview(
             store,
             &control.tool,
-            &control.parameters,
+            &shown_parameters,
             &snapshot,
             &request.source,
             &request.selection,
@@ -307,7 +310,7 @@ fn prepare(
         answer.insert("response".into(), controls.response.as_str().into());
         let preview = crate::result_cards::project_result_card(
             controls.preview.clone().map(Json::Object).as_ref(),
-            &control.parameters,
+            &shown_parameters,
             &JsonMap::new(),
         );
         answer.insert("preview".into(), preview.map_or(Json::Null, Json::Object));
@@ -409,8 +412,6 @@ fn participants(state: &sylvia_domain::authority::CampaignState) -> JsonMap {
         .collect()
 }
 
-/// `_check_player_action(tool, parameters, snapshot, player_view=...)`: the package's own checks,
-/// at projection and right before execution; a player's view sees only known geometry.
 /// The facts the Ruleset measures, filled into a player control's inputs before they are checked,
 /// as execution fills them (#291). A panel action can then leave a measured input out, such as the
 /// Combat map attacks' distance and sight (#750), and the player's checks and preview see the value
@@ -445,6 +446,8 @@ pub(super) fn with_measured_facts(
     Ok(control)
 }
 
+/// `_check_player_action(tool, parameters, snapshot, player_view=...)`: the package's own checks,
+/// at projection and right before execution; a player's view sees only known geometry.
 pub(super) fn check_player_action(
     tool: &super::content_reads::CatalogTool,
     parameters: &JsonMap,
@@ -954,6 +957,8 @@ fn check_one(
     } else {
         resolve_card_control(store, snapshot, source, selection)?
     };
+    // A preview shows the player's own selection, never a measured value (see `prepare`).
+    let shown_parameters = control.parameters.clone();
     let control = with_measured_facts(control, &snapshot.state)?;
     let controls = &control.tool.player_controls;
     if !controls.available {
@@ -975,13 +980,13 @@ fn check_one(
     let mut presentation = JsonMap::new();
     if controls.map_preview.is_some() {
         presentation =
-            player_action_preview(store, &control.tool, &control.parameters, snapshot, source, selection)?
+            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
                 .unwrap_or_default();
     }
     check_player_action(&control.tool, &control.parameters, &snapshot.state, true)?;
     if controls.map_preview.is_none() {
         presentation =
-            player_action_preview(store, &control.tool, &control.parameters, snapshot, source, selection)?
+            player_action_preview(store, &control.tool, &shown_parameters, snapshot, source, selection)?
                 .unwrap_or_default();
     }
     Ok(presentation)

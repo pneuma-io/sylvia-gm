@@ -1224,13 +1224,23 @@
       }
     }
   }
+  // A Setting by its installed title, not its package ID; a pre-release version isn't shown.
+  function settingDisplayLabel(id, version) {
+    const settings = (state.campaignCreationCatalog || []).filter((entry) => entry.kind === 'campaign_setting');
+    const item = settings.find((entry) => entry.id === id && entry.version === version) ||
+      settings.find((entry) => entry.id === id);
+    const name = item?.title || id;
+    return version.includes('-') ? name : `${name} ${version}`;
+  }
   function reusableCharacterTargetLabel(item) {
     if (item?.reusable !== true) return '';
-    const binding = (label, value, formatName = (id) => id) => value && typeof value.id === 'string' &&
+    const binding = (label, value, format) => value && typeof value.id === 'string' &&
       typeof value.version === 'string' && value.id && value.version
-      ? `${label}: ${formatName(value.id)} ${value.version}` : '';
-    return [binding('Saved Ruleset', item.ruleset, rulesetPackageName), binding('Setting', item.campaign_setting)]
-      .filter(Boolean).join(' · ');
+      ? `${label}: ${format(value.id, value.version)}` : '';
+    return [
+      binding('Saved Ruleset', item.ruleset, (id, version) => `${rulesetPackageName(id)} ${version}`),
+      binding('Setting', item.campaign_setting, settingDisplayLabel),
+    ].filter(Boolean).join(' · ');
   }
   function renderCampaignPartyOptions(template, selection = null, fallbackDescription = '') {
     state.campaignPartyOptions = template;

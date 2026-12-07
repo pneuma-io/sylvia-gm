@@ -226,8 +226,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
             let (snapshot, source, selection) = (snapshot.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    Ok(direct_actions::resolve_panel_control(store, &snapshot, &source, &selection, false)
-                        .and_then(|control| direct_actions::with_measured_facts(control, &snapshot.state)))
+                    Ok(direct_actions::resolve_panel_control(store, &snapshot, &source, &selection, false))
                 })
                 .await?
                 .map_err(failure)
@@ -244,8 +243,7 @@ impl SequenceOwner for AuthoritySequences<'_> {
             let (snapshot, source, selection) = (snapshot.clone(), source.clone(), selection.clone());
             self.store
                 .call(move |store| {
-                    Ok(direct_actions::resolve_card_control(store, &snapshot, &source, &selection)
-                        .and_then(|control| direct_actions::with_measured_facts(control, &snapshot.state)))
+                    Ok(direct_actions::resolve_card_control(store, &snapshot, &source, &selection))
                 })
                 .await?
                 .map_err(failure)

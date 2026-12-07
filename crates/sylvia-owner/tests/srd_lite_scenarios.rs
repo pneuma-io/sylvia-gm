@@ -1666,3 +1666,76 @@ fn a_recorded_medicine_modifier_is_measured() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// #750: a Combat map attack sends no distance or sight; the map measures them. On her turn the
+/// player bard picks Melee (Dex) on the wolf beside her. The panel action's preview, which checks
+/// its inputs and the player's checks as execution does, is offered: the measured facts fill the
+/// inputs the panel leaves out. Without them it was refused for the missing `attack_distance`.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_combat_map_attack_uses_the_measured_distance_and_sight() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "map-attack-measured", "description": "The player attacks from the Combat map.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("end_combat_turn", json!({})),
+                tool("end_combat_turn", json!({})),
+                {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
+            ], "expect": []},
+            {"kind": "player_action",
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+             "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"},
+             "preview_only": true,
+             "expect": [
+                 {"subject": "receipt", "path": ["label"], "equals": "Melee (Dex)"},
+                 {"subject": "receipt", "path": ["confirmation_required"], "equals": true},
+                 {"subject": "receipt", "path": ["map_preview", "ray", "destination"], "equals": [5.0, 0.0, 0.0]}
+             ]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #706: Font of Inspiration. A level 5 bard regains her Bardic Inspiration on a Short Rest; the
+/// rest reads her level from her classes, since no saved character has `bard_level`. Also #284:
+/// Creature Prepared names the creature without its internal ID, and Time Passed shows a duration.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_level_five_bard_regains_bardic_inspiration_on_a_short_rest() {
+    let (mut bard, mut bard_state) = rift_member(0, "neri", None);
+    bard["data"]["level"] = json!(5);
+    bard["data"]["classes"] = json!([{"id": "bard", "level": 5}]);
+    bard_state["resources"]["bardic_inspiration"] = json!(0);
+    let result = play(json!({
+        "id": "font-of-inspiration", "description": "The bard takes a Short Rest.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [],
+        "steps": [{"kind": "gm_turn", "message": "I rest for an hour.", "replies": [
+            wolf(),
+            tool("begin_srd_rest", json!({"target_state": "neri", "kind": "short", "activity": "light"})),
+            tool("advance_srd_lasting_time", json!({"elapsed_rounds": 600})),
+            tool("complete_srd_rest", json!({"target_state": "neri", "target_character": "neri"})),
+            {"kind": "narration", "text": "Neri rests and her songs return."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [0, "result", "result", "result_card", "summary"], "equals": [
+                {"label": "Creature", "value": "Wolf", "emphasis": false},
+                {"label": "Hit Points", "value": 11, "emphasis": false}]},
+            {"subject": "tool_results", "path": [2, "result", "result", "result_card", "summary"], "equals": [
+                {"label": "Duration", "value": "1 h", "emphasis": false}]},
+            {"subject": "tool_results", "path": [3, "result", "status"], "equals": "action_committed"},
+            {"subject": "state", "path": [ENTITIES, "neri", "resources", "bardic_inspiration"], "equals": 3}
+        ]}]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
