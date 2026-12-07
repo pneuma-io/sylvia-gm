@@ -2683,6 +2683,87 @@ test('a claimed Builder heartbeat reconnects during owner disconnect grace', asy
   await pending;
 });
 
+// Every status line a session shows, in order, so a brief "Reconnecting…" cannot hide (#785).
+function recordStatusLines(h) {
+  const node = h.node('session-status-text');
+  const shown = [];
+  let text = node.textContent;
+  Object.defineProperty(node, 'textContent', {
+    configurable: true, get: () => text, set: (value) => { text = value; shown.push(value); },
+  });
+  return shown;
+}
+
+test('a Builder heartbeat before admission and after the end shows no reconnect state (#785)', async () => {
+  const h = harness();
+  await h.openBuilderChat('a');
+  const shown = recordStatusLines(h);
+  const answers = [
+    { status: 'pending' },
+    { attachment_deadline: 15, attachment_generation: 1 },
+    { status: 'ended', outcome: 'completed' },
+  ];
+  h.state.bridge.provider_stream_heartbeat = async (...args) => {
+    h.calls.heartbeat.push(args); return answers.shift();
+  };
+  const running = h.submitInput('Continue the Companion');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('a');
+  const timer = activity.heartbeatTimer;
+  // The first beat raced admission: pending, so no generation yet and no reconnect.
+  assert.equal(activity.attachmentGeneration, null);
+  h.timers.get(timer).fn();
+  await h.flush();
+  assert.equal(activity.attachmentGeneration, 1);
+  // The attempt ended before its request's reply arrived: the beat stops, nothing reconnects.
+  h.timers.get(timer).fn();
+  await h.flush();
+  assert.equal(activity.heartbeatTimer, null);
+  assert.equal(h.timers.has(timer), false);
+  assert.equal(activity.phase, 'working');
+  assert.deepEqual(h.calls.heartbeat.map((call) => call[2]), [null, null, 1]);
+  assert.deepEqual(h.calls.reconnect, []);
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+  assert.equal(activity.phase, 'completed');
+  assert.deepEqual(shown.filter((line) => /Reconnect/.test(line)), []);
+});
+
+test('a GM heartbeat and reconnect after the end show no reconnect state (#785)', async () => {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const shown = recordStatusLines(h);
+  let ended = false;
+  h.state.bridge.stream_heartbeat = async (...args) => {
+    h.calls.heartbeat.push(args);
+    return ended ? { status: 'ended', outcome: 'completed' } : { attachment_deadline: 15, attachment_generation: 3 };
+  };
+  h.state.bridge.reconnect_stream = async (...args) => {
+    h.calls.reconnect.push(args); return { status: 'ended', outcome: 'completed' };
+  };
+  const running = h.submitInput('Open the gate.');
+  await h.flush();
+  const activity = h.state.sessionActivities.get('gm');
+  assert.equal(activity.attachmentGeneration, 3);
+  const timer = activity.heartbeatTimer;
+  // Returning to the page reconnects; the attempt has already ended, so nothing is reattached.
+  ended = true;
+  assert.equal(await h.reconnect(activity.attemptId, activity.acknowledgedSequence,
+    activity.attachmentGeneration, activity), null);
+  assert.deepEqual(h.calls.reconnect, [['campaign', activity.attemptId, 0, 3]]);
+  assert.equal(activity.attachmentGeneration, 3);
+  h.timers.get(timer).fn();
+  await h.flush();
+  assert.equal(activity.heartbeatTimer, null);
+  assert.equal(h.calls.reconnect.length, 1, 'an ended beat does not reconnect');
+  assert.equal(activity.phase, 'working');
+  h.pending.get(activity.attemptId).resolve({ status: 'completed' });
+  await running;
+  assert.equal(activity.phase, 'completed');
+  assert.deepEqual(shown.filter((line) => /Reconnect/.test(line)), []);
+});
+
 // Saved queue snapshots exactly as the owner records them, for the Story outcome regressions.
 function queueSnapshot(status, steps, extra = {}) {
   return { kind: 'action_sequence', sequence_id: 'queue-1', session_id: 'gm', campaign_id: 'campaign',

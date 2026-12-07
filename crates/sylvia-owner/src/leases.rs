@@ -14,7 +14,7 @@
 //! briefly; a lease a hook replaced while an operation awaited the owner is noticed by its
 //! identity, as Python's timers notice `current is not lease`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
@@ -97,6 +97,10 @@ struct Inner {
     shutdown: AtomicBool,
     narration: Mutex<HashMap<Key, Lease>>,
     provider: Mutex<HashMap<Key, Lease>>,
+    /// Provider streams whose disconnect grace ran out and cancelled them, so that once the loop
+    /// has released the lease a late heartbeat or reconnect is still that failure (#785), not
+    /// an ended stream. A new lease for the same key forgets it.
+    provider_expired: Mutex<HashSet<Key>>,
     narration_ops: tokio::sync::Mutex<()>,
     next_id: AtomicU64,
 }
@@ -115,6 +119,26 @@ fn is_rejection(error: &ActionError) -> bool {
         ActionError::Domain(error) => error.rejection().is_some(),
         ActionError::Store(error) => error.rejection().is_some(),
     }
+}
+
+/// What a stream heartbeat or reconnect found (#785). The renderer's first heartbeat goes out
+/// with the request that starts the attempt, and a beat already in flight when the attempt ends
+/// arrives after it, so both edges of a stream are ordinary answers rather than refusals.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StreamAttachment<T> {
+    /// The attachment was renewed or reattached.
+    Attached(T),
+    /// The attempt is not admitted yet, so there is nothing to renew; the renderer beats again.
+    Pending,
+    /// The attempt has ended: its lifecycle status (`completed`, `interrupted`, ...). The request
+    /// that ran it reports the outcome; there is nothing to renew or reattach.
+    Ended(String),
+}
+
+/// An attempt that ended while its renderer was attached: `narration_attempt_status`'s terminal
+/// statuses, not reached in a disconnect grace (one that ran out is the reconnect's failure).
+fn narration_ended((status, disconnected): &(String, bool)) -> bool {
+    !disconnected && matches!(status.as_str(), "completed" | "interrupted")
 }
 
 /// The supervisor's narration and provider-work leases.
@@ -164,6 +188,7 @@ impl Leases {
                 shutdown: AtomicBool::new(false),
                 narration: Mutex::new(HashMap::new()),
                 provider: Mutex::new(HashMap::new()),
+                provider_expired: Mutex::new(HashSet::new()),
                 narration_ops: tokio::sync::Mutex::new(()),
                 next_id: AtomicU64::new(1),
             }),
@@ -321,47 +346,99 @@ impl Leases {
     }
 
     /// `heartbeat_narration(campaign_id, attempt_id, expected_generation=...)`: renew a tracked
-    /// renderer attachment; `(attachment_deadline, attachment_generation)`.
+    /// renderer attachment; `(attachment_deadline, attachment_generation)`. An attempt with no
+    /// lease yet, or one that has ended, is answered as such (#785), not refused.
     pub async fn heartbeat_narration(
         &self,
         campaign_id: &str,
         attempt_id: &str,
         expected_generation: Option<i64>,
-    ) -> CodedResult<(f64, i64)> {
+    ) -> CodedResult<StreamAttachment<(f64, i64)>> {
         let _ops = self.inner.narration_ops.lock().await;
         let key = key(campaign_id, attempt_id);
-        let (id, generation) = {
+        let tracked = {
             let mut leases = locked(&self.inner.narration);
-            let lease = match leases.get_mut(&key) {
-                Some(lease) if lease.deadline.is_none() => lease,
-                _ => return Err(rejected("Narration attachment is unavailable")),
-            };
-            match expected_generation {
-                None if lease.attachment_claimed => {
-                    return Err(rejected("Narration attachment generation is required"))
+            match leases.get_mut(&key) {
+                None => None,
+                Some(lease) if lease.deadline.is_some() => {
+                    return Err(rejected("Narration attachment is unavailable"))
                 }
-                Some(generation) if generation != lease.attachment_generation => {
-                    return Err(rejected("Narration attachment generation is stale"))
+                Some(lease) => {
+                    match expected_generation {
+                        None if lease.attachment_claimed => {
+                            return Err(rejected("Narration attachment generation is required"))
+                        }
+                        Some(generation) if generation != lease.attachment_generation => {
+                            return Err(rejected("Narration attachment generation is stale"))
+                        }
+                        _ => lease.attachment_claimed = true,
+                    }
+                    Some((lease.id, lease.attachment_generation))
                 }
-                _ => lease.attachment_claimed = true,
             }
-            (lease.id, lease.attachment_generation)
         };
-        let status = narration::narration_attempt_status(&self.inner.store, campaign_id, attempt_id)
-            .await
-            .map_err(ActionError::into_coded)?;
-        if status != "active" {
+        let lifecycle =
+            narration::narration_attempt_lifecycle(&self.inner.store, campaign_id, attempt_id).await;
+        let Some((id, generation)) = tracked else {
+            return self
+                .untracked_narration(
+                    campaign_id,
+                    lifecycle,
+                    expected_generation,
+                    "Narration attachment is unavailable",
+                )
+                .await;
+        };
+        let lifecycle = lifecycle.map_err(ActionError::into_coded)?;
+        if narration_ended(&lifecycle) {
+            return Ok(StreamAttachment::Ended(lifecycle.0));
+        }
+        if lifecycle.0 != "active" {
             return Err(rejected("Narration attempt is not actively attached"));
         }
         let mut leases = locked(&self.inner.narration);
-        match leases.get_mut(&key).filter(|lease| lease.id == id) {
+        Ok(StreamAttachment::Attached(match leases.get_mut(&key).filter(|lease| lease.id == id) {
             Some(lease) => {
                 self.arm_narration_attachment(campaign_id, attempt_id, lease);
-                Ok((lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation))
+                (lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation)
             }
             // Replaced while the owner answered: Python renews the detached lease, whose timer
             // then finds another lease and does nothing.
-            None => Ok((self.now() + self.inner.attachment_lease, generation)),
+            None => (self.now() + self.inner.attachment_lease, generation),
+        }))
+    }
+
+    /// A heartbeat or reconnect for an attempt with no lease (#785). The loop saves the attempt
+    /// before it tracks the lease and ends it before it releases the lease, so a missing lease is
+    /// either a stream's start or its end. An ended attempt says so. Before admission, while the
+    /// renderer has not claimed an attachment yet (no generation), the attempt is pending if its
+    /// campaign exists: the owner cannot tell an attempt still on its way in from one it never
+    /// heard of. Everything else stays the refusal it was.
+    async fn untracked_narration<T>(
+        &self,
+        campaign_id: &str,
+        lifecycle: Result<(String, bool), ActionError>,
+        expected_generation: Option<i64>,
+        unavailable: &str,
+    ) -> CodedResult<StreamAttachment<T>> {
+        match lifecycle {
+            Ok(lifecycle) if narration_ended(&lifecycle) => Ok(StreamAttachment::Ended(lifecycle.0)),
+            Ok((status, _)) if status == "active" && expected_generation.is_none() => {
+                Ok(StreamAttachment::Pending)
+            }
+            Err(error) if !is_rejection(&error) => Err(error.into_coded()),
+            Err(_) if expected_generation.is_none() => {
+                let _operation =
+                    self.inner.store.operation().map_err(|error| ActionError::from(error).into_coded())?;
+                let campaign = campaign_id.to_owned();
+                self.inner
+                    .store
+                    .call(move |store| store.campaign_lifecycle(&campaign))
+                    .await
+                    .map_err(|error| ActionError::from(error).into_coded())?;
+                Ok(StreamAttachment::Pending)
+            }
+            _ => Err(rejected(unavailable)),
         }
     }
 
@@ -403,28 +480,49 @@ impl Leases {
 
     /// `reconnect_narration(campaign_id, attempt_id, acknowledged_sequence=...,
     /// expected_generation=...)`: reattach within the grace window; the owner's replay and the
-    /// next attachment generation.
+    /// next attachment generation. An attempt that has ended is answered as such (#785).
     pub async fn reconnect_narration(
         &self,
         campaign_id: &str,
         attempt_id: &str,
         acknowledged_sequence: i64,
         expected_generation: Option<i64>,
-    ) -> CodedResult<(CanonicalReplay, i64)> {
+    ) -> CodedResult<StreamAttachment<(CanonicalReplay, i64)>> {
         let _ops = self.inner.narration_ops.lock().await;
         let key = key(campaign_id, attempt_id);
-        let (id, generation) = {
+        let tracked = {
             let leases = locked(&self.inner.narration);
-            let Some(lease) = leases.get(&key) else {
-                return Err(rejected("Narration attachment lease is unavailable"));
-            };
-            if expected_generation.is_some_and(|generation| {
-                !lease.attachment_claimed || generation != lease.attachment_generation
-            }) {
-                return Err(rejected("Narration attachment generation is stale"));
+            match leases.get(&key) {
+                None => None,
+                Some(lease)
+                    if expected_generation.is_some_and(|generation| {
+                        !lease.attachment_claimed || generation != lease.attachment_generation
+                    }) =>
+                {
+                    return Err(rejected("Narration attachment generation is stale"));
+                }
+                Some(lease) => Some((lease.id, lease.attachment_generation)),
             }
-            (lease.id, lease.attachment_generation)
         };
+        let lifecycle =
+            narration::narration_attempt_lifecycle(&self.inner.store, campaign_id, attempt_id).await;
+        let Some((id, generation)) = tracked else {
+            return self
+                .untracked_narration(
+                    campaign_id,
+                    lifecycle,
+                    expected_generation,
+                    "Narration attachment lease is unavailable",
+                )
+                .await;
+        };
+        // Checked before the replay, which refuses an ended attempt; a reconnect past its grace
+        // (it ends the attempt itself) stays that refusal.
+        if let Ok(lifecycle) = lifecycle {
+            if narration_ended(&lifecycle) {
+                return Ok(StreamAttachment::Ended(lifecycle.0));
+            }
+        }
         let replay = narration::reconnect_narration(
             &self.inner.store,
             campaign_id,
@@ -449,7 +547,7 @@ impl Leases {
             // Replaced while the owner replayed: Python advances the detached lease.
             None => generation + 1,
         };
-        Ok((replay, generation))
+        Ok(StreamAttachment::Attached((replay, generation)))
     }
 
     /// `interrupt_narration(campaign_id, attempt_id)`: Stop. The owner interrupts the attempt,
@@ -492,6 +590,7 @@ impl Leases {
         let mut lease = self.new_lease(cancel);
         let mut leases = locked(&self.inner.provider);
         let key = key(campaign_id, attempt_id);
+        locked(&self.inner.provider_expired).remove(&key);
         self.arm_provider_attachment(&key, &mut lease);
         // Python replaces the earlier lease; its timers then find another lease and do nothing.
         if let Some(mut previous) = leases.insert(key, lease) {
@@ -561,7 +660,13 @@ impl Leases {
             return;
         }
         lease.timer = None;
+        locked(&self.inner.provider_expired).insert(key.clone());
         (lease.cancel)();
+    }
+
+    /// Whether this provider stream's disconnect grace ran out and cancelled it.
+    pub fn provider_grace_expired(&self, campaign_id: &str, attempt_id: &str) -> bool {
+        locked(&self.inner.provider_expired).contains(&key(campaign_id, attempt_id))
     }
 
     /// `_require_provider_generation(lease, expected_generation)`.
@@ -577,24 +682,25 @@ impl Leases {
         }
     }
 
-    /// `heartbeat_provider_work(...)`: `(attachment_deadline, attachment_generation)`.
+    /// `heartbeat_provider_work(...)`: `(attachment_deadline, attachment_generation)`, or `None`
+    /// when no lease is tracked: the caller tells a stream's start or end from its saved
+    /// activity (#785).
     pub fn heartbeat_provider_work(
         &self,
         campaign_id: &str,
         attempt_id: &str,
         expected_generation: Option<i64>,
-    ) -> CodedResult<(f64, i64)> {
+    ) -> CodedResult<Option<(f64, i64)>> {
         let mut leases = locked(&self.inner.provider);
         let key = key(campaign_id, attempt_id);
-        let lease =
-            leases.get_mut(&key).ok_or_else(|| rejected("Provider stream attachment is unavailable"))?;
+        let Some(lease) = leases.get_mut(&key) else { return Ok(None) };
         if lease.deadline.is_some() {
             return Err(rejected("Provider stream is disconnected"));
         }
         Self::require_provider_generation(lease, expected_generation)?;
         lease.attachment_claimed = true;
         self.arm_provider_attachment(&key, lease);
-        Ok((lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation))
+        Ok(Some((lease.attachment_deadline.unwrap_or_default(), lease.attachment_generation)))
     }
 
     /// `disconnect_provider_work(...)`: the grace deadline.
@@ -619,17 +725,17 @@ impl Leases {
         Ok(deadline)
     }
 
-    /// `reconnect_provider_work(...)`: the next attachment generation.
+    /// `reconnect_provider_work(...)`: the next attachment generation, or `None` when no lease is
+    /// tracked (as [`Self::heartbeat_provider_work`]).
     pub fn reconnect_provider_work(
         &self,
         campaign_id: &str,
         attempt_id: &str,
         expected_generation: Option<i64>,
-    ) -> CodedResult<i64> {
+    ) -> CodedResult<Option<i64>> {
         let mut leases = locked(&self.inner.provider);
         let key = key(campaign_id, attempt_id);
-        let lease =
-            leases.get_mut(&key).ok_or_else(|| rejected("Provider stream attachment is unavailable"))?;
+        let Some(lease) = leases.get_mut(&key) else { return Ok(None) };
         Self::require_provider_generation(lease, expected_generation)?;
         match lease.deadline {
             Some(deadline) if self.now() <= deadline => {}
@@ -642,7 +748,7 @@ impl Leases {
         lease.attachment_generation += 1;
         lease.attachment_claimed = false;
         self.arm_provider_attachment(&key, lease);
-        Ok(lease.attachment_generation)
+        Ok(Some(lease.attachment_generation))
     }
 
     /// `provider_work_status(...)`: `completed` without a lease, else `disconnected` or `active`.
@@ -815,15 +921,14 @@ mod tests {
         let (store, thread, folder) = store("provider");
         let leases = leases(store);
         assert_eq!(leases.provider_work_status("s", "a"), "completed");
-        assert_eq!(
-            message(leases.heartbeat_provider_work("s", "a", None)),
-            "Provider stream attachment is unavailable"
-        );
+        // No lease: the handler answers from the saved activity (#785).
+        assert_eq!(leases.heartbeat_provider_work("s", "a", None).unwrap(), None);
+        assert_eq!(leases.reconnect_provider_work("s", "a", None).unwrap(), None);
         let (cancelled, cancel) = counter();
         leases.track_provider_work("s", "a", cancel).unwrap();
         assert_eq!(leases.provider_work_status("s", "a"), "active");
         // The first heartbeat claims generation 1 and the renewal lease replaces the initial one.
-        assert_eq!(leases.heartbeat_provider_work("s", "a", None).unwrap(), (15.0, 1));
+        assert_eq!(leases.heartbeat_provider_work("s", "a", None).unwrap(), Some((15.0, 1)));
         assert_eq!(
             message(leases.heartbeat_provider_work("s", "a", None)),
             "Provider attachment generation is required"
@@ -832,14 +937,14 @@ mod tests {
             message(leases.heartbeat_provider_work("s", "a", Some(2))),
             "Provider attachment generation is stale"
         );
-        assert_eq!(leases.heartbeat_provider_work("s", "a", Some(1)).unwrap(), (15.0, 1));
+        assert_eq!(leases.heartbeat_provider_work("s", "a", Some(1)).unwrap(), Some((15.0, 1)));
         assert!((leases.disconnect_provider_work("s", "a", Some(1)).unwrap() - 30.0).abs() < f64::EPSILON);
         assert_eq!(leases.provider_work_status("s", "a"), "disconnected");
         assert_eq!(
             message(leases.heartbeat_provider_work("s", "a", Some(1))),
             "Provider stream is disconnected"
         );
-        assert_eq!(leases.reconnect_provider_work("s", "a", Some(1)).unwrap(), 2);
+        assert_eq!(leases.reconnect_provider_work("s", "a", Some(1)).unwrap(), Some(2));
         assert_eq!(leases.provider_work_status("s", "a"), "active");
         assert_eq!(
             message(leases.reconnect_provider_work("s", "a", Some(2))),
@@ -875,13 +980,22 @@ mod tests {
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert_eq!(leases.provider_work_status("s", "a"), "disconnected");
         // A reconnect within the grace clears it; the claimed lease is then 15 s.
-        assert_eq!(leases.reconnect_provider_work("s", "a", Some(1)).unwrap(), 2);
+        assert_eq!(leases.reconnect_provider_work("s", "a", Some(1)).unwrap(), Some(2));
         leases.heartbeat_provider_work("s", "a", Some(2)).unwrap();
         tokio::time::sleep(Duration::from_secs_f64(15.5)).await;
         assert_eq!(leases.provider_work_status("s", "a"), "disconnected");
         assert_eq!(cancelled.load(Ordering::SeqCst), 0);
+        assert!(!leases.provider_grace_expired("s", "a"));
         tokio::time::sleep(Duration::from_secs(30)).await;
         assert_eq!(cancelled.load(Ordering::SeqCst), 1, "the grace cancelled the stream once");
+        // Remembered after the loop releases the lease, so a late reconnect stays refused
+        // (#785); a new lease for the key forgets it.
+        leases.release_provider_work("s", "a");
+        assert!(leases.provider_grace_expired("s", "a"));
+        let (_, cancel) = counter();
+        leases.track_provider_work("s", "a", cancel).unwrap();
+        assert!(!leases.provider_grace_expired("s", "a"));
+        leases.release_provider_work("s", "a");
         // A release stops the timers of a fresh lease.
         let (again, cancel) = counter();
         leases.track_provider_work("s", "b", cancel).unwrap();
@@ -889,6 +1003,155 @@ mod tests {
         tokio::time::sleep(Duration::from_secs(200)).await;
         assert_eq!(again.load(Ordering::SeqCst), 0);
         drop(leases);
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    /// The narration attempt vectors' database (campaign `campaign`, TURN `turn`), with leases
+    /// on a clock the test sets, so no attachment or grace timer fires while it runs.
+    fn narration_leases(
+        name: &str,
+    ) -> (Leases, Arc<Mutex<f64>>, sylvia_store::StoreThread, std::path::PathBuf) {
+        use std::io::Read;
+        let vectors = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../sylvia-app/tests/vectors/narration_attempt/base.sqlite3.gz");
+        let folder = std::env::temp_dir().join(format!("sylvia-owner-leases-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("authority.sqlite3");
+        let mut bytes = Vec::new();
+        flate2::read::GzDecoder::new(std::fs::File::open(vectors).unwrap()).read_to_end(&mut bytes).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+        let (store, thread) =
+            StoreHandle::spawn(move || sylvia_store::AuthorityStore::open_for_application_owner(&path, None))
+                .unwrap();
+        store.narration().set_disconnect_grace(30.0).unwrap();
+        let now = Arc::new(Mutex::new(1000.0));
+        let clock = Arc::clone(&now);
+        let leases = Leases::new(store, 30.0, 15.0, 120.0, Arc::new(move || *locked(&clock)));
+        (leases, now, thread, folder)
+    }
+
+    fn start(attempt: &str) -> narration::NarrationStart {
+        narration::NarrationStart {
+            campaign_id: "campaign".into(),
+            attempt_id: attempt.into(),
+            turn_id: "turn".into(),
+            cancel: Box::new(|| {}),
+            last_action_id: None,
+            interruption_id: None,
+        }
+    }
+
+    fn ended<T>(outcome: &str) -> StreamAttachment<T> {
+        StreamAttachment::Ended(outcome.to_owned())
+    }
+
+    fn refusal<T>(result: CodedResult<StreamAttachment<T>>) -> String {
+        match result {
+            Err(error) => error.message,
+            Ok(_) => panic!("expected a refusal"),
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn narration_heartbeats_and_reconnects_at_a_streams_edges_are_answered_not_refused() {
+        let (leases, now, thread, folder) = narration_leases("narration-edges");
+        let store = leases.inner.store.clone();
+        let noop = || -> Cancel { Arc::new(|| {}) };
+
+        // Start: the renderer's first beat goes out with the request, before the loop saves the
+        // attempt and before it tracks the lease. Both are pending.
+        assert_eq!(
+            leases.heartbeat_narration("campaign", "a1", None).await.unwrap(),
+            StreamAttachment::Pending
+        );
+        narration::start_narration_attempt(&store, start("a1")).await.unwrap();
+        assert_eq!(
+            leases.heartbeat_narration("campaign", "a1", None).await.unwrap(),
+            StreamAttachment::Pending
+        );
+        leases.track_narration("campaign", "a1", noop()).unwrap();
+        assert_eq!(
+            leases.heartbeat_narration("campaign", "a1", None).await.unwrap(),
+            StreamAttachment::Attached((1015.0, 1))
+        );
+
+        // End: the loop ends the attempt, then releases the lease. A beat or reconnect in either
+        // gap is told the attempt ended.
+        narration::complete_narration_attempt(&store, "campaign", "a1").await.unwrap();
+        assert_eq!(leases.heartbeat_narration("campaign", "a1", Some(1)).await.unwrap(), ended("completed"));
+        assert_eq!(
+            leases.reconnect_narration("campaign", "a1", 0, Some(1)).await.unwrap(),
+            ended("completed")
+        );
+        leases.release_narration("campaign", "a1");
+        assert_eq!(leases.heartbeat_narration("campaign", "a1", Some(1)).await.unwrap(), ended("completed"));
+        assert_eq!(
+            leases.reconnect_narration("campaign", "a1", 0, Some(1)).await.unwrap(),
+            ended("completed")
+        );
+
+        // Stop ends an attached attempt as interrupted: also an ordinary end.
+        narration::start_narration_attempt(&store, start("a2")).await.unwrap();
+        leases.track_narration("campaign", "a2", noop()).unwrap();
+        leases.heartbeat_narration("campaign", "a2", None).await.unwrap();
+        leases.interrupt_narration("campaign", "a2").await.unwrap();
+        assert_eq!(
+            leases.heartbeat_narration("campaign", "a2", Some(1)).await.unwrap(),
+            ended("interrupted")
+        );
+        assert_eq!(
+            leases.reconnect_narration("campaign", "a2", 0, Some(1)).await.unwrap(),
+            ended("interrupted")
+        );
+
+        // Real failures stay refusals: an unknown campaign, an attempt the owner never had once
+        // the renderer claims an attachment, a stale generation, and a reconnect after the
+        // disconnect grace ran out, before or after the loop releases the lease.
+        assert_eq!(
+            refusal(leases.heartbeat_narration("missing", "a9", None).await),
+            "Campaign is unavailable: missing or purged"
+        );
+        assert_eq!(
+            refusal(leases.heartbeat_narration("campaign", "a9", Some(1)).await),
+            "Narration attachment is unavailable"
+        );
+        assert_eq!(
+            refusal(leases.reconnect_narration("campaign", "a9", 0, Some(1)).await),
+            "Narration attachment lease is unavailable"
+        );
+        narration::start_narration_attempt(&store, start("a3")).await.unwrap();
+        leases.track_narration("campaign", "a3", noop()).unwrap();
+        leases.heartbeat_narration("campaign", "a3", None).await.unwrap();
+        assert_eq!(
+            refusal(leases.heartbeat_narration("campaign", "a3", Some(2)).await),
+            "Narration attachment generation is stale"
+        );
+        leases.signal_disconnect("campaign", "a3", Some(1)).await.unwrap();
+        *locked(&now) += 31.0;
+        assert_eq!(
+            refusal(leases.reconnect_narration("campaign", "a3", 0, Some(1)).await),
+            "Narration reconnect deadline elapsed"
+        );
+        assert_eq!(
+            refusal(leases.reconnect_narration("campaign", "a3", 0, Some(1)).await),
+            "Narration attempt is terminal"
+        );
+        assert_eq!(
+            refusal(leases.heartbeat_narration("campaign", "a3", Some(1)).await),
+            "Narration attachment is unavailable"
+        );
+        leases.release_narration("campaign", "a3");
+        assert_eq!(
+            refusal(leases.reconnect_narration("campaign", "a3", 0, Some(1)).await),
+            "Narration attachment lease is unavailable"
+        );
+        assert_eq!(
+            refusal(leases.heartbeat_narration("campaign", "a3", None).await),
+            "Narration attachment is unavailable"
+        );
+        drop((leases, store));
         thread.join();
         let _ = std::fs::remove_dir_all(folder);
     }
