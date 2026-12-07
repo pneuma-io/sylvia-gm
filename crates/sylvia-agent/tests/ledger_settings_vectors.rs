@@ -49,15 +49,46 @@ fn settings_match_python() {
             "deferred_tool_list": deferred_tool_list(&environment, transport, provider_key, model_id),
             "context_mode": context_mode(&environment, transport, provider_key),
         });
-        let expected = json!({
+        assert_same_json(&found, &shipped_defaults(case), format!("settings #{index} {case}"));
+    }
+}
+
+/// Python's answer for a settings case, with 0.4.2's shipped defaults (differences row 74, #117):
+/// where `SYLVIA_GM_CONTEXT_MODE` names no mode the mode is `ledger`, and where
+/// `SYLVIA_GM_TOOL_LIST` names no list the list is `deferred`, which every route defers by its
+/// provider where Python did and by Sylvia's loader elsewhere. A Claude API model that cannot
+/// defer gets the loader too, where Python answered `null`, whether `deferred` was named or not.
+fn shipped_defaults(case: &Json) -> Json {
+    let named = |variable: &str, names: &[&str]| {
+        let value = case["environ"][variable].as_str().unwrap_or("");
+        names.contains(&sylvia_base::text::casefold(sylvia_base::text::strip(value)).as_str())
+    };
+    let mode_named = named("SYLVIA_GM_CONTEXT_MODE", &["legacy", "ledger"]);
+    let list_named = named("SYLVIA_GM_TOOL_LIST", &["stable", "rounds", "fixed", "deferred"]);
+    let context_mode = if mode_named { case["context_mode"].clone() } else { json!("ledger") };
+    let named_other_list = list_named && case["tool_list_setting"] != "deferred";
+    if named_other_list {
+        return json!({
             "tool_list_setting": case["tool_list_setting"],
             "stable_tool_list": case["stable_tool_list"],
             "fixed_tool_list": case["fixed_tool_list"],
             "deferred_tool_list": case["deferred_tool_list"],
-            "context_mode": case["context_mode"],
+            "context_mode": context_mode,
         });
-        assert_same_json(&found, &expected, format!("settings #{index} {case}"));
     }
+    // Python's own deferral where it gave one (named, or shipped on Claude Code, the ChatGPT
+    // subscription and the Claude API); the loader for every other route and for its `null`.
+    let deferral = match &case["deferred_tool_list"] {
+        Json::String(kind) => json!(kind),
+        _ => json!("loader"),
+    };
+    json!({
+        "tool_list_setting": "deferred",
+        "stable_tool_list": true,
+        "fixed_tool_list": case["fixed_tool_list"],
+        "deferred_tool_list": deferral,
+        "context_mode": context_mode,
+    })
 }
 
 #[test]

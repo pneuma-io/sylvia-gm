@@ -183,6 +183,13 @@ fn model_text(value: &Data, field: &str, limit: usize) -> Result<String, ConfigF
     Ok(result)
 }
 
+/// `GM_CONTEXT_STANDARD`: a model's sessions use the route's Game Master context (the context
+/// ledger with one tool list that never changes).
+pub const GM_CONTEXT_STANDARD: &str = "standard";
+/// `GM_CONTEXT_CLASSIC`: a model's sessions use the request assembly of 0.4.1's hosted routes,
+/// with the tool list of each round (#117), for a model that copes badly with the standard one.
+pub const GM_CONTEXT_CLASSIC: &str = "classic";
+
 /// `_transport(value, fallback=...)`.
 fn transport(value: &Data, fallback: &str) -> Result<String, ConfigFailure> {
     let candidate = match value {
@@ -268,6 +275,9 @@ pub struct SaveProvider {
     pub headers: Data,
     pub supports_streaming: Data,
     pub supports_tools: Data,
+    /// `standard` or `classic` (#117): the Game Master context this model's sessions use.
+    /// `None` keeps the model's saved choice.
+    pub gm_context: Data,
     pub supported_reasoning_efforts: Data,
     pub default_reasoning_effort: Data,
     pub service_tiers: Data,
@@ -301,6 +311,7 @@ impl Default for SaveProvider {
             headers: none(),
             supports_streaming: none(),
             supports_tools: none(),
+            gm_context: none(),
             supported_reasoning_efforts: none(),
             default_reasoning_effort: none(),
             service_tiers: none(),
@@ -558,6 +569,17 @@ pub fn save_provider_settings(
         ),
     ]);
     let mut replacement = dict(pairs);
+    // Classic is saved as `gm_context: classic`; Standard, the default, saves nothing, so a model
+    // that never chose keeps its row as before (#117).
+    let gm_context = match &request.gm_context {
+        Data::None => prior.and_then(|prior| prior.get_str("gm_context")).cloned().unwrap_or(Data::None),
+        Data::Str(choice) if choice == GM_CONTEXT_CLASSIC => text(GM_CONTEXT_CLASSIC),
+        Data::Str(choice) if choice == GM_CONTEXT_STANDARD => Data::None,
+        _ => return Err(config("Game Master context must be standard or classic")),
+    };
+    if gm_context == text(GM_CONTEXT_CLASSIC) {
+        set(&mut replacement, "gm_context", gm_context);
+    }
     if model_transport == "codex_app_server" {
         let (efforts, suggested) = match (&request.supported_reasoning_efforts, prior) {
             (Data::None, Some(prior)) => {

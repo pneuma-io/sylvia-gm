@@ -738,9 +738,12 @@ impl ContextLedger {
         let toolset_before = state.last_toolset.clone();
         let floor_before = state.thinking_floor;
         let mut thinking_strip: Option<&str> = None;
-        if transport == Some("anthropic_messages") {
-            // Claude binds each thinking block to the system prompt, the tool set and every
-            // earlier message.
+        // Claude binds each thinking block to the system prompt, the tool set and every earlier
+        // message. Claude Code replays it too when its route enforces the floor (#220,
+        // differences row 72).
+        let floors = transport == Some("anthropic_messages")
+            || (transport == Some("claude_code") && thinking_enforced);
+        if floors {
             let journal_length = state.entries.len() as i64;
             if self.pending_strip.as_deref() == Some(epoch.as_str()) {
                 state.thinking_floor = journal_length;
@@ -760,10 +763,23 @@ impl ContextLedger {
             state.last_prefix = Some(json!(prefix));
             state.last_toolset = Some(json!(toolset));
         }
+        if transport == Some("claude_code") && state.thinking_floor != floor_before {
+            // Claude Code: a floor below which no exchange holds saved native content strips
+            // nothing, so it stays where it was (a journal's first request, for one).
+            let from = usize::try_from(floor_before).unwrap_or(0);
+            let to = usize::try_from(state.thinking_floor).unwrap_or(0).min(state.entries.len());
+            let holds = state.entries.get(from..to).into_iter().flatten().any(|entry| {
+                entry.get("m").and_then(Json::as_object).is_some_and(|m| m.contains_key("_native_reference"))
+            });
+            if !holds {
+                state.thinking_floor = floor_before;
+                thinking_strip = None;
+            }
+        }
         let floor_moved = state.thinking_floor != floor_before;
         // A changed tool set is saved even when nothing is appended.
-        let toolset_changed = transport == Some("anthropic_messages")
-            && toolset_before.as_ref().is_some_and(|before| before != &json!(toolset));
+        let toolset_changed =
+            floors && toolset_before.as_ref().is_some_and(|before| before != &json!(toolset));
         let prefix_changed = self.prefix_sha256.as_ref().is_some_and(|known| *known != prefix);
         let record = (!appended.is_empty()
             || reset.is_some()

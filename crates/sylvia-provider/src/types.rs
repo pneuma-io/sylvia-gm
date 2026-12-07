@@ -380,6 +380,9 @@ pub struct ModelInfo {
     pub speed_source: String,
     /// A runtime's live figures; `None` for configured and catalog models.
     pub live: Option<LiveContext>,
+    /// `classic` when the connection's model chose the Classic Game Master context (#117);
+    /// `None` for the route's default.
+    pub gm_context: Option<String>,
 }
 
 impl ModelInfo {
@@ -428,6 +431,7 @@ impl ModelInfo {
             speed_control: None,
             speed_source: unknown(),
             live: None,
+            gm_context: None,
         }
     }
 
@@ -569,6 +573,7 @@ impl PartialEq for ModelInfo {
             speed_control,
             speed_source,
             live: _,
+            gm_context,
         } = self;
         let _ = (
             configured_runtime_mismatch,
@@ -607,6 +612,7 @@ impl PartialEq for ModelInfo {
             && *speed_options == other.speed_options
             && *speed_control == other.speed_control
             && *speed_source == other.speed_source
+            && *gm_context == other.gm_context
     }
 }
 
@@ -649,6 +655,7 @@ impl std::fmt::Debug for ModelInfo {
             speed_control,
             speed_source,
             live: _,
+            gm_context,
         } = self;
         let _ = (
             configured_runtime_mismatch,
@@ -696,6 +703,7 @@ impl std::fmt::Debug for ModelInfo {
             .field("speed_options", speed_options)
             .field("speed_control", speed_control)
             .field("speed_source", speed_source)
+            .field("gm_context", gm_context)
             .finish()
     }
 }

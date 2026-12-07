@@ -748,35 +748,24 @@ pub(crate) async fn no_ruleset_plan_chat(
     campaign_id: &str,
     parent_session_id: &str,
 ) -> CodedResult<Option<(String, std::path::PathBuf)>> {
-    use sylvia_domain::session::SessionMessageKind;
-    // Newest first, so the first match is the latest launch.
-    let chats = ctx.store.call(|store| store.builder_chat_index()).await.map_err(store_error)?;
-    for chat in chats {
-        let session_id = chat.session().session_id().to_owned();
-        let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
-        let launched_here = context.messages.iter().any(|message| {
-            let content = message.content();
-            let request = content.get("launch_request");
-            message.kind() == SessionMessageKind::Evidence
-                && content.get("kind") == Some(&Json::from("builder_launch_context"))
-                && content.get("no_ruleset_plan") == Some(&Json::Bool(true))
-                && request.and_then(|request| request.get("campaign_id")) == Some(&Json::from(campaign_id))
-                && request.and_then(|request| request.get("parent_session_id"))
-                    == Some(&Json::from(parent_session_id))
-        });
-        if launched_here {
-            let workspace = ctx.storage_root.join("builder-chats").join(&session_id);
-            return Ok(Some((session_id, workspace)));
-        }
-    }
-    Ok(None)
+    // One store query on the launch evidence; no chat is read in full.
+    let (campaign, parent) = (campaign_id.to_owned(), parent_session_id.to_owned());
+    let found = ctx
+        .store
+        .call(move |store| store.latest_no_ruleset_plan_chat(&campaign, &parent))
+        .await
+        .map_err(store_error)?;
+    Ok(found.map(|session_id| {
+        let workspace = ctx.storage_root.join("builder-chats").join(&session_id);
+        (session_id, workspace)
+    }))
 }
 
 /// A No Ruleset Plan made in Builder: the chat, its validated Plan, its world file's ids and
 /// digest when it wrote one (#722), and its files as written.
-struct BuilderPlan {
+pub(super) struct BuilderPlan {
     session_id: String,
-    plan: sylvia_domain::campaign_plan::ValidatedCampaignPlan,
+    pub(super) plan: sylvia_domain::campaign_plan::ValidatedCampaignPlan,
     world: Option<(sylvia_domain::no_ruleset_world::WorldIds, String)>,
     files: Vec<(&'static str, Option<Vec<u8>>)>,
 }
@@ -844,7 +833,7 @@ fn read_builder_plan(session_id: String, workspace: &std::path::Path) -> CodedRe
 }
 
 /// The Plan the Interview's No Ruleset Plan chat wrote, read and validated now (#571).
-async fn made_no_ruleset_plan(
+pub(super) async fn made_no_ruleset_plan(
     ctx: &DispatchContext,
     campaign_id: &str,
     parent_session_id: &str,

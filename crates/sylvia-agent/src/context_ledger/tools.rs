@@ -201,6 +201,29 @@ pub fn deferred_definitions(fixed: &[JsonMap], core: &BTreeSet<String>, deferral
     declared
 }
 
+/// `FIXED_ROOM_PERCENT`: the share of a model's effective context window the whole catalog may
+/// take for a session to be sent it in full rather than through Sylvia's loader (#117).
+pub const FIXED_ROOM_PERCENT: i64 = 10;
+
+/// Whether a session that would use Sylvia's loader by default needs it (#117, differences row
+/// 74). The whole catalog (`fixed`) is sent instead when its definitions estimate under
+/// [`FIXED_ROOM_PERCENT`] of the effective `window`, or no larger than the loader's own declared
+/// surface (a small Ruleset's catalog can be both). An unknown window has no room to spare.
+/// `estimate` counts a value's tokens.
+pub fn loader_for_room(
+    fixed: &[JsonMap],
+    core: &BTreeSet<String>,
+    window: Option<i64>,
+    estimate: impl Fn(&Json) -> i64,
+) -> bool {
+    let measure = |tools: Vec<JsonMap>| estimate(&Json::Array(tools.into_iter().map(Json::Object).collect()));
+    let whole = measure(fixed.to_vec());
+    let loader = measure(deferred_definitions(fixed, core, LOADER_DEFERRAL));
+    let fits =
+        window.is_some_and(|window| whole.saturating_mul(100) < window.saturating_mul(FIXED_ROOM_PERCENT));
+    !fits && whole > loader
+}
+
 /// `is_tool_change(message)`: an in-conversation system message whose content changes the tool
 /// set.
 pub fn is_tool_change(message: &JsonMap) -> bool {

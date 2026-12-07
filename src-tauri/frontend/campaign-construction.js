@@ -213,7 +213,9 @@
       state.campaignPartyOptionsKey === campaignPartyRequestKey();
   }
   function selectedPlanRequiresPartyOptions() {
-    return Boolean(selectedCampaignPlan());
+    // A No Ruleset party comes from character cards, not a Ruleset's party options, even when the
+    // selected Plan is a saved No Ruleset Plan from the catalogue (#718).
+    return !isNoRuleset() && Boolean(selectedCampaignPlan());
   }
   function campaignPartySelectionProblem() {
     if (!selectedPlanRequiresPartyOptions()) return null;
@@ -568,9 +570,18 @@
       $('construction-setting').value,
     ).settings;
   }
-  function savedPlanCopyLabel(plan) {
-    return plan?.reusable && typeof plan.content_sha256 === 'string'
-      ? `Saved copy ${plan.content_sha256.slice(0, 12)}` : '';
+  /**
+   * A saved Plan's label beside its title: "Saved", or "Saved copy N" when other saved Plans in
+   * `plans` (the list it is shown in; the creation catalogue by default) share its title, numbered
+   * in the list's order. Players never see a content hash.
+   * @param {any} plan @param {any[]} [plans]
+   */
+  function savedPlanCopyLabel(plan, plans = state.campaignCreationCatalog || []) {
+    if (!plan?.reusable) return '';
+    const sameTitle = plans.filter((item) => item?.kind === 'campaign_plan' && item.reusable &&
+      item.title === plan.title);
+    const index = sameTitle.findIndex((item) => item.id === plan.id);
+    return sameTitle.length > 1 && index > 0 ? `Saved copy ${index + 1}` : 'Saved';
   }
   // Browsing filters never write an Interview answer; only the existing Continue action does.
   let campaignPlanBrowser = null;
@@ -613,7 +624,7 @@
     $('construction-template').innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
       compatiblePlans.map((item) =>
       `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}` +
-      `${item.reusable ? ` · ${escapeHtml(savedPlanCopyLabel(item) || 'Saved')}` : ''}</option>`
+      `${item.reusable ? ` · ${escapeHtml(savedPlanCopyLabel(item, compatiblePlans))}` : ''}</option>`
     ).join('') +
       '<option value="custom">Create a new Campaign Plan…</option>';
     if (compatiblePlans.some(item => item.id === previous)) {
@@ -701,7 +712,7 @@
     $('begin-construction-btn').hidden = state.constructionStep !== sections.length - 1;
     if (state.constructionStep === sections.length - 1) {
       $('construction-review').innerHTML = constructionReviewText();
-      $('save-reusable-plan-btn').hidden = !state.hasDerivedCampaignPlan;
+      $('save-reusable-plan-btn').hidden = !canSaveReusablePlan();
     }
     updateCampaignPartyActionAvailability();
     const focusable = sections[state.constructionStep].querySelector(
@@ -1083,7 +1094,6 @@
       });
       if (state.activeSessionId === parentSessionId) state.constructionRevision = result.construction_revision;
       if (result.status === 'independent') {
-        if (purpose === 'plan' && isNoRuleset()) rememberNoRulesetPlanChat(result.campaign_id);
         await refreshBuilderChats();
         if (state.activeSessionId === parentSessionId) {
           state.activeCreationSubflow = null;
@@ -1140,8 +1150,16 @@
       ), 'construction');
     }
   }
+  /**
+   * Whether this Interview made a Plan it can save for reuse: one a used subflow derived, or a No
+   * Ruleset Plan made in this Interview's Builder chat (#571, #718), which the owner reads there.
+   */
+  function canSaveReusablePlan() {
+    return state.hasDerivedCampaignPlan ||
+      (isNoRuleset() && state.constructionAnswers.plan?.value?.plan_mode === 'builder');
+  }
   async function saveReusableCampaignPlan() {
-    if (!state.hasDerivedCampaignPlan || !state.bridge?.save_reusable_campaign_plan ||
+    if (!canSaveReusablePlan() || !state.bridge?.save_reusable_campaign_plan ||
         !state.constructionDraftId || !state.activeSessionId) return;
     const suggested = `${$('construction-name').value.trim() || 'Campaign'} Plan`;
     // One dialog asks for the name and states what saving keeps and removes.
@@ -1444,36 +1462,18 @@
       (plan) => plan.ruleset == null && plan.campaign_setting == null
     );
   }
-  // A No Ruleset Draft's Plan is made in an independent Builder chat (#571); the Plan step then
-  // offers it. Which Drafts launched one is a per-device convenience; the owner checks the Plan.
-  const NO_RULESET_PLAN_CHATS_KEY = 'sylvia-gm-no-ruleset-plan-chats-v1';
-  /** @returns {Record<string, boolean>} */
-  function noRulesetPlanChats() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(NO_RULESET_PLAN_CHATS_KEY) || '{}');
-      return saved && typeof saved === 'object' ? saved : {};
-    } catch (_) { return {}; }
-  }
-  /** @param {string} campaignId */
-  function rememberNoRulesetPlanChat(campaignId) {
-    try {
-      localStorage.setItem(NO_RULESET_PLAN_CHATS_KEY,
-        JSON.stringify({ ...noRulesetPlanChats(), [campaignId]: true }));
-    } catch (_) { /* the owner still finds the chat; only the choice's visibility is lost */ }
-  }
   function renderNoRulesetPlanChoices() {
     const select = $('construction-template');
     const previous = select.value;
-    const made = state.constructionAnswers.plan?.value;
-    const hasMade = Boolean(made && (made.plan_mode === 'builder' || made.action === 'use_subflow_result')) ||
-      Boolean(state.constructionDraftId && noRulesetPlanChats()[state.constructionDraftId]);
     const saved = savedNoRulesetPlans();
+    // The Plan made in this Interview's independent Builder chat (#571). It is always offered: the
+    // owner finds the chat and checks its Plan when this is chosen, and says so if there is none.
     select.innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
-      (hasMade ? '<option value="builder-plan">The Campaign Plan made in Builder</option>' : '') +
+      '<option value="builder-plan">The Campaign Plan made in Builder</option>' +
       saved.map((plan) => `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.title)}` +
-        ` · ${escapeHtml(savedPlanCopyLabel(plan) || 'Saved')}</option>`).join('') +
-      '<option value="open-story">Open story (no prepared Plan)</option>' +
-      '<option value="custom">Create a new Campaign Plan…</option>';
+        ` · ${escapeHtml(savedPlanCopyLabel(plan, saved))}</option>`).join('') +
+      '<option value="open-story">Open story (no prepared Plan)</option>';
+    // "Create New Campaign Plan" is the button below the list, as in a Ruleset Interview.
     // Keep only a No Ruleset choice; the ruleset path's "Create a new" default must not carry over,
     // or Continue would open a Builder chat the player didn't choose.
     const kept = ['open-story', 'builder-plan', ...saved.map((plan) => plan.id)];

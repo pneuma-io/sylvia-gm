@@ -116,7 +116,7 @@
     open_provider_setup: ['presetId'],
     detect_local_providers: [],
     validate_provider_model: ['providerId', 'presetId?', 'baseUrl', 'credential', 'modelId', 'transport', 'headers?'],
-    save_provider_settings: ['providerId', 'presetId?', 'displayName?', 'baseUrl', 'credential', 'modelId', 'modelName', 'contextWindow?', 'declaredContextWindow?', 'declaredContextSource?', 'runtimeContextWindow?', 'runtimeContextSource?', 'configuredContextWindow?', 'contextObservedAt?', 'declaredContextObservedAt?', 'runtimeContextObservedAt?', 'configuredContextObservedAt?', 'maxOutputTokens?', 'declaredMaxOutputTokens?', 'builderOutputTokens?', 'transport', 'headers?', 'supportsStreaming?', 'supportsTools?'],
+    save_provider_settings: ['providerId', 'presetId?', 'displayName?', 'baseUrl', 'credential', 'modelId', 'modelName', 'contextWindow?', 'declaredContextWindow?', 'declaredContextSource?', 'runtimeContextWindow?', 'runtimeContextSource?', 'configuredContextWindow?', 'contextObservedAt?', 'declaredContextObservedAt?', 'runtimeContextObservedAt?', 'configuredContextObservedAt?', 'maxOutputTokens?', 'declaredMaxOutputTokens?', 'builderOutputTokens?', 'transport', 'headers?', 'supportsStreaming?', 'supportsTools?', 'gmContext?'],
     remove_provider_settings: ['providerId'],
     switch_session_model: ['sessionId', 'providerId', 'modelId', 'mode'],
     switch_session_reasoning: ['sessionId', 'effort?', 'mode'],
@@ -415,6 +415,7 @@
    * @property {unknown} [headers]
    * @property {boolean | null} [supports_streaming]
    * @property {boolean | null} [supports_tools]
+   * @property {string | null} [gm_context]
    */
 
   /**
@@ -1019,6 +1020,7 @@
         headers: command.headers,
         supportsStreaming: command.supports_streaming,
         supportsTools: command.supports_tools,
+        gmContext: command.gm_context,
       }),
       /**
        * @param {string} providerId
