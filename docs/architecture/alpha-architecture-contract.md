@@ -260,6 +260,16 @@ history. Acceptance durably supersedes the previous Retry opportunity, so stale 
 reopening cannot revive it. Optional Retry without new input retains the existing recovery path.
 UI admission follows that owner state rather than blocking solely because a retry basis exists.
 
+Stop Session ends the turn (#779). In the same transaction that completes the open TURN, it
+settles each stopped attempt on it that followed a committed action. That attempt is resolved by
+its own identity at the action's last event, so no Retry is offered for it. A continuation
+needs an open TURN for its mechanics, and the action belongs to the completed one. The
+committed actions stay; only the stopped narration continuation is dropped. After Resume, the
+next message starts the new TURN as ordinary input, and the GM settles any open window there. A
+stale Retry of the settled attempt is refused and changes nothing. Resume settles any such
+attempt an earlier version left on a completed TURN. A stopped attempt with no committed action
+still moves to the resumed TURN and is redirected there.
+
 ## 9. Event protocol, reasoning, and streams
 
 ### 9.1 Canonical chronology
