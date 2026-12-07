@@ -687,24 +687,49 @@ impl<'a> StreamRun<'a> {
         }
     }
 
-    /// A reply whose server reported a prompt as large as the model's whole window: a server that
-    /// shortens a prompt to fit (Ollama's context shift) cut its oldest part, the instructions and
-    /// tools, so the reply is not trusted and nothing it asked for runs (#229). The token
-    /// estimate learns the request was at least that large, so a Retry compacts and fits.
+    /// A reply to a prompt the server cut to fit: the reply is not trusted and nothing it asked
+    /// for runs (#229). The token estimate learns the request was at least the window, so a
+    /// Retry compacts and fits.
+    ///
+    /// Two signs, from what servers report:
+    /// - a prompt as large as the model's whole window;
+    /// - on a local server, a prompt far smaller than its text: more than
+    ///   [`MAX_BYTES_PER_TOKEN`](crate::token_estimate::MAX_BYTES_PER_TOKEN) request bytes per
+    ///   reported token, which no tokenizer gives.
+    ///
+    /// Measured on Ollama 0.31.2 at an 8,192-token window, it cuts before evaluating and never
+    /// reports the whole window. Its `/v1` has no field saying so, and its usage counts the whole
+    /// prompt, cached prefix included.
+    /// - When several messages are too long, it drops the oldest non-system ones until the rest
+    ///   fit. A 92,910-byte request was reported as 7,515 tokens (12.4 bytes per token).
+    /// - When one message is too long, it keeps the first 4 tokens and the tail, about half the
+    ///   window. An 80,569-byte request was reported as 4,098 tokens (19.7 bytes per token).
+    ///
+    /// Sylvia's own requests run at 4 to 5 bytes per token. A cut that drops only one small
+    /// message can't be seen here. Admission's estimate, a quarter above the most conservative
+    /// measured ratio, is what keeps requests under the window. Hosted services refuse an
+    /// oversized prompt instead of cutting it.
     fn filled_context(&self) -> Option<ProviderError> {
         let model = self.provider.model_info()?;
         let window = model.context_figures().context_window.filter(|&window| window > 0)?;
         let (usage, _) = self.state.usage().as_ref()?;
         let prompt = usage.prompt_tokens.to_json().as_i64()?;
-        if prompt < window {
+        let request = self.context.request_json.as_ref().map(|request| Json::Object(request.clone()));
+        let local = matches!(model.provider_mode.as_str(), "local" | "ollama");
+        let cut = local
+            && prompt > 0
+            && request.as_ref().is_some_and(|request| {
+                sylvia_base::json::dump_bytes(request, sylvia_base::json::Dump::CANONICAL).len() as f64
+                    / prompt as f64
+                    > crate::token_estimate::MAX_BYTES_PER_TOKEN
+            });
+        if prompt < window && !cut {
             return None;
         }
-        if let Some(request) = self.context.request_json.as_ref() {
-            crate::token_estimate::token_estimator(self.provider).hook().record_filled_window(
-                &Json::Object(request.clone()),
-                window,
-                model,
-            );
+        if let Some(request) = &request {
+            crate::token_estimate::token_estimator(self.provider)
+                .hook()
+                .record_filled_window(request, window, model);
         }
         Some(ProviderError::new(
             ErrorKind::TokenLimit,

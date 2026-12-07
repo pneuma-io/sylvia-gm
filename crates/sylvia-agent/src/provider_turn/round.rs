@@ -552,6 +552,7 @@ pub async fn stream_provider_round(
             Ok(()) => break,
             Err(super::TurnFailure::Provider(error))
                 if !more_room
+                    && adapter.reply_room_can_grow()
                     && error.is(sylvia_provider::error::ErrorKind::OutputLimit)
                     && state.locals.assistant_text.get()?.is_empty()
                     && state.locals.assemblies.get()?.is_empty()

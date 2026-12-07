@@ -373,8 +373,13 @@ pub fn configured_provider_models(
         });
         let context_window = capacity.effective_context_window;
         let mut selected_output = field(row, "max_output_tokens").cloned();
-        let output_limit_defaulted =
-            is_none(selected_output.as_ref()) && not_runtime_managed(row) && known_model.is_none();
+        // Sylvia's own default: no limit in the row, or the one Settings wrote for want of a
+        // configured or documented limit (`output_allowance_source: application_default`).
+        let application_default =
+            field(row, "output_allowance_source").and_then(Data::as_str) == Some("application_default");
+        let output_limit_defaulted = (is_none(selected_output.as_ref()) || application_default)
+            && not_runtime_managed(row)
+            && known_model.is_none();
         if is_none(selected_output.as_ref()) && not_runtime_managed(row) {
             selected_output = Some(match known_model {
                 Some(model) => model.max_output_tokens.map_or(Data::None, Data::Int),

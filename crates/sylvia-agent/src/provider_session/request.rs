@@ -904,6 +904,13 @@ impl ProviderSessionAdapter {
         })
     }
 
+    /// Whether a reply that spent its allowance thinking may be asked once for twice the room
+    /// ([`reply_room_can_grow`](sylvia_provider::catalog::reply_room_can_grow); admission allows
+    /// it on the same terms).
+    pub(crate) fn reply_room_can_grow(&self) -> bool {
+        self.provider.model_info().is_some_and(sylvia_provider::catalog::reply_room_can_grow)
+    }
+
     /// The round's provider request (`consume`'s `output_budget` and call arguments).
     fn round_request(
         &self,
