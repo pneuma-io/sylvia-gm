@@ -206,6 +206,19 @@ distance between two creatures but a shape at a point, so it stays a straight-li
 the area's origin. The package's own checks and the measuring tool use the same rule for each,
 so a measured fact still matches every check of it.
 
+**Inputs that stay rulings in 0.4.2 (part E2b3), and why.** Each still asks the GM; issue #747
+(milestone 0.5) measures them after a per-family survey.
+
+| Inputs | Why the GM still gives it |
+| --- | --- |
+| `origin_distance`, `origin_has_clear_path`, `caster_can_see_origin` | A shared input whose point is each spell's own origin input (`environment_origin`, `sunburst_origin`, ...). In combat each spell family measures its own origin and overrides the GM's value (Mass Cure Wounds: footprint distance, `srd_information_barriers`, `resolve_srd_illumination_point_sight`). Point sight aborts on a point with no lit zone, so measuring it needs a safe pre-check first. |
+| `summon_distance`, `summon_space_unoccupied`, `caster_can_see_summon_space`, `created_actor_distance`, `created_actor_clear_path`, `created_actor_space_unoccupied`, `created_actor_space_visible` | In no spell's argument contract; the summoning families check the space themselves when they place the creature. |
+| `created_actor_lighting`, `hound_lighting`, `illusion_lighting`, `information_lighting`, `mansion_lighting`, `phantom_steed_lighting`, `rope_trick_lighting` | Light at a point, which needs the same zone-lighting pre-check as point sight. |
+| `all_targets_in_area` | Membership of the spell's own area, whose shape and size depend on the spell, which the facts tool isn't given. |
+| `mage_hand_*`, `minor_same_plane` | Mage Hand and the minor-utility cantrips; Light's and Mending's contracts allow 15 origin inputs each, which part F narrows first. |
+| `cast_srd_reaction_spell`'s facts | Its caster isn't the active creature, so "a missing side is the active creature" would be wrong. A later step could measure from its named caster. |
+| `resolve_srd_sight`'s `distance`, `lighting`, `obstruction` | A query tool whose inputs are the GM's description of what is being looked at. |
+
 ## 5. No accept-then-fail
 
 ### 5.1 The completion dry run
@@ -381,6 +394,14 @@ the package record, which the engine never sees. It fails a package whose Rulese
    isn't an input of the same tool.
 3. an exit tool of a pending kind isn't a public tool.
 4. a model-visible input is a bare `{"type": "object"}` or an array of them.
+
+**`package_problems` is the gate for package tool schemas** (`crates/sylvia-app/src/action_guarantees.rs`,
+run at package admission and by `cargo xtask srd-lite record`). The domain's
+`validate_json_schema`, with its `x-sylvia-gm-fact` shape check, validates participant and
+state schemas only; package admission never runs it on tool input schemas. So a rule for a
+tool's facts or roles belongs in `package_problems`, and a test of it goes through
+`package_problems`, never only through the domain check. (Part E2b2's `filter` aggregate passed
+admission while the domain check still refused it; PR 3i aligned the two.)
 
 **Undeclared openers are caught at runtime, not statically.** The first plan was a static walk:
 a public tool whose call closure writes a declared pending collection must be a declared opener.
