@@ -170,7 +170,7 @@ GM didn't give is refused naming it.
 
 ### 4.3 The rules for each kind of scene
 
-| Fact | Mapped scene (combat or exploration) | Theatre of the mind |
+| Fact | During a fight, on its map | Outside a fight, or theatre of the mind |
 |---|---|---|
 | distance (and max over targets) | `resolve_srd_scene_relation_node`'s distance between the two saved bodies or points | GM gives it |
 | line of effect, clear path | saved geometry: a blocking object or wall between them | GM gives it |
@@ -188,6 +188,13 @@ GM didn't give is refused naming it.
 
 A scene with some bodies placed and some not is handled one fact at a time. A fact that
 involves an unplaced body is a theatre-of-the-mind fact.
+
+**Only during a fight (part E2b4).** The map is the fight's: `start_combat_encounter_entities`
+admits it and nothing keeps it current afterwards (`end_combat_encounter` leaves it saved). So the
+measuring tool measures only while `combat.encounter_active` is true. Outside a fight it answers
+"Outside a fight the map is not kept current; give it from the fiction", and the GM's value
+stands, as the package's own out-of-combat rules already ask ("current fictional facts, never
+... a cached map position"). The Combat map panel shows only during a fight too.
 
 **Measure each input exactly as the package's own check of it measures (part E2).** Some tools
 already check a GM's value against the map and refuse when it differs. For example, a created
