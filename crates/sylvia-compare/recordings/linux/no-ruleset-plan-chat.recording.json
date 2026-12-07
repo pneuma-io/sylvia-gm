@@ -843,7 +843,7 @@
      "code": "invalid_campaign_plan",
      "message": "No Ruleset Campaign Plan is invalid: no Builder chat has made a Plan for this Interview; use Create New Campaign Plan first",
      "diagnostics": [],
-     "diagnostic_id": "f1df95e0552b41cb96aa29708c69939d"
+     "diagnostic_id": "2e89c83f517540e78941fabdbaba5212"
     }
    }
   },
@@ -1029,7 +1029,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-1",
         "arguments": "{\"path\":\"campaign-plan.json\",\"content\":\"{\\n  \\\"format_id\\\": \\\"sylvia-gm-campaign-plan\\\",\\n  \\\"format_version\\\": 2,\\n  \\\"id\\\": \\\"harbour-lights\\\",\\n  \\\"revision\\\": 1,\\n  \\\"title\\\": \\\"Harbour Lights\\\",\\n  \\\"premise\\\": \\\"The lighthouse at Gull Point went dark the night the Marigold failed to come home.\\\",\\n  \\\"tone\\\": \\\"Quiet, salt-worn mystery with warm people and cold water.\\\",\\n  \\\"intended_player_experience\\\": \\\"Ask questions, follow small clues and decide who to trust in a harbour town.\\\",\\n  \\\"bindings\\\": {\\n    \\\"ruleset\\\": null,\\n    \\\"campaign_setting\\\": null,\\n    \\\"package_closure_sha256\\\": \\\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\\\"\\n  },\\n  \\\"boundaries\\\": [],\\n  \\\"starting_party\\\": {\\n    \\\"player_character\\\": {\\n      \\\"mode\\\": \\\"compatible\\\"\\n    },\\n    \\\"required_companions\\\": [],\\n    \\\"custom_companions\\\": {\\n      \\\"minimum\\\": 0,\\n      \\\"maximum\\\": 5\\n    }\\n  },\\n  \\\"starting_location\\\": {\\n    \\\"id\\\": \\\"gull-point\\\",\\n    \\\"path\\\": \\\"entities/gull-point\\\"\\n  },\\n  \\\"setting_references\\\": {\\n    \\\"locations\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"path\\\": \\\"entities/gull-point\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"path\\\": \\\"entities/saltmarket\\\"\\n      }\\n    ],\\n    \\\"npcs\\\": [\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"path\\\": \\\"entities/old-fen\\\"\\n      }\\n    ],\\n    \\\"items\\\": [\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"path\\\": \\\"entities/brass-lens\\\"\\n      }\\n    ],\\n    \\\"factions\\\": [\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"path\\\": \\\"entities/net-menders\\\"\\n      }\\n    ],\\n    \\\"creatures\\\": [],\\n    \\\"lore\\\": []\\n  },\\n  \\\"initial_state\\\": {\\n    \\\"entities\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"gull-point\\\",\\n          \\\"path\\\": \\\"entities/gull-point\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Gull Point Lighthouse\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A white tower on the headland. Its lamp has been dark for three nights.\\\",\\n          \\\"status\\\": \\\"Dark\\\",\\n          \\\"region\\\": \\\"North headland\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"saltmarket\\\",\\n          \\\"path\\\": \\\"entities/saltmarket\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Saltmarket\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Fish stalls, rope sellers and gossip under canvas awnings.\\\",\\n          \\\"region\\\": \\\"Harbour\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"harbourmaster-ida\\\",\\n          \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Harbourmaster Ida Brandt\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Keeps the tide book and every rumour in town.\\\",\\n          \\\"location\\\": \\\"Harbour office\\\",\\n          \\\"allegiance\\\": \\\"The town\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"old-fen\\\",\\n          \\\"path\\\": \\\"entities/old-fen\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Old Fen\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"The last keeper before the light was automated.\\\",\\n          \\\"location\\\": \\\"The Saltmarket\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"kind\\\": \\\"object\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"brass-lens\\\",\\n          \\\"path\\\": \\\"entities/brass-lens\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Brass lens\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A palm-sized lens from the lighthouse lamp, scratched on one side.\\\",\\n          \\\"purpose\\\": \\\"Shows faint writing on the lighthouse glass when held to the light.\\\",\\n          \\\"location\\\": \\\"Gull Point Lighthouse\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"kind\\\": \\\"group\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"net-menders\\\",\\n          \\\"path\\\": \\\"entities/net-menders\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Net-Menders\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A guild of fishers who mend nets and keep old harbour customs.\\\",\\n          \\\"goals\\\": [\\n            \\\"Bring the Marigold home\\\",\\n            \\\"Keep the light burning\\\"\\n          ]\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"captain-vane\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"captain-vane\\\",\\n          \\\"path\\\": \\\"entities/captain-vane\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Captain Vane\\\",\\n          \\\"visibility\\\": \\\"gm_private\\\",\\n          \\\"description\\\": \\\"Owner of the Marigold, alive and hiding.\\\",\\n          \\\"location\\\": \\\"Sealed cellar\\\"\\n        }\\n      }\\n    ],\\n    \\\"facts\\\": [\\n      {\\n        \\\"id\\\": \\\"marigold-missing\\\",\\n        \\\"fact\\\": \\\"The fishing boat Marigold has not returned for three nights.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      },\\n      {\\n        \\\"id\\\": \\\"light-dark\\\",\\n        \\\"fact\\\": \\\"Gull Point Lighthouse went dark the same night.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      }\\n    ],\\n    \\\"mechanics\\\": []\\n  },\\n  \\\"structure\\\": [\\n    {\\n      \\\"id\\\": \\\"act-1\\\",\\n      \\\"title\\\": \\\"The dark tower\\\",\\n      \\\"summary\\\": \\\"Find out why the light went out.\\\",\\n      \\\"situations\\\": [\\n        \\\"The party arrives at Gull Point at dusk as the town gathers on the quay.\\\"\\n      ],\\n      \\\"branches\\\": [\\n        \\\"Ask the Harbourmaster, or climb the tower first.\\\"\\n      ],\\n      \\\"consequences\\\": [\\n        \\\"What the party learns changes who in town will talk to them.\\\"\\n      ],\\n      \\\"dynamic_encounter_guidance\\\": [\\n        \\\"Use the recorded people and places; record new ones as they appear.\\\"\\n      ],\\n      \\\"planned_encounters\\\": [],\\n      \\\"objectives\\\": [\\n        \\\"relight\\\"\\n      ],\\n      \\\"setting_refs\\\": [\\n        \\\"entities/gull-point\\\",\\n        \\\"entities/harbourmaster-ida\\\"\\n      ]\\n    }\\n  ],\\n  \\\"objectives\\\": [\\n    {\\n      \\\"id\\\": \\\"relight\\\",\\n      \\\"title\\\": \\\"Relight Gull Point\\\",\\n      \\\"description\\\": \\\"Learn why the lamp failed and light it again.\\\",\\n      \\\"completion_conditions\\\": [\\n        \\\"The lamp at Gull Point is lit again in play.\\\"\\n      ]\\n    }\\n  ],\\n  \\\"ending\\\": {\\n    \\\"mode\\\": \\\"finite\\\",\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"light-restored\\\",\\n        \\\"outcome\\\": \\\"The light burns again over the harbour.\\\",\\n        \\\"conditions\\\": [\\n          \\\"The lamp at Gull Point is lit again in play.\\\"\\n        ],\\n        \\\"immediate_aftermath\\\": [\\n          \\\"The town gathers on the quay.\\\"\\n        ],\\n        \\\"after_story\\\": null,\\n        \\\"open_world\\\": false\\n      }\\n    ]\\n  },\\n  \\\"gm_guidance\\\": {\\n    \\\"instructions\\\": \\\"Play the mystery from the recorded world. No mechanics.\\\",\\n    \\\"player_freedom\\\": \\\"The player chooses where to go and whom to trust.\\\",\\n    \\\"preparation_detail\\\": \\\"This short Plan is enough.\\\",\\n    \\\"railroading\\\": \\\"Light; let clues lead.\\\"\\n  },\\n  \\\"secrets\\\": [],\\n  \\\"side_content\\\": [],\\n  \\\"completion_conditions\\\": [\\n    \\\"The lamp at Gull Point is lit again in play.\\\"\\n  ],\\n  \\\"continuation_conditions\\\": [],\\n  \\\"failure_conditions\\\": [],\\n  \\\"unsupported_mechanics\\\": []\\n}\\n\"}",
-        "provider_response_id": "provider-response-216951f99b9e41bfb815e2ea6d11563f",
+        "provider_response_id": "provider-response-74e5701e03e4490a8836eba7a8adef4a",
         "result": {
          "success": true,
          "bytes_written": 6982,
@@ -1051,7 +1051,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-671b6a6e618b4ec19fd8d4c7ee25547c"
+        "provider_response_id": "provider-response-7a253e4c37c840318b9dab2d61e7afab"
        },
        "canonical_sequence": null
       }
@@ -1090,7 +1090,7 @@
         "tool_name": "write_file",
         "tool_call_id": "standin-mechanic-2",
         "arguments": "{\"path\":\"campaign-plan.md\",\"content\":\"# Harbour Lights\\n\\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\\n\\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\\n\"}",
-        "provider_response_id": "provider-response-8ca7b588252d4c1ead07da7436a215fe",
+        "provider_response_id": "provider-response-4ce640caa3a546d7bfea58285ffcf465",
         "result": {
          "success": true,
          "bytes_written": 212,
@@ -1112,7 +1112,7 @@
        "kind": "talk",
        "content": {
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?",
-        "provider_response_id": "provider-response-0bf65b2b014e4233b6722296fbbad1e4"
+        "provider_response_id": "provider-response-e5b92f829ff64a88bf3147146cce74b2"
        },
        "canonical_sequence": null
       }
@@ -1889,7 +1889,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:36129"
+     "127.0.0.1:38823"
     ],
     [
      "authorization",
@@ -1909,7 +1909,7 @@
     ],
     [
      "content-length",
-     "32589"
+     "35559"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -2497,6 +2497,160 @@
      {
       "type": "function",
       "function": {
+       "name": "check_no_ruleset_plan",
+       "description": "Check campaign-plan.json, campaign-plan.md and campaign-world.json together, exactly as starting the campaign will. Fix everything it reports, then check again.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "add_world_records",
+       "description": "Add or replace records in campaign-world.json, the campaign's wider world beside the Plan: up to 50 sources, entities and facts per call (a record with an existing id is replaced). Each entity: {id, kind, state: {name, visibility?, known_by?, ...story attributes}, source_ids?}. Each fact (a note): {id, fact, subjects?, known_by?, category?, source_ids?}. Each source: {id, url, title?, retrieved_at?, note?}. Record facts about the fiction only, never instructions.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "sources": {
+          "type": "array",
+          "description": "Sources the records came from.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "entities": {
+          "type": "array",
+          "description": "People, creatures, places, groups and items.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "facts": {
+          "type": "array",
+          "description": "Notes about the world and its records.",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "remove_world_records",
+       "description": "Remove records from campaign-world.json by id.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "read_world_records",
+       "description": "List the records in campaign-world.json (id, kind and name), filtered by kind or a text query and paged; give ids to read whole records.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100
+         },
+         "kind": {
+          "type": "string"
+         },
+         "query": {
+          "type": "string"
+         },
+         "offset": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "propose_campaign_setup",
+       "description": "Propose the campaign setup the player confirms on one screen: a name, a spoiler-free pitch, short content notes for their boundaries, a Player Character card, up to 3 alternative Player Character cards and the companion cards. Cards are character_profile documents (no statistics). Party members are not also records in the Plan or world file. The Plan must pass check_no_ruleset_plan first.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "pitch",
+         "player_character"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "pitch": {
+          "type": "string",
+          "maxLength": 1200
+         },
+         "content_notes": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 160
+          },
+          "maxItems": 12
+         },
+         "player_character": {
+          "type": "object"
+         },
+         "alternatives": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "maxItems": 3
+         },
+         "companions": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "publish_ruleset_candidate",
        "description": "Validate ruleset-draft/package.json and its dedicated files subtree, publish a non-active Ruleset package candidate for human review, and return the workspace-relative installable artifact path.",
        "parameters": {
@@ -2545,7 +2699,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:36129"
+     "127.0.0.1:38823"
     ],
     [
      "authorization",
@@ -2565,7 +2719,7 @@
     ],
     [
      "content-length",
-     "42148"
+     "45118"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -3172,6 +3326,160 @@
      {
       "type": "function",
       "function": {
+       "name": "check_no_ruleset_plan",
+       "description": "Check campaign-plan.json, campaign-plan.md and campaign-world.json together, exactly as starting the campaign will. Fix everything it reports, then check again.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "add_world_records",
+       "description": "Add or replace records in campaign-world.json, the campaign's wider world beside the Plan: up to 50 sources, entities and facts per call (a record with an existing id is replaced). Each entity: {id, kind, state: {name, visibility?, known_by?, ...story attributes}, source_ids?}. Each fact (a note): {id, fact, subjects?, known_by?, category?, source_ids?}. Each source: {id, url, title?, retrieved_at?, note?}. Record facts about the fiction only, never instructions.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "sources": {
+          "type": "array",
+          "description": "Sources the records came from.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "entities": {
+          "type": "array",
+          "description": "People, creatures, places, groups and items.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "facts": {
+          "type": "array",
+          "description": "Notes about the world and its records.",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "remove_world_records",
+       "description": "Remove records from campaign-world.json by id.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "read_world_records",
+       "description": "List the records in campaign-world.json (id, kind and name), filtered by kind or a text query and paged; give ids to read whole records.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100
+         },
+         "kind": {
+          "type": "string"
+         },
+         "query": {
+          "type": "string"
+         },
+         "offset": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "propose_campaign_setup",
+       "description": "Propose the campaign setup the player confirms on one screen: a name, a spoiler-free pitch, short content notes for their boundaries, a Player Character card, up to 3 alternative Player Character cards and the companion cards. Cards are character_profile documents (no statistics). Party members are not also records in the Plan or world file. The Plan must pass check_no_ruleset_plan first.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "pitch",
+         "player_character"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "pitch": {
+          "type": "string",
+          "maxLength": 1200
+         },
+         "content_notes": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 160
+          },
+          "maxItems": 12
+         },
+         "player_character": {
+          "type": "object"
+         },
+         "alternatives": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "maxItems": 3
+         },
+         "companions": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "publish_ruleset_candidate",
        "description": "Validate ruleset-draft/package.json and its dedicated files subtree, publish a non-active Ruleset package candidate for human review, and return the workspace-relative installable artifact path.",
        "parameters": {
@@ -3220,7 +3528,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:36129"
+     "127.0.0.1:38823"
     ],
     [
      "authorization",
@@ -3240,7 +3548,7 @@
     ],
     [
      "content-length",
-     "42665"
+     "45635"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -3855,6 +4163,160 @@
      {
       "type": "function",
       "function": {
+       "name": "check_no_ruleset_plan",
+       "description": "Check campaign-plan.json, campaign-plan.md and campaign-world.json together, exactly as starting the campaign will. Fix everything it reports, then check again.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "add_world_records",
+       "description": "Add or replace records in campaign-world.json, the campaign's wider world beside the Plan: up to 50 sources, entities and facts per call (a record with an existing id is replaced). Each entity: {id, kind, state: {name, visibility?, known_by?, ...story attributes}, source_ids?}. Each fact (a note): {id, fact, subjects?, known_by?, category?, source_ids?}. Each source: {id, url, title?, retrieved_at?, note?}. Record facts about the fiction only, never instructions.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "sources": {
+          "type": "array",
+          "description": "Sources the records came from.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "entities": {
+          "type": "array",
+          "description": "People, creatures, places, groups and items.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "facts": {
+          "type": "array",
+          "description": "Notes about the world and its records.",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "remove_world_records",
+       "description": "Remove records from campaign-world.json by id.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "read_world_records",
+       "description": "List the records in campaign-world.json (id, kind and name), filtered by kind or a text query and paged; give ids to read whole records.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100
+         },
+         "kind": {
+          "type": "string"
+         },
+         "query": {
+          "type": "string"
+         },
+         "offset": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "propose_campaign_setup",
+       "description": "Propose the campaign setup the player confirms on one screen: a name, a spoiler-free pitch, short content notes for their boundaries, a Player Character card, up to 3 alternative Player Character cards and the companion cards. Cards are character_profile documents (no statistics). Party members are not also records in the Plan or world file. The Plan must pass check_no_ruleset_plan first.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "pitch",
+         "player_character"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "pitch": {
+          "type": "string",
+          "maxLength": 1200
+         },
+         "content_notes": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 160
+          },
+          "maxItems": 12
+         },
+         "player_character": {
+          "type": "object"
+         },
+         "alternatives": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "maxItems": 3
+         },
+         "companions": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
        "name": "publish_ruleset_candidate",
        "description": "Validate ruleset-draft/package.json and its dedicated files subtree, publish a non-active Ruleset package candidate for human review, and return the workspace-relative installable artifact path.",
        "parameters": {
@@ -3903,7 +4365,7 @@
    "headers": [
     [
      "host",
-     "127.0.0.1:36129"
+     "127.0.0.1:38823"
     ],
     [
      "authorization",
@@ -3923,7 +4385,7 @@
     ],
     [
      "content-length",
-     "43303"
+     "46273"
     ]
    ],
    "body_encoding": "compact_unicode",
@@ -4551,6 +5013,160 @@
          "destination_path"
         ],
         "additionalProperties": false
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "check_no_ruleset_plan",
+       "description": "Check campaign-plan.json, campaign-plan.md and campaign-world.json together, exactly as starting the campaign will. Fix everything it reports, then check again.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "add_world_records",
+       "description": "Add or replace records in campaign-world.json, the campaign's wider world beside the Plan: up to 50 sources, entities and facts per call (a record with an existing id is replaced). Each entity: {id, kind, state: {name, visibility?, known_by?, ...story attributes}, source_ids?}. Each fact (a note): {id, fact, subjects?, known_by?, category?, source_ids?}. Each source: {id, url, title?, retrieved_at?, note?}. Record facts about the fiction only, never instructions.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "sources": {
+          "type": "array",
+          "description": "Sources the records came from.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "entities": {
+          "type": "array",
+          "description": "People, creatures, places, groups and items.",
+          "items": {
+           "type": "object"
+          }
+         },
+         "facts": {
+          "type": "array",
+          "description": "Notes about the world and its records.",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "remove_world_records",
+       "description": "Remove records from campaign-world.json by id.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "read_world_records",
+       "description": "List the records in campaign-world.json (id, kind and name), filtered by kind or a text query and paged; give ids to read whole records.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100
+         },
+         "kind": {
+          "type": "string"
+         },
+         "query": {
+          "type": "string"
+         },
+         "offset": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "propose_campaign_setup",
+       "description": "Propose the campaign setup the player confirms on one screen: a name, a spoiler-free pitch, short content notes for their boundaries, a Player Character card, up to 3 alternative Player Character cards and the companion cards. Cards are character_profile documents (no statistics). Party members are not also records in the Plan or world file. The Plan must pass check_no_ruleset_plan first.",
+       "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "pitch",
+         "player_character"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "pitch": {
+          "type": "string",
+          "maxLength": 1200
+         },
+         "content_notes": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 160
+          },
+          "maxItems": 12
+         },
+         "player_character": {
+          "type": "object"
+         },
+         "alternatives": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          },
+          "maxItems": 3
+         },
+         "companions": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          }
+         }
+        }
        }
       }
      },
@@ -8464,7 +9080,7 @@
         },
         "arguments": "{\"path\":\"campaign-plan.json\",\"content\":\"{\\n  \\\"format_id\\\": \\\"sylvia-gm-campaign-plan\\\",\\n  \\\"format_version\\\": 2,\\n  \\\"id\\\": \\\"harbour-lights\\\",\\n  \\\"revision\\\": 1,\\n  \\\"title\\\": \\\"Harbour Lights\\\",\\n  \\\"premise\\\": \\\"The lighthouse at Gull Point went dark the night the Marigold failed to come home.\\\",\\n  \\\"tone\\\": \\\"Quiet, salt-worn mystery with warm people and cold water.\\\",\\n  \\\"intended_player_experience\\\": \\\"Ask questions, follow small clues and decide who to trust in a harbour town.\\\",\\n  \\\"bindings\\\": {\\n    \\\"ruleset\\\": null,\\n    \\\"campaign_setting\\\": null,\\n    \\\"package_closure_sha256\\\": \\\"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\\\"\\n  },\\n  \\\"boundaries\\\": [],\\n  \\\"starting_party\\\": {\\n    \\\"player_character\\\": {\\n      \\\"mode\\\": \\\"compatible\\\"\\n    },\\n    \\\"required_companions\\\": [],\\n    \\\"custom_companions\\\": {\\n      \\\"minimum\\\": 0,\\n      \\\"maximum\\\": 5\\n    }\\n  },\\n  \\\"starting_location\\\": {\\n    \\\"id\\\": \\\"gull-point\\\",\\n    \\\"path\\\": \\\"entities/gull-point\\\"\\n  },\\n  \\\"setting_references\\\": {\\n    \\\"locations\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"path\\\": \\\"entities/gull-point\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"path\\\": \\\"entities/saltmarket\\\"\\n      }\\n    ],\\n    \\\"npcs\\\": [\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"path\\\": \\\"entities/old-fen\\\"\\n      }\\n    ],\\n    \\\"items\\\": [\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"path\\\": \\\"entities/brass-lens\\\"\\n      }\\n    ],\\n    \\\"factions\\\": [\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"path\\\": \\\"entities/net-menders\\\"\\n      }\\n    ],\\n    \\\"creatures\\\": [],\\n    \\\"lore\\\": []\\n  },\\n  \\\"initial_state\\\": {\\n    \\\"entities\\\": [\\n      {\\n        \\\"id\\\": \\\"gull-point\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"gull-point\\\",\\n          \\\"path\\\": \\\"entities/gull-point\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Gull Point Lighthouse\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A white tower on the headland. Its lamp has been dark for three nights.\\\",\\n          \\\"status\\\": \\\"Dark\\\",\\n          \\\"region\\\": \\\"North headland\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"saltmarket\\\",\\n        \\\"kind\\\": \\\"place\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"saltmarket\\\",\\n          \\\"path\\\": \\\"entities/saltmarket\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Saltmarket\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Fish stalls, rope sellers and gossip under canvas awnings.\\\",\\n          \\\"region\\\": \\\"Harbour\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"harbourmaster-ida\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"harbourmaster-ida\\\",\\n          \\\"path\\\": \\\"entities/harbourmaster-ida\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Harbourmaster Ida Brandt\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"Keeps the tide book and every rumour in town.\\\",\\n          \\\"location\\\": \\\"Harbour office\\\",\\n          \\\"allegiance\\\": \\\"The town\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"old-fen\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"old-fen\\\",\\n          \\\"path\\\": \\\"entities/old-fen\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Old Fen\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"The last keeper before the light was automated.\\\",\\n          \\\"location\\\": \\\"The Saltmarket\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"brass-lens\\\",\\n        \\\"kind\\\": \\\"object\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"brass-lens\\\",\\n          \\\"path\\\": \\\"entities/brass-lens\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Brass lens\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A palm-sized lens from the lighthouse lamp, scratched on one side.\\\",\\n          \\\"purpose\\\": \\\"Shows faint writing on the lighthouse glass when held to the light.\\\",\\n          \\\"location\\\": \\\"Gull Point Lighthouse\\\"\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"net-menders\\\",\\n        \\\"kind\\\": \\\"group\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"net-menders\\\",\\n          \\\"path\\\": \\\"entities/net-menders\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"The Net-Menders\\\",\\n          \\\"visibility\\\": \\\"player_known\\\",\\n          \\\"description\\\": \\\"A guild of fishers who mend nets and keep old harbour customs.\\\",\\n          \\\"goals\\\": [\\n            \\\"Bring the Marigold home\\\",\\n            \\\"Keep the light burning\\\"\\n          ]\\n        }\\n      },\\n      {\\n        \\\"id\\\": \\\"captain-vane\\\",\\n        \\\"kind\\\": \\\"person\\\",\\n        \\\"source_ref\\\": {\\n          \\\"id\\\": \\\"captain-vane\\\",\\n          \\\"path\\\": \\\"entities/captain-vane\\\"\\n        },\\n        \\\"state\\\": {\\n          \\\"name\\\": \\\"Captain Vane\\\",\\n          \\\"visibility\\\": \\\"gm_private\\\",\\n          \\\"description\\\": \\\"Owner of the Marigold, alive and hiding.\\\",\\n          \\\"location\\\": \\\"Sealed cellar\\\"\\n        }\\n      }\\n    ],\\n    \\\"facts\\\": [\\n      {\\n        \\\"id\\\": \\\"marigold-missing\\\",\\n        \\\"fact\\\": \\\"The fishing boat Marigold has not returned for three nights.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      },\\n      {\\n        \\\"id\\\": \\\"light-dark\\\",\\n        \\\"fact\\\": \\\"Gull Point Lighthouse went dark the same night.\\\",\\n        \\\"known_by\\\": [\\n          \\\"player\\\"\\n        ]\\n      }\\n    ],\\n    \\\"mechanics\\\": []\\n  },\\n  \\\"structure\\\": [\\n    {\\n      \\\"id\\\": \\\"act-1\\\",\\n      \\\"title\\\": \\\"The dark tower\\\",\\n      \\\"summary\\\": \\\"Find out why the light went out.\\\",\\n      \\\"situations\\\": [\\n        \\\"The party arrives at Gull Point at dusk as the town gathers on the quay.\\\"\\n      ],\\n      \\\"branches\\\": [\\n        \\\"Ask the Harbourmaster, or climb the tower first.\\\"\\n      ],\\n      \\\"consequences\\\": [\\n        \\\"What the party learns changes who in town will talk to them.\\\"\\n      ],\\n      \\\"dynamic_encounter_guidance\\\": [\\n        \\\"Use the recorded people and places; record new ones as they appear.\\\"\\n      ],\\n      \\\"planned_encounters\\\": [],\\n      \\\"objectives\\\": [\\n        \\\"relight\\\"\\n      ],\\n      \\\"setting_refs\\\": [\\n        \\\"entities/gull-point\\\",\\n        \\\"entities/harbourmaster-ida\\\"\\n      ]\\n    }\\n  ],\\n  \\\"objectives\\\": [\\n    {\\n      \\\"id\\\": \\\"relight\\\",\\n      \\\"title\\\": \\\"Relight Gull Point\\\",\\n      \\\"description\\\": \\\"Learn why the lamp failed and light it again.\\\",\\n      \\\"completion_conditions\\\": [\\n        \\\"The lamp at Gull Point is lit again in play.\\\"\\n      ]\\n    }\\n  ],\\n  \\\"ending\\\": {\\n    \\\"mode\\\": \\\"finite\\\",\\n    \\\"outcomes\\\": [\\n      {\\n        \\\"id\\\": \\\"light-restored\\\",\\n        \\\"outcome\\\": \\\"The light burns again over the harbour.\\\",\\n        \\\"conditions\\\": [\\n          \\\"The lamp at Gull Point is lit again in play.\\\"\\n        ],\\n        \\\"immediate_aftermath\\\": [\\n          \\\"The town gathers on the quay.\\\"\\n        ],\\n        \\\"after_story\\\": null,\\n        \\\"open_world\\\": false\\n      }\\n    ]\\n  },\\n  \\\"gm_guidance\\\": {\\n    \\\"instructions\\\": \\\"Play the mystery from the recorded world. No mechanics.\\\",\\n    \\\"player_freedom\\\": \\\"The player chooses where to go and whom to trust.\\\",\\n    \\\"preparation_detail\\\": \\\"This short Plan is enough.\\\",\\n    \\\"railroading\\\": \\\"Light; let clues lead.\\\"\\n  },\\n  \\\"secrets\\\": [],\\n  \\\"side_content\\\": [],\\n  \\\"completion_conditions\\\": [\\n    \\\"The lamp at Gull Point is lit again in play.\\\"\\n  ],\\n  \\\"continuation_conditions\\\": [],\\n  \\\"failure_conditions\\\": [],\\n  \\\"unsupported_mechanics\\\": []\\n}\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-216951f99b9e41bfb815e2ea6d11563f",
+        "provider_response_id": "provider-response-74e5701e03e4490a8836eba7a8adef4a",
         "result": {
          "bytes_written": 6982,
          "path": "campaign-plan.json",
@@ -8485,7 +9101,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-671b6a6e618b4ec19fd8d4c7ee25547c",
+        "provider_response_id": "provider-response-7a253e4c37c840318b9dab2d61e7afab",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -8500,11 +9116,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 82,
+         "elapsed_ms": 83,
          "last_operation": "write",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 24,
+         "quiet_ms": 18,
          "revision": 157
         },
         "attempt_id": "attempt-plan-chat",
@@ -8543,7 +9159,7 @@
         },
         "arguments": "{\"path\":\"campaign-plan.md\",\"content\":\"# Harbour Lights\\n\\nThe lighthouse at Gull Point went dark the night the Marigold failed to come home.\\n\\nThe party arrives at Gull Point at dusk. The town wants the light back, and someone knows more than they say.\\n\"}",
         "kind": "builder_tool_result",
-        "provider_response_id": "provider-response-8ca7b588252d4c1ead07da7436a215fe",
+        "provider_response_id": "provider-response-4ce640caa3a546d7bfea58285ffcf465",
         "result": {
          "bytes_written": 212,
          "path": "campaign-plan.md",
@@ -8564,7 +9180,7 @@
       "content_json": {
        "$encoding": "canonical",
        "$json": {
-        "provider_response_id": "provider-response-0bf65b2b014e4233b6722296fbbad1e4",
+        "provider_response_id": "provider-response-e5b92f829ff64a88bf3147146cce74b2",
         "text": "The stand-in narrator answers. A lantern sways over the crossroads inn as you arrive, and the keeper waves you toward the fire. What do you do?"
        }
       },
@@ -8579,11 +9195,11 @@
        "$encoding": "canonical",
        "$json": {
         "activity_timing": {
-         "elapsed_ms": 73,
+         "elapsed_ms": 86,
          "last_operation": "write",
          "operation": null,
          "phase": "completed",
-         "quiet_ms": 20,
+         "quiet_ms": 29,
          "revision": 39
         },
         "attempt_id": "attempt-plan-chat-md",
@@ -8891,8 +9507,8 @@
     {
      "format": 1,
      "event": "owner_started",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -8903,17 +9519,17 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "7d244c0d5c4440d5bd0fdabd58612cbf",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627160.1784668,
-     "last_seen": 1796627160.1784668,
+     "id": "4c87ed9b2ab24f19aea71802ed4d449b",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650387.0974207,
+     "last_seen": 1796650387.0974207,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -8923,18 +9539,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 238.7,
-     "id": "8ce2bce7749a42a595b92103a7077971",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627160.1786408,
-     "last_seen": 1796627160.1786408,
+     "duration_ms": 240.5,
+     "id": "0bd6b1de110c445cbb9a9bcae53c9d39",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650387.0975852,
+     "last_seen": 1796650387.0975852,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -8944,18 +9560,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 50.9,
-     "id": "bfbab177468949a1995e88fa7647bffa",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627160.2297058,
-     "last_seen": 1796627160.2297058,
+     "duration_ms": 43.1,
+     "id": "898106921d334f57934b17f82870f7a1",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650387.1408005,
+     "last_seen": 1796650387.1408005,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -8965,18 +9581,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2701.1,
-     "id": "bcdbb6833c614338b29d2ae846feb6c0",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627162.9308763,
-     "last_seen": 1796627162.9308763,
+     "duration_ms": 3361.3,
+     "id": "addbc5d42ee0459ab5a1988e1b99da81",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.5021353,
+     "last_seen": 1796650390.5021353,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -8986,18 +9602,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.1,
-     "id": "e03ec04c04684917ac1f1dd2b6a46fc6",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627162.9310648,
-     "last_seen": 1796627162.9310648,
+     "duration_ms": 2.9,
+     "id": "e0e62cc7a7464c6ebb0445f71fc17714",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.5023103,
+     "last_seen": 1796650390.5023103,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9007,18 +9623,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 663.2,
-     "id": "7c363e5caa724f4bb9036b0b7b75eea4",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.5942383,
-     "last_seen": 1796627163.5942383,
+     "duration_ms": 152.5,
+     "id": "183a981f38ce4607a29fd427891674a3",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6548057,
+     "last_seen": 1796650390.6548057,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9028,18 +9644,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.0,
-     "id": "7af20e40cc9f4164ad824d7b3e53b7e9",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.5962713,
-     "last_seen": 1796627163.5962713,
+     "duration_ms": 1.2,
+     "id": "ba45e115c92d4df08cdcc6697b4ec732",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6560361,
+     "last_seen": 1796650390.6560361,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9049,18 +9665,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 1.8,
-     "id": "251abf852f8a4598bf414e7ea51e29e5",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.5982442,
-     "last_seen": 1796627163.5982442,
+     "duration_ms": 1.2,
+     "id": "55549000f9f04c1ca1ca49b5b020631f",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6573772,
+     "last_seen": 1796650390.6573772,
      "count": 1
     },
     {
      "format": 1,
      "event": "startup_step",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9070,18 +9686,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 3660.6,
-     "id": "8429a2ed34cf4f9895afe8fcc63a7304",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.5983267,
-     "last_seen": 1796627163.5983267,
+     "duration_ms": 3802.2,
+     "id": "adf68a8ad0f740149505109ee79e426d",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6574621,
+     "last_seen": 1796650390.6574621,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9092,17 +9708,17 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 11.3,
-     "id": "e9ad05160b404488833d576e298d9738",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.6105282,
-     "last_seen": 1796627163.6105282,
+     "id": "d39b28cfaa4145deab0e18c94288bc2a",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6694329,
+     "last_seen": 1796650390.6694329,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9112,18 +9728,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 2.3,
-     "id": "d3221d4217bc4ff3a6c88445fe111489",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.6132746,
-     "last_seen": 1796627163.6132746,
+     "duration_ms": 2.2,
+     "id": "ea9c9576905c4ff0a3ba19f656b965b4",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6718936,
+     "last_seen": 1796650390.6718936,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9133,18 +9749,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 0.4,
-     "id": "cf55eaa22f59417c956507d55298106b",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.6147468,
-     "last_seen": 1796627163.6147468,
+     "duration_ms": 0.3,
+     "id": "96bcd67d024549a896f283fa2723e385",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6728687,
+     "last_seen": 1796650390.6728687,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9154,18 +9770,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 4.0,
-     "id": "3ac9d47056274a06a8f746a1a2254507",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.6190073,
-     "last_seen": 1796627163.6190073,
+     "duration_ms": 3.7,
+     "id": "6636ae1f36fa4db6a56a0b458ed2133e",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6768434,
+     "last_seen": 1796650390.6768434,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9175,18 +9791,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 13.2,
-     "id": "6a14bfc2fadc4a4bbef326196e3da62e",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.6324985,
-     "last_seen": 1796627163.6324985,
+     "duration_ms": 11.6,
+     "id": "2986e52fd68c49f0915b079d664007fe",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.6887548,
+     "last_seen": 1796650390.6887548,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9196,18 +9812,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 277.0,
-     "id": "8da3cb8058e0468bb8536daae16ac6f2",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.9099743,
-     "last_seen": 1796627163.9099743,
+     "duration_ms": 234.8,
+     "id": "256a391f6d5e41a7929c5402b2dda9df",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.9238782,
+     "last_seen": 1796650390.9238782,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9217,18 +9833,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 52.1,
-     "id": "808bfd79f9d5414cbabe36ec2e558371",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.9553778,
-     "last_seen": 1796627175.1367316,
+     "duration_ms": 70.8,
+     "id": "1c7b77b6abf34bc791bba6f094d3f30d",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.953538,
+     "last_seen": 1796650400.346079,
      "count": 6
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9238,18 +9854,18 @@
      "severity": "error",
      "error_code": "other_rejection",
      "error_type": "CommandRejected",
-     "duration_ms": 9.4,
-     "id": "f1df95e0552b41cb96aa29708c69939d",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627163.9652452,
-     "last_seen": 1796627163.9652452,
+     "duration_ms": 5.7,
+     "id": "2e89c83f517540e78941fabdbaba5212",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650390.9597194,
+     "last_seen": 1796650390.9597194,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9259,18 +9875,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 10653.3,
-     "id": "76a7b77770764d70a78b00beb3d96bbf",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627174.6189094,
-     "last_seen": 1796627174.6189094,
+     "duration_ms": 8862.2,
+     "id": "54840885a0f14808a6e2e4a79a3df816",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650399.8223758,
+     "last_seen": 1796650399.8223758,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9280,18 +9896,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 11.5,
-     "id": "e26788721c0b4163b9a593a1a1198393",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627174.6309242,
-     "last_seen": 1796627174.6309242,
+     "duration_ms": 11.4,
+     "id": "45510751e7ba4a6b90ecb71b1a73fcd5",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650399.8342268,
+     "last_seen": 1796650399.8342268,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9301,18 +9917,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 149.4,
-     "id": "707cff50bdd4493380f7e45731ee0643",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627174.7814364,
-     "last_seen": 1796627174.921279,
+     "duration_ms": 149.2,
+     "id": "39f8d3b285404d7aba294ff5d07ee269",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650399.9783254,
+     "last_seen": 1796650400.1286926,
      "count": 2
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9322,18 +9938,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 406.2,
-     "id": "e450488fa59b414fac6ac028b8788c01",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627175.543427,
-     "last_seen": 1796627175.543427,
+     "duration_ms": 387.5,
+     "id": "7bbfc91e5a9a4500bcd8284373603f95",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650400.7339737,
+     "last_seen": 1796650400.7339737,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9343,18 +9959,18 @@
      "severity": "info",
      "error_code": "none",
      "error_type": "none",
-     "duration_ms": 358.9,
-     "id": "120200e3bdc24554a74e9066cf64dce7",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627175.902738,
-     "last_seen": 1796627175.902738,
+     "duration_ms": 336.4,
+     "id": "54f3b43fd73c4c2eacaee826555c50b7",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650401.0708272,
+     "last_seen": 1796650401.0708272,
      "count": 1
     },
     {
      "format": 1,
      "event": "command_completed",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9365,17 +9981,17 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 15.2,
-     "id": "9cd7f62615024ae1837067d84d6c0c1d",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627175.9188597,
-     "last_seen": 1796627175.9188597,
+     "id": "a4b59723d515442a8b32756501df8365",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650401.0866718,
+     "last_seen": 1796650401.0866718,
      "count": 1
     },
     {
      "format": 1,
      "event": "owner_stopped",
-     "app_version": "0.4.1",
-     "build_version": "0.4.1",
+     "app_version": "0.4.2",
+     "build_version": "0.4.2",
      "runtime": "source",
      "platform": {
       "os": "linux"
@@ -9386,10 +10002,10 @@
      "error_code": "none",
      "error_type": "none",
      "duration_ms": 0.0,
-     "id": "7a7a0105dc384cdbbf0e96a904dc5271",
-     "session": "c019d2e6421847cc95a90a9bb59454dc",
-     "first_seen": 1796627175.9302876,
-     "last_seen": 1796627175.9302876,
+     "id": "dfe5cccd551b4d46bc6d836c1c6c4c2e",
+     "session": "7f52832fcc454fcfabe77ca94247ad38",
+     "first_seen": 1796650401.0942278,
+     "last_seen": 1796650401.0942278,
      "count": 1
     }
    ]
