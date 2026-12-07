@@ -131,8 +131,11 @@ fn check(case: &J, mode: &str, recorded: &J, environment: &Environment) {
 fn opening_messages_match_python() {
     let vectors = vectors();
     for case in vectors["cases"].as_array().unwrap() {
-        // The route's own mode (legacy for these openings), then the ledger mode forced.
-        check(case, case["context_mode"].as_str().unwrap(), case, &Environment::default());
+        // The route's own mode as Python shipped it (legacy for these openings; differences row
+        // 74), then the ledger mode forced.
+        let model = model(&case["model"]);
+        let traced = common::traced_environment(Vec::new(), Some(&model));
+        check(case, case["context_mode"].as_str().unwrap(), case, &traced);
         let ledger = Environment::from_vars(vec![(MODE_ENV.to_owned(), Some(LEDGER_MODE.to_owned()))], false);
         check(case, LEDGER_MODE, &case["ledger"], &ledger);
     }

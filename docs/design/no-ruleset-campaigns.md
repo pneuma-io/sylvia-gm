@@ -248,6 +248,12 @@ exactly as they are):
    their record and notes. Read `<record id>/card` for a member's full character card.
 2. **Notes:** record reminders about people, places and items as notes with `subjects`, one note
    per lasting truth, and rewrite the same note when it changes.
+2a. **What the player knows** (added by PR 6 after the live check): the Plan's people, places and
+   items start GM-private. When the Player Character meets or learns of one, record it again as
+   `player_known`, so it appears in the World panel and its speech carries its name; keep what
+   they haven't learned in GM-private notes. In the live check, without this, the GM never
+   revealed a Plan record: a named harbourmaster stayed "Unknown speaker" and the World panel
+   listed no people.
 3. **Out-of-character comments:** when the player comments out of character to change direction,
    tone or a decided outcome, acknowledge it briefly, adjust, and update the affected records.
 4. **The opening:** open a scene from the Plan and the party records. Don't ask the player to set

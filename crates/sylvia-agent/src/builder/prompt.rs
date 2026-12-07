@@ -95,10 +95,18 @@ pub fn builder_prompt(context: &SessionContext) -> CodedResult<String> {
         is(content, "kind", "builder_launch_context")
             && content.get("no_ruleset_plan") == Some(&Json::Bool(true))
     });
+    // A one-prompt build of that Plan (#722).
+    let one_prompt = no_ruleset_plan
+        && messages.iter().any(|message| {
+            let content = message.content();
+            is(content, "kind", "builder_launch_context")
+                && matches!(content.get("one_prompt"), Some(Json::Object(_)))
+        });
     let launch = format!(
-        "{}{}",
+        "{}{}{}",
         when(any_kind("builder_launch_context"), "launch"),
-        when(no_ruleset_plan, "no_ruleset_plan")
+        when(no_ruleset_plan, "no_ruleset_plan"),
+        when(one_prompt, "one_prompt")
     );
     let participant = when(character_purpose(purpose.as_deref()), "participant");
     let required_character = when(

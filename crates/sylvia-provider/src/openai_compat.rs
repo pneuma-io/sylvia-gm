@@ -258,12 +258,25 @@ impl OpenAICompatProvider {
                 options,
             ));
         }
-        responses::format_request(self.model_info.wire_model_id(), &messages, tools, stream, options).map_err(
-            |error| match error {
-                ChatError::Provider(error) => error,
-                ChatError::Malformed(Malformed(message)) => ProviderError::new(ErrorKind::Internal, message),
-            },
-        )
+        let mut request =
+            responses::format_request(self.model_info.wire_model_id(), &messages, tools, stream, options)
+                .map_err(|error| match error {
+                    ChatError::Provider(error) => error,
+                    ChatError::Malformed(Malformed(message)) => {
+                        ProviderError::new(ErrorKind::Internal, message)
+                    }
+                })?;
+        // Builder research (#722): OpenAI's own web search, when the request asks for it.
+        if self.native_web_search() && crate::provider::wants_native_web_search(tools) {
+            let web_search = serde_json::json!({"type": "web_search"});
+            match request.get_mut("tools") {
+                Some(Json::Array(converted)) => converted.push(web_search),
+                _ => {
+                    request.insert("tools".into(), Json::Array(vec![web_search]));
+                }
+            }
+        }
+        Ok(request)
     }
 
     /// `provider_request_representation(messages, tools, options)`: the exact provider-client
@@ -852,6 +865,12 @@ fn stream_open_error(error: TransportError) -> ProviderError {
 impl Provider for OpenAICompatProvider {
     fn model_info(&self) -> Option<&ModelInfo> {
         Some(&self.model_info)
+    }
+
+    /// OpenAI's own Responses API has a hosted web search (#722); Chat Completions and other
+    /// compatible endpoints get Sylvia's research tools instead.
+    fn native_web_search(&self) -> bool {
+        self.is_responses() && self.hostname.as_deref() == Some("api.openai.com")
     }
 
     fn hooks(&self) -> Option<&HookManager> {

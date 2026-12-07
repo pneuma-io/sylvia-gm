@@ -683,6 +683,34 @@ impl AuthorityStore {
         })
     }
 
+    /// The newest standalone Builder chat a structured No Ruleset Interview launched for its Plan
+    /// (#571): the chat whose `builder_launch_context` says `no_ruleset_plan` and names this
+    /// campaign and parent Interview, found from that evidence alone, without reading any chat.
+    pub fn latest_no_ruleset_plan_chat(
+        &self,
+        campaign_id: &str,
+        parent_session_id: &str,
+    ) -> StoreResult<Option<String>> {
+        self.in_immediate(|connection| {
+            self.ensure_campaign_schema(connection)?;
+            let mut statement = connection.prepare(
+                "SELECT chat.session_id FROM standalone_builder_chats AS chat \
+                 WHERE EXISTS (SELECT 1 FROM standalone_builder_chat_messages AS message \
+                 WHERE message.session_id = chat.session_id AND message.kind = 'evidence' \
+                 AND json_extract(message.content_json, '$.kind') = 'builder_launch_context' \
+                 AND json_extract(message.content_json, '$.no_ruleset_plan') = 1 \
+                 AND json_extract(message.content_json, '$.launch_request.campaign_id') = ?1 \
+                 AND json_extract(message.content_json, '$.launch_request.parent_session_id') = ?2) \
+                 ORDER BY chat.created_ordinal DESC LIMIT 1",
+            )?;
+            let mut rows = statement.query([campaign_id, parent_session_id])?;
+            match rows.next()? {
+                Some(row) => Ok(Some(row.get::<_, String>(0)?)),
+                None => Ok(None),
+            }
+        })
+    }
+
     /// `rename_builder_chat`.
     pub fn rename_builder_chat(
         &self,
@@ -738,7 +766,8 @@ impl AuthorityStore {
     }
 
     /// `resume_agent_session`: reactivate the exact stopped top-level writer session; a DM
-    /// session gets an open TURN, and retryable interruptions move to it.
+    /// session gets an open TURN, and retryable interruptions with no committed action move to
+    /// it. One that follows a committed action on a completed TURN is settled (#779).
     pub fn resume_agent_session(&self, session_id: &str) -> StoreResult<SessionRecord> {
         self.ensure_session_schema()?;
         self.in_immediate(|connection| {
@@ -765,6 +794,15 @@ impl AuthorityStore {
             }
             let result = restore_stopped_session(connection, session_id)?;
             if fields.role == WriterRole::Dm {
+                // A campaign stopped by an owner before #779 kept a stopped attempt after a
+                // committed action on its completed TURN, and nothing could carry it on: settle it
+                // as Stop Session now does.
+                crate::stopped_attempts::settle_stopped_interruptions(
+                    connection,
+                    &campaign_id,
+                    "status != 'open'",
+                    &[],
+                )?;
                 let open = first(connection, "SELECT turn_id FROM turns WHERE campaign_id = ? AND status = 'open'", &[&campaign_id])?;
                 let active_turn_id = match open {
                     Some((columns, values)) => Named { columns: &columns, values }.text("turn_id")?,

@@ -14,6 +14,7 @@ mod common;
 pub mod construction;
 pub mod guided;
 pub mod library;
+pub mod one_prompt;
 pub mod opening;
 pub mod ready;
 

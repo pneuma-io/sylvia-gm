@@ -22,7 +22,6 @@ use sylvia_base::testing::assert_same_json;
 use sylvia_base::CodedResult;
 use sylvia_domain::error::{MechanicsDetails, MechanicsValidationIssue};
 use sylvia_domain::session::SessionContext;
-use sylvia_provider::config::env::Environment;
 use sylvia_provider::types::{ModelInfo, ProviderResponse};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest, ProviderResult};
 
@@ -164,7 +163,7 @@ async fn helpers_match_python() {
             None,
             None,
             None,
-            &Environment::default(),
+            &common::traced_environment(Vec::new(), None), // differences row 74
         )
         .expect("an adapter")
         .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(|_, _| Ok(Vec::new())))

@@ -720,6 +720,7 @@ async fn start_held(
                     dm_model_id: &request.model_id,
                     plan_artifact_text: &prepared.markdown,
                     structured_plan: Some(&prepared.payload),
+                    world: None,
                 },
             )
             .await?;

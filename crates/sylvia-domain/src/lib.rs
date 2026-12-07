@@ -42,6 +42,7 @@ pub mod json_read;
 pub mod mechanics_choices;
 pub mod model_capability;
 pub mod no_ruleset_plan;
+pub mod no_ruleset_world;
 pub mod package_archive;
 pub mod package_library;
 pub mod panel_layout;

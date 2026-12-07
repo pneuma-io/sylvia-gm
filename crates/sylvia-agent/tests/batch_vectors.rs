@@ -19,7 +19,6 @@ use sylvia_agent::provider_turn::narration;
 use sylvia_agent::provider_turn::tool_batch::{execute_tool_batch, prepare_tool_batch, reconcile_tool_batch};
 use sylvia_agent::provider_turn::TurnFailure;
 use sylvia_agent::session_loop::{ProviderControl, SessionProviderInput};
-use sylvia_provider::config::env::Environment;
 use sylvia_provider::types::{ModelInfo, ProviderResponse};
 use sylvia_provider::{BoxFuture, ChunkStream, Provider, ProviderRequest, ProviderResult};
 
@@ -82,7 +81,7 @@ async fn replay(text: &str) {
             None,
             None,
             None,
-            &Environment::default(),
+            &common::traced_environment(Vec::new(), None), // differences row 74
         )
         .expect("an adapter")
         .with_turn_owner(Arc::clone(&owner) as Arc<dyn TurnOwner>, Arc::new(|_, _| Ok(Vec::new())))

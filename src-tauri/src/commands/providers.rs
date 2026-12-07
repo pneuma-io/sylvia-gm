@@ -137,6 +137,7 @@ pub async fn save_provider_settings(
     headers: Option<Value>,
     supports_streaming: Option<bool>,
     supports_tools: Option<bool>,
+    gm_context: Option<String>,
 ) -> Result<Value, String> {
     owner_call_async(
         window.clone(),
@@ -166,6 +167,7 @@ pub async fn save_provider_settings(
             "headers": headers,
             "supports_streaming": supports_streaming,
             "supports_tools": supports_tools,
+            "gm_context": gm_context,
         }),
     )
     .await

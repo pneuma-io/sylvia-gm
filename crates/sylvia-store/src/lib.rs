@@ -73,6 +73,7 @@ pub mod sequel;
 pub mod sessions;
 pub mod snapshots;
 pub mod sql;
+mod stopped_attempts;
 pub mod store;
 pub mod stored;
 mod stored_campaigns;

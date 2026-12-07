@@ -33,8 +33,8 @@ fn vectors() -> Json {
 }
 
 /// `SYLVIA_RERECORD_VECTORS=1`: the tracked skills follow the shipped content (the Builder's worked
-/// examples are byte copies of shipped Plans), so their expected loads are re-recorded from Rust
-/// when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
+/// examples are byte copies of shipped Plans), so their expected loads, and the hashes of the
+/// prompts that embed them, are re-recorded from Rust when that content changes on purpose (docs/rust-port/comparison-tool.md, "Re-recording a
 /// behaviour vector"). Everything else in this file stays Python's.
 fn rerecording() -> bool {
     std::env::var_os("SYLVIA_RERECORD_VECTORS").is_some_and(|value| value == "1")
@@ -116,11 +116,36 @@ fn list(items: Vec<JsonMap>) -> Json {
     Json::Array(items.into_iter().map(Json::Object).collect())
 }
 
+/// Differences row 74 (#117): the Ruleset skill's scenario paragraph gained one sentence (200
+/// characters): scenarios run on the Classic Game Master context and don't exercise the tool
+/// loader. Python recorded only the hashes and lengths of that skill and of the Ruleset Builder
+/// prompt that includes it, so their new values are named here, replacing only Python's old ones.
+fn row_74(python: &Json) -> Json {
+    const SKILL: (&str, &str) = (
+        "4efb46ab4919d3942b63c91ab8d5a940b5eb38afc4ead2e01e091e187665c5c2",
+        "6746a45fcba82c341f7f2969aacb5aa06cb4d23e5ed403e3a7d46f66527fde8c",
+    );
+    const PROMPT: (&str, &str) = (
+        "8a1ebb75c80d936009abde42e32711ba367be71f652be60851e11116f3209b72",
+        "bb4502c028672f4ba9b791f28936a8661fd6b0e59221d963da61371994070abf",
+    );
+    let mut value = python.clone();
+    if value == json!(["ok", SKILL.0]) {
+        value = json!(["ok", SKILL.1]);
+    }
+    if value["sha256"] == PROMPT.0 && value["length"] == 19_018 {
+        value["sha256"] = json!(PROMPT.1);
+        value["length"] = json!(19_218);
+    }
+    value
+}
+
 struct Failures(Vec<String>, usize);
 
 impl Failures {
     fn check(&mut self, what: impl std::fmt::Display, python: &Json, rust: Json) {
         self.1 += 1;
+        let python = &row_74(python);
         let python = &intended::expected("builder_foundations", &what.to_string(), &rust, python);
         if &rust != python {
             let (python, rust) = (python.to_string(), rust.to_string());
@@ -160,6 +185,16 @@ fn builder_foundations_match_python() {
             recorded["skills"][index]["loads"][reference.as_str()] = rust.clone();
             failures.check(format!("skill {name} load {reference}"), python, rust);
         }
+    }
+    // A prompt with a tracked skill embeds that skill's shipped text, so its hash follows the
+    // skill too (#722 added a Campaign Plan reference and paragraph).
+    for (index, case) in vectors["prompts"].as_array().unwrap().iter().enumerate() {
+        if case["skill"].is_null() {
+            continue;
+        }
+        let prompt = builder_prompt(&context(&case["context"])).unwrap();
+        recorded["prompts"][index]["sha256"] = json!(sha256_hex(prompt.as_bytes()));
+        recorded["prompts"][index]["length"] = json!(prompt.chars().count());
     }
     if rerecording() {
         rerecord(&vectors, &recorded);

@@ -297,14 +297,28 @@ pub fn load_journal(
         }
         let mut native = JsonMap::new();
         native.insert("status".into(), status.clone());
-        native.insert("records".into(), field("records").clone());
-        if let Some(answer @ Json::Object(_)) = record.get("answer") {
-            native.insert("answer".into(), answer.clone());
+        native.insert("records".into(), in_saved_order(record, "records"));
+        if let Some(Json::Object(_)) = record.get("answer") {
+            native.insert("answer".into(), in_saved_order(record, "answer"));
         }
         state.native.insert(boundary, native);
     }
     state.view = reconstruct_state(&state.entries, seal)?;
     Ok((state, None))
+}
+
+/// A native record's `key` with its mappings' keys in the order Claude Code wrote them: the
+/// `<key>_text` copy when it holds the same value, else the saved value. Evidence is saved as
+/// canonical JSON, with keys sorted, and Claude reads a tool call's input as written, so a
+/// reopened session's replay would otherwise differ from the one before it (#220).
+fn in_saved_order(record: &JsonMap, key: &str) -> Json {
+    let saved = record.get(key).cloned().unwrap_or(Json::Null);
+    record
+        .get(&format!("{key}_text"))
+        .and_then(Json::as_str)
+        .and_then(|text| sylvia_base::json::loads(text).ok())
+        .filter(|ordered| same_value(ordered, &saved))
+        .unwrap_or(saved)
 }
 
 /// The boundaries of earlier requests in this journal: the saved lengths strictly inside
@@ -400,8 +414,12 @@ pub fn native_record(
     record.insert("status".into(), status.into());
     record.insert("reason".into(), reason.map_or(Json::Null, Json::from));
     record.insert("records".into(), Json::Array(records.to_vec()));
+    // The same, in Claude Code's key order, which canonical evidence does not keep (#220).
+    let ordered = |value: &Json| Json::String(sylvia_base::json::dumps(value, sylvia_base::json::Dump::WIRE));
+    record.insert("records_text".into(), ordered(&Json::Array(records.to_vec())));
     if let Some(answer) = answer {
         record.insert("answer".into(), Json::Object(answer.clone()));
+        record.insert("answer_text".into(), ordered(&Json::Object(answer.clone())));
     }
     record
 }

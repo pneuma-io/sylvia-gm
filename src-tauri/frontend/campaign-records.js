@@ -92,8 +92,13 @@
         `${hidden ? ' hidden' : ''}><h4>${escapeHtml(section.title)}</h4>${items}</section>` : '';
     }).join('');
     if (!body) return `<div class="panel-empty">${escapeHtml(data.empty || 'Nothing recorded yet.')}</div>`;
+    // A large researched world (#722) lists only some of its records; say so, filtered or not.
+    const omitted = Number.isInteger(data.omitted) && data.omitted > 0 ? data.omitted : 0;
+    const more = omitted ? `<p class="records-omitted" data-records-omitted>${omitted} more ` +
+      `${omitted === 1 ? 'person, place or thing' : 'people, places and things'} your character ` +
+      'knows about aren’t listed here; ask the Game Master about them.</p>' : '';
     return `<input class="records-filter" type="search" data-records-filter placeholder="Filter" ` +
-      `aria-label="Filter the world" value="${escapeHtml(filterText)}">` + body;
+      `aria-label="Filter the world" value="${escapeHtml(filterText)}">` + more + body;
   }
   /** Hide the World records that don't match the filter, and sections left empty. */
   function applyFilter(root) {

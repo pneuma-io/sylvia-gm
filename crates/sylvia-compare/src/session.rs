@@ -341,6 +341,7 @@ pub fn record(session: &Session, command: &OwnerCommand, work: &Path) -> Result<
         }
     }
     apply_session_env(&session.env, &mut command)?;
+    pin_traced_gm_context(&mut command);
     let stderr_file = work.join("owner-stderr.txt");
     if session.record_stderr {
         command.stderr_file = Some(stderr_file.clone());
@@ -1061,6 +1062,21 @@ fn apply_session_env(
     Ok(())
 }
 
+/// The Game Master context the sessions trace: 0.4.1's request assembly with the tool list of
+/// each round, which 0.4.2 ships only when asked for (differences row 74).
+const TRACED_GM_CONTEXT: [(&str, &str); 2] =
+    [("SYLVIA_GM_CONTEXT_MODE", "legacy"), ("SYLVIA_GM_TOOL_LIST", "rounds")];
+
+/// Give the owner [`TRACED_GM_CONTEXT`] where neither `--env` nor the session's `env` names the
+/// variable. Not recorded: it is what every recording was made with.
+fn pin_traced_gm_context(command: &mut OwnerCommand) {
+    for (key, value) in TRACED_GM_CONTEXT {
+        if !command.env.iter().any(|(existing, _)| existing.eq_ignore_ascii_case(key)) {
+            command.env.push((key.to_owned(), value.to_owned()));
+        }
+    }
+}
+
 /// The recording's `env`: the session's variables in name order, or nothing when it sets none,
 /// so recordings of sessions without `env` stay as they were.
 fn recorded_env(env: &std::collections::BTreeMap<String, String>) -> Option<Json> {
@@ -1076,6 +1092,20 @@ mod tests {
 
     fn session_with_env(env: Json) -> Result<Session, serde_json::Error> {
         serde_json::from_value(json!({"name": "s", "description": "d", "steps": [], "env": env}))
+    }
+
+    #[test]
+    fn the_traced_gm_context_is_pinned_unless_named() {
+        let mut command = OwnerCommand::default();
+        command.env.push(("SYLVIA_GM_TOOL_LIST".into(), "deferred".into()));
+        pin_traced_gm_context(&mut command);
+        assert_eq!(
+            command.env,
+            [
+                ("SYLVIA_GM_TOOL_LIST".to_owned(), "deferred".to_owned()),
+                ("SYLVIA_GM_CONTEXT_MODE".to_owned(), "legacy".to_owned()),
+            ]
+        );
     }
 
     #[test]

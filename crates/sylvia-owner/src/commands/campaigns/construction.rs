@@ -165,6 +165,8 @@ pub async fn handle_finalize_campaign_construction(
     let dm_model_id = required(params, "dm_model_id")?;
     let plan_text = campaign_plan_text(&ctx.storage_root, &campaign_id)?;
     let structured_plan = campaign_plan_payload(&ctx.storage_root, &campaign_id)?;
+    // A No Ruleset Plan's world file beside it (#722), seeded with the Plan's world.
+    let world = super::one_prompt::workspace_world(&ctx.storage_root, &campaign_id)?;
     // Settle the Game Master effort and speed before the handoff commits, so an unsupported
     // choice is refused while the Interview is still the active chat.
     let start = crate::chat_start::chat_start_for(ctx, "dm", &dm_provider_id, &dm_model_id, params).await?;
@@ -200,6 +202,7 @@ pub async fn handle_finalize_campaign_construction(
             dm_model_id: &dm_model_id,
             plan_artifact_text: &plan_text,
             structured_plan: structured_plan.as_ref(),
+            world: world.as_ref(),
         },
     )
     .await

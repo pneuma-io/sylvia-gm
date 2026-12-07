@@ -75,6 +75,17 @@ pub async fn create_agent_session(
     store.call(move |store| store.create_agent_session(&record)).await
 }
 
+/// Stop Session's end of the DM's open TURN (#779): the campaign's work, then the store's
+/// `stop_turn`, which settles each stopped attempt on it that follows a committed action and
+/// completes it. The next input then starts the resumed TURN as ordinary input; no Retry is
+/// offered for the stopped one.
+pub async fn stop_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
+    let _operation = store.operation()?;
+    let _work = super::common::campaign_work(store, campaign_id).await?;
+    let (campaign_id, turn_id) = (campaign_id.to_owned(), turn_id.to_owned());
+    store.call(move |store| store.stop_turn(&campaign_id, &turn_id)).await
+}
+
 /// `AuthorityOwner.complete_turn(campaign_id, turn_id)`: the campaign's work, then the store's
 /// `complete_turn`.
 pub async fn complete_turn(store: &StoreHandle, campaign_id: &str, turn_id: &str) -> StoreResult<()> {

@@ -18,8 +18,12 @@ use crate::campaign_memory::KnowledgeReference;
 use crate::owner_port::{OpeningReads, TurnOwner};
 use crate::provider_session::context::ProviderSessionAdapter;
 use crate::provider_turn::TurnFailure;
+use crate::session_loop::campaign::RetryRequest;
 use crate::session_loop::campaign::{CampaignSessionLoop, LoopHooks};
-use crate::session_loop::{SessionFailure, SessionInputKind, SessionProvider, SessionRunRequest};
+use crate::session_loop::{
+    ProviderControl, SessionFailure, SessionInputKind, SessionProvider, SessionProviderInput,
+    SessionRunRequest,
+};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_app::action_sequences::{
@@ -38,7 +42,9 @@ use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapsho
 use sylvia_app::bundled_packages::BundledPackages;
 use sylvia_app::knowledge_search;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
-use sylvia_domain::authority::{owned_payload, Participant, ParticipantFields, StateValue, WriterRole};
+use sylvia_domain::authority::{
+    owned_payload, Participant, ParticipantFields, PlayerProjectionKind, StateValue, WriterRole,
+};
 use sylvia_domain::session::SessionStatus;
 use sylvia_domain::DomainError;
 use sylvia_engine::dice::{install_roll_source, RollSource};
@@ -586,10 +592,11 @@ async fn play_turn(
         .iter()
         .map(|reply| reply.as_object().cloned().ok_or_else(|| ScenarioError::raised("AttributeError")))
         .collect::<Result<_, _>>()?;
-    // `stopped` (Sylvia's own scenarios, not the Ruleset test format): where the script ends,
-    // the model is still working and the player presses Stop Session, as a 0.4.1 player may leave
-    // a campaign mid-fight. What the turn committed stays; nothing else happens in it.
-    let stop = flag(step, "stopped").then(|| Arc::new(tokio::sync::Notify::new()));
+    // `stopped` (Sylvia's own scenarios, not the Ruleset test format): where the script ends, the
+    // model is still working and the player presses Stop Session. What the turn committed stays;
+    // nothing else happens in it. `"stopped": "0.4.1"` stops as owners before #779 did.
+    let stopped = step.get("stopped").filter(|value| value.as_bool() != Some(false)).cloned();
+    let stop = stopped.is_some().then(|| Arc::new(tokio::sync::Notify::new()));
     let scripted = RulesetTestProvider::stopping(&replies, decision_owner, stop.clone());
     *provider = Some(Arc::clone(&scripted));
     let adapter = Arc::new(
@@ -602,10 +609,15 @@ async fn play_turn(
             None,
             None,
             None,
-            &Environment::current(),
+            // A scenario's scripted replies call mechanics directly, as Python's legacy default
+            // let them; they run on the Classic Game Master context (differences row 74).
+            &crate::context_ledger::with_classic_defaults(Environment::current()),
         )?
         .with_turn_owner(Arc::clone(context.turn_owner), Arc::new(rank_references)),
     );
+    if flag(step, "retry") {
+        return play_retry(context, index, &scripted, &adapter, played).await;
+    }
     let user_text = if responding {
         String::new()
     } else {
@@ -624,6 +636,7 @@ async fn play_turn(
     request.automatic_response = automatic;
     let observed = Arc::new(scripted.observe(adapter.for_turn(&turn_id))) as Arc<dyn SessionProvider>;
     if let Some(stop) = stop {
+        let as_041 = stopped.as_ref().and_then(Json::as_str) == Some("0.4.1");
         let finished = tokio::sync::Notify::new();
         let run = async {
             let result = context.session_loop.run(request, observed).await;
@@ -632,7 +645,7 @@ async fn play_turn(
         };
         let stopper = async {
             tokio::select! {
-                () = stop.notified() => stop_session(context).await.map(|()| true),
+                () = stop.notified() => stop_session(context, as_041).await.map(|()| true),
                 () = finished.notified() => Ok(false),
             }
         };
@@ -642,7 +655,7 @@ async fn play_turn(
             return Err(ScenarioError::Script("The turn ended before the saved script did.".into()));
         }
         played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
-        played.receipt = None;
+        played.receipt = Some(retry_offer(context.store).await?);
         return Ok(());
     }
     let result = context.session_loop.run(request, observed).await?;
@@ -654,6 +667,90 @@ async fn play_turn(
     if let Some(last) = result.receipts.last() {
         played.receipt = Some(plain::receipt(last));
     }
+    Ok(())
+}
+
+/// The owner's Stop Session (`handle_stop_agent_session`): the loop stops the session's provider
+/// work, then the DM's open TURN ends through `turns::stop_turn` (or, `as_041`, is only
+/// completed, as owners before #779 did).
+async fn stop_session(context: &StepContext<'_>, as_041: bool) -> Result<(), ScenarioError> {
+    context.session_loop.stop_agent_session(SESSION_ID).await?;
+    if let Some(open_turn) = turns::current_open_turn(context.store, CAMPAIGN_ID).await? {
+        if as_041 {
+            turns::complete_turn(context.store, CAMPAIGN_ID, &open_turn).await?;
+        } else {
+            turns::stop_turn(context.store, CAMPAIGN_ID, &open_turn).await?;
+        }
+    }
+    Ok(())
+}
+
+/// `{retry_offered}`: whether the player's view offers "Narration interrupted—Retry".
+async fn retry_offer(store: &StoreHandle) -> Result<JsonMap, ScenarioError> {
+    let projected = sylvia_app::authority::player_projection::player_projection(store, CAMPAIGN_ID).await?;
+    let offered = projected.iter().any(|item| item.kind == PlayerProjectionKind::Retry);
+    let mut receipt = JsonMap::new();
+    receipt.insert("retry_offered".into(), offered.into());
+    Ok(receipt)
+}
+
+/// A `resume` step (Sylvia's own scenarios): the owner's Resume Session
+/// (`handle_resume_agent_session`). The receipt is `{retry_offered}`.
+async fn play_resume(context: &StepContext<'_>, played: &mut Played) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    context.store.call(|store| store.resume_agent_session(SESSION_ID)).await?;
+    played.receipt = Some(retry_offer(context.store).await?);
+    Ok(())
+}
+
+/// A `retry` turn (Sylvia's own scenarios): the player's Retry of the session's latest
+/// interruption, as the owner's `manual_retry_session` runs it, with the step's replies as the
+/// provider. A refused Retry is the receipt `{refused}`, not a failed step.
+async fn play_retry(
+    context: &StepContext<'_>,
+    index: usize,
+    scripted: &Arc<RulesetTestProvider>,
+    adapter: &Arc<ProviderSessionAdapter>,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    let interruption = context
+        .store
+        .call(|store| store.interruptions(CAMPAIGN_ID))
+        .await?
+        .pop()
+        .ok_or_else(|| ScenarioError::Script("There is no interruption to Retry.".into()))?;
+    let history = context.store.session_context(SESSION_ID).await?;
+    let session = history.session.clone();
+    let model_id = session.fields().model_id.clone();
+    let control = Arc::new(ProviderControl::new());
+    let input = SessionProviderInput::new(session, history, Vec::new(), Arc::clone(&control));
+    let (factory_adapter, observer) = (Arc::clone(adapter), Arc::clone(scripted));
+    let cancel_control = Arc::clone(&control);
+    let request = RetryRequest {
+        retry_id: format!("scenario-retry-{index}"),
+        interruption_id: Some(interruption.interruption_id),
+        narrator: adapter.for_retry(&model_id, input, Arc::clone(&control)),
+        provider_factory: Some(Arc::new(move |turn_id: &str| {
+            Arc::new(observer.observe(factory_adapter.for_turn(turn_id))) as Arc<dyn SessionProvider>
+        })),
+        cancel: Arc::new(move || {
+            let _ = cancel_control.cancel();
+        }),
+        control: Some(control),
+    };
+    let mut receipt = JsonMap::new();
+    match context.session_loop.retry(SESSION_ID, request).await {
+        Ok(_) => {
+            scripted.assert_finished()?;
+            receipt.insert("retried".into(), true.into());
+        }
+        Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
+            receipt.insert("refused".into(), error.message.into());
+        }
+        Err(failure) => return Err(failure.into()),
+    }
+    played.tool_results = plain::with_engine_results(scripted.tool_results(), &[]);
+    played.receipt = Some(receipt);
     Ok(())
 }
 
@@ -740,21 +837,11 @@ async fn play_sequence(
     Ok(())
 }
 
-/// The owner's Stop Session (`handle_stop_agent_session`): the loop stops the session's provider
-/// work, then the DM session's open TURN is completed.
-async fn stop_session(context: &StepContext<'_>) -> Result<(), ScenarioError> {
-    context.session_loop.stop_agent_session(SESSION_ID).await?;
-    if let Some(open_turn) = turns::current_open_turn(context.store, CAMPAIGN_ID).await? {
-        turns::complete_turn(context.store, CAMPAIGN_ID, &open_turn).await?;
-    }
-    Ok(())
-}
-
 /// One `rules_update` step (Sylvia's own scenarios, not the Ruleset test format): the campaign
 /// takes the bundled Ruleset given to [`run_scenario_with`] through the owner's own commands, as
 /// the player does: Stop Session unless a `stopped` turn already pressed it (an update needs a
-/// completed turn), the offered candidate, its
-/// preview, then the adoption the preview confirms, then Resume Session. The receipt is `{preview, adoption}`, the adoption as
+/// completed turn), the offered candidate, its preview, then the adoption the preview confirms.
+/// A `resume` step then resumes the session. The receipt is `{preview, adoption}`, the adoption as
 /// `{status, resolution}` or `{refused}`.
 async fn play_rules_update(
     context: &StepContext<'_>,
@@ -765,7 +852,7 @@ async fn play_rules_update(
     let store = context.store;
     let Some(bundled) = context.update else { return Err(ScenarioError::raised("RulesUpdateUnavailable")) };
     if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
-        stop_session(context).await?;
+        stop_session(context, false).await?;
     }
     let options = campaign_rules_update_options(store, bundled, CAMPAIGN_ID).await?;
     let candidate = options
@@ -792,8 +879,6 @@ async fn play_rules_update(
         },
     )
     .await;
-    // The player's Resume Session: the stopped session is active again, with an open TURN.
-    store.call(|store| store.resume_agent_session(SESSION_ID)).await?;
     let mut adoption = JsonMap::new();
     match adopted {
         Ok(result) => {
@@ -828,6 +913,7 @@ async fn play_step(
         Some("player_action") => play_action(store, index, step, played).await?,
         Some("action_sequence") => play_sequence(store, index, step, played).await?,
         Some("rules_update") => play_rules_update(context, index, played).await?,
+        Some("resume") => play_resume(context, played).await?,
         _ => {}
     }
     let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;
