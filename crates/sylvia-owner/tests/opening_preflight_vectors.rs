@@ -25,7 +25,7 @@ use sylvia_domain::authority::{
 use sylvia_domain::session::{
     SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
 };
-use sylvia_owner::preflight::{preflight_guided_start, GuidedStartPreflight, PreflightReads};
+use sylvia_owner::preflight::{preflight_guided_start, GuidedStartPreflight, OpeningPlan, PreflightReads};
 use sylvia_owner::services::ProviderResolver;
 use sylvia_provider::admin_audit::AuditSink;
 use sylvia_provider::config::env::Environment;
@@ -366,7 +366,16 @@ impl PreflightReads for Recorded {
     ) -> BoxFuture<'a, CodedResult<JsonMap>> {
         ready(map(&self.next("campaign_knowledge_catalog_for_plan", json!([campaign_id, plan]))))
     }
-    fn catalog<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>> {
+    /// The recorded preflights read an empty `bus.catalog` where the opening's tools are now
+    /// read (#382); these stand-in openings list none, so the measurement is still Python's.
+    fn opening_tools<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        _session_id: &'a str,
+        _plan: &'a OpeningPlan,
+        fixed: bool,
+    ) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>> {
+        assert!(!fixed, "the recorded preflights are on a per-round list");
         let result = self.next("bus.catalog", json!([campaign_id]));
         assert!(result.as_array().unwrap().is_empty(), "the recorded preflights have no catalog (#382)");
         ready(Vec::new())

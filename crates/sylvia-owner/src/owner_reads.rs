@@ -6,6 +6,7 @@
 //! It lives here because `sylvia-app` (the reads) and `sylvia-agent` (the traits) do not depend
 //! on each other. A store failure is the owner's coded error, as a handler's is.
 
+use std::sync::Arc;
 use sylvia_agent::owner_port::OpeningReads;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
 use sylvia_app::authority::{content_reads, guided, player_reads, snapshots};
@@ -29,16 +30,73 @@ pub struct OwnerReads {
     /// This owner's own identity (`self._owner_id`), which `execute_action` checks a command's
     /// owner against; `None` for reads that never execute.
     owner_id: Option<String>,
+    /// The guided start being preflighted, whose reads answer as its opening turn will see the
+    /// campaign (#382).
+    opening: Option<Arc<OpeningView>>,
+}
+
+/// A guided start's campaign as its opening turn will see it: active, with the Game Master's
+/// turn open and `plan` accepted, for the preflight session `session_id`.
+#[derive(Debug)]
+pub(crate) struct OpeningView {
+    pub(crate) campaign_id: String,
+    pub(crate) session_id: String,
+    pub(crate) plan: crate::preflight::OpeningPlan,
 }
 
 impl OwnerReads {
     pub fn new(store: StoreHandle) -> Self {
-        Self { store, owner_id: None }
+        Self { store, owner_id: None, opening: None }
     }
 
     /// The reads of the owner `owner_id`, which may also execute its mechanics (the GM turn's).
     pub fn for_owner(store: StoreHandle, owner_id: impl Into<String>) -> Self {
-        Self { store, owner_id: Some(owner_id.into()) }
+        Self { store, owner_id: Some(owner_id.into()), opening: None }
+    }
+
+    /// The opening view these reads answer with for `campaign_id`, if any.
+    pub(crate) fn opening_for(&self, campaign_id: &str) -> Option<&OpeningView> {
+        self.opening.as_deref().filter(|view| view.campaign_id == campaign_id)
+    }
+
+    /// The opening view these reads answer with for the session `session_id`, if any.
+    pub(crate) fn opening_session(&self, session_id: &str) -> Option<&OpeningView> {
+        self.opening.as_deref().filter(|view| view.session_id == session_id)
+    }
+
+    /// The tools the opening turn will list for the preflight session `session_id`
+    /// (`PreflightReads::opening_tools`): the stateless MCP listing over these reads seen as at
+    /// the opening, with the action-sequence tools a Game Master gets once packages are bound.
+    pub async fn opening_tools(
+        &self,
+        campaign_id: &str,
+        session_id: &str,
+        plan: &crate::preflight::OpeningPlan,
+        fixed: bool,
+    ) -> CodedResult<Vec<ModelMechanicsTool>> {
+        let view = Self {
+            opening: Some(Arc::new(OpeningView {
+                campaign_id: campaign_id.to_owned(),
+                session_id: session_id.to_owned(),
+                plan: plan.clone(),
+            })),
+            ..self.clone()
+        };
+        let mut tools = sylvia_agent::stateless_mcp::listing::list_tools(
+            &view,
+            campaign_id,
+            "start_preflight",
+            Some("mcp-discovery-start-preflight"),
+            Some(session_id),
+            fixed,
+            &String::new,
+        )
+        .await?;
+        let snapshot = OpeningReads::snapshot(&view, campaign_id).await?;
+        if !snapshot.state.package_lock.entries().is_empty() {
+            tools.extend(sylvia_agent::stateless_mcp::action_sequence_model_tools());
+        }
+        Ok(tools)
     }
 
     /// This owner's own identity, when the reads were built with it.

@@ -262,9 +262,12 @@ impl TurnOwner for OwnerReads {
     ) -> BoxFuture<'a, CodedResult<Vec<CatalogEntry>>> {
         Box::pin(async move {
             let _operation = self.store().operation().map_err(store_error)?;
-            let tools = content_reads::catalog(self.store(), campaign_id, include_unexposed)
-                .await
-                .map_err(store_error)?;
+            let tools = if self.opening_for(campaign_id).is_some() {
+                content_reads::opening_catalog(self.store(), campaign_id, include_unexposed).await
+            } else {
+                content_reads::catalog(self.store(), campaign_id, include_unexposed).await
+            }
+            .map_err(store_error)?;
             Ok(tools
                 .into_iter()
                 .map(|tool| CatalogEntry {
@@ -284,6 +287,15 @@ impl TurnOwner for OwnerReads {
     fn accepted_campaign_plan<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
         Box::pin(async move {
             let _operation = self.store().operation().map_err(store_error)?;
+            if let Some(view) = self.opening_for(campaign_id) {
+                // The plan the handoff is about to accept, as it will be stored.
+                let mut content = JsonMap::new();
+                if let Some(plan) = &view.plan.structured {
+                    content.insert("campaign_plan".into(), Json::Object(plan.clone()));
+                }
+                content.insert("campaign_plan_markdown".into(), view.plan.text.as_str().into());
+                return Ok(content);
+            }
             let id = campaign_id.to_owned();
             let plan = self
                 .store()
@@ -313,6 +325,12 @@ impl TurnOwner for OwnerReads {
 
     fn campaign_narrative_options<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<JsonMap>> {
         Box::pin(async move {
+            if let Some(view) = self.opening_session(session_id) {
+                let plan = view.plan.structured.clone().unwrap_or_default();
+                return turn_reads::opening_narrative_options(self.store(), &view.campaign_id, &plan)
+                    .await
+                    .map_err(store_error);
+            }
             turn_reads::campaign_narrative_options(self.store(), session_id).await.map_err(store_error)
         })
     }

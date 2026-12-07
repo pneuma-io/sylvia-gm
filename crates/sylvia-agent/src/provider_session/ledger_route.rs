@@ -26,6 +26,69 @@ use sylvia_provider::claude_native::{set_native_route, NativeCollection, NativeR
 use sylvia_provider::context_mode::set_ledger_request;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
 
+/// The opening request a ledger route sends before its session has a journal: the wire messages
+/// and tool list the ledger plans for `canonical` (the tagged opening messages) when the round
+/// offers `offered` and the session's fixed catalog is `fixed_catalog`. The guided-start
+/// preflight measures it, so it measures what the opening sends (#382).
+pub fn opening_ledger_request(
+    adapter: &ProviderSessionAdapter,
+    session_id: &str,
+    canonical: &[Tagged],
+    fixed_catalog: &[crate::stateless_mcp::ModelMechanicsTool],
+    offered: &[Json],
+) -> CodedResult<(Vec<Json>, Option<Vec<Json>>)> {
+    let (fixed, mut core) = if adapter.fixed_tool_list() {
+        let (tools, names) = session_catalog(fixed_catalog)?;
+        (Some(tools), adapter.deferred_tool_list().map(|_| names))
+    } else {
+        (None, adapter.deferred_tool_list().map(|_| BTreeSet::new()))
+    };
+    let model = adapter.provider.model_info();
+    // The tool surface the session's ledger will choose (`room_deferral`), so the preflight
+    // measures what the opening sends.
+    let mut deferral = adapter.deferred_tool_list();
+    if let (true, Some(tools), Some(names)) = (adapter.loader_by_room(), &fixed, &core) {
+        if !room_needs_loader(tools, names, model) {
+            (deferral, core) = (None, None);
+        }
+    }
+    let transport = model.map(|model| model.transport.clone());
+    let mut ledger = ContextLedger::new(
+        session_id,
+        None,
+        transport,
+        adapter.one_tool_list(),
+        fixed,
+        core,
+        deferral,
+        Arc::clone(&adapter.ids),
+    );
+    let offered: Vec<JsonMap> = offered.iter().filter_map(|tool| tool.as_object().cloned()).collect();
+    let none = Vec::new;
+    let frame =
+        ledger.plan(canonical, "start_preflight", &none, Some(&offered), false, false).map_err(|error| {
+            error.rejection().unwrap_or_else(|| CodedError::new("internal_error", error.message()))
+        })?;
+    let tools =
+        ledger.sent_tools(Some(&offered), &none).map(|tools| tools.into_iter().map(Json::Object).collect());
+    Ok((frame.wire.into_iter().map(Json::Object).collect(), tools))
+}
+
+/// Whether a session whose ledger would use Sylvia's loader by default needs it, by the room
+/// rule (`loader_for_room`): the session's ledger and Start's preflight decide alike. The offline
+/// estimate (three bytes a token), never one learned from usage, so every process and every
+/// reopen of the session chooses alike.
+pub fn room_needs_loader(
+    fixed: &[JsonMap],
+    core: &BTreeSet<String>,
+    model: Option<&sylvia_provider::types::ModelInfo>,
+) -> bool {
+    let offline = sylvia_provider::token_estimate::TokenEstimateHook::new();
+    let window = model.and_then(sylvia_provider::types::ModelInfo::context_window);
+    let estimate = |value: &Json| offline.estimate(value, model);
+    crate::context_ledger::tools::loader_for_room(fixed, core, window, estimate)
+}
+
 /// One session's ledger, and how many frames it has committed (Python compares the state
 /// object itself: `ledger.state is state`).
 pub struct SharedLedger {
@@ -198,12 +261,7 @@ impl ProviderSessionAdapter {
                 };
                 let mut deferral = self.deferred_tool_list;
                 if let (true, Some(fixed), Some(names)) = (self.loader_by_room, &fixed_tools, &core) {
-                    // The offline estimate (three bytes a token), never one learned from usage,
-                    // so every process and every reopen of the session chooses alike.
-                    let offline = sylvia_provider::token_estimate::TokenEstimateHook::new();
-                    let window = model.and_then(sylvia_provider::types::ModelInfo::context_window);
-                    let estimate = |value: &Json| offline.estimate(value, model);
-                    if !crate::context_ledger::tools::loader_for_room(fixed, names, window, estimate) {
+                    if !room_needs_loader(fixed, names, model) {
                         (deferral, core) = (None, None);
                     }
                 }

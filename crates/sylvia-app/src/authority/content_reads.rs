@@ -130,6 +130,20 @@ pub async fn catalog(
     store.call(move |store| catalog_on(store, &id, false, include_unexposed)).await
 }
 
+/// The campaign's tools as its opening turn will be offered them, read before the guided
+/// handoff makes the campaign active (#382): admission is judged for the Game Master's open
+/// turn on the current state, so the opening preflight measures the tools it will send.
+pub async fn opening_catalog(
+    store: &StoreHandle,
+    campaign_id: &str,
+    include_unexposed: bool,
+) -> StoreResult<Vec<CatalogTool>> {
+    let _operation = store.operation()?;
+    store.lanes().work.ensure_not_transitioning(campaign_id)?;
+    let id = campaign_id.to_owned();
+    store.call(move |store| catalog_as(store, &id, false, include_unexposed, true)).await
+}
+
 /// `_catalog(campaign_id, include_character_updates=..., include_unexposed=...)` past its
 /// transition check.
 pub(super) fn catalog_on(
@@ -138,7 +152,24 @@ pub(super) fn catalog_on(
     include_character_updates: bool,
     include_unexposed: bool,
 ) -> StoreResult<Vec<CatalogTool>> {
-    let basis = store.package_catalog_basis(campaign_id)?;
+    catalog_as(store, campaign_id, include_character_updates, include_unexposed, false)
+}
+
+/// [`catalog_on`], or with `opening` as the opening turn will see it: an active campaign, the
+/// Game Master writing and its turn open.
+pub(super) fn catalog_as(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    include_character_updates: bool,
+    include_unexposed: bool,
+    opening: bool,
+) -> StoreResult<Vec<CatalogTool>> {
+    let mut basis = store.package_catalog_basis(campaign_id)?;
+    if opening {
+        basis.lifecycle = "active".into();
+        basis.writer = "dm".into();
+        basis.turn_status = "open".into();
+    }
     if basis.lifecycle != "active" {
         return Ok(Vec::new());
     }

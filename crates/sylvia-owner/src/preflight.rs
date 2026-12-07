@@ -6,9 +6,11 @@
 //! would be (P3's `ProviderSessionAdapter::messages` and the tool projection) for an unsaved
 //! preflight session, and measured by the context-fitting wrapper without being sent.
 //!
-//! As in Python, the opening is measured as assembled, in ledger mode too: the context
-//! ledger's tags change nothing a request carries, and the ledger itself plans only real
-//! requests.
+//! The opening is measured with the tools it will send (#382): before the handoff the
+//! campaign's catalog is empty, so the reads list the tools as the opening turn will (see
+//! [`PreflightReads::opening_tools`]). On a ledger route with a fixed or deferred list the ledger
+//! plans the request as it will plan the opening's, so the loader's few declared tools and its
+//! definitions record are measured instead of the whole catalog.
 
 use crate::dispatch_types::Failure;
 use crate::owner_reads::OwnerReads;
@@ -30,8 +32,10 @@ use sylvia_domain::session::{
     SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
 };
 use sylvia_provider::admin_audit::{AdminAuditedProvider, AuditSink};
+use sylvia_provider::catalog::output_allowance;
 use sylvia_provider::config::env::Environment;
-use sylvia_provider::context_fit::context_fitted_provider;
+use sylvia_provider::context_fit::{context_fitted_provider, larger_window_advice, window_source};
+use sylvia_provider::error::{ErrorKind, ProviderError};
 use sylvia_provider::reasoning::bind_session_reasoning;
 use sylvia_provider::Provider;
 
@@ -53,8 +57,23 @@ pub trait PreflightReads: OpeningReads {
         plan: &'a JsonMap,
     ) -> BoxFuture<'a, CodedResult<JsonMap>>;
 
-    /// `bus.catalog(campaign_id)`, as the model tools it is cast to.
-    fn catalog<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>>;
+    /// The tools the opening turn will list for the Game Master session `session_id`, read before
+    /// the handoff accepts `plan` (the Campaign Plan and its Markdown text) and makes the
+    /// campaign active: the whole fixed catalog with `fixed`, else the round's.
+    fn opening_tools<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        session_id: &'a str,
+        plan: &'a OpeningPlan,
+        fixed: bool,
+    ) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>>;
+}
+
+/// The Campaign Plan a guided start is about to accept.
+#[derive(Debug, Clone)]
+pub struct OpeningPlan {
+    pub text: String,
+    pub structured: Option<JsonMap>,
 }
 
 /// `_preflight_guided_start`'s keyword arguments.
@@ -190,30 +209,83 @@ pub async fn preflight_guided_start(
         knowledge,
         environment,
     )?;
-    let catalog = reads.catalog(campaign_id).await?;
+    let plan =
+        OpeningPlan { text: request.plan_text.to_owned(), structured: request.structured_plan.cloned() };
+    let catalog = reads.opening_tools(campaign_id, &session_id, &plan, false).await?;
     let input = SessionProviderInput::new(
         preflight_session,
         history,
         catalog.clone(),
         Arc::new(ProviderControl::new()),
     );
-    let messages: Vec<Json> = adapter
-        .messages(&input, rank)
-        .await?
-        .into_iter()
-        .map(|tagged| Json::Object(tagged.message))
-        .collect();
-    let (tools, _) = provider_tools(&catalog)?;
-    // `max_tokens=getattr(preflight_provider.model_info, "max_output_tokens", 4096)`.
+    let canonical = adapter.messages(&input, rank).await?;
+    let (offered, _) = provider_tools(&catalog)?;
+    let (messages, tools) = if adapter.ledger_active(&input) && adapter.fixed_tool_list() {
+        let fixed = reads.opening_tools(campaign_id, &session_id, &plan, true).await?;
+        let (messages, tools) = sylvia_agent::provider_session::ledger_route::opening_ledger_request(
+            &adapter,
+            &session_id,
+            &canonical,
+            &fixed,
+            &offered,
+        )?;
+        (messages, tools.unwrap_or_default())
+    } else {
+        (canonical.into_iter().map(|tagged| Json::Object(tagged.message)).collect(), offered)
+    };
+    // The reply allowance the opening round asks for (`round_request`).
     let max_tokens = match preflight_provider.model_info() {
-        Some(model) => model.max_output_tokens.map_or(Json::Null, Json::from),
+        Some(model) => output_allowance(model, false).map_or(Json::Null, Json::from),
         None => Json::from(4096),
     };
     let mut options = JsonMap::new();
     options.insert("max_tokens".into(), max_tokens);
-    // A refusal here is Python's `TokenLimitError`, the owner's provider-error reply.
-    preflight_provider.admit_request(&messages, Some(&tools), &options)?;
+    // A refusal here (no loaded window, no tool calls) is the owner's provider-error reply.
+    let measured = preflight_provider.measure_request(&messages, Some(&tools), &options)?;
+    if let (Some(model), Some(window), Some(input)) =
+        (preflight_provider.model_info(), measured.effective_context_capacity, measured.input_token_bound)
+    {
+        // Play needs the planner's headroom beyond the opening: compaction refuses once the
+        // fixed instructions and tools reach this budget (`WorkingContextProvider::budgets`).
+        let reserve = measured.output_token_reserve;
+        let budget = 256.max(window - reserve - 1024.max(window / 10));
+        if measured.output_budget_mode == "enforced" && input > budget {
+            let name = if model.name.is_empty() { model.id.as_str() } else { model.name.as_str() };
+            return Err(ProviderError::new(
+                ErrorKind::TokenLimit,
+                format!(
+                    "This campaign's opening needs about {} tokens, plus {} for the Game Master's reply and \
+                     room to keep playing. '{name}' has {} tokens{}, which leaves {} for the opening. {} Then \
+                     start the campaign again; the Interview is kept.",
+                    grouped(input),
+                    grouped(reserve),
+                    grouped(window),
+                    window_source(&measured.capacity_source),
+                    grouped(budget),
+                    larger_window_advice(model),
+                ),
+            )
+            .into());
+        }
+    }
     Ok(())
+}
+
+/// `12,345`.
+fn grouped(value: i64) -> String {
+    let digits = value.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    if value < 0 {
+        format!("-{out}")
+    } else {
+        out
+    }
 }
 
 /// The owner's reads, as the preflight takes them: lane 3's [`OwnerReads`] already answers
@@ -245,8 +317,14 @@ impl PreflightReads for OwnerReads {
         Box::pin(OwnerReads::campaign_knowledge_catalog_for_plan(self, campaign_id, plan))
     }
 
-    fn catalog<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>> {
-        Box::pin(OwnerReads::catalog(self, campaign_id))
+    fn opening_tools<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        session_id: &'a str,
+        plan: &'a OpeningPlan,
+        fixed: bool,
+    ) -> BoxFuture<'a, CodedResult<Vec<ModelMechanicsTool>>> {
+        Box::pin(OwnerReads::opening_tools(self, campaign_id, session_id, plan, fixed))
     }
 }
 
