@@ -769,7 +769,7 @@ impl AuthorityStore {
                 // A campaign stopped by an owner before #779 kept a stopped attempt after a
                 // committed action on its completed TURN, and nothing could carry it on: settle it
                 // as Stop Session now does.
-                crate::interruptions::settle_stopped_interruptions(
+                crate::stopped_attempts::settle_stopped_interruptions(
                     connection,
                     &campaign_id,
                     "status != 'open'",

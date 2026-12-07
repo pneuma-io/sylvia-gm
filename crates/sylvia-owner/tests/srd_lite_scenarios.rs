@@ -387,7 +387,6 @@ fn the_cast_settles() -> J {
 /// which Stop Session completed. After Resume a stale Retry is refused and changes nothing, and
 /// the player's new message starts the resumed turn, where the GM settles the open window.
 #[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_stop_after_a_committed_cast_plays_on() {
     let result = play_then(
         stopped_mid_cast(
@@ -411,7 +410,6 @@ fn a_stop_after_a_committed_cast_plays_on() {
 /// #779: a campaign an older owner stopped after a committed cast still offers Retry for its
 /// completed turn, which nothing could carry on. Resume settles it, and play goes on.
 #[test]
-#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn resume_rescues_a_campaign_stopped_after_a_committed_cast() {
     let mut scenario = stopped_mid_cast(
         "resume-rescues-stop",

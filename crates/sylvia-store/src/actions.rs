@@ -739,7 +739,7 @@ impl AuthorityStore {
     /// [`Self::complete_turn`] does, in one transaction.
     pub fn stop_turn(&self, campaign_id: &str, turn_id: &str) -> StoreResult<()> {
         self.in_immediate(|connection| {
-            crate::interruptions::settle_stopped_interruptions(
+            crate::stopped_attempts::settle_stopped_interruptions(
                 connection,
                 campaign_id,
                 "turn_id = ? AND status = 'open'",

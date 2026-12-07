@@ -86,47 +86,6 @@ fn immediate<T>(store: &AuthorityStore, body: impl FnOnce(&Connection) -> StoreR
     result
 }
 
-/// Settle each retryable interruption that follows a committed action on a TURN that `turns`
-/// selects (an SQL condition on `turns`' columns, bound to `campaign_id`), as Stop Session ends
-/// the turn (#779). Neither a Retry nor new input could carry such a stopped attempt on once its
-/// TURN is completed: a continuation's mechanics need an open TURN, and the action belongs to
-/// this one. So the attempt is resolved by its own identity at its action's last event, the
-/// form the startup integrity check already accepts; what it committed stays.
-pub(crate) fn settle_stopped_interruptions(
-    connection: &Connection,
-    campaign_id: &str,
-    turns: &str,
-    turn_params: &[&dyn rusqlite::ToSql],
-) -> StoreResult<Vec<String>> {
-    let mut bound: Vec<&dyn rusqlite::ToSql> = vec![&campaign_id, &campaign_id];
-    bound.extend_from_slice(turn_params);
-    let (columns, rows) = named_rows(
-        connection,
-        &format!(
-            "SELECT * FROM narration_interruptions WHERE campaign_id = ? AND status = 'retryable'              AND last_action_id IS NOT NULL AND turn_id IN              (SELECT turn_id FROM turns WHERE campaign_id = ? AND {turns}) ORDER BY rowid"
-        ),
-        &bound,
-    )?;
-    let mut settled = Vec::new();
-    for values in rows {
-        let record = interruption_from_row(&Named { columns: &columns, values })?;
-        let Some(action_id) = record.last_action_id.as_deref() else { continue };
-        let sequence: Option<i64> = connection.query_row(
-            "SELECT MAX(sequence) FROM canonical_events WHERE campaign_id = ? AND action_id = ?",
-            params![campaign_id, action_id],
-            |row| row.get(0),
-        )?;
-        let Some(sequence) = sequence else { continue };
-        let retry_id = record.resolving_retry_id.clone().unwrap_or_else(|| record.failed_attempt_id.clone());
-        connection.execute(
-            "UPDATE narration_interruptions SET status = 'resolved', resolving_retry_id = ?,              resolved_sequence = ? WHERE campaign_id = ? AND interruption_id = ?",
-            params![retry_id, sequence, campaign_id, record.interruption_id],
-        )?;
-        settled.push(record.interruption_id);
-    }
-    Ok(settled)
-}
-
 /// `validate_response_blocks` as the store admits them: a `ValueError` is "not player-safe".
 fn admitted_blocks(text: &str, blocks: &[JsonMap]) -> StoreResult<Vec<JsonMap>> {
     let value = Json::Array(blocks.iter().cloned().map(Json::Object).collect());
