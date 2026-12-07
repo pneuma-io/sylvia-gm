@@ -64,10 +64,26 @@ fn guardrail_matches_python_on_this_platform() {
             .replace("<ABSROOT>", &root_text)
             .replace("<ABSPARENT>", &parent_text)
     };
+    // The Windows vectors were recorded with the temp folder on C:, and four cases name that
+    // drive (`C:relative.md`, and `/absolute.md` resolving to `C:bsolute.md`). Map it to the
+    // drive this tree was built on, so the test holds wherever TEMP is (#763).
+    let drive = match root_text.as_bytes() {
+        [letter, b':', ..] if cfg!(windows) && letter.is_ascii_alphabetic() => root_text[..2].to_uppercase(),
+        _ => String::new(),
+    };
+    let on_drive = |text: &str| {
+        if drive.is_empty() || drive == "C:" {
+            text.to_owned()
+        } else {
+            text.replace("C:", &drive)
+        }
+    };
     let mut failures = Vec::new();
     let cases = vectors["cases"].as_array().unwrap();
     for case in cases {
-        let raw = case["raw"].as_str().unwrap();
+        let raw = on_drive(case["raw"].as_str().unwrap());
+        let raw = raw.as_str();
+        let expected = json::loads(&on_drive(&json::dumps(&case["outcome"], json::Dump::DEFAULT))).unwrap();
         let for_write = case["for_write"].as_bool().unwrap();
         let actual = match guardrail.validate(&expand(raw), for_write) {
             Ok(resolved) => Json::from(vec![Json::from("ok"), Json::from(mask(&resolved.to_string_lossy()))]),
@@ -78,8 +94,8 @@ fn guardrail_matches_python_on_this_platform() {
                 Json::from(error.reason.as_str()),
             ]),
         };
-        if actual != case["outcome"] {
-            failures.push(format!("{raw:?} write={for_write}: python {}, rust {actual}", case["outcome"]));
+        if actual != expected {
+            failures.push(format!("{raw:?} write={for_write}: python {expected}, rust {actual}"));
         }
     }
     let _ = std::fs::remove_dir_all(&base);

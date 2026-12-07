@@ -31,6 +31,9 @@
 //! - `[call-text:<suffix> <json string>]` is the same, but the arguments are the string's
 //!   content, so they need not be JSON: `[call-text:roll "{\"dice\": tru"]` sends `{"dice": tru`.
 //!   That is how a session gets the owner to refuse arguments that are not JSON.
+//! - `[file-as-text]` makes the stand-in write its Campaign File update as JSON text,
+//!   `{"name": <tool>, "arguments": {...}}`, instead of a tool call, as small local models
+//!   often do (#231). The marker is left out of the echoed narration.
 //!
 //! A session can also delay every answer (`standin_delay_ms`, off by default): the stand-in waits
 //! that long before the first byte of each completion it answers, after a `[late]` release too,
@@ -608,7 +611,8 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
 /// `scripted_reply`: Python's `str.strip()` also strips `\x1c`-`\x1f`.
 fn journey_reply(player: &str) -> String {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
-    let markers = MARKERS.get_or_init(|| Regex::new(r"\[(hold|fail|late)\]").expect("static pattern"));
+    let markers =
+        MARKERS.get_or_init(|| Regex::new(r"\[(hold|fail|late|file-as-text)\]").expect("static pattern"));
     let player = without_call_markers(player);
     let without = markers.replace_all(&player, "");
     let stripped = without.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c));
@@ -635,6 +639,20 @@ fn plan_reply(request: &Json, player: &str, narration: Narration) -> Reply {
     if let Some(reply) = marker_call(request, player) {
         return reply;
     }
+    let reply = file_reply(request, player, narration);
+    match reply {
+        Reply::ToolCall { tool, arguments, .. } if player.contains(FILE_AS_TEXT) => {
+            Reply::Text(format!("{{\"name\": {}, \"arguments\": {arguments}}}", Json::String(tool)))
+        }
+        reply => reply,
+    }
+}
+
+/// `[file-as-text]`: the Campaign File update written as JSON text.
+const FILE_AS_TEXT: &str = "[file-as-text]";
+
+/// The reply without a marker call: the Campaign File update, then the narration.
+fn file_reply(request: &Json, player: &str, narration: Narration) -> Reply {
     let tool = campaign_file_tool_name(request);
     let last = request.get("messages").and_then(Json::as_array).and_then(|messages| messages.last());
     // A marker call's result is not the Campaign File's: the update still follows it.
@@ -910,6 +928,22 @@ mod tests {
         let other = "[call:attack {}] go";
         let unmatched = json!({"tools": tools, "messages": [{"role": "user", "content": other}]});
         assert_eq!(call_reply(&unmatched, other).map(|reply| reply.2), Some("standin-call-1".into()));
+    }
+
+    #[test]
+    fn file_as_text_writes_the_campaign_file_call_as_json_text() {
+        let player = "I wait. [file-as-text]";
+        let tools = json!([{"function": {"name": "tool_x_update_campaign_file"}}]);
+        let request = json!({"tools": tools, "messages": [{"role": "user", "content": player}]});
+        let Reply::Text(text) = plan_reply(&request, player, Narration::Journey) else {
+            panic!("the update is written as text")
+        };
+        let written: Json = serde_json::from_str(&text).unwrap();
+        assert_eq!(written["name"], json!("tool_x_update_campaign_file"));
+        assert_eq!(
+            written["arguments"]["revised_player_facing_response"][0]["text"],
+            json!("The Game Master answers: I wait.")
+        );
     }
 
     #[test]

@@ -89,7 +89,17 @@ pub fn builder_prompt(context: &SessionContext) -> CodedResult<String> {
     let purpose = creation_subflow_purpose(context);
     let subflow =
         when(context.session.campaign_id().is_some() && evidence_kind("creation_subflow_link"), "subflow");
-    let launch = when(any_kind("builder_launch_context"), "launch");
+    // A No Ruleset Interview's Plan chat writes its Plan into its workspace instead of publishing (#571).
+    let no_ruleset_plan = messages.iter().any(|message| {
+        let content = message.content();
+        is(content, "kind", "builder_launch_context")
+            && content.get("no_ruleset_plan") == Some(&Json::Bool(true))
+    });
+    let launch = format!(
+        "{}{}",
+        when(any_kind("builder_launch_context"), "launch"),
+        when(no_ruleset_plan, "no_ruleset_plan")
+    );
     let participant = when(character_purpose(purpose.as_deref()), "participant");
     let required_character = when(
         messages.iter().any(|message| {
@@ -104,7 +114,7 @@ pub fn builder_prompt(context: &SessionContext) -> CodedResult<String> {
     let head = fill("template", |part| match part {
         "skill_instruction" => skill_instruction.clone(),
         "subflow_instruction" => subflow.to_owned(),
-        "launch_instruction" => launch.to_owned(),
+        "launch_instruction" => launch.clone(),
         "participant_instruction" => participant.to_owned(),
         "repair_instruction" => repair.to_owned(),
         "required_character_instruction" => required_character.to_owned(),

@@ -212,6 +212,9 @@ pub struct InterviewLaunch<'a> {
     pub child_provider_id: &'a str,
     pub child_model_id: &'a str,
     pub references: Option<&'a JsonMap>,
+    /// A structured No Ruleset Draft's Plan chat (#571): Builder writes the Plan into its own
+    /// workspace, and the Interview takes it from there. Recorded in the launch evidence.
+    pub no_ruleset_plan: bool,
 }
 
 /// `sqlite_builder_launch.launch_from_interview`: capture a launch snapshot without suspending or
@@ -341,7 +344,7 @@ fn launch_from_interview(
                 ]))
             })
             .collect();
-        let content = object(vec![
+        let mut content = object(vec![
             ("kind", "builder_launch_context".into()),
             ("purpose", launch.purpose.into()),
             ("interview_step", launch.expected_step.into()),
@@ -350,6 +353,9 @@ fn launch_from_interview(
             ("references", launch.references.cloned().map(Json::Object).unwrap_or(Json::Null)),
             ("interview_transcript", Json::Array(transcript)),
         ]);
+        if launch.no_ruleset_plan {
+            content.insert("no_ruleset_plan".into(), Json::Bool(true));
+        }
         append_message(
             connection,
             launch.child_session_id,

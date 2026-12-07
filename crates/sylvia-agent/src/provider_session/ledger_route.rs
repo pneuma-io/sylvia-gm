@@ -188,6 +188,7 @@ impl ProviderSessionAdapter {
         let owner = self.ledger_owner(input).await?;
         let model = self.provider.model_info();
         let transport = model.map(|model| model.transport.clone());
+        let lifts_system = model.is_some_and(|model| model.local_server());
         // Every turn owner saves session messages, so the journal is durable.
         let persistent = true;
         let ledgers = self.ledger_store();
@@ -196,6 +197,7 @@ impl ProviderSessionAdapter {
             let shared = lock(shared);
             shared.ledger.context_owner.as_ref() == Some(&owner)
                 && shared.ledger.transport == transport
+                && shared.ledger.lifts_system == lifts_system
                 && shared.ledger.fixed_tools.is_some() == self.fixed_tool_list
                 && shared.ledger.deferral.as_deref() == self.deferred_tool_list
         });
@@ -218,6 +220,7 @@ impl ProviderSessionAdapter {
                     self.deferred_tool_list,
                     Arc::clone(&self.ids),
                 );
+                ledger.lifts_system = lifts_system;
                 if let Some(previous) = &previous {
                     // A different owner or transport is a new epoch; keep the reset visible.
                     ledger.state = lock(previous).ledger.state.clone();
