@@ -3,7 +3,7 @@
   "description": "test_fc_campaign_journey's `dodge` case with fixed identities, where Dera Flint wins initiative: The Sparring Debt started through the Interview and the Character Builder, Dera prepared, the encounter started, Dera's practice-staff attack (the owner then finishes her turn and begins the player's), the player's Dodge, and the Campaign File settled.",
   "standin": true,
   "env": {
-    "SYLVIA_GM_FIXED_IDS": "fc-combat-1"
+    "SYLVIA_GM_FIXED_IDS": "fc-combat-1.3"
   },
   "summarise_tables": [
     "^package_",
