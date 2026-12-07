@@ -33067,7 +33067,8 @@ action_guarantees:
     tool: measure_srd_action_facts
     supports: [distance, space_distance, touch, within_5_feet, sight, seen_by, seen_or_heard_by, unseen, unseen_by,
       hearing, same_plane, witnesses,
-      clear_path, cover, half_cover, three_quarters_cover]
+      clear_path, cover, half_cover, three_quarters_cover,
+      charmed_by, mounted, medicine_modifier]
   boundaries:
     turn_end:
     - end_combat_turn
@@ -105243,6 +105244,61 @@ tools:
       items:
         type: number
     - param_lasting_state_f791c68f01bb49c8
+  measure_srd_action_record_fact:
+    description: One fact from a creature's saved state. Exports _mf_value, or null with _mf_reason
+      when the saved state does not settle it.
+    effects:
+    - set:
+        field: _mf_value
+        value: null
+    - condition: record_fact == 'charmed_by'
+      on_true:
+      - set:
+          field: _mf_reason
+          value: '''This creature is Charmed, but not by a recorded effect from that creature; give it from the fiction.'''
+      - set:
+          field: _mf_value
+          value: false
+        condition: '''charmed'' not in subject_state.conditions'
+      - set:
+          field: _mf_value
+          value: true
+        condition: '''charmed'' in subject_state.conditions and subject_state.timed_charm_caster_ids != null and other
+          in subject_state.timed_charm_caster_ids'
+    - condition: record_fact == 'mounted'
+      on_true:
+      - set:
+          field: _mf_reason
+          value: '''Only a rider of a summoned steed is recorded as mounted; give it from the fiction.'''
+      - set:
+          field: _mf_value
+          value: true
+        condition: subject_state.otherworldly_steed_mount != null or subject_state.phantom_steed_mount != null
+    - condition: record_fact == 'medicine_modifier'
+      on_true:
+      - set:
+          field: _mf_reason
+          value: '''This creature has no recorded Medicine modifier; give it from its stat block or character.'''
+      - set:
+          field: _mf_value
+          value: subject_state.skill_check_modifiers.medicine
+        condition: subject_state.skill_check_modifiers != null
+    - set:
+        field: _mf_reason
+        value: null
+      condition: _mf_value != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: record_fact
+      type: string
+    - name: subject_state
+      resolve: entity
+    - name: other
+      type: string
+      required: false
+      default: ''
   measure_srd_action_fact_pair:
     description: One fact between two creatures on the map, measured as the package's own checks measure
       it. Exports _mf_value, or null with _mf_reason.
@@ -105473,8 +105529,14 @@ tools:
             field: _mf_side_from
             value: ''''''
           condition: _mf_side_from == null
-        - condition: _mf_fact == 'witnesses'
+        - set:
+            field: _mf_source
+            value: '''map'''
+        - condition: _mf_fact == 'charmed_by' or _mf_fact == 'mounted' or _mf_fact == 'medicine_modifier'
           on_true:
+          - set:
+              field: _mf_source
+              value: '''record'''
           - set:
               field: _mf_value
               value: null
@@ -105482,166 +105544,191 @@ tools:
               field: _mf_reason
               value: '''No creature is named for it; give it from the fiction.'''
           - set:
-              field: _mf_target
+              field: _mf_record_to
               value: _mf_request['to']
-          - condition: _mf_target != null and lasting_state.spatial_scene != null
-            on_true:
-            - set:
-                field: _mf_known
-                value: true
-            - set:
-                field: _mf_kept
-                value: []
-            - set:
-                field: _mf_watchers
-                value: lasting_state.spatial_scene.entities
-            - for_each:
-                collection: _mf_watchers
-                as: _mf_watcher
-                do:
-                - set:
-                    field: _mf_watcher_id
-                    value: _mf_watcher.id
-                - set:
-                    field: _mf_watcher_id
-                    value: _mf_watcher.metadata.participant_ref
-                  condition: _mf_watcher.metadata.participant_ref != null
-                - condition: _mf_watcher.active == true and _mf_watcher_id != _mf_target and _mf_watcher.metadata.participant_ref
-                    != null
-                  on_true:
-                  - call: measure_srd_action_fact_pair
-                    params:
-                      pair_fact: sight
-                      pair_from: '{_mf_watcher_id}'
-                      pair_to: '{_mf_target}'
-                      lasting_state: '{_lasting_state_id}'
-                    export_context:
-                      _mf_item_value: _mf_value
-                      _mf_item_reason: _mf_reason
-                  - condition: _mf_item_value == null
-                    on_true:
-                    - set:
-                        field: _mf_known
-                        value: false
-                    - set:
-                        field: _mf_reason
-                        value: _mf_item_reason
-                    on_false:
-                    - list_push:
-                        list: _mf_kept
-                        value: _mf_watcher_id
-                      condition: _mf_item_value == true
-            - condition: _mf_known == true
-              on_true:
-              - set:
-                  field: _mf_value
-                  value: _mf_kept
-              - set:
-                  field: _mf_reason
-                  value: null
+          - set:
+              field: _mf_record_to
+              value: ''''''
+            condition: _mf_record_to == null
+          - call: measure_srd_action_record_fact
+            params:
+              record_fact: '{_mf_fact}'
+              subject_state: '{_mf_side_from}'
+              other: '{_mf_record_to}'
+            export_context:
+              _mf_value: _mf_value
+              _mf_reason: _mf_reason
+            condition: _mf_side_from != ''
           on_false:
-            - condition: _mf_aggregate == null
+            - condition: _mf_fact == 'witnesses'
               on_true:
-              - set:
-                  field: _mf_side_to
-                  value: _mf_request['to']
-              - set:
-                  field: _mf_side_to
-                  value: ''''''
-                condition: _mf_side_to == null
-              - call: measure_srd_action_fact_pair
-                params:
-                  pair_fact: '{_mf_fact}'
-                  pair_from: '{_mf_side_from}'
-                  pair_to: '{_mf_side_to}'
-                  lasting_state: '{_lasting_state_id}'
-                export_context:
-                  _mf_value: _mf_value
-                  _mf_reason: _mf_reason
-              on_false:
-              - set:
-                  field: _mf_list
-                  value: _mf_request['to']
               - set:
                   field: _mf_value
                   value: null
               - set:
                   field: _mf_reason
-                  value: '''No creatures are listed for it; give it from the fiction.'''
-              - condition: _mf_list != null and len(_mf_list) > 0
+                  value: '''No creature is named for it; give it from the fiction.'''
+              - set:
+                  field: _mf_target
+                  value: _mf_request['to']
+              - condition: _mf_target != null and lasting_state.spatial_scene != null
                 on_true:
                 - set:
                     field: _mf_known
                     value: true
                 - set:
-                    field: _mf_values
-                    value: []
-                - set:
                     field: _mf_kept
                     value: []
+                - set:
+                    field: _mf_watchers
+                    value: lasting_state.spatial_scene.entities
                 - for_each:
-                    collection: _mf_list
-                    as: _mf_member
+                    collection: _mf_watchers
+                    as: _mf_watcher
                     do:
-                    - call: measure_srd_action_fact_pair
-                      params:
-                        pair_fact: '{_mf_fact}'
-                        pair_from: '{_mf_side_from}'
-                        pair_to: '{_mf_member}'
-                        lasting_state: '{_lasting_state_id}'
-                      export_context:
-                        _mf_item_value: _mf_value
-                        _mf_item_reason: _mf_reason
-                    - condition: _mf_item_value == null
+                    - set:
+                        field: _mf_watcher_id
+                        value: _mf_watcher.id
+                    - set:
+                        field: _mf_watcher_id
+                        value: _mf_watcher.metadata.participant_ref
+                      condition: _mf_watcher.metadata.participant_ref != null
+                    - condition: _mf_watcher.active == true and _mf_watcher_id != _mf_target and _mf_watcher.metadata.participant_ref
+                        != null
                       on_true:
-                      - set:
-                          field: _mf_known
-                          value: false
-                      - set:
-                          field: _mf_reason
-                          value: _mf_item_reason
-                      on_false:
-                      - list_push:
-                          list: _mf_values
-                          value: _mf_item_value
-                      - condition: _mf_aggregate == 'all' or _mf_aggregate == 'any' or _mf_aggregate == 'filter'
+                      - call: measure_srd_action_fact_pair
+                        params:
+                          pair_fact: sight
+                          pair_from: '{_mf_watcher_id}'
+                          pair_to: '{_mf_target}'
+                          lasting_state: '{_lasting_state_id}'
+                        export_context:
+                          _mf_item_value: _mf_value
+                          _mf_item_reason: _mf_reason
+                      - condition: _mf_item_value == null
                         on_true:
+                        - set:
+                            field: _mf_known
+                            value: false
+                        - set:
+                            field: _mf_reason
+                            value: _mf_item_reason
+                        on_false:
                         - list_push:
                             list: _mf_kept
-                            value: _mf_member
+                            value: _mf_watcher_id
                           condition: _mf_item_value == true
                 - condition: _mf_known == true
                   on_true:
                   - set:
-                      field: _mf_reason
-                      value: null
-                  - set:
-                      field: _mf_value
-                      value: max(_mf_values)
-                    condition: _mf_aggregate == 'max'
-                  - set:
-                      field: _mf_value
-                      value: min(_mf_values)
-                    condition: _mf_aggregate == 'min'
-                  - set:
-                      field: _mf_value
-                      value: len(_mf_kept) == len(_mf_list)
-                    condition: _mf_aggregate == 'all'
-                  - set:
-                      field: _mf_value
-                      value: len(_mf_kept) > 0
-                    condition: _mf_aggregate == 'any'
-                  - set:
                       field: _mf_value
                       value: _mf_kept
-                    condition: _mf_aggregate == 'filter'
+                  - set:
+                      field: _mf_reason
+                      value: null
+              on_false:
+                - condition: _mf_aggregate == null
+                  on_true:
+                  - set:
+                      field: _mf_side_to
+                      value: _mf_request['to']
+                  - set:
+                      field: _mf_side_to
+                      value: ''''''
+                    condition: _mf_side_to == null
+                  - call: measure_srd_action_fact_pair
+                    params:
+                      pair_fact: '{_mf_fact}'
+                      pair_from: '{_mf_side_from}'
+                      pair_to: '{_mf_side_to}'
+                      lasting_state: '{_lasting_state_id}'
+                    export_context:
+                      _mf_value: _mf_value
+                      _mf_reason: _mf_reason
+                  on_false:
+                  - set:
+                      field: _mf_list
+                      value: _mf_request['to']
+                  - set:
+                      field: _mf_value
+                      value: null
+                  - set:
+                      field: _mf_reason
+                      value: '''No creatures are listed for it; give it from the fiction.'''
+                  - condition: _mf_list != null and len(_mf_list) > 0
+                    on_true:
+                    - set:
+                        field: _mf_known
+                        value: true
+                    - set:
+                        field: _mf_values
+                        value: []
+                    - set:
+                        field: _mf_kept
+                        value: []
+                    - for_each:
+                        collection: _mf_list
+                        as: _mf_member
+                        do:
+                        - call: measure_srd_action_fact_pair
+                          params:
+                            pair_fact: '{_mf_fact}'
+                            pair_from: '{_mf_side_from}'
+                            pair_to: '{_mf_member}'
+                            lasting_state: '{_lasting_state_id}'
+                          export_context:
+                            _mf_item_value: _mf_value
+                            _mf_item_reason: _mf_reason
+                        - condition: _mf_item_value == null
+                          on_true:
+                          - set:
+                              field: _mf_known
+                              value: false
+                          - set:
+                              field: _mf_reason
+                              value: _mf_item_reason
+                          on_false:
+                          - list_push:
+                              list: _mf_values
+                              value: _mf_item_value
+                          - condition: _mf_aggregate == 'all' or _mf_aggregate == 'any' or _mf_aggregate == 'filter'
+                            on_true:
+                            - list_push:
+                                list: _mf_kept
+                                value: _mf_member
+                              condition: _mf_item_value == true
+                    - condition: _mf_known == true
+                      on_true:
+                      - set:
+                          field: _mf_reason
+                          value: null
+                      - set:
+                          field: _mf_value
+                          value: max(_mf_values)
+                        condition: _mf_aggregate == 'max'
+                      - set:
+                          field: _mf_value
+                          value: min(_mf_values)
+                        condition: _mf_aggregate == 'min'
+                      - set:
+                          field: _mf_value
+                          value: len(_mf_kept) == len(_mf_list)
+                        condition: _mf_aggregate == 'all'
+                      - set:
+                          field: _mf_value
+                          value: len(_mf_kept) > 0
+                        condition: _mf_aggregate == 'any'
+                      - set:
+                          field: _mf_value
+                          value: _mf_kept
+                        condition: _mf_aggregate == 'filter'
         - list_push:
             list: _mf_facts
             value:
               input: _mf_input
               value: _mf_value
               reason: _mf_reason
-              source: '''map'''
+              source: _mf_source
     - publish:
         fields:
           facts: _mf_facts

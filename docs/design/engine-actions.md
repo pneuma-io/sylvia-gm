@@ -181,10 +181,11 @@ GM didn't give is refused naming it.
 | in area | the area's shape at the chosen origin, queried against the saved bodies | GM gives it |
 | same plane, space free, light at a point, support, fall height | the saved scene | GM gives it |
 | witnesses | the scene bodies that can see the event, by the sight rule above | GM gives it |
-| willing, ally | recorded: the party and its companions are willing allies of each other, and a creature prepared as hostile is unwilling. A recorded attitude (`record_srd_creature_relationship`) decides the rest. Unrecorded: GM gives it | same |
-| creature type | recorded: a prepared creature's type; a character is their species' type (every SRD 5.2.1 species is Humanoid) | same |
-| attack profile | recorded: the prepared creature's saved attack of that name gives its modifier, damage, type and ranges. A GM-adapted attack with no saved entry: GM gives it | same |
-| components, hands, equipment | recorded on the character or creature | same |
+| charmed by (`target_is_charmer`) | recorded (part E3): not Charmed, false; Charmed by a recorded effect from that creature (`timed_charm_caster_ids`), true; Charmed with no recorded charmer: GM gives it | same |
+| mounted | recorded (part E3): the rider of a summoned steed (`otherworldly_steed_mount`, `phantom_steed_mount`), true. Any other mount isn't recorded: GM gives it | same |
+| Medicine modifier | recorded (part E3): a prepared creature's saved `skill_check_modifiers`. A character's isn't saved: GM gives it | same |
+| willing, whom to help, a chosen creature type | not facts: the call of whoever controls the creature (the player for a player character, otherwise the GM), or the caster's choice. `x-sylvia-gm-role: choice` | same |
+| allies, hostility, attack profile, components, hands | not recorded completely enough to measure in 0.4.2; GM gives it (#747, below) | same |
 
 A scene with some bodies placed and some not is handled one fact at a time. A fact that
 involves an unplaced body is a theatre-of-the-mind fact.
@@ -227,6 +228,26 @@ so a measured fact still matches every check of it.
 | `mage_hand_*`, `minor_same_plane` | Mage Hand and the minor-utility cantrips; Light's and Mending's contracts allow 15 origin inputs each, which part F narrows first. |
 | `cast_srd_reaction_spell`'s facts | Its caster isn't the active creature, so "a missing side is the active creature" would be wrong. A later step could measure from its named caster. |
 | `resolve_srd_sight`'s `distance`, `lighting`, `obstruction` | A query tool whose inputs are the GM's description of what is being looked at. |
+
+**Facts from records (part E3).** The measuring tool also reads saved state, with
+`"source": "record"`, during a fight or not, since records stay current. A record fact gives a
+value only where the saved state settles it; otherwise the GM's value stands. Of the 173 inputs
+the classifier called "record", 16 are measured (`target_is_charmer` on nine attack tools,
+`mounted` on five, `medicine_modifier` on two). 44 are the caller's choice: the five willingness
+inputs, `ally_state`, `mask_creature_type`, `created_creature_type`, and `unbound_d20_test`'s
+`ability_modifier` and `proficiency_bonus`. The rest stay rulings in 0.4.2 and are on #747:
+
+| Inputs | Why the GM still gives it |
+| --- | --- |
+| A creature's stat-block attack: `attack_modifier`, `damage_expression`, `damage_modifier`, `damage_dice_count`, `damage_die_size`, `normal_range`, `long_range`, `attack_uses_weapon` | `prepare_srd_creature` doesn't save attack profiles; saving them is a 0.5 design. |
+| `verbal_component_available`, `somatic_component_available`, `material_component_available`, `spellbook_readable` | Gagging, room to gesture and reaching a component aren't modelled; magical Silence is a map fact for later. |
+| `attack_ability`, `other_wielded_weapons`, `wielding_two_handed`, `hand_free` | An active weapon set already decides them; without one, the finesse choice is the attacker's. |
+| `calm_allies`, `caster_allies`, `fighting_caster_targets`, `enemy_states`, `close_enemy_incapacitated` | Allegiance isn't recorded, and recorded hostility (`fighting_actor_ids`) covers only creatures that have already fought each other, not "you or your allies". |
+| `sleepless_targets` | Sleep immunity comes from traits that aren't saved uniformly. |
+| `source_save_dc` | Condition sources don't store their DC. |
+| `npc_modifier` | `resolve_srd_sight` uses it for a Perception check or an illusion's saving throw, depending on `test`; a fact can't see which. |
+| `base_passive_perception` | `read_srd_passive_perception` re-derives and uses the saved base itself; a fact measured before the call could only report an older copy. |
+| `target_is_charmer` on `resolve_opportunity_attack` and `resolve_unarmed_opportunity_attack` | The reacting creature comes from the pending reaction, not an input, so a fact has no side to read. |
 
 ## 5. No accept-then-fail
 

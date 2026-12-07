@@ -35,7 +35,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "52aa0605eda3c40d4b7a895d3642d6aa34ce57f857f17cc83c40283692c53756",
+  "content_sha256": "3b6c0f16c502b5f46b10b600e470089a6741077c0c389a064ccec125c9529390",
   "dependencies": [
     {
       "content_sha256": "ad3da5b65b26ed1fb5076ef30ffd764713bc52deadfe5d5ae6e83b8078651461",
@@ -212,9 +212,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 14688648,
+      "bytes": 14692349,
       "path": "runtime/ruleset.yaml",
-      "sha256": "76258528de08e33515d97499d5c448981dc150cf144e23d55fa0ff1278ecf961"
+      "sha256": "d011a9518d0ed3f28e71910120d6661df34b3f82ea799d49a92086c064d05adb"
     },
     {
       "bytes": 59661,
@@ -16456,7 +16456,11 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "target_state": {
             "type": "string",
@@ -16584,7 +16588,11 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "target_state": {
             "type": "string",
@@ -16866,8 +16874,9 @@
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "animated_actor_ids": {
             "items": {
@@ -17533,7 +17542,7 @@
               "fiend"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "created_individual_id": {
             "type": "string",
@@ -17883,8 +17892,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "dream_messenger_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "dream_terrifying": {
             "type": "boolean",
@@ -19181,7 +19191,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "mask_end_after_rounds": {
             "maximum": 10000000000,
@@ -19221,8 +19231,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "mask_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -20560,8 +20571,9 @@
             }
           },
           "target_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "targets": {
             "items": {
@@ -20608,8 +20620,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "teleport_holder_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "teleport_object_subject": {
             "type": "string",
@@ -21230,7 +21243,9 @@
           },
           "mounted": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "mounted"
+            }
           },
           "other_wielded_weapons": {
             "description": "Actual other weapon IDs wielded alongside the selected weapon, not everything carried. Supply every other held weapon; empty means none.",
@@ -21271,7 +21286,10 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "to": "target"
+            }
           },
           "time_stop_state": {
             "type": "string",
@@ -21542,7 +21560,10 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "to": "target"
+            }
           },
           "time_stop_state": {
             "type": "string",
@@ -21600,8 +21621,9 @@
         "additionalProperties": false,
         "properties": {
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "appearance_specs": {
             "items": {
@@ -21855,7 +21877,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -22339,8 +22361,9 @@
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "animated_actor_ids": {
             "items": {
@@ -23028,7 +23051,7 @@
               "fiend"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "created_individual_id": {
             "type": "string",
@@ -23378,8 +23401,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "dream_messenger_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "dream_terrifying": {
             "type": "boolean",
@@ -24760,7 +24784,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "mask_end_after_rounds": {
             "maximum": 10000000000,
@@ -24800,8 +24824,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "mask_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -26249,8 +26274,9 @@
             }
           },
           "target_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "targets": {
             "items": {
@@ -26297,8 +26323,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "teleport_holder_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "teleport_object_subject": {
             "type": "string",
@@ -28242,8 +28269,9 @@
         "additionalProperties": false,
         "properties": {
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "appearance_specs": {
             "items": {
@@ -28500,7 +28528,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -28871,8 +28899,9 @@
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "animated_actor_ids": {
             "items": {
@@ -29560,7 +29589,7 @@
               "fiend"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "created_individual_id": {
             "type": "string",
@@ -29918,8 +29947,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "dream_messenger_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "dream_terrifying": {
             "type": "boolean",
@@ -31301,7 +31331,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "mask_end_after_rounds": {
             "maximum": 10000000000,
@@ -31341,8 +31371,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "mask_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -32551,8 +32582,9 @@
             }
           },
           "target_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "targets": {
             "items": {
@@ -32599,8 +32631,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "teleport_holder_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "teleport_object_subject": {
             "type": "string",
@@ -33242,8 +33275,9 @@
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "animated_actor_ids": {
             "items": {
@@ -33931,7 +33965,7 @@
               "fiend"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "created_individual_id": {
             "type": "string",
@@ -34289,8 +34323,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "dream_messenger_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "dream_terrifying": {
             "type": "boolean",
@@ -35671,7 +35706,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "mask_end_after_rounds": {
             "maximum": 10000000000,
@@ -35711,8 +35746,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "mask_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -37047,8 +37083,9 @@
             }
           },
           "target_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "targets": {
             "items": {
@@ -37095,8 +37132,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "teleport_holder_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "teleport_object_subject": {
             "type": "string",
@@ -39110,8 +39148,9 @@
             "x-sylvia-gm-role": "ruling"
           },
           "all_targets_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "animated_actor_ids": {
             "items": {
@@ -39736,7 +39775,7 @@
               "fiend"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "created_individual_id": {
             "type": "string",
@@ -40086,8 +40125,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "dream_messenger_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "dream_terrifying": {
             "type": "boolean",
@@ -41379,7 +41419,7 @@
               "undead"
             ],
             "type": "string",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "mask_end_after_rounds": {
             "maximum": 10000000000,
@@ -41419,8 +41459,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "mask_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "material_component_available": {
             "description": "For a required Material component, confirm the selected supply can be accessed with a hand or used as its focus description allows.",
@@ -42751,8 +42792,9 @@
             "x-sylvia-gm-role": "ruling"
           },
           "target_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "targets": {
             "items": {
@@ -42794,8 +42836,9 @@
             "x-sylvia-gm-role": "choice"
           },
           "teleport_holder_willing": {
+            "description": "Whether the creature is willing. This is the call of whoever controls that creature: the player for a player character, otherwise the GM. Sylvia does not record it.",
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "teleport_object_subject": {
             "type": "string",
@@ -45408,7 +45451,7 @@
           "ally_state": {
             "type": "string",
             "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "known_spell_effect": {
             "type": "boolean",
@@ -45547,7 +45590,7 @@
           "ally_state": {
             "type": "string",
             "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "known_spell_effect": {
             "type": "boolean",
@@ -51037,7 +51080,10 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "to": "target"
+            }
           },
           "time_stop_state": {
             "type": "string",
@@ -51202,7 +51248,9 @@
           },
           "mounted": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "mounted"
+            }
           },
           "other_wielded_weapons": {
             "description": "Actual other weapon IDs wielded alongside the selected weapon, not everything carried. Supply every other held weapon; empty means none.",
@@ -51239,7 +51287,10 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "to": "target"
+            }
           },
           "time_stop_state": {
             "type": "string",
@@ -51473,7 +51524,9 @@
           },
           "mounted": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "mounted"
+            }
           },
           "other_wielded_weapons": {
             "description": "Actual other weapon IDs wielded alongside the selected weapon, not everything carried. Supply every other held weapon; empty means none.",
@@ -51510,7 +51563,10 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "to": "target"
+            }
           },
           "time_stop_state": {
             "type": "string",
@@ -51790,7 +51846,11 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "target_save_ability": {
             "enum": [
@@ -52925,7 +52985,11 @@
           },
           "target_is_charmer": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "charmed_by",
+              "from": "actor_state",
+              "to": "target_state"
+            }
           },
           "target_save_ability": {
             "enum": [
@@ -53768,7 +53832,10 @@
           },
           "medicine_modifier": {
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "medicine_modifier",
+              "from": "actor_state"
+            }
           },
           "target": {
             "type": "string",
@@ -55247,7 +55314,10 @@
           },
           "mounted": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "mounted",
+              "from": "reactor_state"
+            }
           },
           "other_wielded_weapons": {
             "description": "Actual other weapon IDs wielded alongside the selected weapon, not everything carried. Supply every other held weapon; empty means none.",
@@ -55322,7 +55392,7 @@
         "properties": {
           "ability_modifier": {
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "advantage": {
             "type": "boolean",
@@ -55360,7 +55430,7 @@
           },
           "proficiency_bonus": {
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "proficiency_factor": {
             "enum": [
@@ -57168,7 +57238,10 @@
           },
           "medicine_modifier": {
             "type": "integer",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "medicine_modifier",
+              "from": "actor_state"
+            }
           },
           "target": {
             "type": "string",
@@ -57264,7 +57337,10 @@
           },
           "mounted": {
             "type": "boolean",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-fact": {
+              "fact": "mounted",
+              "from": "reactor_state"
+            }
           },
           "other_wielded_weapons": {
             "items": {
@@ -57485,7 +57561,7 @@
             "description": "The creature that receives the die.",
             "type": "string",
             "x-sylvia-gm-reference": "entity",
-            "x-sylvia-gm-role": "ruling"
+            "x-sylvia-gm-role": "choice"
           },
           "lasting_state": {
             "type": "string",

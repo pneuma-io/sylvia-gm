@@ -1190,6 +1190,7 @@ fn a_bite_measures_its_distance_and_sight_on_the_map() {
                 {"input": "actor_can_see_target", "value": true, "source": "map"},
                 {"input": "attack_distance", "value": 5, "source": "map"},
                 {"input": "target_can_see_actor", "value": true, "source": "map"},
+                {"input": "target_is_charmer", "value": false, "source": "record"},
                 {"input": "witness_state_ids", "value": ["wolf-1"], "source": "map"}]},
             {"subject": "state", "path": [ENTITIES, "neri", "hp"], "equals": 2}
         ]),
@@ -1437,7 +1438,7 @@ fn witnesses_are_every_other_creature_that_sees_the_target() {
             ends_the_fight(),
             {"kind": "narration", "text": "The wolf bites while Bram watches."}
         ], "expect": [
-            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 3],
+            {"subject": "tool_results", "path": [4, "result", "result", "derived_facts", 4],
              "equals": {"input": "witness_state_ids", "value": ["bram", "wolf-1"], "source": "map"}}
         ]}]
     }));
@@ -1523,5 +1524,145 @@ fn a_thrown_dagger_reaches_its_long_range_diagonally() {
             json!({"sides": 4, "value": 3}),
         ],
     );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The bard's dagger attack on the wolf beside her, her saved state changed by `patch`, the
+/// attack's arguments by `arguments` (#291 E3: facts from the creatures' records).
+fn bard_attacks_wolf_with(id: &str, patch: J, arguments: J, rolls: Vec<J>, expect: Vec<J>) -> JsonMap {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    for (key, value) in patch.as_object().unwrap() {
+        bard_state[key] = value.clone();
+    }
+    let mut attack = json!({
+        "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+        "attack_mode": "melee", "attack_ability": "dexterity", "circumstantial_modifier": 0,
+        "advantage": false, "disadvantage": false, "fear_source_in_sight": false});
+    for (key, value) in arguments.as_object().unwrap() {
+        attack[key] = value.clone();
+    }
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The bard attacks the wolf with her dagger.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I go for the wolf with my dagger.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                             body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+            tool("resolve_combat_attack", attack),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The dagger flashes."}
+        ], "expect": expect}]
+    }))
+}
+
+/// E3: a Charmed creature's recorded charmer is measured. The bard is Charmed by the wolf
+/// (`timed_charm_caster_ids`), the GM does not say so, and the attack is refused as an attack on
+/// her charmer.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_recorded_charmer_is_measured() {
+    let result = bard_attacks_wolf_with(
+        "charmer-recorded",
+        json!({"conditions": ["charmed"], "timed_charm_caster_ids": ["wolf-1"]}),
+        json!({"mounted": false}),
+        vec![],
+        vec![
+            json!({"subject": "tool_results", "path": [2, "result", "reason"],
+                   "equals": "A Charmed creature cannot attack its charmer."}),
+            json!({"subject": "tool_results", "path": [2, "result", "derived_facts", 3],
+                   "equals": {"input": "target_is_charmer", "value": true, "source": "record"}}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// E3, no value: the bard is Charmed, but no recorded effect names her charmer, so Sylvia cannot
+/// tell whether the wolf is it. The GM's "not her charmer" stands and the attack goes ahead.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_unrecorded_charm_is_left_to_the_gm() {
+    let result = bard_attacks_wolf_with(
+        "charmer-unrecorded",
+        json!({"conditions": ["charmed"]}),
+        json!({"target_is_charmer": false, "mounted": false}),
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        vec![json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
+            json!({"input": "actor_can_see_target", "value": true, "source": "map"}),
+            json!({"input": "attack_distance", "value": 5, "source": "map"}),
+            json!({"input": "target_can_see_actor", "value": true, "source": "map"}),
+            json!({"input": "witness_state_ids", "value": ["neri"], "source": "map"}),
+        ]})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// E3: a summoned steed's rider is recorded as mounted (`otherworldly_steed_mount`), so
+/// `mounted` is measured.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_summoned_steeds_rider_is_measured_mounted() {
+    let result = bard_attacks_wolf_with(
+        "mounted-recorded",
+        json!({"otherworldly_steed_mount": "steed-1"}),
+        json!({}),
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        vec![json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts", 2],
+                    "equals": {"input": "mounted", "value": true, "source": "record"}})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// E3, no value: riding an ordinary horse is not recorded, so the GM's "mounted" stands and
+/// nothing is measured for it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_ordinary_mount_is_left_to_the_gm() {
+    let result = bard_attacks_wolf_with(
+        "mounted-unrecorded",
+        json!({}),
+        json!({"mounted": true}),
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+        vec![json!({"subject": "tool_results", "path": [2, "result", "result", "derived_facts"], "equals": [
+            json!({"input": "actor_can_see_target", "value": true, "source": "map"}),
+            json!({"input": "attack_distance", "value": 5, "source": "map"}),
+            json!({"input": "target_can_see_actor", "value": true, "source": "map"}),
+            json!({"input": "target_is_charmer", "value": false, "source": "record"}),
+            json!({"input": "witness_state_ids", "value": ["neri"], "source": "map"}),
+        ]})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// E3: a prepared creature's recorded Medicine modifier is measured. The wolf, prepared with
+/// Medicine +3, gives the bard first aid at 0 Hit Points and the GM does not give the modifier:
+/// 12 + 3 stabilizes her.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_recorded_medicine_modifier_is_measured() {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    bard_state["hp"] = json!(0);
+    let mut medic = wolf();
+    medic["arguments"]["skill_checks"] = json!([{"skill": "medicine", "modifier": 3}]);
+    let result = play(json!({
+        "id": "medicine-recorded", "description": "The wolf tends the fallen bard.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": [{"sides": 20, "value": 12}, {"sides": 4, "value": 2}],
+        "steps": [{"kind": "gm_turn", "message": "The wolf noses at Neri.", "replies": [
+            medic,
+            tool("stabilize_srd_creature", json!({"target": "neri", "actor_state": "wolf-1",
+                                                "advantage": false, "disadvantage": false})),
+            {"kind": "narration", "text": "Neri breathes easier."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [1, "result", "status"], "equals": "action_committed"},
+            {"subject": "tool_results", "path": [1, "result", "result", "derived_facts"],
+             "equals": [{"input": "medicine_modifier", "value": 3, "source": "record"}]}
+        ]}]
+    }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
