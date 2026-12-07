@@ -23,7 +23,8 @@ use crate::session_loop::{SessionFailure, SessionInputKind, SessionProvider, Ses
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use sylvia_app::action_sequences::{
-    compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest, PlayerActionRequest,
+    compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest, PlayerActionAnswer,
+    PlayerActionRequest,
 };
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
@@ -623,7 +624,7 @@ async fn play_action(
         Some(selection) => Json::Object(owned_payload(selection)?),
         None => Json::Null,
     };
-    let request = PlayerActionRequest {
+    let mut request = PlayerActionRequest {
         campaign_id: CAMPAIGN_ID.into(),
         source,
         operation_id: format!("scenario-action-{index}"),
@@ -633,6 +634,16 @@ async fn play_action(
         confirmation: step.get("confirmation").and_then(Json::as_str).map(str::to_owned),
         preview_only: flag(step, "preview_only"),
     };
+    // `confirm` (Sylvia's own scenarios only, not the Ruleset test format): preview the action,
+    // then confirm it with the preview's confirmation, as the player does.
+    if flag(step, "confirm") {
+        let preview = PlayerActionRequest { preview_only: true, confirmation: None, ..request.clone() };
+        if let PlayerActionAnswer::Preview(answer) =
+            direct_actions::player_action(store, OWNER_ID, &preview).await?
+        {
+            request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
+        }
+    }
     let answer = direct_actions::player_action(store, OWNER_ID, &request).await?;
     played.receipt = Some(plain::player_action(&answer));
     Ok(())

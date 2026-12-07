@@ -1783,3 +1783,41 @@ fn a_queued_combat_map_attack_measures_when_it_runs() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// #750, confirmed directly: the player presses Combat map Melee (Dex) on the wolf beside her and
+/// confirms it. The panel sends no distance or sight; the map measures them, and the preview and
+/// the confirmed execution bind the same selection, so the attack commits. Before, the
+/// confirmation never matched ("Preview and confirm the current action first").
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_confirmed_combat_map_attack_commits() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": "map-attack-confirmed", "description": "The player confirms a Combat map attack.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": [{"sides": 20, "value": 15}, {"sides": 20, "value": 5}, {"sides": 20, "value": 15},
+                  {"sides": 4, "value": 3}],
+        "steps": [
+            {"kind": "gm_turn", "message": "I keep my guard up against the wolf.", "replies": [
+                wolf(),
+                tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [5.0, 0.0, 0.0], "beast")])]})),
+                tool("take_dodge_action", json!({"actor": "neri", "actor_state": "neri"})),
+                tool("end_combat_turn", json!({})),
+                tool("end_combat_turn", json!({})),
+                {"kind": "narration", "text": "The wolf circles, wary. Your move, Neri."}
+            ], "expect": []},
+            {"kind": "player_action",
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "attack-melee-dexterity"},
+             "selection": {"map_revision": 1, "actor": "neri", "target": "wolf-1"},
+             "confirm": true,
+             "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                        {"subject": "state", "path": [ENTITIES, "wolf-1", "hp"], "equals": 6}]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
