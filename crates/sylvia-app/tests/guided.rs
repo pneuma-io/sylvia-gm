@@ -326,6 +326,7 @@ async fn finalize_step(
             dm_model_id: text(op, "dm_model_id"),
             plan_artifact_text: text(op, "plan_artifact_text"),
             structured_plan: op["structured_plan"].as_object(),
+            world: None,
         },
     )
     .await?;
@@ -473,6 +474,7 @@ async fn ruleset_step(
                     dm_model_id: text(op, "dm_model_id"),
                     plan_artifact_text: text(op, "plan_artifact_text"),
                     structured_plan: op["structured_plan"].as_object(),
+                    world: None,
                 },
             )
             .await?;
