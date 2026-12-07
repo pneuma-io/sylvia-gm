@@ -43,6 +43,11 @@ impl TokenEstimateHook {
     /// `estimate(value, model)`: reserve 25% above measured usage; without a measurement, the
     /// offline estimate of three bytes per token. Both add 32.
     pub fn estimate(&self, value: &Json, model: Option<&ModelInfo>) -> i64 {
+        self.estimate_size(size(value), model)
+    }
+
+    /// [`estimate`](Self::estimate) of a value whose canonical JSON is `bytes` long.
+    pub fn estimate_size(&self, bytes: usize, model: Option<&ModelInfo>) -> i64 {
         let key = model
             .map_or((String::new(), String::new()), |model| (model.provider_key.clone(), model.id.clone()));
         let ratio = self.bytes_per_token.lock().expect("estimate lock").get(&key).copied();
@@ -51,7 +56,7 @@ impl TokenEstimateHook {
             _ => 3.0,
         };
         // `math.ceil` of a float quotient; sizes are far below 2^53.
-        ((size(value) as f64) / divisor).ceil() as i64 + 32
+        ((bytes as f64) / divisor).ceil() as i64 + 32
     }
 
     fn observe(&self, context: &HookContext) -> Result<(), String> {
@@ -98,6 +103,11 @@ impl TokenEstimator {
     /// [`TokenEstimateHook::estimate`].
     pub fn estimate(&self, value: &Json, model: Option<&ModelInfo>) -> i64 {
         self.hook().estimate(value, model)
+    }
+
+    /// [`TokenEstimateHook::estimate_size`].
+    pub fn estimate_size(&self, bytes: usize, model: Option<&ModelInfo>) -> i64 {
+        self.hook().estimate_size(bytes, model)
     }
 
     /// The hook itself.

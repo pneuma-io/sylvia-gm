@@ -332,7 +332,7 @@ async fn run_case(case: &Value, now: &str) -> Result<(), String> {
     let recorder = Arc::new(Recorder::default());
     provider.hooks().unwrap().register(recorder.clone());
     let fitting = (case["wrap"] == json!(true))
-        .then(|| Arc::new(ContextFittingProvider::new(Arc::clone(&provider), None)));
+        .then(|| Arc::new(ContextFittingProvider::new(Arc::clone(&provider), false)));
     let used: Arc<dyn Provider> = match &fitting {
         Some(fitting) => fitting.clone(),
         None => Arc::clone(&provider),

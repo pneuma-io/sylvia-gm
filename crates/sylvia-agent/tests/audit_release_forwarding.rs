@@ -82,7 +82,7 @@ fn admin(inner: Arc<dyn Provider>, session: &str) -> AdminAuditedProvider {
 /// Each wrapper the test lists, around `inner`.
 fn wrappers(inner: Arc<dyn Provider>) -> Vec<(&'static str, Arc<dyn Provider>)> {
     vec![
-        ("context_fit", Arc::new(ContextFittingProvider::new(Arc::clone(&inner), None))),
+        ("context_fit", Arc::new(ContextFittingProvider::new(Arc::clone(&inner), false))),
         ("turn_reasoning", Arc::new(TurnReasoningProvider::new(Arc::clone(&inner), selection(), None))),
         ("admin_audit", Arc::new(admin(Arc::clone(&inner), "session-wrap"))),
         (
@@ -113,7 +113,7 @@ async fn the_full_gm_chain_forwards_release_to_the_concrete_provider() {
     chain = Arc::new(SessionBoundRequestMetadataProvider::new(chain, vec![("x-example".into(), "1".into())]));
     chain = Arc::new(admin(chain, "s"));
     chain = Arc::new(TurnReasoningProvider::new(chain, selection(), None));
-    chain = Arc::new(ContextFittingProvider::new(chain, None));
+    chain = Arc::new(ContextFittingProvider::new(chain, false));
     chain = Arc::new(working(chain));
     chain.release_idle().await;
     assert_eq!(inner.releases.load(Ordering::SeqCst), 1);

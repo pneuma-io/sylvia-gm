@@ -826,7 +826,15 @@ impl WorkingContextProvider {
                     grouped(capacity)
                 )));
             }
-            return Err(token_limit(CANNOT_SHORTEN));
+            // What the request needs and what to change, in the manner of Aider's token report.
+            let advice = self.model().map_or("", sylvia_provider::context_fit::larger_window_advice);
+            return Err(token_limit(format!(
+                "The instructions and tools alone need about {} tokens, more than the {} this model's {}-token \
+                 window leaves after the reply reserve and headroom. {advice} Saved work is intact.",
+                grouped(terms.fixed_tokens),
+                grouped(input_budget),
+                grouped(capacity)
+            )));
         }
         if !force && (self.model().is_none() || terms.history_tokens < terms.threshold) {
             // Legacy's rule says send. In ledger mode the wire decides only whether superseded

@@ -373,6 +373,8 @@ pub fn configured_provider_models(
         });
         let context_window = capacity.effective_context_window;
         let mut selected_output = field(row, "max_output_tokens").cloned();
+        let output_limit_defaulted =
+            is_none(selected_output.as_ref()) && not_runtime_managed(row) && known_model.is_none();
         if is_none(selected_output.as_ref()) && not_runtime_managed(row) {
             selected_output = Some(match known_model {
                 Some(model) => model.max_output_tokens.map_or(Data::None, Data::Int),
@@ -452,6 +454,7 @@ pub fn configured_provider_models(
         model.configured_runtime_mismatch = capacity.configured_runtime_mismatch;
         model.configured_declared_mismatch = capacity.configured_declared_mismatch;
         model.max_output_tokens = max_output_tokens;
+        model.output_limit_defaulted = output_limit_defaulted;
         model.builder_output_tokens = builder_output_tokens;
         model.transport = wire;
         model.provider_model_id = upstream_id;
@@ -709,6 +712,22 @@ impl ConfiguredProviderResolver {
         entry.configured_context_observed_at = capacity.configured_observed_at;
         entry.configured_runtime_mismatch = capacity.configured_runtime_mismatch;
         entry.configured_declared_mismatch = capacity.configured_declared_mismatch;
+        // What the server reports the model can do: tool calls (the GM needs them), and thinking,
+        // which takes an on/off reasoning effort (Ollama maps "none" to off) and room to think
+        // in the reply allowance (#229). Documented efforts are kept.
+        let reported = |name: &str| match discovered.as_ref().and_then(|row| row.get_str(name)) {
+            Some(Data::Bool(value)) => Some(*value),
+            _ => None,
+        };
+        if let Some(tools) = reported("supports_tools") {
+            entry.supports_tools = Some(tools);
+        }
+        if reported("supports_thinking") == Some(true) && entry.supported_reasoning_efforts.is_none() {
+            entry.supported_reasoning_efforts = Some(vec!["none".into(), "high".into()]);
+            entry.default_reasoning_effort = Some("high".into());
+            entry.reasoning_control = Some("openai".into());
+            entry.reasoning_source = "server_reported".into();
+        }
         Ok(())
     }
 

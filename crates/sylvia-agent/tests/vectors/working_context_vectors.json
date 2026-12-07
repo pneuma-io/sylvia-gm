@@ -9151,7 +9151,7 @@
    "outcome": {
     "error": {
      "class": "TokenLimitError",
-     "message": "Context cannot be shortened further: instructions, tools or the latest exchange are too large. Saved work is intact; use a larger context model or a bounded source read."
+     "message": "The instructions and tools alone need about 1,509 tokens, more than the 256 this model's 1,200-token window leaves after the reply reserve and headroom. Choose a model with a larger context window. Saved work is intact."
     }
    },
    "calls": [],

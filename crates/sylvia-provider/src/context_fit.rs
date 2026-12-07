@@ -3,16 +3,19 @@
 //!
 //! [`ContextFittingProvider`] measures every request before it is sent: the exact client
 //! request representation when the provider chain has one ([`Provider::request_representation`]),
-//! else the neutral request, encoded canonically. One token per UTF-8 byte bounds the input
-//! from above; a request whose bound plus the reply reserve exceeds the effective context window
-//! is refused with Python's `TokenLimitError` before anything is sent.
+//! else the neutral request, encoded canonically. The input is counted with the shared token
+//! estimate compaction plans with ([`crate::token_estimate`], learned from the server's
+//! reported usage), so a request compaction shaped is admitted. A request whose estimate plus
+//! the reply reserve exceeds the effective context window is refused with Python's
+//! `TokenLimitError` before anything is sent; a provider's own context rejection still compacts
+//! and retries (#229).
 //!
 //! Not ported: the `count_request_tokens` capability. No provider in the 0.4.1 snapshot defines
 //! it, so the authoritative-count branch is unreachable and every measurement is a conservative
 //! bound. The measured bytes include `timeout` as a JSON float, as every live Python caller
 //! passes a float (`120.0`, `60.0`) and the opening preflight passes none.
 
-use crate::catalog::{output_allowance, DEFAULT_OUTPUT_ALLOWANCE};
+use crate::catalog::{model_thinks, output_allowance, DEFAULT_OUTPUT_ALLOWANCE};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::HookManager;
 use crate::provider::{capability, BoxFuture, ChunkStream, Provider, ProviderRequest};
@@ -22,9 +25,6 @@ use std::sync::{Arc, Mutex};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
-
-/// `GM_MODE_MINIMUM_CONTEXT_TOKENS`: the loaded runtime a local GM model needs.
-pub const GM_MODE_MINIMUM_CONTEXT_TOKENS: i64 = 131_000;
 
 /// `RequestTokenMeasurement`: the preflight measurement of one exact prospective request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +85,32 @@ impl RequestTokenMeasurement {
     }
 }
 
+/// Where a model's effective window came from, as a refusal says it.
+pub fn window_source(source: &str) -> &'static str {
+    match source {
+        "runtime_reported" => " (as its server loaded it)",
+        "user_configured" => " (as set in Settings > Models)",
+        "provider_metadata" | "model_catalog" => " (the model's maximum)",
+        _ => "",
+    }
+}
+
+/// What a player can change to give `model` a larger window: the server's own setting for a
+/// local model, else a larger-context model (#229, in the manner of Aider's token report).
+pub fn larger_window_advice(model: &ModelInfo) -> &'static str {
+    let local = matches!(model.provider_mode.as_str(), "local" | "ollama");
+    match (local, model.provider_mode == "ollama" || model.provider_key == "ollama") {
+        (true, true) => {
+            "Raise the context length on the Ollama server (its app setting or OLLAMA_CONTEXT_LENGTH), reload the \
+             model and check with `ollama ps` that it runs fully on the GPU, then use Find models in Settings > Models."
+        }
+        (true, _) => {
+            "Load the model on its server with a larger context length, then use Find models in Settings > Models."
+        }
+        (false, _) => "Choose a model with a larger context window.",
+    }
+}
+
 /// `f"{value:,}"`.
 fn grouped(value: i64) -> String {
     let digits = value.unsigned_abs().to_string();
@@ -128,13 +154,14 @@ fn allowance(model: Option<&ModelInfo>) -> Option<i64> {
 pub struct ContextFittingProvider {
     provider: Arc<dyn Provider>,
     audit_context: Mutex<JsonMap>,
-    minimum_context_window: Option<i64>,
+    require_loaded_window: bool,
 }
 
 impl ContextFittingProvider {
-    /// `ContextFittingProvider(provider, minimum_context_window=...)`.
-    pub fn new(provider: Arc<dyn Provider>, minimum_context_window: Option<i64>) -> Self {
-        Self { provider, audit_context: Mutex::new(JsonMap::new()), minimum_context_window }
+    /// `ContextFittingProvider(provider, ...)`; with `require_loaded_window`, a request is sent
+    /// only once the server has reported the window it actually loaded (a local GM model).
+    pub fn new(provider: Arc<dyn Provider>, require_loaded_window: bool) -> Self {
+        Self { provider, audit_context: Mutex::new(JsonMap::new()), require_loaded_window }
     }
 
     /// The wrapped provider.
@@ -157,7 +184,19 @@ impl ContextFittingProvider {
         tools: Option<&[Json]>,
         options: &JsonMap,
     ) -> ProviderResult<RequestTokenMeasurement> {
-        self.admit(messages, tools, options)
+        self.admit(messages, tools, options, true)
+    }
+
+    /// The same measurement and its recorded evidence, without refusing a request for its size:
+    /// the guided-start preflight judges the opening against the planner's budget itself (#382).
+    /// A missing loaded window or tool support is still refused.
+    pub fn measure_request(
+        &self,
+        messages: &[Json],
+        tools: Option<&[Json]>,
+        options: &JsonMap,
+    ) -> ProviderResult<RequestTokenMeasurement> {
+        self.admit(messages, tools, options, false)
     }
 
     fn unselected() -> RequestTokenMeasurement {
@@ -185,6 +224,7 @@ impl ContextFittingProvider {
         messages: &[Json],
         tools: Option<&[Json]>,
         options: &JsonMap,
+        refuse_size: bool,
     ) -> ProviderResult<RequestTokenMeasurement> {
         // Synthetic in-process providers have no selected wire model.
         let Some(model) = self.provider.model_info() else { return Ok(Self::unselected()) };
@@ -194,17 +234,17 @@ impl ContextFittingProvider {
         let figures = model.context_figures();
         let valid_context_window = figures.context_window.filter(|&window| window > 0);
         let valid_runtime_context_window = figures.runtime_context_window.filter(|&window| window > 0);
-        let minimum_context_satisfied = self.minimum_context_window.is_none_or(|minimum| {
-            valid_runtime_context_window.is_some_and(|window| window >= minimum)
-                && valid_context_window.is_some_and(|window| window >= minimum)
-        });
+        let loaded_window_known = !self.require_loaded_window || valid_runtime_context_window.is_some();
         // `options.get("max_tokens", options.get("max_output_tokens", output_limit))`.
         let requested = options.get("max_tokens").or_else(|| options.get("max_output_tokens"));
         let requested_output = match requested.map_or(Some(output_limit), int_option) {
             Some(value) if value > 0 => value,
             _ => output_limit,
         };
-        if requested_output > output_limit && !runtime_managed {
+        // A model that thinks may be asked once for twice its allowance, when a reply spent its
+        // whole allowance thinking (the GM round's retry).
+        let output_ceiling = if model_thinks(model) { output_limit.saturating_mul(2) } else { output_limit };
+        if requested_output > output_ceiling && !runtime_managed {
             return Err(token_limit(
                 "Requested output reserve exceeds the configured output token limit. The Campaign Draft was preserved.",
             ));
@@ -234,21 +274,21 @@ impl ContextFittingProvider {
         if runtime_managed {
             overhead = "downstream_runtime_input_not_exposed";
         }
-        // One token per UTF-8 byte: a deliberately conservative upper bound, never an estimate.
-        let input_bound = request_bytes.len() as i64;
+        // The estimate compaction plans with: the most conservative bytes per token the server's
+        // usage has shown, less a quarter, or three bytes per token before any report.
+        let input_bound = crate::token_estimate::token_estimator(self.provider.as_ref())
+            .estimate_size(request_bytes.len(), Some(model));
         let required_bound = input_bound + output_reserve;
         let decision = if runtime_managed || valid_context_window.is_none() {
             "runtime_deferred"
-        } else if valid_context_window.is_some_and(|window| required_bound <= window)
-            && minimum_context_satisfied
-        {
+        } else if valid_context_window.is_some_and(|window| required_bound <= window) && loaded_window_known {
             "admitted"
         } else {
             "rejected"
         };
         let measurement = RequestTokenMeasurement {
-            precision: "conservative_bound",
-            source: "conservative_utf8_upper_bound",
+            precision: "estimate",
+            source: "reported_usage_estimate",
             request_layer,
             request_bytes: request_bytes.len(),
             request_sha256: sha256_hex(&request_bytes),
@@ -273,8 +313,8 @@ impl ContextFittingProvider {
         report.insert("runtime_context_observed_at".into(), text(&figures.runtime_context_observed_at));
         report.insert("configured_context_observed_at".into(), text(&model.configured_context_observed_at));
         report.insert("context_observed_at".into(), text(&figures.context_observed_at));
-        report.insert("minimum_context_window".into(), number(self.minimum_context_window));
-        report.insert("minimum_context_satisfied".into(), minimum_context_satisfied.into());
+        report.insert("loaded_window_required".into(), self.require_loaded_window.into());
+        report.insert("loaded_window_known".into(), valid_runtime_context_window.is_some().into());
         let audit = std::mem::take(&mut *self.audit_context.lock().expect("audit context lock"));
         let mut evidence = audit;
         evidence.insert("context_fit".into(), Json::Object(report));
@@ -282,32 +322,32 @@ impl ContextFittingProvider {
         capability(self.provider.as_ref(), |p| p.record_context_fit(&evidence).then_some(()));
         self.provider.set_audit_context(&evidence);
 
-        if let (false, Some(minimum)) = (minimum_context_satisfied, self.minimum_context_window) {
-            let model_name = if model.name.is_empty() { model.id.clone() } else { model.name.clone() };
-            let required = grouped(minimum);
-            let detected = match valid_runtime_context_window {
-                None => "its loaded runtime is unknown".to_owned(),
-                Some(runtime) => format!(
-                    "it reports {} loaded-runtime tokens and {} effective tokens",
-                    grouped(runtime),
-                    valid_context_window.map_or_else(|| "unknown".to_owned(), grouped),
-                ),
-            };
-            return Err(token_limit(format!(
-                "Local GM model '{model_name}' ({}) cannot start or resume because {detected}; {required} tokens \
-                 are required. Reload a local model with at least {required} context tokens. In Settings > Models, \
-                 expand Connection and choose Add another model, then Find models. Select the loaded model again \
-                 and use Add model, then Manual Retry. The request was not sent.",
+        let model_name = if model.name.is_empty() { model.id.clone() } else { model.name.clone() };
+        if tools.is_some_and(|tools| !tools.is_empty()) && model.supports_tools == Some(false) {
+            return Err(ProviderError::new(ErrorKind::Provider, format!(
+                "Model '{model_name}' ({}) reports that it does not support tool calls, which this chat needs. \
+                 Choose a model with tool support in Settings > Models. The request was not sent.",
                 model.id
             )));
         }
-        if decision == "rejected" {
+        if !loaded_window_known {
             return Err(token_limit(format!(
-                "Complete request cannot be shown to fit the selected model ({} token upper bound including \
-                 reply reserve; {} available). Choose a larger-context model or reduce the current bounded \
-                 answer. The Campaign Draft was preserved.",
+                "Local GM model '{model_name}' ({}) cannot start or resume because its server has not reported the \
+                 context window it loaded. Load the model on its server (Ollama: `ollama ps` shows the loaded context; \
+                 LM Studio: load it with the context length you want), then in Settings > Models expand Connection, \
+                 choose Add another model, then Find models. Select the loaded model again and use Add model, then \
+                 Manual Retry. The request was not sent.",
+                model.id
+            )));
+        }
+        if decision == "rejected" && refuse_size {
+            return Err(token_limit(format!(
+                "The complete request needs about {} tokens with the reply reserve, but '{model_name}' has {}{}. \
+                 {} The Campaign Draft was preserved.",
                 grouped(required_bound),
                 valid_context_window.map_or_else(String::new, grouped),
+                window_source(&figures.context_window_source),
+                larger_window_advice(model),
             )));
         }
         Ok(measurement)
@@ -352,7 +392,7 @@ impl Provider for ContextFittingProvider {
         Box::pin(async move {
             request.options = self.call_options(request.options);
             let options = Self::admission_options(request.stream, request.timeout, &request.options);
-            self.admit(&request.messages, request.tools.as_deref(), &options)?;
+            self.admit(&request.messages, request.tools.as_deref(), &options, true)?;
             self.provider.generate(request).await
         })
     }
@@ -362,7 +402,7 @@ impl Provider for ContextFittingProvider {
         let admitted = futures_util::stream::once(async move {
             request.options = self.call_options(request.options);
             let options = Self::admission_options(true, request.timeout, &request.options);
-            self.admit(&request.messages, request.tools.as_deref(), &options).map(|_| request)
+            self.admit(&request.messages, request.tools.as_deref(), &options, true).map(|_| request)
         });
         Box::pin(admitted.flat_map(move |admitted| match admitted {
             Ok(request) => self.provider.generate_stream(request),
@@ -394,9 +434,10 @@ impl Provider for ContextFittingProvider {
 }
 
 /// `_context_fitted_provider(provider, gm_mode=...)` (`interfaces/owner_process.py`): the one
-/// request-fit wrapper every live Builder and GM call path uses. A local GM model must load at
-/// least [`GM_MODE_MINIMUM_CONTEXT_TOKENS`].
+/// request-fit wrapper every live Builder and GM call path uses. A local GM model must have
+/// reported the window its server loaded: its catalog maximum is not what the server applies.
+/// There is no fixed minimum; whether a campaign fits is measured (the opening preflight, #382).
 pub fn context_fitted_provider(provider: Arc<dyn Provider>, gm_mode: bool) -> ContextFittingProvider {
     let local = provider.model_info().is_some_and(ModelInfo::local_server);
-    ContextFittingProvider::new(provider, (gm_mode && local).then_some(GM_MODE_MINIMUM_CONTEXT_TOKENS))
+    ContextFittingProvider::new(provider, gm_mode && local)
 }
