@@ -209,9 +209,10 @@ fn in_this_shard(id: &str) -> bool {
 }
 
 /// Run one scenario on the bundled SRD Lite; the runner's whole result. A scenario in another
-/// share passes without playing.
+/// share passes without playing. The saved campaign must pass the owner's startup integrity check
+/// (a GM call with measured facts once saved its measured inputs under its request's hash).
 fn play(scenario: J) -> JsonMap {
-    play_then(scenario, |_| {})
+    play_then(scenario, passes_startup_check)
 }
 
 /// [`play`], then `saved` reads the scenario's campaign database before it is deleted.
