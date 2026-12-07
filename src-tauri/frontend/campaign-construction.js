@@ -1144,10 +1144,15 @@
         !state.constructionDraftId || !state.activeSessionId) return;
     const suggested = `${$('construction-name').value.trim() || 'Campaign'} Plan`;
     // One dialog asks for the name and states what saving keeps and removes.
-    const title = await askInApp({ title: 'Save as New Campaign Plan',
-      message: 'Save a reusable sibling? Sylvia will remove the current party and known private ' +
+    // A No Ruleset Plan's party is never part of it (#718): the party is the Interview's own step.
+    const message = isNoRuleset()
+      ? 'Save a reusable copy of this No Ruleset Campaign Plan? Its world and GM-only story ' +
+        'secrets are kept; your party and your boundaries and requests are not. The current ' +
+        'campaign will not be changed.'
+      : 'Save a reusable sibling? Sylvia will remove the current party and known private ' +
         'Interview overlays while preserving reusable GM-only story secrets. The current ' +
-        'campaign will not be changed.',
+        'campaign will not be changed.';
+    const title = await askInApp({ title: 'Save as New Campaign Plan', message,
       field: { label: 'Name the reusable Campaign Plan', value: suggested }, confirmLabel: 'Save' });
     if (title == null || !title.trim()) return;
     $('save-reusable-plan-btn').disabled = true;
@@ -1165,6 +1170,8 @@
       state.reusableCampaignPlans = (catalog || []).filter(
         (item) => item.kind === 'campaign_plan' && item.reusable === true
       );
+      // The saved copy is offered in the No Ruleset Plan step at once; the choice stays as it was.
+      if (isNoRuleset()) renderNoRulesetPlanChoices();
       setInlineStatus(`Saved ${saved.title} as a reusable Campaign Plan · current Draft unchanged`, 'construction');
     } catch (e) {
       setInlineStatus(friendlyCommandError(
