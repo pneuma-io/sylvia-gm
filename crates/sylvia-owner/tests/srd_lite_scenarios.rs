@@ -1403,3 +1403,67 @@ fn witnesses_are_every_other_creature_that_sees_the_target() {
     }));
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
+
+/// The bard's dagger attack on the wolf at `at`, its distance and sight measured from the map.
+fn bard_attacks_wolf_at(id: &str, bard_at: [f64; 3], at: [f64; 3], mode: &str, rolls: Vec<J>) -> JsonMap {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut all_rolls = vec![json!({"sides": 20, "value": 15}), json!({"sides": 20, "value": 5})];
+    all_rolls.extend(rolls);
+    play(json!({
+        "id": id, "description": "The bard attacks the wolf with her dagger.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": all_rolls,
+        "steps": [{"kind": "gm_turn", "message": "I go for the wolf with my dagger.", "replies": [
+            wolf(),
+            tool("start_combat_encounter_entities", json!({
+                "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                "second_surprised": false, "tie_winner": "first",
+                "combat_scenes": [field(vec![body("neri", bard_at, "humanoid"),
+                                             body("wolf-1", at, "beast")])]})),
+            tool("resolve_combat_attack", json!({
+                "actor": "neri", "target": "wolf-1", "attack_sequence": "primary", "use_graze_on_miss": false,
+                "attack_mode": mode, "attack_ability": "dexterity", "mounted": false,
+                "circumstantial_modifier": 0, "advantage": false, "disadvantage": false,
+                "target_is_charmer": false, "fear_source_in_sight": false})),
+            ends_the_fight(),
+            {"kind": "narration", "text": "The dagger flashes."}
+        ], "expect": [
+            {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"}
+        ]}]
+    }))
+}
+
+/// #736: a diagonal neighbour is within a 5-ft reach on the grid. The weapon attack checks reach
+/// with the relation node's distance: 5 ft on the grid, where the straight line (7.07 ft) refused
+/// it ("The actual weapon target is beyond range or lacks a clear path on this plane.").
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_dagger_reaches_a_diagonal_neighbour() {
+    let result = bard_attacks_wolf_at(
+        "dagger-diagonal",
+        [0.0, 0.0, 0.0],
+        [5.0, 5.0, 0.0],
+        "melee",
+        vec![json!({"sides": 20, "value": 15}), json!({"sides": 4, "value": 3})],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// #736 near a range limit: a dagger thrown at the wolf 12 squares away diagonally is 60 ft on the
+/// grid, exactly its long range (at Disadvantage); the straight line (84.9 ft) refused it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_thrown_dagger_reaches_its_long_range_diagonally() {
+    let result = bard_attacks_wolf_at(
+        "dagger-long-diagonal",
+        [-30.0, -30.0, 0.0],
+        [30.0, 30.0, 0.0],
+        "thrown",
+        vec![
+            json!({"sides": 20, "value": 18}),
+            json!({"sides": 20, "value": 17}),
+            json!({"sides": 4, "value": 3}),
+        ],
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}

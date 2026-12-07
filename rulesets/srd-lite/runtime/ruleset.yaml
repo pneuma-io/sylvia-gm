@@ -105116,6 +105116,12 @@ tools:
         value: _grid_first.footprint.half_extents
       condition: _grid_first.footprint.kind == 'box'
     - set:
+        field: _grid_half_first
+        value:
+        - _grid_first.footprint.radius
+        - _grid_first.footprint.radius
+      condition: _grid_first.footprint.kind == 'circle'
+    - set:
         field: _grid_half_second
         value:
         - 0
@@ -105124,6 +105130,12 @@ tools:
         field: _grid_half_second
         value: _grid_second.footprint.half_extents
       condition: _grid_second.footprint.kind == 'box'
+    - set:
+        field: _grid_half_second
+        value:
+        - _grid_second.footprint.radius
+        - _grid_second.footprint.radius
+      condition: _grid_second.footprint.kind == 'circle'
     - set:
         field: _grid_gap_0
         value: max(0, abs(_grid_first.position[0] - _grid_second.position[0]) - _grid_half_first[0] - _grid_half_second[0])
