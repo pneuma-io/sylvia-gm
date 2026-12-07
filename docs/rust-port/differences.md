@@ -41,6 +41,7 @@ its test, and its detail to the record if it needs more than a line.
 | D16 | **Content patterns and identifiers use newer Unicode.** Letters added since Unicode 15.0, and combining vowel signs, count as parts of names and words; case-insensitive matching follows Rust's Unicode case folding. Whitespace and digits read as before. | Rust's maintained Unicode support replaces copied 2022 tables. | T1, T3 |
 | D17 | **A saved Plan's title is kept as written**, backslashes included (`\n` stays `\n`). | 0.4.1 read it as a regular-expression replacement, so `\q` was refused and `\n` became a line break. | T4 |
 | D18 | **A package manifest's byte count** past 2^63 is refused when the manifest is read, inside the same "Package archive admission failed". | Sizes are 64-bit; archives are limited to 64 MiB anyway. | 9 |
+| D34 | **A package runtime may hold up to 600,000 values** once its parameter declarations are expanded, where 0.4.1 refused more than 501,000 ("Package runtime has too many nodes", or "YAML expansion exceeds the supported node limit" before expansion). | SRD Lite has reached 499,957 with the 0.4.2 rules work, and its measured-facts and grid-distance changes go further. The limit guards against broken or hostile packages, and 600,000 leaves room to grow. | 76 |
 
 ## Settings and providers
 

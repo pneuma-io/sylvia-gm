@@ -16,10 +16,11 @@ use std::time::{Duration, Instant};
 use sylvia_base::yaml::{self, Constructor, Hooks, Loader, NodeId, Value, YamlError};
 use sylvia_domain::yaml_bounds::{validate_yaml_graph, YamlGraphLimits};
 
-/// The package runtime loader's limits (`sylvia_app::package_runtime::GRAPH_LIMITS`).
+/// The package runtime loader's limits (`sylvia_app::package_runtime::GRAPH_LIMITS`; 600,000 nodes
+/// since port difference 76).
 const RUNTIME: YamlGraphLimits = YamlGraphLimits {
     maximum_depth: 64,
-    maximum_nodes: 501_000,
+    maximum_nodes: 600_000,
     maximum_object_members: Some(25_000),
     count_mapping_keys: false,
 };
