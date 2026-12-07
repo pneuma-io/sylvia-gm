@@ -142,3 +142,78 @@ async fn implausible_usage_is_clamped_and_a_filled_window_tightens_the_estimate(
     hook.record_filled_window(&request, 40_000, &model);
     assert!(hook.estimate(&request, Some(&model)) > 40_000);
 }
+
+/// A local server that cut a prompt to fit reports far fewer tokens than its text could hold:
+/// Ollama 0.31.2 kept 4,098 tokens of an 80,569-byte request at an 8,192-token window. The
+/// reply is not trusted; a hosted service's report of the same is only clamped (#229).
+#[tokio::test]
+async fn a_local_server_that_cut_the_prompt_is_not_trusted() {
+    use futures_util::StreamExt;
+    use std::sync::Arc;
+    use sylvia_provider::factory::{ClientBuilder, DefaultProviderFactory};
+    use sylvia_provider::http::{HttpTransport, Piece, ScriptedReply, ScriptedTransport};
+    use sylvia_provider::openai_compat::SdkEnvironment;
+    use sylvia_provider::registry::ProviderFactory;
+    use sylvia_provider::types::{ProviderConfig, RetryConfig, TimeoutConfig};
+
+    fn event(value: &J) -> Piece {
+        Piece::Bytes(format!("data: {value}\n\n").into_bytes())
+    }
+    async fn outcome(mode: &str, prompt_tokens: i64, bytes: usize) -> Result<(), String> {
+        let transport = Arc::new(ScriptedTransport::new(vec![ScriptedReply::Respond {
+            status: 200,
+            headers: vec![("content-type".into(), "text/event-stream".into())],
+            pieces: vec![
+                event(&json!({"id": "x", "object": "chat.completion.chunk", "created": 1, "model": "m",
+                              "choices": [{"index": 0, "delta": {"content": "The gate opens."}, "finish_reason": "stop"}]})),
+                event(
+                    &json!({"id": "x", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [],
+                              "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": 4, "total_tokens": prompt_tokens + 4}}),
+                ),
+                Piece::Bytes(b"data: [DONE]\n\n".to_vec()),
+            ],
+        }]));
+        let shared = Arc::clone(&transport);
+        let client: Arc<ClientBuilder> =
+            Arc::new(move |_: &TimeoutConfig| Ok(Arc::clone(&shared) as Arc<dyn HttpTransport>));
+        let factory = DefaultProviderFactory::new(client, SdkEnvironment::default());
+        let mut config = ProviderConfig::new("custom", "chat_completions", "http://127.0.0.1:11434/v1");
+        let mut info = ModelInfo::new("custom/qwen3:4b", "qwen3:4b", "qwen3:4b", "custom", mode);
+        info.transport = "chat_completions".into();
+        info.context_window = Some(8_192);
+        config.models = vec![info.post_init()];
+        config.api_key = "synthetic".into();
+        config.retry_config = Some(RetryConfig { max_retries: 0, ..RetryConfig::default() });
+        let provider = factory.create(config).unwrap();
+        let request = ProviderRequest {
+            messages: vec![json!({"role": "user", "content": "w".repeat(bytes)})],
+            tools: None,
+            stream: true,
+            timeout: 30.0,
+            options: Default::default(),
+        };
+        let mut stream = provider.generate_stream(request);
+        let mut result = Ok(());
+        while let Some(item) = stream.next().await {
+            if let Err(error) = item {
+                assert!(error.is(ErrorKind::TokenLimit), "{error:?}");
+                result = Err(error.message);
+            }
+        }
+        drop(stream);
+        provider.close().await;
+        result
+    }
+
+    // Cut: 80 KB reported as 4,098 tokens, about 20 bytes per token.
+    let cut = outcome("ollama", 4_098, 80_000).await.unwrap_err();
+    assert!(cut.starts_with(sylvia_provider::reply::FILLED_CONTEXT), "{cut}");
+    assert!(outcome("local", 4_098, 80_000).await.is_err());
+    // Not cut: 20 KB reported as 4,500 tokens, as a real tokenizer counts.
+    assert_eq!(outcome("ollama", 4_500, 20_000).await, Ok(()));
+    // A hosted service refuses an oversized prompt rather than cutting it: its odd report is
+    // clamped by the estimate, not treated as a cut.
+    assert_eq!(outcome("byok", 4_098, 80_000).await, Ok(()));
+    // A report as large as the window is a filled context on any route.
+    assert!(outcome("byok", 8_192, 20_000).await.is_err());
+}

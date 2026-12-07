@@ -78,6 +78,13 @@ pub fn model_thinks(model: &ModelInfo) -> bool {
     model.supported_reasoning_efforts.as_ref().is_some_and(|efforts| !efforts.is_empty())
 }
 
+/// Whether a reply that spent its whole allowance thinking may be asked once for twice that
+/// allowance: the model thinks, or its allowance is Sylvia's default because no limit was set
+/// or documented. A limit the player or the model's documentation set is kept (#229).
+pub fn reply_room_can_grow(model: &ModelInfo) -> bool {
+    model_thinks(model) || model.output_limit_defaulted
+}
+
 /// `output_allowance(model, builder=...)`: an enforceable allowance, or `None` for
 /// runtime-managed output.
 pub fn output_allowance(model: &ModelInfo, builder: bool) -> Option<i64> {

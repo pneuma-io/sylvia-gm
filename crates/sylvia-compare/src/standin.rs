@@ -39,6 +39,9 @@
 //! - `[full-context:<n>]` makes the first request answering that player message report `n`
 //!   prompt tokens, as a server that cut the prompt to fit an `n`-token window reports (#229).
 //!   The marker is left out of the echoed narration.
+//! - `[think-only]` makes the first request answering that player message spend its whole reply
+//!   thinking: reasoning only, no text or call, cut off at its length limit, as a thinking model
+//!   does when its allowance is too small (#229). The marker is left out of the echoed narration.
 //!
 //! A session can make the stand-in report usage as a real server would (`standin_usage:
 //! "measured"`, off by default): about one prompt token per four request bytes, so Sylvia's token
@@ -531,6 +534,34 @@ fn answer(stream: &TcpStream, body: &Json, player: &str, state: &State, streamin
     if !state.delay.is_zero() {
         std::thread::sleep(state.delay);
     }
+    if think_only(player, state) {
+        let usage = usage(PROMPT_TOKENS);
+        if streaming {
+            let mut events = vec![role_chunk()];
+            for piece in ["The player wants ", "the gate. I should ", "consider every rule first..."] {
+                events.push(chunk(json!({"reasoning_content": piece}), None));
+            }
+            events.push(chunk(json!({}), Some("length")));
+            events.push(json!({
+                "id": "standin-1", "object": "chat.completion.chunk", "created": CREATED, "model": MODEL,
+                "choices": [], "usage": usage,
+            }));
+            write_events(stream, &events);
+            return false;
+        }
+        return write_json(
+            stream,
+            200,
+            &json!({
+                "id": "standin-1", "object": "chat.completion", "created": CREATED, "model": MODEL,
+                "choices": [{"index": 0, "finish_reason": "length", "message": {
+                    "role": "assistant", "content": null,
+                    "reasoning_content": "The player wants the gate. I should consider every rule first...",
+                }}],
+                "usage": usage,
+            }),
+        );
+    }
     let reply = plan_reply(body, player, state.narration);
     let measured =
         state.measured_usage.load(Ordering::SeqCst).then(|| (body.to_string().len() as i64 + 3) / 4);
@@ -554,6 +585,12 @@ fn full_context(player: &str, state: &State) -> Option<i64> {
     let captures = marker.captures(player)?;
     let first = state.failed.lock().expect("failed lock").insert(captures[0].to_owned());
     first.then(|| captures[1].parse().ok()).flatten()
+}
+
+/// `[think-only]` in the player's message, for the first request answering it.
+fn think_only(player: &str, state: &State) -> bool {
+    player.contains("[think-only]")
+        && state.failed.lock().expect("failed lock").insert("[think-only]".to_owned())
 }
 
 /// The player's text: the newest user message the application did not seal as its own
@@ -702,7 +739,7 @@ fn marker_call(request: &Json, player: &str) -> Option<Reply> {
 fn journey_reply(player: &str) -> String {
     static MARKERS: OnceLock<Regex> = OnceLock::new();
     let markers = MARKERS.get_or_init(|| {
-        Regex::new(r"\[(hold|fail|late|file-as-text|full-context:[0-9]+)\]").expect("static pattern")
+        Regex::new(r"\[(hold|fail|late|file-as-text|think-only|full-context:[0-9]+)\]").expect("static pattern")
     });
     let player = without_call_markers(player);
     let without = markers.replace_all(&player, "");
@@ -897,7 +934,12 @@ fn write_json(stream: &TcpStream, status: u16, payload: &Json) -> bool {
 
 /// A whole event stream with a length, then the connection closes.
 fn write_stream(stream: &TcpStream, reply: &Reply, prompt_tokens: i64) {
-    let mut body = event_text(&stream_events(reply, prompt_tokens));
+    write_events(stream, &stream_events(reply, prompt_tokens));
+}
+
+/// [`write_stream`] of the given events.
+fn write_events(stream: &TcpStream, events: &[Json]) {
+    let mut body = event_text(events);
     body.push_str("data: [DONE]\n\n");
     write_event_body(stream, &body);
 }

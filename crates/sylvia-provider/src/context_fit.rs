@@ -15,7 +15,7 @@
 //! bound. The measured bytes include `timeout` as a JSON float, as every live Python caller
 //! passes a float (`120.0`, `60.0`) and the opening preflight passes none.
 
-use crate::catalog::{model_thinks, output_allowance, DEFAULT_OUTPUT_ALLOWANCE};
+use crate::catalog::{output_allowance, reply_room_can_grow, DEFAULT_OUTPUT_ALLOWANCE};
 use crate::error::{ErrorKind, ProviderError, ProviderResult};
 use crate::hooks::HookManager;
 use crate::provider::{capability, BoxFuture, ChunkStream, Provider, ProviderRequest};
@@ -241,9 +241,11 @@ impl ContextFittingProvider {
             Some(value) if value > 0 => value,
             _ => output_limit,
         };
-        // A model that thinks may be asked once for twice its allowance, when a reply spent its
-        // whole allowance thinking (the GM round's retry).
-        let output_ceiling = if model_thinks(model) { output_limit.saturating_mul(2) } else { output_limit };
+        // A reply that spent its whole allowance thinking may be asked once for twice that
+        // allowance (the GM round's retry), when the model thinks or the allowance is Sylvia's
+        // default.
+        let output_ceiling =
+            if reply_room_can_grow(model) { output_limit.saturating_mul(2) } else { output_limit };
         if requested_output > output_ceiling && !runtime_managed {
             return Err(token_limit(
                 "Requested output reserve exceeds the configured output token limit. The Campaign Draft was preserved.",
