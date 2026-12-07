@@ -9,7 +9,9 @@ use super::tools::spec::{ToolHandler, ToolSpec, ToolsetName};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use sylvia_app::no_ruleset_workspace::{check_no_ruleset_workspace, read_no_ruleset_workspace, NoRulesetWorkspace};
+use sylvia_app::no_ruleset_workspace::{
+    check_no_ruleset_workspace, read_no_ruleset_workspace, NoRulesetWorkspace,
+};
 use sylvia_base::{json, CodedResult, Json, JsonMap};
 use sylvia_domain::no_ruleset_world::{
     refuse_directives, validate_world, WORLD_FILE, WORLD_FORMAT, WORLD_VERSION,
@@ -40,7 +42,8 @@ fn read(workspace: &Path) -> Result<Option<NoRulesetWorkspace>, String> {
 fn write_json(path: &Path, value: &Json) -> Result<(), String> {
     let text = json::dumps(value, json::Dump::INDENT2.ascii(false));
     let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, text.as_bytes()).map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+    std::fs::write(&temporary, text.as_bytes())
+        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
     std::fs::rename(&temporary, path).map_err(|error| format!("Could not write {}: {error}", path.display()))
 }
 
@@ -142,7 +145,9 @@ fn add_records(workspace: &Path, params: &JsonMap) -> Json {
 }
 
 fn remove_records(workspace: &Path, params: &JsonMap) -> Json {
-    let Some(Json::Array(ids)) = params.get("ids") else { return failure("ids must be a list of record ids") };
+    let Some(Json::Array(ids)) = params.get("ids") else {
+        return failure("ids must be a list of record ids");
+    };
     let ids: Vec<&str> = ids.iter().filter_map(Json::as_str).collect();
     if ids.is_empty() || ids.len() > 200 {
         return failure("Give 1 to 200 ids to remove");
@@ -224,7 +229,9 @@ fn read_records(workspace: &Path, params: &JsonMap) -> Json {
 
 fn short(params: &JsonMap, key: &str, limit: usize) -> Result<String, String> {
     match params.get(key) {
-        Some(Json::String(text)) if !text.trim().is_empty() && text.chars().count() <= limit => Ok(text.trim().to_owned()),
+        Some(Json::String(text)) if !text.trim().is_empty() && text.chars().count() <= limit => {
+            Ok(text.trim().to_owned())
+        }
         _ => Err(format!("{key} must be text of 1 to {limit} characters")),
     }
 }
@@ -246,13 +253,16 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
             Some(Json::Array(items)) if items.len() <= 12 => items
                 .iter()
                 .map(|item| match item {
-                    Json::String(text) if !text.trim().is_empty() && text.chars().count() <= 160 => Ok(text.trim().to_owned()),
+                    Json::String(text) if !text.trim().is_empty() && text.chars().count() <= 160 => {
+                        Ok(text.trim().to_owned())
+                    }
                     _ => Err("content_notes must be short phrases of up to 160 characters".to_owned()),
                 })
                 .collect::<Result<_, _>>()?,
             Some(_) => return Err("content_notes must be a list of at most 12 short phrases".into()),
         };
-        refuse_directives(&json!([name, pitch, notes]), "the proposal", true).map_err(|error| error.message().to_owned())?;
+        refuse_directives(&json!([name, pitch, notes]), "the proposal", true)
+            .map_err(|error| error.message().to_owned())?;
         let player = card(params.get("player_character").unwrap_or(&Json::Null), "player_character")?;
         let alternatives = match params.get("alternatives") {
             None | Some(Json::Null) => Vec::new(),
@@ -261,7 +271,9 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
                 .enumerate()
                 .map(|(index, item)| card(item, &format!("alternatives[{index}]")))
                 .collect::<Result<_, _>>()?,
-            Some(_) => return Err(format!("alternatives must be a list of at most {MAX_ALTERNATIVES} cards")),
+            Some(_) => {
+                return Err(format!("alternatives must be a list of at most {MAX_ALTERNATIVES} cards"))
+            }
         };
         let files = read(workspace)?.ok_or("Write the Plan before proposing the setup")?;
         let maximum = files
@@ -278,7 +290,11 @@ fn propose(workspace: &Path, params: &JsonMap) -> Json {
                 .enumerate()
                 .map(|(index, item)| card(item, &format!("companions[{index}]")))
                 .collect::<Result<_, _>>()?,
-            Some(_) => return Err(format!("companions must be a list of at most {maximum} cards (the Plan's limit)")),
+            Some(_) => {
+                return Err(format!(
+                    "companions must be a list of at most {maximum} cards (the Plan's limit)"
+                ))
+            }
         };
         let checked = check_no_ruleset_workspace(&files, &closure()?)
             .map_err(|error| format!("The Plan doesn't pass its check yet: {}", error.message()))?;

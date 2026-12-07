@@ -3576,7 +3576,7 @@
       },
       "tracked_skill": {
        "name": "BUILD CAMPAIGN PLAN",
-       "sha256": "4de7e57525961304c8c8fd5979b94c6864c5a007f038c0820a6432eea40346a1"
+       "sha256": "c350f14c9de393c58aa54eca8931e71fe1e5f0098dd70ed379cef0cd17ed8330"
       }
      }
     },
@@ -3603,7 +3603,7 @@
       "package_closure_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "tracked_skill": {
        "name": "BUILD CAMPAIGN PLAN",
-       "sha256": "4de7e57525961304c8c8fd5979b94c6864c5a007f038c0820a6432eea40346a1"
+       "sha256": "c350f14c9de393c58aa54eca8931e71fe1e5f0098dd70ed379cef0cd17ed8330"
       }
      }
     }

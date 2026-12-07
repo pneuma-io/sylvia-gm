@@ -11,7 +11,6 @@
 //! store through [`BlockingStore`], one store job per `AuthorityOwner` method, while the turn
 //! holds the owner's operation.
 
-use super::tools::research::Research;
 use super::character_tools::{
     ParticipantInput, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
 };
@@ -22,6 +21,7 @@ use super::source_tools::{
     References, SettingPublisher, SourceSelection,
 };
 use super::title::{opening_title, TITLE_LIMIT};
+use super::tools::research::Research;
 use super::turn::{
     persist_builder_turn, BuilderOwner, BuilderSessionProvider, BuilderTurn, BuilderTurnTools,
     HistoryReferences,
