@@ -52,6 +52,20 @@
     try { localStorage.setItem(SHELL_LAYOUT_KEY, JSON.stringify(state.sidebarCollapsed)); }
     catch (_) { /* Keep the controls usable when local preferences cannot be saved. */ }
   }
+  /**
+   * The header's "Ruleset · Setting" line. A Draft has no packages yet, so the owner labels both
+   * "Not selected"; once its Interview has chosen No Ruleset (#571), the line says so, as the
+   * play view will.
+   */
+  function campaignSubtitle(campaign) {
+    const ruleset = state.constructionDraftId === campaign.campaign_id
+      ? state.constructionAnswers?.ruleset?.value : null;
+    const noRuleset = campaign.availability === 'draft' && Boolean(ruleset) && ruleset.candidate_id === null;
+    return [
+      concisePackageLabel(noRuleset ? '' : campaign.ruleset_label, 'ruleset'),
+      concisePackageLabel(noRuleset ? '' : campaign.campaign_setting_label, 'setting'),
+    ].join(' · ');
+  }
   function renderShellNavigation() {
     const frame = $('session-frame');
     const panels = hasGamePanels();
@@ -77,8 +91,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.viewMode === mode));
     const campaign = state.view === 'session' && state.activeCampaignId
       ? state.campaigns.find((item) => item.campaign_id === state.activeCampaignId) : null;
-    const subtitle = campaign ? [concisePackageLabel(campaign.ruleset_label, 'ruleset'),
-      concisePackageLabel(campaign.campaign_setting_label, 'setting')].join(' · ')
+    const subtitle = campaign ? campaignSubtitle(campaign)
       : state.view === 'session' && state.activeSessionRole === 'builder' ? 'Builder session' : '';
     if ($('session-subtitle')) {
       $('session-subtitle').textContent = subtitle;

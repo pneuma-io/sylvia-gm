@@ -17,6 +17,7 @@
   // Defined in scripts that load after this one: looked up when called.
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', ['selectedIndexEntry', 'startBuilderChat']);
   const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
+  const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
 
   // ---- Campaign construction: confirm stable identity, then bind Builder lane ----
@@ -33,7 +34,9 @@
   function updateReusableLibraryDeleteControls() {
     const plan = selectedCampaignPlan();
     $('delete-reusable-plan-btn').hidden = !(plan?.reusable && plan.content_sha256);
-    $('export-campaign-plan-btn').hidden = !(plan?.content_sha256);
+    // A Plan file carries the Plan's packages; a No Ruleset Plan has none, so it isn't exported yet.
+    $('export-campaign-plan-btn').hidden = !(plan?.content_sha256) ||
+      (plan.ruleset == null && plan.campaign_setting == null);
     const player = (state.campaignPartyOptions?.player_archetypes || []).find(
       (item) => item.id === $('rift-archetype').value
     );
@@ -894,10 +897,12 @@
     }
     if (stepId === 'plan' && isNoRuleset()) {
       const choice = $('construction-template').value;
-      return {
-        visible: $('construction-template').selectedOptions[0]?.textContent || choice,
-        value: { plan_id: null, plan_mode: NO_RULESET_PLAN_CHOICES[choice] || choice },
-      };
+      const visible = $('construction-template').selectedOptions[0]?.textContent || choice;
+      // A saved No Ruleset Plan is named by `saved_plan_id`: `plan_id` names a Ruleset's Plan.
+      if (savedNoRulesetPlans().some((plan) => plan.id === choice)) {
+        return { visible, value: { plan_id: null, plan_mode: 'saved', saved_plan_id: choice } };
+      }
+      return { visible, value: { plan_id: null, plan_mode: NO_RULESET_PLAN_CHOICES[choice] || choice } };
     }
     if (stepId === 'plan') {
       const selected = $('construction-template').selectedOptions[0];
@@ -1002,6 +1007,8 @@
         if (stepId.endsWith('_contribution')) delete state.constructionContributions[stepId];
       });
       state.constructionAnswers[currentStep] = captured;
+      // The header's "Ruleset · Setting" line follows the Ruleset answer (#571).
+      if (currentStep === 'ruleset') renderSidebarState();
       if (currentStep === 'participants') {
         clearPendingPartySelection(localStorage, campaignId, sessionId);
       }
@@ -1383,6 +1390,9 @@
     });
     const chosen = inputs.filter((input) => input.checked).length;
     inputs.forEach((input) => {
+      // The Player Character's card is hidden from the companions, as the Rift starter is (#703).
+      const choice = /** @type {HTMLElement | null} */ (input.closest?.('.companion-choice') || null);
+      if (choice) choice.hidden = input.value === player;
       input.disabled = input.value === player || (!input.checked && chosen >= NO_RULESET_MAX_COMPANIONS);
     });
     $('no-ruleset-companion-policy').textContent = `(optional, up to ${NO_RULESET_MAX_COMPANIONS})`;
@@ -1420,18 +1430,28 @@
     if (isNoRuleset() && !$('no-ruleset-player').options.length) renderNoRulesetPartyOptions();
   }
   /** The No Ruleset Plan step's choices: Open story, the Plan made in Builder, or make one. */
+  /** Saved No Ruleset Plans (#718): reusable Plans with no Ruleset or Setting. */
+  function savedNoRulesetPlans() {
+    return (state.reusableCampaignPlans || []).filter(
+      (plan) => plan.ruleset == null && plan.campaign_setting == null
+    );
+  }
   function renderNoRulesetPlanChoices() {
     const select = $('construction-template');
     const previous = select.value;
     const made = state.constructionAnswers.plan?.value;
     const hasMade = Boolean(made && (made.plan_mode === 'builder' || made.action === 'use_subflow_result'));
+    const saved = savedNoRulesetPlans();
     select.innerHTML = '<option value="">Choose a Campaign Plan…</option>' +
       (hasMade ? '<option value="builder-plan">The Campaign Plan made in Builder</option>' : '') +
+      saved.map((plan) => `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.title)}` +
+        ` · ${escapeHtml(savedPlanCopyLabel(plan) || 'Saved')}</option>`).join('') +
       '<option value="open-story">Open story (no prepared Plan)</option>' +
       '<option value="custom">Create a new Campaign Plan…</option>';
     // Keep only a No Ruleset choice; the ruleset path's "Create a new" default must not carry over,
     // or Continue would open a Builder chat the player didn't choose.
-    select.value = ['open-story', 'builder-plan'].includes(previous) &&
+    const kept = ['open-story', 'builder-plan', ...saved.map((plan) => plan.id)];
+    select.value = kept.includes(previous) &&
       [...select.options].some((option) => option.value === previous) ? previous : '';
   }
   function initNoRulesetPartyControls() {
@@ -1582,6 +1602,7 @@
       ).rulesetChoice;
       $('construction-package').value = choice?.selection_id || value.candidate_id || '';
       updateConstructionCompatibility();
+      renderSidebarState();
     }
     if (stepId === 'setting') {
       $('construction-setting').value = value.setting_id || '';
@@ -1589,7 +1610,8 @@
     }
     if (stepId === 'plan' && isNoRuleset()) {
       renderNoRulesetPlanChoices();
-      $('construction-template').value = value.plan_mode === 'open_story' ? 'open-story' : 'builder-plan';
+      $('construction-template').value = value.plan_mode === 'saved' ? value.saved_plan_id || ''
+        : value.plan_mode === 'open_story' ? 'open-story' : 'builder-plan';
       updateConstructionMode();
     }
     if (stepId === 'participants' && isNoRuleset()) {

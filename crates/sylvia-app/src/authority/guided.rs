@@ -1387,7 +1387,7 @@ pub fn validate_no_ruleset_plan(plan: &Json, markdown: &str, closure_sha256: &st
 
 /// The package closure of a No Ruleset campaign: the empty lock's.
 pub fn no_ruleset_closure_sha256() -> StoreResult<String> {
-    Ok(sylvia_domain::package_library::closure_sha256(&PackageLock::new(Vec::new())?))
+    Ok(crate::campaign_plan_sources::no_ruleset_closure_sha256()?)
 }
 
 /// `returning_no_ruleset_plan_subflow`: the Draft's campaign identity when the Interview's active

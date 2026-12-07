@@ -286,8 +286,41 @@ pub fn campaign_plan_sources<'a, O: LibraryOwner>(
     Ok(Some(sources))
 }
 
+/// The package closure of a No Ruleset campaign: the empty lock's.
+pub fn no_ruleset_closure_sha256() -> DomainResult<String> {
+    Ok(closure_sha256(&PackageLock::new(Vec::new())?))
+}
+
+/// Whether a Campaign Plan is a No Ruleset Plan (#571): its Ruleset and Setting bindings are both
+/// null. Its package closure is checked by [`validate_no_ruleset_campaign_plan`].
+pub fn is_no_ruleset_plan(payload: &Json) -> bool {
+    payload.as_object().is_some_and(sylvia_domain::no_ruleset_plan::is_no_ruleset_plan)
+}
+
+/// A No Ruleset Campaign Plan (#571, #718), validated with no Ruleset or Setting against the
+/// empty package closure: its own world, people, places and facts, and no mechanics.
+pub fn validate_no_ruleset_campaign_plan(
+    payload: &Json,
+    readable_markdown: &str,
+) -> DomainResult<ValidatedCampaignPlan> {
+    let closure = no_ruleset_closure_sha256()?;
+    let (paths, knowledge) = (BTreeSet::new(), BTreeSet::new());
+    validate_campaign_plan(
+        payload,
+        readable_markdown,
+        CampaignPlanExpectations {
+            expected_ruleset: None,
+            expected_setting: None,
+            expected_closure_sha256: &closure,
+            setting_paths: &paths,
+            setting_knowledge_ids: &knowledge,
+        },
+    )
+}
+
 /// `validate_retained_campaign_plan(owner, payload, readable_markdown, candidates=...)`: saved
-/// bindings are lookup hints; the Plan is validated against the exact retained packages.
+/// bindings are lookup hints; the Plan is validated against the exact retained packages. A No
+/// Ruleset Plan has no packages, and is validated as one (#718).
 pub fn validate_retained_campaign_plan<O: LibraryOwner>(
     owner: &O,
     bundled: &BundledPackages,
@@ -295,6 +328,9 @@ pub fn validate_retained_campaign_plan<O: LibraryOwner>(
     readable_markdown: &str,
     candidates: Option<&[PackageCandidate]>,
 ) -> Result<ValidatedCampaignPlan, O::Error> {
+    if is_no_ruleset_plan(payload) {
+        return Ok(validate_no_ruleset_campaign_plan(payload, readable_markdown)?);
+    }
     let Some(Json::Object(bindings)) = payload.as_object().and_then(|map| map.get("bindings")) else {
         return Err(DomainError::value("Reusable Campaign Plan bindings are invalid").into());
     };
