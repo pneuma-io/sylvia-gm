@@ -275,6 +275,11 @@ pub fn format_request(
             if dict_get(tool, "defer_loading")? == Some(&Json::Bool(true)) {
                 item.insert("defer_loading".into(), Json::Bool(true));
             }
+            // Builder research (#722): kept for the transport, which turns it into its own web
+            // search (or removes it) before anything is sent.
+            if dict_get(tool, crate::provider::NATIVE_WEB_SEARCH)? == Some(&Json::Bool(true)) {
+                item.insert(crate::provider::NATIVE_WEB_SEARCH.into(), Json::Bool(true));
+            }
             converted_tools.push(Json::Object(item));
         }
         let forced = kwargs.get("tool_choice") == Some(&Json::String("required".into()))
@@ -545,6 +550,65 @@ fn refused_stop(stop: &Json) -> Option<ProviderError> {
         ));
     }
     None
+}
+
+/// The finish reason of a server tool loop that paused (#722): the caller sends the
+/// conversation again, ending with the paused assistant content, and the server resumes.
+pub const PAUSE_TURN: &str = "pause_turn";
+
+/// The server's own tool blocks: its calls and their results.
+fn is_server_block_type(kind: &Json) -> bool {
+    matches!(kind.as_str(), Some("server_tool_use" | "web_search_tool_result" | "web_fetch_tool_result"))
+}
+
+/// A `message_delta` whose stop reason is `pause_turn`.
+fn paused_turn(event: &Node) -> bool {
+    is_str(event.attr_or("type", &EMPTY), "message_delta")
+        && event
+            .attr("delta")
+            .filter(truthy_node)
+            .is_some_and(|delta| is_str(delta.attr_or("stop_reason", &NONE), PAUSE_TURN))
+}
+
+/// The server web search tool for `model_id`: the dynamic-filtering version on the models that
+/// have it, the basic one on older models.
+pub fn server_web_search_tool(model_id: &str) -> Json {
+    let current = [
+        "claude-fable-",
+        "claude-mythos-",
+        "claude-opus-5",
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-sonnet-5",
+        "claude-sonnet-4-6",
+    ];
+    let model = model_id.rsplit('/').next().unwrap_or(model_id).trim_start_matches("anthropic.");
+    let version = if current.iter().any(|prefix| model.starts_with(prefix)) {
+        "web_search_20260209"
+    } else {
+        "web_search_20250305"
+    };
+    object(&[
+        ("type", Json::String(version.into())),
+        ("name", Json::String("web_search".into())),
+        ("max_uses", Json::from(20)),
+    ])
+}
+
+/// Builder research (#722): remove the request marker from every tool and, when `enabled` and
+/// a tool carried it, add the server web search tool.
+pub fn apply_server_web_search(request: &mut JsonMap, model_id: &str, enabled: bool) {
+    let Some(Json::Array(tools)) = request.get_mut("tools") else { return };
+    let mut wanted = false;
+    for tool in tools.iter_mut() {
+        if let Json::Object(tool) = tool {
+            wanted |= tool.shift_remove(crate::provider::NATIVE_WEB_SEARCH) == Some(Json::Bool(true));
+        }
+    }
+    if wanted && enabled {
+        tools.push(server_web_search_tool(model_id));
+    }
 }
 
 fn unsupported_stop(stop: &Json) -> ChatError {
@@ -901,6 +965,26 @@ impl StreamContent {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// Whether `event` belongs to one of the server's own tool blocks (`server_tool_use` and its
+    /// streamed input), which Sylvia neither runs nor shows (#722).
+    fn is_server_block(&self, event: &Node) -> bool {
+        let kind = event.attr_or("type", &EMPTY);
+        if is_str(kind, "content_block_start") {
+            return event
+                .attr("content_block")
+                .is_some_and(|block| is_server_block_type(block.attr_or("type", &EMPTY)));
+        }
+        if !is_str(kind, "content_block_delta") {
+            return false;
+        }
+        let zero = Json::from(0);
+        let Ok(key) = block_index(event.attr_or("index", &zero)) else { return false };
+        self.blocks
+            .iter()
+            .find(|(existing, _)| *existing == key)
+            .is_some_and(|(_, block)| block.get("type").is_some_and(is_server_block_type))
     }
 
     /// `require_complete()`.
@@ -1370,8 +1454,9 @@ impl AnthropicProvider {
         stream: bool,
         kwargs: &JsonMap,
     ) -> ProviderResult<JsonMap> {
-        let request = format_request(self.model_info.wire_model_id(), messages, tools, stream, kwargs)
+        let mut request = format_request(self.model_info.wire_model_id(), messages, tools, stream, kwargs)
             .map_err(escaped)?;
+        apply_server_web_search(&mut request, self.model_info.wire_model_id(), self.native_web_search());
         Ok(if self.cache_breakpoints { with_cache_breakpoints(&request) } else { request })
     }
 
@@ -1659,11 +1744,16 @@ struct StreamRun<'a> {
     usage: StreamUsage,
     out: VecDeque<ProviderStreamChunk>,
     failure: Option<ProviderError>,
+    /// The request asked for the server's web search (#722).
+    server_search: bool,
 }
 
 impl<'a> StreamRun<'a> {
     fn new(provider: &'a AnthropicProvider, request: ProviderRequest) -> Self {
+        let server_search = provider.native_web_search()
+            && crate::provider::wants_native_web_search(request.tools.as_deref());
         Self {
+            server_search,
             provider,
             request,
             phase: Phase::NotStarted,
@@ -1866,6 +1956,7 @@ impl<'a> StreamRun<'a> {
             }
         };
         let node = Node::root(table(), &data, "stream_event");
+        let server_search = self.server_search;
         let outcome: AnthropicResult<()> = (|| {
             if let Some(content) = self.content.accept(&node)? {
                 self.out.push_back(ProviderStreamChunk {
@@ -1874,6 +1965,17 @@ impl<'a> StreamRun<'a> {
                 });
             }
             self.usage.observe(&node)?;
+            if server_search {
+                // Builder research (#722): the server's own tool calls are not Sylvia's, and a
+                // paused server loop is continued by the caller, not refused.
+                if self.content.is_server_block(&node) {
+                    return Ok(());
+                }
+                if paused_turn(&node) {
+                    self.out.push_back(ProviderStreamChunk::finish(PAUSE_TURN));
+                    return Ok(());
+                }
+            }
             if let Some(chunk) = parse_stream_chunk(&node)? {
                 self.out.push_back(chunk);
             }
@@ -1898,6 +2000,12 @@ impl Provider for AnthropicProvider {
 
     fn hooks(&self) -> Option<&HookManager> {
         Some(&self.hooks)
+    }
+
+    /// First-party Anthropic has a server web search; OpenCode and other compatible endpoints
+    /// may not (#722).
+    fn native_web_search(&self) -> bool {
+        self.model_info.provider_key == "anthropic" && self.opencode == Ok(false)
     }
 
     /// `_base_url`, as configured.
