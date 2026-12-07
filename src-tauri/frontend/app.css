@@ -1903,6 +1903,7 @@ html[data-host-platform="linux"] #settings-panel-dictation :is(.settings-field-g
 .records-section > h4 { margin: 8px 0 2px; color: var(--text-muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .records-filter { width: 100%; box-sizing: border-box; margin: 2px 0 4px; padding: 3px 6px; font: inherit; font-size: 0.72rem;
   color: var(--text-bright); background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 4px; }
+.records-omitted { margin: 0 0 6px; color: var(--text-muted); font-size: 0.68rem; line-height: 1.35; }
 .panel-hp-bar {
   height: 5px;
   overflow: hidden;

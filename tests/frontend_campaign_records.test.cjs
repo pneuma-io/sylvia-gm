@@ -86,3 +86,17 @@ test('an opened record stays open when the panel is drawn again', () => {
   listeners.toggle({ target: { getAttribute: () => 'bridge', open: false } });
   assert.doesNotMatch(renderCampaignRecordsPanel(world), /data-record-id="bridge"[^>]* open/);
 });
+
+test('a capped World says how many known records it leaves out, even while filtering (#722)', () => {
+  const plain = renderCampaignRecordsPanel(world);
+  assert.doesNotMatch(plain, /data-records-omitted/);
+  const capped = renderCampaignRecordsPanel({ data: { ...world.data, omitted: 12 } });
+  assert.match(capped, /<p class="records-omitted" data-records-omitted>12 more people, places and things your character knows about/);
+  assert.ok(capped.indexOf('data-records-filter') < capped.indexOf('data-records-omitted'));
+  assert.ok(capped.indexOf('data-records-omitted') < capped.indexOf('data-records-section'));
+  assert.match(renderCampaignRecordsPanel({ data: { ...world.data, omitted: 1 } }), /1 more person, place or thing/);
+  assert.doesNotMatch(renderCampaignRecordsPanel({ data: { ...world.data, omitted: '<b>' } }), /data-records-omitted/);
+  listeners.input({ target: { matches: () => true, value: 'carmine', parentElement: { querySelectorAll: () => [] } } });
+  assert.match(renderCampaignRecordsPanel({ data: { ...world.data, omitted: 3 } }), /data-records-omitted>3 more/);
+  listeners.input({ target: { matches: () => true, value: '', parentElement: { querySelectorAll: () => [] } } });
+});
