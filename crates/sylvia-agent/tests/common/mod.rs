@@ -809,6 +809,30 @@ pub fn interruption(value: &J) -> NarrationInterruption {
     }
 }
 
+/// Settled response blocks as the recordings hold them: saved NPC lines now also keep their
+/// speaker's identity, so the player's story can relabel them when the speaker becomes known,
+/// and the recordings have no `speaker_id` there.
+pub fn without_speaker_ids(blocks: &J) -> J {
+    match blocks {
+        J::Array(items) => J::Array(
+            items
+                .iter()
+                .map(|block| match block {
+                    J::Object(fields) => J::Object(
+                        fields
+                            .iter()
+                            .filter(|(key, _)| *key != "speaker_id")
+                            .map(|(k, v)| (k.clone(), v.clone()))
+                            .collect(),
+                    ),
+                    other => other.clone(),
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// `plain(event)` for a `CanonicalEvent`.
 pub fn canonical_event_json(event: &CanonicalEvent) -> J {
     serde_json::json!({
@@ -1311,7 +1335,7 @@ impl TurnOwner for Recorded {
         // Python passes `response_blocks` only with a TALK token.
         let mut args = serde_json::json!([campaign_id, attempt_id, channel.as_str(), token]);
         if channel == ProseChannel::Talk {
-            args.as_array_mut().unwrap().push(response_blocks.cloned().unwrap_or(J::Null));
+            args.as_array_mut().unwrap().push(response_blocks.map_or(J::Null, without_speaker_ids));
         }
         let outcome = self.outcome("emit_narration_token", args);
         Box::pin(async move { outcome.map(|_| ()) })

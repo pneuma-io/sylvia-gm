@@ -56,7 +56,8 @@ pub fn event_json(event: &ProviderEvent) -> J {
             }
         }
         ProviderEvent::Talk { response_blocks: Some(blocks), .. } => {
-            value["response_blocks"] = J::Array(blocks.iter().cloned().map(J::Object).collect());
+            value["response_blocks"] =
+                super::without_speaker_ids(&J::Array(blocks.iter().cloned().map(J::Object).collect()));
         }
         _ => {}
     }

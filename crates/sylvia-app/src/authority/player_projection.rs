@@ -14,8 +14,9 @@ use super::narration_attempts::can_redirect_interruption;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, ActionRecord, ActionStatus, CampaignSnapshot, CampaignState, CanonicalEvent,
-    CanonicalEventType, NarrationInterruption, PlayerProjection, PlayerProjectionKind, WriterRole,
+    label_current_speakers, owned_payload, ActionRecord, ActionStatus, CampaignSnapshot, CampaignState,
+    CanonicalEvent, CanonicalEventType, NarrationInterruption, PlayerProjection, PlayerProjectionKind,
+    WriterRole,
 };
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::SessionMessageKind;
@@ -57,9 +58,17 @@ pub async fn player_projection(
     store
         .call(move |store| {
             let snapshot = super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?)?;
-            let (state, actions, events) =
-                (snapshot.state.clone(), snapshot.actions.clone(), snapshot.events.clone());
-            Ok(project(store, &work, &state, &actions, &events, Some(snapshot), live))
+            let (state, actions, events, continuity) = (
+                snapshot.state.clone(),
+                snapshot.actions.clone(),
+                snapshot.events.clone(),
+                snapshot.continuity.clone(),
+            );
+            let projected = project(store, &work, &state, &actions, &events, Some(snapshot), live);
+            Ok(projected.map(|mut items| {
+                items.iter_mut().for_each(|item| label_current_speakers(item, &continuity));
+                items
+            }))
         })
         .await?
 }
@@ -83,7 +92,12 @@ pub async fn player_projection_page(
     let (id, work) = (campaign_id.to_owned(), store.lanes().work.clone());
     store
         .call(move |store| {
-            let query = sylvia_store::snapshots::DisplayQuery { event_after: after, ..Default::default() };
+            // The continuity labels saved NPC lines by their speakers' current visibility.
+            let query = sylvia_store::snapshots::DisplayQuery {
+                event_after: after,
+                include_continuity: true,
+                ..Default::default()
+            };
             let mut display = store.display_snapshot(&id, &query)?;
             super::player_reads::project_private_records(
                 store,
@@ -91,7 +105,12 @@ pub async fn player_projection_page(
                 &mut display.actions,
                 &mut display.events,
             )?;
-            Ok(project(store, &work, &display.state, &display.actions, &display.events, None, live))
+            let projected =
+                project(store, &work, &display.state, &display.actions, &display.events, None, live);
+            Ok(projected.map(|mut items| {
+                items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
+                items
+            }))
         })
         .await?
 }

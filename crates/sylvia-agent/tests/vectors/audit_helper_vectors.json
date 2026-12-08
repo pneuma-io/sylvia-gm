@@ -3299,6 +3299,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "companion-chloe",
       "speaker_label": "Chloe"
      }
     ]
@@ -3340,6 +3341,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "companion-chloe",
       "speaker_label": "Unknown speaker"
      }
     ]
@@ -3380,6 +3382,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "companion-chloe",
       "speaker_label": "Unknown speaker"
      }
     ]
@@ -3422,6 +3425,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "companion-chloe",
       "speaker_label": "Unknown speaker"
      }
     ]
@@ -3464,6 +3468,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "companion-chloe",
       "speaker_label": "Unknown speaker"
      }
     ]
@@ -3507,6 +3512,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Ready.",
+      "speaker_id": "companion-hex",
       "speaker_label": "Hex"
      }
     ]
@@ -3719,6 +3725,7 @@
      {
       "kind": "npc_dialogue",
       "text": "The plate hasn't come back to the Lodge. Captain Eda Venn holds this pledge, and she's lost her way to the plate.",
+      "speaker_id": "ysra",
       "speaker_label": "Quarterkeeper Ysra"
      },
      {
@@ -4033,6 +4040,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "ysra",
       "speaker_label": "Quarterkeeper Ysra"
      }
     ]
@@ -4110,6 +4118,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "oren-reed",
       "speaker_label": "Oren Reed"
      }
     ]
@@ -4187,6 +4196,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "eda-venn",
       "speaker_label": "Unknown speaker"
      }
     ]
@@ -4572,6 +4582,7 @@
      {
       "kind": "npc_dialogue",
       "text": "Wait.",
+      "speaker_id": "tavin-bell",
       "speaker_label": "Unknown speaker"
      }
     ]
