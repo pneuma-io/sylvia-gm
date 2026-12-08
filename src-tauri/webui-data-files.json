@@ -48,6 +48,7 @@
     "host-commands.js",
     "local-diagnostics.js",
     "network-graph.js",
+    "one-prompt.js",
     "panel-cards.js",
     "panel-host.js",
     "panel-looks.js",

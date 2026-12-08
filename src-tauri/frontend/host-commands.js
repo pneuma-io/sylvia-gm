@@ -141,7 +141,9 @@
     navigate_guided_campaign_draft: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'targetStep'],
     guided_campaign_contribution: ['builderSessionId', 'contributionStep'],
     save_reusable_campaign_plan: ['operationId', 'campaignId', 'builderSessionId', 'expectedConstructionRevision', 'title'],
-    start_guided_creation_subflow: ['operationId', 'campaignId', 'parentSessionId', 'expectedConstructionRevision', 'purpose', 'visibleAnswer', 'triggerMessageId?', 'characterProfileId?', 'characterProfileSha256?', 'characterArtifactId?', 'characterArtifactSha256?', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?'],
+    start_guided_creation_subflow: ['operationId', 'campaignId', 'parentSessionId', 'expectedConstructionRevision', 'purpose', 'visibleAnswer', 'triggerMessageId?', 'characterProfileId?', 'characterProfileSha256?', 'characterArtifactId?', 'characterArtifactSha256?', 'providerId?', 'modelId?', 'reasoningEffort?', 'speed?', 'onePrompt?'],
+    one_prompt_build_status: ['campaignId', 'builderSessionId'],
+    adopt_proposed_characters: ['operationId', 'campaignId', 'builderSessionId', 'choices'],
     return_guided_creation_subflow: ['operationId', 'campaignId', 'parentSessionId', 'childSessionId', 'expectedConstructionRevision', 'useResult'],
     confirm_new_campaign: ['operationId', 'displayName', 'candidateId?', 'turnId', 'providerId', 'modelId'],
     begin_campaign_construction: ['operationId', 'campaignId', 'lane', 'expectedRevision', 'canonicalInput'],
@@ -354,6 +356,15 @@
    * @property {string | null} [model_id]
    * @property {string | null} [reasoning_effort]
    * @property {string | null} [speed]
+   * @property {{text: string, research: boolean} | null} [one_prompt]
+   */
+
+  /**
+   * @typedef {object} AdoptProposedCharactersCommand
+   * @property {string} operation_id
+   * @property {string} campaign_id
+   * @property {string} builder_session_id
+   * @property {string[]} choices
    */
 
   /**
@@ -927,6 +938,23 @@
         modelId: command.model_id || null,
         reasoningEffort: command.reasoning_effort || null,
         speed: command.speed || null,
+        onePrompt: command.one_prompt || null,
+      }),
+      /**
+       * @param {string} campaignId
+       * @param {string} builderSessionId
+       */
+      one_prompt_build_status: (campaignId, builderSessionId) => invoke('one_prompt_build_status', {
+        campaignId, builderSessionId,
+      }),
+      /**
+       * @param {AdoptProposedCharactersCommand} command
+       */
+      adopt_proposed_characters: (command) => invoke('adopt_proposed_characters', {
+        operationId: command.operation_id,
+        campaignId: command.campaign_id,
+        builderSessionId: command.builder_session_id,
+        choices: command.choices,
       }),
       /**
        * @param {ReturnGuidedCreationSubflowCommand} command
