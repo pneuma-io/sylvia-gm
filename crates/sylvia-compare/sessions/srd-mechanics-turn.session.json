@@ -79,7 +79,7 @@
       "campaign_id": "${campaign_id}", "session_id": "${session_id}", "turn_id": "${turn_id}"
     }},
     {"method": "campaign_index", "expect_ok": true, "save": {"turn_id": "/result/0/turn_id"}},
-    {"method": "submit_session_input", "timeout_s": 600, "params": {
+    {"method": "submit_session_input", "attach": {"campaign_id": "${campaign_id}", "attempt_id": "attempt-iron-1"}, "timeout_s": 600, "params": {
       "session_id": "${session_id}", "turn_id": "${turn_id}",
       "attempt_id": "attempt-iron-1", "message_id": "message-iron-1",
       "user_text": "I study the survey notice for any sign of who posted it. [call:d20_test {\"actor\": \"participant-ea75078be7d24b5219d86dea\", \"skill\": \"investigation\", \"target_number\": 1, \"circumstantial_modifier\": 0}]",

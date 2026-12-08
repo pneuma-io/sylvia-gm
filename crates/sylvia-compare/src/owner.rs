@@ -13,6 +13,23 @@ use sylvia_base::{Json, JsonMap};
 
 pub(crate) const HANDSHAKE_TRANSCRIPT: &[u8] = b"sylvia-gm-f6-local-owner-handshake-v1";
 
+/// How often an attached step heartbeats its narration stream: the renderer's interval
+/// (`startStreamHeartbeat` in play-loop.js).
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(2);
+/// The request ids of an attachment's heartbeats and reconnects. Their replies are the tool's
+/// own and never reach a recording.
+const ATTACHMENT_ID_PREFIX: &str = "~attach-";
+
+/// The narration stream a step stays attached to while its reply is awaited, as the renderer
+/// does while a turn runs: `stream_heartbeat` every two seconds, without a generation
+/// until one is granted, and `reconnect_stream` when an established attachment's heartbeat is
+/// refused. Answers before the attempt is admitted, or after it ends, carry no generation.
+#[derive(Debug, Clone)]
+pub struct Attachment {
+    pub campaign_id: String,
+    pub attempt_id: String,
+}
+
 /// How to start the owner under test.
 #[derive(Debug, Clone, Default)]
 pub struct OwnerCommand {
@@ -163,15 +180,76 @@ impl Owner {
 
     /// Wait for the reply to `id`. Replies to other requests are kept for their own waiters.
     pub fn reply(&mut self, id: &str, timeout: Duration) -> Result<Json, String> {
+        self.reply_attached(id, timeout, None)
+    }
+
+    /// [`Owner::reply`], keeping `attachment`'s narration stream attached meanwhile.
+    pub fn reply_attached(
+        &mut self,
+        id: &str,
+        timeout: Duration,
+        attachment: Option<&Attachment>,
+    ) -> Result<Json, String> {
         if let Some(reply) = self.parked.remove(id) {
             return Ok(reply);
         }
         let deadline = Instant::now() + timeout;
+        // The renderer's state: the granted generation, one request in flight, the next beat.
+        let mut generation: Option<i64> = None;
+        let mut in_flight: Option<String> = None;
+        let mut next_beat = Instant::now();
+        let mut sent = 0u64;
         loop {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            match self.lines.recv_timeout(remaining) {
+            if let Some(attachment) =
+                attachment.filter(|_| in_flight.is_none() && Instant::now() >= next_beat)
+            {
+                sent += 1;
+                let beat = format!("{ATTACHMENT_ID_PREFIX}{id}-{sent}");
+                let mut params = serde_json::json!({
+                    "campaign_id": attachment.campaign_id,
+                    "attempt_id": attachment.attempt_id,
+                });
+                if let Some(generation) = generation {
+                    params["attachment_generation"] = generation.into();
+                }
+                self.request(&beat, "stream_heartbeat", &params)?;
+                in_flight = Some(beat);
+                next_beat = Instant::now() + HEARTBEAT_INTERVAL;
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return Err(format!("no reply to {id} within {} s", timeout.as_secs()));
+            }
+            let wait = match attachment {
+                Some(_) => deadline.min(next_beat.max(now + Duration::from_millis(50))) - now,
+                None => deadline - now,
+            };
+            match self.lines.recv_timeout(wait) {
                 Ok(Some(reply)) => match reply.get("id").and_then(Json::as_str) {
                     Some(found) if found == id => return Ok(reply),
+                    Some(found) if in_flight.as_deref() == Some(found) => {
+                        in_flight = None;
+                        let granted = reply.pointer("/result/attachment_generation").and_then(Json::as_i64);
+                        match (reply.get("ok") == Some(&Json::Bool(true)), granted, generation, attachment) {
+                            (true, Some(granted), _, _) => generation = Some(granted),
+                            // An established attachment's beat was refused: reclaim it during its
+                            // disconnect grace, as the renderer does.
+                            (false, _, Some(current), Some(attachment)) if !found.ends_with("-reconnect") => {
+                                let reconnect = format!("{found}-reconnect");
+                                let params = serde_json::json!({
+                                    "campaign_id": attachment.campaign_id,
+                                    "attempt_id": attachment.attempt_id,
+                                    "acknowledged_sequence": 0,
+                                    "attachment_generation": current,
+                                });
+                                self.request(&reconnect, "reconnect_stream", &params)?;
+                                in_flight = Some(reconnect);
+                            }
+                            _ => {}
+                        }
+                    }
+                    // A late reply to an attachment's request: the tool's own, never recorded.
+                    Some(found) if found.starts_with(ATTACHMENT_ID_PREFIX) => {}
                     Some(found) => {
                         self.parked.insert(found.to_owned(), reply);
                     }
@@ -180,9 +258,8 @@ impl Owner {
                     None => return Ok(reply),
                 },
                 Ok(None) => return Err(format!("the owner exited before answering {id}")),
-                Err(RecvTimeoutError::Timeout) => {
-                    return Err(format!("no reply to {id} within {} s", timeout.as_secs()))
-                }
+                // The deadline is checked above; a beat may be due.
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => {
                     return Err(format!("the owner's output closed before answering {id}"))
                 }

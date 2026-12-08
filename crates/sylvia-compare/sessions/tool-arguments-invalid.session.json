@@ -54,7 +54,7 @@
     }},
     {"method": "campaign_index", "expect_ok": true,
      "save": {"turn_id": "/result/0/turn_id"}},
-    {"method": "submit_session_input", "timeout_s": 600, "params": {
+    {"method": "submit_session_input", "attach": {"campaign_id": "${campaign_id}", "attempt_id": "attempt-storm-1"}, "timeout_s": 600, "params": {
       "session_id": "${session_id}", "turn_id": "${turn_id}",
       "attempt_id": "attempt-storm-1", "message_id": "message-storm-1",
       "user_text": "I search the keeper's shelves for the storm log. [call-text:search_campaign_knowledge \"{\\\"query\\\": \\\"storm log\"] [call-text:search_campaign_knowledge \"{\\n  \\\"query\\\": tru\\n}\"] [call-text:search_campaign_knowledge \"{\\\"query\\\": \\\"storm log\\\",}\"]",

@@ -1,6 +1,6 @@
 //! Run one scripted session against an owner and record everything observable.
 
-use crate::owner::{Launch, Owner, OwnerCommand};
+use crate::owner::{Attachment, Launch, Owner, OwnerCommand};
 use crate::standin::{self, Standin};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -192,6 +192,20 @@ pub struct Step {
     /// Seconds to wait for the reply.
     #[serde(default = "default_step_timeout")]
     pub timeout_s: u64,
+    /// Keep this narration stream attached while the reply is awaited, as the renderer does
+    /// while a turn runs: `{"campaign_id": ..., "attempt_id": ...}` (placeholders replaced). A
+    /// foreground request only. The heartbeats are not recorded. Without it, a turn that runs
+    /// past the owner's initial attachment lease (120 s) is disconnected mid-turn.
+    #[serde(default)]
+    pub attach: Option<AttachStep>,
+}
+
+/// A step's [`Step::attach`]: the narration stream to heartbeat.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttachStep {
+    pub campaign_id: String,
+    pub attempt_id: String,
 }
 
 /// A program a WebUI session runs while its host is up, from the checkout root: a browser test
@@ -581,6 +595,24 @@ fn run_steps(
             entry.insert("id".into(), id.clone().into());
             entry.insert("method".into(), method.into());
             entry.insert("params".into(), recorded_params(&step.params, &empty, variables)?);
+            let attachment = match &step.attach {
+                Some(_) if step.background => {
+                    return Err(format!(
+                        "step {index} attaches to a stream, which needs a foreground request"
+                    ))
+                }
+                Some(attach) => {
+                    let text = |value: &str| match substitute(&Json::String(value.to_owned()), variables)? {
+                        Json::String(text) => Ok(text),
+                        other => Err(format!("step {index}'s attach value {other} is not text")),
+                    };
+                    Some(Attachment {
+                        campaign_id: text(&attach.campaign_id)?,
+                        attempt_id: text(&attach.attempt_id)?,
+                    })
+                }
+                None => None,
+            };
             owner.request(&id, method, &params)?;
             if step.background {
                 // A background shutdown is taken as closing; its reply is collected later.
@@ -588,7 +620,8 @@ fn run_steps(
                 entry.insert("background".into(), true.into());
                 None
             } else {
-                let reply = owner.reply(&id, Duration::from_secs(step.timeout_s))?;
+                let reply =
+                    owner.reply_attached(&id, Duration::from_secs(step.timeout_s), attachment.as_ref())?;
                 // Only a shutdown the owner accepted closes it; a refused one (the recovery-only
                 // owner refuses one with parameters) leaves it running.
                 closed_by_shutdown |= method == "shutdown" && reply.get("ok") == Some(&Json::Bool(true));
@@ -1164,6 +1197,26 @@ mod tests {
             let error = apply_session_env(&session.env, &mut command()).unwrap_err();
             assert!(error.contains(message), "{error}");
         }
+    }
+
+    #[test]
+    fn a_step_may_attach_to_a_narration_stream() {
+        let session: Session = serde_json::from_value(json!({"name": "s", "description": "d", "steps": [
+            {"method": "submit_session_input", "params": {},
+             "attach": {"campaign_id": "${campaign_id}", "attempt_id": "attempt-1"}},
+            {"method": "snapshot", "params": {}},
+        ]}))
+        .unwrap();
+        let attach = session.steps[0].attach.as_ref().unwrap();
+        assert_eq!(
+            (attach.campaign_id.as_str(), attach.attempt_id.as_str()),
+            ("${campaign_id}", "attempt-1")
+        );
+        assert!(session.steps[1].attach.is_none());
+        let unknown = json!({"name": "s", "description": "d", "steps": [
+            {"method": "m", "params": {}, "attach": {"campaign_id": "c", "attempt_id": "a", "generation": 1}},
+        ]});
+        assert!(serde_json::from_value::<Session>(unknown).is_err());
     }
 
     #[test]

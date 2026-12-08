@@ -220,6 +220,10 @@
     },
     {
       "method": "submit_session_input",
+      "attach": {
+        "campaign_id": "${campaign_id}",
+        "attempt_id": "attempt-iron-1"
+      },
       "timeout_s": 600,
       "params": {
         "session_id": "${session_id}",
