@@ -41,9 +41,12 @@
   ]);
   const {
     captureTacticalPreviewHeights,
+    castTemplate,
     disconnectTacticalObservers,
     renderTacticalGridPanel,
     tacticalActionSelection,
+    tacticalCastChoice,
+    tacticalCastChoices,
     tacticalDimensions,
     tacticalPreviewState,
     tacticalSelection,
@@ -53,9 +56,12 @@
     wireTacticalGrid,
   } = lateBound('SylviaTacticalMap', [
     'captureTacticalPreviewHeights',
+    'castTemplate',
     'disconnectTacticalObservers',
     'renderTacticalGridPanel',
     'tacticalActionSelection',
+    'tacticalCastChoice',
+    'tacticalCastChoices',
     'tacticalDimensions',
     'tacticalPreviewState',
     'tacticalSelection',
@@ -1090,11 +1096,26 @@
   }
   function mapActionPalette(surface) {
     const selected = tacticalPreviewState(surface, state.tacticalViews[surface.id] || {});
-    const button = (action) =>
+    const chosen = tacticalCastChoice(surface);
+    const single = (action) =>
       `<button type="button" class="map-action-choice${action.id === selected.action?.id ? ' active' : ''}" ` +
       `data-tactical-action="${escapeHtml(action.id)}" aria-pressed="${action.id === selected.action?.id}" title="${escapeHtml(mapActionLabel(surface, action))}">` +
       `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(action.id === 'end-turn' ? 'End turn' : action.label || action.id)}</span>` +
       `<span class="visually-hidden">${escapeHtml(mapActionLabel(surface, action))}</span></button>`;
+    // A cast template is one button per spell the selected actor can cast, with that spell's first slot.
+    const perSpell = (action) =>
+      tacticalCastChoices(surface, tacticalSelection(surface).actor)
+        .map((choice) => {
+          const active = action.id === selected.action?.id && chosen?.spell === choice.spell;
+          return (
+            `<button type="button" class="map-action-choice${active ? ' active' : ''}" data-tactical-action="${escapeHtml(action.id)}" ` +
+            `data-cast-spell="${escapeHtml(choice.spell)}" data-cast-slot="${escapeHtml(choice.slots[0])}" aria-pressed="${active}" title="${escapeHtml(`Cast ${choice.label}`)}">` +
+            `${suiteIcon(suiteActionIcon(action))}<span class="map-action-name" aria-hidden="true">${escapeHtml(choice.label)}</span>` +
+            `<span class="visually-hidden">${escapeHtml(`Cast ${choice.label}`)}</span></button>`
+          );
+        })
+        .join('');
+    const button = (action) => (castTemplate(action) ? perSpell(action) : single(action));
     const groups = [
       ['self', 'Self'],
       ['move', 'Move'],
@@ -1102,7 +1123,15 @@
       ['area', 'Area'],
       ['devices', 'Devices'],
     ]
-      .map(([id, label]) => [id, label, selected.actions.filter((action) => mapActionGroup(action) === id)])
+      .map(([id, label]) => [
+        id,
+        label,
+        selected.actions.filter(
+          (action) =>
+            mapActionGroup(action) === id &&
+            (!castTemplate(action) || tacticalCastChoices(surface, tacticalSelection(surface).actor).length),
+        ),
+      ])
       .filter(([, , actions]) => actions.length);
     return (
       `<div class="map-action-palette" aria-label="Choose an action">` +
@@ -1993,6 +2022,8 @@
           initialFocus: true,
         });
         view.previewActionId = button.dataset.grimoireCast;
+        if (button.dataset.grimoireSpell)
+          view.castChoice = { spell: button.dataset.grimoireSpell, slot: button.dataset.grimoireSlot };
         renderRulesetPanelProjection(projection);
         document
           .querySelector(
