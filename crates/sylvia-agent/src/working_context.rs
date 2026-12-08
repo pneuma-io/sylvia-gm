@@ -455,6 +455,10 @@ fn token_limit(message: impl Into<String>) -> ProviderError {
     ProviderError::new(ErrorKind::TokenLimit, message)
 }
 
+/// Planning keeps this much headroom over the server's measured count, as Codex compacts at 95%
+/// of the window on reported usage (#788).
+pub const PLANNING_HEADROOM: f64 = 1.05;
+
 const CANNOT_SHORTEN: &str =
     "Context cannot be shortened further: instructions, tools or the latest exchange are too \
      large. Saved work is intact; use a larger context model or a bounded source read.";
@@ -578,8 +582,15 @@ impl WorkingContextProvider {
         }
     }
 
+    /// The planner's estimate: the shared estimate, scaled by how the server's count of the
+    /// last planned request compared with it, with [`PLANNING_HEADROOM`] (#788). Before the
+    /// first report, the estimate itself.
     fn estimate(&self, value: &Json) -> i64 {
-        self.token_estimator.estimate(value, self.model())
+        let raw = self.token_estimator.estimate(value, self.model());
+        match self.token_estimator.hook().calibration(self.model()) {
+            Some(measured) => ((raw as f64) * measured * PLANNING_HEADROOM).ceil() as i64,
+            None => raw,
+        }
     }
 
     /// `_context_options(compaction=False)`.
@@ -1155,6 +1166,15 @@ impl WorkingContextProvider {
         options: &JsonMap,
     ) -> ProviderResult<ProviderRequest> {
         let wire = self.wire(projected, tools).await?;
+        // The server's count of this request calibrates the next plans (#788).
+        if let Some(model) = self.model() {
+            let planned = Json::Array(vec![
+                Json::Array(projected.iter().cloned().map(Json::Object).collect()),
+                Self::tools_json(tools),
+            ]);
+            let bytes = sylvia_base::json::dump_bytes(&planned, sylvia_base::json::Dump::CANONICAL).len();
+            self.token_estimator.hook().record_planned(bytes, model);
+        }
         Ok(ProviderRequest {
             messages: crate::request_data::strip_data_markers(&wire).into_iter().map(Json::Object).collect(),
             tools: self.sent_tools(tools),

@@ -27,7 +27,15 @@ pub const MAX_BYTES_PER_TOKEN: f64 = 8.0;
 #[derive(Debug, Default)]
 pub struct TokenEstimateHook {
     bytes_per_token: Mutex<HashMap<(String, String), f64>>,
+    /// The size, in the planner's own measure, of the request a planner is about to send.
+    planned: Mutex<HashMap<(String, String), usize>>,
+    /// Measured over estimated tokens for the last planned request the server reported (#788).
+    calibration: Mutex<HashMap<(String, String), f64>>,
 }
+
+/// The least and most a measured calibration may scale an estimate: a server's count outside
+/// this range of Sylvia's estimate is not a real count of the same request (#788).
+pub const CALIBRATION_RANGE: (f64, f64) = (0.5, 1.5);
 
 /// A reported prompt token count as the number Python divides by, or the `TypeError` its
 /// `<= 0` comparison raises.
@@ -112,10 +120,46 @@ impl TokenEstimateHook {
             ratio = MAX_BYTES_PER_TOKEN;
         }
         let key = (provider_key.to_owned(), model_id.to_owned());
-        let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
-        let kept = ratios.get(&key).copied().unwrap_or(ratio);
-        // `min(ratio, kept)`: the first argument wins a tie.
-        ratios.insert(key, if kept < ratio { kept } else { ratio });
+        {
+            let mut ratios = self.bytes_per_token.lock().expect("estimate lock");
+            let kept = ratios.get(&key).copied().unwrap_or(ratio);
+            // `min(ratio, kept)`: the first argument wins a tie.
+            ratios.insert(key.clone(), if kept < ratio { kept } else { ratio });
+        }
+        // The planner's request this report counts: how far its estimate, at the ratio just
+        // learned, was from the server's count (#788).
+        let planned = self.planned.lock().expect("planned lock").remove(&key);
+        if let Some(bytes) = planned {
+            let estimated = self.estimate_for_key(bytes, &key);
+            if estimated > 0 {
+                let (least, most) = CALIBRATION_RANGE;
+                let measured = (tokens / estimated as f64).clamp(least, most);
+                self.calibration.lock().expect("calibration lock").insert(key, measured);
+            }
+        }
+    }
+
+    fn estimate_for_key(&self, bytes: usize, key: &(String, String)) -> i64 {
+        let ratio = self.bytes_per_token.lock().expect("estimate lock").get(key).copied();
+        let divisor = match ratio {
+            Some(ratio) if ratio != 0.0 => ratio / 1.25,
+            _ => 3.0,
+        };
+        ((bytes as f64) / divisor).ceil() as i64 + 32
+    }
+
+    /// A planner is about to send a request whose estimate, in its own measure, came from
+    /// `bytes`: the server's report of it calibrates the planner's later estimates (#788).
+    pub fn record_planned(&self, bytes: usize, model: &ModelInfo) {
+        let key = (model.provider_key.clone(), model.id.clone());
+        self.planned.lock().expect("planned lock").insert(key, bytes);
+    }
+
+    /// Measured over estimated tokens for this model's last reported planned request, if any.
+    pub fn calibration(&self, model: Option<&ModelInfo>) -> Option<f64> {
+        let model = model?;
+        let key = (model.provider_key.clone(), model.id.clone());
+        self.calibration.lock().expect("calibration lock").get(&key).copied()
     }
 }
 
