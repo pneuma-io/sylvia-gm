@@ -8,7 +8,7 @@ library's notices are in the licenses folder (RUST-STDLIB-*), and the source of 
 MPL-2.0 crates is in licenses/COVERED-SOURCE.zip.
 
 Parts:
-  1. Rust crates (451 crates, 271 distinct licence texts)
+  1. Rust crates (456 crates, 276 distinct licence texts)
   2. Other components (17 entries): code translated from other
      projects, the native libraries the Windows speech runtime loads, and the Microsoft
      WebView2 loader
@@ -51,100 +51,103 @@ bitflags 1.3.2 | MIT/Apache-2.0 | linux | T9 T25
 bitflags 2.13.1 | MIT OR Apache-2.0 | linux, windows | T9 T25
 bitflags 2.13.2 | MIT OR Apache-2.0 | linux, windows | T9 T25
 block-buffer 0.10.4 | MIT OR Apache-2.0 | linux, windows | T5 T26
+block-buffer 0.12.2 | MIT OR Apache-2.0 | linux, windows | T5 T27
 block-padding 0.3.3 | MIT OR Apache-2.0 | linux, windows | T5 T26
 blocking 1.6.2 | Apache-2.0 OR MIT | linux | T9 T3
-brotli 8.0.4 | BSD-3-Clause AND MIT | linux, windows | T14 T27
+brotli 8.0.4 | BSD-3-Clause AND MIT | linux, windows | T14 T28
 brotli-decompressor 5.0.3 | BSD-3-Clause/MIT | linux, windows | T14
 byteorder 1.5.0 | Unlicense OR MIT | linux, windows | T11 T12 T13
-bytes 1.12.1 | MIT | linux, windows | T28
-bytes 1.12.2 | MIT | linux, windows | T28
+bytes 1.12.1 | MIT | linux, windows | T29
+bytes 1.12.2 | MIT | linux, windows | T29
 cairo-rs 0.18.5 | MIT | linux | T18 T19
 cairo-sys-rs 0.18.2 | MIT | linux | T19
-caseless 0.2.2 | MIT | linux, windows | T29
-castaway 0.2.4 | MIT | windows | T30
-cbc 0.1.2 | MIT OR Apache-2.0 | linux, windows | T5 T31
-cfb 0.7.3 | MIT | linux, windows | T32
-cff-parser 0.2.0 | MIT OR Apache-2.0 | linux, windows | T9 T33
-cfg-if 1.0.4 | MIT OR Apache-2.0 | linux, windows | T9 T34
-cfg-if 1.0.5 | MIT OR Apache-2.0 | linux, windows | T9 T34
-chacha20 0.10.2 | MIT OR Apache-2.0 | linux, windows | T5 T35
-cipher 0.4.4 | MIT OR Apache-2.0 | linux, windows | T5 T36
-compact_str 0.9.1 | MIT | windows | T37
+caseless 0.2.2 | MIT | linux, windows | T30
+castaway 0.2.4 | MIT | windows | T31
+cbc 0.1.2 | MIT OR Apache-2.0 | linux, windows | T5 T32
+cfb 0.7.3 | MIT | linux, windows | T33
+cff-parser 0.2.0 | MIT OR Apache-2.0 | linux, windows | T9 T34
+cfg-if 1.0.4 | MIT OR Apache-2.0 | linux, windows | T9 T35
+cfg-if 1.0.5 | MIT OR Apache-2.0 | linux, windows | T9 T35
+chacha20 0.10.2 | MIT OR Apache-2.0 | linux, windows | T5 T36
+cipher 0.4.4 | MIT OR Apache-2.0 | linux, windows | T5 T37
+compact_str 0.9.1 | MIT | windows | T38
 concurrent-queue 2.5.0 | Apache-2.0 OR MIT | linux | T9 T3
-cookie 0.18.3 | MIT OR Apache-2.0 | linux, windows | T38 T39
-cookie_store 0.22.1 | MIT OR Apache-2.0 | linux, windows | T40 T41
-core_detect 1.0.0 | MIT/Apache-2.0 | linux, windows | T9 T42
-cpal 0.18.2 | Apache-2.0 | windows | T43
-cpufeatures 0.2.17 | MIT OR Apache-2.0 | linux, windows | T5 T44
-cpufeatures 0.3.1 | MIT OR Apache-2.0 | linux, windows | T5 T45
-crc32fast 1.5.5 | MIT OR Apache-2.0 | linux, windows | T40 T46
-crossbeam-channel 0.5.16 | MIT OR Apache-2.0 | linux, windows | T9 T47 T48
-crossbeam-deque 0.8.8 | MIT OR Apache-2.0 | windows | T9 T47
-crossbeam-epoch 0.9.21 | MIT OR Apache-2.0 | windows | T9 T47
-crossbeam-utils 0.8.22 | MIT OR Apache-2.0 | linux, windows | T9 T47
-crossbeam-utils 0.8.23 | MIT OR Apache-2.0 | windows | T9 T47
-crypto-common 0.1.7 | MIT OR Apache-2.0 | linux, windows | T5 T49
-cssparser 0.36.0 | MPL-2.0 | linux, windows | T50
-ct2rs 0.10.2 | MIT | windows | T51
-ctor 0.8.0 | Apache-2.0 OR MIT | linux, windows | T52 T53
-ctr 0.9.2 | MIT OR Apache-2.0 | linux | T5 T31
-curve25519-dalek 4.1.3 | BSD-3-Clause | linux, windows | T54
+cookie 0.18.3 | MIT OR Apache-2.0 | linux, windows | T39 T40
+cookie_store 0.22.1 | MIT OR Apache-2.0 | linux, windows | T41 T42
+core_detect 1.0.0 | MIT/Apache-2.0 | linux, windows | T9 T43
+cpal 0.18.2 | Apache-2.0 | windows | T44
+cpufeatures 0.2.17 | MIT OR Apache-2.0 | linux, windows | T5 T45
+cpufeatures 0.3.1 | MIT OR Apache-2.0 | linux, windows | T5 T46
+crc32fast 1.5.5 | MIT OR Apache-2.0 | linux, windows | T41 T47
+crossbeam-channel 0.5.16 | MIT OR Apache-2.0 | linux, windows | T9 T48 T49
+crossbeam-deque 0.8.8 | MIT OR Apache-2.0 | windows | T9 T48
+crossbeam-epoch 0.9.21 | MIT OR Apache-2.0 | windows | T9 T48
+crossbeam-utils 0.8.22 | MIT OR Apache-2.0 | linux, windows | T9 T48
+crossbeam-utils 0.8.23 | MIT OR Apache-2.0 | windows | T9 T48
+crypto-common 0.1.7 | MIT OR Apache-2.0 | linux, windows | T5 T50
+crypto-common 0.2.2 | MIT OR Apache-2.0 | linux, windows | T5 T51
+cssparser 0.36.0 | MPL-2.0 | linux, windows | T52
+ct2rs 0.10.2 | MIT | windows | T53
+ctor 0.8.0 | Apache-2.0 OR MIT | linux, windows | T54 T55
+ctr 0.9.2 | MIT OR Apache-2.0 | linux | T5 T32
+curve25519-dalek 5.1.0 | BSD-3-Clause | linux, windows | T56
 cxx 1.0.205 | MIT OR Apache-2.0 | windows | T15 T3
 daachorse 3.0.3 | MIT OR Apache-2.0 | windows | T15 T3
 dary_heap 0.3.9 | MIT OR Apache-2.0 | windows | T15 T3
-dasp_sample 0.11.0 | MIT OR Apache-2.0 | windows | T55 T56
-data-url 0.3.2 | MIT OR Apache-2.0 | linux, windows | T9 T57
-dbus 0.9.12 | Apache-2.0/MIT | linux | T58 T59
-deranged 0.5.8 | MIT OR Apache-2.0 | linux, windows | T60 T61
-deranged 0.5.9 | MIT OR Apache-2.0 | linux, windows | T60 T61
-derive_builder 0.20.2 | MIT OR Apache-2.0 | windows | T40 T62
-derive_more 2.1.1 | MIT | linux, windows | T63
-digest 0.10.7 | MIT OR Apache-2.0 | linux, windows | T5 T64
-dirs 6.0.0 | MIT OR Apache-2.0 | linux, windows | T65 T66
-dirs-sys 0.5.0 | MIT OR Apache-2.0 | linux, windows | T65 T66
-dlopen2 0.8.2 | MIT | linux | T67
-dom_query 0.27.0 | MIT | linux, windows | T68
-dpi 0.1.2 | Apache-2.0 AND MIT | linux, windows | T52 T69
+dasp_sample 0.11.0 | MIT OR Apache-2.0 | windows | T57 T58
+data-url 0.3.2 | MIT OR Apache-2.0 | linux, windows | T9 T59
+dbus 0.9.12 | Apache-2.0/MIT | linux | T60 T61
+deranged 0.5.8 | MIT OR Apache-2.0 | linux, windows | T62 T63
+deranged 0.5.9 | MIT OR Apache-2.0 | linux, windows | T62 T63
+derive_builder 0.20.2 | MIT OR Apache-2.0 | windows | T41 T64
+derive_more 2.1.1 | MIT | linux, windows | T65
+digest 0.10.7 | MIT OR Apache-2.0 | linux, windows | T5 T66
+digest 0.11.3 | MIT OR Apache-2.0 | linux, windows | T5 T67
+dirs 6.0.0 | MIT OR Apache-2.0 | linux, windows | T68 T69
+dirs-sys 0.5.0 | MIT OR Apache-2.0 | linux, windows | T68 T69
+dlopen2 0.8.2 | MIT | linux | T70
+dom_query 0.27.0 | MIT | linux, windows | T71
+dpi 0.1.2 | Apache-2.0 AND MIT | linux, windows | T54 T72
 dtoa 1.0.11 | MIT OR Apache-2.0 | linux, windows | T15 T3
-dtoa-short 0.3.5 | MPL-2.0 | linux, windows | T70
-dunce 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | linux, windows | T71
-ecb 0.1.2 | MIT | linux, windows | T72
-ed25519 2.2.3 | Apache-2.0 OR MIT | linux, windows | T73 T74
-ed25519-dalek 2.2.0 | BSD-3-Clause | linux, windows | T75
-ego-tree 0.11.1 | ISC | linux, windows | T76
-either 1.19.0 | MIT OR Apache-2.0 | windows | T9 T77
-encoding_rs 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | linux, windows | T78 T79 T80 T81
+dtoa-short 0.3.5 | MPL-2.0 | linux, windows | T73
+dunce 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | linux, windows | T74
+ecb 0.1.2 | MIT | linux, windows | T75
+ed25519 3.0.0 | Apache-2.0 OR MIT | linux, windows | T76 T77
+ed25519-dalek 3.0.0 | BSD-3-Clause | linux, windows | T78
+ego-tree 0.11.1 | ISC | linux, windows | T79
+either 1.19.0 | MIT OR Apache-2.0 | windows | T9 T80
+encoding_rs 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | linux, windows | T81 T82 T83 T84
 endi 1.1.1 | MIT | linux | T3
-enumflags2 0.7.12 | MIT OR Apache-2.0 | linux | T82 T83
-equivalent 1.0.2 | Apache-2.0 OR MIT | linux, windows | T9 T84
-equivalent 1.0.3 | Apache-2.0 OR MIT | linux, windows | T9 T84
+enumflags2 0.7.12 | MIT OR Apache-2.0 | linux | T85 T86
+equivalent 1.0.2 | Apache-2.0 OR MIT | linux, windows | T9 T87
+equivalent 1.0.3 | Apache-2.0 OR MIT | linux, windows | T9 T87
 erased-serde 0.4.10 | MIT OR Apache-2.0 | linux, windows | T15 T3
-errno 0.3.14 | MIT OR Apache-2.0 | linux | T9 T85
-errno 0.3.15 | MIT OR Apache-2.0 | linux | T9 T85
-esaxx-rs 0.1.10 | Apache-2.0 | windows | T43
-euclid 0.20.14 | MIT / Apache-2.0 | linux, windows | T86 T9 T87
+errno 0.3.14 | MIT OR Apache-2.0 | linux | T9 T88
+errno 0.3.15 | MIT OR Apache-2.0 | linux | T9 T88
+esaxx-rs 0.1.10 | Apache-2.0 | windows | T44
+euclid 0.20.14 | MIT / Apache-2.0 | linux, windows | T89 T9 T90
 event-listener 5.4.2 | Apache-2.0 OR MIT | linux | T9 T3
 event-listener-strategy 0.5.4 | Apache-2.0 OR MIT | linux | T9 T3
-fallible-iterator 0.3.0 | MIT/Apache-2.0 | linux, windows | T40 T88
-fallible-streaming-iterator 0.1.9 | MIT/Apache-2.0 | linux, windows | T40 T89
-fancy-regex 0.14.0 | MIT | linux, windows | T90
+fallible-iterator 0.3.0 | MIT/Apache-2.0 | linux, windows | T41 T91
+fallible-streaming-iterator 0.1.9 | MIT/Apache-2.0 | linux, windows | T41 T92
+fancy-regex 0.14.0 | MIT | linux, windows | T93
 fastrand 2.5.0 | Apache-2.0 OR MIT | linux | T9 T3
-field-offset 0.3.6 | MIT OR Apache-2.0 | linux | T91 T92
-flate2 1.1.11 | MIT OR Apache-2.0 | linux, windows | T9 T93
-fnv 1.0.7 | Apache-2.0 / MIT | linux, windows | T9 T94
-foldhash 0.2.0 | Zlib | linux, windows | T95
-form_urlencoded 1.2.3 | MIT OR Apache-2.0 | linux, windows | T9 T96
-futures-channel 0.3.33 | MIT OR Apache-2.0 | linux | T97 T98
-futures-channel 0.3.34 | MIT OR Apache-2.0 | linux, windows | T97 T98
-futures-core 0.3.33 | MIT OR Apache-2.0 | linux | T97 T98
-futures-core 0.3.34 | MIT OR Apache-2.0 | linux, windows | T97 T98
-futures-executor 0.3.33 | MIT OR Apache-2.0 | linux | T97 T98
-futures-io 0.3.33 | MIT OR Apache-2.0 | linux | T97 T98
+field-offset 0.3.6 | MIT OR Apache-2.0 | linux | T94 T95
+flate2 1.1.11 | MIT OR Apache-2.0 | linux, windows | T9 T96
+fnv 1.0.7 | Apache-2.0 / MIT | linux, windows | T9 T97
+foldhash 0.2.0 | Zlib | linux, windows | T98
+form_urlencoded 1.2.3 | MIT OR Apache-2.0 | linux, windows | T9 T99
+futures-channel 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
+futures-channel 0.3.34 | MIT OR Apache-2.0 | linux, windows | T100 T101
+futures-core 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
+futures-core 0.3.34 | MIT OR Apache-2.0 | linux, windows | T100 T101
+futures-executor 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
+futures-io 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
 futures-lite 2.6.1 | Apache-2.0 OR MIT | linux | T9 T3 T20
-futures-task 0.3.33 | MIT OR Apache-2.0 | linux | T97 T98
-futures-task 0.3.34 | MIT OR Apache-2.0 | linux, windows | T97 T98
-futures-util 0.3.33 | MIT OR Apache-2.0 | linux | T97 T98
-futures-util 0.3.34 | MIT OR Apache-2.0 | linux, windows | T97 T98
+futures-task 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
+futures-task 0.3.34 | MIT OR Apache-2.0 | linux, windows | T100 T101
+futures-util 0.3.33 | MIT OR Apache-2.0 | linux | T100 T101
+futures-util 0.3.34 | MIT OR Apache-2.0 | linux, windows | T100 T101
 gdk 0.18.2 | MIT | linux | T18 T19
 gdk-pixbuf 0.18.5 | MIT | linux | T18 T19
 gdk-pixbuf-sys 0.18.0 | MIT | linux | T19
@@ -152,11 +155,11 @@ gdk-sys 0.18.2 | MIT | linux | T19
 gdkwayland-sys 0.18.2 | MIT | linux | T19
 gdkx11 0.18.2 | MIT | linux | T18 T19
 gdkx11-sys 0.18.2 | MIT | linux | T19
-generic-array 0.14.7 | MIT | linux, windows | T99
-getrandom 0.2.17 | MIT OR Apache-2.0 | linux, windows | T100 T101
-getrandom 0.3.4 | MIT OR Apache-2.0 | linux, windows | T100 T102
-getrandom 0.4.3 | MIT OR Apache-2.0 | linux, windows | T100 T103
-ghash 0.5.1 | Apache-2.0 OR MIT | linux | T5 T104
+generic-array 0.14.7 | MIT | linux, windows | T102
+getrandom 0.2.17 | MIT OR Apache-2.0 | linux, windows | T103 T104
+getrandom 0.3.4 | MIT OR Apache-2.0 | linux, windows | T103 T105
+getrandom 0.4.3 | MIT OR Apache-2.0 | linux, windows | T103 T106
+ghash 0.5.1 | Apache-2.0 OR MIT | linux | T5 T107
 gio 0.18.4 | MIT | linux | T18 T19
 gio-sys 0.18.1 | MIT | linux | T19
 glib 0.18.5 | MIT | linux | T18 T19
@@ -165,161 +168,162 @@ glob 0.3.4 | MIT OR Apache-2.0 | linux, windows | T9 T25
 gobject-sys 0.18.0 | MIT | linux | T19
 gtk 0.18.2 | MIT | linux | T18 T19
 gtk-sys 0.18.2 | MIT | linux | T19
-hashbrown 0.17.1 | MIT OR Apache-2.0 | linux, windows | T9 T105
-hashlink 0.12.2 | MIT OR Apache-2.0 | linux, windows | T23 T106
-heck 0.5.0 | MIT OR Apache-2.0 | linux, windows | T9 T107
-hex 0.4.3 | MIT OR Apache-2.0 | linux, windows | T40 T108
-hmac 0.12.1 | MIT OR Apache-2.0 | linux, windows | T5 T64
-html5ever 0.38.0 | MIT OR Apache-2.0 | linux, windows | T9 T109
-html5ever 0.39.0 | MIT OR Apache-2.0 | linux, windows | T9 T109
-http 1.4.2 | MIT OR Apache-2.0 | linux, windows | T110 T111
-http 1.5.0 | MIT OR Apache-2.0 | linux, windows | T110 T111
-http-body 1.1.0 | MIT | linux, windows | T112
-http-body-util 0.1.5 | MIT | linux, windows | T112
-httparse 1.10.1 | MIT OR Apache-2.0 | linux, windows | T9 T113
-httpdate 1.0.3 | MIT OR Apache-2.0 | linux, windows | T114 T115
-hyper 1.12.0 | MIT | linux, windows | T116
-hyper-rustls 0.27.10 | Apache-2.0 OR ISC OR MIT | linux, windows | T9 T117 T118
-hyper-util 0.1.21 | MIT | linux, windows | T119
-icu_collections 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_collections 2.4.0 | Unicode-3.0 | linux, windows | T120
-icu_locale_core 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_locale_core 2.4.0 | Unicode-3.0 | linux, windows | T120
-icu_normalizer 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_normalizer 2.4.0 | Unicode-3.0 | linux, windows | T120
-icu_normalizer_data 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_normalizer_data 2.4.0 | Unicode-3.0 | linux, windows | T120
-icu_properties 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_properties 2.4.0 | Unicode-3.0 | linux, windows | T120
-icu_properties_data 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_properties_data 2.4.0 | Unicode-3.0 | linux, windows | T120
-icu_provider 2.2.0 | Unicode-3.0 | linux, windows | T120
-icu_provider 2.4.0 | Unicode-3.0 | linux, windows | T120
-idna 1.1.0 | MIT OR Apache-2.0 | linux, windows | T9 T57
-idna_adapter 1.2.2 | Apache-2.0 OR MIT | linux, windows | T9 T121
-indexmap 2.14.0 | Apache-2.0 OR MIT | linux, windows | T9 T122
-indexmap 2.14.2 | Apache-2.0 OR MIT | linux, windows | T9 T122
-infer 0.19.0 | MIT | linux, windows | T123
-inout 0.1.4 | MIT OR Apache-2.0 | linux, windows | T5 T124
-ipnet 2.12.2 | MIT OR Apache-2.0 | linux, windows | T125 T126
-itertools 0.14.0 | MIT OR Apache-2.0 | windows | T9 T77
+hashbrown 0.17.1 | MIT OR Apache-2.0 | linux, windows | T9 T108
+hashlink 0.12.2 | MIT OR Apache-2.0 | linux, windows | T23 T109
+heck 0.5.0 | MIT OR Apache-2.0 | linux, windows | T9 T110
+hex 0.4.3 | MIT OR Apache-2.0 | linux, windows | T41 T111
+hmac 0.12.1 | MIT OR Apache-2.0 | linux, windows | T5 T66
+html5ever 0.38.0 | MIT OR Apache-2.0 | linux, windows | T9 T112
+html5ever 0.39.0 | MIT OR Apache-2.0 | linux, windows | T9 T112
+http 1.4.2 | MIT OR Apache-2.0 | linux, windows | T113 T114
+http 1.5.0 | MIT OR Apache-2.0 | linux, windows | T113 T114
+http-body 1.1.0 | MIT | linux, windows | T115
+http-body-util 0.1.5 | MIT | linux, windows | T115
+httparse 1.10.1 | MIT OR Apache-2.0 | linux, windows | T9 T116
+httpdate 1.0.3 | MIT OR Apache-2.0 | linux, windows | T117 T118
+hybrid-array 0.4.15 | MIT OR Apache-2.0 | linux, windows | T5 T119
+hyper 1.12.0 | MIT | linux, windows | T120
+hyper-rustls 0.27.10 | Apache-2.0 OR ISC OR MIT | linux, windows | T9 T121 T122
+hyper-util 0.1.21 | MIT | linux, windows | T123
+icu_collections 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_collections 2.4.0 | Unicode-3.0 | linux, windows | T124
+icu_locale_core 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_locale_core 2.4.0 | Unicode-3.0 | linux, windows | T124
+icu_normalizer 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_normalizer 2.4.0 | Unicode-3.0 | linux, windows | T124
+icu_normalizer_data 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_normalizer_data 2.4.0 | Unicode-3.0 | linux, windows | T124
+icu_properties 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_properties 2.4.0 | Unicode-3.0 | linux, windows | T124
+icu_properties_data 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_properties_data 2.4.0 | Unicode-3.0 | linux, windows | T124
+icu_provider 2.2.0 | Unicode-3.0 | linux, windows | T124
+icu_provider 2.4.0 | Unicode-3.0 | linux, windows | T124
+idna 1.1.0 | MIT OR Apache-2.0 | linux, windows | T9 T59
+idna_adapter 1.2.2 | Apache-2.0 OR MIT | linux, windows | T9 T125
+indexmap 2.14.0 | Apache-2.0 OR MIT | linux, windows | T9 T126
+indexmap 2.14.2 | Apache-2.0 OR MIT | linux, windows | T9 T126
+infer 0.19.0 | MIT | linux, windows | T127
+inout 0.1.4 | MIT OR Apache-2.0 | linux, windows | T5 T128
+ipnet 2.12.2 | MIT OR Apache-2.0 | linux, windows | T129 T130
+itertools 0.14.0 | MIT OR Apache-2.0 | windows | T9 T80
 itoa 1.0.18 | MIT OR Apache-2.0 | linux, windows | T15 T3
 itoa 1.0.19 | MIT OR Apache-2.0 | linux, windows | T15 T3
-javascriptcore-rs 1.1.2 | MIT | linux | T127
-javascriptcore-rs-sys 1.1.1 | MIT | linux | T128
-json-patch 3.0.1 | MIT/Apache-2.0 | linux, windows | T40 T129
-jsonptr 0.6.3 | MIT OR Apache-2.0 | linux, windows | T130 T131
-keyboard-types 0.7.0 | MIT OR Apache-2.0 | linux, windows | T9 T132
-libc 0.2.189 | MIT OR Apache-2.0 | linux, windows | T15 T133
-libc 0.2.191 | MIT OR Apache-2.0 | linux, windows | T15 T133
-libdbus-sys 0.2.7 | Apache-2.0/MIT | linux | T58 T59
-libloading 0.9.1 | ISC | windows | T134
-libsqlite3-sys 0.39.1 | MIT | linux, windows | T135
+javascriptcore-rs 1.1.2 | MIT | linux | T131
+javascriptcore-rs-sys 1.1.1 | MIT | linux | T132
+json-patch 3.0.1 | MIT/Apache-2.0 | linux, windows | T41 T133
+jsonptr 0.6.3 | MIT OR Apache-2.0 | linux, windows | T134 T135
+keyboard-types 0.7.0 | MIT OR Apache-2.0 | linux, windows | T9 T136
+libc 0.2.189 | MIT OR Apache-2.0 | linux, windows | T15 T137
+libc 0.2.191 | MIT OR Apache-2.0 | linux, windows | T15 T137
+libdbus-sys 0.2.7 | Apache-2.0/MIT | linux | T60 T61
+libloading 0.9.1 | ISC | windows | T138
+libsqlite3-sys 0.39.1 | MIT | linux, windows | T139
 libyaml-safer 0.3.0 | licence file only | linux, windows | T3
-libz-sys 1.1.33 | MIT OR Apache-2.0 | linux, windows | T9 T136 T137
+libz-sys 1.1.33 | MIT OR Apache-2.0 | linux, windows | T9 T140 T141
 link-cplusplus 1.0.12 | MIT OR Apache-2.0 | windows | T15 T3
-linux-raw-sys 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | linux | T138 T9 T139 T3
-litemap 0.8.2 | Unicode-3.0 | linux, windows | T120
-litemap 0.8.3 | Unicode-3.0 | linux, windows | T120
-lock_api 0.4.14 | MIT OR Apache-2.0 | linux, windows | T9 T140
+linux-raw-sys 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | linux | T142 T9 T143 T3
+litemap 0.8.2 | Unicode-3.0 | linux, windows | T124
+litemap 0.8.3 | Unicode-3.0 | linux, windows | T124
+lock_api 0.4.14 | MIT OR Apache-2.0 | linux, windows | T9 T144
 log 0.4.33 | MIT OR Apache-2.0 | linux, windows | T9 T25
 log 0.4.35 | MIT OR Apache-2.0 | linux, windows | T9 T25
-lopdf 0.42.0 | MIT | linux, windows | T141
-macro_rules_attribute 0.2.3 | Apache-2.0 OR MIT OR Zlib | windows | T142 T143 T144
-markup5ever 0.38.0 | MIT OR Apache-2.0 | linux, windows | T9 T109
-markup5ever 0.39.0 | MIT OR Apache-2.0 | linux, windows | T9 T109
-md-5 0.10.6 | MIT OR Apache-2.0 | linux, windows | T5 T145
+lopdf 0.42.0 | MIT | linux, windows | T145
+macro_rules_attribute 0.2.3 | Apache-2.0 OR MIT OR Zlib | windows | T146 T147 T148
+markup5ever 0.38.0 | MIT OR Apache-2.0 | linux, windows | T9 T112
+markup5ever 0.39.0 | MIT OR Apache-2.0 | linux, windows | T9 T112
+md-5 0.10.6 | MIT OR Apache-2.0 | linux, windows | T5 T149
 memchr 2.8.3 | Unlicense OR MIT | linux, windows | T11 T12 T13
-memoffset 0.9.1 | MIT | linux | T146
-mime 0.3.17 | MIT OR Apache-2.0 | linux, windows | T9 T147
-mime 0.3.18 | MIT OR Apache-2.0 | linux, windows | T9 T147
-minimal-lexical 0.2.1 | MIT/Apache-2.0 | windows | T23 T3 T148
-miniz_oxide 0.9.1 | MIT OR Zlib OR Apache-2.0 | linux, windows | T149 T150 T151 T152
-mio 1.2.2 | MIT | linux, windows | T153
-mio 1.2.5 | MIT | linux, windows | T153
+memoffset 0.9.1 | MIT | linux | T150
+mime 0.3.17 | MIT OR Apache-2.0 | linux, windows | T9 T151
+mime 0.3.18 | MIT OR Apache-2.0 | linux, windows | T9 T151
+minimal-lexical 0.2.1 | MIT/Apache-2.0 | windows | T23 T3 T152
+miniz_oxide 0.9.1 | MIT OR Zlib OR Apache-2.0 | linux, windows | T153 T154 T155 T156
+mio 1.2.2 | MIT | linux, windows | T157
+mio 1.2.5 | MIT | linux, windows | T157
 monostate 0.1.18 | MIT OR Apache-2.0 | windows | T15 T3
-muda 0.19.3 | Apache-2.0 OR MIT | linux, windows | T9 T154 T155
-multer 3.1.0 | MIT | linux, windows | T156
-new_debug_unreachable 1.0.6 | MIT | linux, windows | T157
-nom 7.1.3 | MIT | windows | T158
-nom 8.0.0 | MIT | linux, windows | T158
+muda 0.19.3 | Apache-2.0 OR MIT | linux, windows | T9 T158 T159
+multer 3.1.0 | MIT | linux, windows | T160
+new_debug_unreachable 1.0.6 | MIT | linux, windows | T161
+nom 7.1.3 | MIT | windows | T162
+nom 8.0.0 | MIT | linux, windows | T162
 num-bigint 0.4.8 | MIT OR Apache-2.0 | linux, windows | T9 T25
-num-conv 0.2.2 | MIT OR Apache-2.0 | linux, windows | T150 T159
+num-conv 0.2.2 | MIT OR Apache-2.0 | linux, windows | T154 T163
 num-integer 0.1.47 | MIT OR Apache-2.0 | linux, windows | T9 T25
 num-rational 0.4.2 | MIT OR Apache-2.0 | linux, windows | T9 T25
 num-traits 0.2.19 | MIT OR Apache-2.0 | linux, windows | T9 T25
 once_cell 1.21.4 | MIT OR Apache-2.0 | linux, windows | T9 T3
-onig 6.5.3 | MIT | windows | T160
-onig_sys 69.9.3 | MIT | windows | T161 T162
-opaque-debug 0.3.1 | MIT OR Apache-2.0 | linux | T5 T163
-openssl-probe 0.2.2 | MIT OR Apache-2.0 | linux | T9 T34
-option-ext 0.2.0 | MPL-2.0 | linux, windows | T164
+onig 6.5.3 | MIT | windows | T164
+onig_sys 69.9.3 | MIT | windows | T165 T166
+opaque-debug 0.3.1 | MIT OR Apache-2.0 | linux | T5 T167
+openssl-probe 0.2.2 | MIT OR Apache-2.0 | linux | T9 T35
+option-ext 0.2.0 | MPL-2.0 | linux, windows | T168
 ordered-stream 0.2.0 | MIT OR Apache-2.0 | linux | T9 T3
-ort 2.0.0-rc.15 | MIT OR Apache-2.0 | windows | T79 T165
-ort-sys 2.0.0-rc.15 | MIT OR Apache-2.0 | windows | T79 T165
+ort 2.0.0-rc.15 | MIT OR Apache-2.0 | windows | T82 T169
+ort-sys 2.0.0-rc.15 | MIT OR Apache-2.0 | windows | T82 T169
 pango 0.18.3 | MIT | linux | T18 T19
 pango-sys 0.18.0 | MIT | linux | T19
-parking 2.2.1 | Apache-2.0 OR MIT | linux | T9 T3 T166
-parking_lot 0.12.5 | MIT OR Apache-2.0 | linux, windows | T9 T140
-parking_lot_core 0.9.12 | MIT OR Apache-2.0 | linux, windows | T9 T140
+parking 2.2.1 | Apache-2.0 OR MIT | linux | T9 T3 T170
+parking_lot 0.12.5 | MIT OR Apache-2.0 | linux, windows | T9 T144
+parking_lot_core 0.9.12 | MIT OR Apache-2.0 | linux, windows | T9 T144
 pdf-extract 0.12.1 | MIT | linux, windows | T4
-percent-encoding 2.3.2 | MIT OR Apache-2.0 | linux, windows | T9 T57
-phf 0.13.1 | MIT | linux, windows | T167
-phf_shared 0.13.1 | MIT | linux, windows | T167
-pin-project-lite 0.2.19 | Apache-2.0 OR MIT | linux, windows | T150 T3
+percent-encoding 2.3.2 | MIT OR Apache-2.0 | linux, windows | T9 T59
+phf 0.13.1 | MIT | linux, windows | T171
+phf_shared 0.13.1 | MIT | linux, windows | T171
+pin-project-lite 0.2.19 | Apache-2.0 OR MIT | linux, windows | T154 T3
 piper 0.2.5 | MIT OR Apache-2.0 | linux | T9 T3
-plist 1.10.0 | MIT | linux, windows | T168
+plist 1.10.0 | MIT | linux, windows | T172
 polling 3.11.0 | Apache-2.0 OR MIT | linux | T9 T3
-polyval 0.6.2 | Apache-2.0 OR MIT | linux | T5 T169
-pom 1.1.0 | MIT | linux, windows | T141
-postscript 0.14.1 | Apache-2.0/MIT | linux, windows | T170
-potential_utf 0.1.5 | Unicode-3.0 | linux, windows | T120
-potential_utf 0.1.6 | Unicode-3.0 | linux, windows | T120
-powerfmt 0.2.0 | MIT OR Apache-2.0 | linux, windows | T171 T172
-powerfmt 0.2.1 | MIT OR Apache-2.0 | linux, windows | T171 T172
-ppv-lite86 0.2.21 | MIT OR Apache-2.0 | linux, windows | T173 T174
-precomputed-hash 0.1.1 | MIT | linux, windows | T175
+polyval 0.6.2 | Apache-2.0 OR MIT | linux | T5 T173
+pom 1.1.0 | MIT | linux, windows | T145
+postscript 0.14.1 | Apache-2.0/MIT | linux, windows | T174
+potential_utf 0.1.5 | Unicode-3.0 | linux, windows | T124
+potential_utf 0.1.6 | Unicode-3.0 | linux, windows | T124
+powerfmt 0.2.0 | MIT OR Apache-2.0 | linux, windows | T175 T176
+powerfmt 0.2.1 | MIT OR Apache-2.0 | linux, windows | T175 T176
+ppv-lite86 0.2.21 | MIT OR Apache-2.0 | linux, windows | T177 T178
+precomputed-hash 0.1.1 | MIT | linux, windows | T179
 proc-macro2 1.0.107 | MIT OR Apache-2.0 | linux | T15 T3
-psl-types 2.0.11 | MIT/Apache-2.0 | linux, windows | T176 T9
-publicsuffix 2.3.0 | MIT/Apache-2.0 | linux, windows | T177 T9
-quick-xml 0.41.0 | MIT | linux, windows | T178
+psl-types 2.0.11 | MIT/Apache-2.0 | linux, windows | T180 T9
+publicsuffix 2.3.0 | MIT/Apache-2.0 | linux, windows | T181 T9
+quick-xml 0.41.0 | MIT | linux, windows | T182
 quote 1.0.47 | MIT OR Apache-2.0 | linux | T15 T3
-rand 0.8.7 | MIT OR Apache-2.0 | linux, windows | T179 T180 T181
-rand 0.9.5 | MIT OR Apache-2.0 | windows | T179 T180 T181
-rand 0.10.4 | MIT OR Apache-2.0 | linux, windows | T179 T180 T181
-rand_chacha 0.3.1 | MIT OR Apache-2.0 | linux, windows | T179 T100 T181
-rand_chacha 0.9.0 | MIT OR Apache-2.0 | windows | T179 T180 T181
-rand_core 0.6.4 | MIT OR Apache-2.0 | linux, windows | T179 T182 T181
-rand_core 0.9.5 | MIT OR Apache-2.0 | windows | T179 T182 T181
-rand_core 0.10.1 | MIT OR Apache-2.0 | linux, windows | T183 T182 T184
-rand_mt 6.1.0 | MIT OR Apache-2.0 | linux, windows | T79 T185
-rangemap 1.9.0 | MIT/Apache-2.0 | linux, windows | T186 T187
-raw-window-handle 0.6.2 | MIT OR Apache-2.0 OR Zlib | linux, windows | T150 T188 T189
-rayon 1.12.0 | MIT OR Apache-2.0 | windows | T9 T190
-rayon-cond 0.4.0 | Apache-2.0/MIT | windows | T9 T191
-rayon-core 1.13.0 | MIT OR Apache-2.0 | windows | T9 T190
+rand 0.8.7 | MIT OR Apache-2.0 | linux, windows | T183 T184 T185
+rand 0.9.5 | MIT OR Apache-2.0 | windows | T183 T184 T185
+rand 0.10.4 | MIT OR Apache-2.0 | linux, windows | T183 T184 T185
+rand_chacha 0.3.1 | MIT OR Apache-2.0 | linux, windows | T183 T103 T185
+rand_chacha 0.9.0 | MIT OR Apache-2.0 | windows | T183 T184 T185
+rand_core 0.6.4 | MIT OR Apache-2.0 | linux, windows | T183 T186 T185
+rand_core 0.9.5 | MIT OR Apache-2.0 | windows | T183 T186 T185
+rand_core 0.10.1 | MIT OR Apache-2.0 | linux, windows | T187 T186 T188
+rand_mt 6.1.0 | MIT OR Apache-2.0 | linux, windows | T82 T189
+rangemap 1.9.0 | MIT/Apache-2.0 | linux, windows | T190 T191
+raw-window-handle 0.6.2 | MIT OR Apache-2.0 OR Zlib | linux, windows | T154 T192 T193
+rayon 1.12.0 | MIT OR Apache-2.0 | windows | T9 T194
+rayon-cond 0.4.0 | Apache-2.0/MIT | windows | T9 T195
+rayon-core 1.13.0 | MIT OR Apache-2.0 | windows | T9 T194
 regex 1.13.1 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex 1.13.2 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex-automata 0.4.16 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex-automata 0.4.19 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex-syntax 0.8.11 | MIT OR Apache-2.0 | linux, windows | T9 T25
 regex-syntax 0.8.12 | MIT OR Apache-2.0 | linux, windows | T9 T25
-reqwest 0.12.28 | MIT OR Apache-2.0 | linux, windows | T192 T193
-rfd 0.15.4 | MIT | linux, windows | T194
-ring 0.17.14 | Apache-2.0 AND ISC | linux, windows | T195 T196 T197 T198
-rusqlite 0.41.1 | MIT | linux, windows | T135
+reqwest 0.12.28 | MIT OR Apache-2.0 | linux, windows | T196 T197
+rfd 0.15.4 | MIT | linux, windows | T198
+ring 0.17.14 | Apache-2.0 AND ISC | linux, windows | T199 T200 T201 T202
+rusqlite 0.41.1 | MIT | linux, windows | T139
 rustc-hash 2.1.3 | Apache-2.0 OR MIT | linux, windows | T15 T3
-rustix 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | linux | T199 T9 T139 T3
-rustls 0.23.46 | Apache-2.0 OR ISC OR MIT | linux, windows | T9 T117 T118
-rustls-native-certs 0.8.5 | Apache-2.0 OR ISC OR MIT | linux | T200 T9 T117 T118
-rustls-pki-types 1.16.0 | MIT OR Apache-2.0 | linux, windows | T201 T202
-rustls-platform-verifier 0.7.1 | MIT OR Apache-2.0 | windows | T43 T203
-rustls-webpki 0.103.17 | ISC | linux, windows | T204
-ryu 1.0.23 | Apache-2.0 OR BSL-1.0 | linux, windows | T15 T205
-same-file 1.0.6 | Unlicense/MIT | linux, windows | T11 T206 T13
-scopeguard 1.2.0 | MIT OR Apache-2.0 | linux, windows | T9 T207
-scraper 0.26.0 | ISC | linux, windows | T208
-selectors 0.36.1 | MPL-2.0 | linux, windows | T50
+rustix 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | linux | T203 T9 T143 T3
+rustls 0.23.46 | Apache-2.0 OR ISC OR MIT | linux, windows | T9 T121 T122
+rustls-native-certs 0.8.5 | Apache-2.0 OR ISC OR MIT | linux | T204 T9 T121 T122
+rustls-pki-types 1.16.0 | MIT OR Apache-2.0 | linux, windows | T205 T206
+rustls-platform-verifier 0.7.1 | MIT OR Apache-2.0 | windows | T44 T207
+rustls-webpki 0.103.17 | ISC | linux, windows | T208
+ryu 1.0.23 | Apache-2.0 OR BSL-1.0 | linux, windows | T15 T209
+same-file 1.0.6 | Unlicense/MIT | linux, windows | T11 T210 T13
+scopeguard 1.2.0 | MIT OR Apache-2.0 | linux, windows | T9 T211
+scraper 0.26.0 | ISC | linux, windows | T212
+selectors 0.36.1 | MPL-2.0 | linux, windows | T52
 semver 1.0.28 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde 1.0.228 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde 1.0.229 | MIT OR Apache-2.0 | linux, windows | T15 T3
@@ -327,149 +331,150 @@ serde-untagged 0.1.9 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde_core 1.0.228 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde_core 1.0.229 | MIT OR Apache-2.0 | linux, windows | T15 T3
 serde_json 1.0.157 | MIT OR Apache-2.0 | linux, windows | T15 T3
-serde_spanned 1.1.1 | MIT OR Apache-2.0 | linux, windows | T40 T209
-serde_urlencoded 0.7.1 | MIT/Apache-2.0 | linux, windows | T15 T210
-serde_with 3.21.0 | MIT OR Apache-2.0 | linux, windows | T9 T77
-serialize-to-javascript 0.1.2 | MIT OR Apache-2.0 | linux, windows | T43 T211
+serde_spanned 1.1.1 | MIT OR Apache-2.0 | linux, windows | T41 T213
+serde_urlencoded 0.7.1 | MIT/Apache-2.0 | linux, windows | T15 T214
+serde_with 3.21.0 | MIT OR Apache-2.0 | linux, windows | T9 T80
+serialize-to-javascript 0.1.2 | MIT OR Apache-2.0 | linux, windows | T44 T215
 servo_arc 0.4.3 | MIT OR Apache-2.0 | linux, windows | T9 T3
-sha2 0.10.9 | MIT OR Apache-2.0 | linux, windows | T5 T145
-signal-hook-registry 1.4.8 | MIT OR Apache-2.0 | linux | T9 T212
-signature 2.2.0 | Apache-2.0 OR MIT | linux, windows | T5 T74
-simd-adler32 0.3.10 | MIT | linux, windows | T213
-simdutf8 0.1.5 | MIT OR Apache-2.0 | linux, windows | T150 T214
-siphasher 1.0.3 | MIT/Apache-2.0 | linux, windows | T215
-siphasher 1.0.4 | MIT OR Apache-2.0 | linux, windows | T215 T79 T19
-slab 0.4.12 | MIT | linux, windows | T216
-smallvec 1.15.2 | MIT OR Apache-2.0 | linux, windows | T9 T217
-smallvec 1.16.6 | MIT OR Apache-2.0 | linux, windows | T9 T217
-socket2 0.6.5 | MIT OR Apache-2.0 | linux, windows | T9 T34
-softbuffer 0.4.8 | MIT OR Apache-2.0 | windows | T218 T219
-soup3 0.5.0 | MIT | linux | T128
-soup3-sys 0.5.0 | MIT | linux | T128
-spin 0.9.9 | MIT | linux, windows | T220
-spm_precompiled 0.1.4 | Apache-2.0 | windows | T43
-stable_deref_trait 1.2.1 | MIT OR Apache-2.0 | linux, windows | T9 T221
-static_assertions 1.1.0 | MIT OR Apache-2.0 | windows | T79 T222
-string_cache 0.9.0 | MIT OR Apache-2.0 | linux, windows | T9 T87
-stringprep 0.1.5 | MIT/Apache-2.0 | linux, windows | T40 T223
-subtle 2.6.1 | BSD-3-Clause | linux, windows | T224
+sha2 0.10.9 | MIT OR Apache-2.0 | linux, windows | T5 T149
+sha2 0.11.3 | MIT OR Apache-2.0 | linux, windows | T5 T216
+signal-hook-registry 1.4.8 | MIT OR Apache-2.0 | linux | T9 T217
+signature 3.0.0 | Apache-2.0 OR MIT | linux, windows | T5 T77
+simd-adler32 0.3.10 | MIT | linux, windows | T218
+simdutf8 0.1.5 | MIT OR Apache-2.0 | linux, windows | T154 T219
+siphasher 1.0.3 | MIT/Apache-2.0 | linux, windows | T220
+siphasher 1.0.4 | MIT OR Apache-2.0 | linux, windows | T220 T82 T19
+slab 0.4.12 | MIT | linux, windows | T221
+smallvec 1.15.2 | MIT OR Apache-2.0 | linux, windows | T9 T222
+smallvec 1.16.6 | MIT OR Apache-2.0 | linux, windows | T9 T222
+socket2 0.6.5 | MIT OR Apache-2.0 | linux, windows | T9 T35
+softbuffer 0.4.8 | MIT OR Apache-2.0 | windows | T223 T224
+soup3 0.5.0 | MIT | linux | T132
+soup3-sys 0.5.0 | MIT | linux | T132
+spin 0.9.9 | MIT | linux, windows | T225
+spm_precompiled 0.1.4 | Apache-2.0 | windows | T44
+stable_deref_trait 1.2.1 | MIT OR Apache-2.0 | linux, windows | T9 T226
+static_assertions 1.1.0 | MIT OR Apache-2.0 | windows | T82 T227
+string_cache 0.9.0 | MIT OR Apache-2.0 | linux, windows | T9 T90
+stringprep 0.1.5 | MIT/Apache-2.0 | linux, windows | T41 T228
+subtle 2.6.1 | BSD-3-Clause | linux, windows | T229
 syn 2.0.119 | MIT OR Apache-2.0 | linux | T15 T3
-sync_wrapper 1.0.2 | Apache-2.0 | linux, windows | T150
-tao 0.35.3 | Apache-2.0 | linux, windows | T52 T225
-tauri 2.11.5 | Apache-2.0 OR MIT | linux, windows | T150 T226
-tauri-plugin-single-instance 2.4.3 | Apache-2.0 OR MIT | linux, windows | T227 T150 T228
-tauri-runtime 2.11.3 | Apache-2.0 OR MIT | linux, windows | T150 T226
-tauri-runtime-wry 2.11.4 | Apache-2.0 OR MIT | linux, windows | T150 T226
-tauri-utils 2.9.3 | Apache-2.0 OR MIT | linux, windows | T150 T226
-tendril 0.5.1 | MIT OR Apache-2.0 | linux, windows | T9 T229
+sync_wrapper 1.0.2 | Apache-2.0 | linux, windows | T154
+tao 0.35.3 | Apache-2.0 | linux, windows | T54 T230
+tauri 2.11.5 | Apache-2.0 OR MIT | linux, windows | T154 T231
+tauri-plugin-single-instance 2.4.3 | Apache-2.0 OR MIT | linux, windows | T232 T154 T233
+tauri-runtime 2.11.3 | Apache-2.0 OR MIT | linux, windows | T154 T231
+tauri-runtime-wry 2.11.4 | Apache-2.0 OR MIT | linux, windows | T154 T231
+tauri-utils 2.9.3 | Apache-2.0 OR MIT | linux, windows | T154 T231
+tendril 0.5.1 | MIT OR Apache-2.0 | linux, windows | T9 T234
 thiserror 1.0.69 | MIT OR Apache-2.0 | linux, windows | T15 T3
 thiserror 2.0.18 | MIT OR Apache-2.0 | linux, windows | T15 T3
 thiserror 2.0.21 | MIT OR Apache-2.0 | linux, windows | T15 T3
-time 0.3.54 | MIT OR Apache-2.0 | linux, windows | T150 T230
-time 0.3.55 | MIT OR Apache-2.0 | linux, windows | T150 T230
-time-core 0.1.9 | MIT OR Apache-2.0 | linux, windows | T150 T230
-tinystr 0.8.3 | Unicode-3.0 | linux, windows | T120
-tinystr 0.8.5 | Unicode-3.0 | linux, windows | T120
-tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | linux, windows | T79 T53 T231
-tokenizers 0.23.2 | Apache-2.0 | windows | T43
-tokio 1.53.3 | MIT | linux, windows | T232
-tokio 1.54.1 | MIT | linux, windows | T232
-tokio-rustls 0.26.6 | MIT OR Apache-2.0 | linux, windows | T233 T234
-toml 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T40 T209
-toml_datetime 1.1.1+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T40 T209
-toml_parser 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T40 T209
-toml_writer 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T40 T209
-tower 0.5.3 | MIT | linux, windows | T235
-tower-http 0.6.11 | MIT | linux, windows | T236
-tower-layer 0.3.3 | MIT | linux, windows | T235
-tower-service 0.3.3 | MIT | linux, windows | T235
-tracing 0.1.44 | MIT | linux, windows | T237
-tracing-core 0.1.36 | MIT | linux, windows | T237
-try-lock 0.2.5 | MIT | linux, windows | T238
-ttf-parser 0.25.1 | MIT OR Apache-2.0 | linux, windows | T9 T33
+time 0.3.54 | MIT OR Apache-2.0 | linux, windows | T154 T235
+time 0.3.55 | MIT OR Apache-2.0 | linux, windows | T154 T235
+time-core 0.1.9 | MIT OR Apache-2.0 | linux, windows | T154 T235
+tinystr 0.8.3 | Unicode-3.0 | linux, windows | T124
+tinystr 0.8.5 | Unicode-3.0 | linux, windows | T124
+tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | linux, windows | T82 T55 T236
+tokenizers 0.23.2 | Apache-2.0 | windows | T44
+tokio 1.53.3 | MIT | linux, windows | T237
+tokio 1.54.1 | MIT | linux, windows | T237
+tokio-rustls 0.26.6 | MIT OR Apache-2.0 | linux, windows | T238 T239
+toml 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T41 T213
+toml_datetime 1.1.1+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T41 T213
+toml_parser 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T41 T213
+toml_writer 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | linux, windows | T41 T213
+tower 0.5.3 | MIT | linux, windows | T240
+tower-http 0.6.11 | MIT | linux, windows | T241
+tower-layer 0.3.3 | MIT | linux, windows | T240
+tower-service 0.3.3 | MIT | linux, windows | T240
+tracing 0.1.44 | MIT | linux, windows | T242
+tracing-core 0.1.36 | MIT | linux, windows | T242
+try-lock 0.2.5 | MIT | linux, windows | T243
+ttf-parser 0.25.1 | MIT OR Apache-2.0 | linux, windows | T9 T34
 type1-encoding-parser 0.1.1 | MIT | linux, windows | T4
 typeid 1.0.3 | MIT OR Apache-2.0 | linux, windows | T15 T3
-typenum 1.20.1 | MIT OR Apache-2.0 | linux, windows | T239 T240 T241
-unic-char-property 0.9.0 | MIT/Apache-2.0 | linux, windows | T242 T9 T3
-unic-char-range 0.9.0 | MIT/Apache-2.0 | linux, windows | T242 T9 T3
-unic-common 0.9.0 | MIT/Apache-2.0 | linux, windows | T242 T9 T3
-unic-ucd-ident 0.9.0 | MIT/Apache-2.0 | linux, windows | T242 T9 T3
-unic-ucd-version 0.9.0 | MIT/Apache-2.0 | linux, windows | T242 T9 T3
-unicode-bidi 0.3.18 | MIT OR Apache-2.0 | linux, windows | T243 T9 T107
-unicode-ident 1.0.24 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux | T15 T3 T244
-unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux, windows | T15 T3 T244
-unicode-normalization 0.1.22 | MIT/Apache-2.0 | linux, windows | T245 T9 T107
-unicode-normalization-alignments 0.1.12 | MIT/Apache-2.0 | windows | T245 T9 T107
-unicode-properties 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux, windows | T245 T9 T107 T246
-unicode-segmentation 1.13.3 | MIT OR Apache-2.0 | linux, windows | T245 T9 T107
-unicode_categories 0.1.1 | MIT OR Apache-2.0 | windows | T40 T247
-universal-hash 0.5.1 | MIT OR Apache-2.0 | linux | T5 T248
-untrusted 0.9.0 | ISC | linux, windows | T249
-url 2.5.9 | MIT OR Apache-2.0 | linux, windows | T9 T57
-urlpattern 0.3.0 | MIT | linux, windows | T250
-utf8_iter 1.0.4 | Apache-2.0 OR MIT | linux, windows | T251 T79 T80
-utf8_iter 1.1.0 | Apache-2.0 OR MIT | linux, windows | T251 T79 T80
-utf_types 1.0.0 | Apache-2.0 OR MIT | linux, windows | T252 T79 T80
-uuid 1.24.0 | Apache-2.0 OR MIT | linux, windows | T9 T253
+typenum 1.20.1 | MIT OR Apache-2.0 | linux, windows | T244 T245 T246
+unic-char-property 0.9.0 | MIT/Apache-2.0 | linux, windows | T247 T9 T3
+unic-char-range 0.9.0 | MIT/Apache-2.0 | linux, windows | T247 T9 T3
+unic-common 0.9.0 | MIT/Apache-2.0 | linux, windows | T247 T9 T3
+unic-ucd-ident 0.9.0 | MIT/Apache-2.0 | linux, windows | T247 T9 T3
+unic-ucd-version 0.9.0 | MIT/Apache-2.0 | linux, windows | T247 T9 T3
+unicode-bidi 0.3.18 | MIT OR Apache-2.0 | linux, windows | T248 T9 T110
+unicode-ident 1.0.24 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux | T15 T3 T249
+unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux, windows | T15 T3 T249
+unicode-normalization 0.1.22 | MIT/Apache-2.0 | linux, windows | T250 T9 T110
+unicode-normalization-alignments 0.1.12 | MIT/Apache-2.0 | windows | T250 T9 T110
+unicode-properties 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux, windows | T250 T9 T110 T251
+unicode-segmentation 1.13.3 | MIT OR Apache-2.0 | linux, windows | T250 T9 T110
+unicode_categories 0.1.1 | MIT OR Apache-2.0 | windows | T41 T252
+universal-hash 0.5.1 | MIT OR Apache-2.0 | linux | T5 T253
+untrusted 0.9.0 | ISC | linux, windows | T254
+url 2.5.9 | MIT OR Apache-2.0 | linux, windows | T9 T59
+urlpattern 0.3.0 | MIT | linux, windows | T255
+utf8_iter 1.0.4 | Apache-2.0 OR MIT | linux, windows | T256 T82 T83
+utf8_iter 1.1.0 | Apache-2.0 OR MIT | linux, windows | T256 T82 T83
+utf_types 1.0.0 | Apache-2.0 OR MIT | linux, windows | T257 T82 T83
+uuid 1.24.0 | Apache-2.0 OR MIT | linux, windows | T9 T258
 walkdir 2.5.0 | Unlicense/MIT | linux, windows | T11 T12 T13
-want 0.3.2 | MIT | linux, windows | T254
-web_atoms 0.2.5 | MIT OR Apache-2.0 | linux, windows | T9 T109
-web_atoms 0.2.6 | MIT OR Apache-2.0 | linux, windows | T9 T109
-webkit2gtk 2.0.2 | MIT | linux | T255
-webkit2gtk-sys 2.0.2 | MIT | linux | T256
-webpki-roots 1.0.12 | CDLA-Permissive-2.0 | linux, windows | T257
-webview2-com 0.38.2 | MIT | windows | T258
-webview2-com-sys 0.38.2 | MIT | windows | T258
-weezl 0.1.12 | MIT OR Apache-2.0 | linux, windows | T9 T259
-winapi-util 0.1.11 | Unlicense OR MIT | windows | T11 T206 T13
-window-vibrancy 0.6.0 | Apache-2.0 OR MIT | windows | T9 T260 T261
-windows 0.61.3 | MIT OR Apache-2.0 | windows | T262 T263
-windows 0.62.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-collections 0.2.0 | MIT OR Apache-2.0 | windows | T262 T263
-windows-collections 0.3.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-core 0.61.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-core 0.62.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-future 0.2.1 | MIT OR Apache-2.0 | windows | T262 T263
-windows-future 0.3.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-link 0.1.3 | MIT OR Apache-2.0 | windows | T262 T263
-windows-link 0.2.1 | MIT OR Apache-2.0 | windows | T262 T263
-windows-numerics 0.2.0 | MIT OR Apache-2.0 | windows | T262 T263
-windows-numerics 0.3.1 | MIT OR Apache-2.0 | windows | T262 T263
-windows-result 0.3.4 | MIT OR Apache-2.0 | windows | T262 T263
-windows-result 0.4.1 | MIT OR Apache-2.0 | windows | T262 T263
-windows-strings 0.4.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-strings 0.5.1 | MIT OR Apache-2.0 | windows | T262 T263
-windows-sys 0.59.0 | MIT OR Apache-2.0 | windows | T262 T263
-windows-sys 0.60.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-sys 0.61.2 | MIT OR Apache-2.0 | windows | T262 T263
-windows-targets 0.52.6 | MIT OR Apache-2.0 | windows | T262 T263
-windows-targets 0.53.5 | MIT OR Apache-2.0 | windows | T262 T263
-windows-threading 0.1.0 | MIT OR Apache-2.0 | windows | T262 T263
-windows-threading 0.2.1 | MIT OR Apache-2.0 | windows | T262 T263
-windows-version 0.1.7 | MIT OR Apache-2.0 | windows | T262 T263
-windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | windows | T262 T263
-windows_x86_64_msvc 0.53.1 | MIT OR Apache-2.0 | windows | T262 T263
-winnow 1.0.4 | MIT | linux, windows | T264
-writeable 0.6.3 | Unicode-3.0 | linux, windows | T120
-writeable 0.6.4 | Unicode-3.0 | linux, windows | T120
-wry 0.55.1 | Apache-2.0 OR MIT | linux, windows | T9 T265 T266
+want 0.3.2 | MIT | linux, windows | T259
+web_atoms 0.2.5 | MIT OR Apache-2.0 | linux, windows | T9 T112
+web_atoms 0.2.6 | MIT OR Apache-2.0 | linux, windows | T9 T112
+webkit2gtk 2.0.2 | MIT | linux | T260
+webkit2gtk-sys 2.0.2 | MIT | linux | T261
+webpki-roots 1.0.12 | CDLA-Permissive-2.0 | linux, windows | T262
+webview2-com 0.38.2 | MIT | windows | T263
+webview2-com-sys 0.38.2 | MIT | windows | T263
+weezl 0.1.12 | MIT OR Apache-2.0 | linux, windows | T9 T264
+winapi-util 0.1.11 | Unlicense OR MIT | windows | T11 T210 T13
+window-vibrancy 0.6.0 | Apache-2.0 OR MIT | windows | T9 T265 T266
+windows 0.61.3 | MIT OR Apache-2.0 | windows | T267 T268
+windows 0.62.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-collections 0.2.0 | MIT OR Apache-2.0 | windows | T267 T268
+windows-collections 0.3.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-core 0.61.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-core 0.62.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-future 0.2.1 | MIT OR Apache-2.0 | windows | T267 T268
+windows-future 0.3.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-link 0.1.3 | MIT OR Apache-2.0 | windows | T267 T268
+windows-link 0.2.1 | MIT OR Apache-2.0 | windows | T267 T268
+windows-numerics 0.2.0 | MIT OR Apache-2.0 | windows | T267 T268
+windows-numerics 0.3.1 | MIT OR Apache-2.0 | windows | T267 T268
+windows-result 0.3.4 | MIT OR Apache-2.0 | windows | T267 T268
+windows-result 0.4.1 | MIT OR Apache-2.0 | windows | T267 T268
+windows-strings 0.4.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-strings 0.5.1 | MIT OR Apache-2.0 | windows | T267 T268
+windows-sys 0.59.0 | MIT OR Apache-2.0 | windows | T267 T268
+windows-sys 0.60.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-sys 0.61.2 | MIT OR Apache-2.0 | windows | T267 T268
+windows-targets 0.52.6 | MIT OR Apache-2.0 | windows | T267 T268
+windows-targets 0.53.5 | MIT OR Apache-2.0 | windows | T267 T268
+windows-threading 0.1.0 | MIT OR Apache-2.0 | windows | T267 T268
+windows-threading 0.2.1 | MIT OR Apache-2.0 | windows | T267 T268
+windows-version 0.1.7 | MIT OR Apache-2.0 | windows | T267 T268
+windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | windows | T267 T268
+windows_x86_64_msvc 0.53.1 | MIT OR Apache-2.0 | windows | T267 T268
+winnow 1.0.4 | MIT | linux, windows | T269
+writeable 0.6.3 | Unicode-3.0 | linux, windows | T124
+writeable 0.6.4 | Unicode-3.0 | linux, windows | T124
+wry 0.55.1 | Apache-2.0 OR MIT | linux, windows | T9 T270 T271
 x11 2.21.0 | MIT | linux | T3
 x11-dl 2.21.0 | MIT | linux | T3
-yoke 0.8.3 | Unicode-3.0 | linux, windows | T120
-yoke 0.8.4 | Unicode-3.0 | linux, windows | T120
-zbus 5.18.0 | MIT | linux | T267
-zbus_names 4.3.4 | MIT | linux | T267
-zerocopy 0.8.56 | BSD-2-Clause OR Apache-2.0 OR MIT | linux, windows | T268 T269 T270
-zerocopy 0.8.64 | BSD-2-Clause OR Apache-2.0 OR MIT | windows | T268 T269 T270
-zerofrom 0.1.8 | Unicode-3.0 | linux, windows | T120
-zeroize 1.9.2 | Apache-2.0 OR MIT | linux, windows | T79 T271
-zerotrie 0.2.4 | Unicode-3.0 | linux, windows | T120
-zerotrie 0.2.5 | Unicode-3.0 | linux, windows | T120
-zerovec 0.11.6 | Unicode-3.0 | linux, windows | T120
-zerovec 0.11.9 | Unicode-3.0 | linux, windows | T120
+yoke 0.8.3 | Unicode-3.0 | linux, windows | T124
+yoke 0.8.4 | Unicode-3.0 | linux, windows | T124
+zbus 5.18.0 | MIT | linux | T272
+zbus_names 4.3.4 | MIT | linux | T272
+zerocopy 0.8.56 | BSD-2-Clause OR Apache-2.0 OR MIT | linux, windows | T273 T274 T275
+zerocopy 0.8.64 | BSD-2-Clause OR Apache-2.0 OR MIT | windows | T273 T274 T275
+zerofrom 0.1.8 | Unicode-3.0 | linux, windows | T124
+zeroize 1.9.2 | Apache-2.0 OR MIT | linux, windows | T82 T276
+zerotrie 0.2.4 | Unicode-3.0 | linux, windows | T124
+zerotrie 0.2.5 | Unicode-3.0 | linux, windows | T124
+zerovec 0.11.6 | Unicode-3.0 | linux, windows | T124
+zerovec 0.11.9 | Unicode-3.0 | linux, windows | T124
 zmij 1.0.21 | MIT | linux, windows | T3
 zmij 1.0.23 | MIT | linux, windows | T3
-zvariant 5.13.1 | MIT | linux | T267
+zvariant 5.13.1 | MIT | linux | T272
 zvariant_utils 3.5.0 | MIT | linux | T3
 
 ========================================================================
@@ -786,13 +791,16 @@ SOFTWARE.
 T5
 ========================================================================
 Carried by: aead 0.5.2 (LICENSE-APACHE); aes 0.8.4 (LICENSE-APACHE); aes-gcm 0.10.3
-(LICENSE-APACHE); block-buffer 0.10.4 (LICENSE-APACHE); block-padding 0.3.3 (LICENSE-APACHE);
-cbc 0.1.2 (LICENSE-APACHE); chacha20 0.10.2 (LICENSE-APACHE); cipher 0.4.4 (LICENSE-APACHE);
-cpufeatures 0.2.17 (LICENSE-APACHE); cpufeatures 0.3.1 (LICENSE-APACHE); crypto-common 0.1.7
-(LICENSE-APACHE); ctr 0.9.2 (LICENSE-APACHE); digest 0.10.7 (LICENSE-APACHE); ghash 0.5.1
-(LICENSE-APACHE); hmac 0.12.1 (LICENSE-APACHE); inout 0.1.4 (LICENSE-APACHE); md-5 0.10.6
-(LICENSE-APACHE); opaque-debug 0.3.1 (LICENSE-APACHE); polyval 0.6.2 (LICENSE-APACHE); sha2
-0.10.9 (LICENSE-APACHE); signature 2.2.0 (LICENSE-APACHE); universal-hash 0.5.1 (LICENSE-APACHE)
+(LICENSE-APACHE); block-buffer 0.10.4 (LICENSE-APACHE); block-buffer 0.12.2 (LICENSE-APACHE);
+block-padding 0.3.3 (LICENSE-APACHE); cbc 0.1.2 (LICENSE-APACHE); chacha20 0.10.2
+(LICENSE-APACHE); cipher 0.4.4 (LICENSE-APACHE); cpufeatures 0.2.17 (LICENSE-APACHE);
+cpufeatures 0.3.1 (LICENSE-APACHE); crypto-common 0.1.7 (LICENSE-APACHE); crypto-common 0.2.2
+(LICENSE-APACHE); ctr 0.9.2 (LICENSE-APACHE); digest 0.10.7 (LICENSE-APACHE); digest 0.11.3
+(LICENSE-APACHE); ghash 0.5.1 (LICENSE-APACHE); hmac 0.12.1 (LICENSE-APACHE); hybrid-array
+0.4.15 (LICENSE-APACHE); inout 0.1.4 (LICENSE-APACHE); md-5 0.10.6 (LICENSE-APACHE);
+opaque-debug 0.3.1 (LICENSE-APACHE); polyval 0.6.2 (LICENSE-APACHE); sha2 0.10.9
+(LICENSE-APACHE); sha2 0.11.3 (LICENSE-APACHE); signature 3.0.0 (LICENSE-APACHE); universal-hash
+0.5.1 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -2349,6 +2357,37 @@ DEALINGS IN THE SOFTWARE.
 ========================================================================
 T27
 ========================================================================
+Carried by: block-buffer 0.12.2 (LICENSE-MIT)
+
+Copyright (c) 2018-2025 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+========================================================================
+T28
+========================================================================
 Carried by: brotli 8.0.4 (LICENSE.MIT)
 
 Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
@@ -2372,7 +2411,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T28
+T29
 ========================================================================
 Carried by: bytes 1.12.1 (LICENSE); bytes 1.12.2 (LICENSE)
 
@@ -2403,7 +2442,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T29
+T30
 ========================================================================
 Carried by: caseless 0.2.2 (LICENSE)
 
@@ -2431,7 +2470,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T30
+T31
 ========================================================================
 Carried by: castaway 0.2.4 (LICENSE)
 
@@ -2458,7 +2497,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T31
+T32
 ========================================================================
 Carried by: cbc 0.1.2 (LICENSE-MIT); ctr 0.9.2 (LICENSE-MIT)
 
@@ -2490,7 +2529,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T32
+T33
 ========================================================================
 Carried by: cfb 0.7.3 (LICENSE)
 
@@ -2517,7 +2556,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T33
+T34
 ========================================================================
 Carried by: cff-parser 0.2.0 (LICENSE-MIT); ttf-parser 0.25.1 (LICENSE-MIT)
 
@@ -2542,7 +2581,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T34
+T35
 ========================================================================
 Carried by: cfg-if 1.0.4 (LICENSE-MIT); cfg-if 1.0.5 (LICENSE-MIT); openssl-probe 0.2.2
 (LICENSE-MIT); socket2 0.6.5 (LICENSE-MIT)
@@ -2574,7 +2613,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T35
+T36
 ========================================================================
 Carried by: chacha20 0.10.2 (LICENSE-MIT)
 
@@ -2605,7 +2644,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T36
+T37
 ========================================================================
 Carried by: cipher 0.4.4 (LICENSE-MIT)
 
@@ -2636,7 +2675,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T37
+T38
 ========================================================================
 Carried by: compact_str 0.9.1 (LICENSE)
 
@@ -2663,7 +2702,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T38
+T39
 ========================================================================
 Carried by: cookie 0.18.3 (LICENSE-APACHE)
 
@@ -2871,7 +2910,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T39
+T40
 ========================================================================
 Carried by: cookie 0.18.3 (LICENSE-MIT)
 
@@ -2903,7 +2942,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T40
+T41
 ========================================================================
 Carried by: cookie_store 0.22.1 (LICENSE-APACHE); crc32fast 1.5.5 (LICENSE-APACHE);
 derive_builder 0.20.2 (LICENSE-APACHE); fallible-iterator 0.3.0 (LICENSE-APACHE);
@@ -3116,7 +3155,7 @@ unicode_categories 0.1.1 (LICENSE-APACHE)
    limitations under the License.
 
 ========================================================================
-T41
+T42
 ========================================================================
 Carried by: cookie_store 0.22.1 (LICENSE-MIT)
 
@@ -3143,7 +3182,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T42
+T43
 ========================================================================
 Carried by: core_detect 1.0.0 (LICENSE-MIT)
 
@@ -3174,7 +3213,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T43
+T44
 ========================================================================
 Carried by: cpal 0.18.2 (LICENSE); esaxx-rs 0.1.10 (LICENSE); rustls-platform-verifier 0.7.1
 (LICENSE-APACHE); serialize-to-javascript 0.1.2 (LICENSE-APACHE); spm_precompiled 0.1.4
@@ -3383,7 +3422,7 @@ Carried by: cpal 0.18.2 (LICENSE); esaxx-rs 0.1.10 (LICENSE); rustls-platform-ve
    limitations under the License.
 
 ========================================================================
-T44
+T45
 ========================================================================
 Carried by: cpufeatures 0.2.17 (LICENSE-MIT)
 
@@ -3414,7 +3453,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T45
+T46
 ========================================================================
 Carried by: cpufeatures 0.3.1 (LICENSE-MIT)
 
@@ -3445,7 +3484,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T46
+T47
 ========================================================================
 Carried by: crc32fast 1.5.5 (LICENSE-MIT)
 
@@ -3472,7 +3511,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T47
+T48
 ========================================================================
 Carried by: crossbeam-channel 0.5.16 (LICENSE-MIT); crossbeam-deque 0.8.8 (LICENSE-MIT);
 crossbeam-epoch 0.9.21 (LICENSE-MIT); crossbeam-utils 0.8.22 (LICENSE-MIT); crossbeam-utils
@@ -3507,7 +3546,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T48
+T49
 ========================================================================
 Carried by: crossbeam-channel 0.5.16 (LICENSE-THIRD-PARTY)
 
@@ -4106,7 +4145,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T49
+T50
 ========================================================================
 Carried by: crypto-common 0.1.7 (LICENSE-MIT)
 
@@ -4137,7 +4176,38 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T50
+T51
+========================================================================
+Carried by: crypto-common 0.2.2 (LICENSE-MIT)
+
+Copyright (c) 2021-2026 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+========================================================================
+T52
 ========================================================================
 Carried by: cssparser 0.36.0 (LICENSE); selectors 0.36.1 (MPL-2.0.txt (upstream, servo/stylo has
 no licence file; the MPL-2.0 text from the Servo project's cssparser 0.36.0 crate))
@@ -4517,7 +4587,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ========================================================================
-T51
+T53
 ========================================================================
 Carried by: ct2rs 0.10.2 (LICENSE (upstream, github.com/jkawamoto/ctranslate2-rs at d4b3377a,
 ct2rs/LICENSE))
@@ -4545,7 +4615,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T52
+T54
 ========================================================================
 Carried by: ctor 0.8.0 (LICENSE-APACHE); dpi 0.1.2 (LICENSE); tao 0.35.3 (LICENSE)
 
@@ -4752,7 +4822,7 @@ Apache License
    limitations under the License.
 
 ========================================================================
-T53
+T55
 ========================================================================
 Carried by: ctor 0.8.0 (LICENSE-MIT); tinyvec 1.13.3 (LICENSE-MIT.md)
 
@@ -4763,12 +4833,13 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T54
+T56
 ========================================================================
-Carried by: curve25519-dalek 4.1.3 (LICENSE)
+Carried by: curve25519-dalek 5.1.0 (LICENSE)
 
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -4795,46 +4866,10 @@ TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
 PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
-
-========================================================================
-
-Portions of curve25519-dalek were originally derived from Adam Langley's
-Go ed25519 implementation, found at <https://github.com/agl/ed25519/>,
-under the following licence:
-
-========================================================================
-
-Copyright (c) 2012 The Go Authors. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google Inc. nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
-IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
-TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
-OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
-PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
-LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
-NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T55
+T57
 ========================================================================
 Carried by: dasp_sample 0.11.0 (LICENSE-APACHE (upstream, github.com/rustaudio/sample at
 97c3bb9b))
@@ -4854,7 +4889,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T56
+T58
 ========================================================================
 Carried by: dasp_sample 0.11.0 (LICENSE-MIT (upstream, github.com/rustaudio/sample at 97c3bb9b))
 
@@ -4881,7 +4916,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T57
+T59
 ========================================================================
 Carried by: data-url 0.3.2 (LICENSE-MIT); idna 1.1.0 (LICENSE-MIT); percent-encoding 2.3.2
 (LICENSE-MIT); url 2.5.9 (LICENSE-MIT)
@@ -4913,7 +4948,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T58
+T60
 ========================================================================
 Carried by: dbus 0.9.12 (LICENSE-APACHE); libdbus-sys 0.2.7 (LICENSE-APACHE)
 
@@ -5120,7 +5155,7 @@ Apache License
    limitations under the License.
 
 ========================================================================
-T59
+T61
 ========================================================================
 Carried by: dbus 0.9.12 (LICENSE-MIT); libdbus-sys 0.2.7 (LICENSE-MIT)
 
@@ -5145,7 +5180,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T60
+T62
 ========================================================================
 Carried by: deranged 0.5.8 (LICENSE-Apache); deranged 0.5.9 (LICENSE-Apache)
 
@@ -5353,7 +5388,7 @@ Carried by: deranged 0.5.8 (LICENSE-Apache); deranged 0.5.9 (LICENSE-Apache)
    limitations under the License.
 
 ========================================================================
-T61
+T63
 ========================================================================
 Carried by: deranged 0.5.8 (LICENSE-MIT); deranged 0.5.9 (LICENSE-MIT)
 
@@ -5378,7 +5413,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T62
+T64
 ========================================================================
 Carried by: derive_builder 0.20.2 (LICENSE-MIT)
 
@@ -5405,7 +5440,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T63
+T65
 ========================================================================
 Carried by: derive_more 2.1.1 (LICENSE)
 
@@ -5432,7 +5467,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T64
+T66
 ========================================================================
 Carried by: digest 0.10.7 (LICENSE-MIT); hmac 0.12.1 (LICENSE-MIT)
 
@@ -5463,7 +5498,39 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T65
+T67
+========================================================================
+Carried by: digest 0.11.3 (LICENSE-MIT)
+
+Copyright (c) 2017-2025 RustCrypto Developers
+Copyright (c) 2017 Artyom Pavlov
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+========================================================================
+T68
 ========================================================================
 Carried by: dirs 6.0.0 (LICENSE-APACHE); dirs-sys 0.5.0 (LICENSE-APACHE)
 
@@ -5643,7 +5710,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
    of your accepting any such warranty or additional liability.
 
 ========================================================================
-T66
+T69
 ========================================================================
 Carried by: dirs 6.0.0 (LICENSE-MIT); dirs-sys 0.5.0 (LICENSE-MIT)
 
@@ -5668,7 +5735,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T67
+T70
 ========================================================================
 Carried by: dlopen2 0.8.2 (LICENSE (upstream, github.com/OpenByteDev/dlopen2 at cc80e4a0,
 dlopen2/LICENSE))
@@ -5698,7 +5765,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T68
+T71
 ========================================================================
 Carried by: dom_query 0.27.0 (LICENSE)
 
@@ -5731,7 +5798,7 @@ derived from the "nipper" project (https://github.com/importcjj/nipper),
 developed by Chen Jiaju, licensed under the MIT License and the Apache License 2.0 (dual licensed).
 
 ========================================================================
-T69
+T72
 ========================================================================
 Carried by: dpi 0.1.2 (LICENSE-LIBM-MIT)
 
@@ -5788,7 +5855,7 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 
 ========================================================================
-T70
+T73
 ========================================================================
 Carried by: dtoa-short 0.3.5 (LICENSE)
 
@@ -6167,7 +6234,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ========================================================================
-T71
+T74
 ========================================================================
 Carried by: dunce 1.0.5 (LICENSE)
 
@@ -6294,7 +6361,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ========================================================================
-T72
+T75
 ========================================================================
 Carried by: ecb 0.1.2 (LICENSE)
 
@@ -6321,9 +6388,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T73
+T76
 ========================================================================
-Carried by: ed25519 2.2.3 (LICENSE-APACHE)
+Carried by: ed25519 3.0.0 (LICENSE-APACHE)
 
                               Apache License
                         Version 2.0, January 2004
@@ -6528,11 +6595,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T74
+T77
 ========================================================================
-Carried by: ed25519 2.2.3 (LICENSE-MIT); signature 2.2.0 (LICENSE-MIT)
+Carried by: ed25519 3.0.0 (LICENSE-MIT); signature 3.0.0 (LICENSE-MIT)
 
-Copyright (c) 2018-2023 RustCrypto Developers
+Copyright (c) 2018-2026 RustCrypto Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -6559,9 +6626,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T75
+T78
 ========================================================================
-Carried by: ed25519-dalek 2.2.0 (LICENSE)
+Carried by: ed25519-dalek 3.0.0 (LICENSE)
 
 Copyright (c) 2017-2019 isis agora lovecruft. All rights reserved.
 
@@ -6593,7 +6660,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T76
+T79
 ========================================================================
 Carried by: ego-tree 0.11.1 (LICENSE)
 
@@ -6613,7 +6680,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
-T77
+T80
 ========================================================================
 Carried by: either 1.19.0 (LICENSE-MIT); itertools 0.14.0 (LICENSE-MIT); serde_with 3.21.0
 (LICENSE-MIT)
@@ -6645,7 +6712,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T78
+T81
 ========================================================================
 Carried by: encoding_rs 0.8.44 (COPYRIGHT)
 
@@ -6668,7 +6735,7 @@ Test code within encoding_rs is dedicated to the Public Domain when so
 designated (see the individual files for PD/CC0-dedicated sections).
 
 ========================================================================
-T79
+T82
 ========================================================================
 Carried by: encoding_rs 0.8.44 (LICENSE-APACHE); ort 2.0.0-rc.15 (LICENSE-APACHE); ort-sys
 2.0.0-rc.15 (LICENSE-APACHE); rand_mt 6.1.0 (LICENSE-APACHE); siphasher 1.0.4 (LICENSE-APACHE);
@@ -6880,7 +6947,7 @@ static_assertions 1.1.0 (LICENSE-APACHE); tinyvec 1.13.3 (LICENSE-APACHE.md); ut
    limitations under the License.
 
 ========================================================================
-T80
+T83
 ========================================================================
 Carried by: encoding_rs 0.8.44 (LICENSE-MIT); utf8_iter 1.0.4 (LICENSE-MIT); utf8_iter 1.1.0
 (LICENSE-MIT); utf_types 1.0.0 (LICENSE-MIT)
@@ -6912,7 +6979,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T81
+T84
 ========================================================================
 Carried by: encoding_rs 0.8.44 (LICENSE-WHATWG)
 
@@ -6944,7 +7011,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T82
+T85
 ========================================================================
 Carried by: enumflags2 0.7.12 (LICENSE-APACHE)
 
@@ -7018,7 +7085,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T83
+T86
 ========================================================================
 Carried by: enumflags2 0.7.12 (LICENSE-MIT)
 
@@ -7049,7 +7116,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T84
+T87
 ========================================================================
 Carried by: equivalent 1.0.2 (LICENSE-MIT); equivalent 1.0.3 (LICENSE-MIT)
 
@@ -7080,7 +7147,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T85
+T88
 ========================================================================
 Carried by: errno 0.3.14 (LICENSE-MIT); errno 0.3.15 (LICENSE-MIT)
 
@@ -7111,7 +7178,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T86
+T89
 ========================================================================
 Carried by: euclid 0.20.14 (COPYRIGHT)
 
@@ -7122,7 +7189,7 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 
 ========================================================================
-T87
+T90
 ========================================================================
 Carried by: euclid 0.20.14 (LICENSE-MIT); string_cache 0.9.0 (LICENSE-MIT)
 
@@ -7153,7 +7220,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T88
+T91
 ========================================================================
 Carried by: fallible-iterator 0.3.0 (LICENSE-MIT)
 
@@ -7178,7 +7245,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T89
+T92
 ========================================================================
 Carried by: fallible-streaming-iterator 0.1.9 (LICENSE-MIT)
 
@@ -7203,7 +7270,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T90
+T93
 ========================================================================
 Carried by: fancy-regex 0.14.0 (LICENSE)
 
@@ -7230,7 +7297,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T91
+T94
 ========================================================================
 Carried by: field-offset 0.3.6 (LICENSE-APACHE)
 
@@ -7412,7 +7479,7 @@ Carried by: field-offset 0.3.6 (LICENSE-APACHE)
    END OF TERMS AND CONDITIONS
 
 ========================================================================
-T92
+T95
 ========================================================================
 Carried by: field-offset 0.3.6 (LICENSE-MIT)
 
@@ -7439,7 +7506,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T93
+T96
 ========================================================================
 Carried by: flate2 1.1.11 (LICENSE-MIT)
 
@@ -7470,7 +7537,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T94
+T97
 ========================================================================
 Carried by: fnv 1.0.7 (LICENSE-MIT)
 
@@ -7501,7 +7568,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T95
+T98
 ========================================================================
 Carried by: foldhash 0.2.0 (LICENSE)
 
@@ -7526,7 +7593,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ========================================================================
-T96
+T99
 ========================================================================
 Carried by: form_urlencoded 1.2.3 (LICENSE-MIT)
 
@@ -7557,7 +7624,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T97
+T100
 ========================================================================
 Carried by: futures-channel 0.3.33 (LICENSE-APACHE); futures-channel 0.3.34 (LICENSE-APACHE);
 futures-core 0.3.33 (LICENSE-APACHE); futures-core 0.3.34 (LICENSE-APACHE); futures-executor
@@ -7769,7 +7836,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T98
+T101
 ========================================================================
 Carried by: futures-channel 0.3.33 (LICENSE-MIT); futures-channel 0.3.34 (LICENSE-MIT);
 futures-core 0.3.33 (LICENSE-MIT); futures-core 0.3.34 (LICENSE-MIT); futures-executor 0.3.33
@@ -7804,7 +7871,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T99
+T102
 ========================================================================
 Carried by: generic-array 0.14.7 (LICENSE)
 
@@ -7831,7 +7898,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T100
+T103
 ========================================================================
 Carried by: getrandom 0.2.17 (LICENSE-APACHE); getrandom 0.3.4 (LICENSE-APACHE); getrandom 0.4.3
 (LICENSE-APACHE); rand_chacha 0.3.1 (LICENSE-APACHE)
@@ -8039,7 +8106,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T101
+T104
 ========================================================================
 Carried by: getrandom 0.2.17 (LICENSE-MIT)
 
@@ -8071,7 +8138,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T102
+T105
 ========================================================================
 Carried by: getrandom 0.3.4 (LICENSE-MIT)
 
@@ -8103,7 +8170,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T103
+T106
 ========================================================================
 Carried by: getrandom 0.4.3 (LICENSE-MIT)
 
@@ -8135,7 +8202,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T104
+T107
 ========================================================================
 Carried by: ghash 0.5.1 (LICENSE-MIT)
 
@@ -8166,7 +8233,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T105
+T108
 ========================================================================
 Carried by: hashbrown 0.17.1 (LICENSE-MIT)
 
@@ -8197,7 +8264,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T106
+T109
 ========================================================================
 Carried by: hashlink 0.12.2 (LICENSE-MIT)
 
@@ -8229,7 +8296,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T107
+T110
 ========================================================================
 Carried by: heck 0.5.0 (LICENSE-MIT); unicode-bidi 0.3.18 (LICENSE-MIT); unicode-normalization
 0.1.22 (LICENSE-MIT); unicode-normalization-alignments 0.1.12 (LICENSE-MIT); unicode-properties
@@ -8262,7 +8329,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T108
+T111
 ========================================================================
 Carried by: hex 0.4.3 (LICENSE-MIT)
 
@@ -8288,7 +8355,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T109
+T112
 ========================================================================
 Carried by: html5ever 0.38.0 (LICENSE-MIT); html5ever 0.39.0 (LICENSE-MIT); markup5ever 0.38.0
 (LICENSE-MIT); markup5ever 0.39.0 (LICENSE-MIT); web_atoms 0.2.5 (LICENSE-MIT); web_atoms 0.2.6
@@ -8321,7 +8388,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T110
+T113
 ========================================================================
 Carried by: http 1.4.2 (LICENSE-APACHE); http 1.5.0 (LICENSE-APACHE)
 
@@ -8528,7 +8595,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T111
+T114
 ========================================================================
 Carried by: http 1.4.2 (LICENSE-MIT); http 1.5.0 (LICENSE-MIT)
 
@@ -8559,7 +8626,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T112
+T115
 ========================================================================
 Carried by: http-body 1.1.0 (LICENSE); http-body-util 0.1.5 (LICENSE)
 
@@ -8590,7 +8657,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T113
+T116
 ========================================================================
 Carried by: httparse 1.10.1 (LICENSE-MIT)
 
@@ -8615,7 +8682,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T114
+T117
 ========================================================================
 Carried by: httpdate 1.0.3 (LICENSE-APACHE)
 
@@ -8822,7 +8889,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T115
+T118
 ========================================================================
 Carried by: httpdate 1.0.3 (LICENSE-MIT)
 
@@ -8847,7 +8914,38 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T116
+T119
+========================================================================
+Carried by: hybrid-array 0.4.15 (LICENSE-MIT)
+
+Copyright (c) 2022-2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+========================================================================
+T120
 ========================================================================
 Carried by: hyper 1.12.0 (LICENSE)
 
@@ -8872,7 +8970,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T117
+T121
 ========================================================================
 Carried by: hyper-rustls 0.27.10 (LICENSE-ISC); rustls 0.23.46 (LICENSE-ISC);
 rustls-native-certs 0.8.5 (LICENSE-ISC)
@@ -8894,7 +8992,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ========================================================================
-T118
+T122
 ========================================================================
 Carried by: hyper-rustls 0.27.10 (LICENSE-MIT); rustls 0.23.46 (LICENSE-MIT);
 rustls-native-certs 0.8.5 (LICENSE-MIT)
@@ -8926,7 +9024,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T119
+T123
 ========================================================================
 Carried by: hyper-util 0.1.21 (LICENSE)
 
@@ -8951,7 +9049,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T120
+T124
 ========================================================================
 Carried by: icu_collections 2.2.0 (LICENSE); icu_collections 2.4.0 (LICENSE); icu_locale_core
 2.2.0 (LICENSE); icu_locale_core 2.4.0 (LICENSE); icu_normalizer 2.2.0 (LICENSE); icu_normalizer
@@ -9012,7 +9110,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
 ========================================================================
-T121
+T125
 ========================================================================
 Carried by: idna_adapter 1.2.2 (LICENSE-MIT)
 
@@ -9043,7 +9141,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T122
+T126
 ========================================================================
 Carried by: indexmap 2.14.0 (LICENSE-MIT); indexmap 2.14.2 (LICENSE-MIT)
 
@@ -9074,7 +9172,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T123
+T127
 ========================================================================
 Carried by: infer 0.19.0 (LICENSE)
 
@@ -9101,7 +9199,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T124
+T128
 ========================================================================
 Carried by: inout 0.1.4 (LICENSE-MIT)
 
@@ -9133,7 +9231,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T125
+T129
 ========================================================================
 Carried by: ipnet 2.12.2 (LICENSE-APACHE)
 
@@ -9340,7 +9438,7 @@ Carried by: ipnet 2.12.2 (LICENSE-APACHE)
    limitations under the License.
 
 ========================================================================
-T126
+T130
 ========================================================================
 Carried by: ipnet 2.12.2 (LICENSE-MIT)
 
@@ -9353,7 +9451,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T127
+T131
 ========================================================================
 Carried by: javascriptcore-rs 1.1.2 (LICENSE)
 
@@ -9381,7 +9479,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T128
+T132
 ========================================================================
 Carried by: javascriptcore-rs-sys 1.1.1 (LICENSE); soup3 0.5.0 (LICENSE); soup3-sys 0.5.0
 (LICENSE)
@@ -9409,7 +9507,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T129
+T133
 ========================================================================
 Carried by: json-patch 3.0.1 (LICENSE-MIT)
 
@@ -9436,7 +9534,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T130
+T134
 ========================================================================
 Carried by: jsonptr 0.6.3 (LICENSE-APACHE)
 
@@ -9643,7 +9741,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T131
+T135
 ========================================================================
 Carried by: jsonptr 0.6.3 (LICENSE-MIT)
 
@@ -9670,7 +9768,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T132
+T136
 ========================================================================
 Carried by: keyboard-types 0.7.0 (LICENSE-MIT)
 
@@ -9695,7 +9793,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T133
+T137
 ========================================================================
 Carried by: libc 0.2.189 (LICENSE-MIT); libc 0.2.191 (LICENSE-MIT)
 
@@ -9726,7 +9824,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T134
+T138
 ========================================================================
 Carried by: libloading 0.9.1 (LICENSE)
 
@@ -9744,7 +9842,7 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE US
 THIS SOFTWARE.
 
 ========================================================================
-T135
+T139
 ========================================================================
 Carried by: libsqlite3-sys 0.39.1 (LICENSE); rusqlite 0.41.1 (LICENSE)
 
@@ -9769,7 +9867,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T136
+T140
 ========================================================================
 Carried by: libz-sys 1.1.33 (LICENSE-MIT)
 
@@ -9801,7 +9899,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T137
+T141
 ========================================================================
 Carried by: libz-sys 1.1.33 (src/zlib/LICENSE)
 
@@ -9829,7 +9927,7 @@ Copyright notice:
   jloup@gzip.org          madler@alumni.caltech.edu
 
 ========================================================================
-T138
+T142
 ========================================================================
 Carried by: linux-raw-sys 0.12.1 (COPYRIGHT)
 
@@ -9864,7 +9962,7 @@ is licensed under:
 at your option.
 
 ========================================================================
-T139
+T143
 ========================================================================
 Carried by: linux-raw-sys 0.12.1 (LICENSE-Apache-2.0_WITH_LLVM-exception); rustix 1.1.6
 (LICENSE-Apache-2.0_WITH_LLVM-exception)
@@ -10090,7 +10188,7 @@ the License, but only in their entirety and only with respect to the Combined
 Software.
 
 ========================================================================
-T140
+T144
 ========================================================================
 Carried by: lock_api 0.4.14 (LICENSE-MIT); parking_lot 0.12.5 (LICENSE-MIT); parking_lot_core
 0.9.12 (LICENSE-MIT)
@@ -10122,7 +10220,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T141
+T145
 ========================================================================
 Carried by: lopdf 0.42.0 (LICENSE); pom 1.1.0 (LICENSE)
 
@@ -10149,7 +10247,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T142
+T146
 ========================================================================
 Carried by: macro_rules_attribute 0.2.3 (LICENSE-APACHE)
 
@@ -10356,7 +10454,7 @@ Carried by: macro_rules_attribute 0.2.3 (LICENSE-APACHE)
    limitations under the License.
 
 ========================================================================
-T143
+T147
 ========================================================================
 Carried by: macro_rules_attribute 0.2.3 (LICENSE-MIT)
 
@@ -10383,7 +10481,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T144
+T148
 ========================================================================
 Carried by: macro_rules_attribute 0.2.3 (LICENSE-ZLIB)
 
@@ -10408,7 +10506,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ========================================================================
-T145
+T149
 ========================================================================
 Carried by: md-5 0.10.6 (LICENSE-MIT); sha2 0.10.9 (LICENSE-MIT)
 
@@ -10441,7 +10539,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T146
+T150
 ========================================================================
 Carried by: memoffset 0.9.1 (LICENSE)
 
@@ -10466,7 +10564,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T147
+T151
 ========================================================================
 Carried by: mime 0.3.17 (LICENSE-MIT); mime 0.3.18 (LICENSE-MIT)
 
@@ -10491,7 +10589,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T148
+T152
 ========================================================================
 Carried by: minimal-lexical 0.2.1 (LICENSE.md)
 
@@ -10534,7 +10632,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T149
+T153
 ========================================================================
 Carried by: miniz_oxide 0.9.1 (LICENSE)
 
@@ -10565,7 +10663,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T150
+T154
 ========================================================================
 Carried by: miniz_oxide 0.9.1 (LICENSE-APACHE.md); num-conv 0.2.2 (LICENSE-Apache);
 pin-project-lite 0.2.19 (LICENSE-APACHE); raw-window-handle 0.6.2 (LICENSE-APACHE.md); simdutf8
@@ -10754,7 +10852,7 @@ tauri-plugin-single-instance 2.4.3 (LICENSE_APACHE-2.0); tauri-runtime 2.11.3
    END OF TERMS AND CONDITIONS
 
 ========================================================================
-T151
+T155
 ========================================================================
 Carried by: miniz_oxide 0.9.1 (LICENSE-MIT.md)
 
@@ -10784,7 +10882,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T152
+T156
 ========================================================================
 Carried by: miniz_oxide 0.9.1 (LICENSE-ZLIB.md)
 
@@ -10804,7 +10902,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ========================================================================
-T153
+T157
 ========================================================================
 Carried by: mio 1.2.2 (LICENSE); mio 1.2.5 (LICENSE)
 
@@ -10829,7 +10927,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T154
+T158
 ========================================================================
 Carried by: muda 0.19.3 (LICENSE-MIT)
 
@@ -10856,7 +10954,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T155
+T159
 ========================================================================
 Carried by: muda 0.19.3 (LICENSE.spdx)
 
@@ -10881,7 +10979,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ========================================================================
-T156
+T160
 ========================================================================
 Carried by: multer 3.1.0 (LICENSE)
 
@@ -10908,7 +11006,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T157
+T161
 ========================================================================
 Carried by: new_debug_unreachable 1.0.6 (LICENSE-MIT)
 
@@ -10939,7 +11037,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T158
+T162
 ========================================================================
 Carried by: nom 7.1.3 (LICENSE); nom 8.0.0 (LICENSE)
 
@@ -10965,7 +11063,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T159
+T163
 ========================================================================
 Carried by: num-conv 0.2.2 (LICENSE-MIT)
 
@@ -10990,7 +11088,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T160
+T164
 ========================================================================
 Carried by: onig 6.5.3 (LICENSE.md)
 
@@ -11025,7 +11123,7 @@ under the original license.
 > SOFTWARE.
 
 ========================================================================
-T161
+T165
 ========================================================================
 Carried by: onig_sys 69.9.3 (LICENSE.md)
 
@@ -11061,7 +11159,7 @@ information.
 > SOFTWARE.
 
 ========================================================================
-T162
+T166
 ========================================================================
 Carried by: onig_sys 69.9.3 (oniguruma/COPYING)
 
@@ -11093,7 +11191,7 @@ OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 
 ========================================================================
-T163
+T167
 ========================================================================
 Carried by: opaque-debug 0.3.1 (LICENSE-MIT)
 
@@ -11124,7 +11222,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T164
+T168
 ========================================================================
 Carried by: option-ext 0.2.0 (LICENSE.txt)
 
@@ -11503,7 +11601,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ========================================================================
-T165
+T169
 ========================================================================
 Carried by: ort 2.0.0-rc.15 (LICENSE-MIT); ort-sys 2.0.0-rc.15 (LICENSE-MIT)
 
@@ -11531,7 +11629,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T166
+T170
 ========================================================================
 Carried by: parking 2.2.1 (LICENSE-THIRD-PARTY)
 
@@ -11546,7 +11644,7 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 
 ========================================================================
-T167
+T171
 ========================================================================
 Carried by: phf 0.13.1 (LICENSE); phf_shared 0.13.1 (LICENSE)
 
@@ -11572,7 +11670,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T168
+T172
 ========================================================================
 Carried by: plist 1.10.0 (LICENCE)
 
@@ -11597,7 +11695,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T169
+T173
 ========================================================================
 Carried by: polyval 0.6.2 (LICENSE-MIT)
 
@@ -11628,7 +11726,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T170
+T174
 ========================================================================
 Carried by: postscript 0.14.1 (LICENSE.md)
 
@@ -11683,7 +11781,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ========================================================================
-T171
+T175
 ========================================================================
 Carried by: powerfmt 0.2.0 (LICENSE-Apache); powerfmt 0.2.1 (LICENSE-Apache)
 
@@ -11891,7 +11989,7 @@ Carried by: powerfmt 0.2.0 (LICENSE-Apache); powerfmt 0.2.1 (LICENSE-Apache)
    limitations under the License.
 
 ========================================================================
-T172
+T176
 ========================================================================
 Carried by: powerfmt 0.2.0 (LICENSE-MIT); powerfmt 0.2.1 (LICENSE-MIT)
 
@@ -11916,7 +12014,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T173
+T177
 ========================================================================
 Carried by: ppv-lite86 0.2.21 (LICENSE-APACHE)
 
@@ -12123,7 +12221,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T174
+T178
 ========================================================================
 Carried by: ppv-lite86 0.2.21 (LICENSE-MIT)
 
@@ -12154,7 +12252,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T175
+T179
 ========================================================================
 Carried by: precomputed-hash 0.1.1 (LICENSE)
 
@@ -12181,7 +12279,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T176
+T180
 ========================================================================
 Carried by: psl-types 2.0.11 (LICENSE)
 
@@ -12208,7 +12306,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T177
+T181
 ========================================================================
 Carried by: publicsuffix 2.3.0 (LICENSE)
 
@@ -12235,7 +12333,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T178
+T182
 ========================================================================
 Carried by: quick-xml 0.41.0 (LICENSE-MIT.md)
 
@@ -12264,7 +12362,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T179
+T183
 ========================================================================
 Carried by: rand 0.8.7 (COPYRIGHT); rand 0.9.5 (COPYRIGHT); rand 0.10.4 (COPYRIGHT); rand_chacha
 0.3.1 (COPYRIGHT); rand_chacha 0.9.0 (COPYRIGHT); rand_core 0.6.4 (COPYRIGHT); rand_core 0.9.5
@@ -12284,7 +12382,7 @@ The Rand project includes code from the Rust project
 published under these same licenses.
 
 ========================================================================
-T180
+T184
 ========================================================================
 Carried by: rand 0.8.7 (LICENSE-APACHE); rand 0.9.5 (LICENSE-APACHE); rand 0.10.4
 (LICENSE-APACHE); rand_chacha 0.9.0 (LICENSE-APACHE)
@@ -12467,7 +12565,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 ========================================================================
-T181
+T185
 ========================================================================
 Carried by: rand 0.8.7 (LICENSE-MIT); rand 0.9.5 (LICENSE-MIT); rand 0.10.4 (LICENSE-MIT);
 rand_chacha 0.3.1 (LICENSE-MIT); rand_chacha 0.9.0 (LICENSE-MIT); rand_core 0.6.4 (LICENSE-MIT);
@@ -12501,7 +12599,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T182
+T186
 ========================================================================
 Carried by: rand_core 0.6.4 (LICENSE-APACHE); rand_core 0.9.5 (LICENSE-APACHE); rand_core 0.10.1
 (LICENSE-APACHE)
@@ -12695,7 +12793,7 @@ APPENDIX: How to apply the Apache License to your work.
    identification within third-party archives.
 
 ========================================================================
-T183
+T187
 ========================================================================
 Carried by: rand_core 0.10.1 (COPYRIGHT)
 
@@ -12710,7 +12808,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ========================================================================
-T184
+T188
 ========================================================================
 Carried by: rand_core 0.10.1 (LICENSE-MIT)
 
@@ -12741,7 +12839,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T185
+T189
 ========================================================================
 Carried by: rand_mt 6.1.0 (LICENSE-MIT)
 
@@ -12768,7 +12866,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T186
+T190
 ========================================================================
 Carried by: rangemap 1.9.0 (LICENSE-APACHE)
 
@@ -12965,7 +13063,7 @@ Carried by: rangemap 1.9.0 (LICENSE-APACHE)
    limitations under the License.
 
 ========================================================================
-T187
+T191
 ========================================================================
 Carried by: rangemap 1.9.0 (LICENSE-MIT)
 
@@ -12978,7 +13076,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T188
+T192
 ========================================================================
 Carried by: raw-window-handle 0.6.2 (LICENSE-MIT.md)
 
@@ -13005,7 +13103,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T189
+T193
 ========================================================================
 Carried by: raw-window-handle 0.6.2 (LICENSE-ZLIB.md)
 
@@ -13022,7 +13120,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ========================================================================
-T190
+T194
 ========================================================================
 Carried by: rayon 1.12.0 (LICENSE-MIT); rayon-core 1.13.0 (LICENSE-MIT)
 
@@ -13053,7 +13151,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T191
+T195
 ========================================================================
 Carried by: rayon-cond 0.4.0 (LICENSE-MIT)
 
@@ -13084,7 +13182,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T192
+T196
 ========================================================================
 Carried by: reqwest 0.12.28 (LICENSE-APACHE)
 
@@ -13291,7 +13389,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T193
+T197
 ========================================================================
 Carried by: reqwest 0.12.28 (LICENSE-MIT)
 
@@ -13316,7 +13414,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T194
+T198
 ========================================================================
 Carried by: rfd 0.15.4 (LICENSE)
 
@@ -13343,7 +13441,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T195
+T199
 ========================================================================
 Carried by: ring 0.17.14 (LICENSE)
 
@@ -13358,7 +13456,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 
 ========================================================================
-T196
+T200
 ========================================================================
 Carried by: ring 0.17.14 (LICENSE-BoringSSL)
 
@@ -13636,7 +13734,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T197
+T201
 ========================================================================
 Carried by: ring 0.17.14 (LICENSE-other-bits)
 
@@ -13655,7 +13753,7 @@ OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
-T198
+T202
 ========================================================================
 Carried by: ring 0.17.14 (third_party/fiat/LICENSE)
 
@@ -13676,7 +13774,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T199
+T203
 ========================================================================
 Carried by: rustix 1.1.6 (COPYRIGHT)
 
@@ -13711,7 +13809,7 @@ is licensed under:
 at your option.
 
 ========================================================================
-T200
+T204
 ========================================================================
 Carried by: rustls-native-certs 0.8.5 (LICENSE)
 
@@ -13726,7 +13824,7 @@ respectively.  You may use this software under the terms of any
 of these licenses, at your option.
 
 ========================================================================
-T201
+T205
 ========================================================================
 Carried by: rustls-pki-types 1.16.0 (LICENSE-APACHE)
 
@@ -13933,7 +14031,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T202
+T206
 ========================================================================
 Carried by: rustls-pki-types 1.16.0 (LICENSE-MIT)
 
@@ -13964,7 +14062,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T203
+T207
 ========================================================================
 Carried by: rustls-platform-verifier 0.7.1 (LICENSE-MIT)
 
@@ -13991,7 +14089,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T204
+T208
 ========================================================================
 Carried by: rustls-webpki 0.103.17 (LICENSE)
 
@@ -14016,7 +14114,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 
 ========================================================================
-T205
+T209
 ========================================================================
 Carried by: ryu 1.0.23 (LICENSE-BOOST)
 
@@ -14045,7 +14143,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T206
+T210
 ========================================================================
 Carried by: same-file 1.0.6 (LICENSE-MIT); winapi-util 0.1.11 (LICENSE-MIT)
 
@@ -14072,7 +14170,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T207
+T211
 ========================================================================
 Carried by: scopeguard 1.2.0 (LICENSE-MIT)
 
@@ -14103,7 +14201,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T208
+T212
 ========================================================================
 Carried by: scraper 0.26.0 (LICENSE)
 
@@ -14124,7 +14222,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
-T209
+T213
 ========================================================================
 Carried by: serde_spanned 1.1.1 (LICENSE-MIT); toml 1.1.3+spec-1.1.0 (LICENSE-MIT);
 toml_datetime 1.1.1+spec-1.1.0 (LICENSE-MIT); toml_parser 1.1.2+spec-1.1.0 (LICENSE-MIT);
@@ -14151,7 +14249,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T210
+T214
 ========================================================================
 Carried by: serde_urlencoded 0.7.1 (LICENSE-MIT)
 
@@ -14182,7 +14280,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T211
+T215
 ========================================================================
 Carried by: serialize-to-javascript 0.1.2 (LICENSE-MIT)
 
@@ -14209,7 +14307,41 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T212
+T216
+========================================================================
+Carried by: sha2 0.11.3 (LICENSE-MIT)
+
+Copyright (c) 2016-2026 The RustCrypto Project Developers
+Copyright (c) 2016 Artyom Pavlov
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2006-2009 Graydon Hoare
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+========================================================================
+T217
 ========================================================================
 Carried by: signal-hook-registry 1.4.8 (LICENSE-MIT)
 
@@ -14240,7 +14372,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T213
+T218
 ========================================================================
 Carried by: simd-adler32 0.3.10 (LICENSE.md)
 
@@ -14267,7 +14399,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T214
+T219
 ========================================================================
 Carried by: simdutf8 0.1.5 (LICENSE-MIT)
 
@@ -14292,7 +14424,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T215
+T220
 ========================================================================
 Carried by: siphasher 1.0.3 (COPYING); siphasher 1.0.4 (COPYING)
 
@@ -14305,7 +14437,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 
 ========================================================================
-T216
+T221
 ========================================================================
 Carried by: slab 0.4.12 (LICENSE)
 
@@ -14336,7 +14468,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T217
+T222
 ========================================================================
 Carried by: smallvec 1.15.2 (LICENSE-MIT); smallvec 1.16.6 (LICENSE-MIT)
 
@@ -14367,7 +14499,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T218
+T223
 ========================================================================
 Carried by: softbuffer 0.4.8 (LICENSE-APACHE)
 
@@ -14574,7 +14706,7 @@ Apache License
    limitations under the License.
 
 ========================================================================
-T219
+T224
 ========================================================================
 Carried by: softbuffer 0.4.8 (LICENSE-MIT)
 
@@ -14599,7 +14731,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T220
+T225
 ========================================================================
 Carried by: spin 0.9.9 (LICENSE)
 
@@ -14626,7 +14758,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T221
+T226
 ========================================================================
 Carried by: stable_deref_trait 1.2.1 (LICENSE-MIT)
 
@@ -14657,7 +14789,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T222
+T227
 ========================================================================
 Carried by: static_assertions 1.1.0 (LICENSE-MIT)
 
@@ -14684,7 +14816,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T223
+T228
 ========================================================================
 Carried by: stringprep 0.1.5 (LICENSE-MIT)
 
@@ -14709,7 +14841,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T224
+T229
 ========================================================================
 Carried by: subtle 2.6.1 (LICENSE)
 
@@ -14744,7 +14876,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T225
+T230
 ========================================================================
 Carried by: tao 0.35.3 (LICENSE.spdx)
 
@@ -14768,7 +14900,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ========================================================================
-T226
+T231
 ========================================================================
 Carried by: tauri 2.11.5 (LICENSE_MIT); tauri-runtime 2.11.3 (LICENSE_MIT); tauri-runtime-wry
 2.11.4 (LICENSE_MIT); tauri-utils 2.9.3 (LICENSE_MIT)
@@ -14796,7 +14928,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T227
+T232
 ========================================================================
 Carried by: tauri-plugin-single-instance 2.4.3 (LICENSE.spdx)
 
@@ -14822,7 +14954,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ========================================================================
-T228
+T233
 ========================================================================
 Carried by: tauri-plugin-single-instance 2.4.3 (LICENSE_MIT)
 
@@ -14849,7 +14981,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T229
+T234
 ========================================================================
 Carried by: tendril 0.5.1 (LICENSE-MIT)
 
@@ -14880,7 +15012,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T230
+T235
 ========================================================================
 Carried by: time 0.3.54 (LICENSE-MIT); time 0.3.55 (LICENSE-MIT); time-core 0.1.9 (LICENSE-MIT)
 
@@ -14905,7 +15037,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T231
+T236
 ========================================================================
 Carried by: tinyvec 1.13.3 (LICENSE-ZLIB.md)
 
@@ -14922,7 +15054,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ========================================================================
-T232
+T237
 ========================================================================
 Carried by: tokio 1.53.3 (LICENSE); tokio 1.54.1 (LICENSE)
 
@@ -14949,7 +15081,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T233
+T238
 ========================================================================
 Carried by: tokio-rustls 0.26.6 (LICENSE-APACHE)
 
@@ -15156,7 +15288,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T234
+T239
 ========================================================================
 Carried by: tokio-rustls 0.26.6 (LICENSE-MIT)
 
@@ -15187,7 +15319,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T235
+T240
 ========================================================================
 Carried by: tower 0.5.3 (LICENSE); tower-layer 0.3.3 (LICENSE); tower-service 0.3.3 (LICENSE)
 
@@ -15218,7 +15350,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T236
+T241
 ========================================================================
 Carried by: tower-http 0.6.11 (LICENSE)
 
@@ -15249,7 +15381,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T237
+T242
 ========================================================================
 Carried by: tracing 0.1.44 (LICENSE); tracing-core 0.1.36 (LICENSE)
 
@@ -15280,7 +15412,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T238
+T243
 ========================================================================
 Carried by: try-lock 0.2.5 (LICENSE)
 
@@ -15306,14 +15438,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T239
+T244
 ========================================================================
 Carried by: typenum 1.20.1 (LICENSE)
 
 MIT OR Apache-2.0
 
 ========================================================================
-T240
+T245
 ========================================================================
 Carried by: typenum 1.20.1 (LICENSE-APACHE)
 
@@ -15520,7 +15652,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-T241
+T246
 ========================================================================
 Carried by: typenum 1.20.1 (LICENSE-MIT)
 
@@ -15547,7 +15679,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T242
+T247
 ========================================================================
 Carried by: unic-char-property 0.9.0 (COPYRIGHT.md (upstream, github.com/open-i18n/rust-unic at
 58786053)); unic-char-range 0.9.0 (COPYRIGHT.md (upstream, github.com/open-i18n/rust-unic at
@@ -15571,7 +15703,7 @@ option.  All files in the project carrying such notice may not be copied,
 modified, or distributed except according to those terms.
 
 ========================================================================
-T243
+T248
 ========================================================================
 Carried by: unicode-bidi 0.3.18 (COPYRIGHT)
 
@@ -15585,7 +15717,7 @@ carrying such notice may not be copied, modified, or distributed except
 according to those terms.
 
 ========================================================================
-T244
+T249
 ========================================================================
 Carried by: unicode-ident 1.0.24 (LICENSE-UNICODE); unicode-ident 1.0.27 (LICENSE-UNICODE)
 
@@ -15630,7 +15762,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ========================================================================
-T245
+T250
 ========================================================================
 Carried by: unicode-normalization 0.1.22 (COPYRIGHT); unicode-normalization-alignments 0.1.12
 (COPYRIGHT); unicode-properties 0.1.5 (COPYRIGHT); unicode-segmentation 1.13.3 (COPYRIGHT)
@@ -15644,7 +15776,7 @@ notice may not be copied, modified, or distributed except
 according to those terms.
 
 ========================================================================
-T246
+T251
 ========================================================================
 Carried by: unicode-properties 0.1.5 (LICENSE-UNICODE)
 
@@ -15689,7 +15821,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 ========================================================================
-T247
+T252
 ========================================================================
 Carried by: unicode_categories 0.1.1 (LICENSE-MIT)
 
@@ -15714,7 +15846,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T248
+T253
 ========================================================================
 Carried by: universal-hash 0.5.1 (LICENSE-MIT)
 
@@ -15745,7 +15877,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T249
+T254
 ========================================================================
 Carried by: untrusted 0.9.0 (LICENSE.txt)
 
@@ -15764,7 +15896,7 @@ Carried by: untrusted 0.9.0 (LICENSE.txt)
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
-T250
+T255
 ========================================================================
 Carried by: urlpattern 0.3.0 (LICENSE)
 
@@ -15791,7 +15923,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T251
+T256
 ========================================================================
 Carried by: utf8_iter 1.0.4 (COPYRIGHT); utf8_iter 1.1.0 (COPYRIGHT)
 
@@ -15839,7 +15971,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 ========================================================================
-T252
+T257
 ========================================================================
 Carried by: utf_types 1.0.0 (COPYRIGHT)
 
@@ -15865,7 +15997,7 @@ Test code is dedicated to the Public Domain when so designated (see
 the individual files for PD/CC0-dedicated sections).
 
 ========================================================================
-T253
+T258
 ========================================================================
 Carried by: uuid 1.24.0 (LICENSE-MIT)
 
@@ -15897,7 +16029,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T254
+T259
 ========================================================================
 Carried by: want 0.3.2 (LICENSE)
 
@@ -15922,7 +16054,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-T255
+T260
 ========================================================================
 Carried by: webkit2gtk 2.0.2 (LICENSE)
 
@@ -15948,7 +16080,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T256
+T261
 ========================================================================
 Carried by: webkit2gtk-sys 2.0.2 (LICENSE)
 
@@ -15972,7 +16104,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T257
+T262
 ========================================================================
 Carried by: webpki-roots 1.0.12 (LICENSE)
 
@@ -16039,7 +16171,7 @@ of Data, including for example machine learning models and models'
 insights.
 
 ========================================================================
-T258
+T263
 ========================================================================
 Carried by: webview2-com 0.38.2 (LICENSE (upstream, github.com/wravery/webview2-rs at
 b74dc5e2)); webview2-com-sys 0.38.2 (LICENSE (upstream, github.com/wravery/webview2-rs at
@@ -16068,7 +16200,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T259
+T264
 ========================================================================
 Carried by: weezl 0.1.12 (LICENSE-MIT)
 
@@ -16095,7 +16227,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T260
+T265
 ========================================================================
 Carried by: window-vibrancy 0.6.0 (LICENSE-MIT)
 
@@ -16122,7 +16254,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T261
+T266
 ========================================================================
 Carried by: window-vibrancy 0.6.0 (LICENSE.spdx)
 
@@ -16147,7 +16279,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ========================================================================
-T262
+T267
 ========================================================================
 Carried by: windows 0.61.3 (license-apache-2.0); windows 0.62.2 (license-apache-2.0);
 windows-collections 0.2.0 (license-apache-2.0); windows-collections 0.3.2 (license-apache-2.0);
@@ -16366,7 +16498,7 @@ windows-sys 0.59.0 (license-apache-2.0); windows-sys 0.60.2 (license-apache-2.0)
    limitations under the License.
 
 ========================================================================
-T263
+T268
 ========================================================================
 Carried by: windows 0.61.3 (license-mit); windows 0.62.2 (license-mit); windows-collections
 0.2.0 (license-mit); windows-collections 0.3.2 (license-mit); windows-core 0.61.2 (license-mit);
@@ -16403,7 +16535,7 @@ windows-targets 0.53.5 (license-mit); windows-threading 0.1.0 (license-mit); win
     SOFTWARE
 
 ========================================================================
-T264
+T269
 ========================================================================
 Carried by: winnow 1.0.4 (LICENSE-MIT)
 
@@ -16427,7 +16559,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T265
+T270
 ========================================================================
 Carried by: wry 0.55.1 (LICENSE-MIT)
 
@@ -16454,7 +16586,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-T266
+T271
 ========================================================================
 Carried by: wry 0.55.1 (LICENSE.spdx)
 
@@ -16480,7 +16612,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 
 ========================================================================
-T267
+T272
 ========================================================================
 Carried by: zbus 5.18.0 (LICENSE); zbus_names 4.3.4 (LICENSE); zvariant 5.13.1 (LICENSE)
 
@@ -16511,7 +16643,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T268
+T273
 ========================================================================
 Carried by: zerocopy 0.8.56 (LICENSE-APACHE); zerocopy 0.8.64 (LICENSE-APACHE)
 
@@ -16718,7 +16850,7 @@ Carried by: zerocopy 0.8.56 (LICENSE-APACHE); zerocopy 0.8.64 (LICENSE-APACHE)
    limitations under the License.
 
 ========================================================================
-T269
+T274
 ========================================================================
 Carried by: zerocopy 0.8.56 (LICENSE-BSD); zerocopy 0.8.64 (LICENSE-BSD)
 
@@ -16748,7 +16880,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ========================================================================
-T270
+T275
 ========================================================================
 Carried by: zerocopy 0.8.56 (LICENSE-MIT); zerocopy 0.8.64 (LICENSE-MIT)
 
@@ -16779,7 +16911,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-T271
+T276
 ========================================================================
 Carried by: zeroize 1.9.2 (LICENSE-MIT)
 
