@@ -106,14 +106,17 @@ pub async fn handle_save_reusable_campaign_plan(
         )
         .with_error_type("CommandRejected"));
     }
-    let (payload, markdown) = if made_in_builder {
+    // The Plan's world file (#722) comes from the same place as the Plan.
+    let (payload, markdown, world) = if made_in_builder {
         let made = super::guided::made_no_ruleset_plan(ctx, &campaign_id, &builder_session_id).await?;
-        (made.plan.payload, made.plan.readable_markdown)
+        let world = made.world_file()?;
+        (made.plan.payload, made.plan.readable_markdown, world)
     } else {
         let Some(payload) = campaign_plan_payload(&ctx.storage_root, &campaign_id)? else {
             return Err(rejected("Derived structured Campaign Plan is unavailable"));
         };
-        (payload, campaign_plan_text(&ctx.storage_root, &campaign_id)?)
+        let world = super::one_prompt::workspace_world(&ctx.storage_root, &campaign_id)?;
+        (payload, campaign_plan_text(&ctx.storage_root, &campaign_id)?, world)
     };
     // `try:` from here: the title, the retained snapshot and the generalization.
     let title = match required(params, "title") {
@@ -121,7 +124,8 @@ pub async fn handle_save_reusable_campaign_plan(
         Err(_) => return Err(plan_generalization_failed()),
     };
     if sylvia_app::campaign_plan_sources::is_no_ruleset_plan(&Json::Object(payload.clone())) {
-        // A No Ruleset Plan (#718) has no packages to snapshot.
+        // A No Ruleset Plan (#718) has no packages to snapshot; its world file is saved with it
+        // (#722).
         let (root, bundled) = (ctx.storage_root.clone(), std::sync::Arc::clone(&ctx.bundled));
         let saved = tokio::task::spawn_blocking(move || {
             sylvia_app::reusable_plans::save_reusable_no_ruleset_plan(
@@ -131,6 +135,7 @@ pub async fn handle_save_reusable_campaign_plan(
                 &title,
                 &payload,
                 &markdown,
+                world.as_ref(),
             )
         })
         .await

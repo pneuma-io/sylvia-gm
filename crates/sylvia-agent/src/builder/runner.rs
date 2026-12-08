@@ -343,6 +343,17 @@ pub type BetweenIterations<'a> = &'a mut (dyn FnMut() -> std::pin::Pin<Box<dyn s
 /// Where a turn's `provider-response-<hex>` identities come from (`uuid4().hex`).
 pub type ResponseIds = Box<dyn FnMut() -> String + Send + Sync>;
 
+/// For testing only (#722's live check): `SYLVIA_NATIVE_WEB_SEARCH=off` makes a research chat
+/// use Sylvia's own `web_search`, `wiki_search` and `web_fetch` even on a provider with its own
+/// search, so the two can be compared on the same model. It is not a setting: players never see
+/// it, and any other value, or none, leaves the provider's search on.
+pub const NATIVE_WEB_SEARCH_SWITCH: &str = "SYLVIA_NATIVE_WEB_SEARCH";
+
+/// Whether [`NATIVE_WEB_SEARCH_SWITCH`]'s value leaves a provider's own search on.
+pub fn native_web_search_allowed(switch: Option<&str>) -> bool {
+    switch.map(str::trim) != Some("off")
+}
+
 /// `AgentRunner` in a Builder mode.
 pub struct AgentRunner {
     mode: AgentMode,
@@ -512,7 +523,9 @@ impl AgentRunner {
         .map_err(|error| CodedError::rejected(error.message()).with_error_type(error.python_class()))?;
         let mut registry = ToolRegistry::new();
         let research = options.research.as_ref();
-        let native_web_search = research.is_some() && provider.native_web_search();
+        let native_web_search = research.is_some()
+            && provider.native_web_search()
+            && native_web_search_allowed(std::env::var(NATIVE_WEB_SEARCH_SWITCH).ok().as_deref());
         for spec in builder_workspace_tools(&workspace, options.allow_public_web && research.is_none())? {
             registry.register(spec);
         }

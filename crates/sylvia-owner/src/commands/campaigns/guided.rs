@@ -770,6 +770,21 @@ pub(super) struct BuilderPlan {
     files: Vec<(&'static str, Option<Vec<u8>>)>,
 }
 
+impl BuilderPlan {
+    /// The world file the chat wrote beside its Plan (#722), already checked with it.
+    pub(super) fn world_file(&self) -> CodedResult<Option<JsonMap>> {
+        let bytes = self
+            .files
+            .iter()
+            .find(|(name, _)| *name == sylvia_domain::no_ruleset_world::WORLD_FILE)
+            .and_then(|(_, bytes)| bytes.as_deref());
+        bytes
+            .map(sylvia_domain::no_ruleset_world::parse_world)
+            .transpose()
+            .map_err(|error| invalid_made_plan(error.message()))
+    }
+}
+
 fn invalid_made_plan(message: &str) -> sylvia_base::CodedError {
     sylvia_base::CodedError::new(
         "invalid_campaign_plan",
@@ -873,10 +888,14 @@ impl NoRulesetPlan {
     }
 
     /// The world file's ids, which the party must not collide with either (#722).
-    fn world(&self) -> Option<&sylvia_domain::no_ruleset_world::WorldIds> {
+    fn world(&self) -> Option<sylvia_domain::no_ruleset_world::WorldIds> {
         match self {
-            Self::Builder(made) => made.world.as_ref().map(|(ids, _)| ids),
-            Self::OpenStory | Self::Saved(_) => None,
+            Self::Builder(made) => made.world.as_ref().map(|(ids, _)| ids.clone()),
+            // A saved Plan's world file was checked with it when it was loaded.
+            Self::Saved(saved) => saved.world.as_ref().and_then(|world| {
+                sylvia_domain::no_ruleset_world::validate_world(world, &saved.plan.payload).ok()
+            }),
+            Self::OpenStory => None,
         }
     }
 }
@@ -973,10 +992,20 @@ fn write_no_ruleset_plan(
     std::fs::create_dir_all(&folder).map_err(|error| {
         sylvia_base::CodedError::new("internal_error", error.to_string()).with_error_type("OSError")
     })?;
-    // A world file copied from a Builder Plan the player then set aside is not seeded (#722).
-    let world = folder.join(sylvia_domain::no_ruleset_world::WORLD_FILE);
-    if world.is_file() {
-        std::fs::remove_file(&world).map_err(|_| rejected("Campaign plan file could not be replaced"))?;
+    // A saved Plan brings its own world file (#722); any other world file in the Draft belongs to
+    // a Plan the player set aside, and is not seeded.
+    let world_path = folder.join(sylvia_domain::no_ruleset_world::WORLD_FILE);
+    match plan {
+        NoRulesetPlan::Saved(saved) if saved.world.is_some() => {
+            let world = saved.world.clone().unwrap_or_default();
+            let bytes = sylvia_domain::package_library::canonical_json_bytes(&Json::Object(world));
+            write_new_plan(&folder, &world_path, &bytes)?;
+        }
+        _ if world_path.is_file() => {
+            std::fs::remove_file(&world_path)
+                .map_err(|_| rejected("Campaign plan file could not be replaced"))?;
+        }
+        _ => {}
     }
     let structured = folder.join("campaign-plan.json");
     match payload {
@@ -1332,7 +1361,7 @@ pub async fn handle_start_guided_campaign(ctx: &DispatchContext, params: &JsonMa
         }
         // A No Ruleset party becomes Campaign State records at the handoff (#571).
         let plan = chosen_plan.as_ref().and_then(NoRulesetPlan::payload).cloned();
-        let world = chosen_plan.as_ref().and_then(NoRulesetPlan::world).cloned();
+        let world = chosen_plan.as_ref().and_then(NoRulesetPlan::world);
         let party = no_ruleset_party_input(ctx, plan.as_ref(), world.as_ref(), &builder_session_id, params);
         if let Some(party) = party.await? {
             canonical_input.insert(sylvia_app::no_ruleset_party::PARTY_INPUT_KEY.into(), party);
@@ -1494,6 +1523,7 @@ mod no_ruleset_plan_tests {
             interview_contribution: None,
             setup_id: None,
             package_snapshot: None,
+            world: None,
         }
     }
 
@@ -1529,6 +1559,24 @@ mod no_ruleset_plan_tests {
         let copied =
             sylvia_base::json::loads(&std::fs::read_to_string(folder.join("campaign-plan.json")).unwrap());
         assert_eq!(copied.unwrap(), expected_payload);
+        assert!(!folder.join(WORLD_FILE).exists(), "a saved Plan without a world file brings none");
+        // A saved Plan with a world file (#722) brings it into the Draft.
+        let mut with_world = harbour_lights();
+        let saved_world: sylvia_base::JsonMap =
+            sylvia_base::json::loads(&world("A lamplighter.")).unwrap().as_object().cloned().unwrap();
+        with_world.world = Some(saved_world.clone());
+        write_no_ruleset_plan(
+            &root,
+            "draft",
+            &NoRulesetPlan::Saved(Box::new(with_world)),
+            "# Open story
+",
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(folder.join(WORLD_FILE)).unwrap(),
+            sylvia_domain::package_library::canonical_json_bytes(&Json::Object(saved_world))
+        );
         let _ = std::fs::remove_dir_all(&root);
 
         // The Plan made in Builder (#571): its chat's files replace the Draft's copy, and a later
@@ -1558,6 +1606,10 @@ mod no_ruleset_plan_tests {
         std::fs::write(chat.join(WORLD_FILE), world("A lamplighter who knows every quay.")).unwrap();
         let made = read_builder_plan("session-chat".into(), &chat).unwrap();
         let (ids, digest) = made.world.clone().expect("the world file is read");
+        // "Save as reusable" saves the same world file with the Plan (#722).
+        let parsed =
+            sylvia_domain::no_ruleset_world::parse_world(&std::fs::read(chat.join(WORLD_FILE)).unwrap());
+        assert_eq!(made.world_file().unwrap(), Some(parsed.unwrap()));
         assert_eq!(ids.entities.into_iter().collect::<Vec<_>>(), vec!["old-tamsin".to_owned()]);
         assert_eq!(digest, sylvia_base::hash::sha256_hex(std::fs::read(chat.join(WORLD_FILE)).unwrap()));
         write_no_ruleset_plan(&root, "draft", &NoRulesetPlan::Builder(Box::new(made)), "# Open story\n")

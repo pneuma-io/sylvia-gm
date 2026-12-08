@@ -6,7 +6,9 @@
 //! passes the [`BundledPackages`] it reads from.
 
 use crate::bundled_packages::BundledPackages;
-use crate::campaign_plan_sources::{is_no_ruleset_plan, validate_no_ruleset_campaign_plan};
+use crate::campaign_plan_sources::{
+    is_no_ruleset_plan, validate_no_ruleset_campaign_plan, validate_no_ruleset_campaign_plan_with_world,
+};
 use crate::plan_snapshot::{validate_plan_snapshot, PLAN_SNAPSHOT_BYTE_LIMIT, PLAN_SNAPSHOT_FILENAME};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, validate_owned_files, validated_library_entry,
@@ -23,16 +25,28 @@ use sylvia_domain::error::{DomainError, DomainResult};
 use sylvia_domain::interview_contribution::parse_interview_contribution_bytes;
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::json_read::same_value;
+use sylvia_domain::no_ruleset_world::{
+    parse_world, refuse_plan_directives, validate_world, MAX_WORLD_BYTES, WORLD_FILE,
+};
 use sylvia_domain::package_library::canonical_json_bytes;
 
 pub const REUSABLE_PLAN_FORMAT_ID: &str = "sylvia-gm-reusable-campaign-plan";
 pub const REUSABLE_PLAN_FORMAT_VERSION: i64 = 3;
 const LEGACY_REUSABLE_PLAN_FORMAT_VERSION: i64 = 2;
+/// A saved No Ruleset Plan with its world file (#722): format 2's fields plus `world` and
+/// `world_sha256`. A No Ruleset Plan without a world file is still saved as format 2.
+const NO_RULESET_WORLD_FORMAT_VERSION: i64 = 4;
 const MAX_LIBRARY_PLANS: usize = 256;
 const RIFT_SETUP_ID: &str = "the-rift-awakening";
 const LIBRARY_NAME: &str = "campaign-plans";
-const OWNED_NAMES: [&str; 5] =
-    ["plan.json", "plan.md", "interview-contribution.json", "record.json", PLAN_SNAPSHOT_FILENAME];
+const OWNED_NAMES: [&str; 6] = [
+    "plan.json",
+    "plan.md",
+    "interview-contribution.json",
+    "record.json",
+    PLAN_SNAPSHOT_FILENAME,
+    WORLD_FILE,
+];
 const COMMON_FIELDS: [&str; 8] = [
     "format_id",
     "format_version",
@@ -64,6 +78,8 @@ pub struct ReusableCampaignPlan {
     pub interview_contribution: Option<JsonMap>,
     pub setup_id: Option<String>,
     pub package_snapshot: Option<Vec<u8>>,
+    /// A saved No Ruleset Plan's world file (#722), checked with its Plan.
+    pub world: Option<JsonMap>,
 }
 
 fn canonical_value(value: &Json) -> Json {
@@ -294,12 +310,34 @@ pub fn validate_rift_plan(
     )
 }
 
-fn content_hash(validated: &ValidatedCampaignPlan, contribution: &[u8], snapshot: Option<&[u8]>) -> String {
+/// The saved content's hash. A world file's bytes are folded in only when there is one, so every
+/// earlier entry keeps its hash.
+fn content_hash(
+    validated: &ValidatedCampaignPlan,
+    contribution: &[u8],
+    snapshot: Option<&[u8]>,
+    world: Option<&[u8]>,
+) -> String {
     let mut data = canonical_json_bytes(&Json::Object(validated.payload.clone()));
     data.extend_from_slice(validated.readable_markdown.as_bytes());
     data.extend_from_slice(contribution);
     data.extend_from_slice(snapshot.unwrap_or_default());
+    data.extend_from_slice(world.unwrap_or_default());
     sha256_hex(&data)
+}
+
+/// A No Ruleset Plan and its world file checked together (#722), as the Start checks them: the
+/// world file's rules, the Plan's references to its records, and no text that instructs the model.
+fn validate_plan_with_world(
+    payload: &Json,
+    markdown: &str,
+    world: &JsonMap,
+) -> DomainResult<ValidatedCampaignPlan> {
+    let Json::Object(plan) = payload else { return Err(invalid("Reusable Campaign Plan is invalid")) };
+    let ids = validate_world(world, plan)?;
+    let validated = validate_no_ruleset_campaign_plan_with_world(payload, markdown, &ids.paths())?;
+    refuse_plan_directives(&validated.payload, markdown)?;
+    Ok(validated)
 }
 
 fn operation_suffix(operation_id: &str) -> String {
@@ -315,6 +353,8 @@ struct Save<'a> {
     setup_id: Option<&'a str>,
     contribution_bytes: Vec<u8>,
     package_snapshot: Option<&'a [u8]>,
+    /// A No Ruleset Plan's world file, as canonical JSON bytes (#722).
+    world: Option<Vec<u8>>,
 }
 
 /// `_save_validated_campaign_plan(...)`: persist one validated immutable Plan with explicit
@@ -332,6 +372,7 @@ fn save_validated(
         setup_id,
         contribution_bytes,
         package_snapshot,
+        world,
     } = save;
     if let Some(snapshot) = package_snapshot {
         validate_plan_snapshot(
@@ -340,13 +381,15 @@ fn save_validated(
             &validated.readable_markdown,
         )?;
     }
-    let content_sha256 = content_hash(&validated, &contribution_bytes, package_snapshot);
+    let content_sha256 = content_hash(&validated, &contribution_bytes, package_snapshot, world.as_deref());
     let artifact_id =
         format!("campaign-plan-reusable-{}-{}", operation_suffix(operation_id), &content_sha256[..16]);
     let target = library_root(storage_root).join(&artifact_id);
     let mut record = JsonMap::new();
     record.insert("format_id".into(), Json::from(REUSABLE_PLAN_FORMAT_ID));
-    let format_version = if package_snapshot.is_none() {
+    let format_version = if world.is_some() {
+        NO_RULESET_WORLD_FORMAT_VERSION
+    } else if package_snapshot.is_none() {
         LEGACY_REUSABLE_PLAN_FORMAT_VERSION
     } else {
         REUSABLE_PLAN_FORMAT_VERSION
@@ -365,6 +408,10 @@ fn save_validated(
     if let Some(snapshot) = package_snapshot {
         record.insert("package_snapshot".into(), Json::from(PLAN_SNAPSHOT_FILENAME));
         record.insert("package_snapshot_sha256".into(), Json::from(sha256_hex(snapshot)));
+    }
+    if let Some(world) = &world {
+        record.insert("world".into(), Json::from(WORLD_FILE));
+        record.insert("world_sha256".into(), Json::from(sha256_hex(world)));
     }
     let _guard = LIBRARY_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if target.exists() {
@@ -392,6 +439,9 @@ fn save_validated(
         }
         if let Some(snapshot) = package_snapshot {
             atomic_write(&staged.join(PLAN_SNAPSHOT_FILENAME), snapshot)?;
+        }
+        if let Some(world) = &world {
+            atomic_write(&staged.join(WORLD_FILE), world)?;
         }
         atomic_write(&staged.join("record.json"), &canonical_json_bytes(&Json::Object(record)))?;
         std::fs::rename(&staged, &target).map_err(|error| os_error(&error, &staged))
@@ -438,6 +488,7 @@ pub fn save_reusable_campaign_plan(
             setup_id,
             contribution_bytes,
             package_snapshot,
+            world: None,
         },
     )
 }
@@ -486,13 +537,15 @@ pub fn save_reusable_rift_plan(
             setup_id: Some(RIFT_SETUP_ID),
             contribution_bytes,
             package_snapshot,
+            world: None,
         },
     )
 }
 
 /// A made No Ruleset Plan (#718) saved as a reusable copy under `title`: the Interview's player
 /// overlays are removed as a Rift sibling's are, and it is saved with no package snapshot, since
-/// it has no packages. Its world, party policy and GM-only secrets are kept.
+/// it has no packages. Its world, party policy and GM-only secrets are kept, and so is its world
+/// file when it has one (#722), checked with the Plan.
 pub fn save_reusable_no_ruleset_plan(
     storage_root: &Path,
     bundled: &BundledPackages,
@@ -500,6 +553,7 @@ pub fn save_reusable_no_ruleset_plan(
     title: &str,
     source_payload: &JsonMap,
     source_markdown: &str,
+    world: Option<&JsonMap>,
 ) -> DomainResult<ReusableCampaignPlan> {
     if title != text::strip(title) || title.is_empty() || text::len(title) > 160 || title.contains('\0') {
         return Err(DomainError::value("Reusable Campaign Plan title is invalid"));
@@ -514,7 +568,14 @@ pub fn save_reusable_no_ruleset_plan(
         markdown = retitle(&markdown, title);
     }
     let validate = |value: &Json, text: &str| validate_no_ruleset_campaign_plan(value, text);
-    let validated = validate(&Json::Object(payload), &markdown)?;
+    let validated = match world {
+        Some(world) => validate_plan_with_world(&Json::Object(payload), &markdown, world)?,
+        None => validate(&Json::Object(payload), &markdown)?,
+    };
+    let world_bytes = world.map(|world| canonical_json_bytes(&Json::Object(world.clone())));
+    if world_bytes.as_ref().is_some_and(|bytes| bytes.len() > MAX_WORLD_BYTES) {
+        return Err(invalid("The world file is larger than its limit"));
+    }
     save_validated(
         storage_root,
         bundled,
@@ -526,6 +587,7 @@ pub fn save_reusable_no_ruleset_plan(
             setup_id: None,
             contribution_bytes: Vec::new(),
             package_snapshot: None,
+            world: world_bytes,
         },
     )
 }
@@ -590,6 +652,22 @@ pub fn load_reusable_campaign_plan(
             return Err(invalid("Reusable Campaign Plan snapshot hash is invalid"));
         }
         setup_id
+    } else if version(NO_RULESET_WORLD_FORMAT_VERSION) {
+        // A record that says format 4 without its world fields is not one this version knows, as
+        // 0.4.1 reported for any format 4 record.
+        if !has_fields(&record, &["setup_id", "world", "world_sha256"]) {
+            return Err(invalid("Reusable Campaign Plan record is unsupported"));
+        }
+        if !record["setup_id"].is_null() {
+            return Err(invalid("Reusable Campaign Plan record is invalid"));
+        }
+        if !same_value(&record["world"], &Json::from(WORLD_FILE)) {
+            return Err(invalid("Reusable Campaign Plan world file is invalid"));
+        }
+        if !record["world_sha256"].as_str().is_some_and(|text| lower_hex(text, 64)) {
+            return Err(invalid("Reusable Campaign Plan world hash is invalid"));
+        }
+        None
     } else {
         return Err(invalid("Reusable Campaign Plan record is unsupported"));
     };
@@ -618,11 +696,36 @@ pub fn load_reusable_campaign_plan(
     if is_current {
         required_names.push(PLAN_SNAPSHOT_FILENAME);
     }
+    let with_world = version(NO_RULESET_WORLD_FORMAT_VERSION);
+    if with_world {
+        required_names.push(WORLD_FILE);
+    }
     required_names.sort_unstable();
     if actual_names != required_names {
         return Err(invalid("Reusable Campaign Plan files do not match its record"));
     }
-    let validated = if is_current {
+    let mut world = None;
+    let validated = if with_world {
+        let path = root.join(WORLD_FILE);
+        let mut bytes = Vec::new();
+        std::fs::File::open(&path)
+            .and_then(|file| file.take(MAX_WORLD_BYTES as u64 + 1).read_to_end(&mut bytes))
+            .map_err(|error| os_error(&error, &path))?;
+        if bytes.len() > MAX_WORLD_BYTES {
+            return Err(invalid("Reusable Campaign Plan world file is too large"));
+        }
+        if !same_value(&Json::from(sha256_hex(&bytes)), &record["world_sha256"]) {
+            return Err(invalid("Reusable Campaign Plan world hash is invalid"));
+        }
+        let payload = loads_bytes(&plan_bytes)?;
+        if !is_no_ruleset_plan(&payload) {
+            return Err(invalid("Only a No Ruleset Campaign Plan is saved with a world file"));
+        }
+        let parsed = parse_world(&bytes)?;
+        let validated = validate_plan_with_world(&payload, &markdown, &parsed)?;
+        world = Some((parsed, bytes));
+        validated
+    } else if is_current {
         let path = root.join(PLAN_SNAPSHOT_FILENAME);
         let mut snapshot = Vec::new();
         std::fs::File::open(&path)
@@ -678,7 +781,12 @@ pub fn load_reusable_campaign_plan(
         .as_ref()
         .map(|payload| canonical_json_bytes(&Json::Object(payload.clone())))
         .unwrap_or_default();
-    let content_sha256 = content_hash(&validated, &contribution_canonical, package_snapshot.as_deref());
+    let content_sha256 = content_hash(
+        &validated,
+        &contribution_canonical,
+        package_snapshot.as_deref(),
+        world.as_ref().map(|(_, bytes)| bytes.as_slice()),
+    );
     if !same_value(&Json::from(content_sha256.as_str()), &record["content_sha256"]) {
         return Err(invalid("Reusable Campaign Plan content hash is invalid"));
     }
@@ -691,6 +799,7 @@ pub fn load_reusable_campaign_plan(
         interview_contribution: contribution,
         setup_id,
         package_snapshot,
+        world: world.map(|(parsed, _)| parsed),
     })
 }
 
@@ -747,7 +856,7 @@ pub fn reusable_campaign_plan_catalog(
         match load_reusable_campaign_plan(storage_root, &name, validate_plan, bundled) {
             Ok(plan) => {
                 // A catalog retains metadata, not another archive copy for every saved Plan.
-                plans.push(ReusableCampaignPlan { package_snapshot: None, ..plan });
+                plans.push(ReusableCampaignPlan { package_snapshot: None, world: None, ..plan });
             }
             Err(error) if catalog_catches(&error) => match on_invalid.as_mut() {
                 Some(handler) => handler(&name, &error),

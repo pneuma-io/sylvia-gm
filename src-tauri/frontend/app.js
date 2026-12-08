@@ -76,6 +76,7 @@ const SylviaGMFrontend = (() => {
     updateConstructionCompatibility, updateConstructionMode, updateConstructionPlans,
     updateReusableLibraryDeleteControls,
   } = window.SylviaCampaignConstruction;
+  const { initOnePromptControls } = window.SylviaOnePrompt;
   const {
     appendCampaignSequel, archiveSelectedCampaign, attachBuilderSources, authorCampaignSequel,
     beginConstruction, createNoRulesCampaign, exportSelectedCampaign, finalizeSelectedConstruction,
@@ -569,6 +570,7 @@ const SylviaGMFrontend = (() => {
     });
     initStarterCharacterControls();
     initNoRulesetPartyControls();
+    initOnePromptControls();
     $('delete-reusable-player-btn').addEventListener('click', () => {
       const item = (state.campaignPartyOptions?.player_archetypes || []).find(
         (candidate) => candidate.id === $('rift-archetype').value

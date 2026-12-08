@@ -616,6 +616,27 @@ Canonical stream messages carry durable sequence identifiers so reconnect can re
 
 On desktop disconnect, the owner allows a short configurable implementation-level grace interval. If no authorized client reconnects, it cancels unfinished inference, discards incomplete prose, preserves committed mechanics, and records/serves the manual Retry state. It does not continue inference invisibly.
 
+### 9.4 Provider calls: send, recover, retry
+
+Sylvia is an agent harness with a game engine. The provider layer, the agent loop, the owner and
+the page send, recover and retry. They don't refuse on their own judgement: refusals belong to
+game rules, which the engine owns (§10), and even there the engine works things out where it can.
+
+- **Size:** a request is sent, not refused on an estimate. The estimate plans when to compact.
+  A server's context rejection compacts and retries. Only when nothing is left to compact does
+  the player see the server's own numbers.
+- **Failures:** retryable provider failures retry with capped backoff, and silence is bounded
+  by idle timeouts, not whole-reply deadlines.
+- **Model mistakes:** a rejected or malformed call goes back to the model as a correction. When
+  the model keeps failing, the player is asked whether to keep trying or stop. Stopping keeps
+  committed work and offers Retry.
+- **Player input:** input sent while the GM works is queued for the end of the turn, not
+  refused.
+
+Every limit the harness declares, and the leading harness (Claude Code, Codex, OpenCode or Cline)
+that does the same, is listed in [`harness-limits.md`](harness-limits.md). `cargo xtask ratchet`
+fails on a limit that isn't listed there.
+
 ## 10. Ruleset-neutral runtime and MCP
 
 ### 10.1 Neutral core

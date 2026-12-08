@@ -65,7 +65,8 @@ The complete check run (`docs/rust-port/check.sh`) runs locally or on Linux sand
 GitHub workflow. A PR is ready for review when its description records the checked head commit,
 where it ran, commands, results, elapsed time and checks not run.
 
-The `lint` part runs rustfmt and clippy (`-D warnings`) on every crate. Broad source formatting
+The `lint` part runs rustfmt and clippy (`-D warnings`) on every crate, then `cargo xtask cycles`,
+`ratchet` and `owner-features` (the rule table in `AGENTS.md`). Broad source formatting
 waits while another open PR changes the same files, to keep its integration review manageable.
 
 Wan's replacement for the cancelled AR-01 marathon is a comprehensive automated framework plus

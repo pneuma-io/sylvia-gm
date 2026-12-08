@@ -56,6 +56,7 @@ words such as `FINAL`, `LOCKED`, `AUTHORITATIVE`, or `SOURCE OF TRUTH`.
 | Document | Sole responsibility |
 |---|---|
 | [`architecture/alpha-architecture-contract.md`](architecture/alpha-architecture-contract.md) | Cross-layer mechanisms, ownership, persistence, events, packages, sessions, lifecycle, desktop boundaries, and architecture acceptance. |
+| [`architecture/harness-limits.md`](architecture/harness-limits.md) | The register of every limit the harness declares (sizes, counts, retries, timeouts), each with its reason and the leading harness that does the same (contract §9.4). |
 
 ## Active development-process authority
 
