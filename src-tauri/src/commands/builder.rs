@@ -172,6 +172,7 @@ pub async fn start_guided_creation_subflow(
     model_id: Option<String>,
     reasoning_effort: Option<String>,
     speed: Option<String>,
+    one_prompt: Option<Value>,
 ) -> Result<Value, String> {
     owner_call_async(
         window.clone(),
@@ -192,6 +193,44 @@ pub async fn start_guided_creation_subflow(
             "model_id": model_id,
             "reasoning_effort": reasoning_effort,
             "speed": speed,
+            "one_prompt": one_prompt,
+        }),
+    )
+    .await
+}
+
+/// A one-prompt build's progress (#722), read from the Interview's Plan chat.
+#[tauri::command]
+pub async fn one_prompt_build_status(
+    window: WebviewWindow,
+    campaign_id: String,
+    builder_session_id: String,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "one_prompt_build_status",
+        json!({"campaign_id": campaign_id, "builder_session_id": builder_session_id}),
+    )
+    .await
+}
+
+/// Save the proposal cards the player kept as character cards (#722).
+#[tauri::command]
+pub async fn adopt_proposed_characters(
+    window: WebviewWindow,
+    operation_id: String,
+    campaign_id: String,
+    builder_session_id: String,
+    choices: Vec<String>,
+) -> Result<Value, String> {
+    owner_call_async(
+        window,
+        "adopt_proposed_characters",
+        json!({
+            "operation_id": operation_id,
+            "campaign_id": campaign_id,
+            "builder_session_id": builder_session_id,
+            "choices": choices,
         }),
     )
     .await

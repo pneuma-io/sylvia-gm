@@ -12,7 +12,9 @@ mod installed;
 mod layout;
 mod natives;
 mod notices;
+mod owner_features;
 mod public;
+mod ratchet;
 mod skills;
 mod srd_lite;
 mod stage;
@@ -61,6 +63,10 @@ Packages
 Checks
   cycles [--list]             fail on an import cycle of more than three files that
                               xtask/cycles-allowlist.txt doesn't name; --list shows every cycle
+  ratchet [--update | --show MEASURE AREA]
+                              fail when a count in xtask/ratchet.txt rises, or a harness limit is
+                              missing from docs/architecture/harness-limits.md
+  owner-features              fail when the shipped owner enables test-only features or crates
 
 Qualification
   linux-installed-check --appimage FILE --output DIR [--work-dir DIR] [--display N] [--port N]
@@ -84,6 +90,8 @@ fn main() {
         "build-release" => build::main(&root, rest),
         "check-release" => check::main(&root, rest),
         "cycles" => cycles::main(&root, rest),
+        "ratchet" => ratchet::main(&root, rest),
+        "owner-features" => owner_features::main(&root, rest),
         "public-release" => public::main(&root, rest),
         "notices" => notices::main(&root, rest),
         "release-identity" => identity::main(&root, rest),

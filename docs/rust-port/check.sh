@@ -14,7 +14,8 @@
 #
 # The parts:
 #   lint                 rustfmt and clippy on every crate, the import-cycle guard (`cargo xtask
-#                        cycles`) and the shipped owner's feature gates
+#                        cycles`), the ratchet (`cargo xtask ratchet`) and the shipped owner's
+#                        feature gates (`cargo xtask owner-features`)
 #   release-inputs       `cargo xtask check-release source`: versions, notices, the WebUI
 #                        inventory, the bundle's resources (docs/rust-port/release-build.md)
 #   tests-<crate>        `cargo test` of one workspace crate (a run without --share or --part
@@ -133,43 +134,10 @@ part_lint() {
   # No new import cycle of more than three files (xtask/cycles-allowlist.txt names the knots
   # still waiting to be broken).
   cargo xtask cycles || return 1
-  # Vector hooks (sylvia-engine's `vector-hooks`) are test tooling: the shipped owner must not
-  # contain them, so its dependency graph without dev-dependencies must not enable the feature.
-  if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-engine | grep -q 'vector-hooks'; then
-    echo "sylvia-owner enables sylvia-engine's vector-hooks feature"
-    return 1
-  fi
-  # A download client pinned to one PEM file (sylvia-provider's `test-trust`) is test tooling too.
-  if cargo tree -p sylvia-owner -e features,no-dev -i sylvia-provider | grep -q 'test-trust'; then
-    echo "sylvia-owner enables sylvia-provider's test-trust feature"
-    return 1
-  fi
-  # Test-only features of the owner: the WebUI host's browser-test hooks (`browser-hooks`), the
-  # desktop update's fault plan (`fault-plan`), the fixed provider-session identities
-  # (`fixed-ids`), the update's running version pinned to the reference's (`reference-version`)
-  # and the sessions' in-memory release service (`session-updates`). The shipped owner must
-  # enable none of them. `-i sylvia-owner` makes
-  # cargo tree print the root crate's own features, which a plain `-p` tree leaves out.
-  # Update signing (#615) is maintainer tooling: the shipped owner verifies signatures but never
-  # contains the signing crate, nor ed25519-dalek's key-file (pkcs8) support.
-  local owner_graph
-  owner_graph="$(cargo tree -p sylvia-owner -e normal,build --prefix none)" || return 1
-  if grep -q '^sylvia-update-signing ' <<<"$owner_graph"; then
-    echo "the shipped sylvia-owner depends on sylvia-update-signing"
-    return 1
-  fi
-  if cargo tree -p sylvia-owner -e features,no-dev -i ed25519-dalek | grep -q 'feature "pkcs8"'; then
-    echo "the shipped sylvia-owner enables ed25519-dalek's pkcs8 feature"
-    return 1
-  fi
-  local owner_features
-  owner_features="$(cargo tree -p sylvia-owner -i sylvia-owner -e features,no-dev)" || return 1
-  for feature in browser-hooks fault-plan fixed-ids reference-version session-updates; do
-    if grep -q "feature \"$feature\"" <<<"$owner_features"; then
-      echo "the shipped sylvia-owner enables its $feature feature"
-      return 1
-    fi
-  done
+  # Counts that may only fall, and every harness limit registered (xtask/src/ratchet.rs).
+  cargo xtask ratchet || return 1
+  # The shipped owner carries no test-only features or crates (xtask/src/owner_features.rs).
+  cargo xtask owner-features || return 1
 }
 
 # What a release ships, checked from the source: versions, notices, the WebUI inventory, the

@@ -105,19 +105,67 @@ product specification.
 - Manual-test correction is product work. When Wan is testing an installed candidate, prioritize the
   reported UI/runtime defect, its owning boundaries, and a replacement installed candidate.
 
-## Code and comments
+## Harness: send, recover, retry
 
-- A value that moves through three or more named states gets an enum and a table of allowed moves next to it. Store its stable string form.
-- Keep modules and interfaces direct, readable, and maintainable by one person.
-- Comment a function's purpose, non-obvious invariant, or important tradeoff near its declaration.
-- Do not narrate obvious operations with line-by-line comments.
-- Avoid speculative abstractions, compatibility layers, and extension systems without a demonstrated
-  current need.
+Sylvia is an agent harness with a game engine. In the provider, agent loop, owner and page,
+Sylvia sends, recovers and retries; it refuses only for a real game rule, which the engine owns.
+When a request may be too big, send it and compact on the server's overflow. When a model's call
+fails, return the error to the model. When the model is stuck, ask the player. Don't add a
+client-side refusal based on an estimate. A new harness limit (a cap, retry ceiling, timeout or
+refusal) names a leading harness (Claude Code, Codex, OpenCode or Cline) that does the same, with
+a source link, in [`docs/architecture/harness-limits.md`](docs/architecture/harness-limits.md);
+`cargo xtask ratchet` fails on a limit that isn't there. The contract is
+[architecture contract §9.4](docs/architecture/alpha-architecture-contract.md).
+
+## Code
+
+- Model states as enums in Rust and `kind`-tagged unions in the page scripts, not flag pairs or
+  JSON maps. A value that moves through three or more named states gets an enum and a table of
+  allowed moves next to it; store its stable string form.
+- Parse external data into types where it enters (owner protocol, provider wire, package files),
+  and trust the types inside.
+- Prefer deleting to adding. Inline a wrapper with one caller and a trait with one
+  implementation; add no abstraction, compatibility layer or extension point without a current
+  need.
+- Pass a struct when a function needs more than five values.
+- Suppress a lint only with `#[expect(lint, reason = "…")]`.
 - Sylvia's behaviour is its own, with 0.4.1's recordings as the compatibility net: do not copy
   Python's or another library's internals to match an accident of their implementation, and
   prefer a maintained crate to a translation. A change players or authors could notice goes in
   `docs/rust-port/differences.md` with its reason and test; the rules are in
   `docs/rust-port/README.md`.
+
+## Comments
+
+Write a comment only for what the code can't say:
+- why: a reason, tradeoff or invariant that isn't obvious, next to the declaration (a short doc
+  comment saying what a function is for is fine when its name doesn't);
+- an outside constraint: a vendor, protocol, platform or file-format behaviour we can't change;
+- a public contract other crates or the page rely on that the signature doesn't show;
+- an issue link only when it explains a constraint the code can't express.
+
+No Python names or parity narration, no history (issue rows, lanes, "was/now", what a port
+copied), no doc comment that only repeats the item's name, no line-by-line narration.
+
+A comment that states a rule ("never…", "must…", "keep in sync with…") is a missing check:
+write the type, lint, test or `cargo xtask ratchet` entry, then delete the comment.
+
+## Rules and what enforces them
+
+| Rule | Enforced by |
+| --- | --- |
+| Formatting | `cargo fmt --check` |
+| Lints, including no boolean-flag parameters, no `todo!`/`unimplemented!`/`dbg!` | `[workspace.lints]` in `Cargo.toml`, `cargo clippy --workspace --all-targets -- -D warnings` |
+| No new import cycle of more than three files | `cargo xtask cycles` |
+| The shipped owner has no test-only features or crates | `cargo xtask owner-features` |
+| No new Python or history comments, name-only docs, untyped JSON maps, Python exception names or bare `#[allow]`; no new unchecked page script | `cargo xtask ratchet` (`xtask/ratchet.txt`) |
+| Every harness limit registered with its reason and leading harness | `cargo xtask ratchet` and `docs/architecture/harness-limits.md` |
+| Page scripts type-check | `tsc --checkJs` (`check.sh --part frontend`) |
+| Players see the same thing | the recorded sessions and vectors (`check.sh --part sessions`) |
+
+`check.sh --part lint` runs every check above except the last two. When a rule here gets a
+check, add its row; when an agent repeats a mistake that no row catches, add the check, not more
+text.
 
 ## Test proportionately
 

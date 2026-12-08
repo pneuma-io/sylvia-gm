@@ -1,6 +1,6 @@
 {
   "name": "start-heartbeat",
-  "description": "A campaign's opening held in its model stream (stand-in model, its [hold-opening] marker in the campaign's name): while start_dm_session waits, the owner still answers the opening attempt's status, its stream heartbeats (a claim, then the claimed generation) and the campaign index; Stop then interrupts the opening and the start's reply is the interruption.",
+  "description": "A campaign's opening held in its model stream (stand-in model, its [hold-opening] marker in the campaign's name): while start_dm_session waits, the owner still answers the opening attempt's status, its stream heartbeats (a claim, then the claimed generation) and the campaign index; Stop then interrupts the opening and the start's reply is the interruption; a heartbeat after it is told the attempt ended (#785).",
   "standin": true,
   "standin_narration": "journey",
   "summarise_tables": [

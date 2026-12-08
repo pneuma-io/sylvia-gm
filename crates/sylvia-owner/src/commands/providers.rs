@@ -577,16 +577,46 @@ pub async fn handle_disconnect_provider_stream(ctx: &DispatchContext, params: &J
     Ok(Json::Object(reply))
 }
 
-/// `handle_provider_stream_heartbeat`: `{"attachment_deadline", "attachment_generation"}`.
+/// `handle_provider_stream_heartbeat`: `{"attachment_deadline", "attachment_generation"}`, or,
+/// with no lease, the stream's [`untracked_provider_stream`] answer.
 pub async fn handle_provider_stream_heartbeat(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = crate::commands::params::required(params, "campaign_id")?;
     let attempt_id = crate::commands::params::required(params, "attempt_id")?;
     let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
-    let (deadline, generation) = ctx.leases.heartbeat_provider_work(&campaign_id, &attempt_id, generation)?;
-    let mut reply = JsonMap::new();
-    reply.insert("attachment_deadline".into(), crate::owner_json::float_value(deadline)?);
-    reply.insert("attachment_generation".into(), generation.into());
-    Ok(Json::Object(reply))
+    match ctx.leases.heartbeat_provider_work(&campaign_id, &attempt_id, generation)? {
+        Some((deadline, generation)) => {
+            crate::commands::sessions::run_control::attachment_value(deadline, generation)
+        }
+        None => untracked_provider_stream(ctx, &campaign_id, &attempt_id, generation).await,
+    }
+}
+
+/// A provider stream heartbeat or reconnect with no lease. The loop saves the accepted
+/// input before it tracks the lease, and the terminal record before it releases it, so the saved
+/// activity tells a stream's start from its end: an ended stream says so with its saved status,
+/// and one not admitted yet is pending while the renderer has not claimed an attachment (no
+/// generation). An unknown session, a stream whose disconnect grace ran out, and anything else
+/// stay refusals.
+async fn untracked_provider_stream(
+    ctx: &DispatchContext,
+    session_id: &str,
+    attempt_id: &str,
+    expected_generation: Option<i64>,
+) -> CodedResult<Json> {
+    let unattached = crate::commands::sessions::run_control::unattached_value;
+    let unavailable = || crate::leases::rejected("Provider stream attachment is unavailable");
+    if ctx.leases.provider_grace_expired(session_id, attempt_id) {
+        return Err(unavailable());
+    }
+    let activity = crate::commands::sessions::common::campaign_loop(ctx)?
+        .builder_activity(session_id, Some(attempt_id))
+        .await?;
+    match activity.as_ref().and_then(|activity| activity.get("status")).and_then(Json::as_str) {
+        // Saved or live but not tracked yet, or not saved yet.
+        None | Some("active" | "unavailable") if expected_generation.is_none() => Ok(unattached(None)),
+        None | Some("active" | "unavailable") => Err(unavailable()),
+        Some(outcome) => Ok(unattached(Some(outcome))),
+    }
 }
 
 /// `handle_provider_stream_status`: the loop's saved Builder activity when it is not active,
@@ -612,12 +642,15 @@ pub async fn handle_provider_stream_status(ctx: &DispatchContext, params: &JsonM
     Ok(Json::Object(reply))
 }
 
-/// `handle_reconnect_provider_stream`: `{"attachment_generation": ...}`.
+/// `handle_reconnect_provider_stream`: `{"attachment_generation": ...}`, or, with no lease, the
+/// stream's [`untracked_provider_stream`] answer.
 pub async fn handle_reconnect_provider_stream(ctx: &DispatchContext, params: &JsonMap) -> CodedResult<Json> {
     let campaign_id = crate::commands::params::required(params, "campaign_id")?;
     let attempt_id = crate::commands::params::required(params, "attempt_id")?;
     let generation = crate::commands::params::optional_nonnegative_int(params, "attachment_generation")?;
-    let generation = ctx.leases.reconnect_provider_work(&campaign_id, &attempt_id, generation)?;
+    let Some(generation) = ctx.leases.reconnect_provider_work(&campaign_id, &attempt_id, generation)? else {
+        return untracked_provider_stream(ctx, &campaign_id, &attempt_id, generation).await;
+    };
     let mut reply = JsonMap::new();
     reply.insert("attachment_generation".into(), generation.into());
     Ok(Json::Object(reply))

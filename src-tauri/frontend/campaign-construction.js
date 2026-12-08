@@ -18,6 +18,8 @@
   const { selectedIndexEntry, startBuilderChat } = lateBound('SylviaCampaignActions', ['selectedIndexEntry', 'startBuilderChat']);
   const { submitInput } = lateBound('SylviaPlayLoop', ['submitInput']);
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
+  const { hideOnePrompt, resumeOnePrompt, updateOnePromptStart } =
+    lateBound('SylviaOnePrompt', ['hideOnePrompt', 'resumeOnePrompt', 'updateOnePromptStart']);
   // ---- End of imports ----
 
   // ---- Campaign construction: confirm stable identity, then bind Builder lane ----
@@ -715,6 +717,8 @@
       $('save-reusable-plan-btn').hidden = !canSaveReusablePlan();
     }
     updateCampaignPartyActionAvailability();
+    // The one-prompt box shows on a new No Ruleset Interview's first step (#722).
+    updateOnePromptStart();
     const focusable = sections[state.constructionStep].querySelector(
       'select:not([hidden]), input:not([hidden]), textarea:not([hidden])'
     );
@@ -1542,6 +1546,7 @@
     panel.classList.add('guided-construction');
     // Previous choices must stay unavailable until this Interview's library and answers are ready.
     panel.hidden = true;
+    hideOnePrompt();
     $('player-input').disabled = true;
     $('send-btn').disabled = true;
     $('builder-input-options').hidden = true;
@@ -1810,10 +1815,13 @@
     showConstructionStepId(resumeStep);
     $('construction-panel').hidden = false;
     setInlineStatus('Campaign Draft resumed', 'construction');
+    // A one-prompt build (#722) reopens on its build or setup screen.
+    await resumeOnePrompt(campaignId, sessionId);
   }
   function hideConstructionPanel(returnHomeWhenIdle = true) {
     const panel = $('construction-panel');
     panel.hidden = true;
+    hideOnePrompt();
     panel.classList.remove('guided-construction');
     if (state.constructionPanelHome) {
       state.constructionPanelHome.insertBefore(panel, state.constructionPanelNext);
@@ -1828,6 +1836,7 @@
     campaignPartySelectionProblem, initNoRulesetPartyControls, isNoRuleset, noRulesetPartySelection,
     renderNoRulesetPartyOptions, upgradeNoRulesetDraft,
     currentConstructionStepId, deleteReusableLibraryEntry, deleteSelectedReusablePlan,
+    navigateConstructionInterview, renderNoRulesetPlanChoices,
     exportSelectedCampaignPlan, hideConstructionPanel, initStarterCharacterControls,
     latestCampaignInterviewState, persistSelectedPendingParty, renderCharacterProfiles,
     reselectCampaignParty, resolveCampaignCreationOptions, resumeGuidedCampaignDraft,
