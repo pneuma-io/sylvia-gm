@@ -1,3 +1,5 @@
 # Formatting-only commits: `git config blame.ignoreRevsFile .git-blame-ignore-revs` skips them.
 # Prettier on the page files.
 8a10afd559260a21710e8afe224bf944859ce3d5
+# Prettier on app.html and webui-login.html.
+50d76e693b89ae81b05e88e5ae76c26c66f9a08b
